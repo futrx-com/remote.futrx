@@ -167,7 +167,7 @@ func TestWithClaudeVendorsArePairedHarnesses(t *testing.T) {
 // starts in the project with the vendor's endpoint, the saved key as a
 // bearer token, the vendor's first model when the chat names none of its
 // models, that model's context window, and its own home in the family's
-// folder; without an effort;
+// folder; without an effort; with every event naming the vendor's harness;
 // and without the project's Anthropic login variables.
 func TestWithClaudeRunsClaudeCodeAgainstTheVendor(t *testing.T) {
 	env := withClaudeNewEnv(t)
@@ -193,13 +193,24 @@ func TestWithClaudeRunsClaudeCodeAgainstTheVendor(t *testing.T) {
 	provider := runtime.Lookup(service.ProviderID("withclaude-" + env.vendor.ID))
 	for _, requested := range []string{"", "claude-opus-4", env.vendor.AnthropicModels()[1].ID} {
 		runCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		var events []service.Event
 		err := provider.Run(runCtx, service.RunRequest{
 			Provider: service.ProviderID("withclaude-" + env.vendor.ID), ProjectID: "project", ConversationID: "chat", Prompt: "hi", Model: requested,
 			Preferences: service.RunPreferences{ReasoningEffort: "high"},
-		}, func(service.Event) {})
+		}, func(event service.Event) { events = append(events, event) })
 		cancel()
 		if err != nil {
 			t.Fatalf("Run(%q) = %v", requested, err)
+		}
+		// A handoff attributes the chat's history to the provider its events
+		// name, so none may name Claude's.
+		if len(events) == 0 {
+			t.Fatalf("Run(%q) emitted no events", requested)
+		}
+		for _, event := range events {
+			if event.Provider != service.ProviderID("withclaude-"+env.vendor.ID) {
+				t.Fatalf("Run(%q): event %s names provider %q", requested, event.Type, event.Provider)
+			}
 		}
 		model := env.vendor.AnthropicModels()[0]
 		if requested == env.vendor.AnthropicModels()[1].ID {

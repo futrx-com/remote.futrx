@@ -305,13 +305,14 @@ func (d *decoding) result() {
 	d.events = append(d.events, failure)
 }
 
-// content appends a chat event of kind, stamped with the run's conversation,
-// the line's UUID, and the line itself, with a native envelope when input
+// content appends a chat event of kind, stamped with the run's provider,
+// which is Claude's or a harness running Claude Code against another
+// vendor, its conversation, the line's UUID, and the line itself, with a native envelope when input
 // acceptance is tracked; fill sets what is particular to it.
 func (d *decoding) content(kind service.EventType, fill func(*service.Event)) {
 	p := d.protocol
 	event := service.Event{
-		T: d.now, Type: kind, Provider: service.ProviderClaude, ConversationID: p.req.ConversationID,
+		T: d.now, Type: kind, Provider: p.req.Provider, ConversationID: p.req.ConversationID,
 		Raw: d.line, MessageID: p.messageUUID,
 	}
 	if p.track {
