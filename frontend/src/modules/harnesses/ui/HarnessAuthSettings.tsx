@@ -56,27 +56,36 @@ export function HarnessAuthSettingsList({
       {harnessAuthRegistryService.unpairedProviders(providers).map((entry) => (
         <AgentAuthSettings key={entry.provider} entry={entry} />
       ))}
-      {families.map((family) => (
-        <PairedFamilySettings key={family.family} family={family} />
-      ))}
+      {families.length > 0 && <PairedProvidersSettings families={families} />}
     </div>
   );
 }
 
-// One CLI run against other vendors' models, such as Claude Code with
-// MiniMax's: a card for each vendor with a saved key, which chats list as
-// "MiniMax (Claude)", and a picker to add another vendor's key.
-function PairedFamilySettings({ family }: { family: PairedHarnessFamily }) {
+// Claude Code or Codex run against another provider's models with the
+// user's API key: a card for each provider with a saved key, which chats
+// list as "MiniMax (Claude)", and a form to add one: pick the CLI, then the
+// provider.
+function PairedProvidersSettings({
+  families,
+}: {
+  families: PairedHarnessFamily[];
+}) {
   const { harnessAuthRegistryService } = useHarnessAuthRegistry();
+  const [family, setFamily] = useState(families[0]?.family ?? "");
   const [choice, setChoice] = useState("");
   const [adding, setAdding] = useState("");
-  const saved = family.providers.filter((entry) =>
+  const all = families.flatMap((item) => item.providers);
+  const saved = all.filter((entry) =>
     harnessAuthRegistryService.hasSavedLogin(entry),
   );
-  const available = family.providers.filter(
-    (entry) => !harnessAuthRegistryService.hasSavedLogin(entry),
+  const available = (
+    families.find((item) => item.family === family)?.providers ?? []
+  ).filter((entry) => !harnessAuthRegistryService.hasSavedLogin(entry));
+  const addingEntry = all.find(
+    (entry) =>
+      entry.provider === adding &&
+      !harnessAuthRegistryService.hasSavedLogin(entry),
   );
-  const addingEntry = available.find((entry) => entry.provider === adding);
 
   useEffect(() => {
     if (adding && !addingEntry) setAdding("");
@@ -86,11 +95,12 @@ function PairedFamilySettings({ family }: { family: PairedHarnessFamily }) {
     <section class="space-y-3 rounded-md border border-line bg-tint p-3">
       <div>
         <div class="text-[14px] font-semibold leading-5 text-ink-100">
-          {family.familyLabel} with other models
+          Other models with your API key
         </div>
         <div class="mt-1 text-[12px] leading-relaxed text-ink-300">
-          Run {family.familyLabel} with another provider's models and your own
-          API key. Each provider you add appears in the chat's agent list.
+          Run {families.map((item) => item.familyLabel).join(" or ")} with
+          another provider's models. Each provider you add appears in the chat's
+          agent list, such as "MiniMax (Claude)".
         </div>
       </div>
       {saved.map((entry) => (
@@ -104,15 +114,36 @@ function PairedFamilySettings({ family }: { family: PairedHarnessFamily }) {
           onAddCancelled={() => setAdding("")}
         />
       )}
-      {available.length > 0 && !addingEntry && (
+      {!addingEntry && (
         <div class="flex flex-wrap items-center gap-2">
+          <select
+            value={family}
+            onChange={(event) => {
+              setFamily(event.currentTarget.value);
+              setChoice("");
+            }}
+            aria-label="CLI"
+            class="h-9 rounded border border-line bg-inset px-2 text-[13px] text-ink-50 focus:border-accent-blue/50 focus:outline-none"
+          >
+            {families.map((item) => (
+              <option key={item.family} value={item.family}>
+                {item.familyLabel}
+              </option>
+            ))}
+          </select>
+          <span class="text-[12px] text-ink-400">with</span>
           <select
             value={choice}
             onChange={(event) => setChoice(event.currentTarget.value)}
-            aria-label={`Model provider for ${family.familyLabel}`}
-            class="h-9 rounded border border-line bg-inset px-2 text-[13px] text-ink-50 focus:border-accent-blue/50 focus:outline-none"
+            aria-label="Model provider"
+            disabled={available.length === 0}
+            class="h-9 min-w-[12rem] rounded border border-line bg-inset px-2 text-[13px] text-ink-50 focus:border-accent-blue/50 focus:outline-none disabled:opacity-50"
           >
-            <option value="">Choose a model provider…</option>
+            <option value="">
+              {available.length === 0
+                ? "Every provider is added"
+                : "Choose a provider…"}
+            </option>
             {available.map((entry) => (
               <option key={entry.provider} value={entry.provider}>
                 {entry.pairing?.vendor ?? entry.label}

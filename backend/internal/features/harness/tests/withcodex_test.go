@@ -14,7 +14,7 @@ import (
 	"time"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendorkey"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendors"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/withcodex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
@@ -28,7 +28,7 @@ import (
 // "bad-key", and the fake app server of minimaxFakeLXC on PATH.
 type withCodexEnv struct {
 	t        *testing.T
-	vendor   withcodex.Vendor
+	vendor   vendors.Vendor
 	accounts *minimaxAccountStore
 	projects *minimaxProjects
 	assets   *minimaxRuntimeAssets
@@ -53,7 +53,7 @@ func withCodexNewEnv(t *testing.T) *withCodexEnv {
 			env.vendor = vendor
 		}
 	}
-	env.vendor.CheckKey = vendorkey.Bearer(server.URL + "/models")
+	env.vendor.CheckKey = vendors.Bearer(server.URL + "/models")
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "lxc"), []byte(strings.ReplaceAll(minimaxFakeLXC, "@DIR@", env.lxc)), 0o755); err != nil {
 		t.Fatal(err)
@@ -148,7 +148,7 @@ func TestWithCodexVendorsArePairedHarnesses(t *testing.T) {
 			!slices.Equal(profile.PersistentState, []provisioning.PersistentDirectory{{Device: "withcodex-home", HostDirectory: "withcodex", ContainerPath: "/root/.withcodex"}}) {
 			t.Fatalf("%s: profile = %+v", vendor.ID, profile)
 		}
-		if vendor.KeyVariable == "" || !strings.HasPrefix(vendor.BaseURL, "https://") || len(vendor.Models) == 0 || vendor.CheckKey == nil {
+		if vendor.KeyVariable == "" || !strings.HasPrefix(vendor.Responses.BaseURL, "https://") || len(vendor.ResponsesModels()) == 0 || vendor.CheckKey == nil {
 			t.Fatalf("%s: vendor = %+v", vendor.ID, vendor)
 		}
 	}
@@ -183,7 +183,7 @@ func TestWithCodexRunsCodexAgainstTheVendor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run() = %v", err)
 	}
-	model := env.vendor.Models[0]
+	model := env.vendor.ResponsesModels()[0]
 	variables, args := env.launch()
 	if variables[env.vendor.KeyVariable] != "vendor-key" || variables["CODEX_HOME"] != "/root/.withcodex/"+env.vendor.ID || variables["OTHER"] != "kept" {
 		t.Fatalf("variables = %v", variables)
@@ -197,7 +197,7 @@ func TestWithCodexRunsCodexAgainstTheVendor(t *testing.T) {
 		`model_provider="` + providerName + `"`,
 		`model_context_window=1000000`,
 		`model_catalog_json="/root/.withcodex/` + env.vendor.ID + `/model-catalog.json"`,
-		`model_providers.` + providerName + `.base_url="` + env.vendor.BaseURL + `"`,
+		`model_providers.` + providerName + `.base_url="` + env.vendor.Responses.BaseURL + `"`,
 		`model_providers.` + providerName + `.env_key="` + env.vendor.KeyVariable + `"`,
 		`model_providers.` + providerName + `.wire_api="responses"`,
 	} {
@@ -227,7 +227,7 @@ func TestWithCodexRunsCodexAgainstTheVendor(t *testing.T) {
 			Levels           json.RawMessage `json:"supported_reasoning_levels"`
 		} `json:"models"`
 	}
-	if err := json.Unmarshal(catalog, &decoded); err != nil || len(decoded.Models) != len(env.vendor.Models) ||
+	if err := json.Unmarshal(catalog, &decoded); err != nil || len(decoded.Models) != len(env.vendor.ResponsesModels()) ||
 		decoded.Models[0].Slug != model.ID || decoded.Models[0].DefaultReasoning != nil || string(decoded.Models[0].Levels) != "[]" {
 		t.Fatalf("published catalog = %s (%v)", catalog, err)
 	}

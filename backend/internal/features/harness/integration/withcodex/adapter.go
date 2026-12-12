@@ -11,7 +11,7 @@ import (
 	"net/http"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendorkey"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendors"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
@@ -24,7 +24,7 @@ import (
 // handoffs; its ImageViewer; and its HistoryImporter. It checks keys with
 // client, or a default one when nil.
 type Adapter struct {
-	vendor Vendor
+	vendor vendor
 	client *http.Client
 }
 
@@ -71,9 +71,10 @@ func (Adapter) ClassifyFailure(adapter.Failure) error {
 // Codex's default and plan modes. Without a key the same list is a
 // fallback, with a warning and ErrNoKey.
 func (a Adapter) Capabilities(_ context.Context, login adapter.Login) (service.Capabilities, error) {
-	models := make([]service.ModelCapability, len(a.vendor.Models))
-	for index, model := range a.vendor.Models {
-		models[index] = model.capability(a.vendor.Label, index == 0)
+	offered := a.vendor.models()
+	models := make([]service.ModelCapability, len(offered))
+	for index, model := range offered {
+		models[index] = model.Capability(a.vendor.Label, index == 0)
 	}
 	caps := service.Capabilities{
 		Provider: a.vendor.providerID(), Label: a.vendor.harnessLabel(), Source: service.CapabilitySourceLive,
@@ -101,14 +102,14 @@ func (a Adapter) Prepare(_ context.Context, run adapter.Run, _ adapter.Login) (a
 
 // ValidateKeyFormat rejects a key that cannot be one.
 func (a Adapter) ValidateKeyFormat(_ string, keys map[string]string) error {
-	return vendorkey.CheckFormat(keys[a.vendor.KeyVariable])
+	return vendors.CheckFormat(keys[a.vendor.KeyVariable])
 }
 
 // ValidateKey checks the key's format, then asks the vendor whether it
 // takes it.
 func (a Adapter) ValidateKey(ctx context.Context, _ string, keys map[string]string) error {
 	key := keys[a.vendor.KeyVariable]
-	if err := vendorkey.CheckFormat(key); err != nil {
+	if err := vendors.CheckFormat(key); err != nil {
 		return err
 	}
 	return a.vendor.CheckKey(ctx, a.client, key)

@@ -8,7 +8,7 @@ The agent harnesses Remote runs (Claude Code, Codex, and others): signing in to 
 
 ## Paired harnesses
 
-A paired harness runs one CLI against another vendor's models, such as "MiniMax (Claude)" (Claude Code with MiniMax's models) or "MiniMax (Codex)". The catalog marks it with `pairing` (its CLI family and the vendor). Settings → Harnesses groups paired harnesses by family: a card for each vendor with a saved key, and a picker to add another vendor's key. The chat's agent picker lists a paired harness only once it has a saved key, and keeps the one a chat already uses ([`harnessAuthRegistryService.listedProviders`](../../core/services/harnessAuthRegistryService.ts)).
+A paired harness runs one CLI against another vendor's models, such as "MiniMax (Claude)" (Claude Code with MiniMax's models) or "MiniMax (Codex)". The catalog marks it with `pairing` (its CLI family and the vendor). Settings → Harnesses lists them under **Other models with your API key**: a card for each vendor with a saved key, and a form to add one, which picks the CLI family, then a vendor that family offers. The chat's agent picker lists a paired harness only once it has a saved key, and keeps the one a chat already uses ([`harnessAuthRegistryService.listedProviders`](../../core/services/harnessAuthRegistryService.ts)).
 
 ## Interfaces
 

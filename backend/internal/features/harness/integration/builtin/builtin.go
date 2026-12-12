@@ -27,18 +27,18 @@ type CLI struct {
 // CLIs returns the compiled-in CLIs in their reviewed registration order,
 // which is the order the catalog, the agent picker, and host installs use:
 // the harnesses of their own CLIs, then Claude Code and Codex with each
-// other vendor's models.
+// other vendor's models, MiniMax's Codex harness first among Codex's.
 func CLIs() []CLI {
 	clis := []CLI{
 		{Package: "claude", NewFactory: claude.NewFactory},
 		{Package: "codex", NewFactory: codex.NewFactory},
-		{Package: "minimax", NewFactory: minimax.NewFactory},
 		{Package: "kimi", NewFactory: kimi.NewFactory},
 		{Package: "antigravity", NewFactory: antigravity.NewFactory},
 	}
 	for _, vendor := range withclaude.Vendors() {
 		clis = append(clis, CLI{Package: "withclaude", NewFactory: withclaude.NewFactory(vendor)})
 	}
+	clis = append(clis, CLI{Package: "minimax", NewFactory: minimax.NewFactory})
 	for _, vendor := range withcodex.Vendors() {
 		clis = append(clis, CLI{Package: "withcodex", NewFactory: withcodex.NewFactory(vendor)})
 	}

@@ -14,7 +14,7 @@ import (
 	"time"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendorkey"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendors"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/withclaude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
@@ -38,7 +38,7 @@ printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"num_turns"
 // withClaudeFakeLXC on PATH.
 type withClaudeEnv struct {
 	t        *testing.T
-	vendor   withclaude.Vendor
+	vendor   vendors.Vendor
 	accounts *minimaxAccountStore
 	projects *minimaxProjects
 	lxc      string
@@ -58,7 +58,7 @@ func withClaudeNewEnv(t *testing.T) *withClaudeEnv {
 	}))
 	t.Cleanup(server.Close)
 	env.vendor = withclaude.Vendors()[0]
-	env.vendor.CheckKey = vendorkey.Bearer(server.URL + "/v1/models")
+	env.vendor.CheckKey = vendors.Bearer(server.URL + "/v1/models")
 	env.vendor.Quota = nil
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "lxc"), []byte(strings.ReplaceAll(withClaudeFakeLXC, "@DIR@", env.lxc)), 0o755); err != nil {
@@ -157,7 +157,7 @@ func TestWithClaudeVendorsArePairedHarnesses(t *testing.T) {
 			t.Fatalf("%s: two vendors share an ID", vendor.ID)
 		}
 		homes[vendor.ID] = true
-		if len(vendor.Models) == 0 || !strings.HasPrefix(vendor.BaseURL, "https://") || vendor.CheckKey == nil {
+		if len(vendor.AnthropicModels()) == 0 || !strings.HasPrefix(vendor.Anthropic.BaseURL, "https://") || vendor.CheckKey == nil {
 			t.Fatalf("%s: vendor = %+v", vendor.ID, vendor)
 		}
 	}
@@ -191,7 +191,7 @@ func TestWithClaudeRunsClaudeCodeAgainstTheVendor(t *testing.T) {
 	}
 
 	provider := runtime.Lookup(service.ProviderID("withclaude-" + env.vendor.ID))
-	for _, requested := range []string{"", "claude-opus-4", env.vendor.Models[1].ID} {
+	for _, requested := range []string{"", "claude-opus-4", env.vendor.AnthropicModels()[1].ID} {
 		runCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		err := provider.Run(runCtx, service.RunRequest{
 			Provider: service.ProviderID("withclaude-" + env.vendor.ID), ProjectID: "project", ConversationID: "chat", Prompt: "hi", Model: requested,
@@ -201,15 +201,15 @@ func TestWithClaudeRunsClaudeCodeAgainstTheVendor(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Run(%q) = %v", requested, err)
 		}
-		model := env.vendor.Models[0]
-		if requested == env.vendor.Models[1].ID {
-			model = env.vendor.Models[1]
+		model := env.vendor.AnthropicModels()[0]
+		if requested == env.vendor.AnthropicModels()[1].ID {
+			model = env.vendor.AnthropicModels()[1]
 		}
 		variables, args := env.launch()
 		want := map[string]string{
-			"ANTHROPIC_BASE_URL": env.vendor.BaseURL, "ANTHROPIC_AUTH_TOKEN": "vendor-key",
+			"ANTHROPIC_BASE_URL": env.vendor.Anthropic.BaseURL, "ANTHROPIC_AUTH_TOKEN": "vendor-key",
 			"ANTHROPIC_MODEL": model.ID, "ANTHROPIC_DEFAULT_SONNET_MODEL": model.ID, "ANTHROPIC_DEFAULT_OPUS_MODEL": model.ID,
-			"CLAUDE_CODE_SUBAGENT_MODEL": model.ID, "ANTHROPIC_DEFAULT_HAIKU_MODEL": env.vendor.FastModel,
+			"CLAUDE_CODE_SUBAGENT_MODEL": model.ID, "ANTHROPIC_DEFAULT_HAIKU_MODEL": env.vendor.Anthropic.FastModel,
 			"CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1000000", "CLAUDE_CONFIG_DIR": "/root/.withclaude/" + env.vendor.ID,
 			"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "OTHER": "kept",
 		}
@@ -263,22 +263,22 @@ func TestVendorKeyChecks(t *testing.T) {
 		w.WriteHeader(status)
 	}))
 	defer server.Close()
-	bearer := vendorkey.Bearer(server.URL + "/models")
-	probe := vendorkey.Messages(server.URL+"/anthropic/", "fast-model")
+	bearer := vendors.Bearer(server.URL + "/models")
+	probe := vendors.Messages(server.URL+"/anthropic/", "fast-model")
 	for _, test := range []struct {
 		name   string
-		check  vendorkey.Check
+		check  vendors.Check
 		status int
 		want   error
 	}{
 		{"read taken", bearer, http.StatusOK, nil},
 		{"read rejected", bearer, http.StatusUnauthorized, auth.ErrAPIKeyRejected},
 		{"read forbidden", bearer, http.StatusForbidden, auth.ErrAPIKeyRejected},
-		{"read failed", bearer, http.StatusBadRequest, vendorkey.ErrUnavailable},
-		{"read redirected", bearer, http.StatusFound, vendorkey.ErrUnavailable},
+		{"read failed", bearer, http.StatusBadRequest, vendors.ErrUnavailable},
+		{"read redirected", bearer, http.StatusFound, vendors.ErrUnavailable},
 		{"probe refused", probe, http.StatusBadRequest, nil},
 		{"probe rejected", probe, http.StatusUnauthorized, auth.ErrAPIKeyRejected},
-		{"probe failed", probe, http.StatusInternalServerError, vendorkey.ErrUnavailable},
+		{"probe failed", probe, http.StatusInternalServerError, vendors.ErrUnavailable},
 	} {
 		status = test.status
 		err := test.check(context.Background(), nil, "the-key")

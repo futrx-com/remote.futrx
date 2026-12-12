@@ -27,7 +27,7 @@ import (
 //   - Importing or probing incoming history: handoffs into Claude Code
 //     quote the history in the prompt.
 //   - Efforts and Fast mode: they are Claude models' settings.
-func manifest(vendor Vendor) adapter.Manifest {
+func manifest(vendor vendor) adapter.Manifest {
 	install := claude.CLISpec()
 	install.Name = vendor.harnessLabel()
 	return adapter.Manifest{

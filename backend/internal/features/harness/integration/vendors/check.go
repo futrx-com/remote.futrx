@@ -1,7 +1,4 @@
-// Package vendorkey checks API keys with the model vendors whose models
-// Remote runs in another harness's CLI, such as Claude Code or Codex with
-// MiniMax's models.
-package vendorkey
+package vendors
 
 import (
 	"context"

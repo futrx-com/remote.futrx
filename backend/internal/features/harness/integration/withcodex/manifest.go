@@ -27,7 +27,7 @@ import (
 //     quote the history in the prompt.
 //   - Efforts and plan limits: Remote leaves reasoning to the vendor and
 //     reads no vendor's limits here.
-func manifest(vendor Vendor) adapter.Manifest {
+func manifest(vendor vendor) adapter.Manifest {
 	return adapter.Manifest{
 		ID:      vendor.providerID(),
 		Label:   vendor.harnessLabel(),

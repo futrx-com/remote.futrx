@@ -72,9 +72,10 @@ or **MiniMax (Codex)**. Until a provider has a key, chats do not list it.
 
 To add one:
 
-1. Open **Settings → Harnesses** and find **Claude Code with other models** or
-   **Codex with other models**.
-2. Choose a provider under **Choose a model provider…**, then **Add provider**.
+1. Open **Settings → Harnesses** and find **Other models with your API key**.
+2. Pick the CLI, **Claude Code** or **Codex**, then a provider under
+   **Choose a provider…**, and choose **Add provider**. The list shows only
+   the providers that CLI can use.
 3. Follow the link to get a key from the provider, give the key a label, paste
    it, and choose **Save API key**. Remote asks the provider whether it takes
    the key before saving it.

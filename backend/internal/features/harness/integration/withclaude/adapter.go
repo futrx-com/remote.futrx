@@ -10,7 +10,7 @@ import (
 	"net/http"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendorkey"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendors"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
@@ -20,7 +20,7 @@ import (
 // its KeyValidator; and its ContextExporter for handoffs. It checks keys
 // with client, or a default one when nil.
 type Adapter struct {
-	vendor Vendor
+	vendor vendor
 	client *http.Client
 }
 
@@ -38,11 +38,11 @@ var (
 	_ adapter.QuotaReader          = quotaAdapter{}
 )
 
-// newAdapter returns vendor's adapter, checking keys with client: with a
+// newAdapter returns v's adapter, checking keys with client: with a
 // QuotaReader when the vendor has plan limits Remote reads.
-func newAdapter(vendor Vendor, client *http.Client) adapter.RemoteHarnessAdapter {
-	base := Adapter{vendor: vendor, client: client}
-	if vendor.Quota != nil {
+func newAdapter(v vendors.Vendor, client *http.Client) adapter.RemoteHarnessAdapter {
+	base := Adapter{vendor: vendor{v}, client: client}
+	if v.Quota != nil {
 		return quotaAdapter{base}
 	}
 	return base
@@ -64,7 +64,7 @@ func (a Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Laun
 	if err != nil {
 		return adapter.LaunchSpec{}, err
 	}
-	spec.Env = append(spec.Env, a.vendor.model(run.Request.Model).environment()...)
+	spec.Env = append(spec.Env, modelEnvironment(a.vendor.model(run.Request.Model))...)
 	return spec, nil
 }
 
@@ -82,9 +82,10 @@ func (Adapter) ClassifyFailure(failure adapter.Failure) error {
 // Claude Code's default and plan modes. Without a key the same list is a
 // fallback, with a warning and ErrNoKey.
 func (a Adapter) Capabilities(_ context.Context, login adapter.Login) (service.Capabilities, error) {
-	models := make([]service.ModelCapability, len(a.vendor.Models))
-	for index, model := range a.vendor.Models {
-		models[index] = model.capability(a.vendor.Label, index == 0)
+	offered := a.vendor.models()
+	models := make([]service.ModelCapability, len(offered))
+	for index, model := range offered {
+		models[index] = model.Capability(a.vendor.Label, index == 0)
 	}
 	caps := service.Capabilities{
 		Provider: a.vendor.providerID(), Label: a.vendor.harnessLabel(), Source: service.CapabilitySourceLive,
@@ -108,14 +109,14 @@ func (a Adapter) Prepare(_ context.Context, run adapter.Run, _ adapter.Login) (a
 
 // ValidateKeyFormat rejects a key that cannot be one.
 func (Adapter) ValidateKeyFormat(_ string, keys map[string]string) error {
-	return vendorkey.CheckFormat(keys[tokenVariable])
+	return vendors.CheckFormat(keys[tokenVariable])
 }
 
 // ValidateKey checks the key's format, then asks the vendor whether it
 // takes it.
 func (a Adapter) ValidateKey(ctx context.Context, _ string, keys map[string]string) error {
 	key := keys[tokenVariable]
-	if err := vendorkey.CheckFormat(key); err != nil {
+	if err := vendors.CheckFormat(key); err != nil {
 		return err
 	}
 	return a.vendor.CheckKey(ctx, a.client, key)

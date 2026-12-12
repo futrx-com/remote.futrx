@@ -1,113 +1,82 @@
 package withclaude
 
 import (
-	"context"
 	"strconv"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendorkey"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendors"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-// Vendor is a model vendor with an Anthropic-compatible endpoint Claude
-// Code can use, and what Remote knows about it: where to get a key and how
-// to check one, its models, and how to read its plan limits.
-type Vendor struct {
-	// ID names the vendor in its harness's ID, "withclaude-<ID>", and its
-	// home, .withclaude/<ID>. Changing it is a data migration.
-	ID string
-	// Label names the vendor, as in "MiniMax (Claude)".
-	Label string
-	// BaseURL is the vendor's Anthropic-compatible endpoint.
-	BaseURL string
-	// KeyLabel names the key, KeyURL is where users create one, and
-	// KeyURLLabel is that link's label.
-	KeyLabel    string
-	KeyURL      string
-	KeyURLLabel string
-	// CheckKey asks the vendor whether it takes a key.
-	CheckKey vendorkey.Check
-	// Models are the models offered, the first by default.
-	Models []Model
-	// FastModel runs Claude Code's background tasks, such as titles.
-	FastModel string
-	// Env are more variables the vendor asks Claude Code to run with.
-	Env []string
-	// Quota reads the plan limits of a key, or is nil when Remote reads
-	// none for the vendor.
-	Quota func(ctx context.Context, key string) ([]service.Quota, error)
+// vendor is a catalog vendor with an Anthropic-compatible endpoint, as its
+// Claude Code harness sees it.
+type vendor struct {
+	vendors.Vendor
 }
 
-// Model is one of a vendor's models: its ID at the vendor, its label, and
-// its context window in tokens.
-type Model struct {
-	ID            string
-	Label         string
-	ContextWindow int
+// Vendors returns the catalog's vendors with an Anthropic-compatible
+// endpoint, in catalog order: one harness each.
+func Vendors() []vendors.Vendor {
+	var claude []vendors.Vendor
+	for _, v := range vendors.Catalog() {
+		if v.Anthropic != nil {
+			claude = append(claude, v)
+		}
+	}
+	return claude
 }
 
 // providerID returns the ID of the vendor's harness.
-func (v Vendor) providerID() service.ProviderID {
+func (v vendor) providerID() service.ProviderID {
 	return service.ProviderID(family + "-" + v.ID)
 }
 
 // harnessLabel returns the label of the vendor's harness, such as
 // "MiniMax (Claude)".
-func (v Vendor) harnessLabel() string {
+func (v vendor) harnessLabel() string {
 	return v.Label + " (" + shortLabel + ")"
 }
 
 // homeDir returns the vendor harness's home relative to the user's home:
 // a folder named after the vendor in the family's persistent folder.
-func (v Vendor) homeDir() string {
+func (v vendor) homeDir() string {
 	return stateDir + "/" + v.ID
+}
+
+// models returns the models offered at the vendor's Anthropic-compatible
+// endpoint.
+func (v vendor) models() []vendors.Model {
+	return v.AnthropicModels()
 }
 
 // model returns the model a run asking for requested uses: that one when
 // the vendor offers it, otherwise the vendor's first.
-func (v Vendor) model(requested string) Model {
-	for _, model := range v.Models {
-		if model.ID == requested {
-			return model
-		}
-	}
-	if len(v.Models) == 0 {
-		return Model{}
-	}
-	return v.Models[0]
+func (v vendor) model(requested string) vendors.Model {
+	return vendors.Pick(v.models(), requested)
 }
 
 // keyEnvironment returns the variables every command of the vendor's
 // harness runs with besides its key: the endpoint, the model for
 // background tasks, no nonessential traffic, and the vendor's own.
-func (v Vendor) keyEnvironment() []string {
-	environment := []string{baseURLVariable + "=" + v.BaseURL, nonessentialTrafficEnv}
-	if v.FastModel != "" {
-		environment = append(environment, haikuModelVariable+"="+v.FastModel, smallFastModelVariable+"="+v.FastModel)
+func (v vendor) keyEnvironment() []string {
+	environment := []string{baseURLVariable + "=" + v.Anthropic.BaseURL, nonessentialTrafficEnv}
+	if v.Anthropic.FastModel != "" {
+		environment = append(environment, haikuModelVariable+"="+v.Anthropic.FastModel, smallFastModelVariable+"="+v.Anthropic.FastModel)
 	}
-	return append(environment, v.Env...)
+	return append(environment, v.Anthropic.Env...)
 }
 
-// environment returns the variables that run the model in Claude Code:
-// as the main model, behind the opus and sonnet aliases, for subagents,
-// and with its context window.
-func (m Model) environment() []string {
+// modelEnvironment returns the variables that run model in Claude Code: as
+// the main model, behind the opus and sonnet aliases, for subagents, and
+// with its context window.
+func modelEnvironment(model vendors.Model) []string {
 	environment := []string{
-		modelVariable + "=" + m.ID,
-		opusModelVariable + "=" + m.ID,
-		sonnetModelVariable + "=" + m.ID,
-		subagentModelVariable + "=" + m.ID,
+		modelVariable + "=" + model.ID,
+		opusModelVariable + "=" + model.ID,
+		sonnetModelVariable + "=" + model.ID,
+		subagentModelVariable + "=" + model.ID,
 	}
-	if m.ContextWindow > 0 {
-		environment = append(environment, contextWindowVariable+"="+strconv.Itoa(m.ContextWindow))
+	if model.ContextWindow > 0 {
+		environment = append(environment, contextWindowVariable+"="+strconv.Itoa(model.ContextWindow))
 	}
 	return environment
-}
-
-// capability returns the model as the platform lists it, from vendor.
-func (m Model) capability(vendor string, first bool) service.ModelCapability {
-	label := m.Label
-	if label == "" {
-		label = m.ID
-	}
-	return service.ModelCapability{ID: m.ID, Label: label, Description: vendor, ContextWindowTokens: m.ContextWindow, ProviderDefault: first}
 }

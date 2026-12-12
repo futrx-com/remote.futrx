@@ -8,6 +8,7 @@ import (
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/withclaude"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/withcodex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
@@ -30,19 +31,13 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 			t.Fatalf("descriptor %q has no aligned profile", descriptor.ID)
 		}
 	}
-	want := []service.ProviderID{
-		service.ProviderClaude,
-		service.ProviderCodex,
-		service.ProviderMiniMax,
-		service.ProviderKimi,
-		service.ProviderAntigravity,
-		"withclaude-minimax",
-		"withclaude-glm",
-		"withclaude-deepseek",
-		"withclaude-kimi",
-		"withcodex-glm",
-		"withcodex-deepseek",
-		"withcodex-kimi",
+	want := []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderKimi, service.ProviderAntigravity}
+	for _, vendor := range withclaude.Vendors() {
+		want = append(want, service.ProviderID("withclaude-"+vendor.ID))
+	}
+	want = append(want, service.ProviderMiniMax)
+	for _, vendor := range withcodex.Vendors() {
+		want = append(want, service.ProviderID("withcodex-"+vendor.ID))
 	}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("agent order = %v, want %v", ids, want)

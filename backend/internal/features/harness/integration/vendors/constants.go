@@ -1,4 +1,4 @@
-package vendorkey
+package vendors
 
 import "time"
 
