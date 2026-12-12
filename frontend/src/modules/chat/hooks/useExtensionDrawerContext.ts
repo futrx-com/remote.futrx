@@ -1,4 +1,3 @@
-import { browserDeviceId } from "@/core/state/persistent/browserDevice.ts";
 import {
   PROJECT_PREVIEW_PORT_RANGE,
   PROJECT_PREVIEW_URL,
@@ -7,7 +6,6 @@ import { PUBLIC_HOSTNAME } from "@/core/constants/runtime.ts";
 
 export function useExtensionDrawerContext(projectSlug?: string) {
   return {
-    browserDeviceId,
     projectPreviewUrl(port: number) {
       const { min, max } = PROJECT_PREVIEW_PORT_RANGE;
       if (

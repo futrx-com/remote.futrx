@@ -69,7 +69,6 @@ func (c chatRuns) Start(input chatservice.PromptInput, transient func(chat.Event
 		Prompt:        input.Prompt,
 		Actor:         runservice.Actor{Email: input.Email, IsAdmin: input.IsAdmin},
 		ParentContext: input.ParentContext,
-		BrowserDevice: input.BrowserDevice,
 	}, transient)
 	return err
 }

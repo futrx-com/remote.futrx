@@ -696,12 +696,6 @@ func (s *Service) ProjectSocketTarget(ctx context.Context, instanceID string) (S
 	return s.webTargets.socket(ctx, instanceID)
 }
 
-// BrowserViewer returns the viewer id of the device the prompt came from in
-// the project's running Browser installation, or "" without one.
-func (s *Service) BrowserViewer(ctx context.Context, projectID, email, device string) (string, error) {
-	return s.webTargets.browserViewer(ctx, projectID, email, device)
-}
-
 // RequireWebAccess guards current application launch, direct HTTP and WebSocket
 // admission. Instance identity comes from the store, never a forwarded header.
 // The actor is the one carried by ctx.

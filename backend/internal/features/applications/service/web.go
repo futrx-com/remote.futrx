@@ -6,11 +6,10 @@ import (
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 // webTargets resolves the running project installations that serve a web
-// origin, a relayed socket, or the Browser viewer. Caller and project
+// origin, or a relayed socket. Caller and project
 // authorization belong to the caller of these lookups.
 type webTargets struct {
 	registry Registry
@@ -110,22 +109,6 @@ func (w *webTargets) socket(ctx context.Context, instanceID string) (SocketTarge
 		return SocketTarget{}, false, nil
 	}
 	return SocketTarget{InstanceID: instance.ID, ProjectID: instance.ProjectID, Port: application.Socket.Port}, true, nil
-}
-
-// browserViewer returns the viewer id of email's device in the project's
-// running Browser installation, or "" without one.
-func (w *webTargets) browserViewer(ctx context.Context, projectID, email, device string) (string, error) {
-	instances, err := w.store.ListProject(ctx, projectID)
-	if err != nil {
-		return "", err
-	}
-	for _, instance := range instances {
-		if instance.ApplicationID == "browser" && instance.ProjectID == projectID &&
-			instance.Scope == applications.ScopeProject && instance.Status == applications.StatusRunning {
-			return api.BrowserViewerID(instance.Env[api.BrowserAccessTokenKey], email, device), nil
-		}
-	}
-	return "", nil
 }
 
 // ValidWebSubdomain requires one DNS label without the reserved -- separator.

@@ -7,7 +7,6 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 func TestWebPortRequiresRunningDeclaredProjectInstallation(t *testing.T) {
@@ -140,32 +139,6 @@ func TestProjectSocketTargetRequiresARunningProjectSocket(t *testing.T) {
 	broken := service.New(registry, &svcFakeStore{getErr: svcErr}, nil, nil, nil)
 	if _, _, err := broken.ProjectSocketTarget(ctx, "running"); !errors.Is(err, svcErr) {
 		t.Fatalf("socket store failure = %v", err)
-	}
-}
-
-func TestBrowserViewerUsesTheRunningBrowserInstallation(t *testing.T) {
-	ctx := context.Background()
-	token := "browser-token"
-	store := &svcFakeStore{byProject: map[string][]applications.Instance{
-		"p1": {
-			{ID: "stopped", ApplicationID: "browser", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusStopped},
-			{ID: "running", ApplicationID: "browser", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusRunning,
-				Env: map[string]string{api.BrowserAccessTokenKey: token}},
-		},
-		"p2": {{ID: "other", ApplicationID: "editor", ProjectID: "p2", Scope: applications.ScopeProject, Status: applications.StatusRunning}},
-	}}
-	s := service.New(&svcFakeRegistry{}, store, nil, nil, nil)
-
-	viewer, err := s.BrowserViewer(ctx, "p1", "user@example.com", "laptop")
-	if err != nil || viewer != api.BrowserViewerID(token, "user@example.com", "laptop") {
-		t.Fatalf("viewer = %q, %v", viewer, err)
-	}
-	if viewer, err := s.BrowserViewer(ctx, "p2", "user@example.com", "laptop"); err != nil || viewer != "" {
-		t.Fatalf("project without a browser = %q, %v", viewer, err)
-	}
-	broken := service.New(&svcFakeRegistry{}, &svcFakeStore{listProjectErr: svcErr}, nil, nil, nil)
-	if _, err := broken.BrowserViewer(ctx, "p1", "user@example.com", "laptop"); !errors.Is(err, svcErr) {
-		t.Fatalf("browser viewer store failure = %v", err)
 	}
 }
 

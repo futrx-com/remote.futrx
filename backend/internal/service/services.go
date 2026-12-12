@@ -426,7 +426,6 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			host.SetAgentTurns(applicationsService)
 		}
 		promptService.SetApplicationToolIssuer(applicationsService)
-		promptService.SetBrowserViewerResolver(applicationsService)
 		applicationsService.StartBackground(ctx)
 		// A Remote release may carry new container programs for copies that
 		// are already running; bring them current instead of waiting for a

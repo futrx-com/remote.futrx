@@ -892,7 +892,7 @@ func TestChatSocketRoute(t *testing.T) {
 
 	// A prompt is acknowledged, stored with its author, and answered. The
 	// client cannot choose the author.
-	socket.send(`{"type":"prompt","text":"ping","clientId":"q-1","browserDevice":"dev-1","userEmail":"spoofed@example.com"}`)
+	socket.send(`{"type":"prompt","text":"ping","clientId":"q-1","userEmail":"spoofed@example.com"}`)
 	socket.expect(map[string]any{"type": "system", "subtype": "prompt_accepted", "data": map[string]any{"clientId": "q-1"}})
 	user := socket.expect(map[string]any{"type": "user", "text": "ping"})
 	if user["userEmail"] != nil {
