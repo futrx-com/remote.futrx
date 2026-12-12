@@ -41,7 +41,7 @@ of a login kept in a folder, and a login kept in both files and a folder
 | Interface | Implement when | Used for |
 | --- | --- | --- |
 | `Preparer` | Work is needed before launch, such as resolving the model with the run's key | Returns the run `Launch` receives, and extra assets |
-| `ContextExporter` | `Handoff.NativeCompaction` is set (required) | Reading or compacting the CLI's own session for a handoff: the native items, and the compaction's usage and plan-limit readings, which the platform records like a run's |
+| `ContextExporter` | `Handoff.NativeCompaction` is set (required) | Reading or compacting the CLI's own session for a handoff: the native items, and the compaction's usage and plan-limit readings, which the platform records like a run's. With `Handoff.ProbeIncoming`, it also compacts incoming history on an isolated receiver session and names that session, which a later run restores (`RestoreCompactedSession`) |
 | `QuotaReader` | `Platform.Quota` is set (required) | One login's plan limits; the platform picks which logins and when |
 | `FailureReader` | The CLI may keep why a run failed only in its own files | After a failed run, reading the reason through the `Machine` the run ran on; a non-nil error replaces `ClassifyFailure`'s |
 | `CredentialChecker` | A file-based login needs more than "the files exist" | Sign-in status, the end of a login, and before and after copying a login into a container |

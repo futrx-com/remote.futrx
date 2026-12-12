@@ -602,7 +602,7 @@ func (p *provider) export(ctx context.Context, t *turn) error {
 	if err != nil {
 		return err
 	}
-	t.emit(stamp(service.Event{Type: service.EventNativeContext, Data: exported.Items}))
+	t.emit(stamp(service.Event{Type: service.EventNativeContext, Data: exported.Items, SessionID: exported.SessionID}))
 	completion := service.Event{Type: service.EventRunCompleted}
 	if exported.Usage != nil {
 		completion.Usage = exported.Usage.Raw()

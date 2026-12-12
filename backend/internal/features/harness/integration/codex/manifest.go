@@ -12,7 +12,9 @@ import (
 // project containers through `codex app-server`; resumes and forks
 // threads, also at a completed turn; runs plan mode natively; applies the
 // user's approval and sandbox policies and asks the user for approvals and
-// answers during a turn; reports plan limits; and signs in with ChatGPT
+// answers during a turn; reads or compacts its own threads for a handoff,
+// imports incoming history into an isolated thread, and compacts it there
+// to check that it fits; reports plan limits; and signs in with ChatGPT
 // through Remote, which runs `codex login --device-auth` and shows its
 // link and code. Users may keep several saved accounts, each run in its
 // own copy of the CLI home with the user's AGENTS.md, config.toml, and
@@ -25,8 +27,6 @@ import (
 //
 // Not claimed, and why:
 //   - Steering and background jobs: Remote sends one turn per run.
-//   - Handoffs: reading and compacting Codex's own threads comes with the
-//     ContextExporter; until then, handoffs into Codex quote the history.
 //   - Input beyond text and skills, MCP servers, extensions, and options:
 //     Remote sends Codex text and skills alone, and its preferences
 //     (effort, service tier, approval and sandbox policies) arrive with the
@@ -43,6 +43,7 @@ func manifest() adapter.Manifest {
 		Features: adapter.Features{
 			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
 			Turns:    adapter.TurnFeatures{PlanMode: true, ExecutionPolicies: true, Interactions: true},
+			Handoff:  adapter.HandoffFeatures{NativeCompaction: true, NativeHistoryImport: true, ProbeIncoming: true},
 			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
 		},
 		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{

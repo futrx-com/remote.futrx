@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
@@ -65,12 +64,11 @@ func (r *exportRollout) file(ctx context.Context, thread string) (harnessruntime
 		target.Container = &harnessruntime.ContainerCommandSpec{ContainerName: r.container}
 	}
 	path, err := target.SessionFile(ctx, filepath.Join(r.home, "sessions"), r.path)
-	name := filepath.Base(path)
 	if err != nil {
 		return target, "", err
 	}
-	if !validThread(thread) || !strings.HasPrefix(name, "rollout-") || !strings.HasSuffix(name, "-"+thread+".jsonl") {
-		return target, "", errors.New("invalid native fork rollout")
+	if err := checkRolloutName(path, thread); err != nil {
+		return target, "", err
 	}
 	return target, path, nil
 }
@@ -87,21 +85,7 @@ func (r *exportRollout) read(ctx context.Context, thread, operation string) (str
 		return "", err
 	}
 	if operation == "snapshot" {
-		h := rolloutHistory{target: target, root: r.home, cursor: r.cursor, seen: map[string]bool{}, readable: true}
-		if err = h.load(ctx, path, thread, -1, true); err != nil {
-			return "", err
-		}
-		if !h.readable || len(h.items) == 0 || (r.cursor != "" && !h.complete) {
-			return "", errors.New("cannot verify the completed Codex turn in the fork rollout")
-		}
-		if len(h.instructions) > 0 && string(h.instructions) != "null" {
-			item, err := json.Marshal(map[string]any{"type": "base_instructions", "instructions": h.instructions})
-			if err != nil {
-				return "", err
-			}
-			h.items = append([]json.RawMessage{item}, h.items...)
-		}
-		items, err := json.Marshal(h.items)
+		items, err := snapshotItems(ctx, target, r.home, path, thread, r.cursor)
 		return string(items), err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)

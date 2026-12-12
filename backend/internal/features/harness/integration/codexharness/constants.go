@@ -21,6 +21,15 @@ const (
 	exchangeFirstCallID  = 2
 )
 
+// An export's compaction checkpoint is read for up to
+// compactionReadTimeout after the compaction completed, every
+// compactionPollInterval; then the server has exportCloseGrace to exit.
+const (
+	compactionReadTimeout  = 5 * time.Second
+	compactionPollInterval = 100 * time.Millisecond
+	exportCloseGrace       = 5 * time.Second
+)
+
 const localOpenAIProvider = "openai_local_compact"
 
 // The pinned app-server enforces this character count across all text items

@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 
-	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/google/uuid"
 )
@@ -19,11 +19,23 @@ type rolloutRow struct {
 	Payload json.RawMessage
 }
 
+// rolloutFiles reads a Codex home's rollout files: on a Target for the
+// hand-written run loop, or through a Machine for an adapter's export.
+type rolloutFiles interface {
+	// Lines visits the lines of the file at path, up to byte end when it is
+	// not negative, until visit says it is done.
+	Lines(ctx context.Context, path string, end int64, visit func([]byte) (bool, error)) error
+	// Matches returns the files under root matching pattern.
+	Matches(ctx context.Context, root, pattern string) ([]string, error)
+	// SessionFile returns path, resolved, when it lies strictly inside root.
+	SessionFile(ctx context.Context, root, path string) (string, error)
+}
+
 // rolloutHistory rebuilds a thread's model-visible history from its rollout
 // file and, for forks, its ancestors' rollouts. It records whether the history
 // is readable (not rolled back) and complete (the cursor turn finished).
 type rolloutHistory struct {
-	target             harnessruntime.Target
+	target             rolloutFiles
 	root, cursor       string
 	seen               map[string]bool
 	items              []json.RawMessage
@@ -173,4 +185,36 @@ func (h *rolloutHistory) parent(ctx context.Context, id string) (string, error) 
 		return "", errors.New("cannot locate unique parent rollout")
 	}
 	return found[0], nil
+}
+
+// snapshotItems returns the history of thread, whose rollout is at path in
+// the Codex home, with its ancestors' and its base instructions first, as a
+// JSON array of rollout items. It fails unless the history is readable and
+// reaches the completed cursor turn, when one is given.
+func snapshotItems(ctx context.Context, files rolloutFiles, home, path, thread, cursor string) (json.RawMessage, error) {
+	h := rolloutHistory{target: files, root: home, cursor: cursor, seen: map[string]bool{}, readable: true}
+	if err := h.load(ctx, path, thread, -1, true); err != nil {
+		return nil, err
+	}
+	if !h.readable || len(h.items) == 0 || (cursor != "" && !h.complete) {
+		return nil, errors.New("cannot verify the completed Codex turn in the fork rollout")
+	}
+	if len(h.instructions) > 0 && string(h.instructions) != "null" {
+		item, err := json.Marshal(map[string]any{"type": "base_instructions", "instructions": h.instructions})
+		if err != nil {
+			return nil, err
+		}
+		h.items = append([]json.RawMessage{item}, h.items...)
+	}
+	return json.Marshal(h.items)
+}
+
+// checkRolloutName reports an error unless thread is a canonical UUID and
+// path names its rollout file.
+func checkRolloutName(path, thread string) error {
+	name := filepath.Base(path)
+	if !validThread(thread) || !strings.HasPrefix(name, "rollout-") || !strings.HasSuffix(name, "-"+thread+".jsonl") {
+		return errors.New("invalid native fork rollout")
+	}
+	return nil
 }

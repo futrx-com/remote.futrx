@@ -171,6 +171,10 @@ type ContextExport struct {
 	Items  json.RawMessage
 	Usage  *service.Usage
 	Quotas []service.Quota
+	// SessionID is the isolated native session the export left behind,
+	// when it left one: a receiver that compacted incoming history names
+	// the session a later run restores (RestoreCompactedSession).
+	SessionID string
 }
 
 // AccountProfile is what the CLI says about one saved account's login.

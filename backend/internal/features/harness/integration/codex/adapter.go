@@ -11,14 +11,16 @@ import (
 )
 
 // Adapter is Codex's RemoteHarnessAdapter, which runs turns through
-// `codex app-server`; its Preparer, which refuses a login that is an API
-// key; its QuotaReader for plan limits; its CredentialChecker for the
+// `codex app-server`; its ContextExporter for handoffs; its Preparer,
+// which refuses a login that is an API key; its QuotaReader for plan
+// limits; its CredentialChecker for the
 // sign-in status; its AccountKeeper for saved accounts; and its
 // HistoryImporter.
 type Adapter struct{}
 
 var (
 	_ adapter.RemoteHarnessAdapter = Adapter{}
+	_ adapter.ContextExporter      = Adapter{}
 	_ adapter.Preparer             = Adapter{}
 	_ adapter.QuotaReader          = Adapter{}
 	_ adapter.CredentialChecker    = Adapter{}
@@ -61,6 +63,16 @@ func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.C
 		return fallbackCapabilities(), ErrNoMachine
 	}
 	return machineCapabilities(ctx, login.Machine)
+}
+
+// ExportContext reads or compacts a Codex thread for a handoff, or compacts
+// incoming history on an isolated receiver thread, through the app server;
+// see codexharness.Export.
+func (Adapter) ExportContext(ctx context.Context, req service.RunRequest, login adapter.Login) (adapter.ContextExport, error) {
+	if login.Machine == nil {
+		return adapter.ContextExport{}, ErrNoMachine
+	}
+	return codexharness.Export(ctx, login.Machine, req, label, nil)
 }
 
 // Prepare refuses a run whose login is an API key, which would bill the
