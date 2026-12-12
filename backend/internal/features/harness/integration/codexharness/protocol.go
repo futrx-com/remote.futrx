@@ -116,8 +116,10 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 }
 
 // Send answers a server request with the user's reply, or interrupts the
-// turn: at once when the turn is known, otherwise as soon as it is, and a
-// turn not yet started is not started at all. Steering is not supported.
+// turn: at once when the turn is known, otherwise as soon as it is. Before
+// the turn is asked for there is nothing to end cleanly, so the interrupt
+// is refused and the platform stops the process. Steering is not
+// supported.
 func (p *protocol) Send(input adapter.Input) (adapter.Output, error) {
 	switch input.Kind {
 	case adapter.InputAnswer:
@@ -125,11 +127,10 @@ func (p *protocol) Send(input adapter.Input) (adapter.Output, error) {
 			return adapter.Output{}, err
 		}
 	case adapter.InputInterrupt:
-		p.interruptWanted = true
-		if !p.turnRequested && p.threadID != "" {
-			// The thread is open but no turn was asked for: none starts.
-			p.end()
+		if !p.turnRequested {
+			return adapter.Output{}, fmt.Errorf("%w: no turn to interrupt yet", adapter.ErrInputUnsupported)
 		}
+		p.interruptWanted = true
 		p.interrupt()
 	default:
 		return adapter.Output{}, adapter.ErrInputUnsupported
@@ -358,12 +359,8 @@ func (p *protocol) importHistory() {
 	p.request("thread/inject_items", appServerInjectRequestID, map[string]any{"threadId": p.threadID, "items": []any{item}})
 }
 
-// startTurn sends the user's turn, unless the run was interrupted first.
+// startTurn sends the user's turn.
 func (p *protocol) startTurn() {
-	if p.interruptWanted {
-		p.end()
-		return
-	}
 	p.turnRequested = true
 	p.request("turn/start", appServerTurnRequestID, buildAppServerTurnParams(p.req, p.threadID, p.parser.req.Model))
 }

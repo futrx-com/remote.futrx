@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
@@ -51,7 +50,7 @@ func TestCodexNativeForkAndResumeRetainSourceAccountHome(t *testing.T) {
 // home on the host (HostDir) and in the container (ContainerDir).
 func codexRunAccountHome(
 	t *testing.T,
-	provider *codex.Provider,
+	provider service.Provider,
 	credentials *codexFakeCodexCredentials,
 	req service.RunRequest,
 ) provisioning.CredentialSpec {

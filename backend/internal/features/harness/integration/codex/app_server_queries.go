@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 // machineCapabilities lists the models and collaboration modes the app
@@ -140,6 +142,9 @@ func readQuota(ctx context.Context, machine adapter.Machine) ([]service.Quota, e
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("Codex usage read timed out: %w", ctx.Err())
 		}
+		if errors.Is(err, codexharness.ErrExchangeUnanswered) {
+			return nil, errors.Join(errors.New("Codex app-server closed before reporting usage"), converseErr)
+		}
 		return nil, errors.Join(fmt.Errorf("Codex could not report usage: %w", err), converseErr)
 	}
 	return codexharness.RateLimitQuotas(results[0], time.Now().UnixMilli()), nil
@@ -236,6 +241,22 @@ func classifyFailure(failure adapter.Failure) error {
 		if strings.Contains(text, marker) {
 			return adapter.ErrNotSignedIn
 		}
+	}
+	return nil
+}
+
+// refuseAPIKeyLogin returns ErrCodexAPIKeyAuth when the host login profile
+// copies into project containers is an API key, before it is copied.
+func refuseAPIKeyLogin(profile provisioning.Profile) error {
+	if len(profile.Credentials.Files) == 0 {
+		return nil
+	}
+	content, err := os.ReadFile(profile.Credentials.Files[0].HostPath)
+	if err != nil {
+		return nil
+	}
+	if err := checkCredential(content); errors.Is(err, ErrCodexAPIKeyAuth) {
+		return err
 	}
 	return nil
 }

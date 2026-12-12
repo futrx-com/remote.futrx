@@ -128,22 +128,30 @@ func (r planUsage) readQuota(ctx context.Context, login adapter.Login) ([]servic
 }
 
 // hostSignedIn reports whether the host holds a login with plan limits to
-// read: one the adapter's AccountKeeper reads as an account's login, or
-// else one its CredentialChecker accepts, or else the login's files.
+// read: one the adapter's AccountKeeper reads as an account's login, when
+// it keeps accounts, and its CredentialChecker accepts, when it can tell,
+// such as not an API key where a subscription is needed; without either,
+// the login's files.
 func (r planUsage) hostSignedIn() bool {
 	p := r.provider
-	if keeper, ok := p.harness.(adapter.AccountKeeper); ok {
+	keeper, keeps := p.harness.(adapter.AccountKeeper)
+	checker, checks := p.harness.(adapter.CredentialChecker)
+	if !keeps && !checks {
+		return loginPresent(p.manifest, p.method, p.host)
+	}
+	if keeps {
 		files, err := hostLoginFiles(p.manifest, p.method, p.host).read()
 		if err != nil {
 			return false
 		}
-		_, err = keeper.ReadLogin(p.method.ID, files)
-		return err == nil
+		if _, err := keeper.ReadLogin(p.method.ID, files); err != nil {
+			return false
+		}
 	}
-	if checker, ok := p.harness.(adapter.CredentialChecker); ok {
+	if checks {
 		ctx, cancel := context.WithTimeout(context.Background(), loginCheckTimeout)
 		defer cancel()
 		return checker.CheckLogin(ctx, adapter.Login{Method: p.method.ID, Machine: hostMachine(p.manifest, p.method, p.host, p.host.Home)}) == nil
 	}
-	return loginPresent(p.manifest, p.method, p.host)
+	return true
 }

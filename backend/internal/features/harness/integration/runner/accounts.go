@@ -173,6 +173,11 @@ func (s *accountStore) machine(home, workDir string) *Machine {
 // home its source session is in. It writes the saved login into it, keeping
 // the home's other files, and links the default home's shared entries
 // (Home.Shared) into it.
+//
+// A home the hand-written Codex provider made kept the CLI home one folder
+// down, named Home.Dir, with the login and the conversation's sessions in
+// it; where that folder holds the login it is the home, so the
+// conversation goes on in it.
 func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential) (*accountHome, error) {
 	conversation := req.NativeConversationID
 	if conversation == "" {
@@ -183,6 +188,11 @@ func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential)
 	home := &accountHome{
 		host:      filepath.Join(sharedHome, accountHomesDir, scope),
 		container: path.Join(containerHome(s.manifest), accountHomesDir, scope),
+	}
+	if legacy := filepath.Join(home.host, s.manifest.Home.Dir); s.manifest.Home.Dir != "" && len(s.method.Credentials.Files) > 0 {
+		if info, err := os.Lstat(filepath.Join(legacy, s.method.Credentials.Files[0])); err == nil && info.Mode().IsRegular() {
+			home.host, home.container = legacy, path.Join(home.container, s.manifest.Home.Dir)
+		}
 	}
 	if err := os.MkdirAll(home.host, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create isolated %s account home: %w", s.manifest.Label, err)

@@ -60,7 +60,7 @@ func TestCodexReadPlanUsageReadsEverySavedAccountInItsOwnHome(t *testing.T) {
 	}}
 	provider := codexBuildRuntime(t, codexRuntimeOptions{store: store}).provider
 
-	got := codexPlanUsageSummary(provider.ReadPlanUsage(context.Background()))
+	got := codexPlanUsageSummary(codexReadPlanUsage(t, provider))
 	want := []string{
 		"personal: session=45@1790000000 weekly=8@1790500000",
 		"work: error=Codex could not report usage: usage is unavailable for this workspace",
@@ -89,7 +89,7 @@ func TestCodexReadPlanUsageReadsTheHostLoginOnlyWhileNoAccountIsActive(t *testin
 	codexWriteCodexHostCredential(t, filepath.Join(codexHome, "auth.json"), codexTestCredential("host", "token"))
 
 	withoutAccounts := codexNewTestProvider(t, nil, provisioning.ContainerDependencies{})
-	if got, want := codexPlanUsageSummary(withoutAccounts.ReadPlanUsage(context.Background())), []string{": weekly=10"}; !reflect.DeepEqual(got, want) {
+	if got, want := codexPlanUsageSummary(codexReadPlanUsage(t, withoutAccounts)), []string{": weekly=10"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("host usage = %q; want %q", got, want)
 	}
 
@@ -97,7 +97,7 @@ func TestCodexReadPlanUsageReadsTheHostLoginOnlyWhileNoAccountIsActive(t *testin
 		Accounts: []auth.AccountRecord{{ID: "work", Label: "Work", Credential: codexTestCredential("work", "saved")}},
 	}}
 	inactive := codexBuildRuntime(t, codexRuntimeOptions{store: store}).provider
-	got := codexPlanUsageSummary(inactive.ReadPlanUsage(context.Background()))
+	got := codexPlanUsageSummary(codexReadPlanUsage(t, inactive))
 	if len(got) != 2 || !strings.HasPrefix(got[0], "work: error=") || got[1] != ": weekly=10" {
 		t.Fatalf("usages with no active account = %q", got)
 	}
@@ -115,7 +115,7 @@ func TestCodexReadPlanUsageSkipsAHostWithoutASubscriptionLogin(t *testing.T) {
 			if credential != "" {
 				codexWriteCodexHostCredential(t, filepath.Join(codexHome, "auth.json"), []byte(credential))
 			}
-			if usages := codexNewTestProvider(t, nil, provisioning.ContainerDependencies{}).ReadPlanUsage(context.Background()); len(usages) != 0 {
+			if usages := codexReadPlanUsage(t, codexNewTestProvider(t, nil, provisioning.ContainerDependencies{})); len(usages) != 0 {
 				t.Fatalf("usages = %+v", usages)
 			}
 		})
@@ -135,7 +135,7 @@ func TestCodexReadCodexRateLimitsReportsAnAppServerThatNeverAnswers(t *testing.T
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	usages := codexNewTestProvider(t, nil, provisioning.ContainerDependencies{}).ReadPlanUsage(ctx)
+	usages := codexNewTestProvider(t, nil, provisioning.ContainerDependencies{}).(service.PlanUsageReader).ReadPlanUsage(ctx)
 	if len(usages) != 1 {
 		t.Fatalf("usages = %+v; want the host login's read", usages)
 	}

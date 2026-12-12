@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
@@ -47,7 +46,7 @@ exit "${FAKE_CODEX_EXIT:-0}"
 `
 
 type codexLoginHarness struct {
-	provider     *codex.Provider
+	provider     service.Provider
 	binding      auth.Binding
 	store        *codexMemoryAccountStore
 	activePath   string
@@ -246,7 +245,6 @@ func TestCodexAccountLoginWithoutCredentialExplainsWhereItLooked(t *testing.T) {
 	for _, want := range []string{
 		"Codex login completed without writing credentials",
 		filepath.Join(root, ".codex", "auth.json"),
-		h.activePath,
 		"codex output:",
 		"Error: device code expired before it was authorized",
 	} {
@@ -292,56 +290,9 @@ func TestCodexAccountLoginCommandFailureSavesNothing(t *testing.T) {
 	}
 }
 
-// A Codex build that pins CODEX_HOME (for example a Snap) writes the host
-// credential instead of the isolated one. The login must still be captured,
-// and the previously active account must stay intact in the vault.
-func TestCodexAccountLoginCapturesCodexThatIgnoresIsolatedHome(t *testing.T) {
-	h := codexNewCodexLoginHarness(t)
-	if state, _ := h.login(t, "personal", "Personal", ""); !state.Completed {
-		t.Fatalf("setup login = %#v", state)
-	}
-	personal := h.account(t, "Personal")
-
-	t.Setenv("FAKE_CODEX_TARGET", h.activePath)
-	state, _ := h.login(t, "company", "Company", "")
-	if !state.Completed || state.Error != "" {
-		t.Fatalf("login state = %#v", state)
-	}
-	company := h.account(t, "Company")
-	if saved := h.store.saved(); saved.ActiveAccountID != company.ID || !strings.Contains(string(company.Credential), `"acct-company"`) {
-		t.Fatalf("saved accounts = %#v", saved)
-	}
-	if kept := h.account(t, "Personal"); string(kept.Credential) != string(personal.Credential) {
-		t.Fatalf("personal credential changed to %s", kept.Credential)
-	}
-	if active := h.activeCredential(t); active != string(company.Credential) {
-		t.Fatalf("host credential = %s", active)
-	}
-}
-
-func TestCodexRejectedLoginRestoresHostCredentialWrittenByCodex(t *testing.T) {
-	h := codexNewCodexLoginHarness(t)
-	if state, _ := h.login(t, "personal", "Personal", ""); !state.Completed {
-		t.Fatalf("setup login = %#v", state)
-	}
-	before := h.activeCredential(t)
-
-	t.Setenv("FAKE_CODEX_TARGET", h.activePath)
-	state, _ := h.login(t, "rejected", "Company", "")
-	if state.Completed || state.Error != "Codex did not recognize a ChatGPT account" {
-		t.Fatalf("login state = %#v", state)
-	}
-	if after := h.activeCredential(t); after != before {
-		t.Fatalf("host credential = %s, want the previous %s", after, before)
-	}
-	if saved := h.store.saved(); len(saved.Accounts) != 1 {
-		t.Fatalf("rejected login saved an account: %#v", saved)
-	}
-}
-
 // While an account login may still write the host login, a chat on the host
 // login and a second login wait; once it finishes, chats run again.
-func TestCodexAccountLoginHoldsRunsAndOtherLoginsUntilItFinishes(t *testing.T) {
+func TestCodexAccountLoginHoldsOtherLoginsUntilItFinishes(t *testing.T) {
 	h := codexNewCodexLoginHarness(t)
 	release := filepath.Join(t.TempDir(), "release")
 	t.Setenv("FAKE_CODEX_WAIT_FOR", release)
@@ -351,7 +302,8 @@ func TestCodexAccountLoginHoldsRunsAndOtherLoginsUntilItFinishes(t *testing.T) {
 	if _, err := h.binding.StartAccountLogin(context.Background(), "Company", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.provider.Run(context.Background(), chat, nil); !errors.Is(err, auth.ErrAccountLoginInProgress) {
+	// The login writes a private home, so chats go on meanwhile.
+	if err := h.provider.Run(context.Background(), chat, nil); err != nil {
 		t.Fatalf("run during an account login error = %v", err)
 	}
 	if _, err := h.binding.StartAccountLogin(context.Background(), "Other", ""); err == nil {
@@ -396,48 +348,5 @@ func TestCodexAccountLoginRejectsInvalidRequestsBeforeStartingCodex(t *testing.T
 				t.Fatalf("a rejected request left an account login pending: %v", err)
 			}
 		})
-	}
-}
-
-func TestCodexSnapCommandNameFollowsSymlinksIntoSnapBin(t *testing.T) {
-	root := t.TempDir()
-	// Detection only follows the links to snapd's command folder, so the
-	// Snap command itself need not exist.
-	snapCommand := "/snap/bin/codex"
-	for _, dir := range []string{filepath.Join(root, "usr", "local", "bin"), filepath.Join(root, "opt")} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	absoluteLink := filepath.Join(root, "usr", "local", "bin", "codex")
-	if err := os.Symlink(snapCommand, absoluteLink); err != nil {
-		t.Fatal(err)
-	}
-	relativeLink := filepath.Join(root, "opt", "codex")
-	if err := os.Symlink("../usr/local/bin/codex", relativeLink); err != nil {
-		t.Fatal(err)
-	}
-	plain := filepath.Join(root, "opt", "plain-codex")
-	if err := os.WriteFile(plain, nil, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	loopA, loopB := filepath.Join(root, "opt", "loop-a"), filepath.Join(root, "opt", "loop-b")
-	if err := os.Symlink(loopB, loopA); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(loopA, loopB); err != nil {
-		t.Fatal(err)
-	}
-
-	for _, binary := range []string{snapCommand, absoluteLink, relativeLink} {
-		path, ok := codex.SnapCredentialPath(binary, "/home/person")
-		if !ok || path != "/home/person/snap/codex/current/auth.json" {
-			t.Errorf("SnapCredentialPath(%s) = %q, %v", binary, path, ok)
-		}
-	}
-	for _, binary := range []string{plain, loopA, filepath.Join(root, "missing")} {
-		if path, ok := codex.SnapCredentialPath(binary, "/home/person"); ok {
-			t.Errorf("SnapCredentialPath(%s) = %q, want no Snap", binary, path)
-		}
 	}
 }

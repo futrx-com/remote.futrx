@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
@@ -48,16 +47,6 @@ func TestCodexReadCodexAccountRefreshesAndReturnsPlanMetadata(t *testing.T) {
 	}
 	if !strings.Contains(string(sent), `"method":"account/read"`) || !strings.Contains(string(sent), `"refreshToken":true`) {
 		t.Fatalf("requests = %s", sent)
-	}
-}
-
-func TestCodexSnapCredentialPathUsesSnapManagedCodexHome(t *testing.T) {
-	got, ok := codex.SnapCredentialPath("/snap/bin/codex", "/home/person")
-	if !ok || got != "/home/person/snap/codex/current/auth.json" {
-		t.Fatalf("snap credential path = %q, %v", got, ok)
-	}
-	if _, ok := codex.SnapCredentialPath("/usr/local/bin/codex", "/home/person"); ok {
-		t.Fatal("non-Snap Codex was detected as a Snap command")
 	}
 }
 
@@ -142,142 +131,6 @@ func TestCodexNewAuthReconcilesHostLoginWithActiveAccount(t *testing.T) {
 	}
 	codexNewTestAuth(t, store)
 	codexRequireCodexHostCredential(t, hostPath, saved)
-}
-
-func TestCodexAccountLoginCapturesCredentialWrittenThroughHome(t *testing.T) {
-	codexInstallFakeCodex(t, `mkdir -p "$HOME/.codex"
-printf '%s' '{"auth_mode":"chatgpt","tokens":{"account_id":"acct-new","access_token":"new"}}' > "$HOME/.codex/auth.json"
-printf '%s\n' 'https://auth.openai.com/codex/device'
-printf '%s\n' 'ABCD-12345'`)
-	t.Setenv("HOME", filepath.Join(t.TempDir(), "host-home"))
-	canonicalHome := filepath.Join(t.TempDir(), ".codex")
-	t.Setenv("CODEX_HOME", canonicalHome)
-
-	store := &codexMemoryAccountStore{}
-	runtime := codexBuildRuntime(t, codexRuntimeOptions{store: store})
-	if _, err := runtime.binding.StartAccountLogin(context.Background(), "Company", ""); err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.Now().Add(3 * time.Second)
-	for runtime.binding.Snapshot().Login.Active && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	state := runtime.binding.Snapshot().Login
-	if !state.Completed || state.Error != "" {
-		t.Fatalf("login state = %#v", state)
-	}
-	saved := store.saved()
-	if len(saved.Accounts) != 1 || saved.ActiveAccountID == "" {
-		t.Fatalf("saved accounts = %#v", saved)
-	}
-	codexRequireCodexHostCredential(t, filepath.Join(canonicalHome, "auth.json"), saved.Accounts[0].Credential)
-}
-
-// A Codex build that ignores the isolated CODEX_HOME writes the host login
-// instead, where none existed before. The login hands that credential over and
-// removes the file again, so a rejected login leaves no host login behind.
-func TestCodexAccountLoginFinishCapturesExternalCredentialPath(t *testing.T) {
-	h := codexNewCodexLoginHarness(t)
-	t.Setenv("FAKE_CODEX_TARGET", h.activePath)
-
-	state, root := h.login(t, "rejected", "Company", "")
-	if state.Completed || state.Error != "Codex did not recognize a ChatGPT account" {
-		t.Fatalf("login state = %#v", state)
-	}
-	written := codexTestCredential("rejected", "rejected")
-	if validated := h.validated(t); len(validated) != 1 || validated[0] != string(written) {
-		t.Fatalf("validated logins = %q, want the one written to the host path", validated)
-	}
-	if _, err := os.Stat(h.activePath); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("external credential that did not exist before the login was kept: %v", err)
-	}
-	codexRequireRemoved(t, root)
-
-	state, root = h.login(t, "company", "Company", "")
-	if !state.Completed || state.Error != "" {
-		t.Fatalf("login state = %#v", state)
-	}
-	if company := h.account(t, "Company"); string(company.Credential) != string(codexTestCredential("company", "company")) {
-		t.Fatalf("login credential = %s", company.Credential)
-	}
-	codexRequireRemoved(t, root)
-}
-
-// When the CLI writes both the isolated CODEX_HOME and the host login, the
-// isolated credential is the login's, and the host login is put back.
-func TestCodexAccountLoginFinishPrefersIsolatedCredentialAndRestoresHost(t *testing.T) {
-	h := codexNewCodexLoginHarness(t)
-	if state, _ := h.login(t, "personal", "Personal", ""); !state.Completed {
-		t.Fatalf("setup login = %#v", state)
-	}
-	previous := h.activeCredential(t)
-	personal := h.account(t, "Personal")
-	t.Setenv("FAKE_CODEX_ACCOUNT", "company")
-	t.Setenv("FAKE_CODEX_EXTRA_TARGET", h.activePath)
-
-	// A rejected isolated login shows which credential was taken, while the
-	// host keeps the login it had before.
-	state, root := h.login(t, "rejected", "Company", "")
-	if state.Completed || state.Error != "Codex did not recognize a ChatGPT account" {
-		t.Fatalf("login state = %#v", state)
-	}
-	if validated := h.validated(t); len(validated) == 0 || validated[len(validated)-1] != string(codexTestCredential("company", "rejected")) {
-		t.Fatalf("validated logins = %q, want the isolated one last", validated)
-	}
-	codexRequireCodexHostCredential(t, h.activePath, json.RawMessage(previous))
-	codexRequireRemoved(t, root)
-
-	state, root = h.login(t, "isolated", "Company", "")
-	if !state.Completed || state.Error != "" {
-		t.Fatalf("login state = %#v", state)
-	}
-	if company := h.account(t, "Company"); string(company.Credential) != string(codexTestCredential("company", "isolated")) {
-		t.Fatalf("login credential = %s, want the isolated one", company.Credential)
-	}
-	if kept := h.account(t, "Personal"); string(kept.Credential) != string(personal.Credential) {
-		t.Fatalf("personal credential changed to %s", kept.Credential)
-	}
-	codexRequireRemoved(t, root)
-}
-
-func TestCodexFailedAccountLoginRestoresPreviousHostCredential(t *testing.T) {
-	h := codexNewCodexLoginHarness(t)
-	if state, _ := h.login(t, "personal", "Personal", ""); !state.Completed {
-		t.Fatalf("setup login = %#v", state)
-	}
-	previous := h.activeCredential(t)
-	t.Setenv("FAKE_CODEX_TARGET", h.activePath)
-	t.Setenv("FAKE_CODEX_EXIT", "1")
-	t.Setenv("FAKE_CODEX_MESSAGE", "Error logging in: access denied")
-
-	state, root := h.login(t, "company", "Company", "")
-	// The CLI's output ends with its own last words.
-	if state.Completed || !strings.HasPrefix(state.Error, "codex login failed: exit status 1; codex output: ") ||
-		!strings.HasSuffix(state.Error, "Error logging in: access denied") {
-		t.Fatalf("finish error = %q", state.Error)
-	}
-	codexRequireCodexHostCredential(t, h.activePath, json.RawMessage(previous))
-	codexRequireRemoved(t, root)
-}
-
-func TestCodexAbortedAccountLoginRestoresPreviousHostCredential(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("CODEX_HOME", home)
-	codexInstallFakeCodex(t, "exit 2")
-	externalPath := filepath.Join(home, "auth.json")
-	previous := codexTestCredential("personal", "old")
-	codexWriteCodexHostCredential(t, externalPath, previous)
-	launcher := &codexInterruptedLauncher{hostPath: externalPath, written: codexTestCredential("company", "new")}
-	runtime := codexBuildRuntime(t, codexRuntimeOptions{store: &codexMemoryAccountStore{}, launcher: launcher})
-
-	if _, err := runtime.binding.StartAccountLogin(context.Background(), "Company", ""); err == nil {
-		t.Fatal("account login started although its command failed")
-	}
-	if launcher.home == "" {
-		t.Fatal("the login command was not pointed at an isolated CODEX_HOME")
-	}
-	codexRequireCodexHostCredential(t, externalPath, previous)
-	codexRequireRemoved(t, filepath.Dir(launcher.home))
 }
 
 func TestCodexActivateAccountValidatesBeforeReplacingCurrentCredential(t *testing.T) {
@@ -389,21 +242,17 @@ func codexTestCredential(account, token string) json.RawMessage {
 	return json.RawMessage(fmt.Sprintf(`{"auth_mode":"chatgpt","tokens":{"account_id":"acct-%s","access_token":%q}}`, account, token))
 }
 
-// codexNewTestAuth builds Codex's auth for the host codexTestHost reads, with
-// saved accounts kept in store.
-func codexNewTestAuth(t *testing.T, store auth.AccountStore) *codex.Auth {
+// codexNewTestAuth builds Codex, with its sign-in, for the host
+// codexTestHost reads, with saved accounts kept in store.
+func codexNewTestAuth(t *testing.T, store auth.AccountStore) auth.Binding {
 	t.Helper()
-	cliAuth, err := codex.NewAuth(auth.NewAccountVault(store, codexAllowAccountUse{}), process.New(os.Environ), codexTestHost())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return cliAuth
+	return codexBuildRuntime(t, codexRuntimeOptions{store: store}).binding
 }
 
 // codexHoldHostRun starts a chat on the host login whose turn waits until the
 // returned release is called, and returns once the turn has started. Release
 // fails the test when the chat failed.
-func codexHoldHostRun(t *testing.T, provider *codex.Provider) (release func()) {
+func codexHoldHostRun(t *testing.T, provider service.Provider) (release func()) {
 	t.Helper()
 	dir := t.TempDir()
 	started, released := filepath.Join(dir, "started"), filepath.Join(dir, "released")

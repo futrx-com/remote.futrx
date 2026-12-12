@@ -87,7 +87,7 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 			homes[profile.ID] = profile.WorkspaceSkills.WorkspaceHome
 		}
 	}
-	if want := map[string]string{"claude": "/workspace/.claude", "codex": "/workspace/.codex", "minimax": "/workspace/.minimax"}; !maps.Equal(homes, want) {
+	if want := map[string]string{"claude": "/workspace/.claude", "minimax": "/workspace/.minimax"}; !maps.Equal(homes, want) {
 		t.Fatalf("linked workspace skill homes = %v, want %v", homes, want)
 	}
 	if runtime.AnyAuthenticated() != runtime.AccessReady() {

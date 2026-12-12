@@ -1,12 +1,8 @@
 package codex
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
-
-	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 // debugCatalog is the JSON that `codex debug models` prints.
@@ -31,27 +27,6 @@ type debugModelItem struct {
 type debugReasoningItem struct {
 	Effort      string `json:"effort"`
 	Description string `json:"description"`
-}
-
-// queryDebugModels runs `codex debug models` on the host or in req's project
-// container and converts its listed models into a model/list result, marking
-// the first as the default. It fails when the command fails or lists no
-// visible model.
-func queryDebugModels(ctx context.Context, req service.CapabilityRequest, host service.HostEnvironment) (modelListResponse, error) {
-	cmd := harnessruntime.NewCapabilityCommand(
-		ctx,
-		req,
-		host,
-		[]string{"HOME=/root", "CODEX_HOME=/root/.codex", "OPENAI_API_KEY="},
-		"codex",
-		"debug",
-		"models",
-	)
-	output, err := cmd.Output()
-	if err != nil {
-		return modelListResponse{}, err
-	}
-	return parseDebugModels(output)
 }
 
 // parseDebugModels reads the models `codex debug models` lists as model/list

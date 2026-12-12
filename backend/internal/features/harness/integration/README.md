@@ -9,12 +9,12 @@ and errors) stays in its folder here.
 | Folder | What it is |
 | --- | --- |
 | [`claude/`](claude/) | Claude Code, on the adapter contract: stream-json runs through the `runner` bridge, pasted-code sign-in with saved accounts, plan usage, native compaction |
-| [`codex/`](codex/) | Codex: app-server runs, saved accounts, plan usage. Its adapter (`codex.Adapter`, through the `runner` bridge) is built and tested beside the hand-written provider, which still serves Codex until the switch |
+| [`codex/`](codex/) | Codex, on the adapter contract: app-server runs through the `runner` bridge, device-code sign-in with saved accounts, plan usage, approvals and questions during a turn, and handoffs (fork reads, native compaction, incoming history compacted on an isolated thread) |
 | [`minimax/`](minimax/) | MiniMax: the Codex app-server with a MiniMax endpoint and API keys |
 | [`kimi/`](kimi/) | Kimi Code, on the adapter contract: print-mode runs through the `runner` bridge, device-code sign-in, context export over ACP and `kimi vis` |
 | [`antigravity/`](antigravity/) | Antigravity (`agy`), the first harness on the adapter contract: stream-json runs through the `runner` bridge, Google sign-in from the browser, plugins |
 | [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
-| [`codexharness/`](codexharness/) | The Codex app-server protocol, shared by `codex/` and `minimax/`: the hand-written run loop, and `NewProtocol` and `Exchange`, the same protocol as adapter conversations that do no I/O |
+| [`codexharness/`](codexharness/) | The Codex app-server protocol, shared by `codex/` and `minimax/`: `NewProtocol` (a run), `Exchange` (queries), and `Export` (handoffs) for adapters, and the hand-written run loop MiniMax still uses |
 | [`runtime/`](runtime/) | The shared turn runner of the hand-written providers, its access strategies and credential copy-back, and the process and container commands the bridge uses too |
 | [`runner/`](runner/) | Runs a CLI through its `service/adapter` contract: `NewFactory`, the bridge to a `module.Factory`; a `Session` per process; and a `Machine` for work outside a run. Antigravity, Claude, and Kimi run through it |
 | [`process/`](process/) | Starts the CLIs' login commands on the host, on a pseudo-terminal when needed |
@@ -69,7 +69,7 @@ the bridge has its own copy of the first two
 | Strategy | Used by | What it does |
 | --- | --- | --- |
 | `DefaultLoginAccess` | kimi, antigravity (both through the `runner` bridge) | The host login only. A named account and a resume that requires an isolated account home are refused |
-| `SavedAccountAccess` | codex; claude through the `runner` bridge | The requested or active saved account, each in its own isolated CLI home, or the host login when none is active |
+| `SavedAccountAccess` | claude and codex, both through the `runner` bridge | The requested or active saved account, each in its own isolated CLI home, or the host login when none is active |
 | `APIKeyAccess` | minimax | The key the caller may use, pinned to its account |
 
 `Prepare` returns where the CLI runs as a `runtime.Target` (the host with a
@@ -105,14 +105,14 @@ returns the matching binding from `service/auth`:
 | Auth mode | Binding | Used by |
 | --- | --- | --- |
 | `managed-code` | `NewCodeBinding` (paste an authorization code) | claude, with saved accounts, and antigravity (both built by the `runner` bridge) |
-| `managed-device` | `NewDeviceBinding` (enter a device code) | codex, kimi (built by the `runner` bridge) |
+| `managed-device` | `NewDeviceBinding` (enter a device code) | codex, with saved accounts, and kimi (both built by the `runner` bridge) |
 | `managed-api-key` | `NewAPIKeyBinding` | minimax |
 | `external` | `NewExternalBinding` (the user signs in inside the CLI) | none of the built-in CLIs; the `runner` bridge builds it for an adapter's external method |
 
 Login commands start through the injected `auth.Launcher`
 ([`process/`](process/)), never `os/exec` in the service. Saved accounts and
-their isolated homes are optional; codex has them, and claude has them
-through the `runner` bridge, whose account login, validation, import,
+their isolated homes are optional; claude and codex have them through the
+`runner` bridge, whose account login, validation, import,
 activation, and deletion go through `service/auth`'s account service while
 the adapter's `AccountKeeper` says what one account's login is.
 
@@ -123,15 +123,15 @@ to a new turn) and `CompactionConfig`, the `service/compaction` contract (how
 it recognizes a full context window and reads or compacts its native context
 for a handoff). The run feature runs the handoff itself and only reads this
 contract. A provider with subscription limits implements `ReadPlanUsage`
-(codex, minimax, and claude, whose adapter's `QuotaReader` the bridge calls
-for each saved account in a private home and for the host login).
+(minimax, and claude and codex, whose adapters' `QuotaReader` the bridge
+calls for each saved account in a private home and for the host login).
 
 ### How the five compare
 
 | | Scopes | Auth | Access | Runs through | Plan usage | Copies a login back |
 | --- | --- | --- | --- | --- | --- | --- |
 | claude | host, project | managed-code | saved accounts | the `runner` bridge with its adapter's stream-json `Protocol`; get_usage, `claude auth status`, and `/compact` in a fork through a `Machine` | yes | yes, per account |
-| codex | host, project | managed-device | saved accounts | `codexharness` app-server | yes | yes |
+| codex | host, project | managed-device | saved accounts | the `runner` bridge with the app-server `Protocol` from `codexharness`; its queries and handoffs over the app server through a `Machine` | yes | yes, per account |
 | minimax | project | managed-api-key | API keys | `codexharness` app-server | yes | no |
 | kimi | host, project | managed-device | default login | the `runner` bridge with its adapter's print-mode `Protocol`; ACP and `kimi vis` through a `Machine` for export | no | yes |
 | antigravity | host, project | managed-code | default login | the `runner` bridge with its adapter's stream-json `Protocol` | no | no |
@@ -154,10 +154,9 @@ Claude shows saved accounts (`AccountKeeper`, in `accounts.go` and
 (`plan_usage.go`), forks at a checkpoint, and a compaction run through the
 `Machine` with a private file (`native_context.go`). The bridge runs
 harnesses that sign in externally, with a pasted code, with a device code,
-or not at all so far, and saved accounts of a pasted-code login kept in
-files; until it runs API keys and saved accounts of other logins, a
-harness that needs them is written by hand as below. Start that kind from
-[`codex/`](codex/) or [`minimax/`](minimax/).
+or not at all so far, and saved accounts of a pasted-code or device-code
+login kept in files; until it runs API keys, a harness that needs them is
+written by hand as below. Start that kind from [`minimax/`](minimax/).
 
 1. **Decide the contract.** Pick a stable ID (`[a-z][a-z0-9-]*`; it is stored
    in chats and settings, so changing it later is a data migration), the

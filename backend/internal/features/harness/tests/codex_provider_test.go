@@ -16,6 +16,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
@@ -38,7 +39,7 @@ type codexRuntimeOptions struct {
 // codexRuntime is the Codex provider and auth binding of one test runtime,
 // built the way the application builds them.
 type codexRuntime struct {
-	provider *codex.Provider
+	provider service.Provider
 	binding  auth.Binding
 }
 
@@ -77,9 +78,9 @@ func codexBuildRuntime(t *testing.T, options codexRuntimeOptions) codexRuntime {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider, ok := runtime.Lookup(service.ProviderCodex).(*codex.Provider)
-	if !ok {
-		t.Fatalf("Codex provider = %T", runtime.Lookup(service.ProviderCodex))
+	provider := runtime.Lookup(service.ProviderCodex)
+	if provider == nil {
+		t.Fatal("Codex has no provider")
 	}
 	binding, ok := runtime.AuthBinding(service.ProviderCodex)
 	if !ok {
@@ -93,9 +94,19 @@ func codexNewTestProvider(
 	t *testing.T,
 	projects service.ProjectResolver,
 	dependencies provisioning.ContainerDependencies,
-) *codex.Provider {
+) service.Provider {
 	t.Helper()
 	return codexBuildRuntime(t, codexRuntimeOptions{projects: projects, containers: dependencies}).provider
+}
+
+// codexReadPlanUsage reads provider's plan usage.
+func codexReadPlanUsage(t *testing.T, provider service.Provider) []service.AccountPlanUsage {
+	t.Helper()
+	reader, ok := provider.(service.PlanUsageReader)
+	if !ok {
+		t.Fatalf("Codex provider %T reads no plan usage", provider)
+	}
+	return reader.ReadPlanUsage(context.Background())
 }
 
 func TestCodexFactoryDeclaresCodexHarnessExecutionPolicies(t *testing.T) {
@@ -128,7 +139,7 @@ func TestCodexFactoryAttachesSavedAccountsOnlyWithAVault(t *testing.T) {
 			}
 			// The provider reads a saved account's plan only when it shares
 			// the binding's accounts; the host is signed out.
-			usages := runtime.provider.ReadPlanUsage(context.Background())
+			usages := codexReadPlanUsage(t, runtime.provider)
 			if attached := len(usages) == 1 && usages[0].AccountID == "work"; attached != want {
 				t.Fatalf("provider plan usage = %+v, want saved accounts attached %v", usages, want)
 			}
@@ -210,28 +221,29 @@ func TestCodexEnvStripsOpenAIAPIKey(t *testing.T) {
 	}
 }
 
-// Reading the host login's plan runs Codex on the host's own Codex home, not
-// on the CODEX_HOME the server inherited, and without its OpenAI API key.
+// Reading the host login's plan runs Codex on the Codex home the server
+// sets, as Codex itself would, and without its OpenAI API key.
 func TestCodexAuthEnvForOverridesInheritedCredentialHome(t *testing.T) {
 	isolated := t.TempDir()
 	codexWriteCodexHostCredential(t, filepath.Join(isolated, "auth.json"), codexTestCredential("host", "token"))
 	codexInstallFakeCodex(t, "exit 2")
 	record := filepath.Join(t.TempDir(), "env")
-	host := service.HostEnvironment{Home: "/root", CodexHome: isolated, Environ: func() []string {
+	home := t.TempDir()
+	host := service.HostEnvironment{Home: home, CodexHome: isolated, Environ: func() []string {
 		return []string{
-			"HOME=/root",
-			"CODEX_HOME=/root/.codex",
+			"HOME=" + home,
+			"CODEX_HOME=" + isolated,
 			"OPENAI_API_KEY=sk-test",
 			"PATH=" + os.Getenv("PATH"),
 			"FAKE_CODEX_ENV_RECORD=" + record,
 		}
 	}}
 	provider := codexBuildRuntime(t, codexRuntimeOptions{host: &host}).provider
-	if usages := provider.ReadPlanUsage(context.Background()); len(usages) != 1 || usages[0].Err != nil {
+	if usages := codexReadPlanUsage(t, provider); len(usages) != 1 || usages[0].Err != nil {
 		t.Fatalf("host usage = %+v", usages)
 	}
 	env := codexReadRecordedEnv(t, record)
-	if slices.Contains(env, "CODEX_HOME=/root/.codex") || !slices.Contains(env, "CODEX_HOME="+isolated) {
+	if !slices.Contains(env, "CODEX_HOME="+isolated) {
 		t.Fatalf("isolated auth env = %#v", env)
 	}
 	for _, item := range env {
@@ -284,22 +296,6 @@ func TestCodexContainerCredentialsRejectAPIKeyAuthBeforeProvisioning(t *testing.
 	}
 	if credentials.ensureCalls != 0 {
 		t.Fatalf("credentials provisioned despite API-key auth: %d", credentials.ensureCalls)
-	}
-}
-
-func TestCodexProfileReturnsIndependentProvisioningPolicy(t *testing.T) {
-	first := codex.Profile()
-	first.Credentials.Files[0].HostPath = "/changed"
-
-	second := codex.Profile()
-	if second.ID != "codex" {
-		t.Fatalf("profile ID = %q, want codex", second.ID)
-	}
-	if second.CLI.NPMPackage() != "@openai/codex@"+provisioning.MustCLIVersion("CODEX_CLI_VERSION") {
-		t.Fatalf("CLI package = %q", second.CLI.NPMPackage())
-	}
-	if second.Credentials.Files[0].HostPath != "/root/.codex/auth.json" {
-		t.Fatalf("profile mutation escaped clone: %q", second.Credentials.Files[0].HostPath)
 	}
 }
 
@@ -545,8 +541,7 @@ func TestCodexBuildCmdUsesTheSelectedChatsPrivateAccountHome(t *testing.T) {
 	}
 	command := args[separator+1:]
 	if len(command) < 3 || command[0] != "sh" || command[1] != "-c" ||
-		!strings.Contains(command[2], "for name in AGENTS.md config.toml skills; do") ||
-		!slices.Equal(command[3:], []string{"remote-codex-account", containerHome, "/root/.codex", "codex", "app-server"}) {
+		!slices.Equal(command[3:], []string{"remote-codex-account", containerHome, "/root/.codex", "3", "AGENTS.md", "config.toml", "skills", "codex", "app-server"}) {
 		t.Fatalf("container command does not initialize the private account home: %#v", command)
 	}
 }
@@ -713,21 +708,18 @@ func codexRequireCodexArgPair(t *testing.T, args []string, first, second string)
 	t.Fatalf("command args missing pair %q %q: %#v", first, second, args)
 }
 
-// Codex counts a model's tokens with the encoding tiktoken lists for it, and
-// a newer GPT model tiktoken does not list yet with o200k_base; any other
-// model is left to the estimate.
+// Codex counts its models' tokens with o200k_base, the encoding of every
+// model it offers.
 func TestCodexCountsGPTModelsWithTheirEncoding(t *testing.T) {
-	config := codexNewTestProvider(t, nil, provisioning.ContainerDependencies{}).CompactionConfig()
-	for model, want := range map[string]int{"gpt-4o": 16, "openai/gpt-6-luna": 16, "gpt-4": 31} {
-		counter := config.Tokenizer(model)
-		if counter == nil {
-			t.Fatalf("%s has no tokenizer", model)
-		}
-		if n, err := counter.Count("안녕하세요, 오늘 날씨가 좋네요. 코드를 리뷰해 주세요."); err != nil || n != want {
-			t.Errorf("%s counts %d tokens (%v), want %d", model, n, err, want)
-		}
+	provider, ok := codexNewTestProvider(t, nil, provisioning.ContainerDependencies{}).(interface{ CompactionConfig() compaction.Config })
+	if !ok {
+		t.Fatal("Codex has no compaction settings")
 	}
-	if config.Tokenizer("MiniMax-M3") != nil {
-		t.Fatal("a model of another maker was counted with OpenAI's tokenizer")
+	counter := provider.CompactionConfig().Tokenizer("gpt-6-luna")
+	if counter == nil {
+		t.Fatal("Codex's models have no tokenizer")
+	}
+	if n, err := counter.Count("안녕하세요, 오늘 날씨가 좋네요. 코드를 리뷰해 주세요."); err != nil || n != 16 {
+		t.Errorf("Codex counts %d tokens (%v), want o200k_base's 16", n, err)
 	}
 }

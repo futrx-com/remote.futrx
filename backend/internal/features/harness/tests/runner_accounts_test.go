@@ -17,6 +17,7 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runner"
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
@@ -909,5 +910,38 @@ func runnerWaitForFile(t *testing.T, name string) {
 			t.Fatalf("%s never appeared", name)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// TestRunnerSavedAccountsKeepAnOldLayoutHome checks that an account home
+// laid out by a hand-written provider, which kept the CLI home one folder
+// down with its login there, stays the conversation's home, while a folder
+// of that name without a login does not count.
+func TestRunnerSavedAccountsKeepAnOldLayoutHome(t *testing.T) {
+	set := auth.AccountSet{ActiveAccountID: "one", Accounts: []auth.AccountRecord{
+		{ID: "one", Label: "One", Credential: runnerAccountCredential("token-one", "one")},
+	}}
+	a := runnerNewAccounts(t, set, runnerAccountsPolicy("one"))
+	scope := func(conversation string) string {
+		return filepath.Join(a.home, ".acme", "run-accounts", harnessruntime.AccountHomeScope("one", "", conversation))
+	}
+	old := filepath.Join(scope("old"), ".acme")
+	if err := os.MkdirAll(old, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "auth.json"), []byte(`{"token":"stale"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(scope("new"), ".acme"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	a.run(t, "old", service.RunRequest{})
+	a.run(t, "new", service.RunRequest{})
+	if home, _ := a.variable("old", "ACME_HOME"); home != old || !strings.Contains(a.recorded("old", "auth"), "token-one") {
+		t.Fatalf("old-layout run: home %q, login %s", home, a.recorded("old", "auth"))
+	}
+	if home, _ := a.variable("new", "ACME_HOME"); home != scope("new") {
+		t.Fatalf("new run's home = %q, want %q", home, scope("new"))
 	}
 }

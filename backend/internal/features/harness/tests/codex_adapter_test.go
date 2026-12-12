@@ -317,7 +317,8 @@ func TestCodexAdapterInterruptsTheTurnWhenStopped(t *testing.T) {
 }
 
 // TestCodexAdapterStartsNoTurnWhenStoppedFirst checks that a run stopped
-// before its turn started does not start one.
+// before its turn was asked for is stopped at once and starts none, also
+// when the server opens the thread afterwards.
 func TestCodexAdapterStartsNoTurnWhenStoppedFirst(t *testing.T) {
 	server := codexharnessNewAppServer(t).reply("thread/start", `{"method":"thread/started","params":{"thread":{"id":"thread-1"}}}`)
 	codexServe(t, server)
