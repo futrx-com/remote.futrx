@@ -57,7 +57,9 @@ type EventKind string
 type TurnOrigin string
 
 // Interaction is a request the CLI makes during a turn, such as an approval
-// or a question, which the platform answers with an InputAnswer.
+// or a question, which the platform answers with an InputAnswer. The chat
+// shows it as a card from Method, Payload, and Kind, and closes the card
+// with Status and Answers.
 type Interaction struct {
 	// ID is the native request ID; InputAnswer names it.
 	ID string
@@ -65,7 +67,21 @@ type Interaction struct {
 	Method string
 	// Payload is the native request parameters.
 	Payload json.RawMessage
+	// Kind is how the chat presents an EventInteractionRequested's request,
+	// such as InteractionApproval; empty means InteractionProviderRequest.
+	Kind InteractionKind
+	// Status is how an EventInteractionResolved's request ended, such as
+	// "approved", "denied", or "timed_out"; empty means "resolved".
+	Status string
+	// Answers is what the user answered, recorded with an
+	// EventInteractionResolved, without the answers the request marked
+	// secret.
+	Answers json.RawMessage
 }
+
+// InteractionKind names how the chat presents an Interaction, such as
+// InteractionApproval.
+type InteractionKind string
 
 // Validate returns ErrInvalidEvent when e lacks a field its Kind needs, or
 // has an unknown Kind.

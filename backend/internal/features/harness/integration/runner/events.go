@@ -47,12 +47,25 @@ func (t *translator) update(update Update) {
 	case adapter.EventSessionIdentified:
 		t.send(service.Event{Type: service.EventSessionUpdated, SessionID: event.SessionID, Model: event.Model})
 	case adapter.EventInteractionRequested:
+		interaction := event.Interaction
+		kind := interaction.Kind
+		if kind == "" {
+			kind = adapter.InteractionProviderRequest
+		}
 		t.send(service.Event{
-			Type: service.EventInteractionRequest, InteractionID: event.Interaction.ID,
-			Subtype: event.Interaction.Method, Data: event.Interaction.Payload,
+			Type: service.EventInteractionRequest, InteractionID: interaction.ID, ItemKind: service.ItemToolCall,
+			ToolName: interaction.Method, Input: interaction.Payload, Status: string(kind),
 		})
 	case adapter.EventInteractionResolved:
-		t.send(service.Event{Type: service.EventInteractionDone, InteractionID: event.Interaction.ID})
+		interaction := event.Interaction
+		status := interaction.Status
+		if status == "" {
+			status = "resolved"
+		}
+		t.send(service.Event{
+			Type: service.EventInteractionDone, InteractionID: interaction.ID,
+			ToolName: interaction.Method, Status: status, Data: interaction.Answers,
+		})
 	case adapter.EventFailed:
 		t.failure = event.Message
 		if event.Usage != nil {

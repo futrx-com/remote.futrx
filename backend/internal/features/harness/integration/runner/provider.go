@@ -522,9 +522,15 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 	if t.spec.Program != "" {
 		program = t.spec.Program
 	}
-	session, err := Start(ctx, t.target.Command(ctx, program, t.spec.Args...), p.harness, t.run, events.update)
+	// The session stops the process when ctx ends, after letting a CLI that
+	// takes interrupts end its turn.
+	command := t.target.Command(context.WithoutCancel(ctx), program, t.spec.Args...)
+	session, err := Start(ctx, command, p.harness, t.run, events.update)
 	if err != nil {
 		return err
+	}
+	if t.req.InteractionResponses != nil {
+		go p.forwardAnswers(t, session)
 	}
 	outcome, runErr := session.Wait()
 	if ctx.Err() != nil {
@@ -534,6 +540,25 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 		runErr = p.readFailure(ctx, t, failure, outcome, runErr)
 	}
 	return events.finish(outcome, runErr)
+}
+
+// forwardAnswers hands the user's answers to t's interactions to session
+// until the process exits. An answer the session refuses, such as one to a
+// request the CLI already withdrew, is logged.
+func (p *provider) forwardAnswers(t *turn, session *Session) {
+	for {
+		select {
+		case <-session.Done():
+			return
+		case answer, ok := <-t.req.InteractionResponses:
+			if !ok {
+				return
+			}
+			if err := session.Send(adapter.Input{Kind: adapter.InputAnswer, Answer: answer}); err != nil {
+				log.Printf("%s[%s] answer %s: %v", p.manifest.ID, t.req.ConversationID, answer.ID, err)
+			}
+		}
+	}
 }
 
 // readFailure asks an adapter that implements adapter.FailureReader why t

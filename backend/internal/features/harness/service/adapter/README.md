@@ -334,7 +334,7 @@ reasoning, tools, usage, accepted input) travels as `EventContent` wrapping a
 | `EventSessionIdentified` | The native session ID, for resume and fork, and the model it runs when the CLI names it |
 | `EventTurnStarted` / `EventTurnCompleted` | A turn's bounds, with usage, checkpoint, context size, and whether it was interrupted. Reporting the start is optional: accepted input, text, reasoning, or tool content opens a turn |
 | `EventJobStarted` / `EventJobFinished` | Background work that outlives its turn (needs `Turns.BackgroundJobs`) |
-| `EventInteractionRequested` / `EventInteractionResolved` | An approval or question waiting for an answer (needs `Turns.Interactions`) |
+| `EventInteractionRequested` / `EventInteractionResolved` | An approval or question waiting for an answer (needs `Turns.Interactions`). The chat shows a card from the `Interaction`'s method, payload, and kind (`InteractionApproval`, `InteractionUserInput`, ...), and closes it with the status and the recorded answers. The protocol resolves a request when it sends the user's answer, when the CLI withdraws it, and when the turn ends |
 | `EventFailed` | A failure, typed when recognized, with what the failed turn spent when the CLI says |
 
 ## Lifecycle
@@ -431,8 +431,11 @@ start      proto := a.NewProtocol(run); lc := NewLifecycle(manifest.Features.Tur
            write proto.Start(); lc.Sent(Input{Kind: InputTurn})
 each line  out := proto.Decode(line); write out.Writes; lc.Observe(each event);
            forward EventContent to the chat
-input      in.Message.Validate(manifest.Input); lc.Allow(in) → proto.Send(in) → write → lc.Sent(in)
+input      in.Message.Validate(manifest.Input); lc.Allow(in) → proto.Send(in) → lc.Sent(in) → write
+           and observe its events; the user's answers to interactions arrive as InputAnswer
            (ErrInputUnsupported for an interrupt → signal the process)
+stop       the run's context ends: a protocol that sends interrupts gets InputInterrupt and
+           10 s to end the turn and exit; then, or at once for any other, kill the process group
 settle     two-way session: close stdin once lc.Settled()
 exit       outcome := lc.Exited(waitErr); remove TempDir;
            on failure, a.ClassifyFailure(Failure{..., Started: outcome.Started}),

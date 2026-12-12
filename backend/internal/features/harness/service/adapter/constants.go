@@ -156,6 +156,20 @@ const (
 	OriginAgent TurnOrigin = "agent"
 )
 
+// The kinds of Interaction the chat presents.
+const (
+	// InteractionApproval asks to approve a command or a file change.
+	InteractionApproval InteractionKind = "approval"
+	// InteractionPermission asks for broader permissions.
+	InteractionPermission InteractionKind = "permission"
+	// InteractionUserInput asks the user questions.
+	InteractionUserInput InteractionKind = "user_input"
+	// InteractionElicitation is a tool server asking the user for input.
+	InteractionElicitation InteractionKind = "elicitation"
+	// InteractionProviderRequest is any other request.
+	InteractionProviderRequest InteractionKind = "provider_request"
+)
+
 const (
 	InputTurn      InputKind = "turn"
 	InputSteer     InputKind = "steer"

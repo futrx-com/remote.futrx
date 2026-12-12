@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
@@ -73,8 +74,10 @@ type tailBuffer struct {
 // a process group of its own, and drives it with the adapter's Protocol. The
 // first turn, run.Message, counts as sent once the Protocol's Start output
 // is written. report receives every decoded event from the session's reading
-// goroutine and must not call Send itself. When ctx ends, the process group
-// is stopped.
+// goroutine and must not call Send itself. When ctx ends, a Protocol that
+// sends interrupts gets one and interruptGrace to end the turn and exit,
+// as cmd must not be bound to ctx itself; then, or at once for any other,
+// the process group is stopped.
 func Start(ctx context.Context, cmd *exec.Cmd, harness adapter.RemoteHarnessAdapter, run adapter.Run, report func(Update)) (*Session, error) {
 	s := &Session{
 		harness:   harness,
@@ -126,11 +129,16 @@ func Start(ctx context.Context, cmd *exec.Cmd, harness adapter.RemoteHarnessAdap
 	go func() {
 		select {
 		case <-ctx.Done():
-			s.Stop()
+			s.stop()
 		case <-s.done:
 		}
 	}()
 	return s, nil
+}
+
+// Done is closed once the process has exited and the outcome is known.
+func (s *Session) Done() <-chan struct{} {
+	return s.done
 }
 
 // Send hands input to the CLI after the Lifecycle allows it. An interrupt
@@ -156,8 +164,44 @@ func (s *Session) Send(input adapter.Input) error {
 	if err != nil {
 		return err
 	}
+	// Recorded before the output's events, such as the resolution of the
+	// interaction an answer closes; Allow passed above, so it cannot fail.
+	sentErr := s.lifecycle.Sent(input)
 	s.apply(output)
-	return s.lifecycle.Sent(input)
+	return sentErr
+}
+
+// stop ends the run when its context ends: a Protocol that sends
+// interrupts interrupts the turn in progress and the process has
+// interruptGrace to exit; otherwise, or then, the process group is killed.
+func (s *Session) stop() {
+	if s.interrupt() {
+		select {
+		case <-s.done:
+			return
+		case <-time.After(interruptGrace):
+		}
+	}
+	s.Stop()
+}
+
+// interrupt asks the Protocol to interrupt the turn in progress and
+// reports whether it did. A Protocol that sends no interrupts, a run with
+// no turn, and a closed input are not interrupted this way.
+func (s *Session) interrupt() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	input := adapter.Input{Kind: adapter.InputInterrupt}
+	if s.inputClosed || s.lifecycle.Allow(input) != nil {
+		return false
+	}
+	output, err := s.protocol.Send(input)
+	if err != nil {
+		return false
+	}
+	_ = s.lifecycle.Sent(input)
+	s.apply(output)
+	return true
 }
 
 // Stop kills the whole process group at once, background jobs included.

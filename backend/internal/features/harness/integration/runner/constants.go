@@ -13,6 +13,10 @@ const stderrTailBytes = 16 << 10
 // input closes before stopping it.
 const converseGrace = 2 * time.Second
 
+// interruptGrace is how long a stopped run whose CLI took an interrupt has
+// to end its turn and exit before its process group is killed.
+const interruptGrace = 10 * time.Second
+
 // containerUserHome is HOME inside a project container.
 const containerUserHome = "/root"
 
