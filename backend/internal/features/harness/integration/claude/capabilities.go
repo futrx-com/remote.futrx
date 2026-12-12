@@ -250,8 +250,9 @@ func autoModelLabel(resolved string) string {
 
 // claudeContextWindow returns a model selection's context window in tokens:
 // 1M for a [1m] selection, otherwise the size its label names (such as
-// "200k context"), or 0 when unknown. For opusplan it is the smaller window
-// of its plan and default models.
+// "200k context"), else the window Anthropic publishes for the model the
+// label names (publishedContextWindow), or 0 when unknown. For opusplan it
+// is the smaller window of its plan and default models.
 func claudeContextWindow(id, label string) int {
 	if id == "opusplan" {
 		// Both models must fit when the CLI transitions from planning to execution.
@@ -266,7 +267,7 @@ func claudeContextWindow(id, label string) int {
 	}
 	match := contextLabel.FindStringSubmatch(label)
 	if match == nil {
-		return 0
+		return publishedContextWindow(label)
 	}
 	n, err := strconv.Atoi(match[1])
 	if err != nil || n > 10_000_000 {
@@ -279,4 +280,32 @@ func claudeContextWindow(id, label string) int {
 		n *= 1_000_000
 	}
 	return n
+}
+
+// publishedContextWindow returns the context window Anthropic publishes for
+// the model a label names, such as "Sonnet 5.5", or 0 for a model it does
+// not know. Claude Code's labels stopped naming the window, so without this
+// a handoff to Claude could not be measured. Per Anthropic's model overview
+// (platform.claude.com/docs/en/about-claude/models/overview, December
+// 2026), every model from version 5 on, Opus 4.6 and later, and Sonnet 4.6
+// have 1M tokens; older Opus, Sonnet, and Haiku models have 200k.
+func publishedContextWindow(label string) int {
+	match := claudeModelVersionPattern.FindStringSubmatch(label)
+	if match == nil {
+		return 0
+	}
+	family := strings.ToLower(match[1])
+	major, err := strconv.Atoi(match[2])
+	if err != nil {
+		return 0
+	}
+	minor, _ := strconv.Atoi(match[3])
+	switch {
+	case major >= 5:
+		return longContextWindow
+	case major == 4 && minor >= 6 && (family == "opus" || family == "sonnet"):
+		return longContextWindow
+	default:
+		return standardContextWindow
+	}
 }

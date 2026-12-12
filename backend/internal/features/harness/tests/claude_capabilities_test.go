@@ -140,7 +140,7 @@ func TestClaudeBuildCapabilitiesUsesResolvedVersionedLabels(t *testing.T) {
 	if len(caps.Models) != 4 || caps.Models[0].Label != "Auto · Opus 4.8 (1M context)" {
 		t.Fatalf("models = %+v", caps.Models)
 	}
-	if caps.Models[0].ContextWindowTokens != 1_000_000 || caps.Models[3].ContextWindowTokens != 1_000_000 || caps.Models[1].ContextWindowTokens != 0 {
+	if caps.Models[0].ContextWindowTokens != 1_000_000 || caps.Models[3].ContextWindowTokens != 1_000_000 || caps.Models[1].ContextWindowTokens != 1_000_000 {
 		t.Fatal("incorrect model windows")
 	}
 	if caps.Models[1].ID != "fable" || caps.Models[1].Label != "Fable 5" {
@@ -288,4 +288,33 @@ func claudeCommandResult(t *testing.T, result string) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+// Claude Code's labels no longer name a model's window, so each model gets
+// the window Anthropic publishes for it: 1M from version 5 on and for Opus
+// and Sonnet 4.6 and later, 200k before; a label that names its window keeps
+// it, and a model Anthropic has not published is unknown.
+func TestClaudeModelsGetTheirPublishedContextWindows(t *testing.T) {
+	caps, err := claudeCapabilities(t, map[string]string{
+		"model.json":         claudeCommandResult(t, "Current model: Sonnet 5.5 (default)\nAvailable: haiku, opus, sonnet, fable, legacy, mystery."),
+		"model-haiku.json":   claudeCommandResult(t, "Current model: Haiku 5.5"),
+		"model-opus.json":    claudeCommandResult(t, "Current model: Opus 4.5"),
+		"model-sonnet.json":  claudeCommandResult(t, "Current model: Sonnet 4.6 (200k context)"),
+		"model-fable.json":   claudeCommandResult(t, "Current model: Fable 5.2"),
+		"model-legacy.json":  claudeCommandResult(t, "Current model: Haiku 4.5"),
+		"model-mystery.json": claudeCommandResult(t, "Current model: Mystery 9"),
+		"effort.json":        claudeCommandResult(t, claudeEffortUsage),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int{"": 1_000_000, "haiku": 1_000_000, "opus": 200_000, "sonnet": 200_000, "fable": 1_000_000, "legacy": 200_000, "mystery": 0}
+	for _, model := range caps.Models {
+		if model.ContextWindowTokens != want[model.ID] {
+			t.Errorf("%q (%s) window = %d, want %d", model.ID, model.Label, model.ContextWindowTokens, want[model.ID])
+		}
+	}
+	if len(caps.Models) != len(want) {
+		t.Fatalf("models = %+v", caps.Models)
+	}
 }

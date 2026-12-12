@@ -144,3 +144,10 @@ const (
 
 // claudeAIAuthMethod is how `claude auth status` names a subscription login.
 const claudeAIAuthMethod = "claude.ai"
+
+// The context windows Anthropic publishes for Claude models, which
+// publishedContextWindow chooses between.
+const (
+	longContextWindow     = 1_000_000
+	standardContextWindow = 200_000
+)
