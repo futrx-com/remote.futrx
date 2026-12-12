@@ -42,11 +42,10 @@ type Feed interface {
 // PromptInput is a prompt sent over a live connection by Email, with
 // IsAdmin from the session, never from the client.
 type PromptInput struct {
-	ChatID        chat.ID
-	Prompt        string
-	BrowserDevice string
-	Email         string
-	IsAdmin       bool
+	ChatID  chat.ID
+	Prompt  string
+	Email   string
+	IsAdmin bool
 	// ParentContext is the context the run starts from: rooted in
 	// Background, with the audit caller of the request that opened the
 	// connection.
