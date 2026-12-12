@@ -160,13 +160,7 @@ func TestRunPromptDoesNotResumeWhenModuleDisablesSessions(t *testing.T) {
 	}
 }
 
-type browserViewerResolverFunc func(context.Context, string, string, string) (string, error)
-
-func (f browserViewerResolverFunc) BrowserViewer(ctx context.Context, projectID, email, device string) (string, error) {
-	return f(ctx, projectID, email, device)
-}
-
-func TestProjectRunUsesContainerWorkspaceAndSendersBrowserViewer(t *testing.T) {
+func TestProjectRunUsesContainerWorkspace(t *testing.T) {
 	ctx := context.Background()
 	store := newMemoryChats()
 	meta, err := store.Create(ctx, chat.Meta{
@@ -190,14 +184,8 @@ func TestProjectRunUsesContainerWorkspaceAndSendersBrowserViewer(t *testing.T) {
 		ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeProject},
 	}}
 	svc := service.New(store, nil, service.NewHub(store), registry, service.WithHarnessPolicy(policy))
-	svc.SetBrowserViewerResolver(browserViewerResolverFunc(func(_ context.Context, projectID, email, device string) (string, error) {
-		if projectID != "project-1" || email != "sender@example.com" || device != "sender-device" {
-			t.Fatalf("unexpected Browser identity: %q %q %q", projectID, email, device)
-		}
-		return "sender-viewer", nil
-	}))
 	input := service.StartInput{
-		ChatID: meta.ID, Prompt: "use the browser", BrowserDevice: "sender-device",
+		ChatID: meta.ID, Prompt: "use the browser",
 		Actor: service.Actor{Email: "sender@example.com"},
 	}
 	handle, err := svc.Start(input, nil)
@@ -210,9 +198,6 @@ func TestProjectRunUsesContainerWorkspaceAndSendersBrowserViewer(t *testing.T) {
 
 	if len(provider.requests) != 1 {
 		t.Fatalf("requests = %d, want 1", len(provider.requests))
-	}
-	if got := provider.requests[0].RuntimeEnv["REMOTE_BROWSER_VIEWER_ID"]; got != "sender-viewer" {
-		t.Fatalf("agent Browser context = %q, want sender-viewer", got)
 	}
 	if got := provider.requests[0].Cwd; got != harness.ProjectWorkspacePath {
 		t.Fatalf("project run cwd = %q, want %q", got, harness.ProjectWorkspacePath)

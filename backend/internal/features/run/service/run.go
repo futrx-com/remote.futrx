@@ -20,7 +20,6 @@ type Actor struct {
 type StartInput struct {
 	ChatID                chat.ID
 	Prompt                string
-	BrowserDevice         string
 	Actor                 Actor
 	ApplicationInstanceID string
 	ApplicationID         string
