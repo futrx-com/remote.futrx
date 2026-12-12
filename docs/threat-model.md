@@ -33,7 +33,7 @@ state. See [Scheduled tasks](02-workspaces/06-scheduled-tasks.md).
 | 2 | Host tmux routes → host shell as root, no admin gate | Web | Elevation of privilege | **Resolved — routes removed** | ✓ (direct) |
 | 3 | Operator-selected update ref executes as root without commit/tag signature verification | Supply chain | Elevation of privilege | **High** | cited |
 | 4 | Any invited user reaches another project's application web service | Web | Elevation of privilege | **Resolved at edge** | ✓ |
-| 5 | Cross-container lateral movement over the unsegmented LXD bridge | Container | Elevation of privilege | **High** | ✓ |
+| 5 | Cross-container lateral movement over the shared LXD bridge | Container | Elevation of privilege | **Resolved — port isolation** | ✓ |
 | 6 | Prompt-injected agent exfiltrates secrets over unrestricted egress | Agent | Information disclosure | **High** | cited |
 | 7 | Provider OAuth tokens copied into every container, readable/exfiltrable by an injected agent | Secrets | Information disclosure | **High** | cited |
 | 8 | Untrusted container poisons host-canonical provider tokens via post-run sync-back | Secrets | Tampering | **High** | ✓ |
@@ -74,8 +74,9 @@ Project web applications are routed through the authenticated
 `<web.subdomain>--<project-slug>.<public-host>` gateway; `/apps/<project-slug>/<application-id>/`
 is only its launch redirect. The gateway verifies project membership and a
 running installation, then selects the upstream port from the validated
-application manifest. Stopping or uninstalling an app disables its route. The
-direct LXD bridge path remains ungated; see finding 5.
+application manifest. Stopping or uninstalling an app disables its route.
+Other project containers cannot take the direct LXD bridge path either; see
+finding 5.
 
 ### 20. Project application content shares the platform browser origin — mitigated
 
@@ -196,15 +197,33 @@ no Remote human-confirmation gate for irreversible or external actions. See
 
 ## Boundary 3 — Container → host and container → sibling container
 
-Unprivileged LXC namespaces plus the managed resource profile are the isolation boundary. The soft spots are the shared network bridge and the missing disk quota.
+Unprivileged LXC namespaces plus the managed resource profile are the isolation boundary; the profile also isolates every project container's bridge port from its siblings (finding 5). The soft spot left is the missing disk quota.
 
-### 5. Cross-container lateral movement over the LXD bridge — **High** ✓ code-verified
+### 5. Cross-container lateral movement over the LXD bridge — resolved
 
-**Elevation of privilege.** All project containers share one unsegmented `lxdbr0` with no `security.mac_filtering` and no per-container firewall; the host UFW opens only 80/443, which does not filter peer-to-peer traffic. A project application may expose an unauthenticated service socket; browser tooling may expose noVNC/websockify on `0.0.0.0:6080` (`x11vnc -nopw`). Code executing in container A can connect directly to services in container B over the bridge, bypassing the web gateway.
+**Elevation of privilege.** All project containers share one `lxdbr0`. Before
+this fix nothing separated them on it: code executing in container A could
+connect directly to any service container B listened on — a dev server bound to
+`0.0.0.0` for previews, a database, an application's unauthenticated service
+socket — bypassing the web gateway. Precondition was only code execution in one
+container, the platform's core function, so prompt-injection-to-lateral-movement
+was a first-class path.
 
-- **Existing mitigations:** CDP and raw RFB are loopback-only; Remote gates web access.
-- **Residual gap:** nothing gates the direct bridge path. Precondition is only code execution in one container — the platform's core function — so prompt-injection-to-lateral-movement is a first-class path. Fix with LXD network ACLs or per-container nftables default-deny for peer ingress on application and browser service ports, or bind those services host-only.
-- *Correction to earlier analysis:* `ipv4.firewall` **is** enabled by `lxd init --auto`, but it governs host-bridge NAT/DHCP, not inter-container isolation, so the conclusion stands.
+- **Fix:** the managed `futrx-workspace` profile defines `eth0` on `lxdbr0` with
+  `security.port_isolation=true`, replacing the `default` profile's NIC
+  ([`resources/manager.go`](../backend/internal/integration/containers/resources/manager.go)).
+  Isolated bridge ports cannot reach one another, so container-to-container
+  traffic is dropped at the bridge, while the host side stays reachable: the
+  web gateway and socket relay, LXD's DNS and DHCP, and the NAT to the internet.
+  The backend converges the profile on every launch and, at startup, across the
+  fleet; adding the device replaces running containers' NICs, and their DHCP
+  clients bring the same addresses back within seconds.
+- **Residual gaps:** isolation holds only between isolated ports, so a container
+  that does not carry the managed profile (created outside Remote) can still
+  reach project containers. Containers can still reach the host's own listeners
+  on the bridge address, which is the container → host boundary, not a sibling
+  path. There is still no `security.mac_filtering`; with sibling frames dropped
+  that only matters towards the host.
 
 ### 13. A single workspace can exhaust host disk — **High** ✓ code-verified
 
@@ -225,7 +244,7 @@ Provider tokens, project secrets, the session key, the OAuth client secret, and 
 
 ### 7. Provider tokens copied into project containers, readable by an injected agent — **High**
 
-**Information disclosure.** Provider OAuth tokens are pushed into a project container before a run and persist in its provider-home bind mount ([`integration/harnesses/claude/profile.go`](../backend/internal/integration/harnesses/claude/profile.go), [`credentials/files.go`](../backend/internal/integration/containers/credentials/files.go)). Saved Claude and Codex accounts use a private directory scoped to account, project, and chat rather than the canonical path; Kimi and legacy logins still use their canonical provider locations. The agent runs as root, so mode 600 and per-chat directories do not hide tokens from it. An injection that makes the agent read and exfiltrate a credential hands the attacker the operator's subscription token, reusable off-box until rotation. Container root can also read other provider homes and previously materialized run-account directories in that same project (findings 4/5 make them reachable cross-tenant too).
+**Information disclosure.** Provider OAuth tokens are pushed into a project container before a run and persist in its provider-home bind mount ([`integration/harnesses/claude/profile.go`](../backend/internal/integration/harnesses/claude/profile.go), [`credentials/files.go`](../backend/internal/integration/containers/credentials/files.go)). Saved Claude and Codex accounts use a private directory scoped to account, project, and chat rather than the canonical path; Kimi and legacy logins still use their canonical provider locations. The agent runs as root, so mode 600 and per-chat directories do not hide tokens from it. An injection that makes the agent read and exfiltrate a credential hands the attacker the operator's subscription token, reusable off-box until rotation. Container root can also read other provider homes and previously materialized run-account directories in that same project.
 
 - **Existing mitigations:** unprivileged containers; Codex refuses api-key mode (subscription-only); the backend never handles provider passwords.
 - **Residual gap:** credentials are selected per chat but remain installation-wide authority with no per-user ACL or short-lived project grant. An account reaches each project where it is used and remains in that project's durable provider home.
@@ -305,14 +324,13 @@ Roughly in order of risk reduction per unit effort:
 
 1. **Gate the loose-chat path** (finding 1). At minimum require admin for loose-chat runs; better, run loose chats in a disposable container. This is any-invited-user → host-root.
 2. **Isolate application web origins** (finding 20) — keep project-controlled scripts away from the main Remote API origin.
-3. **Segment the container bridge** (finding 5) — LXD network ACLs or per-container nftables default-deny on peer ingress to application and browser service ports.
-4. **Add a default disk quota** (finding 13) — move workspaces to a quota-capable pool or apply a project quota on the bind-mount source.
-5. **Sign the update chain** (finding 3) — require verified signed commits/tags
+3. **Add a default disk quota** (finding 13) — move workspaces to a quota-capable pool or apply a project quota on the bind-mount source.
+4. **Sign the update chain** (finding 3) — require verified signed commits/tags
    before the root updater re-executes selected code; preserve an explicit
    operator approval; SHA-pin GitHub Actions used for release publication.
-6. **Finish validating credential sync-back** (finding 8): give Claude a server-backed identity check, clean up retired private run homes, cover providers without saved accounts, and scope provider authority per user/project if feasible (findings 7, 8).
-7. **Harden auth details:** check `verified_email` + bind to `sub` (11); fix the rate-limiter IP source / set `trusted_proxies` (14); filter `/ws/workspace` events (15); add per-session revocation (16).
-8. **Constrain the confused-deputy surface:** egress allowlist and/or secret-access policy for agents (6), enforced write-approval and URL allowlist for the Browser application (9).
+5. **Finish validating credential sync-back** (finding 8): give Claude a server-backed identity check, clean up retired private run homes, cover providers without saved accounts, and scope provider authority per user/project if feasible (findings 7, 8).
+6. **Harden auth details:** check `verified_email` + bind to `sub` (11); fix the rate-limiter IP source / set `trusted_proxies` (14); filter `/ws/workspace` events (15); add per-session revocation (16).
+7. **Constrain the confused-deputy surface:** egress allowlist and/or secret-access policy for agents (6), enforced write-approval and URL allowlist for the Browser application (9).
 9. **Treat `DATA_DIR` + root's home as secrets at rest** — encrypted backups, tight host access, and a plan for `session.key` rotation (18).
 
 ## What this model does not cover
