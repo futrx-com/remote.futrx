@@ -14,10 +14,7 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
-	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 )
-
-var _ service.Repository = (*Store)(nil)
 
 // Store keeps each user's settings in its own JSON file. It implements
 // service.Repository.
@@ -30,7 +27,7 @@ type Store struct {
 // the folder if it is missing.
 func New(dataDir string) (*Store, error) {
 	dir := filepath.Join(dataDir, usersettings.StorageDir)
-	if err := os.MkdirAll(dir, usersettings.DirMode); err != nil {
+	if err := os.MkdirAll(dir, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create user settings dir: %w", err)
 	}
 	return &Store{root: dir}, nil
@@ -38,28 +35,28 @@ func New(dataDir string) (*Store, error) {
 
 // Get reads the user's settings, or returns ErrNotFound when they have never
 // saved any.
-func (s *Store) Get(ctx context.Context, key service.Key) (service.Settings, error) {
+func (s *Store) Get(ctx context.Context, key usersettings.Key) (usersettings.Settings, error) {
 	select {
 	case <-ctx.Done():
-		return service.Settings{}, ctx.Err()
+		return usersettings.Settings{}, ctx.Err()
 	default:
 	}
 
 	path, err := s.path(key)
 	if err != nil {
-		return service.Settings{}, err
+		return usersettings.Settings{}, err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return service.Settings{}, usersettings.ErrNotFound
+			return usersettings.Settings{}, usersettings.ErrNotFound
 		}
-		return service.Settings{}, fmt.Errorf("read user settings: %w", err)
+		return usersettings.Settings{}, fmt.Errorf("read user settings: %w", err)
 	}
 
-	var settings service.Settings
+	var settings usersettings.Settings
 	if err := json.Unmarshal(data, &settings); err != nil {
-		return service.Settings{}, fmt.Errorf("parse user settings: %w", err)
+		return usersettings.Settings{}, fmt.Errorf("parse user settings: %w", err)
 	}
 	return settings, nil
 }
@@ -68,39 +65,39 @@ func (s *Store) Get(ctx context.Context, key service.Key) (service.Settings, err
 // and renames it over the old one, so a crash never leaves a half-written file.
 func (s *Store) Save(
 	ctx context.Context,
-	key service.Key,
-	settings service.Settings,
-) (service.Settings, error) {
+	key usersettings.Key,
+	settings usersettings.Settings,
+) (usersettings.Settings, error) {
 	select {
 	case <-ctx.Done():
-		return service.Settings{}, ctx.Err()
+		return usersettings.Settings{}, ctx.Err()
 	default:
 	}
 
 	path, err := s.path(key)
 	if err != nil {
-		return service.Settings{}, err
+		return usersettings.Settings{}, err
 	}
 	data, err := json.MarshalIndent(settings, "", "  ")
 	if err != nil {
-		return service.Settings{}, fmt.Errorf("marshal user settings: %w", err)
+		return usersettings.Settings{}, fmt.Errorf("marshal user settings: %w", err)
 	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if err := os.MkdirAll(s.root, usersettings.DirMode); err != nil {
-		return service.Settings{}, fmt.Errorf("create user settings dir: %w", err)
+	if err := os.MkdirAll(s.root, corestorage.DirMode); err != nil {
+		return usersettings.Settings{}, fmt.Errorf("create user settings dir: %w", err)
 	}
-	if err := corestorage.ReplaceFile(path, data, usersettings.FileMode); err != nil {
-		return service.Settings{}, fmt.Errorf("save user settings: %w", err)
+	if err := corestorage.ReplaceFile(path, data, corestorage.FileMode); err != nil {
+		return usersettings.Settings{}, fmt.Errorf("save user settings: %w", err)
 	}
 	return settings, nil
 }
 
 // path returns the file for key, named after the key's SHA-256 so the key
 // itself never appears on disk, or ErrInvalidIdentity when the key is empty.
-func (s *Store) path(key service.Key) (string, error) {
+func (s *Store) path(key usersettings.Key) (string, error) {
 	value := strings.TrimSpace(string(key))
 	if value == "" {
 		return "", usersettings.ErrInvalidIdentity

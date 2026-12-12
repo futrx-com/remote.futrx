@@ -115,7 +115,7 @@ Plan mode is a collaboration preset, not an authorization boundary, so it must
 not silently stand in for a user approval policy.
 
 Frontend models mention permission messages, but the chat WebSocket in
-[`chat_socket.go`](../../../../backend/internal/transport/ws/chat_socket.go)
+[`chat_socket.go`](../../../../backend/internal/features/chat/transport/socket.go)
 accepts only prompt and cancel operations, and
 [`chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/chatStream.ts) has no
 approval-response operation.
@@ -139,7 +139,7 @@ events. The Codex parser in
 [`app_server_events.go`](../../../../backend/internal/integration/harnesses/codexharness/app_server_events.go)
 recognizes only a subset of notification methods and item types. Raw envelopes
 are temporarily retained on `harness.Event`, then discarded by
-[`agent_events.go`](../../../../backend/internal/service/prompt/agent_events.go)
+[`agent_event.go`](../../../../backend/internal/features/run/service/agent_event.go)
 when events become persisted chat events. The frontend message model in
 [`chatMessage.ts`](../../../../frontend/src/modules/chat/models/chatMessage.ts) consequently
 has no way to render the omitted structures.
@@ -195,7 +195,7 @@ successful completion in
 That includes `interrupted` and any future non-success terminal state.
 
 Cancel flows through the generic run hub in
-[`hub.go`](../../../../backend/internal/service/runhub/hub.go) and cancels the
+[`hub.go`](../../../../backend/internal/features/run/service/hub.go) and cancels the
 process context. Because Codex is launched with `exec.CommandContext` in
 [`command.go`](../../../../backend/internal/integration/harnesses/codex/command.go),
 Remote kills the App Server rather than sending native `turn/interrupt` and
@@ -276,7 +276,7 @@ Every turn built by
 contains exactly one text input even though the pinned protocol supports native
 image, local-image, audio, skill, and mention inputs. Selected skills are also
 injected into prompt text by
-[`prompt/service.go`](../../../../backend/internal/service/prompt/service.go)
+[`run/service/service.go`](../../../../backend/internal/features/run/service/service.go)
 instead of being sent as Codex skill inputs.
 
 On output, image-view and image-generation items are ignored, and the frontend
@@ -305,7 +305,7 @@ verifies the fork's latest completed turn before sending input. The source
 thread remains intact; only the retained suffix is supplied as portable context.
 Missing or unsupported checkpoints and missing-thread recovery follow the
 fresh-session path coordinated by
-[`prompt/service.go`](../../../../backend/internal/service/prompt/service.go).
+[`run/service/service.go`](../../../../backend/internal/features/run/service/service.go).
 
 The portable history includes user and assistant messages, tool calls/results
 and attachments, with original provider, account, turn and message attribution.
@@ -486,9 +486,9 @@ the only persisted representation when doing so destroys Codex semantics.
 
 - [`backend/internal/integration/harnesses/codex/`](../../../../backend/internal/integration/harnesses/codex)
 - [`backend/internal/service/harness/model.go`](../../../../backend/internal/service/harness/model.go)
-- [`backend/internal/service/prompt/`](../../../../backend/internal/service/prompt)
-- [`backend/internal/service/runhub/hub.go`](../../../../backend/internal/service/runhub/hub.go)
-- [`backend/internal/transport/ws/chat_socket.go`](../../../../backend/internal/transport/ws/chat_socket.go)
+- [`backend/internal/features/run/`](../../../../backend/internal/features/run)
+- [`backend/internal/features/run/service/hub.go`](../../../../backend/internal/features/run/service/hub.go)
+- [`backend/internal/features/chat/transport/socket.go`](../../../../backend/internal/features/chat/transport/socket.go)
 - [`frontend/src/modules/chat/models/chat.ts`](../../../../frontend/src/modules/chat/models/chat.ts)
 - [`frontend/src/modules/chat/models/chatMessage.ts`](../../../../frontend/src/modules/chat/models/chatMessage.ts)
 - [`frontend/src/modules/chat/transport/socket/chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/chatStream.ts)

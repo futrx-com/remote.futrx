@@ -7,24 +7,23 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 
-// membershipAccess answers Has from a fixed set of "<project>/<email>" pairs.
+// membershipAccess answers HasAccess from a fixed set of "<project>/<email>"
+// pairs.
 type membershipAccess struct {
-	serviceproject.AccessRepository
 	members map[string]bool
 }
 
-func (a membershipAccess) Has(_ context.Context, id serviceproject.ID, email string) (bool, error) {
+func (a membershipAccess) HasAccess(_ context.Context, id project.ID, email string) (bool, error) {
 	return a.members[string(id)+"/"+email], nil
 }
 
-func TestProjectMembershipAdaptsTheAccessRepository(t *testing.T) {
-	membership := projectMembership{access: membershipAccess{members: map[string]bool{"beefcafe/member@example.com": true}}}
+func TestProjectMembershipAdaptsTheProjectService(t *testing.T) {
+	membership := projectMembership{projects: membershipAccess{members: map[string]bool{"beefcafe/member@example.com": true}}}
 
 	for name, test := range map[string]struct {
 		project, email string
@@ -46,7 +45,7 @@ func TestProjectMembershipAdaptsTheAccessRepository(t *testing.T) {
 
 	got, err := (projectMembership{}).HasAccess(context.Background(), "beefcafe", "member@example.com")
 	if err != nil || got {
-		t.Fatalf("HasAccess() without a repository = %v, %v; want false", got, err)
+		t.Fatalf("HasAccess() without a project service = %v, %v; want false", got, err)
 	}
 }
 
@@ -56,7 +55,7 @@ func TestPermissionCatalogRegistersEveryProjectPermission(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, key := range []rbac.Key{
-		serviceproject.PermissionLifecycleManage, serviceproject.PermissionAccessManage,
+		project.PermissionLifecycleManage, project.PermissionAccessManage,
 		rbac.PermissionAssignmentsManage, rbac.PermissionRolesManage,
 		harnessauth.PermissionAccountUse, harnessauth.PermissionAccountsManage,
 	} {
@@ -82,11 +81,7 @@ func TestPermissionServiceStartupValidatesThePolicy(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		store, err := filepermissions.New(dir)
-		if err != nil {
-			return err
-		}
-		_, err = newPermissionService(context.Background(), store, testIdentity{}, nil)
+		_, err := newPermissionService(context.Background(), dir, testIdentity{}, nil)
 		return err
 	}
 

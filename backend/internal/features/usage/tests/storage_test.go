@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 )
 
@@ -28,10 +28,10 @@ func newStore(t *testing.T) (*storage.Store, string, string) {
 	return store, dataDir, filepath.Join(dataDir, "usage")
 }
 
-func collect(t *testing.T, store *storage.Store, from, to int64) []service.Record {
+func collect(t *testing.T, store *storage.Store, from, to int64) []usage.Record {
 	t.Helper()
-	var out []service.Record
-	if err := store.Scan(context.Background(), from, to, func(record service.Record) bool {
+	var out []usage.Record
+	if err := store.Scan(context.Background(), from, to, func(record usage.Record) bool {
 		out = append(out, record)
 		return true
 	}); err != nil {
@@ -43,7 +43,7 @@ func collect(t *testing.T, store *storage.Store, from, to int64) []service.Recor
 func TestAppendRotatesFilesByMonth(t *testing.T) {
 	store, _, dir := newStore(t)
 	ctx := context.Background()
-	records := []service.Record{
+	records := []usage.Record{
 		{At: at(2026, time.July, 30), ChatID: "c1", Provider: "claude", InputTokens: 1},
 		{At: at(2026, time.July, 31), ChatID: "c2", Provider: "claude", InputTokens: 2},
 		{At: at(2026, time.August, 1), ChatID: "c3", Provider: "codex", InputTokens: 4},
@@ -79,7 +79,7 @@ func TestAppendRotatesFilesByMonth(t *testing.T) {
 func TestScanHonoursTheTimeWindow(t *testing.T) {
 	store, _, _ := newStore(t)
 	ctx := context.Background()
-	for _, record := range []service.Record{
+	for _, record := range []usage.Record{
 		{At: at(2026, time.July, 15), ChatID: "july"},
 		{At: at(2026, time.August, 15), ChatID: "august"},
 		{At: at(2026, time.September, 15), ChatID: "september"},
@@ -130,7 +130,7 @@ func TestScanHonoursTheTimeWindow(t *testing.T) {
 func TestScanSkipsCorruptLines(t *testing.T) {
 	store, _, dir := newStore(t)
 	ctx := context.Background()
-	if err := store.Append(ctx, service.Record{At: at(2026, time.August, 1), ChatID: "good"}); err != nil {
+	if err := store.Append(ctx, usage.Record{At: at(2026, time.August, 1), ChatID: "good"}); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "usage-2026-08.jsonl")
@@ -142,7 +142,7 @@ func TestScanSkipsCorruptLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	file.Close()
-	if err := store.Append(ctx, service.Record{At: at(2026, time.August, 2), ChatID: "after"}); err != nil {
+	if err := store.Append(ctx, usage.Record{At: at(2026, time.August, 2), ChatID: "after"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -155,7 +155,7 @@ func TestScanSkipsCorruptLines(t *testing.T) {
 func TestReplaceAllRewritesAndPrunesMonths(t *testing.T) {
 	store, _, dir := newStore(t)
 	ctx := context.Background()
-	for _, record := range []service.Record{
+	for _, record := range []usage.Record{
 		{At: at(2026, time.July, 1), ChatID: "old"},
 		{At: at(2026, time.August, 1), ChatID: "keep"},
 	} {
@@ -164,7 +164,7 @@ func TestReplaceAllRewritesAndPrunesMonths(t *testing.T) {
 		}
 	}
 
-	months, err := store.ReplaceAll(ctx, []service.Record{
+	months, err := store.ReplaceAll(ctx, []usage.Record{
 		{At: at(2026, time.August, 1), ChatID: "keep"},
 		{At: at(2026, time.August, 2), ChatID: "new"},
 	})
@@ -205,9 +205,9 @@ func TestPricesSeedDefaultsOnFirstRead(t *testing.T) {
 func TestSetPricesReplacesTheTable(t *testing.T) {
 	store, dataDir, _ := newStore(t)
 	ctx := context.Background()
-	saved, err := store.SetPrices(ctx, service.PriceTable{
+	saved, err := store.SetPrices(ctx, usage.PriceTable{
 		UpdatedAt: 1234,
-		Models:    []service.ModelPrice{{Match: "House-Model", InputPerMTok: 7, OutputPerMTok: 9}},
+		Models:    []usage.ModelPrice{{Match: "House-Model", InputPerMTok: 7, OutputPerMTok: 9}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -228,7 +228,7 @@ func TestSetPricesReplacesTheTable(t *testing.T) {
 		t.Fatalf("table did not survive a reopen: %+v", reloaded)
 	}
 
-	if _, err := store.SetPrices(ctx, service.PriceTable{}); err == nil {
+	if _, err := store.SetPrices(ctx, usage.PriceTable{}); err == nil {
 		t.Fatal("expected an empty table to be rejected")
 	}
 }

@@ -9,9 +9,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // containerCredentialInspector compares each configured credential file's host
@@ -21,17 +22,17 @@ type containerCredentialInspector struct {
 	profiles serviceprofiles.Source
 }
 
-func (i *containerCredentialInspector) inspect(ctx context.Context, containerName string, state serviceproject.ContainerState) []serviceproject.AuthBundleStatus {
+func (i *containerCredentialInspector) inspect(ctx context.Context, containerName string, state projectservice.ContainerState) []projectservice.AuthBundleStatus {
 	profiles := i.profiles.Snapshot()
-	bundles := make([]serviceproject.AuthBundleStatus, 0, len(profiles))
+	bundles := make([]projectservice.AuthBundleStatus, 0, len(profiles))
 	for _, profile := range profiles {
 		credentials := profile.Credentials
 		if credentials.Empty() {
 			continue
 		}
-		status := serviceproject.AuthBundleStatus{
+		status := projectservice.AuthBundleStatus{
 			Name:  credentials.Name,
-			Files: make([]serviceproject.AuthBundleFileStatus, 0, len(credentials.Files)),
+			Files: make([]projectservice.AuthBundleFileStatus, 0, len(credentials.Files)),
 		}
 		for _, file := range credentials.Files {
 			status.Files = append(status.Files, i.inspectFile(ctx, containerName, state, file.HostPath, file.ContainerPath))
@@ -55,16 +56,16 @@ func (i *containerCredentialInspector) inspect(ctx context.Context, containerNam
 func (i *containerCredentialInspector) inspectFile(
 	ctx context.Context,
 	containerName string,
-	state serviceproject.ContainerState,
+	state projectservice.ContainerState,
 	hostPath string,
 	containerPath string,
-) serviceproject.AuthBundleFileStatus {
-	status := serviceproject.AuthBundleFileStatus{HostPath: hostPath, ContainerPath: containerPath}
+) projectservice.AuthBundleFileStatus {
+	status := projectservice.AuthBundleFileStatus{HostPath: hostPath, ContainerPath: containerPath}
 	if info, err := os.Stat(hostPath); err == nil && info.Mode().IsRegular() {
 		status.HostExists = true
 		status.HostMTime = info.ModTime().Unix()
 	}
-	if state == serviceproject.ContainerStateRunning {
+	if state == project.ContainerStateRunning {
 		if raw, err := i.commands.run(ctx,
 			"exec", containerName, "--", "stat", "-c", "%Y", containerPath); err == nil {
 			if modifiedAt, parseErr := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); parseErr == nil {
@@ -77,7 +78,7 @@ func (i *containerCredentialInspector) inspectFile(
 	case status.HostExists && status.ContainerExists:
 		status.HostNewer = status.HostMTime > status.ContainerMTime
 		status.ContainerNewer = status.ContainerMTime > status.HostMTime
-	case status.HostExists && !status.ContainerExists && state == serviceproject.ContainerStateRunning:
+	case status.HostExists && !status.ContainerExists && state == project.ContainerStateRunning:
 		status.HostNewer = true
 	case !status.HostExists && status.ContainerExists:
 		status.ContainerNewer = true
@@ -88,7 +89,7 @@ func (i *containerCredentialInspector) inspectFile(
 func (i *containerCredentialInspector) credentialDirectoryFiles(
 	ctx context.Context,
 	containerName string,
-	state serviceproject.ContainerState,
+	state projectservice.ContainerState,
 	directory provisioning.CredentialDirectory,
 ) []string {
 	names := make(map[string]bool)
@@ -100,7 +101,7 @@ func (i *containerCredentialInspector) credentialDirectoryFiles(
 			}
 		}
 	}
-	if state == serviceproject.ContainerStateRunning {
+	if state == project.ContainerStateRunning {
 		raw, err := i.commands.run(
 			ctx,
 			"exec", containerName, "--", "find", directory.ContainerPath,

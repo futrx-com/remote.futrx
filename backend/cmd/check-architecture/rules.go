@@ -52,8 +52,8 @@ var rules = map[string]rule{
 		"See the import table in backend/GUARDRAILS.md. Reach another feature through its service/ package, and storage only through your own service/.",
 	},
 	ruleWiring: {
-		"a feature's subfolder is imported outside the wiring",
-		"Only internal/app (and, until it exists, internal/service, internal/stores, and internal/transport) and the offline cmd/usage-rebuild command may import storage/, transport/, or integration/. Call the feature's service/ instead.",
+		"a feature's subfolder is imported outside its service or the wiring",
+		"Only the feature's own service/ (and tests) imports its storage/: the service opens its stores, so the wiring calls the service's Open. Only internal/app (and internal/service, which still builds the services) may import transport/ or integration/. Call the feature's service/ instead.",
 	},
 	ruleImportName: {
 		"a feature package imported under another name",
@@ -61,11 +61,11 @@ var rules = map[string]rule{
 	},
 	ruleAppWiring: {
 		"an app file wires another feature",
-		"internal/app/<feature>.go imports only that feature's subfolders. Pass other features in as their *Service.",
+		"internal/app/<feature>.go imports only that feature's subfolders. Pass other features in as their *Service. Test files in internal/app, which test the wiring end to end, may import any feature's subfolders.",
 	},
 	ruleFeatureLayout: {
 		"unexpected folder or Go file in a feature",
-		"A feature holds only README.md, constants.go, errors.go, and the folders service/, storage/, transport/, integration/<system>/, internal/, tests/, and testdata/. Every feature has service/. Make a sub-feature a sibling feature.",
+		"A feature holds README.md, constants.go, errors.go, files declaring its data types, and the folders service/, storage/, transport/, integration/<system>/, internal/, tests/, and testdata/. Every feature has service/. Make a sub-feature a sibling feature.",
 	},
 	ruleFeatureName: {
 		"feature folder name is not lowercase letters",
@@ -141,7 +141,7 @@ var rules = map[string]rule{
 	},
 	ruleCoreLayout: {
 		"unknown core area",
-		"core/ contains only access/, config/, events/, storage/, and transport/.",
+		"core/ contains only access/, audit/, config/, events/, storage/, transport/, and version/.",
 	},
 	ruleLegacyFreeze: {
 		"Go file in a legacy folder",
@@ -149,7 +149,7 @@ var rules = map[string]rule{
 	},
 }
 
-var coreAreas = map[string]bool{"access": true, "config": true, "events": true, "storage": true, "transport": true}
+var coreAreas = map[string]bool{"access": true, "audit": true, "config": true, "events": true, "output": true, "storage": true, "transport": true, "version": true}
 
 var bannedNames = map[string]bool{
 	"util": true, "utils": true, "helper": true, "helpers": true, "common": true,
@@ -158,12 +158,8 @@ var bannedNames = map[string]bool{
 }
 
 // legacyWiring are the composition packages that predate internal/app. They
-// may import feature subfolders until internal/app replaces them.
+// may import a feature's transport/ and integration/ until internal/app
+// replaces them; no wiring imports storage/.
 var legacyWiring = map[string]bool{
-	"internal/service":   true,
-	"internal/stores":    true,
-	"internal/transport": true,
-	// usage-rebuild is a separate offline command that builds the usage
-	// service on its own store, so it is its own composition root.
-	"cmd/usage-rebuild": true,
+	"internal/service": true,
 }

@@ -7,7 +7,7 @@ before its package is stored. A malformed file is refused rather than producing 
 broken catalog entry.
 
 The Go type behind it is `Application` in
-[`service/applications/model.go`](../../../backend/internal/service/applications/model.go).
+[`features/applications/service/application.go`](../../../backend/internal/features/applications/service/application.go).
 
 ## Complete example
 
@@ -304,7 +304,7 @@ and the layout convention makes it correct. See
 what the entry module then does.
 
 Every declared path must exist and must stay inside `ui/`. A typo fails
-`NewRegistry()` at startup, not in someone's browser.
+`NewCatalog()` at startup, not in someone's browser.
 
 ### `backend`
 
@@ -330,7 +330,7 @@ own job, using `Request.Caller` and Remote-stamped `Request.Agent`. See
 [15 — Application backends](15-application-backends.md).
 
 An unknown backend `access` value or a negative `timeoutMs` fails
-`NewRegistry()`.
+`NewCatalog()`.
 
 ### `publishers[]`
 

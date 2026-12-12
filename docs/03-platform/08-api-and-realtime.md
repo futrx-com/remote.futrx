@@ -13,7 +13,7 @@ flowchart LR
     Handler --> Access["Role and project access checks"]
     Access --> Service["Application service"]
     Service --> Store["File store"]
-    Service --> Integration["LXD, Git, tmux, host filesystem"]
+    Service --> Integration["LXD, Git, host filesystem"]
 ```
 
 All `/api/*` and `/ws*` requests require a signed session for a registered user.
@@ -293,8 +293,8 @@ The workspace and chat streams send ping frames every 25 seconds. The frontend c
 
 ## Code map
 
-- Route composition: [`backend/internal/transport/transport.go`](../../backend/internal/transport/transport.go)
-- HTTP server: [`backend/internal/transport/http/server.go`](../../backend/internal/transport/http/server.go)
+- Route composition: [`backend/internal/app/app.go`](../../backend/internal/app/app.go)
+- HTTP server: [`backend/internal/core/transport/server.go`](../../backend/internal/core/transport/server.go); routes are mounted in [`backend/internal/app/router.go`](../../backend/internal/app/router.go)
 - Frontend route constants: [`frontend/src/core/constants/routes.ts`](../../frontend/src/core/constants/routes.ts)
-- Chat socket: [`backend/internal/transport/ws/chat_socket.go`](../../backend/internal/transport/ws/chat_socket.go)
-- Workspace socket: [`backend/internal/transport/ws/workspace_socket.go`](../../backend/internal/transport/ws/workspace_socket.go)
+- Chat socket: [`backend/internal/features/chat/transport/socket.go`](../../backend/internal/features/chat/transport/socket.go)
+- Workspace socket and hub: [`backend/internal/features/workspacehub/`](../../backend/internal/features/workspacehub/README.md)

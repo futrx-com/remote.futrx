@@ -1,14 +1,9 @@
 package service
 
-import "github.com/futrx-com/remote.futrx.com/internal/features/usage"
-
-// Caller is who is asking: their email and whether they are an
-// administrator. The HTTP layer works it out from the session; the service
-// decides what the caller may see and do.
-type Caller struct {
-	Email   string
-	IsAdmin bool
-}
+import (
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
+)
 
 // scope is the per-caller visibility filter: which projects they may read and
 // whether they may read project-less ("loose") chat runs from other users.
@@ -20,7 +15,7 @@ type scope struct {
 
 // requireAdmin returns ErrAdminRequired unless the caller is an
 // administrator. The price table and the rebuild are administrator-only.
-func (c Caller) requireAdmin() error {
+func requireAdmin(c coreaccess.Caller) error {
 	if !c.IsAdmin {
 		return usage.ErrAdminRequired
 	}
@@ -40,7 +35,7 @@ func (s scope) allowsProject(projectID string) bool {
 }
 
 // allows reports whether the caller may see a record.
-func (s scope) allows(record Record) bool {
+func (s scope) allows(record usage.Record) bool {
 	if s.isAdmin {
 		return true
 	}

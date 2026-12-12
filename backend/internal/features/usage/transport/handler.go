@@ -43,7 +43,7 @@ func (h *Handler) HandleSummary(w http.ResponseWriter, r *http.Request) {
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	caller, ok := h.caller(w, r)
+	caller, ok := coretransport.RequireCaller(w, r)
 	if !ok {
 		return
 	}
@@ -70,14 +70,9 @@ func (h *Handler) HandleSummary(w http.ResponseWriter, r *http.Request) {
 
 // HandleProjectSummary is called by ProjectHandler after it has authorized
 // the caller for the project, keeping /api/projects/{id}/usage under the
-// existing project route instead of registering an overlapping pattern.
-func (h *Handler) HandleProjectSummary(
-	w http.ResponseWriter,
-	r *http.Request,
-	projectID string,
-	callerEmail string,
-	isAdmin bool,
-) {
+// existing project route instead of registering an overlapping pattern. The
+// caller is the one the auth middleware recorded, as for every other route.
+func (h *Handler) HandleProjectSummary(w http.ResponseWriter, r *http.Request, projectID string) {
 	if !h.available(w) {
 		return
 	}
@@ -85,12 +80,15 @@ func (h *Handler) HandleProjectSummary(
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	caller, ok := coretransport.RequireCaller(w, r)
+	if !ok {
+		return
+	}
 	from, to, err := usageWindow(r.URL.Query())
 	if err != nil {
 		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	caller := service.Caller{Email: callerEmail, IsAdmin: isAdmin}
 	summary, err := h.service.ProjectSummary(r.Context(), caller, projectID, from, to)
 	if err != nil {
 		sendUsageError(w, err)
@@ -109,7 +107,7 @@ func (h *Handler) HandleRecords(w http.ResponseWriter, r *http.Request) {
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	caller, ok := h.caller(w, r)
+	caller, ok := coretransport.RequireCaller(w, r)
 	if !ok {
 		return
 	}
@@ -149,7 +147,7 @@ func (h *Handler) HandlePrices(w http.ResponseWriter, r *http.Request) {
 	if !h.available(w) {
 		return
 	}
-	caller, ok := h.caller(w, r)
+	caller, ok := coretransport.RequireCaller(w, r)
 	if !ok {
 		return
 	}
@@ -164,7 +162,7 @@ func (h *Handler) HandlePrices(w http.ResponseWriter, r *http.Request) {
 		coretransport.SendJSON(w, http.StatusOK, table)
 
 	case http.MethodPut:
-		var table service.PriceTable
+		var table usage.PriceTable
 		if err := coretransport.DecodeJSON(r, usage.MaxRequestBytes, &table); err != nil {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return
@@ -190,7 +188,7 @@ func (h *Handler) HandleRebuild(w http.ResponseWriter, r *http.Request) {
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	caller, ok := h.caller(w, r)
+	caller, ok := coretransport.RequireCaller(w, r)
 	if !ok {
 		return
 	}
@@ -210,17 +208,6 @@ func (h *Handler) available(w http.ResponseWriter) bool {
 		return false
 	}
 	return true
-}
-
-// caller returns who sent the request, as the auth middleware recorded it,
-// or answers 401 and reports false when the request is not signed in.
-func (h *Handler) caller(w http.ResponseWriter, r *http.Request) (service.Caller, bool) {
-	caller, ok := coretransport.CallerFrom(r.Context())
-	if !ok {
-		coretransport.SendErr(w, http.StatusUnauthorized, "authentication required")
-		return service.Caller{}, false
-	}
-	return service.Caller{Email: caller.Email, IsAdmin: caller.IsAdmin}, true
 }
 
 // usageWindow reads the from/to query parameters as Unix milliseconds. Both

@@ -6,7 +6,7 @@ authorization per route. The separate `/agent-api/applications/` route uses a
 temporary bearer grant for an agent turn, as described below.
 
 Routes are registered in
-[`applications_handler.go`](../../../backend/internal/transport/http/handlers/applications_handler.go);
+[`features/applications/transport/handler.go`](../../../backend/internal/features/applications/transport/handler.go);
 project-scoped routes are delegated there by `project_handler.go` after project
 membership has been verified.
 
@@ -307,7 +307,7 @@ the provider run ends; do not persist them as application or project secrets.
 | `503` | application tools unavailable or another host/backend failure |
 
 An admitted call returns the application's own response status. Implementation:
-[`agent_applications_handler.go`](../../../backend/internal/transport/http/handlers/agent_applications_handler.go).
+[`transport/agent_handler.go`](../../../backend/internal/features/applications/transport/agent_handler.go).
 
 ## Application-to-agent controls
 

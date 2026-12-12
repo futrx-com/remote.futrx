@@ -11,17 +11,14 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config"
-	containerapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
-	serviceapps "github.com/futrx-com/remote.futrx.com/internal/service/applications"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 )
 
 func main() {
@@ -36,46 +33,27 @@ func main() {
 	flag.Parse()
 
 	cfg := config.Load()
-	storeSet, err := newWorkspaceStores(cfg.DataDir, fileproject.WorkspaceRoot)
-	if err != nil {
-		log.Fatalf("init stores: %v", err)
-	}
 	lxcClient := lxc.New()
 	harnessModules, err := config.NewHarnessModules()
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}
-	// Recycling replaces the container. Restore every running project app from
-	// the same catalog as the server, including its stored application packages.
-	packages, err := containerapps.NewPackageStore(filepath.Join(cfg.DataDir, "app-packages"))
+	containerStack := config.NewContainerStack(lxcClient, harnessModules.Profiles(), config.ContainerStackOptions{})
+	services, err := openWorkspaceServices(cfg.DataDir, project.WorkspaceRoot, lxcClient, containerStack.ProjectDependencies())
 	if err != nil {
-		log.Fatalf("open application packages: %v", err)
+		log.Fatalf("init services: %v", err)
 	}
-	registry, err := containerapps.NewRegistry(containerapps.EmbeddedCatalog(), packages)
-	if err != nil {
-		log.Fatalf("load application catalog: %v", err)
-	}
-	containerStack := config.NewContainerStack(lxcClient, harnessModules.Profiles(), config.ContainerStackOptions{
-		AppRegistry: registry, DataDir: cfg.DataDir,
-	})
-	projects := serviceproject.New(
-		storeSet.Projects,
-		containerStack.ProjectDependencies(),
-		storeSet.ProjectSecrets,
-		storeSet.ProjectAccess,
-	)
-	apps := serviceapps.New(registry, storeSet.Applications, containerStack.AppInstaller, nil, containerStack.AppPorts)
 
 	progress := newProgressWriter(*progressFile)
 	upgraded, skipped, setupFailed, failed, err := upgradeAll(
 		context.Background(),
-		projects,
+		services.Projects,
 		containerStack.Lifecycle,
 		*dryRun,
 		*includeBusy,
 		progress,
 		workspaceHook(flag.Args()),
-		apps.RestoreProject,
+		services.Applications.RestoreProject,
 	)
 	if err != nil {
 		log.Fatalf("upgrade workspaces: %v", err)
@@ -88,11 +66,11 @@ func main() {
 }
 
 // workspaceHook runs the command selected by infra with the upgraded project's identity.
-func workspaceHook(command []string) func(context.Context, serviceproject.Meta) error {
+func workspaceHook(command []string) func(context.Context, project.Meta) error {
 	if len(command) == 0 {
 		return nil
 	}
-	return func(ctx context.Context, project serviceproject.Meta) error {
+	return func(ctx context.Context, project project.Meta) error {
 		args := append([]string{}, command[1:]...)
 		args = append(args, "--project-id="+string(project.ID), "--container="+project.ContainerName, "--created-release="+project.CreatedRelease)
 		cmd := exec.CommandContext(ctx, command[0], args...)
@@ -110,11 +88,11 @@ func workspaceHook(command []string) func(context.Context, serviceproject.Meta) 
 // reports.
 func upgradeAll(
 	ctx context.Context,
-	projects *serviceproject.Service,
-	lifecycle serviceproject.ContainerLifecycle,
+	projects *projectservice.Service,
+	lifecycle projectservice.ContainerLifecycle,
 	dryRun, includeBusy bool,
 	progress progressWriter,
-	migrate func(context.Context, serviceproject.Meta) error,
+	migrate func(context.Context, project.Meta) error,
 	restoreProject func(context.Context, string) error,
 ) (upgraded, skipped, setupFailed, failed int, err error) {
 	// This root-run maintenance command has no authenticated user. Upgrade is
@@ -149,7 +127,7 @@ func upgradeAll(
 			continue
 		}
 		busy := false
-		if state != serviceproject.ContainerStateMissing {
+		if state != project.ContainerStateMissing {
 			busy, err = lifecycle.Busy(workspaceCtx, meta.ContainerName)
 			if err != nil {
 				cancel()
@@ -168,7 +146,7 @@ func upgradeAll(
 			cancel()
 			upgraded++
 			action := "replace"
-			if state == serviceproject.ContainerStateMissing {
+			if state == project.ContainerStateMissing {
 				action = "create"
 			}
 			log.Printf("PLAN %s: %s and validate container", meta.Slug, action)
@@ -177,13 +155,13 @@ func upgradeAll(
 
 		updated, upgradeErr := projects.Upgrade(workspaceCtx, meta.ID, includeBusy)
 		if err := upgradeErr; err != nil {
-			if errors.Is(err, serviceproject.ErrProjectBusy) {
+			if errors.Is(err, project.ErrProjectBusy) {
 				cancel()
 				skipped++
 				log.Printf("SKIP %s: active agent process", meta.Slug)
 				continue
 			}
-			if !errors.Is(err, serviceproject.ErrSetupFailed) || updated.Status != serviceproject.StatusError || workspaceCtx.Err() != nil {
+			if !errors.Is(err, project.ErrSetupFailed) || updated.Status != project.StatusError || workspaceCtx.Err() != nil {
 				cancel()
 				failed++
 				log.Printf("FAIL %s: %v", meta.Slug, err)
@@ -192,7 +170,7 @@ func upgradeAll(
 			// Only a confirmed script failure is recoverable. A project script
 			// may also have stopped its container; that is not a healthy upgrade.
 			state, stateErr := lifecycle.State(workspaceCtx, meta.ContainerName)
-			if stateErr != nil || state != serviceproject.ContainerStateRunning {
+			if stateErr != nil || state != project.ContainerStateRunning {
 				cancel()
 				failed++
 				log.Printf("FAIL %s: container after setup failure: state=%s, error=%v; %v", meta.Slug, state, stateErr, err)

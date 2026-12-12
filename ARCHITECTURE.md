@@ -64,7 +64,7 @@ Caddy ([`infra/templates/Caddyfile.tmpl`](infra/templates/Caddyfile.tmpl)) termi
 
 Two properties of this table are load-bearing and both are analyzed in the threat model:
 
-1. **Wildcard subdomains use on-demand TLS**, gated by the backend's `/internal/tls-ask` so only existing project previews and running web installations can mint certificates ([`project_handler.go` `HandleTLSAsk`](backend/internal/transport/http/handlers/project_handler.go)).
+1. **Wildcard subdomains use on-demand TLS**, gated by the backend's `/internal/tls-ask` so only existing project previews and running web installations can mint certificates ([`handler.go` `HandleTLSAsk`](backend/internal/features/project/transport/handler.go)).
 2. **Caddy strips the platform cookies** (`remote_session`, `remote_2fa_pending`, `remote_oauth_state`, `return_to`, `remote_share`) via `header_up` before proxying preview requests into a container. The backend's authenticated application web route separately strips cookies before forwarding to an installed application's declared port.
 
 ## Backend layering
@@ -76,21 +76,21 @@ transport/  ── HTTP handlers, WebSocket sockets, auth middleware
     │
 service/    ── business logic: chat, prompt, project, user, auth, container/*, workspacefiles, ...
     │
-integration/ & stores/  ── the outside world: lxc CLI, git CLI, tmux, host fs, Google OAuth; file-backed stores
+integration/ & stores/  ── the outside world: lxc CLI, git CLI, host fs, Google OAuth; file-backed stores
 ```
 
 | Layer | Responsibility | Entry points |
 | --- | --- | --- |
-| **transport** | Route parsing, session/membership gates, JSON encoding, WS upgrades | [`transport/transport.go`](backend/internal/transport/transport.go), [`http/middleware/auth.go`](backend/internal/transport/http/middleware/auth.go) |
+| **transport** | Route parsing, session/membership gates, JSON encoding, WS upgrades | [`app/app.go`](backend/internal/app/app.go), [`core/transport/middleware/auth.go`](backend/internal/core/transport/middleware/auth.go), each feature's `transport/` |
 | **service** | All policy: what a request is allowed to do and what it means | [`service/services.go`](backend/internal/service/services.go) |
-| **integration** | Typed wrappers over host tools (`lxc`, `git`, `tmux`, `/proc`, Google) | [`integration/`](backend/internal/integration/) |
+| **integration** | Typed wrappers over host tools (`lxc`, `git`, `/proc`, Google) | [`integration/`](backend/internal/integration/) |
 | **stores** | File-backed persistence with in-process mutexes | [`stores/`](backend/internal/stores/) |
 
 Composition roots: [`backend/cmd/remote/main.go`](backend/cmd/remote/main.go) (server), [`backend/internal/service/services.go`](backend/internal/service/services.go) (services), [`backend/internal/config/containers.go`](backend/internal/config/containers.go) (the container-capability stack).
 
 ### Sending email from a service
 
-`Services.Mailer` ([`service/email/mailer.go`](backend/internal/service/email/mailer.go)) is the one entry point for outbound email. A calling service composes a message with a fluent builder and never touches the stored SMTP configuration, MIME multipart, `net/smtp`, or HTML email markup:
+`Services.Mailer` ([`features/email/service/mailer.go`](backend/internal/features/email/service/mailer.go)) is the one entry point for outbound email. A calling service composes a message with a fluent builder and never touches the stored SMTP configuration, MIME multipart, `net/smtp`, or HTML email markup:
 
 ```go
 err := deps.Services.Mailer.Mail().
@@ -108,9 +108,9 @@ err := deps.Services.Mailer.Mail().
 - **Errors are deferred** to `Build`, so the chain stays unbroken and the caller writes one error check. `SendAsync` still runs that validation and recipient resolution synchronously and returns the error immediately — only the actual SMTP round trip happens in the background, never a composition mistake.
 - **One message per recipient**, deduplicated — no recipient learns who else was mailed. Each recipient is its own SMTP session (there is no pooling), so a very large recipient list is not the intended use.
 - **`SendAsync` never blocks a request**: the background goroutine closes over the already-built messages, never the builder, and delivers on its own 30s budget with a bounded number of concurrent SMTP sessions (`maxConcurrentSends`), outliving the request context. Delivery is best-effort and in-memory — a send in flight when the process exits is lost.
-- **An unconfigured server is a logged no-op**, not an error — the same way push degrades without a VAPID key, and the log line masks the address (`j***@example.com`). A feature must not fail because an administrator has not configured SMTP. Mail that must actually arrive — a 2FA code, an invitation — calls `.Required()` before `Send`/`SendAsync`, which turns that same case into `ErrNotConfigured` instead of a silent drop. The admin-facing test send in `email.Service` uses `Required()` for the same reason: an administrator asked directly and must be told.
+- **An unconfigured server is a logged no-op**, not an error — the same way push degrades without a VAPID key, and the log line masks the address (`j***@example.com`). A feature must not fail because an administrator has not configured SMTP. Mail that must actually arrive — a 2FA code, an invitation — calls `.Required()` before `Send`/`SendAsync`, which turns that same case into `ErrNotConfigured` instead of a silent drop. The admin-facing test send in the email feature's `Service` uses `Required()` for the same reason: an administrator asked directly and must be told.
 
-`email.Service` still owns the configuration itself (normalise → verify against the live SMTP server → persist to `DATA_DIR/smtp.json`) and is handed only to the admin settings handler.
+The email feature's `Service` ([`backend/internal/features/email`](backend/internal/features/email/README.md)) still owns the configuration itself (normalise → verify against the live SMTP server → persist to `DATA_DIR/smtp.json`), decides that only administrators may change it, and is handed only to the admin settings handler.
 
 ## Identity, sessions, and access
 
@@ -130,11 +130,11 @@ Three **separate** concerns, deliberately not conflated ([deep dive](docs/02-wor
    provider mount.
 3. **Per-project membership.** A flat email access-list per project (`projectaccess/<id>.json`). Any member — not only admins — can read/write that project's secrets and edit its member list.
 
-**Sessions** are stateless HMAC-SHA256 tokens (`{email, sub, iat, exp, sid}`, 30-day expiry) signed by a random key at `DATA_DIR/session.key` ([`session_codec.go`](backend/internal/service/auth/session_codec.go)). The cookie is `HttpOnly; Secure; SameSite=Lax` and **domain-scoped to the base host** so it reaches preview subdomains for `forward_auth`. By default there is still no server-side session store: logout only clears the cookie, and per-request `IsRegistered` checks are the only way a session is invalidated early.
+**Sessions** are stateless HMAC-SHA256 tokens (`{email, sub, iat, exp, sid}`, 30-day expiry) signed by a random key at `DATA_DIR/session.key` ([`session_codec.go`](backend/internal/features/auth/service/session_codec.go)). The cookie is `HttpOnly; Secure; SameSite=Lax` and **domain-scoped to the base host** so it reaches preview subdomains for `forward_auth`. By default there is still no server-side session store: logout only clears the cookie, and per-request `IsRegistered` checks are the only way a session is invalidated early.
 
-An account can opt in, from Settings → Security, to a small tracked-session model layered on top of the same stateless cookie, via three independent per-account toggles held in `SessionRegistry` ([`session_registry.go`](backend/internal/service/auth/session_registry.go)): **single active session** (a new login supersedes the account's previous session id, checked inside `CurrentSession` alongside the existing local-admin-vs-Google rule), **sign-in history** (a bounded, newest-first record of past logins), and **recovery-code alert** (settable only while TOTP 2FA is also enabled; flags a login that used a recovery code instead of the authenticator app, surfaced on `/auth/me`). TOTP 2FA itself is a fourth, independent toggle (`twofactor.go`) that adds a second factor to the login flow (`/auth/2fa/verify`) without requiring any of the other three. None of the four toggles affects an account that has not turned it on: `CurrentSession`'s registry lookup, the history write, and the alert check are all short-circuited by the account's cached `SecurityPreferences`/2FA-enrollment state, so the stateless, zero-lookup path described above is exactly what unopted accounts still get.
+An account can opt in, from Settings → Security, to a small tracked-session model layered on top of the same stateless cookie, via three independent per-account toggles held in `SessionRegistry` ([`session_registry.go`](backend/internal/features/auth/service/session_registry.go)): **single active session** (a new login supersedes the account's previous session id, checked inside `CurrentSession` alongside the existing local-admin-vs-Google rule), **sign-in history** (a bounded, newest-first record of past logins), and **recovery-code alert** (settable only while TOTP 2FA is also enabled; flags a login that used a recovery code instead of the authenticator app, surfaced on `/auth/me`). TOTP 2FA itself is a fourth, independent toggle (`twofactor.go`) that adds a second factor to the login flow (`/auth/2fa/verify`) without requiring any of the other three. None of the four toggles affects an account that has not turned it on: `CurrentSession`'s registry lookup, the history write, and the alert check are all short-circuited by the account's cached `SecurityPreferences`/2FA-enrollment state, so the stateless, zero-lookup path described above is exactly what unopted accounts still get.
 
-**Request gating** ([`middleware/auth.go`](backend/internal/transport/http/middleware/auth.go)): the middleware covers `/api/*` and `/ws*` only. It requires a valid session for a registered user, then two setup preconditions: local admin claimed, and at least one module marked `SatisfiesAccessGate` ready. A no-auth gate module is ready immediately; managed code/device modules require an authenticated binding; external auth cannot be a gate because Remote has no authoritative status signal for it. The module-driven auth catalog and streams remain reachable while this gate is closed. Admin-only routes and project-membership routes re-check authorization per handler.
+**Request gating** ([`middleware/auth.go`](backend/internal/core/transport/middleware/auth.go)): the middleware covers `/api/*` and `/ws*` only. It requires a valid session for a registered user, then two setup preconditions: local admin claimed, and at least one module marked `SatisfiesAccessGate` ready. A no-auth gate module is ready immediately; managed code/device modules require an authenticated binding; external auth cannot be a gate because Remote has no authoritative status signal for it. The module-driven auth catalog and streams remain reachable while this gate is closed. Admin-only routes and project-membership routes re-check authorization per handler.
 
 ## Request lifecycle: a prompt
 
@@ -143,7 +143,7 @@ sequenceDiagram
     actor User
     participant SPA as Preact SPA
     participant WS as /ws/chat/{id}
-    participant Prompt as prompt.Service
+    participant Prompt as runservice.Service
     participant Runtime as module.Runtime
     participant Provider as harness.Provider
     participant Prep as execution.Preparer
@@ -176,7 +176,7 @@ sequenceDiagram
     end
 ```
 
-The run hub ([`service/runhub/hub.go`](backend/internal/service/runhub/hub.go))
+The run hub ([`features/run/service/hub.go`](backend/internal/features/run/service/hub.go))
 enforces **one run per chat**, persists every event through the chat repository,
 and replays history to reconnecting subscribers by sequence number. Provider
 adapters ([`integration/harnesses/claude`](backend/internal/integration/harnesses/claude),
@@ -490,7 +490,7 @@ builds none in: they are published from
 [futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
 and reach a server only as signed marketplace releases an administrator adds,
 stored under `DATA_DIR/app-packages`
-([application packages](docs/dev/installable-applications/16-uploaded-packages.md)). [`internal/integration/applications`](backend/internal/integration/applications/)
+([application packages](docs/dev/installable-applications/16-uploaded-packages.md)). [`internal/features/applications/integration/backendhost`](backend/internal/features/applications/integration/backendhost/)
 materializes an application's `backend/` beside a copy of the SDK into a generated
 module whose dependency versions are read from the running binary's own build
 info — so `go build` resolves entirely from the module cache the server's build

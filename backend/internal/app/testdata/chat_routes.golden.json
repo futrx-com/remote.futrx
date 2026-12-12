@@ -1,0 +1,1182 @@
+{
+  "steps": [
+    {
+      "name": "list",
+      "method": "GET",
+      "path": "/api/chats",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"id\":\"c0ffee03\",\"title\":\"Beta secrets\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000004000,\"lastMessageAt\":1700000006000,\"lastReadAt\":1700000004000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003cbeta\u003e\"},{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"codex\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\"},{\"id\":\"c0ffee01\",\"title\":\"Release notes\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000000000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\"}]\n"
+    },
+    {
+      "name": "list wrong method",
+      "method": "PUT",
+      "path": "/api/chats",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "create invalid json",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid json\"}\n"
+    },
+    {
+      "name": "create empty body",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 201,
+      "contentType": "application/json",
+      "body": "{\"id\":\"\u003ccreated-1\u003e\",\"title\":\"New chat\",\"provider\":\"claude\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\"}\n"
+    },
+    {
+      "name": "create host chat",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 201,
+      "contentType": "application/json",
+      "body": "{\"id\":\"\u003ccreated-2\u003e\",\"title\":\"Spaced title\",\"provider\":\"claude\",\"cwd\":\"/srv/work\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"opus\",\"mode\":\"plan\",\"reasoningEffort\":\"High\",\"serviceTier\":\"Fast\",\"approvalPolicy\":\"never\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"review\",\"command\":\"review\",\"provider\":\"claude\"},{\"name\":\"lint\",\"command\":\"lint\",\"provider\":\"codex\",\"source\":\"project\"}]}\n"
+    },
+    {
+      "name": "create invalid provider",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid chat provider\"}\n"
+    },
+    {
+      "name": "create denied",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 403,
+      "contentType": "application/json",
+      "body": "{\"error\":\"permission denied\"}\n"
+    },
+    {
+      "name": "create without actor",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 403,
+      "contentType": "application/json",
+      "body": "{\"error\":\"permission denied\"}\n"
+    },
+    {
+      "name": "create project chat",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 201,
+      "contentType": "application/json",
+      "body": "{\"id\":\"\u003ccreated-3\u003e\",\"title\":\"In Alpha\",\"provider\":\"codex\",\"cwd\":\"\u003croot\u003e/alpha/workspace\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\"}\n"
+    },
+    {
+      "name": "create in unknown project",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 500,
+      "contentType": "application/json",
+      "body": "{\"error\":\"project not found\"}\n"
+    },
+    {
+      "name": "create in unknown project with cwd",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 201,
+      "contentType": "application/json",
+      "body": "{\"id\":\"\u003ccreated-4\u003e\",\"title\":\"New chat\",\"provider\":\"codex\",\"cwd\":\"/srv/elsewhere\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"deadbeef\"}\n"
+    },
+    {
+      "name": "list after creating",
+      "method": "GET",
+      "path": "/api/chats",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"id\":\"\u003ccreated-4\u003e\",\"title\":\"New chat\",\"provider\":\"codex\",\"cwd\":\"/srv/elsewhere\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"deadbeef\"},{\"id\":\"\u003ccreated-3\u003e\",\"title\":\"In Alpha\",\"provider\":\"codex\",\"cwd\":\"\u003croot\u003e/alpha/workspace\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\"},{\"id\":\"\u003ccreated-2\u003e\",\"title\":\"Spaced title\",\"provider\":\"claude\",\"cwd\":\"/srv/work\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"opus\",\"mode\":\"plan\",\"reasoningEffort\":\"High\",\"serviceTier\":\"Fast\",\"approvalPolicy\":\"never\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"review\",\"command\":\"review\",\"provider\":\"claude\"},{\"name\":\"lint\",\"command\":\"lint\",\"provider\":\"codex\",\"source\":\"project\"}]},{\"id\":\"\u003ccreated-1\u003e\",\"title\":\"New chat\",\"provider\":\"claude\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\"},{\"id\":\"c0ffee03\",\"title\":\"Beta secrets\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000004000,\"lastMessageAt\":1700000006000,\"lastReadAt\":1700000004000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003cbeta\u003e\"},{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"codex\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\"},{\"id\":\"c0ffee01\",\"title\":\"Release notes\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000000000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\"}]\n"
+    },
+    {
+      "name": "get invalid id",
+      "method": "GET",
+      "path": "/api/chats/NOT-HEX",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid chat id\"}\n"
+    },
+    {
+      "name": "get unknown",
+      "method": "GET",
+      "path": "/api/chats/deadbeef",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"error\":\"chat not found\"}\n"
+    },
+    {
+      "name": "get",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"c0ffee01\",\"title\":\"Release notes\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000000000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\"}\n"
+    },
+    {
+      "name": "get project chat",
+      "method": "GET",
+      "path": "/api/chats/c0ffee02",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"codex\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\"}\n"
+    },
+    {
+      "name": "chat wrong method",
+      "method": "POST",
+      "path": "/api/chats/c0ffee01",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "unknown subresource",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/nope",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"error\":\"not found\"}\n"
+    },
+    {
+      "name": "unknown subresource of unknown chat",
+      "method": "GET",
+      "path": "/api/chats/deadbeef/nope",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"error\":\"chat not found\"}\n"
+    },
+    {
+      "name": "update invalid json",
+      "method": "PATCH",
+      "path": "/api/chats/c0ffee01",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid json\"}\n"
+    },
+    {
+      "name": "update",
+      "method": "PATCH",
+      "path": "/api/chats/c0ffee01",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000000000,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]}\n"
+    },
+    {
+      "name": "update invalid provider",
+      "method": "PATCH",
+      "path": "/api/chats/c0ffee01",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid chat provider\"}\n"
+    },
+    {
+      "name": "update provider outside its scope",
+      "method": "PATCH",
+      "path": "/api/chats/c0ffee01",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid chat provider\"}\n"
+    },
+    {
+      "name": "update project chat provider",
+      "method": "PATCH",
+      "path": "/api/chats/c0ffee02",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"team\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]}\n"
+    },
+    {
+      "name": "update project chat account",
+      "method": "PATCH",
+      "path": "/api/chats/c0ffee02",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]}\n"
+    },
+    {
+      "name": "update empty",
+      "method": "PATCH",
+      "path": "/api/chats/c0ffee01",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000000000,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]}\n"
+    },
+    {
+      "name": "mark read",
+      "method": "POST",
+      "path": "/api/chats/c0ffee01/read",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002002,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]}\n"
+    },
+    {
+      "name": "mark read wrong method",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/read",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "mark unread",
+      "method": "POST",
+      "path": "/api/chats/c0ffee01/unread",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002001,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]}\n"
+    },
+    {
+      "name": "mark unread wrong method",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/unread",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "mark unread without messages",
+      "method": "POST",
+      "path": "/api/chats/\u003ccreated-1\u003e/unread",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"\u003ccreated-1\u003e\",\"title\":\"New chat\",\"provider\":\"claude\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\"}\n"
+    },
+    {
+      "name": "events",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/events",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"events\":[{\"seq\":1,\"t\":1700000001000,\"type\":\"user\",\"turnId\":\"t1\",\"text\":\"hello world\"},{\"seq\":2,\"t\":1700000001001,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"Hi there, \"},{\"seq\":3,\"t\":1700000001002,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"world\"},{\"seq\":4,\"t\":1700000001003,\"type\":\"complete\",\"turnId\":\"t1\"},{\"seq\":5,\"t\":1700000002000,\"type\":\"user\",\"turnId\":\"t2\",\"text\":\"second question about **markdown** and hello\"},{\"seq\":6,\"t\":1700000002001,\"type\":\"assistant_text\",\"turnId\":\"t2\",\"text\":\"an answer\"},{\"seq\":7,\"t\":1700000002002,\"type\":\"complete\",\"turnId\":\"t2\"}],\"lastSeq\":7,\"hasMore\":false}\n"
+    },
+    {
+      "name": "events page",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/events?limit=2",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"events\":[{\"seq\":6,\"t\":1700000002001,\"type\":\"assistant_text\",\"turnId\":\"t2\",\"text\":\"an answer\"},{\"seq\":7,\"t\":1700000002002,\"type\":\"complete\",\"turnId\":\"t2\"}],\"nextBefore\":6,\"lastSeq\":7,\"hasMore\":true}\n"
+    },
+    {
+      "name": "events before",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/events?limit=2\u0026before=4",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"events\":[{\"seq\":2,\"t\":1700000001001,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"Hi there, \"},{\"seq\":3,\"t\":1700000001002,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"world\"}],\"nextBefore\":2,\"lastSeq\":7,\"hasMore\":true}\n"
+    },
+    {
+      "name": "events bad numbers",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/events?limit=lots\u0026before=soon",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"events\":[{\"seq\":1,\"t\":1700000001000,\"type\":\"user\",\"turnId\":\"t1\",\"text\":\"hello world\"},{\"seq\":2,\"t\":1700000001001,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"Hi there, \"},{\"seq\":3,\"t\":1700000001002,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"world\"},{\"seq\":4,\"t\":1700000001003,\"type\":\"complete\",\"turnId\":\"t1\"},{\"seq\":5,\"t\":1700000002000,\"type\":\"user\",\"turnId\":\"t2\",\"text\":\"second question about **markdown** and hello\"},{\"seq\":6,\"t\":1700000002001,\"type\":\"assistant_text\",\"turnId\":\"t2\",\"text\":\"an answer\"},{\"seq\":7,\"t\":1700000002002,\"type\":\"complete\",\"turnId\":\"t2\"}],\"lastSeq\":7,\"hasMore\":false}\n"
+    },
+    {
+      "name": "events wrong method",
+      "method": "POST",
+      "path": "/api/chats/c0ffee01/events",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "transcript",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/transcript",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"turns\":[{\"id\":\"t1\",\"startSeq\":1,\"endSeq\":4,\"events\":[{\"seq\":1,\"t\":1700000001000,\"type\":\"user\",\"turnId\":\"t1\",\"text\":\"hello world\"},{\"seq\":2,\"t\":1700000001001,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"Hi there, \"},{\"seq\":3,\"t\":1700000001002,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"world\"},{\"seq\":4,\"t\":1700000001003,\"type\":\"complete\",\"turnId\":\"t1\"}]},{\"id\":\"t2\",\"startSeq\":5,\"endSeq\":7,\"events\":[{\"seq\":5,\"t\":1700000002000,\"type\":\"user\",\"turnId\":\"t2\",\"text\":\"second question about **markdown** and hello\"},{\"seq\":6,\"t\":1700000002001,\"type\":\"assistant_text\",\"turnId\":\"t2\",\"text\":\"an answer\"},{\"seq\":7,\"t\":1700000002002,\"type\":\"complete\",\"turnId\":\"t2\"}]}],\"lastSeq\":7,\"hasMore\":false}\n"
+    },
+    {
+      "name": "transcript one turn",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/transcript?limit=1",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"turns\":[{\"id\":\"t2\",\"startSeq\":5,\"endSeq\":7,\"events\":[{\"seq\":5,\"t\":1700000002000,\"type\":\"user\",\"turnId\":\"t2\",\"text\":\"second question about **markdown** and hello\"},{\"seq\":6,\"t\":1700000002001,\"type\":\"assistant_text\",\"turnId\":\"t2\",\"text\":\"an answer\"},{\"seq\":7,\"t\":1700000002002,\"type\":\"complete\",\"turnId\":\"t2\"}]}],\"nextBefore\":5,\"lastSeq\":7,\"hasMore\":true}\n"
+    },
+    {
+      "name": "transcript older turn",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/transcript?limit=1\u0026before=5",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"turns\":[{\"id\":\"t1\",\"startSeq\":1,\"endSeq\":4,\"events\":[{\"seq\":1,\"t\":1700000001000,\"type\":\"user\",\"turnId\":\"t1\",\"text\":\"hello world\"},{\"seq\":2,\"t\":1700000001001,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"Hi there, \"},{\"seq\":3,\"t\":1700000001002,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"world\"},{\"seq\":4,\"t\":1700000001003,\"type\":\"complete\",\"turnId\":\"t1\"}]}],\"lastSeq\":7,\"hasMore\":false}\n"
+    },
+    {
+      "name": "transcript around a message",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/transcript?limit=1\u0026anchor=1\u0026newer=0",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"turns\":[{\"id\":\"t2\",\"startSeq\":5,\"endSeq\":7,\"events\":[{\"seq\":5,\"t\":1700000002000,\"type\":\"user\",\"turnId\":\"t2\",\"text\":\"second question about **markdown** and hello\"},{\"seq\":6,\"t\":1700000002001,\"type\":\"assistant_text\",\"turnId\":\"t2\",\"text\":\"an answer\"},{\"seq\":7,\"t\":1700000002002,\"type\":\"complete\",\"turnId\":\"t2\"}]}],\"nextBefore\":5,\"lastSeq\":7,\"hasMore\":true}\n"
+    },
+    {
+      "name": "transcript newer than a message",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/transcript?limit=1\u0026anchor=1\u0026newer=1",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"turns\":[{\"id\":\"t2\",\"startSeq\":5,\"endSeq\":7,\"events\":[{\"seq\":5,\"t\":1700000002000,\"type\":\"user\",\"turnId\":\"t2\",\"text\":\"second question about **markdown** and hello\"},{\"seq\":6,\"t\":1700000002001,\"type\":\"assistant_text\",\"turnId\":\"t2\",\"text\":\"an answer\"},{\"seq\":7,\"t\":1700000002002,\"type\":\"complete\",\"turnId\":\"t2\"}]}],\"nextBefore\":5,\"lastSeq\":7,\"hasMore\":true}\n"
+    },
+    {
+      "name": "transcript byte limit",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/transcript?bytes=1",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"turns\":[{\"id\":\"t2\",\"startSeq\":7,\"endSeq\":7,\"events\":[{\"seq\":7,\"t\":1700000002002,\"type\":\"complete\",\"turnId\":\"t2\"}]}],\"nextBefore\":7,\"lastSeq\":7,\"hasMore\":true}\n"
+    },
+    {
+      "name": "transcript wrong method",
+      "method": "POST",
+      "path": "/api/chats/c0ffee01/transcript",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "transcript content unknown",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/transcript/content?id=bogus",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"error\":\"transcript content not found\"}\n"
+    },
+    {
+      "name": "transcript content without id",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/transcript/content",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"error\":\"transcript content not found\"}\n"
+    },
+    {
+      "name": "transcript content wrong method",
+      "method": "POST",
+      "path": "/api/chats/c0ffee01/transcript/content?id=bogus",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "search chat",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/search?q=world",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"turnId\":\"t1\",\"itemId\":\"2\",\"startSeq\":2,\"endSeq\":3,\"kind\":\"assistant_text\",\"t\":1700000001001,\"text\":\"Hi there, world\",\"highlights\":[{\"start\":10,\"end\":15}]},{\"turnId\":\"t1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000001000,\"text\":\"hello world\",\"highlights\":[{\"start\":6,\"end\":11}]}]\n"
+    },
+    {
+      "name": "search chat markdown",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/search?q=markdown",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"turnId\":\"t2\",\"itemId\":\"5\",\"startSeq\":5,\"endSeq\":5,\"kind\":\"user\",\"t\":1700000002000,\"text\":\"second question about markdown and hello\",\"highlights\":[{\"start\":22,\"end\":30}]}]\n"
+    },
+    {
+      "name": "search chat page",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/search?q=hello\u0026limit=1",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"turnId\":\"t2\",\"itemId\":\"5\",\"startSeq\":5,\"endSeq\":5,\"kind\":\"user\",\"t\":1700000002000,\"text\":\"second question about markdown and hello\",\"highlights\":[{\"start\":35,\"end\":40}]}]\n"
+    },
+    {
+      "name": "search chat next page",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/search?q=hello\u0026limit=1\u0026before=5",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"turnId\":\"t1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000001000,\"text\":\"hello world\",\"highlights\":[{\"start\":0,\"end\":5}]}]\n"
+    },
+    {
+      "name": "search chat empty query",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/search?q=+",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[]\n"
+    },
+    {
+      "name": "search chat long query",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/search?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"search query must contain at most 512 characters\"}\n"
+    },
+    {
+      "name": "search chat wrong method",
+      "method": "POST",
+      "path": "/api/chats/c0ffee01/search?q=world",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "fork",
+      "method": "POST",
+      "path": "/api/chats/c0ffee01/fork",
+      "status": 201,
+      "contentType": "application/json",
+      "body": "{\"id\":\"\u003ccreated-5\u003e\",\"title\":\"Renamed (fork)\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]}\n"
+    },
+    {
+      "name": "fork events",
+      "method": "GET",
+      "path": "/api/chats/\u003ccreated-5\u003e/events",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"events\":[{\"seq\":1,\"t\":1700000001000,\"type\":\"user\",\"turnId\":\"t1\",\"text\":\"hello world\"},{\"seq\":2,\"t\":1700000001001,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"Hi there, \"},{\"seq\":3,\"t\":1700000001002,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"world\"},{\"seq\":4,\"t\":1700000001003,\"type\":\"complete\",\"turnId\":\"t1\"},{\"seq\":5,\"t\":1700000002000,\"type\":\"user\",\"turnId\":\"t2\",\"text\":\"second question about **markdown** and hello\"},{\"seq\":6,\"t\":1700000002001,\"type\":\"assistant_text\",\"turnId\":\"t2\",\"text\":\"an answer\"},{\"seq\":7,\"t\":1700000002002,\"type\":\"complete\",\"turnId\":\"t2\"}],\"lastSeq\":7,\"hasMore\":false}\n"
+    },
+    {
+      "name": "fork wrong method",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/fork",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "fork denied",
+      "method": "POST",
+      "path": "/api/chats/c0ffee01/fork",
+      "status": 403,
+      "contentType": "application/json",
+      "body": "{\"error\":\"permission denied\"}\n"
+    },
+    {
+      "name": "fork project chat",
+      "method": "POST",
+      "path": "/api/chats/c0ffee02/fork",
+      "status": 201,
+      "contentType": "application/json",
+      "body": "{\"id\":\"\u003ccreated-6\u003e\",\"title\":\"Alpha planning (fork)\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]}\n"
+    },
+    {
+      "name": "delete project fork",
+      "method": "DELETE",
+      "path": "/api/chats/\u003ccreated-6\u003e",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"ok\":true}\n"
+    },
+    {
+      "name": "rewind invalid json",
+      "method": "POST",
+      "path": "/api/chats/\u003ccreated-5\u003e/rewind",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid json\"}\n"
+    },
+    {
+      "name": "rewind without time",
+      "method": "POST",
+      "path": "/api/chats/\u003ccreated-5\u003e/rewind",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid rewind timestamp\"}\n"
+    },
+    {
+      "name": "rewind wrong method",
+      "method": "GET",
+      "path": "/api/chats/\u003ccreated-5\u003e/rewind",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "rewind while running",
+      "method": "POST",
+      "path": "/api/chats/\u003ccreated-5\u003e/rewind",
+      "status": 409,
+      "contentType": "application/json",
+      "body": "{\"error\":\"chat has an active run\"}\n"
+    },
+    {
+      "name": "rewind",
+      "method": "POST",
+      "path": "/api/chats/\u003ccreated-5\u003e/rewind",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"events\":[{\"seq\":1,\"t\":1700000001000,\"type\":\"user\",\"turnId\":\"t1\",\"text\":\"hello world\"},{\"seq\":2,\"t\":1700000001001,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"Hi there, \"},{\"seq\":3,\"t\":1700000001002,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"world\"},{\"seq\":4,\"t\":1700000001003,\"type\":\"complete\",\"turnId\":\"t1\"}],\"lastSeq\":4,\"hasMore\":false}\n"
+    },
+    {
+      "name": "events after rewind",
+      "method": "GET",
+      "path": "/api/chats/\u003ccreated-5\u003e/events",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"events\":[{\"seq\":1,\"t\":1700000001000,\"type\":\"user\",\"turnId\":\"t1\",\"text\":\"hello world\"},{\"seq\":2,\"t\":1700000001001,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"Hi there, \"},{\"seq\":3,\"t\":1700000001002,\"type\":\"assistant_text\",\"turnId\":\"t1\",\"text\":\"world\"},{\"seq\":4,\"t\":1700000001003,\"type\":\"complete\",\"turnId\":\"t1\"}],\"lastSeq\":4,\"hasMore\":false}\n"
+    },
+    {
+      "name": "source events after rewind",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01/events?limit=1",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"events\":[{\"seq\":7,\"t\":1700000002002,\"type\":\"complete\",\"turnId\":\"t2\"}],\"nextBefore\":7,\"lastSeq\":7,\"hasMore\":true}\n"
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/api/chats/\u003ccreated-1\u003e",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"ok\":true}\n"
+    },
+    {
+      "name": "get deleted",
+      "method": "GET",
+      "path": "/api/chats/\u003ccreated-1\u003e",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"error\":\"chat not found\"}\n"
+    },
+    {
+      "name": "delete unknown",
+      "method": "DELETE",
+      "path": "/api/chats/deadbeef",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"error\":\"chat not found\"}\n"
+    },
+    {
+      "name": "delete while running",
+      "method": "DELETE",
+      "path": "/api/chats/\u003ccreated-5\u003e",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"ok\":true}\n"
+    },
+    {
+      "name": "get deleted while running",
+      "method": "GET",
+      "path": "/api/chats/\u003ccreated-5\u003e",
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"error\":\"chat not found\"}\n"
+    },
+    {
+      "name": "delete created chat",
+      "method": "DELETE",
+      "path": "/api/chats/\u003ccreated-2\u003e",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"ok\":true}\n"
+    },
+    {
+      "name": "delete created chat",
+      "method": "DELETE",
+      "path": "/api/chats/\u003ccreated-3\u003e",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"ok\":true}\n"
+    },
+    {
+      "name": "delete created chat",
+      "method": "DELETE",
+      "path": "/api/chats/\u003ccreated-4\u003e",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"ok\":true}\n"
+    },
+    {
+      "name": "search all",
+      "method": "GET",
+      "path": "/api/chats/search?q=hello",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"chatId\":\"c0ffee03\",\"turnId\":\"b1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000006000,\"text\":\"hello beta\",\"highlights\":[{\"start\":0,\"end\":5}]},{\"chatId\":\"c0ffee02\",\"turnId\":\"p1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000005000,\"text\":\"hello alpha\",\"highlights\":[{\"start\":0,\"end\":5}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t2\",\"itemId\":\"5\",\"startSeq\":5,\"endSeq\":5,\"kind\":\"user\",\"t\":1700000002000,\"text\":\"second question about markdown and hello\",\"highlights\":[{\"start\":35,\"end\":40}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000001000,\"text\":\"hello world\",\"highlights\":[{\"start\":0,\"end\":5}]}]\n"
+    },
+    {
+      "name": "search all first page",
+      "method": "GET",
+      "path": "/api/chats/search?q=hello\u0026limit=1",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"chatId\":\"c0ffee03\",\"turnId\":\"b1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000006000,\"text\":\"hello beta\",\"highlights\":[{\"start\":0,\"end\":5}]}]\n"
+    },
+    {
+      "name": "search all next page",
+      "method": "GET",
+      "path": "/api/chats/search?q=hello\u0026limit=2\u0026before=1700000006000:c0ffee03:1",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"chatId\":\"c0ffee02\",\"turnId\":\"p1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000005000,\"text\":\"hello alpha\",\"highlights\":[{\"start\":0,\"end\":5}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t2\",\"itemId\":\"5\",\"startSeq\":5,\"endSeq\":5,\"kind\":\"user\",\"t\":1700000002000,\"text\":\"second question about markdown and hello\",\"highlights\":[{\"start\":35,\"end\":40}]}]\n"
+    },
+    {
+      "name": "search all bad cursor",
+      "method": "GET",
+      "path": "/api/chats/search?q=hello\u0026before=bogus",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid search cursor\"}\n"
+    },
+    {
+      "name": "search all empty",
+      "method": "GET",
+      "path": "/api/chats/search?q=",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[]\n"
+    },
+    {
+      "name": "search all long query",
+      "method": "GET",
+      "path": "/api/chats/search?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"search query must contain at most 512 characters\"}\n"
+    },
+    {
+      "name": "search all wrong method",
+      "method": "PUT",
+      "path": "/api/chats/search",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "search all by provider",
+      "method": "POST",
+      "path": "/api/chats/search",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"chatId\":\"c0ffee03\",\"turnId\":\"b1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000006000,\"text\":\"hello beta\",\"highlights\":[{\"start\":0,\"end\":5}]},{\"chatId\":\"c0ffee02\",\"turnId\":\"p1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000005000,\"text\":\"hello alpha\",\"highlights\":[{\"start\":0,\"end\":5}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t2\",\"itemId\":\"5\",\"startSeq\":5,\"endSeq\":5,\"kind\":\"user\",\"t\":1700000002000,\"text\":\"second question about markdown and hello\",\"highlights\":[{\"start\":35,\"end\":40}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000001000,\"text\":\"hello world\",\"highlights\":[{\"start\":0,\"end\":5}]}]\n"
+    },
+    {
+      "name": "search all by project",
+      "method": "POST",
+      "path": "/api/chats/search",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"chatId\":\"c0ffee02\",\"turnId\":\"p1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000005000,\"text\":\"hello alpha\",\"highlights\":[{\"start\":0,\"end\":5}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t2\",\"itemId\":\"5\",\"startSeq\":5,\"endSeq\":5,\"kind\":\"user\",\"t\":1700000002000,\"text\":\"second question about markdown and hello\",\"highlights\":[{\"start\":35,\"end\":40}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000001000,\"text\":\"hello world\",\"highlights\":[{\"start\":0,\"end\":5}]}]\n"
+    },
+    {
+      "name": "search all by date",
+      "method": "POST",
+      "path": "/api/chats/search",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"chatId\":\"c0ffee02\",\"turnId\":\"p1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000005000,\"text\":\"hello alpha\",\"highlights\":[{\"start\":0,\"end\":5}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t2\",\"itemId\":\"5\",\"startSeq\":5,\"endSeq\":5,\"kind\":\"user\",\"t\":1700000002000,\"text\":\"second question about markdown and hello\",\"highlights\":[{\"start\":35,\"end\":40}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000001000,\"text\":\"hello world\",\"highlights\":[{\"start\":0,\"end\":5}]}]\n"
+    },
+    {
+      "name": "search all page by post",
+      "method": "POST",
+      "path": "/api/chats/search",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"chatId\":\"c0ffee02\",\"turnId\":\"p1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000005000,\"text\":\"hello alpha\",\"highlights\":[{\"start\":0,\"end\":5}]}]\n"
+    },
+    {
+      "name": "search all bad facet",
+      "method": "POST",
+      "path": "/api/chats/search",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid workspace search selection\"}\n"
+    },
+    {
+      "name": "search all bad date field",
+      "method": "POST",
+      "path": "/api/chats/search",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid workspace search selection\"}\n"
+    },
+    {
+      "name": "search all invalid json",
+      "method": "POST",
+      "path": "/api/chats/search",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid search request\"}\n"
+    },
+    {
+      "name": "search all bad cursor by post",
+      "method": "POST",
+      "path": "/api/chats/search",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid search cursor\"}\n"
+    },
+    {
+      "name": "metadata",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"hits\":[{\"chat\":{\"id\":\"c0ffee03\",\"title\":\"Beta secrets\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000004000,\"lastMessageAt\":1700000006000,\"lastReadAt\":1700000004000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003cbeta\u003e\"},\"project\":{\"id\":\"\u003cbeta\u003e\",\"name\":\"Beta\",\"slug\":\"beta\",\"cwd\":\"\u003croot\u003e/beta/workspace\",\"containerName\":\"beta\",\"status\":\"running\",\"order\":\u003cnow\u003e,\"createdAt\":\u003cnow\u003e,\"updatedAt\":\u003cnow\u003e},\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"},{\"chat\":{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]},\"project\":{\"id\":\"\u003calpha\u003e\",\"name\":\"Alpha\",\"slug\":\"alpha\",\"cwd\":\"\u003croot\u003e/alpha/workspace\",\"containerName\":\"alpha\",\"status\":\"running\",\"order\":\u003cnow\u003e,\"createdAt\":\u003cnow\u003e,\"updatedAt\":\u003cnow\u003e},\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"},{\"chat\":{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002001,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]},\"project\":null,\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"}],\"counts\":{\"effort\":{\"\":2,\"LOW\":1},\"mode\":{\"default\":2,\"plan\":1},\"model\":{\"\":2,\"sonnet\":1},\"project\":{\" unassigned\":1,\"\u003calpha\u003e\":1,\"\u003cbeta\u003e\":1},\"provider\":{\"claude\":3},\"skill\":{\"plan\":1,\"ship\":1},\"status\":{\"unread\":3},\"tier\":{\"\":2,\"Flex\":1}},\"facetValues\":{\"effort\":[\"\",\"LOW\"],\"mode\":[\"default\",\"plan\"],\"model\":[\"\",\"sonnet\"],\"project\":[\" unassigned\",\"\u003calpha\u003e\",\"\u003cbeta\u003e\"],\"provider\":[\"claude\"],\"skill\":[\"plan\",\"ship\"],\"status\":[\"unread\"],\"tier\":[\"\",\"Flex\"]},\"counted\":true,\"total\":3}\n"
+    },
+    {
+      "name": "metadata query",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"hits\":[{\"chat\":{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]},\"project\":{\"id\":\"\u003calpha\u003e\",\"name\":\"Alpha\",\"slug\":\"alpha\",\"cwd\":\"\u003croot\u003e/alpha/workspace\",\"containerName\":\"alpha\",\"status\":\"running\",\"order\":\u003cnow\u003e,\"createdAt\":\u003cnow\u003e,\"updatedAt\":\u003cnow\u003e},\"score\":160,\"titleSpans\":[{\"start\":0,\"end\":5},{\"start\":6,\"end\":10}],\"matchedField\":\"title\"}],\"counts\":{\"effort\":{},\"mode\":{},\"model\":{},\"project\":{},\"provider\":{},\"skill\":{},\"status\":{},\"tier\":{}},\"facetValues\":{\"effort\":[],\"mode\":[],\"model\":[],\"project\":[],\"provider\":[],\"skill\":[],\"status\":[],\"tier\":[]},\"counted\":false,\"total\":3}\n"
+    },
+    {
+      "name": "metadata sorted oldest",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"hits\":[{\"chat\":{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002001,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]},\"project\":null,\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"},{\"chat\":{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]},\"project\":{\"id\":\"\u003calpha\u003e\",\"name\":\"Alpha\",\"slug\":\"alpha\",\"cwd\":\"\u003croot\u003e/alpha/workspace\",\"containerName\":\"alpha\",\"status\":\"running\",\"order\":\u003cnow\u003e,\"createdAt\":\u003cnow\u003e,\"updatedAt\":\u003cnow\u003e},\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"},{\"chat\":{\"id\":\"c0ffee03\",\"title\":\"Beta secrets\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000004000,\"lastMessageAt\":1700000006000,\"lastReadAt\":1700000004000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003cbeta\u003e\"},\"project\":{\"id\":\"\u003cbeta\u003e\",\"name\":\"Beta\",\"slug\":\"beta\",\"cwd\":\"\u003croot\u003e/beta/workspace\",\"containerName\":\"beta\",\"status\":\"running\",\"order\":\u003cnow\u003e,\"createdAt\":\u003cnow\u003e,\"updatedAt\":\u003cnow\u003e},\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"}],\"counts\":{\"effort\":{\"\":2,\"LOW\":1},\"mode\":{\"default\":2,\"plan\":1},\"model\":{\"\":2,\"sonnet\":1},\"project\":{\" unassigned\":1,\"\u003calpha\u003e\":1,\"\u003cbeta\u003e\":1},\"provider\":{\"claude\":3},\"skill\":{\"plan\":1,\"ship\":1},\"status\":{\"unread\":3},\"tier\":{\"\":2,\"Flex\":1}},\"facetValues\":{\"effort\":[\"\",\"LOW\"],\"mode\":[\"default\",\"plan\"],\"model\":[\"\",\"sonnet\"],\"project\":[\" unassigned\",\"\u003calpha\u003e\",\"\u003cbeta\u003e\"],\"provider\":[\"claude\"],\"skill\":[\"plan\",\"ship\"],\"status\":[\"unread\"],\"tier\":[\"\",\"Flex\"]},\"counted\":true,\"total\":3}\n"
+    },
+    {
+      "name": "metadata unread",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"hits\":[{\"chat\":{\"id\":\"c0ffee03\",\"title\":\"Beta secrets\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000004000,\"lastMessageAt\":1700000006000,\"lastReadAt\":1700000004000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003cbeta\u003e\"},\"project\":{\"id\":\"\u003cbeta\u003e\",\"name\":\"Beta\",\"slug\":\"beta\",\"cwd\":\"\u003croot\u003e/beta/workspace\",\"containerName\":\"beta\",\"status\":\"running\",\"order\":\u003cnow\u003e,\"createdAt\":\u003cnow\u003e,\"updatedAt\":\u003cnow\u003e},\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"},{\"chat\":{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]},\"project\":{\"id\":\"\u003calpha\u003e\",\"name\":\"Alpha\",\"slug\":\"alpha\",\"cwd\":\"\u003croot\u003e/alpha/workspace\",\"containerName\":\"alpha\",\"status\":\"running\",\"order\":\u003cnow\u003e,\"createdAt\":\u003cnow\u003e,\"updatedAt\":\u003cnow\u003e},\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"},{\"chat\":{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002001,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]},\"project\":null,\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"}],\"counts\":{\"effort\":{},\"mode\":{},\"model\":{},\"project\":{},\"provider\":{},\"skill\":{},\"status\":{},\"tier\":{}},\"facetValues\":{\"effort\":[],\"mode\":[],\"model\":[],\"project\":[],\"provider\":[],\"skill\":[],\"status\":[\"unread\"],\"tier\":[]},\"counted\":false,\"total\":3}\n"
+    },
+    {
+      "name": "metadata by project",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"hits\":[{\"chat\":{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]},\"project\":{\"id\":\"\u003calpha\u003e\",\"name\":\"Alpha\",\"slug\":\"alpha\",\"cwd\":\"\u003croot\u003e/alpha/workspace\",\"containerName\":\"alpha\",\"status\":\"running\",\"order\":\u003cnow\u003e,\"createdAt\":\u003cnow\u003e,\"updatedAt\":\u003cnow\u003e},\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"}],\"counts\":{\"effort\":{\"\":1},\"mode\":{\"default\":1},\"model\":{\"\":1},\"project\":{\" unassigned\":1,\"\u003calpha\u003e\":1,\"\u003cbeta\u003e\":1},\"provider\":{\"claude\":1},\"skill\":{\"plan\":1},\"status\":{\"unread\":1},\"tier\":{\"\":1}},\"facetValues\":{\"effort\":[\"\"],\"mode\":[\"default\"],\"model\":[\"\"],\"project\":[\" unassigned\",\"\u003calpha\u003e\",\"\u003cbeta\u003e\"],\"provider\":[\"claude\"],\"skill\":[\"plan\"],\"status\":[\"unread\"],\"tier\":[\"\"]},\"counted\":true,\"total\":3}\n"
+    },
+    {
+      "name": "metadata bad sort",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid workspace search selection\"}\n"
+    },
+    {
+      "name": "metadata bad facet",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid workspace search selection\"}\n"
+    },
+    {
+      "name": "metadata long query",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"search query must contain at most 512 characters\"}\n"
+    },
+    {
+      "name": "metadata invalid json",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"invalid search request\"}\n"
+    },
+    {
+      "name": "metadata wrong method",
+      "method": "GET",
+      "path": "/api/chats/search-metadata",
+      "status": 405,
+      "contentType": "application/json",
+      "body": "{\"error\":\"method not allowed\"}\n"
+    },
+    {
+      "name": "auth anonymous list",
+      "method": "GET",
+      "path": "/api/chats",
+      "status": 401,
+      "contentType": "text/plain; charset=utf-8",
+      "body": "authentication required\n"
+    },
+    {
+      "name": "auth admin list",
+      "method": "GET",
+      "path": "/api/chats",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"id\":\"c0ffee03\",\"title\":\"Beta secrets\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000004000,\"lastMessageAt\":1700000006000,\"lastReadAt\":1700000004000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003cbeta\u003e\"},{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]},{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002001,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]}]\n"
+    },
+    {
+      "name": "auth member list",
+      "method": "GET",
+      "path": "/api/chats",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]},{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002001,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]}]\n"
+    },
+    {
+      "name": "auth outsider list",
+      "method": "GET",
+      "path": "/api/chats",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002001,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]}]\n"
+    },
+    {
+      "name": "auth outsider host chat",
+      "method": "GET",
+      "path": "/api/chats/c0ffee01",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002001,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]}\n"
+    },
+    {
+      "name": "auth outsider project chat",
+      "method": "GET",
+      "path": "/api/chats/c0ffee02",
+      "status": 403,
+      "contentType": "application/json",
+      "body": "{\"error\":\"not a member of this chat's project\"}\n"
+    },
+    {
+      "name": "auth outsider project events",
+      "method": "GET",
+      "path": "/api/chats/c0ffee02/events",
+      "status": 403,
+      "contentType": "application/json",
+      "body": "{\"error\":\"not a member of this chat's project\"}\n"
+    },
+    {
+      "name": "auth outsider project delete",
+      "method": "DELETE",
+      "path": "/api/chats/c0ffee02",
+      "status": 403,
+      "contentType": "application/json",
+      "body": "{\"error\":\"not a member of this chat's project\"}\n"
+    },
+    {
+      "name": "auth member project chat",
+      "method": "GET",
+      "path": "/api/chats/c0ffee02",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]}\n"
+    },
+    {
+      "name": "auth member other project chat",
+      "method": "GET",
+      "path": "/api/chats/c0ffee03",
+      "status": 403,
+      "contentType": "application/json",
+      "body": "{\"error\":\"not a member of this chat's project\"}\n"
+    },
+    {
+      "name": "auth admin other project chat",
+      "method": "GET",
+      "path": "/api/chats/c0ffee03",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"id\":\"c0ffee03\",\"title\":\"Beta secrets\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000004000,\"lastMessageAt\":1700000006000,\"lastReadAt\":1700000004000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003cbeta\u003e\"}\n"
+    },
+    {
+      "name": "auth outsider search",
+      "method": "GET",
+      "path": "/api/chats/search?q=hello",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"chatId\":\"c0ffee01\",\"turnId\":\"t2\",\"itemId\":\"5\",\"startSeq\":5,\"endSeq\":5,\"kind\":\"user\",\"t\":1700000002000,\"text\":\"second question about markdown and hello\",\"highlights\":[{\"start\":35,\"end\":40}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000001000,\"text\":\"hello world\",\"highlights\":[{\"start\":0,\"end\":5}]}]\n"
+    },
+    {
+      "name": "auth member search",
+      "method": "GET",
+      "path": "/api/chats/search?q=hello",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[{\"chatId\":\"c0ffee02\",\"turnId\":\"p1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000005000,\"text\":\"hello alpha\",\"highlights\":[{\"start\":0,\"end\":5}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t2\",\"itemId\":\"5\",\"startSeq\":5,\"endSeq\":5,\"kind\":\"user\",\"t\":1700000002000,\"text\":\"second question about markdown and hello\",\"highlights\":[{\"start\":35,\"end\":40}]},{\"chatId\":\"c0ffee01\",\"turnId\":\"t1\",\"itemId\":\"1\",\"startSeq\":1,\"endSeq\":1,\"kind\":\"user\",\"t\":1700000001000,\"text\":\"hello world\",\"highlights\":[{\"start\":0,\"end\":5}]}]\n"
+    },
+    {
+      "name": "auth outsider search by project",
+      "method": "POST",
+      "path": "/api/chats/search",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "[]\n"
+    },
+    {
+      "name": "auth outsider metadata",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"hits\":[{\"chat\":{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002001,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]},\"project\":null,\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"}],\"counts\":{\"effort\":{\"LOW\":1},\"mode\":{\"plan\":1},\"model\":{\"sonnet\":1},\"project\":{\" unassigned\":1},\"provider\":{\"claude\":1},\"skill\":{\"ship\":1},\"status\":{\"unread\":1},\"tier\":{\"Flex\":1}},\"facetValues\":{\"effort\":[\"LOW\"],\"mode\":[\"plan\"],\"model\":[\"sonnet\"],\"project\":[\" unassigned\"],\"provider\":[\"claude\"],\"skill\":[\"ship\"],\"status\":[\"unread\"],\"tier\":[\"Flex\"]},\"counted\":true,\"total\":1}\n"
+    },
+    {
+      "name": "auth member metadata",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"hits\":[{\"chat\":{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]},\"project\":{\"id\":\"\u003calpha\u003e\",\"name\":\"Alpha\",\"slug\":\"alpha\",\"cwd\":\"\u003croot\u003e/alpha/workspace\",\"containerName\":\"alpha\",\"status\":\"running\",\"order\":\u003cnow\u003e,\"createdAt\":\u003cnow\u003e,\"updatedAt\":\u003cnow\u003e},\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"},{\"chat\":{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002001,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]},\"project\":null,\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"}],\"counts\":{\"effort\":{\"\":1,\"LOW\":1},\"mode\":{\"default\":1,\"plan\":1},\"model\":{\"\":1,\"sonnet\":1},\"project\":{\" unassigned\":1,\"\u003calpha\u003e\":1},\"provider\":{\"claude\":2},\"skill\":{\"plan\":1,\"ship\":1},\"status\":{\"unread\":2},\"tier\":{\"\":1,\"Flex\":1}},\"facetValues\":{\"effort\":[\"\",\"LOW\"],\"mode\":[\"default\",\"plan\"],\"model\":[\"\",\"sonnet\"],\"project\":[\" unassigned\",\"\u003calpha\u003e\"],\"provider\":[\"claude\"],\"skill\":[\"plan\",\"ship\"],\"status\":[\"unread\"],\"tier\":[\"\",\"Flex\"]},\"counted\":true,\"total\":2}\n"
+    },
+    {
+      "name": "auth admin metadata",
+      "method": "POST",
+      "path": "/api/chats/search-metadata",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"hits\":[{\"chat\":{\"id\":\"c0ffee03\",\"title\":\"Beta secrets\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000004000,\"lastMessageAt\":1700000006000,\"lastReadAt\":1700000004000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003cbeta\u003e\"},\"project\":{\"id\":\"\u003cbeta\u003e\",\"name\":\"Beta\",\"slug\":\"beta\",\"cwd\":\"\u003croot\u003e/beta/workspace\",\"containerName\":\"beta\",\"status\":\"running\",\"order\":\u003cnow\u003e,\"createdAt\":\u003cnow\u003e,\"updatedAt\":\u003cnow\u003e},\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"},{\"chat\":{\"id\":\"c0ffee02\",\"title\":\"Alpha planning\",\"provider\":\"claude\",\"accountId\":\"other\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000003000,\"lastMessageAt\":1700000005000,\"lastReadAt\":1700000003000,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\",\"selectedSkills\":[{\"name\":\"plan\",\"command\":\"plan\",\"provider\":\"claude\"}]},\"project\":{\"id\":\"\u003calpha\u003e\",\"name\":\"Alpha\",\"slug\":\"alpha\",\"cwd\":\"\u003croot\u003e/alpha/workspace\",\"containerName\":\"alpha\",\"status\":\"running\",\"order\":\u003cnow\u003e,\"createdAt\":\u003cnow\u003e,\"updatedAt\":\u003cnow\u003e},\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"},{\"chat\":{\"id\":\"c0ffee01\",\"title\":\"Renamed\",\"provider\":\"claude\",\"cwd\":\"\u003croot\u003e/host\",\"createdAt\":1700000000000,\"lastMessageAt\":1700000002002,\"lastReadAt\":1700000002001,\"model\":\"sonnet\",\"mode\":\"plan\",\"reasoningEffort\":\"LOW\",\"serviceTier\":\"Flex\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"selectedSkills\":[{\"name\":\"ship\",\"command\":\"ship\",\"provider\":\"claude\"}]},\"project\":null,\"score\":0,\"titleSpans\":[],\"matchedField\":\"none\"}],\"counts\":{\"effort\":{\"\":2,\"LOW\":1},\"mode\":{\"default\":2,\"plan\":1},\"model\":{\"\":2,\"sonnet\":1},\"project\":{\" unassigned\":1,\"\u003calpha\u003e\":1,\"\u003cbeta\u003e\":1},\"provider\":{\"claude\":3},\"skill\":{\"plan\":1,\"ship\":1},\"status\":{\"unread\":3},\"tier\":{\"\":2,\"Flex\":1}},\"facetValues\":{\"effort\":[\"\",\"LOW\"],\"mode\":[\"default\",\"plan\"],\"model\":[\"\",\"sonnet\"],\"project\":[\" unassigned\",\"\u003calpha\u003e\",\"\u003cbeta\u003e\"],\"provider\":[\"claude\"],\"skill\":[\"plan\",\"ship\"],\"status\":[\"unread\"],\"tier\":[\"\",\"Flex\"]},\"counted\":true,\"total\":3}\n"
+    },
+    {
+      "name": "auth outsider create in project",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 403,
+      "contentType": "application/json",
+      "body": "{\"error\":\"not a member of this project\"}\n"
+    },
+    {
+      "name": "auth member create in project",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 201,
+      "contentType": "application/json",
+      "body": "{\"id\":\"\u003ccreated-7\u003e\",\"title\":\"Member chat\",\"provider\":\"codex\",\"cwd\":\"\u003croot\u003e/alpha/workspace\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003calpha\u003e\"}\n"
+    },
+    {
+      "name": "auth admin create in project",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 201,
+      "contentType": "application/json",
+      "body": "{\"id\":\"\u003ccreated-8\u003e\",\"title\":\"Admin chat\",\"provider\":\"codex\",\"cwd\":\"\u003croot\u003e/beta/workspace\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\",\"projectId\":\"\u003cbeta\u003e\"}\n"
+    },
+    {
+      "name": "auth outsider create host chat",
+      "method": "POST",
+      "path": "/api/chats",
+      "status": 201,
+      "contentType": "application/json",
+      "body": "{\"id\":\"\u003ccreated-9\u003e\",\"title\":\"Outsider chat\",\"provider\":\"claude\",\"createdAt\":\u003cnow\u003e,\"lastMessageAt\":\u003cnow\u003e,\"lastReadAt\":\u003cnow\u003e,\"model\":\"\",\"mode\":\"default\",\"reasoningEffort\":\"\",\"serviceTier\":\"\",\"approvalPolicy\":\"on-request\",\"sandboxPolicy\":\"workspaceWrite\"}\n"
+    },
+    {
+      "name": "auth outsider delete own chat",
+      "method": "DELETE",
+      "path": "/api/chats/\u003ccreated-9\u003e",
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"ok\":true}\n"
+    }
+  ],
+  "checks": [
+    "chats.host.create platform: by member@example.com",
+    "chats.host.create platform: by member@example.com",
+    "chats.host.create platform: by member@example.com",
+    "chats.host.create platform: by denied@example.com",
+    "chats.host.create platform: by ",
+    "chats.project.create project:\u003calpha\u003e by member@example.com",
+    "chats.project.create project:deadbeef by member@example.com",
+    "chats.project.create project:deadbeef by member@example.com",
+    "chats.host.create platform: by member@example.com",
+    "chats.host.create platform: by denied@example.com",
+    "chats.project.create project:\u003calpha\u003e by member@example.com",
+    "chats.project.create project:\u003calpha\u003e by member@example.com",
+    "chats.project.create project:\u003cbeta\u003e by admin@example.com",
+    "chats.host.create platform: by outsider@example.com"
+  ],
+  "audit": [
+    {
+      "actor": {},
+      "action": "chat.create",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-1\u003e",
+        "name": "New chat"
+      },
+      "ok": true
+    },
+    {
+      "actor": {},
+      "action": "chat.create",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-2\u003e",
+        "name": "Spaced title"
+      },
+      "ok": true
+    },
+    {
+      "actor": {},
+      "action": "chat.create",
+      "target": {
+        "type": "chat"
+      },
+      "ok": false,
+      "error": "invalid chat provider"
+    },
+    {
+      "actor": {},
+      "action": "chat.create",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-3\u003e",
+        "name": "In Alpha"
+      },
+      "meta": {
+        "projectId": "\u003calpha\u003e"
+      },
+      "ok": true
+    },
+    {
+      "actor": {},
+      "action": "chat.create",
+      "target": {
+        "type": "chat"
+      },
+      "ok": false,
+      "error": "project not found"
+    },
+    {
+      "actor": {},
+      "action": "chat.create",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-4\u003e",
+        "name": "New chat"
+      },
+      "meta": {
+        "projectId": "deadbeef"
+      },
+      "ok": true
+    },
+    {
+      "actor": {},
+      "action": "chat.delete",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-6\u003e",
+        "name": "Alpha planning (fork)"
+      },
+      "meta": {
+        "projectId": "\u003calpha\u003e"
+      },
+      "ok": true
+    },
+    {
+      "actor": {},
+      "action": "chat.delete",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-1\u003e",
+        "name": "New chat"
+      },
+      "ok": true
+    },
+    {
+      "actor": {},
+      "action": "chat.delete",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-5\u003e",
+        "name": "Renamed (fork)"
+      },
+      "ok": true
+    },
+    {
+      "actor": {},
+      "action": "chat.delete",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-2\u003e",
+        "name": "Spaced title"
+      },
+      "ok": true
+    },
+    {
+      "actor": {},
+      "action": "chat.delete",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-3\u003e",
+        "name": "In Alpha"
+      },
+      "meta": {
+        "projectId": "\u003calpha\u003e"
+      },
+      "ok": true
+    },
+    {
+      "actor": {},
+      "action": "chat.delete",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-4\u003e",
+        "name": "New chat"
+      },
+      "meta": {
+        "projectId": "deadbeef"
+      },
+      "ok": true
+    },
+    {
+      "actor": {
+        "email": "member@example.com",
+        "sub": "sub-member@example.com"
+      },
+      "action": "chat.create",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-7\u003e",
+        "name": "Member chat"
+      },
+      "meta": {
+        "projectId": "\u003calpha\u003e"
+      },
+      "ok": true
+    },
+    {
+      "actor": {
+        "email": "admin@example.com",
+        "sub": "sub-admin@example.com",
+        "isAdmin": true
+      },
+      "action": "chat.create",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-8\u003e",
+        "name": "Admin chat"
+      },
+      "meta": {
+        "projectId": "\u003cbeta\u003e"
+      },
+      "ok": true
+    },
+    {
+      "actor": {
+        "email": "outsider@example.com",
+        "sub": "sub-outsider@example.com"
+      },
+      "action": "chat.create",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-9\u003e",
+        "name": "Outsider chat"
+      },
+      "ok": true
+    },
+    {
+      "actor": {
+        "email": "outsider@example.com",
+        "sub": "sub-outsider@example.com"
+      },
+      "action": "chat.delete",
+      "target": {
+        "type": "chat",
+        "id": "\u003ccreated-9\u003e",
+        "name": "Outsider chat"
+      },
+      "ok": true
+    }
+  ]
+}

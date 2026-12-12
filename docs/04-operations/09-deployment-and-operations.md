@@ -353,6 +353,12 @@ releases** like any other package. The update needs to reach
 `github.com/futrx-com/remote-applications` release downloads; without it the
 update stops before the restart and can be retried.
 
+**0.43.0** removes application installation records left behind by deleted
+projects. The host migration checks each project's installation file against
+`DATA_DIR/projects/<id>/meta.json`. It removes the file only when the project
+is missing and every entry belongs to that project. Global installations,
+application packages and application-owned data stay in place.
+
 ### Frontend build after a deploy
 
 An open tab checks `/build.json` when it starts, comes back into view, or
@@ -463,8 +469,9 @@ an SSH session logs out while a container is being created. If `loginctl` is
 unavailable or enabling linger fails, installation continues with a warning.
 Application-only deployments do not apply this host setting.
 
-`FUTRX_LAUNCH_TIMEOUT` bounds the `lxc init` image-unpack operation. It defaults
-to 10 minutes; starting the container retains its separate timeout. On slow
+`FUTRX_LAUNCH_TIMEOUT` bounds each `lxc init` and `lxc start` command. The default is
+10 minutes per command. If the start command times out, Remote checks for up to
+30 more seconds whether LXD finished starting the instance. On slow
 storage, set a positive Go duration through `systemctl edit remote.futrx.service`:
 
 ```ini

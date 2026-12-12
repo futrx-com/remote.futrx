@@ -56,7 +56,7 @@ Before reporting, please review the [**threat model**](docs/threat-model.md). Se
 
 If you run remote.futrx, these steps reduce your exposure to the issues in the threat model:
 
-- **Only invite people you trust.** "Any registered user" can reach powerful surfaces (host shells via loose chats and the tmux socket, any project's IDE). Treat an invitation as granting substantial access to the box.
+- **Only invite people you trust.** "Any registered user" can reach powerful surfaces (host shells via loose chats, any project's IDE). Treat an invitation as granting substantial access to the box.
 - **Restrict network access to the admin surfaces** where you can (e.g. IP-allowlist the main host at the firewall or a VPN), since several privileged paths are gated only by "registered user."
 - **Back up `DATA_DIR` and root's home encrypted**, and keep them off the box. They contain the session key, OAuth secret, admin hash, and all project secrets and provider tokens.
 - **Keep the server updated** so security fixes on `main` reach you.

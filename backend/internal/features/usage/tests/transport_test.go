@@ -7,17 +7,18 @@ import (
 	"strings"
 	"testing"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // Callers the auth middleware would attach to a request.
 var (
-	adminCaller  = coretransport.Caller{Email: "admin@example.com", IsAdmin: true}
-	memberCaller = coretransport.Caller{Email: "member@example.com"}
+	adminCaller  = coreaccess.Caller{Email: "admin@example.com", IsAdmin: true}
+	memberCaller = coreaccess.Caller{Email: "member@example.com"}
 )
 
 // newTestHandler serves repo.
@@ -33,7 +34,7 @@ func serveUsage(handler *transport.Handler, method, target, body string) *httpte
 
 // serveAs sends one request from caller, or from nobody when caller is nil,
 // through the handler's routes.
-func serveAs(handler *transport.Handler, caller *coretransport.Caller, method, target, body string) *httptest.ResponseRecorder {
+func serveAs(handler *transport.Handler, caller *coreaccess.Caller, method, target, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
 	request := httptest.NewRequest(method, target, strings.NewReader(body))
@@ -55,9 +56,9 @@ func decodeBody(t *testing.T, recorder *httptest.ResponseRecorder, value any) {
 
 func TestUsageSummaryParsesQuery(t *testing.T) {
 	repo := newFakeRepository(
-		service.Record{At: 1500, ProjectID: "abcd1234", ChatID: "in", Provider: "claude"},
-		service.Record{At: 1500, ProjectID: "other", ChatID: "other-project", Provider: "claude"},
-		service.Record{At: 2500, ProjectID: "abcd1234", ChatID: "late", Provider: "claude"},
+		usage.Record{At: 1500, ProjectID: "abcd1234", ChatID: "in", Provider: "claude"},
+		usage.Record{At: 1500, ProjectID: "other", ChatID: "other-project", Provider: "claude"},
+		usage.Record{At: 2500, ProjectID: "abcd1234", ChatID: "late", Provider: "claude"},
 	)
 	recorder := serveUsage(newTestHandler(repo), http.MethodGet,
 		"/api/usage/summary?from=1000&to=2000&groupBy=provider&projectId=abcd1234", "")
@@ -83,7 +84,7 @@ func TestUsageSummaryRejectsBadInput(t *testing.T) {
 		name      string
 		url       string
 		method    string
-		caller    *coretransport.Caller
+		caller    *coreaccess.Caller
 		signedOut bool
 		status    int
 	}{
@@ -129,10 +130,10 @@ func TestUsageRecordsAlwaysReturnsAnArray(t *testing.T) {
 
 func TestUsageRecordsParsesQuery(t *testing.T) {
 	repo := newFakeRepository(
-		service.Record{At: ms(1, 9), ChatID: "abcd"},
-		service.Record{At: ms(1, 10), ChatID: "abcd"},
-		service.Record{At: ms(1, 11), ChatID: "abcd"},
-		service.Record{At: ms(1, 12), ChatID: "other"},
+		usage.Record{At: ms(1, 9), ChatID: "abcd"},
+		usage.Record{At: ms(1, 10), ChatID: "abcd"},
+		usage.Record{At: ms(1, 11), ChatID: "abcd"},
+		usage.Record{At: ms(1, 12), ChatID: "other"},
 	)
 	recorder := serveUsage(newTestHandler(repo), http.MethodGet, "/api/usage/records?from=1&chatId=abcd&limit=2", "")
 	if recorder.Code != http.StatusOK {
@@ -157,8 +158,8 @@ func TestUsageRecordsParsesQuery(t *testing.T) {
 func TestUsagePricesAndRebuild(t *testing.T) {
 	repo := newFakeRepository()
 	handler := transport.New(service.New(repo, testProjects(), fakeChats{
-		metas: []servicechat.Meta{{ID: "c1", Provider: servicechat.ProviderClaude}},
-		events: map[servicechat.ID][]servicechat.Event{"c1": {
+		metas: []chat.Meta{{ID: "c1", Provider: chat.ProviderClaude}},
+		events: map[chat.ID][]chat.Event{"c1": {
 			{Seq: 1, T: ms(1, 9), Type: "complete", Usage: json.RawMessage(`{"input_tokens":1,"total_cost_usd":0.1}`)},
 		}},
 	}))
@@ -173,7 +174,7 @@ func TestUsagePricesAndRebuild(t *testing.T) {
 	}
 
 	recorder = serveUsage(handler, http.MethodGet, "/api/admin/usage/prices", "")
-	var table service.PriceTable
+	var table usage.PriceTable
 	decodeBody(t, recorder, &table)
 	if recorder.Code != http.StatusOK || len(table.Models) != 1 {
 		t.Fatalf("status = %d, table = %+v", recorder.Code, table)
@@ -201,7 +202,7 @@ func TestUsagePricesAndRebuild(t *testing.T) {
 func TestUsageAdminRoutesRequireAnAdministrator(t *testing.T) {
 	for _, test := range []struct {
 		name    string
-		caller  *coretransport.Caller
+		caller  *coreaccess.Caller
 		status  int
 		message string
 	}{
@@ -238,7 +239,8 @@ func TestUsageProjectSummaryGroupsByModel(t *testing.T) {
 	handler := newTestHandler(testLedger())
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/projects/aaaa1111/usage?from=1&to="+itoa(ms(4, 0)), nil)
-	handler.HandleProjectSummary(recorder, request, "aaaa1111", "admin@example.com", true)
+	request = request.WithContext(coretransport.WithCaller(request.Context(), adminCaller))
+	handler.HandleProjectSummary(recorder, request, "aaaa1111")
 
 	var summary service.Summary
 	decodeBody(t, recorder, &summary)
@@ -251,5 +253,45 @@ func TestUsageHandlerWithoutServiceIsUnavailable(t *testing.T) {
 	recorder := serveUsage(transport.New(nil), http.MethodGet, "/api/usage/summary", "")
 	if recorder.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503", recorder.Code)
+	}
+}
+
+func TestUsageProjectSummaryRequiresACaller(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	newTestHandler(testLedger()).HandleProjectSummary(recorder, httptest.NewRequest(http.MethodGet, "/api/projects/aaaa1111/usage", nil), "aaaa1111")
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", recorder.Code)
+	}
+}
+
+func TestUsageProjectSummaryRejectsBadRequests(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		method  string
+		target  string
+		project string
+		caller  coreaccess.Caller
+		status  int
+	}{
+		{"wrong method", http.MethodPost, "/api/projects/aaaa1111/usage", "aaaa1111", adminCaller, http.StatusMethodNotAllowed},
+		{"bad window", http.MethodGet, "/api/projects/aaaa1111/usage?from=yesterday", "aaaa1111", adminCaller, http.StatusBadRequest},
+		{"project the member cannot see", http.MethodGet, "/api/projects/bbbb2222/usage", "bbbb2222", memberCaller, http.StatusForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			request := httptest.NewRequest(tc.method, tc.target, nil)
+			request = request.WithContext(coretransport.WithCaller(request.Context(), tc.caller))
+			recorder := httptest.NewRecorder()
+			transport.New(service.New(testLedger(), testProjects(), nil)).HandleProjectSummary(recorder, request, tc.project)
+			if recorder.Code != tc.status {
+				t.Fatalf("status = %d %s, want %d", recorder.Code, recorder.Body, tc.status)
+			}
+		})
+	}
+
+	var missing *transport.Handler
+	recorder := httptest.NewRecorder()
+	missing.HandleProjectSummary(recorder, httptest.NewRequest(http.MethodGet, "/api/projects/aaaa1111/usage", nil), "aaaa1111")
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("without a handler status = %d, want 503", recorder.Code)
 	}
 }

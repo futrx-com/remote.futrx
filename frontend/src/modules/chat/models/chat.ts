@@ -27,7 +27,6 @@ export interface ChatMeta {
   codexSessionId?: string;
   kimiSessionId?: string;
   antigravitySessionId?: string;
-  tmuxSession?: string;
   cwd?: string;
   createdAt: number;
   lastMessageAt: number;
@@ -188,7 +187,6 @@ export interface PromptOutcome {
 }
 
 export interface CreateChatInput {
-  tmuxSession?: string;
   cwd?: string;
   title?: string;
   provider?: ChatProvider;

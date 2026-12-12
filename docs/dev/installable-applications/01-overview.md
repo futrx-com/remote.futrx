@@ -58,7 +58,7 @@ under `applications/<first letter>/<id>/`, and an administrator adds one to a
 server from **Settings → Applications → Marketplace**. Releases land
 in the package store under `$DATA_DIR`, which has the same `applications/<id>/`
 shape.
-[`registry.go`](../../../backend/internal/integration/containers/applications/registry.go)
+[`catalog.go`](../../../backend/internal/features/applications/service/catalog.go)
 validates and serves that store, together with the `applications/` directory
 compiled into the binary with `//go:embed applications` in
 [`catalog.go`](../../../catalog.go). That embedded directory is intentionally
@@ -157,32 +157,32 @@ flowchart TB
     end
 
     subgraph HTTP["transport/http/handlers — routes, authorization, JSON"]
-        H_Main["applications_handler.go"]
-        H_UI["applications_ui_handler.go"]
-        H_Backend["applications_backend_handler.go"]
-        H_Packages["applications_packages_handler.go"]
+        H_Main["transport/handler.go"]
+        H_UI["transport/ui.go"]
+        H_Backend["transport/backend.go"]
+        H_Packages["transport/handler.go (packages)"]
     end
 
-    subgraph Service["service/applications — policy"]
+    subgraph Service["features/applications/service — policy"]
         S_Service["service.go / install.go<br/>lifecycle.go / upgrade.go"]
         S_UIExt["ui_extensions.go"]
         S_Backend["backend.go"]
         S_Packages["packages.go"]
     end
 
-    subgraph Integration["integration/containers/applications — the catalog and lxc"]
-        I_Registry["registry.go<br/>validates the catalog, serves ui/ assets and host backend source"]
-        I_RegParts["registry_ui.go / registry_backend.go<br/>registry_packages.go / registry_skills.go"]
-        I_Payload["infra_payload.go<br/>stages infra/payload.tar.gz into the install script"]
-        I_Installer["installer.go<br/>lxc launch, infra/install.sh, systemd, proxy device"]
-        I_Allocator["allocator.go — a free host port"]
-        I_Packages["packages.go — stored release packages"]
+    subgraph Integration["features/applications — the catalog and lxc"]
+        I_Registry["service/catalog.go<br/>validates the catalog, serves ui/ assets and host backend source"]
+        I_RegParts["service/ui_assets.go / backend_source.go<br/>skills.go / manifest.go"]
+        I_Payload["service/infra_payload.go<br/>stages infra/payload.tar.gz into the install script"]
+        I_Installer["integration/containerinstall<br/>lxc launch, infra/install.sh, systemd, proxy device"]
+        I_Allocator["integration/hostports — a free host port"]
+        I_Packages["storage/package_store.go — stored release packages"]
     end
 
     subgraph Support["Supporting packages"]
-        P_ApplicationHost["integration/applications<br/>builds the backend root with child packages, runs it over go-plugin"]
-        P_FileApps["stores/fileapplications<br/>global.json, projects/{id}.json"]
-        P_HostTools["integration/containers/applications/hosttools<br/>checksum-pinned host binaries"]
+        P_ApplicationHost["integration/backendhost<br/>builds the backend root with child packages, runs it over go-plugin"]
+        P_FileApps["features/applications/storage<br/>global.json, projects/{id}.json"]
+        P_HostTools["integration/hosttools<br/>checksum-pinned host binaries"]
     end
 
     subgraph Catalog["$DATA_DIR/app-packages/applications/ — marketplace releases"]
@@ -224,7 +224,7 @@ flowchart TB
 ```
 
 Every arrow out of the service layer crosses an interface it declares itself:
-`service/applications/ports.go` names `Registry`, `Installer`, `BackendHost`,
+`features/applications/service/service.go` names `Registry`, `Installer`, `BackendHost`,
 `Store` and `PortAllocator`, and the packages on the right implement them. That
 is what keeps the domain testable without LXD, a Go toolchain, or a disk.
 
@@ -232,14 +232,14 @@ is what keeps the domain testable without LXD, a Go toolchain, or a disk.
 
 | Layer | File | Responsibility |
 |---|---|---|
-| integration | `containers/applications/registry.go` | loads and validates the embedded catalog; serves `ui/` assets and the host backend tree while excluding `backend/container/` |
-| integration | `containers/applications/installer.go` | everything `lxc`-facing: containers, install scripts, proxy devices |
+| service | `features/applications/service/catalog.go` | loads and validates the embedded catalog and the stored packages; serves `ui/` assets and the host backend tree while excluding `backend/container/` |
+| integration | `features/applications/integration/containerinstall/installer.go` | everything `lxc`-facing: containers, install scripts, proxy devices |
 | integration | `applications/` | everything toolchain- and process-facing: generating a module for the backend root and its child host packages, compiling `.`, running it, and forwarding calls |
 | contract | `pkg/applications` | the types and interface a backend is written against |
-| service | `service/applications/service.go` | policy: install, lifecycle, which extensions a caller may load |
-| service | `service/applications/backend.go` | policy: who may call a backend, and when |
-| transport | `transport/http/handlers/applications_handler.go` | routes, authorization, JSON |
-| transport | `transport/http/handlers/applications_backend_handler.go` | forwarding a request to a backend and its answer back |
+| service | `features/applications/service/service.go` | policy: install, lifecycle, which extensions a caller may load |
+| service | `features/applications/service/backend.go` | policy: who may call a backend, and when |
+| transport | `features/applications/transport/handler.go` | routes, authorization, JSON |
+| transport | `features/applications/transport/backend.go` | forwarding a request to a backend and its answer back |
 
 The layering is strict: transport → service → integration. A handler never
 runs `lxc` and never launches a process; the registry never decides who may see
@@ -272,10 +272,10 @@ with no container runtime at all.
 sequenceDiagram
     actor User
     participant UI as ApplicationCatalog.tsx
-    participant API as applications_handler.go
-    participant Svc as service/applications
+    participant API as transport/handler.go
+    participant Svc as features/applications/service
     participant Reg as applications.Registry
-    participant Store as stores/fileapplications
+    participant Store as features/applications/storage
     participant Host as applications
     participant Proj as project service
     participant Inst as applications.Installer
@@ -381,5 +381,5 @@ that one extension its own UI. Everything else keeps working.
 
 **The catalog fails loudly.** A malformed `application.json`, a `ui` block naming a
 file that does not exist, or a port without infrastructure — all of
-these fail `NewRegistry()`, which means the build and the tests fail. A broken
+these fail `NewCatalog()`, which means the build and the tests fail. A broken
 application never reaches a browser as a 404.

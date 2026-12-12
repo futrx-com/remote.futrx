@@ -1,0 +1,207 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
+)
+
+// backendRunner decides when an instance's Go backend runs and who may call
+// it; the BackendHost it holds owns the processes. Without a host every
+// backend call reports the feature unavailable and lifecycle work skips the
+// backend half.
+type backendRunner struct {
+	host      BackendHost
+	inventory *inventory
+}
+
+// BackendInstance identifies one running backend an extension may address. An
+// application installed both globally and in a project has one process for each, so
+// the SPA needs the instance, not just the application, to call the right one.
+type BackendInstance struct {
+	InstanceID string             `json:"instanceId"`
+	Scope      applications.Scope `json:"scope"`
+	ProjectID  string             `json:"projectId,omitempty"`
+}
+
+// BackendDescriptor is what an instance's backend reports about itself, plus
+// the identity of the instance serving it.
+type BackendDescriptor struct {
+	InstanceID    string         `json:"instanceId"`
+	ApplicationID string         `json:"applicationId"`
+	Descriptor    api.Descriptor `json:"descriptor"`
+	Access        BackendAccess  `json:"access"`
+	TimeoutMS     int            `json:"timeoutMs"`
+}
+
+// describe starts the instance's backend if needed and returns what it says
+// about itself, including the routes an extension may call.
+func (r *backendRunner) describe(ctx context.Context, id string, caller api.Caller) (BackendDescriptor, error) {
+	unlock := r.inventory.locks.rlock(id)
+	defer unlock()
+
+	instance, application, err := r.instance(ctx, id, caller)
+	if err != nil {
+		return BackendDescriptor{}, err
+	}
+	ctx, cancel := backendDeadline(ctx, application)
+	defer cancel()
+
+	descriptor, err := r.host.Ensure(ctx, instance)
+	if err != nil {
+		return BackendDescriptor{}, err
+	}
+	return BackendDescriptor{
+		InstanceID:    instance.ID,
+		ApplicationID: instance.ApplicationID,
+		Descriptor:    descriptor,
+		Access:        application.Audience(),
+		TimeoutMS:     application.Timeout(),
+	}, nil
+}
+
+// call forwards one request to an instance's backend as caller.
+func (r *backendRunner) call(ctx context.Context, id string, request api.Request, caller api.Caller) (api.Response, error) {
+	unlock := r.inventory.locks.rlock(id)
+	defer unlock()
+
+	instance, application, err := r.instance(ctx, id, caller)
+	if err != nil {
+		return api.Response{}, err
+	}
+	request.Caller = caller
+
+	ctx, cancel := backendDeadline(ctx, application)
+	defer cancel()
+
+	response, err := r.host.Call(ctx, instance, request)
+	if err != nil {
+		return api.Response{}, err
+	}
+	if response.Status == 0 {
+		response.Status = 200
+	}
+	return response, nil
+}
+
+// instance resolves an instance to a runnable backend, enforcing every
+// precondition a call has: the application ships one, the app is running, and the
+// caller is allowed to reach it.
+func (r *backendRunner) instance(
+	ctx context.Context,
+	id string,
+	caller api.Caller,
+) (api.Instance, ApplicationBackend, error) {
+	if r.host == nil {
+		return api.Instance{}, ApplicationBackend{}, applications.ErrUnavailable
+	}
+	instance, application, err := r.inventory.load(ctx, id)
+	if err != nil {
+		return api.Instance{}, ApplicationBackend{}, err
+	}
+	if application.Backend == nil {
+		return api.Instance{}, ApplicationBackend{}, fmt.Errorf("%w: %s", applications.ErrNoBackend, application.ID)
+	}
+	if instance.Status != applications.StatusRunning {
+		return api.Instance{}, ApplicationBackend{}, fmt.Errorf("%w: %s", applications.ErrNotRunning, instance.ID)
+	}
+	if application.Backend.Audience() == applications.BackendAccessAdmin && !caller.IsAdmin {
+		return api.Instance{}, ApplicationBackend{}, fmt.Errorf("%w: %s", applications.ErrBackendAccess, application.ID)
+	}
+	return backendInstanceDetails(application, instance), *application.Backend, nil
+}
+
+// start brings up an instance's backend, if it has one. An application with no
+// backend, or a server with no backend host, is a no-op rather than an error, so
+// the ordinary install path does not have to ask first.
+func (r *backendRunner) start(ctx context.Context, application Application, instance applications.Instance) error {
+	if application.Backend == nil || r.host == nil {
+		return nil
+	}
+	ReportInstallProgress(ctx, "backend", "Preparing the application backend")
+	ctx, cancel := context.WithTimeout(ctx, applications.BackendStartTimeout)
+	defer cancel()
+	if _, err := r.host.Ensure(ctx, backendInstanceDetails(application, instance)); err != nil {
+		return fmt.Errorf("start backend: %w", err)
+	}
+	return nil
+}
+
+// stop terminates an instance's backend process, keeping its data.
+func (r *backendRunner) stop(ctx context.Context, application Application, instance applications.Instance) error {
+	if application.Backend == nil || r.host == nil {
+		return nil
+	}
+	return r.host.Stop(ctx, instance.ID)
+}
+
+// remove terminates an instance's backend and discards its data
+// directory. Uninstalling is the only thing that deletes a backend's state.
+func (r *backendRunner) remove(ctx context.Context, application Application, instance applications.Instance) error {
+	if application.Backend == nil || r.host == nil {
+		return nil
+	}
+	return r.host.Remove(ctx, instance.ID)
+}
+
+// move brings an instance's backend in line with the status it is
+// transitioning to.
+func (r *backendRunner) move(ctx context.Context, application Application, instance applications.Instance, target applications.InstanceStatus) error {
+	if target == applications.StatusRunning {
+		return r.start(ctx, application, instance)
+	}
+	return r.stop(ctx, application, instance)
+}
+
+// restore restores an already-running installation after a host restart
+// or child crash.
+func (r *backendRunner) restore(ctx context.Context, id string) error {
+	unlock := r.inventory.locks.rlock(id)
+	defer unlock()
+	instance, application, err := r.inventory.load(ctx, id)
+	if err != nil {
+		return err
+	}
+	if instance.Status != applications.StatusRunning {
+		return applications.ErrNotRunning
+	}
+	return r.start(ctx, application, instance)
+}
+
+// backendDeadline bounds one backend call. A backend is a separate process the
+// request goroutine waits on; without this, a backend that never answers holds
+// the connection open forever.
+func backendDeadline(ctx context.Context, application ApplicationBackend) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, time.Duration(application.Timeout())*time.Millisecond)
+}
+
+// backendCaller is the caller a backend is told about: who is signed in and
+// whether they administer the server.
+func backendCaller(caller coreaccess.Caller) api.Caller {
+	return api.Caller{Email: caller.Email, IsAdmin: caller.IsAdmin}
+}
+
+// backendInstanceDetails is the instance as the backend host and the backend
+// see it.
+func backendInstanceDetails(application Application, instance applications.Instance) api.Instance {
+	return api.Instance{
+		ID:                 instance.ID,
+		ApplicationID:      instance.ApplicationID,
+		ApplicationName:    application.Name,
+		ApplicationVersion: application.Version,
+		AgentTurns:         application.Backend != nil && application.Backend.AgentTurns,
+		Publishers:         application.Publishers,
+		Subscriptions:      application.Subscriptions,
+		Service:            application.ServiceName(),
+		Scope:              string(instance.Scope),
+		ProjectID:          instance.ProjectID,
+		ContainerName:      instance.ContainerName,
+		InternalPort:       instance.InternalPort,
+		ExternalPort:       instance.ExternalPort,
+		Env:                instance.Env,
+	}
+}

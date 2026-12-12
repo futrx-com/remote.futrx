@@ -17,10 +17,12 @@ import (
 	"sync"
 	"time"
 
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 var (
@@ -31,12 +33,12 @@ var (
 )
 
 type ProjectCatalog interface {
-	Get(ctx context.Context, id serviceproject.ID) (serviceproject.Meta, error)
-	HasAccess(ctx context.Context, id serviceproject.ID, email string) (bool, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 type Authorizer interface {
-	CurrentSession(ctx context.Context, cookieValue string) (*serviceauth.Session, error)
+	CurrentSession(ctx context.Context, cookieValue string) (*authservice.Session, error)
 	IsAdmin(ctx context.Context, email string) (bool, error)
 }
 
@@ -53,7 +55,7 @@ type DescriptorPolicy interface {
 }
 
 type ListQuery struct {
-	ProjectID     serviceproject.ID
+	ProjectID     project.ID
 	SessionCookie string
 	Refresh       bool
 }
@@ -133,18 +135,18 @@ func (c *Service) List(ctx context.Context, query ListQuery) ([]harness.Capabili
 		if c.projects == nil {
 			return nil, ErrProjectLookupUnavailable
 		}
-		project, err := c.projects.Get(ctx, query.ProjectID)
+		meta, err := c.projects.Get(ctx, query.ProjectID)
 		if err != nil {
-			if errors.Is(err, serviceproject.ErrNotFound) {
+			if errors.Is(err, project.ErrNotFound) {
 				return nil, ErrProjectNotFound
 			}
 			return nil, err
 		}
-		if err := c.authorize(ctx, project.ID, query.SessionCookie); err != nil {
+		if err := c.authorize(ctx, meta.ID, query.SessionCookie); err != nil {
 			return nil, err
 		}
-		containerName = project.ContainerName
-		flightKey = "project:" + string(project.ID) + ":" + containerName
+		containerName = meta.ContainerName
+		flightKey = "project:" + string(meta.ID) + ":" + containerName
 		scope = harnessmodule.ScopeProject
 	}
 
@@ -287,7 +289,7 @@ func (c *Service) capabilityProviders(scope harnessmodule.ExecutionScope) []harn
 	return filtered
 }
 
-func (c *Service) authorize(ctx context.Context, projectID serviceproject.ID, cookie string) error {
+func (c *Service) authorize(ctx context.Context, projectID project.ID, cookie string) error {
 	if c.auth == nil {
 		return nil
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
@@ -25,7 +26,7 @@ func newMux(t *testing.T) *http.ServeMux {
 // middleware would attach.
 func serve(mux *http.ServeMux, method, body string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(method, "/api/me/settings", strings.NewReader(body))
-	request = request.WithContext(coretransport.WithCaller(request.Context(), coretransport.Caller{
+	request = request.WithContext(coretransport.WithCaller(request.Context(), coreaccess.Caller{
 		Email: "user@example.com",
 		Sub:   "user-1",
 	}))
@@ -34,9 +35,9 @@ func serve(mux *http.ServeMux, method, body string) *httptest.ResponseRecorder {
 	return recorder
 }
 
-func decodeSettings(t *testing.T, recorder *httptest.ResponseRecorder) service.Settings {
+func decodeSettings(t *testing.T, recorder *httptest.ResponseRecorder) usersettings.Settings {
 	t.Helper()
-	var settings service.Settings
+	var settings usersettings.Settings
 	if err := json.NewDecoder(recorder.Body).Decode(&settings); err != nil {
 		t.Fatalf("decode settings: %v", err)
 	}

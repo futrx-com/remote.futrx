@@ -1,7 +1,7 @@
 package config
 
 import (
-	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
 	containerbaseimage "github.com/futrx-com/remote.futrx.com/internal/integration/containers/baseimage"
 	containercli "github.com/futrx-com/remote.futrx.com/internal/integration/containers/cli"
@@ -25,7 +25,6 @@ import (
 	servicelifecycle "github.com/futrx-com/remote.futrx.com/internal/service/container/lifecycle"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 const hostMappedUID = 1000000
@@ -43,29 +42,20 @@ type ContainerStack struct {
 	Workspace     *containerworkspace.Provisioner
 	RuntimeAssets *containerruntimeassets.Adapter
 	Images        *serviceimage.Builder
-	AppInstaller  *containerapplications.Installer
-	AppPorts      *containerapplications.HostPortAllocator
 	UserSetup     *containerusersetup.Provisioner
 }
 
-// ContainerStackOptions supplies presentation and installation-specific
-// dependencies to the container composition root.
+// ContainerStackOptions supplies presentation dependencies to the container
+// composition root.
 type ContainerStackOptions struct {
 	ImageBuildProgress serviceimage.ProgressReporter
-	// AppRegistry is the installable-application catalog. When non-nil the stack
-	// builds the application installer/port-allocator over the same lxc runner.
-	AppRegistry *containerapplications.Registry
-	// DataDir is the server's state directory. An application that needs a host-side
-	// executable has it installed beneath this directory, never into the host's
-	// own package set.
-	DataDir string
 }
 
 // ProjectDependencies exposes only the capabilities consumed by project
 // policy. Each capability can be replaced independently in tests or by a
 // different runtime adapter.
-func (s ContainerStack) ProjectDependencies() serviceproject.ContainerDependencies {
-	return serviceproject.ContainerDependencies{
+func (s ContainerStack) ProjectDependencies() projectservice.ContainerDependencies {
+	return projectservice.ContainerDependencies{
 		Lifecycle:   s.Lifecycle,
 		Environment: s.Environment,
 		Inspector:   s.Inspection,
@@ -135,13 +125,6 @@ func NewContainerStack(
 		Credentials:   inspectionAdapter,
 	})
 
-	var appInstaller *containerapplications.Installer
-	var appPorts *containerapplications.HostPortAllocator
-	if options.AppRegistry != nil {
-		appInstaller = containerapplications.NewInstaller(runner, options.AppRegistry, options.DataDir)
-		appPorts = containerapplications.NewHostPortAllocator()
-	}
-
 	return ContainerStack{
 		Lifecycle:     lifecycle,
 		Inspection:    inspection,
@@ -153,8 +136,6 @@ func NewContainerStack(
 		Workspace:     workspace,
 		RuntimeAssets: runtimeAssets,
 		Images:        images,
-		AppInstaller:  appInstaller,
-		AppPorts:      appPorts,
 		UserSetup:     containerusersetup.NewProvisioner(runner),
 	}
 }

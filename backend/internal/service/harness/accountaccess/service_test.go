@@ -7,10 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 
 type identities struct{}
@@ -38,7 +37,7 @@ func TestAccountPolicyUsesExistingRolesScopesAndPersistence(t *testing.T) {
 }
 func testSavedAccountPolicy(t *testing.T, provider harness.ProviderID) {
 	dir := t.TempDir()
-	repo, err := filepermissions.New(dir)
+	repo, err := rbac.NewFileStore(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +88,7 @@ func testSavedAccountPolicy(t *testing.T, provider harness.ProviderID) {
 	if err := harnessauth.RequireAccountUse(member, policy, other, "team"); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("provider scope isolation: %v", err)
 	}
-	reopened, err := filepermissions.New(dir)
+	reopened, err := rbac.NewFileStore(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

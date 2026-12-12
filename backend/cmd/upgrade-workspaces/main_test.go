@@ -12,7 +12,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 func TestUpgradeAllBudgetsEachWorkspaceIncludingAppRestoration(t *testing.T) {
@@ -30,7 +31,7 @@ func TestUpgradeAllBudgetsEachWorkspaceIncludingAppRestoration(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				repo := newUpgradeTestRepository(tc.count)
 				var contexts []context.Context
-				lifecycle := &upgradeTestLifecycle{ensure: func(ctx context.Context, meta serviceproject.Meta) error {
+				lifecycle := &upgradeTestLifecycle{ensure: func(ctx context.Context, meta project.Meta) error {
 					contexts = append(contexts, ctx)
 					if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) != 30*time.Minute {
 						t.Fatalf("workspace %s did not receive a fresh 30-minute budget", meta.ID)
@@ -41,7 +42,7 @@ func TestUpgradeAllBudgetsEachWorkspaceIncludingAppRestoration(t *testing.T) {
 					}
 					return waitForUpgrade(ctx, duration)
 				}}
-				projects := serviceproject.New(repo, serviceproject.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
+				projects := projectservice.New(repo, projectservice.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
 				restore := func(ctx context.Context, id string) error {
 					duration := time.Minute
 					if id == "0000" {
@@ -66,8 +67,8 @@ func TestUpgradeAllBudgetsEachWorkspaceIncludingAppRestoration(t *testing.T) {
 func TestUpgradeAllStopsAfterParentCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, serviceproject.Meta) error { return nil }}
-	projects := serviceproject.New(newUpgradeTestRepository(3), serviceproject.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
+	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, project.Meta) error { return nil }}
+	projects := projectservice.New(newUpgradeTestRepository(3), projectservice.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
 	restore := func(context.Context, string) error { cancel(); return nil }
 	upgraded, skipped, setupFailed, failed, err := upgradeAll(ctx, projects, lifecycle, false, false, newProgressWriter(""), nil, restore)
 	if !errors.Is(err, context.Canceled) || upgraded != 1 || skipped != 0 || setupFailed != 0 || failed != 0 {
@@ -87,32 +88,32 @@ func waitForUpgrade(ctx context.Context, duration time.Duration) error {
 }
 
 type upgradeTestLifecycle struct {
-	serviceproject.ContainerLifecycle
-	ensure func(context.Context, serviceproject.Meta) error
-	states map[string]serviceproject.ContainerState
+	projectservice.ContainerLifecycle
+	ensure func(context.Context, project.Meta) error
+	states map[string]projectservice.ContainerState
 }
 
-func (l *upgradeTestLifecycle) State(ctx context.Context, name string) (serviceproject.ContainerState, error) {
+func (l *upgradeTestLifecycle) State(ctx context.Context, name string) (projectservice.ContainerState, error) {
 	if state, ok := l.states[name]; ok {
 		return state, ctx.Err()
 	}
-	return serviceproject.ContainerStateMissing, ctx.Err()
+	return project.ContainerStateMissing, ctx.Err()
 }
 
-func (l *upgradeTestLifecycle) Ensure(ctx context.Context, meta serviceproject.Meta) error {
+func (l *upgradeTestLifecycle) Ensure(ctx context.Context, meta project.Meta) error {
 	if err := l.ensure(ctx, meta); err != nil {
 		return err
 	}
 	if l.states == nil {
-		l.states = make(map[string]serviceproject.ContainerState)
+		l.states = make(map[string]projectservice.ContainerState)
 	}
-	l.states[meta.ContainerName] = serviceproject.ContainerStateRunning
+	l.states[meta.ContainerName] = project.ContainerStateRunning
 	return nil
 }
 
 type upgradeTestRepository struct {
-	serviceproject.Repository
-	metas     []serviceproject.Meta
+	projectservice.Repository
+	metas     []project.Meta
 	statusErr error
 }
 
@@ -120,27 +121,27 @@ func newUpgradeTestRepository(count int) *upgradeTestRepository {
 	repo := &upgradeTestRepository{}
 	for i := range count {
 		id := fmt.Sprintf("%04x", i)
-		repo.metas = append(repo.metas, serviceproject.Meta{ID: serviceproject.ID(id), Slug: id, ContainerName: id})
+		repo.metas = append(repo.metas, project.Meta{ID: project.ID(id), Slug: id, ContainerName: id})
 	}
 	return repo
 }
 
-func (r *upgradeTestRepository) List(context.Context) ([]serviceproject.Meta, error) {
+func (r *upgradeTestRepository) List(context.Context) ([]project.Meta, error) {
 	return r.metas, nil
 }
 
-func (r *upgradeTestRepository) Get(_ context.Context, id serviceproject.ID) (serviceproject.Meta, error) {
+func (r *upgradeTestRepository) Get(_ context.Context, id project.ID) (project.Meta, error) {
 	for _, meta := range r.metas {
 		if meta.ID == id {
 			return meta, nil
 		}
 	}
-	return serviceproject.Meta{}, serviceproject.ErrNotFound
+	return project.Meta{}, project.ErrNotFound
 }
 
-func (r *upgradeTestRepository) Update(ctx context.Context, id serviceproject.ID, update func(*serviceproject.Meta)) (serviceproject.Meta, error) {
+func (r *upgradeTestRepository) Update(ctx context.Context, id project.ID, update func(*project.Meta)) (project.Meta, error) {
 	if r.statusErr != nil {
-		return serviceproject.Meta{}, r.statusErr
+		return project.Meta{}, r.statusErr
 	}
 	meta, err := r.Get(ctx, id)
 	if err != nil {
@@ -155,9 +156,9 @@ func (r *upgradeTestRepository) Update(ctx context.Context, id serviceproject.ID
 	return meta, nil
 }
 
-func (r *upgradeTestRepository) SetStatus(ctx context.Context, id serviceproject.ID, status serviceproject.Status, message string) (serviceproject.Meta, error) {
+func (r *upgradeTestRepository) SetStatus(ctx context.Context, id project.ID, status project.Status, message string) (project.Meta, error) {
 	if r.statusErr != nil {
-		return serviceproject.Meta{}, r.statusErr
+		return project.Meta{}, r.statusErr
 	}
 	meta, err := r.Get(ctx, id)
 	meta.Status, meta.ErrorMsg = status, message
@@ -187,30 +188,30 @@ func TestUpgradeAllSeparatesSetupRepairFromInfrastructureFailure(t *testing.T) {
 		wantUpgraded, wantSetupFailed, wantFailed int
 		wantRestored                              []string
 	}{
-		{"project script failed", serviceproject.ErrSetupFailed, false, false, false, 2, 1, 0, []string{"0001"}},
+		{"project script failed", project.ErrSetupFailed, false, false, false, 2, 1, 0, []string{"0001"}},
 		{"setup transport failed", errors.New("LXD connection lost"), false, false, false, 1, 0, 1, []string{"0001"}},
 		{"setup context expired", context.DeadlineExceeded, false, false, false, 1, 0, 1, []string{"0001"}},
-		{"script stopped container", serviceproject.ErrSetupFailed, true, false, false, 1, 0, 1, []string{"0001"}},
-		{"application restoration deferred until setup repair", serviceproject.ErrSetupFailed, false, true, false, 2, 1, 0, []string{"0001"}},
+		{"script stopped container", project.ErrSetupFailed, true, false, false, 1, 0, 1, []string{"0001"}},
+		{"application restoration deferred until setup repair", project.ErrSetupFailed, false, true, false, 2, 1, 0, []string{"0001"}},
 		{"application restoration failed after successful setup", nil, false, true, false, 1, 0, 1, []string{"0000", "0001"}},
-		{"could not save project failure", serviceproject.ErrSetupFailed, false, false, true, 0, 0, 2, nil},
+		{"could not save project failure", project.ErrSetupFailed, false, false, true, 0, 0, 2, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := newUpgradeTestRepository(2)
 			if tc.persistFails {
 				repo.statusErr = errors.New("project store unavailable")
 			}
-			lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, serviceproject.Meta) error { return nil }}
+			lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, project.Meta) error { return nil }}
 			setup := upgradeTestSetup(func(_ context.Context, name string, _ map[string]string) error {
 				if name != "0000" {
 					return nil
 				}
 				if tc.stopped {
-					lifecycle.states[name] = serviceproject.ContainerStateStopped
+					lifecycle.states[name] = project.ContainerStateStopped
 				}
 				return tc.setupErr
 			})
-			projects := serviceproject.New(repo, serviceproject.ContainerDependencies{Lifecycle: lifecycle, Setup: setup}, nil, nil)
+			projects := projectservice.New(repo, projectservice.ContainerDependencies{Lifecycle: lifecycle, Setup: setup}, nil, nil)
 			var restored []string
 			restore := func(_ context.Context, id string) error {
 				restored = append(restored, id)
@@ -239,7 +240,7 @@ func TestUpgradeAllSeparatesSetupRepairFromInfrastructureFailure(t *testing.T) {
 				t.Fatalf("incomplete progress: %+v", progress)
 			}
 			if tc.wantSetupFailed > 0 {
-				if progress.SetupFailures[0] != "0000" || repo.metas[0].Status != serviceproject.StatusError || repo.metas[0].ErrorMsg == "" {
+				if progress.SetupFailures[0] != "0000" || repo.metas[0].Status != project.StatusError || repo.metas[0].ErrorMsg == "" {
 					t.Fatalf("project repair details lost: progress=%+v project=%+v", progress, repo.metas[0])
 				}
 			}
@@ -250,15 +251,15 @@ func TestUpgradeAllSeparatesSetupRepairFromInfrastructureFailure(t *testing.T) {
 func TestUpgradeDefersApplicationsUntilSetupRepairIsVerified(t *testing.T) {
 	ctx := context.Background()
 	repo := newUpgradeTestRepository(2)
-	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, serviceproject.Meta) error { return nil }}
+	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, project.Meta) error { return nil }}
 	repaired := false
 	setup := upgradeTestSetup(func(_ context.Context, name string, _ map[string]string) error {
 		if name == "0000" && !repaired {
-			return serviceproject.ErrSetupFailed
+			return project.ErrSetupFailed
 		}
 		return nil
 	})
-	projects := serviceproject.New(repo, serviceproject.ContainerDependencies{Lifecycle: lifecycle, Setup: setup}, nil, nil)
+	projects := projectservice.New(repo, projectservice.ContainerDependencies{Lifecycle: lifecycle, Setup: setup}, nil, nil)
 	var restored []string
 	restore := func(_ context.Context, id string) error {
 		if id == "0000" && !repaired {
@@ -274,7 +275,7 @@ func TestUpgradeDefersApplicationsUntilSetupRepairIsVerified(t *testing.T) {
 	}
 	repaired = true
 	meta, err := projects.VerifySetup(ctx, "0000")
-	if err != nil || meta.Status != serviceproject.StatusRunning || meta.SetupFailed || !slices.Equal(restored, []string{"0001", "0000"}) {
+	if err != nil || meta.Status != project.StatusRunning || meta.SetupFailed || !slices.Equal(restored, []string{"0001", "0000"}) {
 		t.Fatalf("setup recovery did not restore deferred applications: project=%+v restored=%v err=%v", meta, restored, err)
 	}
 }
@@ -282,10 +283,10 @@ func TestUpgradeDefersApplicationsUntilSetupRepairIsVerified(t *testing.T) {
 func TestWorkspaceMigrationRunsBeforeRestorationAndPropagatesFailure(t *testing.T) {
 	repo := newUpgradeTestRepository(2)
 	repo.metas[0].CreatedRelease = "0.39.0"
-	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, serviceproject.Meta) error { return nil }}
-	projects := serviceproject.New(repo, serviceproject.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
+	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, project.Meta) error { return nil }}
+	projects := projectservice.New(repo, projectservice.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
 	var calls []string
-	migrate := func(_ context.Context, meta serviceproject.Meta) error {
+	migrate := func(_ context.Context, meta project.Meta) error {
 		calls = append(calls, "migrate "+string(meta.ID))
 		if meta.ID == "0000" {
 			if meta.CreatedRelease != "0.39.0" {
@@ -322,7 +323,7 @@ func TestWorkspaceHookPassesReleaseAndProjectToCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	hook := workspaceHook([]string{path, result, "--target-version=0.40.0"})
-	if err := hook(context.Background(), serviceproject.Meta{ID: "abcd", ContainerName: "project-a", CreatedRelease: "0.39.0"}); err != nil {
+	if err := hook(context.Background(), project.Meta{ID: "abcd", ContainerName: "project-a", CreatedRelease: "0.39.0"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(result)

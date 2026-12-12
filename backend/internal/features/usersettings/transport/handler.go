@@ -35,7 +35,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var settings service.Settings
+	var settings usersettings.Settings
 	switch r.Method {
 	case http.MethodGet:
 		settings, err = h.service.Get(r.Context(), key)
@@ -59,7 +59,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 
 // callerKey identifies whose settings the request is for, from the caller
 // the auth middleware recorded.
-func (h *Handler) callerKey(r *http.Request) (service.Key, error) {
+func (h *Handler) callerKey(r *http.Request) (usersettings.Key, error) {
 	caller, ok := coretransport.CallerFrom(r.Context())
 	if !ok {
 		return "", usersettings.ErrInvalidIdentity

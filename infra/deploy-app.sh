@@ -166,7 +166,7 @@ APP_VERSION="$TARGET_REF"
 (
     cd backend
     go build -trimpath \
-        -ldflags="-s -w -X github.com/futrx-com/remote.futrx.com/internal/version.Version=${APP_VERSION}" \
+        -ldflags="-s -w -X main.buildVersion=${APP_VERSION}" \
         -o "$STAGED_BINARY" ./cmd/remote
 )
 

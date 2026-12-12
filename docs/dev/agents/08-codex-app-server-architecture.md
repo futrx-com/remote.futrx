@@ -19,8 +19,8 @@ turns.
 flowchart LR
     Browser["Chat composer and transcript"]
     Socket["ChatSocket<br/>WebSocket boundary"]
-    Prompt["prompt.Service<br/>run and interaction routing"]
-    Hub["runhub.Hub<br/>persist, sequence, broadcast"]
+    Prompt["runservice.Service<br/>run and interaction routing"]
+    Hub["runservice.Hub<br/>persist, sequence, broadcast"]
     Provider["codex.Provider<br/>auth, preparation, command"]
     Harness["codexharness.Run<br/>JSON-RPC state machine"]
     AppServer["codex app-server<br/>authoritative agent harness"]
@@ -48,8 +48,8 @@ flowchart LR
 | Codex App Server | Native threads, turns, tools, approvals, questions, subagents, and terminal status | Remote chat persistence or UI rendering |
 | [`codex.Provider`](../../../backend/internal/integration/harnesses/codex/provider.go) | Codex identity, authentication rules, host/project preparation, command environment, and credential sync | JSON-RPC lifecycle or frontend state |
 | [`codexharness`](../../../backend/internal/integration/harnesses/codexharness) | JSON-RPC framing, run state, pending requests, native interruption, event parsing, and stderr/process cleanup | User policy decisions or chat storage |
-| [`prompt.Service`](../../../backend/internal/service/prompt/service.go) | One active run per chat, `RunRequest` construction, run-scoped interaction routing, and agent-to-chat projection | Provider-native JSON-RPC rules |
-| [`runhub.Hub`](../../../backend/internal/service/runhub/hub.go) | Append-before-broadcast ordering, event sequence numbers, subscriptions, and cancellation handle | Provider protocol state |
+| [`runservice.Service`](../../../backend/internal/features/run/service/service.go) | One active run per chat, `RunRequest` construction, run-scoped interaction routing, and agent-to-chat projection | Provider-native JSON-RPC rules |
+| [`runservice.Hub`](../../../backend/internal/features/run/service/hub.go) | Append-before-broadcast ordering, event sequence numbers, subscriptions, and cancellation handle | Provider protocol state |
 | Browser chat state | Rendering known parts, generic fallbacks, and collecting explicit user decisions | Inventing provider responses or native IDs |
 
 The `codexharness` package is shared by Codex and MiniMax because both speak
@@ -65,8 +65,8 @@ sequenceDiagram
     actor User
     participant Browser
     participant Socket as ChatSocket
-    participant Prompt as prompt.Service
-    participant Hub as runhub.Hub
+    participant Prompt as runservice.Service
+    participant Hub as runservice.Hub
     participant Provider as codex.Provider
     participant Harness as codexharness.Run
     participant Server as codex app-server
@@ -178,7 +178,7 @@ flowchart TD
     Pending --> Projection["chatEventFromAgentEvent"]
     Typed --> Projection
     Native --> Projection
-    Projection --> Hub["runhub.Emit"]
+    Projection --> Hub["Hub.Emit"]
     Hub --> Append["Append and assign Seq"]
     Append --> Broadcast["Broadcast same stored event"]
     Broadcast --> Projector["Frontend event projector"]
@@ -198,10 +198,10 @@ The main projections are:
 | `provider.native` | `provider_event` | Expandable generic provider card |
 | `session.updated` | `session` | Provider session metadata update |
 
-[`prompt.chatEventFromAgentEvent`](../../../backend/internal/service/prompt/agent_events.go)
+[`chatEventFromAgentEvent`](../../../backend/internal/features/run/service/agent_event.go)
 copies native, interaction, and status fields into the chat event.
 [`sqlitechat.appendEventTx`](../../../backend/internal/stores/sqlitechat/events.go)
-persists the event payload. `runhub.Emit` appends before broadcasting, so replay
+persists the event payload. `Hub.Emit` appends before broadcasting, so replay
 and live clients receive the same sequenced representation.
 
 The frontend folds replayed and live events through the same
@@ -220,8 +220,8 @@ request methods all use one correlated round trip.
 sequenceDiagram
     participant Server as Codex App Server
     participant Handler as appServerRequestHandler
-    participant Prompt as prompt.Service
-    participant Hub as runhub.Hub
+    participant Prompt as runservice.Service
+    participant Hub as runservice.Hub
     participant Socket as ChatSocket
     actor Browser
 
@@ -241,9 +241,9 @@ sequenceDiagram
 ```
 
 The browser response is not a new prompt and does not start another turn.
-[`ChatSocket`](../../../backend/internal/transport/ws/chat_socket.go) accepts an
+[`ChatSocket`](../../../backend/internal/features/chat/transport/socket.go) accepts an
 `interaction_response` message and passes it to
-[`prompt.Service.RespondInteraction`](../../../backend/internal/service/prompt/service.go).
+[`runservice.Service.RespondInteraction`](../../../backend/internal/features/run/service/service.go).
 The service routes it to the active run through a bounded channel. The harness
 validates the JSON result/error and writes a response using the original raw
 JSON-RPC ID.
@@ -265,8 +265,8 @@ when the turn ends is resolved locally with `turn_ended` status.
 
 The prompt service maintains one response route per active chat run:
 
-- `runhub.StartRun` first enforces one active run per chat;
-- `prompt.Service.Start` creates a buffered response channel and associates it
+- `Hub.StartRun` first enforces one active run per chat;
+- `runservice.Service.Start` creates a buffered response channel and associates it
   with the returned run ID;
 - WebSocket responses are accepted only while that route exists;
 - cleanup removes the route only when its run ID still matches, preventing an
@@ -280,8 +280,8 @@ The prompt service maintains one response route per active chat run:
 sequenceDiagram
     actor User
     participant Socket as ChatSocket
-    participant Hub as runhub.Hub
-    participant Prompt as prompt.Service
+    participant Hub as runservice.Hub
+    participant Prompt as runservice.Service
     participant Harness as codexharness.Run
     participant Server as Codex App Server
 

@@ -1,0 +1,178 @@
+// Shared fixture for the legacy handler tests that still need the project
+// routes behind the real auth middleware: chat, harness accounts, and the
+// permission administration API. The project routes' own tests live in
+// features/project/tests.
+
+package httphandlers
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+)
+
+// membershipUserDirectory is an in-memory user directory: the map value is
+// whether the account is an administrator.
+type membershipUserDirectory map[string]bool
+
+func (d membershipUserDirectory) IsAdmin(_ context.Context, email string) (bool, error) {
+	return d[email], nil
+}
+
+func (d membershipUserDirectory) IsRegistered(_ context.Context, email string) (bool, error) {
+	_, ok := d[email]
+	return ok, nil
+}
+
+func (membershipUserDirectory) AddBootstrapAdmin(context.Context, string) error { return nil }
+
+func (membershipUserDirectory) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry, error) {
+	return nil, nil
+}
+
+type membershipRoutesFixture struct {
+	handler     http.Handler
+	auth        *authservice.Service
+	projects    *projectservice.Service
+	permissions *servicepermission.Service
+	projectID   string
+}
+
+// membershipAccess adapts the project service's membership read to the
+// permission service's membership port.
+type membershipAccess struct {
+	projects *projectservice.Service
+}
+
+func (m membershipAccess) HasAccess(ctx context.Context, projectID, email string) (bool, error) {
+	return m.projects.HasAccess(ctx, project.ID(projectID), servicepermission.NormalizeEmail(email))
+}
+
+// newMembershipRoutesFixture builds the auth service, the real permission
+// service over a file store, and a project service that authorizes through
+// it, with one project whose only member is member@example.com. Each test
+// mounts its own routes behind the auth middleware in handler.
+func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
+	t.Helper()
+	opened, err := projectservice.Open(t.TempDir(), t.TempDir(), projectservice.ContainerDependencies{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth, err := authservice.Open(
+		context.Background(),
+		t.TempDir(),
+		membershipUserDirectory{
+			"admin@example.com":    true,
+			"member@example.com":   false,
+			"outsider@example.com": false,
+		},
+		func(string, string, string) authservice.OAuthProvider { return membershipOAuthProvider{} },
+		"https://"+membershipBaseHost,
+		testAuthOptions(),
+	)
+	if err != nil {
+		t.Fatalf("New auth service: %v", err)
+	}
+	permissions := newMembershipPermissions(t, t.TempDir(), auth, opened)
+	projects := opened.With(projectservice.WithAuthorizer(permissions))
+	project, err := projects.Create(
+		adminContext(), projectservice.CreateInput{Name: "Members Only"}, "member@example.com",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return membershipRoutesFixture{
+		auth:        auth,
+		projects:    projects,
+		permissions: permissions,
+		projectID:   string(project.ID),
+	}
+}
+
+func newMembershipPermissions(
+	t *testing.T,
+	dataDir string,
+	auth *authservice.Service,
+	projects *projectservice.Service,
+) *servicepermission.Service {
+	t.Helper()
+	store, err := servicepermission.NewFileStore(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry, err := servicepermission.NewRegistry(
+		servicepermission.ManagementDefinitions(), projectservice.PermissionDefinitions(), chatservice.PermissionDefinitions(), workspaceaccessservice.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := servicepermission.NewService(
+		context.Background(), registry, store, auth, membershipAccess{projects: projects},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return service
+}
+
+func (f membershipRoutesFixture) do(t *testing.T, email, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	if email != "" {
+		session, err := f.auth.IssueSession(
+			context.Background(), authservice.User{Email: email}, authfeature.SignInMethodPassword, "", "",
+		)
+		if err != nil {
+			t.Fatalf("issue session: %v", err)
+		}
+		request.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
+	}
+	response := httptest.NewRecorder()
+	f.handler.ServeHTTP(response, request)
+	return response
+}
+
+// adminContext is a context acting as the administrator.
+func adminContext() context.Context {
+	return servicepermission.ContextWithActor(
+		context.Background(), servicepermission.UserActor("admin@example.com"),
+	)
+}
+
+// membershipBaseHost is the platform host the membership fixture serves.
+const membershipBaseHost = "remote.example.test"
+
+// membershipOAuthProvider is a Google provider no test signs in through.
+type membershipOAuthProvider struct{}
+
+// AuthCodeURL returns a fixed consent URL.
+func (membershipOAuthProvider) AuthCodeURL(string) string { return "https://accounts.example.test" }
+
+// ExchangeUser returns no user.
+func (membershipOAuthProvider) ExchangeUser(context.Context, string) (authservice.User, error) {
+	return authservice.User{}, nil
+}
+
+// testAuthOptions are the auth service's tunings, spelled out because New
+// rejects a zero TTL or count and a test only needs them to be valid.
+func testAuthOptions() authservice.Options {
+	return authservice.Options{
+		PendingLoginTTL:     5 * time.Minute,
+		EnrollmentTTL:       10 * time.Minute,
+		RecoveryCodeCount:   10,
+		SessionHistoryLimit: 20,
+		SetupTokenTTL:       30 * time.Minute,
+	}
+}

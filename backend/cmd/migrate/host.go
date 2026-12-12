@@ -11,7 +11,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/futrx-com/remote.futrx.com/internal/version"
+	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
 )
 
 // hostScript runs one host.sh as root on the server with the given extra
@@ -33,10 +33,10 @@ type HostRunner struct {
 // development checkout needs: its binary already contains every change the
 // scripts prepare for.
 func newHostRunner(run hostScript, targetVersion, dataDir string) (*HostRunner, error) {
-	var target version.Release
+	var target coreversion.Release
 	if targetVersion != "" {
 		var ok bool
-		if target, ok = version.ParseRelease(targetVersion); !ok {
+		if target, ok = coreversion.ParseRelease(targetVersion); !ok {
 			return nil, fmt.Errorf("invalid migration target release %q", targetVersion)
 		}
 	}

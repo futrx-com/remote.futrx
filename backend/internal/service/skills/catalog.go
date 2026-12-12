@@ -5,9 +5,11 @@ import (
 	"errors"
 	"strings"
 
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 var (
@@ -18,18 +20,18 @@ var (
 )
 
 type ProjectCatalog interface {
-	Get(ctx context.Context, id serviceproject.ID) (serviceproject.Meta, error)
-	HasAccess(ctx context.Context, id serviceproject.ID, email string) (bool, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 type Authorizer interface {
-	CurrentSession(ctx context.Context, cookieValue string) (*serviceauth.Session, error)
+	CurrentSession(ctx context.Context, cookieValue string) (*authservice.Session, error)
 	IsAdmin(ctx context.Context, email string) (bool, error)
 }
 
 type ListQuery struct {
 	Provider      Provider
-	ProjectID     serviceproject.ID
+	ProjectID     project.ID
 	SessionCookie string
 }
 
@@ -58,9 +60,9 @@ func (c *Catalog) List(ctx context.Context, query ListQuery) ([]Skill, error) {
 		if c.projects == nil || c.auth == nil {
 			return nil, ErrProjectLookupUnavailable
 		}
-		project, err := c.projects.Get(ctx, query.ProjectID)
+		meta, err := c.projects.Get(ctx, query.ProjectID)
 		if err != nil {
-			if errors.Is(err, serviceproject.ErrNotFound) {
+			if errors.Is(err, project.ErrNotFound) {
 				return nil, ErrProjectNotFound
 			}
 			return nil, err
@@ -75,12 +77,12 @@ func (c *Catalog) List(ctx context.Context, query ListQuery) ([]Skill, error) {
 		}
 		isAdmin, _ := c.auth.IsAdmin(ctx, email)
 		if !isAdmin {
-			hasAccess, _ := c.projects.HasAccess(ctx, project.ID, email)
+			hasAccess, _ := c.projects.HasAccess(ctx, meta.ID, email)
 			if !hasAccess {
 				return nil, ErrProjectAccessDenied
 			}
 		}
-		workspacePath = project.Cwd
+		workspacePath = meta.Cwd
 	}
 
 	return c.skills.List(ctx, provider, workspacePath)

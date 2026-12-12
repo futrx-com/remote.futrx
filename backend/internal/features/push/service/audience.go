@@ -1,0 +1,92 @@
+package service
+
+import (
+	"context"
+
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
+)
+
+// audience mirrors chat visibility: project chats reach registered members
+// plus administrators, while loose chats reach every registered user.
+type audience struct {
+	members MemberLister
+	users   UserLister
+}
+
+// recipients returns the normalized emails of everyone who may see the chat,
+// each once.
+func (a audience) recipients(
+	ctx context.Context,
+	meta chat.Meta,
+) ([]string, error) {
+	users, err := a.registeredUsers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if meta.ProjectID == "" {
+		return userEmails(users), nil
+	}
+
+	// Notification fan-out runs from background work with no authenticated
+	// actor; it reads the member list on the system's behalf.
+	members, err := a.members.ListAccess(
+		coreaccess.ContextWithSystemActor(ctx), project.ID(meta.ProjectID),
+	)
+	if err != nil {
+		return nil, err
+	}
+	active := make(map[string]user.User, len(users))
+	for _, u := range users {
+		active[user.NormalizeEmail(u.Email)] = u
+	}
+	recipients := make([]string, 0, len(members)+len(users))
+	seen := make(map[string]struct{}, len(members)+len(users))
+	for _, member := range members {
+		email := user.NormalizeEmail(member)
+		if _, registered := active[email]; !registered {
+			continue
+		}
+		recipients = appendUniqueEmail(recipients, seen, email)
+	}
+	for _, u := range users {
+		if u.Role == user.RoleAdmin {
+			recipients = appendUniqueEmail(recipients, seen, u.Email)
+		}
+	}
+	return recipients, nil
+}
+
+// registeredUsers lists every registered user, or nobody when no user
+// directory is wired.
+func (a audience) registeredUsers(ctx context.Context) ([]user.User, error) {
+	if a.users == nil {
+		return nil, nil
+	}
+	return a.users.List(ctx)
+}
+
+// userEmails returns the normalized email of each user.
+func userEmails(users []user.User) []string {
+	emails := make([]string, 0, len(users))
+	for _, u := range users {
+		emails = append(emails, user.NormalizeEmail(u.Email))
+	}
+	return emails
+}
+
+// appendUniqueEmail appends the normalized email unless it is blank or
+// already in seen, which it records.
+func appendUniqueEmail(emails []string, seen map[string]struct{}, email string) []string {
+	email = user.NormalizeEmail(email)
+	if email == "" {
+		return emails
+	}
+	if _, exists := seen[email]; exists {
+		return emails
+	}
+	seen[email] = struct{}{}
+	return append(emails, email)
+}

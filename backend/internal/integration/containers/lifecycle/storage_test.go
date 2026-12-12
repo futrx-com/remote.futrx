@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 func TestClientStorageSpaceReadsTheDefaultProfilePool(t *testing.T) {
@@ -104,7 +104,7 @@ func TestClientInitReportsAFullPoolAsInsufficientStorage(t *testing.T) {
 	runner := &recordingRunner{available: true, responses: []runnerResponse{{out: out, err: errors.New("exit status 1")}}}
 
 	err := NewClient(runner, 0).Init(context.Background(), "local:remote-base", "project-1")
-	if !errors.Is(err, serviceproject.ErrInsufficientStorage) {
+	if !errors.Is(err, project.ErrInsufficientStorage) {
 		t.Fatalf("Init() error = %v, want ErrInsufficientStorage", err)
 	}
 	if strings.Contains(err.Error(), "Retrieving image") {
