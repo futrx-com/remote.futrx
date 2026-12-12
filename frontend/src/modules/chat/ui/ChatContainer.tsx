@@ -233,7 +233,7 @@ export function ChatContainer({
         document
           .getElementById(`workspace-${activePane}-pane`)
           ?.querySelector<HTMLElement>("[data-workspace-pane-close]")
-          ?.focus();
+          ?.focus({ preventScroll: true });
       });
       return;
     }
@@ -247,7 +247,7 @@ export function ChatContainer({
       );
       Array.from(triggers)
         .find((trigger) => trigger.offsetParent !== null)
-        ?.focus();
+        ?.focus({ preventScroll: true });
     });
   }, [activePane]);
 
@@ -294,9 +294,13 @@ export function ChatContainer({
 
   return (
     <div class="relative flex-1 h-full min-h-0 overflow-hidden">
-      <div class="flex h-full min-h-0 w-full overflow-hidden">
+      <div
+        class="flex h-full min-h-0 w-full overflow-hidden"
+        data-extension-open={docked}
+      >
         <div
-          class={`min-w-0 flex-1 h-full ${activePane ? "hidden md:block" : ""}`}
+          class="workspace-chat min-w-0 flex-1 h-full"
+          data-pane-open={!!activePane}
         >
           <ChatThread
             find={find}
@@ -346,7 +350,7 @@ export function ChatContainer({
             }}
           />
         </div>
-        {hasSurfaces && !docked && (
+        {hasSurfaces && (
           <SurfaceLauncher
             open={surfacesOpen}
             surfaces={surfaces}

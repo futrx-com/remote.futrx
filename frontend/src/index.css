@@ -308,13 +308,29 @@ html[data-theme="light"] {
     max-height: var(--app-height, 100vh);
     max-height: var(--app-height, 100dvh);
   }
-  /* Slide the full panel, keeping the search and chat rows at their resting
-     width. The last 44px become the navigation rail on desktop. */
   @media (max-width: 767px) {
     .drawer-panel[data-open="false"] {
       transform: translateX(-100%);
       visibility: hidden;
       pointer-events: none;
+    }
+    .workspace-surfaces-launcher,
+    .workspace-pane.workspace-extension-pane {
+      width: 100%;
+    }
+    .workspace-surfaces-launcher[aria-hidden="true"],
+    .workspace-extension-pane[aria-hidden="true"] {
+      transform: translateX(24px);
+      opacity: 0;
+      visibility: hidden;
+    }
+    /* Keep the chat toolbar and popovers below the mobile panels, including
+       while the chat is still visible during their opening transition. */
+    .workspace-chat {
+      isolation: isolate;
+    }
+    .workspace-chat[data-pane-open="true"] {
+      visibility: hidden;
     }
   }
   @media (min-width: 768px) {
@@ -327,19 +343,50 @@ html[data-theme="light"] {
       visibility: hidden;
       pointer-events: none;
     }
+    .workspace-surfaces-launcher[aria-hidden="true"] {
+      visibility: hidden;
+      margin-right: -22rem;
+    }
+    [data-extension-open="true"] > .workspace-surfaces-launcher {
+      display: none;
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .drawer-panel {
-      transition: transform 220ms cubic-bezier(0.2, 0, 0, 1),
-        margin-left 220ms cubic-bezier(0.2, 0, 0, 1), visibility 220ms;
-    }
     @media (max-width: 767px) {
+      .drawer-panel {
+        transition: transform 280ms var(--ease-spring), visibility 280ms;
+      }
       .drawer-panel[data-open="false"] {
-        transition-duration: 170ms;
+        transition: transform 200ms cubic-bezier(0.4, 0, 1, 1), visibility 200ms;
+      }
+      .drawer-backdrop {
+        transition: opacity 240ms ease-out;
+      }
+      .drawer-backdrop[data-open="false"] {
+        transition-duration: 200ms;
+      }
+      .workspace-surfaces-launcher,
+      .workspace-extension-pane {
+        transition: transform 260ms var(--ease-spring), opacity 180ms ease-out,
+          visibility 260ms;
+      }
+      .workspace-surfaces-launcher[aria-hidden="true"],
+      .workspace-extension-pane[aria-hidden="true"] {
+        transition: transform 180ms ease-in, opacity 160ms ease-in,
+          visibility 180ms;
+      }
+      .workspace-chat[data-pane-open="true"] {
+        transition: visibility 0s 260ms;
       }
     }
     @media (min-width: 768px) {
-      .drawer-panel[data-collapsed="true"] {
+      .drawer-panel,
+      .workspace-surfaces-launcher {
+        transition: margin-left 220ms cubic-bezier(0.2, 0, 0, 1),
+          margin-right 220ms cubic-bezier(0.2, 0, 0, 1), visibility 220ms;
+      }
+      .drawer-panel[data-collapsed="true"],
+      .workspace-surfaces-launcher[aria-hidden="true"] {
         transition-duration: 170ms;
       }
       .sidebar-expanded,
@@ -348,24 +395,10 @@ html[data-theme="light"] {
       }
     }
   }
-  /* Keep the chooser mounted so rapid toggles reverse the same transition. */
-  .workspace-surfaces-launcher[aria-hidden="true"] {
-    visibility: hidden;
-    transform: translateX(100%);
-  }
-  @media (min-width: 768px) {
-    .workspace-surfaces-launcher[aria-hidden="true"] {
-      transform: none;
-      margin-right: -22rem;
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .workspace-surfaces-launcher {
-      transition: transform 220ms cubic-bezier(0.2, 0, 0, 1),
-        margin-right 220ms cubic-bezier(0.2, 0, 0, 1), visibility 220ms;
-    }
-    .workspace-surfaces-launcher[aria-hidden="true"] {
-      transition-duration: 170ms;
+
+  @media (hover: none) {
+    .workspace-action-tooltip {
+      display: none;
     }
   }
 

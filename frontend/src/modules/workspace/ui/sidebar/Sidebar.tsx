@@ -125,7 +125,8 @@ export function Sidebar({
   return (
     <>
       <div
-        class={`md:hidden fixed inset-0 z-30 bg-black/50 motion-safe:transition-opacity motion-safe:duration-200
+        data-open={open}
+        class={`drawer-backdrop md:hidden fixed inset-0 z-30 bg-black/50
                 ${open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
         onClick={onClose}
       />

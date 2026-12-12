@@ -161,8 +161,8 @@ export function ExtensionDrawer({
       ref={asideRef}
       id={extensionDrawerState.paneElementId(drawer.id)}
       class={`workspace-pane workspace-extension-pane absolute inset-y-0 right-0 md:relative z-20 h-full flex-none overflow-hidden bg-canvas border-l border-line
-              ${resizing ? "transition-none" : "motion-safe:transition-[width,opacity] motion-safe:duration-200 ease-out"}
-              ${open ? "opacity-100" : "opacity-0 border-l-0 pointer-events-none"}`}
+              ${resizing ? "transition-none" : "md:motion-safe:transition-[width,opacity] md:motion-safe:duration-200 md:ease-out"}
+              ${open ? "opacity-100" : "opacity-0 md:border-l-0 pointer-events-none"}`}
       style={`--workspace-extension-width: ${width}px; --workspace-extension-content-width: ${width}px; --workspace-extension-max-width: max(${drawer.minWidth}px, calc(100% - ${EXTENSION_DRAWER_WIDTH.minChat}px));`}
       inert={!open}
       aria-hidden={!open}
@@ -174,7 +174,7 @@ export function ExtensionDrawer({
         onPointerDown={handleResizeStart}
       />
       <div
-        class={`h-full min-h-0 w-full flex flex-col motion-safe:transition-transform motion-safe:duration-200 ease-out ${open ? "translate-x-0" : "translate-x-full"}`}
+        class={`h-full min-h-0 w-full flex flex-col md:motion-safe:transition-transform md:motion-safe:duration-200 md:ease-out ${open ? "" : "md:translate-x-full"}`}
       >
         <header class="workspace-pane-header surface-header">
           <div class="surface-tab">
