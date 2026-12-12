@@ -52,8 +52,8 @@ jobs:
         run: npm run build
 
   # Its own job so it reports even when lint (which shares the import rules)
-  # fails first. Problems show as annotations on the files and, for pull
-  # requests, in one PR comment.
+  # fails first. For pull requests, the report job turns its report into a
+  # review comment on each problem's line.
   architecture:
     name: frontend architecture
     runs-on: ubuntu-latest
@@ -74,7 +74,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/architecture"
           npm run check:architecture -- --report "$RUNNER_TEMP/architecture/report.json"
-      - name: Save the report for the PR comment
+      - name: Save the report for the PR comments
         if: always() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
@@ -84,9 +84,10 @@ jobs:
           retention-days: 7
 
   # Labels the pull request (`rejected` while any job fails, `architecture
-  # violation` while the architecture report lists problems) and posts the
-  # architecture comment. Pull requests from forks get a read-only token, so this job skips
-  # them and ci-report.yml reports for them after CI finishes.
+  # violation` while the architecture report lists problems) and comments on
+  # the line of each problem. Pull requests from forks get a read-only token,
+  # so this job skips them and ci-report.yml reports for them after CI
+  # finishes.
   report:
     name: label and comment on the PR
     needs: [frontend, architecture]

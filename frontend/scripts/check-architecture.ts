@@ -13,14 +13,16 @@
 // baseline from here; fix them instead.
 //
 // In GitHub Actions every failure is also printed as an error annotation on
-// the run's summary page. CI posts the --report file on the pull request as a
-// comment and as review comments on the problem lines
-// (.github/scripts/ci-report.cjs).
+// the run's summary page. CI posts the --report file on the pull request as
+// review comments on the problem lines (.github/scripts/ci-report.cjs).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { explain } from "../guardrails/architecture/explain.ts";
+import {
+  checkGuardrailQuotes,
+  explain,
+} from "../guardrails/architecture/explain.ts";
 import {
   BASELINE_PATH,
   compareWithBaseline,
@@ -374,7 +376,11 @@ if (listAll && remaining.length > 0) {
   );
 }
 
-for (const check of [checkModuleNames, checkStoreArchitecture]) {
+for (const check of [
+  checkModuleNames,
+  checkStoreArchitecture,
+  checkGuardrailQuotes,
+]) {
   try {
     await check();
   } catch (error) {

@@ -2,11 +2,12 @@
 //   - `rejected` label while any CI job fails
 //   - `architecture violation` label while the architecture report lists
 //     problems
-//   - one comment listing those problems. Later runs edit it, and once the
-//     problems are gone it says so instead of disappearing.
-//   - a review comment on the line of each problem this pull request's diff
-//     shows. Later runs add comments only for new problems, and mark the
-//     comments of fixed problems as fixed and resolve their threads.
+//   - one review comment per problem, on its line: what is wrong, why, how to
+//     fix it, and the GUARDRAILS.md guideline it breaks. Later runs comment
+//     only on new problems, and mark the comments of fixed problems as fixed
+//     and resolve their threads.
+//   - only for problems no line comment can hold (outside the diff, or with no
+//     file), one comment listing them, deleted once there are none.
 // Labels come off by themselves once the checks pass.
 //
 // Called from actions/github-script by:
@@ -74,18 +75,11 @@ async function reportCiResult({
     architecture: problems ? problems.length > 0 : undefined,
   });
   if (problems) {
-    await postArchitectureComment(github, core, {
-      owner,
-      repo,
-      number,
-      headSha,
-      problems,
-    });
-    // Line comments come last and only warn on failure (for example when a
-    // newer push changed the diff mid-run): labels and the overview comment
-    // above are already up to date.
+    // If the line comments fail (for example when a newer push changed the
+    // diff mid-run), every problem goes in the comment instead.
+    let unplaced = problems;
     try {
-      await syncLineComments(github, core, {
+      unplaced = await syncLineComments(github, core, {
         owner,
         repo,
         number,
@@ -95,6 +89,13 @@ async function reportCiResult({
     } catch (error) {
       core.warning(`Could not update the line comments: ${error.message}`);
     }
+    await postUnplacedComment(github, core, {
+      owner,
+      repo,
+      number,
+      headSha,
+      problems: unplaced,
+    });
   }
 }
 
@@ -102,7 +103,7 @@ async function reportCiResult({
  * Keeps one review comment on the line of each problem the diff shows:
  * posts comments for new problems in one review, and closes the comments of
  * problems that are gone (or that GitHub marked outdated, which get a fresh
- * comment on the new line).
+ * comment on the new line). Returns the problems no line comment holds.
  */
 async function syncLineComments(
   github,
@@ -110,6 +111,7 @@ async function syncLineComments(
   { owner, repo, number, headSha, problems },
 ) {
   const shortSha = String(headSha).slice(0, 7);
+  const blob = `https://github.com/${owner}/${repo}/blob/${headSha}`;
   const diff = await commentableLines(github, owner, repo, number);
   const ours = (
     await github.paginate(github.rest.pulls.listReviewComments, {
@@ -131,16 +133,41 @@ async function syncLineComments(
     open.filter((comment) => !outdated(comment)).map(keyOf),
   );
 
+  // Open comments whose explanation has changed since they were posted (for
+  // example after explain.ts was reworded) are edited to the current text.
+  // The commit in links changes on every push, so it is not compared.
+  const withoutCommit = (body) => body.replace(/\/blob\/[^/]+\//g, "/blob/-/");
+  for (const comment of open) {
+    const key = keyOf(comment);
+    if (outdated(comment) || !current.has(key)) continue;
+    const body = lineCommentBody(key, current.get(key), blob);
+    if (withoutCommit(body) === withoutCommit(comment.body)) continue;
+    await github.rest.pulls.updateReviewComment({
+      owner,
+      repo,
+      comment_id: comment.id,
+      body,
+    });
+    core.info(`Updated the wording of line comment ${comment.id}`);
+  }
+
   const comments = [];
+  const unplaced = [];
   for (const [key, problem] of current) {
-    if (covered.has(key) || typeof problem.file !== "string") continue;
+    if (covered.has(key)) continue;
     const line = problem.line ?? 1;
-    if (!diff.get(problem.file)?.has(line)) continue;
+    if (
+      typeof problem.file !== "string" ||
+      !diff.get(problem.file)?.has(line)
+    ) {
+      unplaced.push(problem);
+      continue;
+    }
     comments.push({
       path: problem.file,
       line,
       side: "RIGHT",
-      body: lineCommentBody(key, problem),
+      body: lineCommentBody(key, problem, blob),
     });
   }
   if (comments.length > 0) {
@@ -187,6 +214,7 @@ async function syncLineComments(
       new Set(closing.map((comment) => comment.node_id)),
     );
   }
+  return unplaced;
 }
 
 /** Identifies a problem across pushes: its file, rule and code, not its line. */
@@ -231,14 +259,13 @@ async function commentableLines(github, owner, repo, number) {
   return lines;
 }
 
-function lineCommentBody(key, problem) {
+function lineCommentBody(key, problem, blob) {
   const lines = [
     `${LINE_MARKER}${key} -->`,
     `**❌ ${text(problem.title || problem.rule)}**`,
     "",
+    ...explanation(problem, blob),
   ];
-  if (problem.why) lines.push(text(problem.why), "");
-  if (problem.fix) lines.push(`**How to fix:** ${text(problem.fix)}`, "");
   lines.push(
     "<sub>Frontend architecture check. This comment is marked fixed and resolved automatically once the problem is gone.</sub>",
   );
@@ -332,26 +359,30 @@ async function ensureLabel(github, owner, repo, label) {
   }
 }
 
-async function postArchitectureComment(
+/**
+ * Lists the problems no line comment can hold in one comment, kept up to date,
+ * and deletes it once there are none (every problem then has its own line
+ * comment, or is fixed).
+ */
+async function postUnplacedComment(
   github,
   core,
   { owner, repo, number, headSha, problems },
 ) {
   const existing = await findComment(github, owner, repo, number);
-  const shortSha = String(headSha).slice(0, 7);
   if (problems.length === 0) {
-    if (existing && !existing.body.includes("check passes")) {
-      await github.rest.issues.updateComment({
+    if (existing) {
+      await github.rest.issues.deleteComment({
         owner,
         repo,
         comment_id: existing.id,
-        body: `${MARKER}\n### ✅ Frontend architecture check passes\n\nThe problems reported earlier are fixed as of ${shortSha}.`,
       });
-      core.info(`Marked comment ${existing.html_url} as resolved.`);
+      core.info(`Deleted ${existing.html_url}: nothing left outside the diff.`);
     }
     return;
   }
 
+  const shortSha = String(headSha).slice(0, 7);
   const body = render(problems, { owner, repo, headSha, shortSha });
   if (existing) {
     await github.rest.issues.updateComment({
@@ -404,11 +435,6 @@ function render(problems, { owner, repo, headSha, shortSha }) {
   const blob = `https://github.com/${owner}/${repo}/blob/${headSha}`;
   const count =
     problems.length === 1 ? "1 problem" : `${problems.length} problems`;
-  const places =
-    problems.length === 1 ? "1 place" : `${problems.length} places`;
-  const files = new Set(
-    problems.map((problem) => problem.file).filter(Boolean),
-  );
   const sections = problems
     .slice(0, MAX_ROWS)
     .map((problem, index) => section(problem, index + 1, blob));
@@ -421,12 +447,11 @@ function render(problems, { owner, repo, headSha, shortSha }) {
       : [];
   return [
     MARKER,
-    `## ❌ Frontend architecture: ${count} to fix`,
+    `## ❌ Frontend architecture: ${count} outside the diff`,
     "",
-    `This pull request breaks the frontend's layer rules in ${places}` +
-      (files.size > 1 ? ` across ${files.size} files` : "") +
-      ". The rule of thumb: UI components use hooks, hooks use services and state, and services use transport. " +
-      "Each problem links to its line, and problems on lines this pull request changes also have a comment on that line in **Files changed**.",
+    "Problems on lines this pull request changes each get a comment on their line. " +
+      `These ${problems.length === 1 ? "is" : "are"} on lines it does not show, so ${problems.length === 1 ? "it is" : "they are"} listed here. ` +
+      "This comment goes away once nothing is left outside the diff.",
     "",
     ...sections,
     ...more,
@@ -437,7 +462,7 @@ function render(problems, { owner, repo, headSha, shortSha }) {
   ].join("\n");
 }
 
-/** One problem: what is wrong, where (with the code), why, and the fix. */
+/** One problem: what is wrong, where (with the code), and its explanation. */
 function section(problem, number, blob) {
   const lines = [`### ${number}. ${text(problem.title || problem.rule)}`, ""];
   const location = where(problem, blob);
@@ -445,9 +470,29 @@ function section(problem, number, blob) {
   if (typeof problem.code === "string" && problem.code) {
     lines.push(...codeBlock(problem.code, problem.file), "");
   }
+  lines.push(...explanation(problem, blob));
+  return lines.join("\n");
+}
+
+/** Why, how to fix, and the guideline it breaks, quoted and linked. */
+function explanation(problem, blob) {
+  const lines = [];
   if (problem.why) lines.push(text(problem.why), "");
   if (problem.fix) lines.push(`**How to fix:** ${text(problem.fix)}`, "");
-  return lines.join("\n");
+  const guardrail = problem.guardrail;
+  if (
+    typeof guardrail?.quote === "string" &&
+    typeof guardrail.section === "string" &&
+    /^[\w-]+$/.test(guardrail.anchor ?? "")
+  ) {
+    lines.push(
+      `> ${text(guardrail.quote)}`,
+      ">",
+      `> — [Frontend guardrails › ${text(guardrail.section)}](${blob}/frontend/GUARDRAILS.md#${guardrail.anchor})`,
+      "",
+    );
+  }
+  return lines;
 }
 
 /** "[`path/File.tsx`, line 7](link)", or the path when it is a whole file. */
