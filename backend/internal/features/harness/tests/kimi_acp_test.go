@@ -89,6 +89,10 @@ type kimiExportFake struct {
 	// sessions it could list there, one bucket/session per line, then
 	// whether the fork's journal was readable.
 	visHome, visSeen string
+	// visStarts counts the times `kimi vis` started. With
+	// KIMI_FAKE_VIS_FAILS set to n, the first n starts name a dead address
+	// and exit with an error.
+	visStarts string
 }
 
 // kimiInstallExportFake puts kimiExportFake's kimi first on PATH, with the
@@ -101,6 +105,8 @@ func kimiInstallExportFake(t *testing.T, cancelCompaction bool, summaryTime stri
 	bin := kimiFakeBin(t)
 	fake.log, fake.token = filepath.Join(bin, "acp.log"), filepath.Join(bin, "token")
 	fake.visHome, fake.visSeen = filepath.Join(bin, "vis-home"), filepath.Join(bin, "vis-seen")
+	fake.visStarts = filepath.Join(bin, "vis-starts")
+	t.Setenv("KIMI_FAKE_VIS_FAILS", "")
 	t.Setenv("HOME", fake.home)
 	t.Setenv("KIMI_CODE_HOME", "")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -153,6 +159,14 @@ acp)
     esac
   done ;;
 vis)
+  starts=$(cat `+kimiShellQuote(t, fake.visStarts)+` 2>/dev/null || echo 0)
+  starts=$((starts + 1))
+  echo "$starts" > `+kimiShellQuote(t, fake.visStarts)+`
+  if [ "$starts" -le "${KIMI_FAKE_VIS_FAILS:-0}" ]; then
+    echo "kimi vis is running at http://127.0.0.1:1/"
+    echo "vis crashed: inotify watch limit reached" >&2
+    exit 3
+  fi
   printf '%s' "$VIS_AUTH_TOKEN" > `+kimiShellQuote(t, fake.token)+`
   printf '%s' "$KIMI_CODE_HOME" > `+kimiShellQuote(t, fake.visHome)+`
   { (cd "$KIMI_CODE_HOME/sessions" && ls -d */*); [ -r "$KIMI_CODE_HOME/sessions/fork/fork-1/agents/main/wire.jsonl" ] && echo journal; } > `+kimiShellQuote(t, fake.visSeen)+`
@@ -299,5 +313,39 @@ func TestKimiExportFailures(t *testing.T) {
 	kimiInstallExportFake(t, false, "1")
 	if _, err := kimiExport(t, service.CompactContext, t.TempDir()); err == nil || !strings.Contains(err.Error(), "fresh checkpoint") {
 		t.Fatalf("stale model view = %v", err)
+	}
+}
+
+// An export whose `kimi vis` dies right after naming its address starts the
+// view again and reads the model view from the second one.
+func TestKimiExportRestartsAViewThatDied(t *testing.T) {
+	fake := kimiInstallExportFake(t, false, "1700000000123")
+	t.Setenv("KIMI_FAKE_VIS_FAILS", "1")
+	items, err := kimiExport(t, service.CompactContext, t.TempDir())
+	if err != nil || !strings.Contains(string(items), "summary") {
+		t.Fatalf("export = %s, %v", items, err)
+	}
+	if starts, _ := os.ReadFile(fake.visStarts); strings.TrimSpace(string(starts)) != "2" {
+		t.Fatalf("kimi vis started %q times, want 2", starts)
+	}
+	if methods, _ := fake.requests(t); !slices.Contains(methods, "session/delete") {
+		t.Fatalf("the fork was not deleted: %q", methods)
+	}
+}
+
+// An export whose view dies every time says why, in Kimi's own words, and
+// still deletes the fork.
+func TestKimiExportSaysWhyTheViewDied(t *testing.T) {
+	fake := kimiInstallExportFake(t, false, "1700000000123")
+	t.Setenv("KIMI_FAKE_VIS_FAILS", "9")
+	_, err := kimiExport(t, service.CompactContext, t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), "the view exited") || !strings.Contains(err.Error(), "inotify watch limit reached") {
+		t.Fatalf("export = %v, want the view's own reason", err)
+	}
+	if starts, _ := os.ReadFile(fake.visStarts); strings.TrimSpace(string(starts)) != "2" {
+		t.Fatalf("kimi vis started %q times, want 2", starts)
+	}
+	if methods, _ := fake.requests(t); !slices.Contains(methods, "session/delete") {
+		t.Fatalf("the fork was not deleted: %q", methods)
 	}
 }

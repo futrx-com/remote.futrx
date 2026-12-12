@@ -12,6 +12,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
@@ -84,7 +85,8 @@ func (p *visProtocol) Environment() []string {
 // to the CLI home. It starts Kimi's own `kimi vis` view on a local port
 // with a one-time token, fetches the session's model history from inside
 // the machine, and inlines media attachments as data URLs. When applied is
-// set, the history must hold the compaction summary with that time.
+// set, the history must hold the compaction summary with that time. A view
+// that fails is started again once.
 //
 // `kimi vis` serves every session of the home it is given, so it gets a
 // private home holding only a link to the fork: while it runs, its token
@@ -99,34 +101,23 @@ func modelContext(ctx context.Context, machine adapter.Machine, directory, fork 
 	if err := machine.Link(ctx, directory, path.Join(private, "sessions", visSessionBucket, fork)); err != nil {
 		return nil, fmt.Errorf("Kimi model view home: %w", err)
 	}
-	view := newVisProtocol(rand.Text(), private)
-	serving, stop := context.WithCancel(ctx)
-	exited := make(chan struct{})
-	var serveErr error
-	go func() {
-		serveErr = machine.Converse(serving, view, "vis", "--no-open", "--host", "127.0.0.1", "--port", "0")
-		close(exited)
-	}()
-	defer func() {
-		stop()
-		<-exited
-	}()
+	// The view has failed right after it started; it is started afresh
+	// before the export gives up.
+	var failures []error
+	var raw []byte
 	var origin string
-	select {
-	case origin = <-view.origin:
-	case <-exited:
-		return nil, fmt.Errorf("Kimi model view startup: %v", serveErr)
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	for attempt := 0; attempt < visAttempts; attempt++ {
+		raw, origin, err = readModelView(ctx, machine, private, fork)
+		if err == nil {
+			break
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		failures = append(failures, err)
 	}
-	if origin == "" {
-		return nil, errors.New("Kimi did not open its native model-context view")
-	}
-	// The view listens inside the machine's network; the token goes in a
-	// header, never in a command line.
-	raw, err := machine.Fetch(ctx, origin+"/api/sessions/"+fork+visModelContextPath, map[string]string{"Authorization": "Bearer " + view.token})
 	if err != nil {
-		return nil, fmt.Errorf("Kimi native model view: %w", err)
+		return nil, errors.Join(failures...)
 	}
 	var model modelView
 	decoder := json.NewDecoder(bytes.NewReader(raw))
@@ -156,6 +147,48 @@ func modelContext(ctx context.Context, machine adapter.Machine, directory, fork 
 		return nil, errors.New("Kimi model view does not contain the fresh checkpoint")
 	}
 	return json.Marshal(messages)
+}
+
+// readModelView starts `kimi vis` on the private home private and returns
+// fork's model view and the address it served it on. The view is stopped
+// before it returns. When the fetch fails because the view has exited, the
+// error says why it exited.
+func readModelView(ctx context.Context, machine adapter.Machine, private, fork string) ([]byte, string, error) {
+	view := newVisProtocol(rand.Text(), private)
+	serving, stop := context.WithCancel(ctx)
+	exited := make(chan struct{})
+	var serveErr error
+	go func() {
+		serveErr = machine.Converse(serving, view, "vis", "--no-open", "--host", "127.0.0.1", "--port", "0")
+		close(exited)
+	}()
+	defer func() {
+		stop()
+		<-exited
+	}()
+	var origin string
+	select {
+	case origin = <-view.origin:
+	case <-exited:
+		return nil, "", fmt.Errorf("Kimi model view startup: %v", serveErr)
+	case <-ctx.Done():
+		return nil, "", ctx.Err()
+	}
+	if origin == "" {
+		return nil, "", errors.New("Kimi did not open its native model-context view")
+	}
+	// The view listens inside the machine's network; the token goes in a
+	// header, never in a command line.
+	raw, err := machine.Fetch(ctx, origin+"/api/sessions/"+fork+visModelContextPath, map[string]string{"Authorization": "Bearer " + view.token})
+	if err == nil {
+		return raw, origin, nil
+	}
+	select {
+	case <-exited:
+		return nil, "", fmt.Errorf("Kimi native model view: %w; the view exited: %v", err, serveErr)
+	case <-time.After(visExitCheck):
+		return nil, "", fmt.Errorf("Kimi native model view: %w", err)
+	}
 }
 
 // portableMedia rewrites, in place, each image, audio, or video part of

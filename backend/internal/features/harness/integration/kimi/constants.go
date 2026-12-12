@@ -210,7 +210,7 @@ const (
 // ends, even after the request was cancelled.
 const (
 	acpExitTimeout    = 3 * time.Second
-	acpCleanupTimeout = 3 * time.Second
+	acpCleanupTimeout = 10 * time.Second
 )
 
 // compactionPollInterval is how often an export reads the fork's journal
@@ -233,3 +233,11 @@ const (
 
 // compactionSummarySource marks the compaction summary in Kimi's model view.
 const compactionSummarySource = "compaction_summary"
+
+// visAttempts is how many times an export starts `kimi vis` to read the
+// model view, and visExitCheck how long it waits, after a failed read, to
+// learn whether the view exited and why.
+const (
+	visAttempts  = 2
+	visExitCheck = time.Second
+)
