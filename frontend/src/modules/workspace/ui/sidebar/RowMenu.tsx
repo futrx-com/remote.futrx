@@ -25,6 +25,7 @@ export function RowMenu({
   class: className = "",
   trigger,
   header,
+  openAbove = false,
 }: {
   label: string;
   items: RowMenuItem[];
@@ -34,9 +35,11 @@ export function RowMenu({
   trigger?: ComponentChildren;
   /** A caption above the items. */
   header?: string;
+  openAbove?: boolean;
 }) {
   const [position, setPosition] = useState<{
-    top: number;
+    top?: number;
+    bottom?: number;
     left: number;
     width: number;
   } | null>(null);
@@ -97,7 +100,11 @@ export function RowMenu({
     const width = trigger ? Math.max(MENU_WIDTH, rect.width) : MENU_WIDTH;
     const below = rect.bottom + 4 + height <= window.innerHeight;
     setPosition({
-      top: below ? rect.bottom + 4 : Math.max(8, rect.top - height - 4),
+      ...(openAbove
+        ? { bottom: window.innerHeight - rect.top + 8 }
+        : {
+            top: below ? rect.bottom + 4 : Math.max(8, rect.top - height - 4),
+          }),
       left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
       width,
     });
@@ -140,9 +147,14 @@ export function RowMenu({
             role="menu"
             aria-label={label}
             onKeyDown={onMenuKeyDown}
-            class="menu-pop fixed z-[60] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-xl border border-line bg-raised p-1 shadow-pop"
+            class={`${openAbove ? "menu-pop-up" : "menu-pop"} fixed z-[60] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-xl border border-line bg-raised p-1 shadow-pop`}
             style={{
-              top: `${position.top}px`,
+              top: position.top,
+              bottom: position.bottom,
+              maxHeight:
+                position.bottom === undefined
+                  ? undefined
+                  : window.innerHeight - position.bottom - 8,
               left: `${position.left}px`,
               width: `${position.width}px`,
             }}

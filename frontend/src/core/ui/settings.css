@@ -217,17 +217,17 @@
   padding: 0.375rem;
   border: 1px solid #939399;
   border-radius: 0.375rem;
-  background: #17171a;
+  background: #101114;
   color: #414149;
 }
 
 .settings-theme-preview[data-theme-choice="light"] {
-  background: #fafafa;
+  background: #e9ebed;
   color: #d9d9df;
 }
 
 .settings-theme-preview[data-theme-choice="system"] {
-  background: linear-gradient(90deg, #17171a 50%, #fafafa 50%);
+  background: linear-gradient(90deg, #101114 50%, #e9ebed 50%);
   color: #939399;
 }
 

@@ -102,6 +102,11 @@ export function createExtensionApi(
       openPopup: openExtensionPopup,
       registerDrawer: (options) =>
         registry.registerDrawer(application.id, options),
+      registerSurface: (options) =>
+        registry.registerDrawer(application.id, {
+          ...options,
+          surfaceOnly: true,
+        }),
       refreshVisibility: () => registry.refreshVisibility(),
     },
     events: {

@@ -160,10 +160,11 @@ export function ExtensionDrawer({
     <aside
       ref={asideRef}
       id={extensionDrawerState.paneElementId(drawer.id)}
-      class={`workspace-pane workspace-extension-pane relative z-20 h-full flex-none overflow-hidden bg-canvas border-l border-line
-              ${resizing ? "transition-none" : "transition-[width,opacity] duration-200 ease-out"}
+      class={`workspace-pane workspace-extension-pane absolute inset-y-0 right-0 md:relative z-20 h-full flex-none overflow-hidden bg-canvas border-l border-line
+              ${resizing ? "transition-none" : "motion-safe:transition-[width,opacity] motion-safe:duration-200 ease-out"}
               ${open ? "opacity-100" : "opacity-0 border-l-0 pointer-events-none"}`}
-      style={`--workspace-extension-width: ${width}px; --workspace-extension-max-width: max(${drawer.minWidth}px, calc(100% - ${EXTENSION_DRAWER_WIDTH.minChat}px));`}
+      style={`--workspace-extension-width: ${width}px; --workspace-extension-content-width: ${width}px; --workspace-extension-max-width: max(${drawer.minWidth}px, calc(100% - ${EXTENSION_DRAWER_WIDTH.minChat}px));`}
+      inert={!open}
       aria-hidden={!open}
       aria-label={drawer.title}
     >
@@ -173,7 +174,7 @@ export function ExtensionDrawer({
         onPointerDown={handleResizeStart}
       />
       <div
-        class={`h-full min-h-0 w-full flex flex-col transition-transform duration-200 ease-out ${open ? "translate-x-0" : "translate-x-full"}`}
+        class={`h-full min-h-0 w-full flex flex-col motion-safe:transition-transform motion-safe:duration-200 ease-out ${open ? "translate-x-0" : "translate-x-full"}`}
       >
         <header class="workspace-pane-header surface-header">
           <div class="surface-tab">
@@ -227,7 +228,7 @@ export function ExtensionDrawer({
         {/* An <iframe> in the body would swallow the drag's pointer events. */}
         <div
           ref={bodyRef}
-          class={`relative flex-1 min-h-0 ${resizing ? "pointer-events-none" : ""}`}
+        class={`workspace-extension-body relative flex-1 min-h-0 ${resizing ? "pointer-events-none" : ""}`}
         />
       </div>
     </aside>

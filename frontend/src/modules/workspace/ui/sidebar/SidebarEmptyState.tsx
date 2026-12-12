@@ -13,7 +13,7 @@ export function SidebarEmptyState({
       <Folder class="mx-auto mb-3 h-7 w-7 text-ink-400" />
       <div class="text-[13px] font-medium text-ink-100">No projects yet</div>
       <div class="mt-1.5 text-[12px] leading-relaxed text-ink-400">
-        Each project gets its own sandboxed container. Agent CLIs run inside.
+        Keep chats and files together for each goal, client, or idea.
       </div>
       {canCreateProject && (
         <button

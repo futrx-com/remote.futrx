@@ -85,11 +85,7 @@ export function AppearanceSettings({
             <span class="text-ink-300">Loading theme…</span>
           ) : saving ? (
             <span class="text-ink-300">Saving</span>
-          ) : (
-            <span class="inline-flex items-center gap-1 text-accent-green">
-              <Check class="w-3.5 h-3.5" /> Saved
-            </span>
-          )}
+          ) : null}
         </div>
       </div>
     </section>

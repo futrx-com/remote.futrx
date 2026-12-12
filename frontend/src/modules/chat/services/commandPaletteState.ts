@@ -6,9 +6,27 @@ type CommandPaletteKeyAction =
   "dismiss" | "next" | "previous" | "choose" | "ignore";
 
 class CommandPaletteState {
-  query(text: string): string | null {
-    if (text.length < 1 || !text.startsWith("/")) return null;
-    return text.slice(1);
+  // Only a standalone slash token is eligible. A second slash identifies
+  // a path, and the caret must be at the end of the token.
+  query(text: string, caret = text.length): string | null {
+    if (caret < text.length && !/[\s,;!?)]/u.test(text[caret])) return null;
+    const token = /(?:^|\s)\/([\p{L}\p{M}\p{N}_:-]*)$/u.exec(
+      text.slice(0, caret),
+    );
+    return token?.[1] ?? null;
+  }
+
+  insert(text: string, caret: number, skill: RegisteredSkill) {
+    const query = this.query(text, caret);
+    if (query === null) return null;
+    const name = (skill.command || skill.name).replace(/^[/$]+/, "");
+    const before = text.slice(0, caret - query.length - 1);
+    const after = text.slice(caret);
+    const prefix = before + "/" + name;
+    return {
+      text: prefix + (after || " "),
+      caret: prefix.length + (!after || after.startsWith(" ") ? 1 : 0),
+    };
   }
 
   filter(

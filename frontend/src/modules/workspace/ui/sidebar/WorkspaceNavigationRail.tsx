@@ -15,7 +15,7 @@ export function WorkspaceNavigationRail({
   return (
     <nav
       aria-label="Workspace navigation"
-      class="absolute inset-y-0 start-0 hidden w-11 flex-col items-center gap-1 overflow-y-auto bg-sidebar pb-2 pt-3.5 md:flex"
+      class="sidebar-rail absolute inset-y-0 right-0 hidden w-11 flex-col items-center gap-1 overflow-y-auto bg-sidebar pb-2 pt-3.5 md:flex"
     >
       {/* First, at the height of the header's collapse button, so the toggle
           stays on one line whichever way the sidebar is. */}

@@ -142,8 +142,38 @@ export const CHAT_BLOCK_TIME_ATTRIBUTE = "data-chat-block-t";
  */
 export const CHAT_FIND_SKIP_SELECTOR = `script, style, [hidden], [${CHAT_FIND_SKIP_ATTRIBUTE}]`;
 
-/** Groups of four examples offered under an empty thread's composer. */
+/** Groups of four examples offered in an empty thread. */
 export const THREAD_STARTER_SETS = [
+  [
+    {
+      label: "Write a tricky email",
+      icon: "draft",
+      hint: "Find the right words and tone",
+      prompt:
+        "Help me write a clear, thoughtful email. Ask me who it’s for, what I need to say, and the tone I want.",
+    },
+    {
+      label: "Understand a document",
+      icon: "review",
+      hint: "Pull out key points and deadlines",
+      prompt:
+        "Read the document I share and explain it in plain language. Highlight important dates and anything I need to do. ",
+    },
+    {
+      label: "Explore a topic",
+      icon: "research",
+      hint: "Get a simple explanation with examples",
+      prompt:
+        "Teach me about this topic using everyday examples. Start with the basics and check my understanding as we go. The topic is ",
+    },
+    {
+      label: "Plan a trip",
+      icon: "plan",
+      hint: "Build a day-by-day itinerary",
+      prompt:
+        "Help me plan a trip. Ask about my destination, dates, interests and budget before suggesting an itinerary.",
+    },
+  ],
   [
     {
       label: "Turn notes into a brief",

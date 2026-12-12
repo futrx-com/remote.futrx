@@ -135,10 +135,6 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
             <span class="inline-flex items-center gap-1 text-accent-green">
               <Check class="w-3.5 h-3.5" /> {push.notice}
             </span>
-          ) : enabled ? (
-            <span class="inline-flex items-center gap-1 text-accent-green">
-              <Check class="w-3.5 h-3.5" /> On for this device
-            </span>
           ) : null}
         </div>
       </div>

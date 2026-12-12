@@ -25,3 +25,19 @@ Use `useGlobalApplications` for platform administration or `useProjectApplicatio
 For users, see [Files, terminal, and application editors](../../../../docs/02-user-guide/05-files-terminal-and-application-editors.md). For application authors, see the [extension API reference](../../../../docs/dev/installable-applications/06-extension-api.md) and [scoping and visibility](../../../../docs/dev/installable-applications/08-scoping-and-visibility.md).
 
 See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.
+
+## Registering a chat surface
+
+Use `remote.ui.registerSurface(options)` in an app's frontend entry to add a pane to the Surfaces list. It accepts the same options as `registerDrawer`, including `when`, `order`, `icon`, and `mount`. The launcher assigns the keyboard letter. Register a pane once. Existing `registerDrawer` panes appear in both the launcher and the chat header.
+
+```js
+const dispose = remote.ui.registerSurface({
+  id: "notes",
+  title: "Notes",
+  icon: notesSvg,
+  when: ({ projectId }) => Boolean(projectId),
+  mount: (body, context) => mountNotes(body, context.chatId),
+});
+```
+
+Return a cleanup function from `mount` to release resources when the chat changes or the pane is removed. Call `dispose()` to unregister the pane. App installation scope and visibility rules also apply to surfaces.

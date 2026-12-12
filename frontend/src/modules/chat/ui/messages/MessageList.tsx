@@ -16,7 +16,7 @@ import type {
   HydratedTextPart,
 } from "@/modules/chat/models/chatMessage.ts";
 import { MessageBlock } from "@/modules/chat/ui/messages/MessageBlock.tsx";
-import { MessageSkeleton } from "@/modules/chat/ui/messages/MessageSkeleton.tsx";
+import { Loader } from "@/core/ui/icons.tsx";
 import { TurnActivity } from "@/modules/chat/ui/messages/TurnActivity.tsx";
 
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
@@ -145,23 +145,21 @@ export function MessageList({
         ref={contentRef}
         class="relative mx-auto w-full min-w-0 max-w-[48rem] space-y-6 md:space-y-8"
       >
-        {status === "loading" && blocks.length === 0 && (
-          <div
-            key={chatId}
-            class="chat-opening-placeholder absolute inset-x-0 top-0"
-          >
-            <MessageSkeleton />
-          </div>
-        )}
-
         {(hiddenCount > 0 || hasOlder) && (
           <div class="flex justify-center">
             <button
               type="button"
               onClick={showOlder}
               disabled={loadingOlder}
-              class="h-8 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
+              aria-busy={loadingOlder}
+              class="inline-flex h-8 max-md:h-11 items-center gap-2 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
             >
+              {loadingOlder && (
+                <Loader
+                  aria-hidden="true"
+                  class="size-3.5 motion-safe:animate-spin"
+                />
+              )}
               {hiddenCount > 0
                 ? `Show ${Math.min(hiddenCount, LOAD_MORE_BLOCKS)} older ${plural(Math.min(hiddenCount, LOAD_MORE_BLOCKS), "message")}`
                 : loadingOlder
@@ -216,8 +214,15 @@ export function MessageList({
               type="button"
               onClick={() => void onLoadNewer?.()}
               disabled={loadingNewer}
-              class="h-8 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
+              aria-busy={loadingNewer}
+              class="inline-flex h-8 max-md:h-11 items-center gap-2 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
             >
+              {loadingNewer && (
+                <Loader
+                  aria-hidden="true"
+                  class="size-3.5 motion-safe:animate-spin"
+                />
+              )}
               {loadingNewer ? "Loading newer messages" : "Load newer messages"}
             </button>
           </div>

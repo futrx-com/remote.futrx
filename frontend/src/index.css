@@ -20,25 +20,22 @@
 html[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Brand. Both blues come from the logo. `--accent-blue` (Remote Blue,
-     #046CFC) fills actions and carries white text; `--brand-text` is the same
-     role for text and icons, lightened to the logo's sky on dark and deepened
-     on light so it stays readable. Green, amber and red are status only. */
-  --brand-text: 76 196 252;
+  /* Keep the application mark blue. Use muted teal for interactive accents. */
+  --brand-text: 142 204 187;
 
-  --bg-app-rgb: 10 10 10;
-  --bg-sidebar-rgb: 23 23 23;
-  --bg-canvas-rgb: 13 13 13;
-  --bg-surface-rgb: 17 17 17;
-  --bg-raised-rgb: 26 26 26;
-  --bg-inset-rgb: 23 23 23;
+  --bg-app-rgb: 12 13 15;
+  --bg-sidebar-rgb: 12 13 15;
+  --bg-canvas-rgb: 16 17 20;
+  --bg-surface-rgb: 23 24 28;
+  --bg-raised-rgb: 34 36 41;
+  --bg-inset-rgb: 13 14 17;
 
-  --fg-bright: 250 250 250;
-  --fg: 234 234 234;
-  --fg-dim: 200 200 200;
-  --fg-muted: 161 161 161;
-  --fg-subtle: 138 138 138;
-  --fg-faint: 72 72 72;
+  --fg-bright: 241 243 246;
+  --fg: 222 225 230;
+  --fg-dim: 197 202 209;
+  --fg-muted: 169 175 185;
+  --fg-subtle: 149 156 168;
+  --fg-faint: 68 73 82;
 
   --line: rgba(255, 255, 255, 0.065);
   --line-strong: rgba(255, 255, 255, 0.11);
@@ -54,7 +51,7 @@ html[data-theme="dark"] {
   --skeleton-sheen: rgba(255, 255, 255, 0.3);
   --skeleton-sheen-soft: rgba(255, 255, 255, 0.09);
 
-  --accent-blue: 4 108 252;
+  --accent-blue: 32 112 94;
   --accent-green: 123 216 143;
   --accent-red: 255 128 120;
   --accent-yellow: 232 192 118;
@@ -64,11 +61,11 @@ html[data-theme="dark"] {
   --on-accent: 255 255 255;
 
   /* Translucent material for chrome that content scrolls beneath. */
-  --material: rgba(13, 13, 13, 0.8);
-  --material-solid: rgb(13, 13, 13);
-  --bubble: #1a1a1a;
-  --link: #4cc4fc;
-  --composer-bg: #141414;
+  --material: rgb(var(--bg-canvas-rgb) / 0.85);
+  --material-solid: rgb(var(--bg-canvas-rgb));
+  --bubble: #25272c;
+  --link: #8eccbb;
+  --composer-bg: #1b1d21;
   --composer-edge: rgba(255, 255, 255, 0.1);
   --composer-highlight: rgba(255, 255, 255, 0);
 
@@ -80,7 +77,7 @@ html[data-theme="dark"] {
 
   --scrollbar-thumb: rgba(255, 255, 255, 0.14);
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.24);
-  --selection-bg: rgba(4, 108, 252, 0.4);
+  --selection-bg: rgba(58, 143, 121, 0.4);
 
   --code-plain: #e4e4e7;
   --code-comment: #8e8f99;
@@ -93,8 +90,8 @@ html[data-theme="dark"] {
 
   /* The moving signal runs between the logo's two blues. It marks work in
      progress, and nothing else. */
-  --signal-from: #046cfc;
-  --signal-to: #4cc4fc;
+  --signal-from: #20705e;
+  --signal-to: #8eccbb;
   --signal: linear-gradient(100deg, var(--signal-from), var(--signal-to));
   --ambient: transparent;
   --stage-shadow:
@@ -104,21 +101,21 @@ html[data-theme="dark"] {
 html[data-theme="light"] {
   color-scheme: light;
 
-  --brand-text: 3 91 214;
+  --brand-text: 30 99 84;
 
-  --bg-app-rgb: 250 250 250;
+  --bg-app-rgb: 223 227 230;
   --bg-sidebar-rgb: var(--bg-app-rgb);
-  --bg-canvas-rgb: 255 255 255;
-  --bg-surface-rgb: 250 250 250;
-  --bg-raised-rgb: 255 255 255;
-  --bg-inset-rgb: 247 247 247;
+  --bg-canvas-rgb: 233 235 237;
+  --bg-surface-rgb: 238 240 242;
+  --bg-raised-rgb: 243 245 246;
+  --bg-inset-rgb: 226 229 232;
 
-  --fg-bright: 10 10 10;
-  --fg: 23 23 23;
-  --fg-dim: 55 55 55;
-  --fg-muted: 82 82 82;
-  --fg-subtle: 102 102 102;
-  --fg-faint: 178 178 178;
+  --fg-bright: 40 45 51;
+  --fg: 51 57 64;
+  --fg-dim: 65 72 80;
+  --fg-muted: 79 87 96;
+  --fg-subtle: 87 95 105;
+  --fg-faint: 163 170 178;
 
   --line: rgba(0, 0, 0, 0.075);
   --line-strong: rgba(0, 0, 0, 0.13);
@@ -133,7 +130,7 @@ html[data-theme="light"] {
   --skeleton-sheen: rgba(255, 255, 255, 0.6);
   --skeleton-sheen-soft: rgba(255, 255, 255, 0.18);
 
-  --accent-blue: 4 108 252;
+  --accent-blue: 32 112 94;
   --accent-green: 23 116 52;
   --accent-red: 194 30 42;
   --accent-yellow: 138 90 0;
@@ -141,13 +138,13 @@ html[data-theme="light"] {
   --accent-purple: 102 57 186;
   --on-accent: 255 255 255;
 
-  --material: rgba(255, 255, 255, 0.74);
-  --material-solid: rgb(255, 255, 255);
-  --bubble: #f4f4f4;
-  --link: #035bd6;
-  --composer-bg: rgb(255, 255, 255);
+  --material: rgb(var(--bg-canvas-rgb) / 0.84);
+  --material-solid: rgb(var(--bg-canvas-rgb));
+  --bubble: #dce1e5;
+  --link: #1e6354;
+  --composer-bg: rgb(var(--bg-raised-rgb));
   --composer-edge: rgba(0, 0, 0, 0.11);
-  --composer-highlight: rgba(255, 255, 255, 0.9);
+  --composer-highlight: rgba(255, 255, 255, 0.45);
 
   --shadow-pop:
     0 8px 24px rgba(15, 20, 28, 0.12), 0 1px 2px rgba(15, 20, 28, 0.08);
@@ -158,7 +155,7 @@ html[data-theme="light"] {
 
   --scrollbar-thumb: rgba(15, 20, 28, 0.18);
   --scrollbar-thumb-hover: rgba(15, 20, 28, 0.3);
-  --selection-bg: rgba(4, 108, 252, 0.2);
+  --selection-bg: rgba(58, 143, 121, 0.2);
 
   --code-plain: #1f242c;
   --code-comment: #5e646e;
@@ -169,8 +166,8 @@ html[data-theme="light"] {
   --code-removed: #cf222e;
   --code-meta: #8250df;
 
-  --signal-from: #046cfc;
-  --signal-to: #035bd6;
+  --signal-from: #20705e;
+  --signal-to: #1e6354;
   --ambient: transparent;
   --stage-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.08), 0 14px 38px -24px rgba(0, 0, 0, 0.22);
@@ -311,58 +308,99 @@ html[data-theme="light"] {
     max-height: var(--app-height, 100vh);
     max-height: var(--app-height, 100dvh);
   }
-  .drawer-panel {
-    transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
-    will-change: transform;
+  /* Slide the full panel, keeping the search and chat rows at their resting
+     width. The last 44px become the navigation rail on desktop. */
+  @media (max-width: 767px) {
+    .drawer-panel[data-open="false"] {
+      transform: translateX(-100%);
+      visibility: hidden;
+      pointer-events: none;
+    }
+  }
+  @media (min-width: 768px) {
+    .drawer-panel[data-collapsed="true"] {
+      margin-left: calc(2.75rem - 292px);
+    }
+    .drawer-panel[data-collapsed="true"] .sidebar-expanded,
+    .drawer-panel[data-collapsed="false"] .sidebar-rail {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .drawer-panel {
+      transition: transform 220ms cubic-bezier(0.2, 0, 0, 1),
+        margin-left 220ms cubic-bezier(0.2, 0, 0, 1), visibility 220ms;
+    }
+    @media (max-width: 767px) {
+      .drawer-panel[data-open="false"] {
+        transition-duration: 170ms;
+      }
+    }
+    @media (min-width: 768px) {
+      .drawer-panel[data-collapsed="true"] {
+        transition-duration: 170ms;
+      }
+      .sidebar-expanded,
+      .sidebar-rail {
+        transition: opacity 150ms ease, visibility 150ms;
+      }
+    }
+  }
+  /* Keep the chooser mounted so rapid toggles reverse the same transition. */
+  .workspace-surfaces-launcher[aria-hidden="true"] {
+    visibility: hidden;
+    transform: translateX(100%);
+  }
+  @media (min-width: 768px) {
+    .workspace-surfaces-launcher[aria-hidden="true"] {
+      transform: none;
+      margin-right: -22rem;
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
     .workspace-surfaces-launcher {
-      animation: workspace-surfaces-slide-in 220ms cubic-bezier(0.2, 0, 0, 1);
+      transition: transform 220ms cubic-bezier(0.2, 0, 0, 1),
+        margin-right 220ms cubic-bezier(0.2, 0, 0, 1), visibility 220ms;
     }
-
-    @keyframes workspace-surfaces-slide-in {
-      from {
-        transform: translateX(100%);
-      }
-    }
-
-    @media (min-width: 768px) {
-      .workspace-surfaces-launcher {
-        animation-name: workspace-surfaces-dock-in;
-      }
-
-      /* Keep the launcher at full width while the adjacent chat gives up space. */
-      @keyframes workspace-surfaces-dock-in {
-        from {
-          margin-right: -22rem;
-        }
-      }
+    .workspace-surfaces-launcher[aria-hidden="true"] {
+      transition-duration: 170ms;
     }
   }
 
   .workspace-pane {
     width: 0;
-    max-width: 0;
+    max-width: 100%;
     padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  /* Keep mounted app content at its real size while the closed pane is
+     clipped to zero width. Terminal apps must not resize their PTY to the
+     transient zero-width state during the drawer animation. */
+  .workspace-extension-body {
+    flex: none;
+    width: var(--workspace-extension-content-width, 100%);
   }
   .workspace-pane[aria-hidden="false"] {
     width: 100%;
-    max-width: 100%;
   }
   @media (min-width: 768px) {
-    .drawer-panel {
-      transition: none;
-      will-change: auto;
-    }
     .workspace-pane {
       padding-bottom: 0;
     }
     .workspace-extension-pane[aria-hidden="false"] {
       width: var(--workspace-extension-width, 560px);
+    }
+    .workspace-extension-pane {
       max-width: var(
         --workspace-extension-max-width,
         max(420px, calc(100% - 320px))
       );
+    }
+  }
+  @media (max-width: 767px) {
+    .workspace-extension-body {
+      width: 100vw;
     }
   }
   .safe-top {
@@ -399,20 +437,43 @@ html[data-theme="light"] {
     display: none;
   }
 
-  /* Placeholder material. A slow workspace should look like it is filling in,
-     so unresolved regions carry a lit fill of their own — never a spinner over
-     an empty page. The crest is a fixed top highlight that keeps a resting bar
-     from reading as a flat hole punched in the panel. */
-  /* Keep fast chat opens from flashing a placeholder or moving the scroll area. */
+  /* Reserve the layout immediately, but skip the flash on quick chat switches. */
   .chat-opening-placeholder {
-    visibility: hidden;
-    animation: show-chat-placeholder 0s 180ms forwards;
+    animation: show-chat-placeholder 160ms ease-out 180ms backwards;
   }
 
   @keyframes show-chat-placeholder {
-    to {
-      visibility: visible;
+    from {
+      opacity: 0;
+      visibility: hidden;
     }
+  }
+
+  /* One quiet pulse across the conversation instead of a sweep per line. */
+  .chat-opening-placeholder .skeleton {
+    background: rgb(var(--fg) / 0.1);
+  }
+  .chat-opening-placeholder .skeleton::after {
+    content: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .chat-preview {
+      animation: chat-preview-pulse 2.4s ease-in-out infinite;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chat-opening-placeholder {
+      animation-duration: 0s;
+    }
+  }
+
+  @media (max-height: 600px) {
+    .chat-preview > :nth-child(2) {
+      display: none;
+    }
+  }
+  @keyframes chat-preview-pulse {
+    50% { opacity: 0.65; }
   }
 
   .skeleton {
@@ -475,6 +536,18 @@ html[data-theme="light"] {
   .codex-prose,
   .codex-user-bubble {
     overflow-wrap: anywhere;
+  }
+
+  .chat-skill-mention {
+    color: rgb(var(--brand-text));
+    background: rgb(var(--brand-text) / 0.08);
+    box-shadow: inset 0 0 0 1px rgb(var(--brand-text) / 0.2);
+    border-radius: 0.4rem;
+    padding: 0.125rem 0.375rem;
+    font-weight: 600;
+    font-size: 0.9375em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
   .codex-prose pre {
@@ -687,6 +760,10 @@ html[data-theme="light"] {
   .sidebar-nav-item {
     @apply flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-start text-sm font-medium text-ink-200 hover:bg-tint hover:text-ink-50 disabled:opacity-40;
   }
+  .sidebar-nav-item.sidebar-create {
+    @apply font-semibold text-ink-50;
+  }
+  .sidebar-create .sidebar-nav-icon { color: inherit; }
   .sidebar-nav-item[aria-current="page"] {
     background: var(--tint-strong);
     color: rgb(var(--fg-bright));
@@ -695,18 +772,24 @@ html[data-theme="light"] {
     @apply h-[18px] w-[18px] flex-none text-ink-300;
   }
 
-  /* Chat titles start on the same edge as project names and destinations. */
-  .sidebar-project .project-chats .sidebar-chat-select,
-  .sidebar-project .project-chats .sidebar-chat-edit {
-    padding-inline-start: 2.5rem;
+  .sidebar-project .project-chats {
+    margin-inline-start: 1.15rem;
+    padding-inline-start: 0.4rem;
+    border-inline-start: 1px solid var(--line-strong);
   }
-
+  .sidebar-project .sidebar-chat-select,
+  .sidebar-project .sidebar-chat-edit {
+    padding-inline-start: 0.9rem;
+  }
   .project-chats .sidebar-row {
-    min-height: 2rem;
-    border-radius: 0.5rem;
+    min-height: 2.125rem;
+    border-radius: 0.45rem;
   }
   .project-chats .sidebar-row[data-active="true"] {
     background: var(--tint-active);
+  }
+  .project-chats .sidebar-row[data-active="true"] span[dir="auto"] {
+    font-weight: 600;
   }
   .project-chats .sidebar-row[data-active="true"] .sidebar-chat-age {
     display: none;
@@ -722,7 +805,12 @@ html[data-theme="light"] {
   .project-chats .sidebar-row[data-unread="true"] span[dir="auto"] {
     color: rgb(var(--fg-bright));
   }
-  @media (pointer: coarse) {
+  @media (pointer: coarse), (max-width: 767px) {
+    .sidebar-chat-actions button,
+    .sidebar-project-header > div > button {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
     .sidebar-nav-item,
     .sidebar-project-header,
     .project-chats .sidebar-row {
@@ -731,6 +819,7 @@ html[data-theme="light"] {
   }
 
   .sidebar-section-label {
+    letter-spacing: 0.025em;
     padding: 1.125rem 0.5rem 0.375rem;
     font-size: 0.75rem;
     font-weight: 600;
@@ -872,7 +961,7 @@ html[data-theme="light"] {
   .codex-composer-card {
     background: var(--composer-bg);
     border: 1px solid var(--composer-edge);
-    border-radius: 1rem;
+    border-radius: 1.35rem;
     /* No backdrop-filter here: it would become the containing block for the
        fixed-position pickers that open from inside the card. */
     box-shadow: var(--shadow-composer);
@@ -885,6 +974,7 @@ html[data-theme="light"] {
   }
   .codex-composer-card:focus-within {
     border-color: rgb(var(--accent-blue) / 0.55);
+    box-shadow: 0 0 0 3px rgb(var(--accent-blue) / .08), var(--shadow-composer);
   }
   /* While the agent works, the signal circles the composer's edge. */
   .codex-composer-card[data-working="true"]::after {
@@ -1039,20 +1129,33 @@ html[data-theme="light"] {
   /* ---------------------------------------------------------------------------
      Empty thread
   --------------------------------------------------------------------------- */
-  .starter-prompt {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 2.75rem;
-    padding-inline: 0.75rem;
-    border-radius: 0.5rem;
-    color: rgb(var(--brand-text));
-    font-size: 0.8125rem;
-    text-align: start;
+  .codex-thread[data-empty="true"] .thread-stage-body {
+    container-type: inline-size;
   }
-
-  .starter-prompt:hover {
+  .starter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 43rem;
+    gap: 0 1.5rem;
+    padding-inline: 1.25rem;
+  }
+  .starter-prompt {
+    @apply flex items-center gap-3 border-t border-line-strong px-2 py-4 text-start;
+  }
+  .starter-hint {
+    @apply mt-0.5 block text-xs leading-relaxed text-ink-300;
+  }
+  .starter-icon {
+    @apply flex-none text-ink-300;
+  }
+  .starter-prompt:hover, .starter-prompt:focus-visible {
     background: var(--tint);
+  }
+  .starter-prompt:hover .starter-icon { color: rgb(var(--brand-text)); }
+  @container (width < 590px) {
+    .starter-grid { grid-template-columns: 1fr; max-width: 26rem; }
+    .starter-prompt { min-height: 3rem; padding-block: .625rem; }
+    .starter-hint { display: none; }
   }
 
   .turn-step {
@@ -1241,13 +1344,14 @@ html[data-theme="light"] {
     box-shadow: var(--shadow-modal);
   }
   .model-picker-sources {
-    @apply flex flex-none items-center gap-1 overflow-x-auto border-b border-line bg-tint p-1.5 md:w-14 md:flex-col md:items-stretch md:overflow-x-hidden md:overflow-y-auto md:border-b-0 md:border-r;
+    @apply flex flex-none items-center gap-1 overflow-x-auto border-b border-line bg-tint p-1.5 md:w-20 md:flex-col md:items-stretch md:overflow-x-hidden md:overflow-y-auto md:border-b-0 md:border-r;
   }
   .model-picker-source {
-    @apply relative grid h-10 w-10 flex-none place-items-center rounded-lg border border-transparent text-ink-300 hover:bg-tint-strong hover:text-ink-50;
+    @apply relative flex h-14 w-[4.125rem] flex-none flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium rounded-lg border border-transparent text-ink-300 hover:bg-tint-strong hover:text-ink-50;
   }
   .model-picker-source[aria-pressed="true"] {
-    @apply border-accent-blue/25 bg-accent-blue/10 text-accent-blue;
+    @apply border-accent-blue/25 bg-accent-blue/10;
+    color: rgb(var(--brand-text));
   }
   .model-picker-source:first-child {
     @apply mr-1 md:mr-0 md:mb-1;
@@ -1275,9 +1379,6 @@ html[data-theme="light"] {
     outline-offset: -2px;
   }
   @media (pointer: coarse) {
-    .model-picker-source {
-      width: 2.75rem;
-    }
     .model-picker-source,
     .model-picker .touch-target-account {
       min-height: 2.75rem;
@@ -1447,7 +1548,7 @@ html[data-theme="light"] {
 /* ---------------------------------------------------------------------------
    Desktop window chrome
 
-   The workspace canvas meets the sidebar at a rounded top corner.
+   Separate the sidebar and workspace with a single rule.
 --------------------------------------------------------------------------- */
 @media (min-width: 768px) {
   .codex-sidebar {
@@ -1457,8 +1558,6 @@ html[data-theme="light"] {
   }
 
   .codex-main {
-    border-start-start-radius: 0.875rem;
-    border-end-start-radius: 0.875rem;
     border-inline-start: 1px solid var(--line);
   }
 }
@@ -1546,7 +1645,7 @@ html[data-theme="light"] {
 @keyframes menu-pop {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.975);
+    transform: translateY(var(--menu-offset, -4px)) scale(0.975);
   }
   to {
     opacity: 1;
@@ -1569,6 +1668,7 @@ html[data-theme="light"] {
 }
 
 .menu-pop-up {
+  --menu-offset: 4px;
   animation: menu-pop 0.13s cubic-bezier(0.2, 0.8, 0.3, 1) both;
   transform-origin: bottom;
 }

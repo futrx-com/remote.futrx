@@ -1,3 +1,5 @@
+import { ComposerSkeleton } from "@/modules/chat/ui/composer/ComposerSkeleton.tsx";
+import { MessageSkeleton } from "@/modules/chat/ui/messages/MessageSkeleton.tsx";
 import type { HandoffCompaction } from "@/modules/chat/models/chat.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
 import type { ComponentChildren, RefObject } from "preact";
@@ -153,6 +155,7 @@ export function ChatThread({
             expandWork={find.open}
             onToggleWork={onToggleWork}
           />
+          {status === "loading" && blocks.length === 0 && <MessageSkeleton />}
           {empty && (
             <div class="absolute inset-0 flex flex-col overflow-y-auto py-4">
               <div class="my-auto w-full flex-none">
@@ -169,7 +172,11 @@ export function ChatThread({
           {showJump && <JumpToLatestButton onClick={onJumpToBottom} />}
         </div>
 
-        {status !== "loading" && <ChatComposer {...composer} />}
+        {status === "loading" ? (
+          <ComposerSkeleton />
+        ) : (
+          <ChatComposer {...composer} />
+        )}
       </div>
     </div>
   );

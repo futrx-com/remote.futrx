@@ -40,7 +40,7 @@ export function RecentChats({
       class="project-chats flex-none"
       aria-label="Chats without a project"
     >
-      <h2 class="sidebar-section-label">No project</h2>
+      <h2 class="sidebar-section-label">Other chats</h2>
       {shown.map((chat) => (
         <ChatRow
           key={chat.id}

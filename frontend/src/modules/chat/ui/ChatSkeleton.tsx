@@ -1,15 +1,7 @@
-import {
-  CalendarClock,
-  Code,
-  Folder,
-  Menu,
-  Monitor,
-  Terminal,
-} from "@/core/ui/icons.tsx";
+import { Menu } from "@/core/ui/icons.tsx";
+import { ComposerSkeleton } from "@/modules/chat/ui/composer/ComposerSkeleton.tsx";
 import { Skeleton } from "@/core/ui/Skeleton.tsx";
 import { MessageSkeleton } from "@/modules/chat/ui/messages/MessageSkeleton.tsx";
-
-const HEADER_ACTIONS = [Code, Terminal, Folder, CalendarClock, Monitor];
 
 /**
  * Stand-in for the whole main pane while the workspace is still resolving which
@@ -39,8 +31,6 @@ export function ChatSkeleton({ onHamburger }: { onHamburger?: () => void }) {
             <div class="h-8 w-8 flex-none md:hidden" aria-hidden="true" />
           )}
 
-          {/* The breadcrumb keeps its real spine — project, chevron, title,
-              status dot — with only the two names left to arrive. */}
           <div class="flex min-w-0 flex-1 items-center gap-1.5">
             <Skeleton class="hidden h-2.5 w-14 sm:block" />
             <span
@@ -52,28 +42,12 @@ export function ChatSkeleton({ onHamburger }: { onHamburger?: () => void }) {
             <Skeleton class="h-2.5 w-28 max-w-[45%]" />
           </div>
 
-          <div
-            class="hidden flex-none items-center gap-0.5 md:flex"
-            aria-hidden="true"
-          >
-            {HEADER_ACTIONS.map((Icon, index) => (
-              <span
-                key={index}
-                class="grid h-8 w-8 place-items-center text-ink-500"
-              >
-                <Icon class="h-4 w-4" />
-              </span>
-            ))}
-          </div>
+          <Skeleton class="hidden h-3 w-24 md:block" />
         </header>
-
-        {/* Top-anchored: the transcript fills downward from the header the way
-            a thread opened at its first message does. */}
-        <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-6 pt-5 sm:px-6 md:px-8 md:pt-8">
-          <div class="mx-auto w-full max-w-[48rem]">
-            <MessageSkeleton />
-          </div>
+        <div class="relative min-h-0 flex-1">
+          <MessageSkeleton />
         </div>
+        <ComposerSkeleton />
       </div>
     </div>
   );

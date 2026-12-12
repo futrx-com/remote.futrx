@@ -7,6 +7,7 @@ export function PromptTextarea({
   streaming,
   disconnected,
   onTextChange,
+  onDismissSuggestions,
   onPaste,
   onSend,
   onKeyDown,
@@ -16,6 +17,7 @@ export function PromptTextarea({
   uploading: boolean;
   streaming: boolean;
   disconnected: boolean;
+  onDismissSuggestions: () => void;
   onTextChange: (text: string) => void;
   onPaste: (event: ClipboardEvent) => void;
   onSend: () => void;
@@ -36,8 +38,15 @@ export function PromptTextarea({
       onInput={(event) =>
         onTextChange((event.currentTarget as HTMLTextAreaElement).value)
       }
+      onPointerDown={onDismissSuggestions}
+      onBlur={onDismissSuggestions}
       onKeyDown={(event) => {
-        if (onKeyDown?.(event)) return;
+        const touchReturn =
+          touchInput &&
+          event.key === "Enter" &&
+          !event.ctrlKey &&
+          !event.metaKey;
+        if (!touchReturn && onKeyDown?.(event)) return;
         if (
           event.key === "Enter" &&
           (!touchInput || event.ctrlKey || event.metaKey) &&

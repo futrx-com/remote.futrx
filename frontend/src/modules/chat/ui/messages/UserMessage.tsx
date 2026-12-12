@@ -1,10 +1,39 @@
 import { useChatAttachment } from "@/modules/chat/hooks/useChatAttachment.ts";
 import { useBidi } from "@/modules/chat/hooks/useBidi.ts";
 import { useMemo } from "preact/hooks";
-import { RotateCcw } from "@/core/ui/icons.tsx";
+import { Code, RotateCcw } from "@/core/ui/icons.tsx";
 
 import { AttachmentPreviews } from "@/modules/chat/ui/messages/AttachmentPreviews.tsx";
 import { CopyButton } from "@/modules/chat/ui/messages/CopyButton.tsx";
+
+// Recognize only the opening run of slash names. Keep whitespace and the
+// rest of the message verbatim, including paths such as /user/documents.
+function messageWithSkills(text: string) {
+  const skill =
+    /\s*(\/[\p{L}\p{N}_-][\p{L}\p{M}\p{N}_-]*(?::[\p{L}\p{M}\p{N}_-]+)*)(?=\s|$|[,!?;:]|\.(?:\s|$))/uy;
+  const parts = [];
+  let end = 0;
+  for (let match = skill.exec(text); match; match = skill.exec(text)) {
+    const name = match[1];
+    const start = skill.lastIndex - name.length;
+    parts.push(text.slice(end, start));
+    parts.push(
+      <mark
+        key={start}
+        dir="ltr"
+        class="chat-skill-mention"
+        title={`Skill ${name}`}
+      >
+        <Code class="me-1 inline-block size-3.5 align-[-0.125em]" />
+        {name}
+      </mark>,
+    );
+    end = skill.lastIndex;
+  }
+  if (!end) return text;
+  parts.push(text.slice(end));
+  return parts;
+}
 
 export function UserMessage({
   text,
@@ -49,7 +78,7 @@ export function UserMessage({
                     whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${align}`}
           style={{ unicodeBidi: "plaintext" }}
         >
-          {displayText}
+          {messageWithSkills(displayText)}
         </div>
         {/* Who sent it and what can be done with it stay quiet until asked
             for; touch screens, with no hover, always show them. */}

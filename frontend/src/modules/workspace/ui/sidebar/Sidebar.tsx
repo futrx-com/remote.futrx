@@ -4,7 +4,7 @@ import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
 import { SidebarMessageResults } from "@/modules/workspace/ui/sidebar/SidebarMessageResults.tsx";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { WorkspaceSidebarModel } from "@/modules/workspace/models/workspace.ts";
-import { useId, useRef, useState } from "preact/hooks";
+import { useId, useState } from "preact/hooks";
 import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { useProjectDragReorder } from "@/modules/workspace/hooks/useProjectDragReorder.ts";
 import { ProjectGroup } from "@/modules/workspace/ui/sidebar/ProjectGroup.tsx";
@@ -20,14 +20,7 @@ import { AccountMenu } from "@/modules/workspace/ui/sidebar/AccountMenu.tsx";
 import type { RowMenuItem } from "@/modules/workspace/ui/sidebar/RowMenu.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
 import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
-import {
-  ChevronRight,
-  Compose,
-  PanelLeft,
-  Plus,
-  Search,
-  X,
-} from "@/core/ui/icons.tsx";
+import { ChevronRight, Compose, PanelLeft, Plus, X } from "@/core/ui/icons.tsx";
 import {
   SidebarNav,
   type SidebarDestination,
@@ -99,7 +92,7 @@ export function Sidebar({
   onForkChat: (chat: ChatMeta, event: Event) => void;
   onRenameChat: (chat: ChatMeta, title: string) => void;
   onReorderProjects: (projectIds: string[]) => void;
-  onOpenProjectContainers: (projectId: string) => void;
+  onOpenProjectContainers: (projectId: string, tab?: "general") => void;
   updateTag: string | null;
   appUpdates?: number;
   /** Which application versions are waiting; a new one reopens the card. */
@@ -114,23 +107,8 @@ export function Sidebar({
 }) {
   const canCreateProject =
     useEffectivePermissions()["projects.project.create"] === true;
-  const sidebarWidth = sidebarCollapsed
-    ? "md:w-11 md:border-e-0 md:ps-11"
-    : "md:w-[292px]";
-  const expandedOnly = sidebarCollapsed ? "md:hidden" : "";
   const searching = search.isSearching;
   const results = search.outcome.hits;
-  const [searchRequested, setSearchRequested] = useState(false);
-  const searchButtonRef = useRef<HTMLButtonElement>(null);
-  // A search already narrowing the list keeps its field on screen.
-  const searchShown = searchRequested || searching;
-
-  function closeSearch() {
-    search.clearAll();
-    setSearchRequested(false);
-    searchButtonRef.current?.focus();
-  }
-
   const releaseNotice = `release:${updateTag}`;
   const appsNotice = `apps:${appUpdatesKey}`;
   // Reordering edits the project order, which only has meaning in the tree.
@@ -147,60 +125,42 @@ export function Sidebar({
   return (
     <>
       <div
-        class={`md:hidden fixed inset-0 z-30 bg-black/50 transition-opacity duration-200
+        class={`md:hidden fixed inset-0 z-30 bg-black/50 motion-safe:transition-opacity motion-safe:duration-200
                 ${open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
         onClick={onClose}
       />
       <aside
         data-open={open ? "true" : "false"}
         data-collapsed={sidebarCollapsed ? "true" : "false"}
-        class={`codex-sidebar drawer-panel mobile-sheet safe-top fixed md:relative z-40 inset-y-0 left-0 w-[min(88vw,340px)] ${sidebarWidth}
-                ${open ? "translate-x-0" : "-translate-x-full"} md:translate-x-0
-                bg-sidebar flex flex-col shadow-modal md:shadow-none
-                transition-[width,transform] duration-200 ease-out`}
+        class="codex-sidebar drawer-panel mobile-sheet safe-top fixed md:relative z-40 inset-y-0 left-0 w-[min(88vw,340px)] md:w-[292px] flex-none bg-sidebar flex flex-col shadow-modal md:shadow-none"
       >
-        {sidebarCollapsed && (
-          <WorkspaceNavigationRail
-            destinations={destinations}
-            onExpand={onToggleSidebar}
-            account={
-              account?.authenticated && (
-                <AccountMenu
-                  email={account.email}
-                  items={accountItems}
-                  compact
-                />
-              )
-            }
-          />
-        )}
-        <header class={`flex-none px-3 pt-3 ${expandedOnly}`}>
+        <WorkspaceNavigationRail
+          destinations={destinations}
+          onExpand={onToggleSidebar}
+          account={
+            account?.authenticated && (
+              <AccountMenu email={account.email} items={accountItems} compact />
+            )
+          }
+        />
+        <header class="sidebar-expanded flex-none px-3 pt-3">
           <div class="flex min-h-9 items-center gap-1">
-            <div class="flex min-w-0 flex-1 items-center gap-2.5 ps-2.5">
+            <a
+              href="/"
+              aria-label="Remote chat home"
+              class="flex min-w-0 flex-1 items-center gap-2.5 ps-2.5 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue"
+            >
               <img
                 src="/brand-mark.png"
                 alt=""
                 aria-hidden="true"
                 class="h-6 w-6 flex-none"
               />
-              <span class="truncate text-base font-semibold text-ink-50">
+              <span class="truncate text-[17px] tracking-tight font-semibold text-ink-50">
                 Remote
               </span>
-            </div>
+            </a>
             <ExtensionSlot name={EXTENSION_SLOTS.sidebarHeaderActions} />
-            <button
-              ref={searchButtonRef}
-              type="button"
-              onClick={() =>
-                searchShown ? closeSearch() : setSearchRequested(true)
-              }
-              class={`${ghostIconClass} aria-expanded:bg-tint-strong aria-expanded:text-ink-50`}
-              aria-label="Search"
-              aria-expanded={searchShown}
-              title="Search"
-            >
-              <Search class="h-4 w-4 text-ink-100" aria-hidden="true" />
-            </button>
             <button
               type="button"
               onClick={onToggleSidebar}
@@ -222,29 +182,27 @@ export function Sidebar({
             </button>
           </div>
 
-          <div class="mt-3 space-y-1">
-            {searchShown && (
-              <SearchBar
-                search={search}
-                resultCount={results.length}
-                onDismiss={closeSearch}
-              />
-            )}
+          <div class="mt-4 space-y-0.5">
             <button
               type="button"
               onClick={onNewChat}
               disabled={loading}
-              class="sidebar-nav-item pressable"
+              class="sidebar-nav-item sidebar-create pressable"
             >
               <Compose class="sidebar-nav-icon" aria-hidden="true" />
               New chat
             </button>
+            <div class="py-1.5">
+              <SearchBar
+                search={search}
+                resultCount={results.length}
+                onDismiss={search.clearAll}
+              />
+            </div>
           </div>
         </header>
 
-        <div
-          class={`flex min-h-0 flex-1 flex-col overflow-y-auto touch-scroll scrollbar-thin px-3 pb-3 pt-0.5 ${expandedOnly}`}
-        >
+        <div class="sidebar-expanded flex min-h-0 flex-1 flex-col overflow-y-auto touch-scroll scrollbar-thin px-3 pb-3 pt-0.5">
           {!searching && (
             <div class="flex-none">
               <SidebarNav destinations={destinations} />
@@ -272,21 +230,21 @@ export function Sidebar({
           )}
 
           {!searching && (
-            <div class="mt-4 flex flex-none items-end gap-1">
+            <div class="mt-4 mb-1 flex flex-none items-center gap-1 border-t border-line pt-3">
               <h2 class="min-w-0 flex-1">
                 <button
                   type="button"
                   aria-expanded={projectsExpanded}
                   aria-controls={loading ? undefined : projectsListId}
                   onClick={() => setProjectsExpanded((expanded) => !expanded)}
-                  class="group/label sidebar-section-label !pb-1.5 !pt-0 flex min-h-8 w-full items-end gap-1.5 text-start hover:text-ink-100"
+                  class="group/label sidebar-section-label !py-0 flex min-h-8 max-md:min-h-11 w-full items-center gap-1.5 text-start hover:text-ink-100"
                 >
                   <span>Projects</span>
                   {!loading && (
                     <span class="sr-only">{`${model.totalProjects} projects`}</span>
                   )}
                   <ChevronRight
-                    class={`h-3 w-3 flex-none self-end ${projectsExpanded ? "rotate-90 md:opacity-0 md:group-hover/label:opacity-100 md:group-focus-visible/label:opacity-100" : "rtl:rotate-180"}`}
+                    class={`h-3 w-3 flex-none ${projectsExpanded ? "rotate-90" : "rtl:rotate-180"}`}
                     aria-hidden="true"
                   />
                 </button>
@@ -297,7 +255,7 @@ export function Sidebar({
                   onClick={onNewProject}
                   aria-label="New project"
                   title="New project"
-                  class="pressable grid h-8 w-6 flex-none place-items-center rounded-lg text-ink-300 hover:bg-tint-strong hover:text-ink-50 max-md:h-11 max-md:w-11"
+                  class="pressable grid h-8 w-8 flex-none place-items-center rounded-lg text-ink-300 hover:bg-tint-strong hover:text-ink-50 max-md:h-11 max-md:w-11"
                 >
                   <Plus class="h-4 w-4 text-ink-200" aria-hidden="true" />
                 </button>
@@ -365,8 +323,8 @@ export function Sidebar({
                   collapsed={collapsed[node.project.id] === true}
                   onToggle={() => onToggleProject(node.project.id)}
                   onNewChat={() => onNewChatInProject(node.project.id)}
-                  onOpenContainer={() =>
-                    onOpenProjectContainers(node.project.id)
+                  onOpenContainer={(tab) =>
+                    onOpenProjectContainers(node.project.id, tab)
                   }
                   onSelectChat={onSelectChat}
                   onDeleteChat={onDeleteChat}
@@ -398,7 +356,7 @@ export function Sidebar({
         {/* One card at most: a server release outranks application updates,
             which the Applications row already counts. */}
         {account?.authenticated && (
-          <div class={expandedOnly}>
+          <div class="sidebar-expanded">
             {updateTag && dismissedNotice !== releaseNotice ? (
               <UpdateNotice
                 tag={updateTag}
@@ -417,7 +375,7 @@ export function Sidebar({
                 />
               )
             )}
-            <div class="safe-bottom-control flex-none px-3 pt-1">
+            <div class="safe-bottom-control flex-none border-t border-line px-3 pt-2">
               <AccountMenu email={account.email} items={accountItems} />
             </div>
           </div>

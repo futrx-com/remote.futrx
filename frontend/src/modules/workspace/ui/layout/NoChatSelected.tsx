@@ -1,5 +1,5 @@
 import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
-import { Folder, Menu, MessageSquare, Plus } from "@/core/ui/icons.tsx";
+import { Folder, Menu, Plus } from "@/core/ui/icons.tsx";
 
 export function NoChatSelected({
   hasProjects,
@@ -25,27 +25,21 @@ export function NoChatSelected({
         >
           <Menu class="w-5 h-5" />
         </button>
-        <span class="text-sm text-ink-200">No chat selected</span>
+        <span class="text-sm text-ink-200">Remote</span>
       </header>
-      <div class="flex-1 grid place-items-center text-center p-5">
+      <div class="flex-1 overflow-y-auto grid place-items-center text-center p-5">
         <div class="space-y-5 max-w-sm">
-          <div class="mx-auto w-14 h-14 rounded-2xl bg-tint border border-line grid place-items-center">
-            {hasProjects ? (
-              <MessageSquare class="w-6 h-6 opacity-70" />
-            ) : (
-              <Folder class="w-6 h-6 opacity-70" />
-            )}
-          </div>
+          <img src="/brand-mark.png" alt="" class="mx-auto size-10" />
           <div class="text-ink-200">
             <div class="font-semibold text-[24px] tracking-[-0.02em] text-ink-50">
               {hasProjects
                 ? "Choose a chat or start fresh"
                 : "Create your first project"}
             </div>
-            <div class="text-[13px] mt-2 leading-relaxed text-ink-300">
+            <div class="text-sm mt-2 leading-relaxed text-ink-300">
               {hasProjects
-                ? "Pick a project on the left, then create a chat inside it. Each project is its own sandboxed container."
-                : "Projects are sandboxed dev environments. Agent CLIs install and run inside each project's container, isolated from the rest of the host."}
+                ? "Open a project in the sidebar to start a chat with its files, or start a loose chat outside a project."
+                : "A project keeps related chats and files together in a separate space on your server. Choose a model and let it work, even after you close this tab."}
             </div>
           </div>
           <div class="flex gap-2 justify-center">

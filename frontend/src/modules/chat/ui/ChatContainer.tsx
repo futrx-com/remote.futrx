@@ -169,12 +169,14 @@ export function ChatContainer({
     cwd: displayMeta.cwd,
     status,
   });
-  const [surfacesOpen, setSurfacesOpen] = useState(false);
+  const [launcherRequested, setLauncherRequested] = useState(false);
+  const hasSurfaces = extensionDrawers.length > 0;
+  const surfacesOpen = launcherRequested && hasSurfaces && !openExtensionDrawer;
   const docked = !!openExtensionDrawer;
   // The launcher gives way to whatever it, or a header button, opened.
   useEffect(() => {
-    if (docked) setSurfacesOpen(false);
-  }, [docked]);
+    if (docked || !hasSurfaces) setLauncherRequested(false);
+  }, [docked, hasSurfaces]);
   function closeDocked() {
     if (openExtensionDrawer) drawers.closeExtensionDrawer();
   }
@@ -188,7 +190,7 @@ export function ChatContainer({
       />
     ),
     onOpen: () => {
-      setSurfacesOpen(false);
+      setLauncherRequested(false);
       drawers.openExtensionDrawer(drawer.id);
     },
   }));
@@ -196,7 +198,7 @@ export function ChatContainer({
     surfacesOpen,
     onToggleSurfaces: () => {
       if (!surfacesOpen) closeDocked();
-      setSurfacesOpen(!surfacesOpen);
+      setLauncherRequested(!surfacesOpen);
     },
     cwd: displayMeta.cwd || "~",
     chatId: chat.id,
@@ -205,6 +207,7 @@ export function ChatContainer({
       id: drawer.id,
       label: drawer.label,
       icon: drawer.icon,
+      surfaceOnly: drawer.surfaceOnly,
       open: drawer === openExtensionDrawer,
       onToggle:
         drawer === openExtensionDrawer
@@ -223,7 +226,9 @@ export function ChatContainer({
     if (!window.matchMedia("(max-width: 767px)").matches) return;
 
     if (activePane) {
-      previousMobilePane.current = activePane;
+      previousMobilePane.current = openExtensionDrawer?.surfaceOnly
+        ? "surfaces"
+        : activePane;
       requestAnimationFrame(() => {
         document
           .getElementById(`workspace-${activePane}-pane`)
@@ -325,6 +330,7 @@ export function ChatContainer({
             projectStatus={project?.status}
             actions={
               <WorkspaceActions
+                find={find}
                 {...workspaceActions}
                 orientation="horizontal"
               />
@@ -340,10 +346,11 @@ export function ChatContainer({
             }}
           />
         </div>
-        {surfacesOpen && !docked && (
+        {hasSurfaces && !docked && (
           <SurfaceLauncher
+            open={surfacesOpen}
             surfaces={surfaces}
-            onClose={() => setSurfacesOpen(false)}
+            onClose={() => setLauncherRequested(false)}
           />
         )}
         {extensionDrawers.map((drawer) => (

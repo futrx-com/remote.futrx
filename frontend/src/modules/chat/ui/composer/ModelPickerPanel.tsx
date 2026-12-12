@@ -222,10 +222,10 @@ export function ModelPickerPanel({
 
   return (
     <div
-      class="model-picker menu-pop-up fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex flex-col md:absolute md:inset-x-auto md:bottom-full md:left-0 md:mb-2 md:w-[min(24rem,calc(100vw-1.5rem))]"
+      class="model-picker menu-pop-up fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex flex-col md:absolute md:inset-x-auto md:bottom-full md:left-0 md:mb-2 md:w-[min(26rem,calc(100vw-1.5rem))]"
       style={{ height: `${height}px`, maxHeight: "calc(100dvh - 1.5rem)" }}
       role="dialog"
-      aria-label="Agent for this chat"
+      aria-label="Choose a model"
       onKeyDown={onKeyDown}
     >
       <div class="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
@@ -242,6 +242,7 @@ export function ModelPickerPanel({
             title="Favorite models"
           >
             <Star class="h-5 w-5" aria-hidden="true" />
+            <span>Favorites</span>
           </button>
           {[...providerOptions]
             .sort(
@@ -273,9 +274,10 @@ export function ModelPickerPanel({
                 }
               >
                 <ProviderIcon provider={option.value} class="h-5 w-5" />
+                <span class="max-w-full truncate">{option.label}</span>
                 {option.disabled && (
                   <Lock
-                    class="absolute bottom-1 right-1 h-2.5 w-2.5"
+                    class="absolute top-1 right-1 h-2.5 w-2.5"
                     aria-hidden="true"
                   />
                 )}
@@ -297,6 +299,7 @@ export function ModelPickerPanel({
             ) : (
               <RotateCcw class="h-4 w-4" aria-hidden="true" />
             )}
+            <span>Refresh</span>
           </button>
         </nav>
 

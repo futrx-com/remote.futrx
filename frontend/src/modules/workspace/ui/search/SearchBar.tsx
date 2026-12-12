@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type {
   FilterControl,
   QueryControl,
@@ -31,29 +31,27 @@ export function SearchBar({
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // The field only mounts when asked for, so it takes the cursor right away.
-  useEffect(() => inputRef.current?.focus(), []);
-
   useDismissOnOutside(filtersOpen, () => setFiltersOpen(false), rootRef);
 
   const onKeyDown = useDismissKeyDown((event) => {
-    // One Escape, one obvious effect: clear the query, then close the field,
-    // and only then let it reach the sidebar.
     event.stopPropagation();
     if (search.query) search.setQuery("");
-    else onDismiss();
+    else {
+      onDismiss();
+      inputRef.current?.blur();
+    }
   });
 
   const showClear = search.query.length > 0;
 
   return (
     <div ref={rootRef} class="relative">
-      <div class="flex items-center gap-1.5">
-        <label
-          class="sidebar-search flex h-10 min-w-0 flex-1 items-center gap-3 rounded-xl border border-line px-2.5 transition-colors
-                      hover:bg-tint focus-within:bg-inset max-md:h-11 focus-within:ring-1 focus-within:ring-accent-blue/50"
-        >
-          <Search class="h-[18px] w-[18px] flex-none text-ink-300" />
+      <div class="sidebar-search flex h-10 items-center rounded-xl border border-line-strong bg-canvas ps-2.5 pe-1 transition-colors max-md:h-12 focus-within:border-accent-blue/60 focus-within:ring-2 focus-within:ring-accent-blue/15">
+        <label class="flex h-full min-w-0 flex-1 items-center gap-2.5">
+          <Search
+            class="size-[17px] flex-none text-ink-300"
+            aria-hidden="true"
+          />
           <input
             ref={inputRef}
             value={search.query}
@@ -62,7 +60,7 @@ export function SearchBar({
             }
             onKeyDown={onKeyDown}
             placeholder="Search"
-            class="min-w-0 flex-1 bg-transparent text-sm font-medium text-ink-100 placeholder:text-ink-400 focus:outline-none"
+            class="min-w-0 flex-1 bg-transparent text-sm max-md:text-base text-ink-100 placeholder:text-ink-400 focus:outline-none"
             autocomplete="off"
             spellcheck={false}
             // An Arabic or Hebrew query reads right-to-left; let the browser
@@ -70,22 +68,25 @@ export function SearchBar({
             dir="auto"
             aria-label="Search chats and projects"
           />
-          <ExtensionSlot name={EXTENSION_SLOTS.sidebarSearchActions} />
-          {showClear && (
-            <button
-              type="button"
-              onClick={() => {
-                search.setQuery("");
-                inputRef.current?.focus();
-              }}
-              class="grid h-5 w-5 flex-none place-items-center rounded text-ink-400 hover:bg-tint-strong hover:text-ink-100 transition-colors"
-              aria-label="Clear search"
-            >
-              <X class="h-3 w-3" />
-            </button>
-          )}
         </label>
-
+        {showClear && (
+          <button
+            type="button"
+            onClick={() => {
+              search.setQuery("");
+              inputRef.current?.focus();
+            }}
+            class="grid size-7 max-md:size-11 flex-none place-items-center rounded text-ink-400 hover:bg-tint-strong hover:text-ink-100 transition-colors"
+            aria-label="Clear search"
+          >
+            <X class="size-3.5" aria-hidden="true" />
+          </button>
+        )}
+        <ExtensionSlot name={EXTENSION_SLOTS.sidebarSearchActions} />
+        <span
+          aria-hidden="true"
+          class="mx-1 h-4 w-px flex-none bg-line-strong"
+        />
         <button
           type="button"
           onClick={() => setFiltersOpen((open) => !open)}
@@ -100,7 +101,7 @@ export function SearchBar({
           aria-expanded={filtersOpen}
           title="Filters"
         >
-          <SlidersHorizontal class="h-3.5 w-3.5" />
+          <SlidersHorizontal class="size-4" aria-hidden="true" />
           {search.activeFilterCount > 0 && (
             <span class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent-blue px-1 text-[9.5px] font-bold leading-none text-on-accent">
               {search.activeFilterCount}

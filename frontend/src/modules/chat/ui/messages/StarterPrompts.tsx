@@ -15,7 +15,7 @@ export function StarterPrompts({
   onPick: (prompt: string) => void;
 }) {
   return (
-    <div class="turn-enter mx-auto flex w-full max-w-[54rem] flex-wrap justify-center gap-x-2 gap-y-1 px-3 pt-1">
+    <div class="turn-enter mx-auto starter-grid">
       {starters.map((starter) => {
         const Icon = icons[starter.icon];
         return (
@@ -24,9 +24,17 @@ export function StarterPrompts({
             type="button"
             onClick={() => onPick(starter.prompt)}
             class="starter-prompt pressable"
+            data-kind={starter.icon}
           >
-            <Icon class="h-4 w-4 flex-none text-accent-blue" />
-            <span>{starter.label}</span>
+            <span class="starter-icon">
+              <Icon class="h-[18px] w-[18px]" />
+            </span>
+            <span>
+              <span class="block text-sm font-medium text-ink-100">
+                {starter.label}
+              </span>
+              <span class="starter-hint">{starter.hint}</span>
+            </span>
           </button>
         );
       })}

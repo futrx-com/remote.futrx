@@ -33,6 +33,7 @@ export function AccountMenu({
       label={`Account menu for ${email}`}
       header={compact ? email : undefined}
       items={items}
+      openAbove
       class={
         compact
           ? "pressable grid h-8 w-8 flex-none place-items-center rounded-lg hover:bg-tint-strong"

@@ -3,7 +3,14 @@ import { useId, useState } from "preact/hooks";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { DropPosition } from "@/modules/workspace/models/workspace.ts";
-import { ChevronRight, Compose, Plus, Settings } from "@/core/ui/icons.tsx";
+import {
+  AlertTriangle,
+  ChevronRight,
+  Compose,
+  Loader,
+  Plus,
+  Settings,
+} from "@/core/ui/icons.tsx";
 import { ProjectIcon } from "@/modules/projects/ui/ProjectIcon.tsx";
 import { ProjectStatusDot } from "@/modules/projects/ui/ProjectStatusDot.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
@@ -23,7 +30,7 @@ const CHATS_PER_PROJECT = 5;
 const CHATS_PAGE = 20;
 
 const projectActionClass =
-  "grid h-7 w-7 place-items-center rounded-lg text-ink-400 transition-colors " +
+  "grid h-7 w-7 max-md:size-11 place-items-center rounded-lg text-ink-400 transition-colors " +
   "hover:bg-tint-strong hover:text-ink-50";
 
 export function ProjectGroup({
@@ -54,7 +61,7 @@ export function ProjectGroup({
   collapsed: boolean;
   onToggle: () => void;
   onNewChat: () => void;
-  onOpenContainer: () => void;
+  onOpenContainer: (tab?: "general") => void;
   onSelectChat: (chatId: string) => void;
   onDeleteChat: (chat: ChatMeta, event: Event) => void;
   onToggleChatUnread: (chat: ChatMeta, event: Event) => void;
@@ -106,7 +113,7 @@ export function ProjectGroup({
       )}
 
       <div
-        class={`group/head sidebar-project-header sidebar-row relative min-h-8 pe-6 ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+        class={`group/head sidebar-project-header sidebar-row relative min-h-9 pe-6 ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
         draggable={draggable}
         onDragStart={onDragStart as any}
         onDragEnd={onDragEnd as any}
@@ -124,7 +131,7 @@ export function ProjectGroup({
           <ProjectIcon />
           <span
             dir="auto"
-            class="min-w-0 flex-1 truncate text-sm font-medium text-ink-100"
+            class="min-w-0 flex-1 truncate text-sm font-semibold text-ink-100"
             title={project.name}
           >
             {project.name}
@@ -133,8 +140,9 @@ export function ProjectGroup({
             {projectStatusLabel[project.status]}
           </span>
           {(provisioning ||
-            project.status === "error" ||
-            project.status === "missing") && (
+            (!project.errorMsg &&
+              (project.status === "error" ||
+                project.status === "missing"))) && (
             <ProjectStatusDot status={project.status} />
           )}
           {hasActivity && collapsed && (
@@ -148,7 +156,7 @@ export function ProjectGroup({
             aria-hidden="true"
           >
             <ChevronRight
-              class={`h-3 w-3 text-ink-400 ${collapsed ? "rtl:rotate-180" : "rotate-90 md:opacity-0 md:group-hover/head:opacity-100 md:group-focus-within/head:opacity-100"}`}
+              class={`h-3 w-3 text-ink-400 ${collapsed ? "rtl:rotate-180" : "rotate-90"}`}
             />
           </span>
         </button>
@@ -193,12 +201,10 @@ export function ProjectGroup({
       </div>
 
       {project.errorMsg && (
-        <div
-          class="mx-1 mt-1 line-clamp-2 rounded-control border border-accent-red/25 bg-accent-red/[0.08] px-2 py-1.5 font-mono text-[11px] leading-relaxed text-accent-red break-words"
-          title={project.errorMsg}
-        >
-          {project.errorMsg}
-        </div>
+        <ProjectErrorNotice
+          project={project}
+          onOpen={() => onOpenContainer("general")}
+        />
       )}
 
       {!collapsed && (
@@ -209,7 +215,7 @@ export function ProjectGroup({
                 type="button"
                 onClick={onNewChat}
                 disabled={provisioning || !canCreateChat}
-                class="inline-flex min-h-8 items-center gap-1.5 rounded-lg ps-10 pe-2
+                class="inline-flex min-h-8 items-center gap-1.5 rounded-lg ps-4 pe-2
                        text-[12.5px] text-ink-400 transition-colors hover:bg-tint hover:text-ink-100
                        disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -238,7 +244,7 @@ export function ProjectGroup({
                   remaining > 0 ? current + CHATS_PAGE : CHATS_PER_PROJECT,
                 )
               }
-              class="min-h-8 w-full rounded-lg ps-10 pe-2 text-start text-sm text-ink-300 transition-colors hover:bg-tint hover:text-ink-100"
+              class="min-h-8 w-full rounded-lg ps-4 pe-2 text-start text-sm text-ink-300 transition-colors hover:bg-tint hover:text-ink-100"
             >
               {remaining > 0 ? "Show more" : "Show less"}
             </button>
@@ -246,5 +252,60 @@ export function ProjectGroup({
         </div>
       )}
     </div>
+  );
+}
+
+function projectErrorSummary(project: ProjectMeta) {
+  if (project.setupRepair?.state === "running") return "Repairing setup…";
+  if (project.setupRepair?.state === "failed") return "Setup repair failed";
+  const error = project.errorMsg?.trim() ?? "";
+  if (project.setupFailed || error.startsWith("run /workspace/setup.sh:")) {
+    if (/^run \/workspace\/setup\.sh: context cancel(?:l)?ed\b/i.test(error))
+      return "Setup interrupted";
+    if (
+      /^run \/workspace\/setup\.sh: (?:context deadline exceeded|exit status 124)\b/i.test(
+        error,
+      )
+    )
+      return "Setup timed out";
+    return "Project setup failed";
+  }
+  if (project.status === "missing") return "Workspace unavailable";
+  return "Needs attention";
+}
+
+function ProjectErrorNotice({
+  project,
+  onOpen,
+}: {
+  project: ProjectMeta;
+  onOpen: () => void;
+}) {
+  const repairing = project.setupRepair?.state === "running";
+  const summary = projectErrorSummary(project);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${project.name} — ${summary}. View details`}
+      class="group/notice mb-1 flex min-h-9 w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-start transition-colors hover:bg-tint-strong focus-visible:bg-tint-strong max-md:min-h-11"
+    >
+      <span
+        class="grid size-[18px] flex-none place-items-center"
+        aria-hidden="true"
+      >
+        {repairing ? (
+          <Loader class="size-4 text-accent-blue motion-safe:animate-spin" />
+        ) : (
+          <AlertTriangle class="size-4 text-accent-yellow" />
+        )}
+      </span>
+      <span class="min-w-0 flex-1 text-[13px] font-medium leading-5 text-ink-200">
+        {summary}
+      </span>
+      <span class="flex-none text-xs font-medium text-ink-300 underline decoration-ink-400/50 underline-offset-[3px] group-hover/notice:text-ink-50">
+        Details
+      </span>
+    </button>
   );
 }

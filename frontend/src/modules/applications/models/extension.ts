@@ -109,6 +109,8 @@ interface ExtensionDrawerContext extends ExtensionDrawerTarget {
 type ExtensionDrawerPredicate = (target: ExtensionDrawerTarget) => boolean;
 
 export interface ExtensionDrawerOptions {
+  /** Omit the separate header button for launcher-only surfaces. */
+  surfaceOnly?: boolean;
   /** Lowercase letters, digits and hyphens; unique within the application. */
   id: string;
   /** Heading of the pane. */
@@ -134,6 +136,7 @@ export interface ExtensionDrawerOptions {
 }
 
 export interface ExtensionDrawerContribution {
+  surfaceOnly?: boolean;
   /** `<applicationId>-<options.id>`, safe to use in a DOM id. */
   id: string;
   applicationId: string;
@@ -287,6 +290,8 @@ export interface ExtensionApi {
      * header. Returns a function that removes it.
      */
     registerDrawer: (options: ExtensionDrawerOptions) => () => void;
+    /** Register a dockable pane in the surface launcher without a header button. */
+    registerSurface: (options: ExtensionDrawerOptions) => () => void;
     /**
      * Re-run `when` for every slot contribution and drawer, after something a
      * predicate reads has changed. Calls in the same task are coalesced.

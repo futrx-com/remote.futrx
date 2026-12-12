@@ -112,8 +112,12 @@ export function ChatComposer({
   const cardRef = useRef<HTMLDivElement>(null);
   const narrow = useIsNarrow(cardRef, COMPOSER_NARROW_WIDTH);
   const commandPaletteRef = useRef<CommandPaletteHandle | null>(null);
-  const commandQueryText = useCommandQuery(text);
-  const showCommandPalette = commandQueryText !== null;
+  const command = useCommandQuery(
+    text,
+    textareaRef,
+    onTextChange,
+    onSelectSkill,
+  );
   const disconnected = !canSendPrompt && !streaming;
   const hasContent =
     text.trim().length > 0 ||
@@ -166,12 +170,12 @@ export function ChatComposer({
   }
 
   function handleCommandKeyDown(event: KeyboardEvent): boolean {
-    if (!showCommandPalette) return false;
+    if (command.query === null) return false;
+    if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+      command.dismiss();
+      return false;
+    }
     return commandPaletteRef.current?.handleKeyDown(event) ?? false;
-  }
-
-  function dismissCommandPalette() {
-    onTextChange("");
   }
 
   return (
@@ -179,14 +183,14 @@ export function ChatComposer({
       <div class="mx-auto w-full max-w-[54rem]">
         {dragging && <ComposerDropOverlay />}
 
-        {showCommandPalette && commandQueryText !== null && (
+        {skillsEnabled && command.query !== null && (
           <CommandPalette
             ref={commandPaletteRef}
             provider={preferences.provider}
             projectId={projectId}
-            query={commandQueryText}
-            onSelect={onSelectSkill}
-            onDismiss={dismissCommandPalette}
+            query={command.query}
+            onSelect={command.choose}
+            onDismiss={command.dismiss}
           />
         )}
 
@@ -223,7 +227,8 @@ export function ChatComposer({
               uploading={uploading}
               streaming={streaming}
               disconnected={disconnected}
-              onTextChange={onTextChange}
+              onTextChange={command.edit}
+              onDismissSuggestions={command.dismiss}
               onPaste={onPaste}
               onSend={onSend}
               onKeyDown={handleCommandKeyDown}
