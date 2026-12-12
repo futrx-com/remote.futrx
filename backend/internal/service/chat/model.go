@@ -111,6 +111,21 @@ type Event struct {
 	Status               string                  `json:"status,omitempty"`
 }
 
+// RunOutcome reports the metadata outcome recorded for a live chat event.
+// Events without an outcome do not update the chat's activity timestamp.
+func (e Event) RunOutcome() string {
+	switch e.Type {
+	case "user":
+		return "interrupted"
+	case "complete":
+		return "completed"
+	case "error":
+		return "failed"
+	default:
+		return ""
+	}
+}
+
 // NormalizeSessions makes the provider-keyed session map authoritative while
 // preserving the four legacy JSON fields during the compatibility window.
 // Legacy records are imported when no generic value exists.

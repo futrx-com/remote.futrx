@@ -195,7 +195,11 @@ func (s *Store) append(ctx context.Context, id servicechat.ID, events []servicec
 		if err != nil {
 			return err
 		}
-		if !touch || (ev.Type != "user" && ev.Type != "complete" && ev.Type != "error") {
+		if !touch {
+			continue
+		}
+		outcome := ev.RunOutcome()
+		if outcome == "" {
 			continue
 		}
 		meta, raw, err := readMeta(ctx, tx, id)
@@ -203,14 +207,7 @@ func (s *Store) append(ctx context.Context, id servicechat.ID, events []servicec
 			return err
 		}
 		meta.LastMessageAt = ev.T
-		switch ev.Type {
-		case "user":
-			meta.LastRunOutcome = "interrupted"
-		case "complete":
-			meta.LastRunOutcome = "completed"
-		case "error":
-			meta.LastRunOutcome = "failed"
-		}
+		meta.LastRunOutcome = outcome
 		if err = writeMetaTx(ctx, tx, meta, raw); err != nil {
 			return err
 		}
