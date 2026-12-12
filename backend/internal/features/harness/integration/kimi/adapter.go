@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"path"
 
+	output "github.com/futrx-com/remote.futrx.com/internal/core/output"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 // Adapter is kimi's RemoteHarnessAdapter, its ContextExporter for

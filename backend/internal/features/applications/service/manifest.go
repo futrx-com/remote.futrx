@@ -29,7 +29,7 @@ type applicationManifestSchema struct {
 	Category      string                     `json:"category,omitempty"`
 	Version       string                     `json:"version,omitempty"`
 	Icon          string                     `json:"icon,omitempty"`
-	Scopes        []Scope                    `json:"scopes"`
+	Scopes        []applications.Scope       `json:"scopes"`
 	Port          Port                       `json:"port"`
 	Env           []EnvVar                   `json:"env,omitempty"`
 	Service       *ApplicationService        `json:"service,omitempty"`
@@ -61,7 +61,7 @@ type legacyApplicationManifestSchema struct {
 	Version     string                    `json:"version,omitempty"`
 	Icon        string                    `json:"icon,omitempty"`
 	Source      ApplicationSource         `json:"source,omitempty"`
-	Scopes      []Scope                   `json:"scopes"`
+	Scopes      []applications.Scope      `json:"scopes"`
 	Port        Port                      `json:"port"`
 	Env         []EnvVar                  `json:"env,omitempty"`
 	Service     *ApplicationService       `json:"service,omitempty"`

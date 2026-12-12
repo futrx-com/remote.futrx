@@ -17,13 +17,13 @@ import (
 )
 
 type fakeEmailStore struct {
-	cfg *service.SMTPConfiguration
+	cfg *email.SMTPConfiguration
 }
 
-func (f *fakeEmailStore) Configuration(context.Context) (*service.SMTPConfiguration, error) {
+func (f *fakeEmailStore) Configuration(context.Context) (*email.SMTPConfiguration, error) {
 	return f.cfg, nil
 }
-func (f *fakeEmailStore) Save(_ context.Context, cfg service.SMTPConfiguration) error {
+func (f *fakeEmailStore) Save(_ context.Context, cfg email.SMTPConfiguration) error {
 	f.cfg = &cfg
 	return nil
 }
@@ -37,10 +37,10 @@ type fakeEmailSender struct {
 	sendErr   error
 }
 
-func (f *fakeEmailSender) Verify(context.Context, service.SMTPConfiguration) error {
+func (f *fakeEmailSender) Verify(context.Context, email.SMTPConfiguration) error {
 	return f.verifyErr
 }
-func (f *fakeEmailSender) Send(context.Context, service.SMTPConfiguration, service.Message) error {
+func (f *fakeEmailSender) Send(context.Context, email.SMTPConfiguration, service.Message) error {
 	return f.sendErr
 }
 
@@ -207,7 +207,7 @@ func TestEmailSettingsHandlerGetUnconfigured(t *testing.T) {
 
 func TestEmailSettingsHandlerGetOmitsPassword(t *testing.T) {
 	handler, admins, store, _ := newEmailTestHandler(t, map[string]bool{"admin@example.com": true})
-	store.cfg = &service.SMTPConfiguration{
+	store.cfg = &email.SMTPConfiguration{
 		Host: "smtp.example.com", Port: 587, TLSMode: email.TLSModeSTARTTLS,
 		Authentication: email.AuthenticationPlain, Username: "admin@example.com",
 		Password: "abcdefghijklmnop", FromAddress: "admin@example.com",
@@ -230,7 +230,7 @@ func TestEmailSettingsHandlerGetOmitsPassword(t *testing.T) {
 }
 
 func TestEmailTestSendHandler(t *testing.T) {
-	configured := &service.SMTPConfiguration{
+	configured := &email.SMTPConfiguration{
 		Host: "smtp.example.com", Port: 587, TLSMode: email.TLSModeSTARTTLS,
 		Authentication: email.AuthenticationPlain, Username: "admin@example.com",
 		Password: "abcdefghijklmnop", FromAddress: "admin@example.com",
@@ -242,7 +242,7 @@ func TestEmailTestSendHandler(t *testing.T) {
 		caller  string
 		method  string
 		body    any
-		cfg     *service.SMTPConfiguration
+		cfg     *email.SMTPConfiguration
 		sendErr error
 		status  int
 		want    string

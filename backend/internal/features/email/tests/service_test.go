@@ -12,14 +12,14 @@ import (
 )
 
 type fakeStore struct {
-	cfg       *service.SMTPConfiguration
+	cfg       *email.SMTPConfiguration
 	saveCalls int
 }
 
-func (f *fakeStore) Configuration(context.Context) (*service.SMTPConfiguration, error) {
+func (f *fakeStore) Configuration(context.Context) (*email.SMTPConfiguration, error) {
 	return f.cfg, nil
 }
-func (f *fakeStore) Save(_ context.Context, cfg service.SMTPConfiguration) error {
+func (f *fakeStore) Save(_ context.Context, cfg email.SMTPConfiguration) error {
 	f.saveCalls++
 	f.cfg = &cfg
 	return nil
@@ -32,16 +32,16 @@ func (f *fakeStore) Delete(context.Context) error {
 type fakeSender struct {
 	verifyErr    error
 	sendErr      error
-	verifiedWith []service.SMTPConfiguration
-	sentTo       []service.SMTPConfiguration
+	verifiedWith []email.SMTPConfiguration
+	sentTo       []email.SMTPConfiguration
 	sentMessages []service.Message
 }
 
-func (f *fakeSender) Verify(_ context.Context, cfg service.SMTPConfiguration) error {
+func (f *fakeSender) Verify(_ context.Context, cfg email.SMTPConfiguration) error {
 	f.verifiedWith = append(f.verifiedWith, cfg)
 	return f.verifyErr
 }
-func (f *fakeSender) Send(_ context.Context, cfg service.SMTPConfiguration, msg service.Message) error {
+func (f *fakeSender) Send(_ context.Context, cfg email.SMTPConfiguration, msg service.Message) error {
 	f.sentTo = append(f.sentTo, cfg)
 	f.sentMessages = append(f.sentMessages, msg)
 	return f.sendErr
@@ -84,7 +84,7 @@ func TestServiceConfigure(t *testing.T) {
 	})
 
 	t.Run("a failed edit retains the previous working configuration", func(t *testing.T) {
-		working := service.SMTPConfiguration{
+		working := email.SMTPConfiguration{
 			Host: "smtp.example.com", Port: 587,
 			TLSMode: email.TLSModeSTARTTLS, Authentication: email.AuthenticationPlain,
 			Username: "mailer@example.com", Password: "old-secret", FromAddress: "mailer@example.com",
@@ -128,7 +128,7 @@ func TestServiceConfigure(t *testing.T) {
 	})
 
 	t.Run("omitted password on edit reuses the stored secret", func(t *testing.T) {
-		store := &fakeStore{cfg: &service.SMTPConfiguration{
+		store := &fakeStore{cfg: &email.SMTPConfiguration{
 			Host: "smtp.example.com", Port: 587,
 			TLSMode: email.TLSModeSTARTTLS, Authentication: email.AuthenticationPlain,
 			Username: "mailer@example.com", Password: "existing-secret", FromAddress: "mailer@example.com",
@@ -168,7 +168,7 @@ func TestServiceConfigure(t *testing.T) {
 	})
 
 	t.Run("an explicitly empty password is rejected for authenticated mode", func(t *testing.T) {
-		store := &fakeStore{cfg: &service.SMTPConfiguration{
+		store := &fakeStore{cfg: &email.SMTPConfiguration{
 			Host: "smtp.example.com", Port: 587, TLSMode: email.TLSModeSTARTTLS,
 			Authentication: email.AuthenticationPlain, Username: "mailer@example.com",
 			Password: "existing-secret", FromAddress: "mailer@example.com",
@@ -185,7 +185,7 @@ func TestServiceConfigure(t *testing.T) {
 	})
 
 	t.Run("switching to no authentication clears credentials", func(t *testing.T) {
-		store := &fakeStore{cfg: &service.SMTPConfiguration{
+		store := &fakeStore{cfg: &email.SMTPConfiguration{
 			Host: "relay.internal", Port: 587, TLSMode: email.TLSModeSTARTTLS,
 			Authentication: email.AuthenticationPlain, Username: "mailer@example.com",
 			Password: "existing-secret", FromAddress: "mailer@example.com",
@@ -253,7 +253,7 @@ func TestServiceSendTest(t *testing.T) {
 	})
 
 	t.Run("passes recipient through and uses the stored configuration", func(t *testing.T) {
-		store := &fakeStore{cfg: &service.SMTPConfiguration{
+		store := &fakeStore{cfg: &email.SMTPConfiguration{
 			Host: "smtp.example.com", Port: 587, TLSMode: email.TLSModeSTARTTLS,
 			Authentication: email.AuthenticationPlain, Username: "mailer@example.com",
 			Password: "s3cret-value", FromAddress: "sender@example.com",

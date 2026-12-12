@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
+	output "github.com/futrx-com/remote.futrx.com/internal/core/output"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 var semanticVersionPattern = regexp.MustCompile(`(?:^|[^0-9A-Za-z])v?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)(?:$|[^0-9A-Za-z.-])`)

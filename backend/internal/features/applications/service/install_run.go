@@ -10,20 +10,20 @@ import (
 // InstallRun is the latest attempt for an application in a particular scope.
 // It never contains install inputs or resolved credentials.
 type InstallRun struct {
-	ID            string          `json:"id"`
-	ApplicationID string          `json:"applicationId"`
-	Scope         Scope           `json:"scope"`
-	ProjectID     string          `json:"projectId,omitempty"`
-	State         string          `json:"state"`
-	Error         string          `json:"error,omitempty"`
-	Log           string          `json:"log,omitempty"`
-	Progress      InstallProgress `json:"progress"`
+	ID            string             `json:"id"`
+	ApplicationID string             `json:"applicationId"`
+	Scope         applications.Scope `json:"scope"`
+	ProjectID     string             `json:"projectId,omitempty"`
+	State         string             `json:"state"`
+	Error         string             `json:"error,omitempty"`
+	Log           string             `json:"log,omitempty"`
+	Progress      InstallProgress    `json:"progress"`
 }
 
 // installRunKey names the latest install attempt of one application in one
 // scope.
 type installRunKey struct {
-	scope        Scope
+	scope        applications.Scope
 	project, app string
 }
 
@@ -127,7 +127,7 @@ func (m *installRuns) start(ctx context.Context, req InstallRequest) (InstallRun
 
 // list returns live attempts. After a restart, existing instance
 // records make interrupted work retryable; the old live log is discarded.
-func (m *installRuns) list(ctx context.Context, scope Scope, project string) ([]InstallRun, error) {
+func (m *installRuns) list(ctx context.Context, scope applications.Scope, project string) ([]InstallRun, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	instances, err := m.inventory.store.ListAll(ctx)
@@ -147,7 +147,7 @@ func (m *installRuns) list(ctx context.Context, scope Scope, project string) ([]
 
 // recoverInterrupted marks an install a server restart interrupted as
 // failed, so it can be retried.
-func (m *installRuns) recoverInterrupted(ctx context.Context, instances []Instance, scope Scope, project, app string) error {
+func (m *installRuns) recoverInterrupted(ctx context.Context, instances []applications.Instance, scope applications.Scope, project, app string) error {
 	application, _ := m.inventory.registry.Get(app)
 	for _, inst := range instances {
 		matches := inst.Scope == scope && inst.ProjectID == project

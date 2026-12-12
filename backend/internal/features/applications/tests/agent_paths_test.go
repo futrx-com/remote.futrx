@@ -7,10 +7,10 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -27,7 +27,7 @@ func (d svcAgentDirectory) IsRegistered(context.Context, string) (bool, error) {
 func (d svcAgentDirectory) IsAdmin(context.Context, string) (bool, error) {
 	return d.admin, d.adminErr
 }
-func (d svcAgentDirectory) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
+func (d svcAgentDirectory) HasAccess(context.Context, project.ID, string) (bool, error) {
 	return d.member, d.memberErr
 }
 
@@ -47,10 +47,10 @@ type svcReceiptFaults struct {
 	puts          int
 }
 
-func (r *svcReceiptFaults) Get(context.Context, string, string) (service.AgentTurnRecord, bool, error) {
-	return service.AgentTurnRecord{}, false, r.getErr
+func (r *svcReceiptFaults) Get(context.Context, string, string) (applications.AgentTurnRecord, bool, error) {
+	return applications.AgentTurnRecord{}, false, r.getErr
 }
-func (r *svcReceiptFaults) Put(context.Context, string, service.AgentTurnRecord) error {
+func (r *svcReceiptFaults) Put(context.Context, string, applications.AgentTurnRecord) error {
 	r.puts++
 	if r.failSecondPut && r.puts == 2 {
 		return errors.New("receipt write failed")
@@ -209,8 +209,8 @@ func TestApplicationToolIssuePaths(t *testing.T) {
 }
 
 // svcGlobalCopy is a running global copy of applicationID.
-func svcGlobalCopy(applicationID string) service.Instance {
-	return service.Instance{ID: "global-" + applicationID, ApplicationID: applicationID, Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
+func svcGlobalCopy(applicationID string) applications.Instance {
+	return applications.Instance{ID: "global-" + applicationID, ApplicationID: applicationID, Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
 }
 
 // svcAgentService is the fixture's service with an agent runtime over deps

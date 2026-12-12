@@ -87,14 +87,14 @@ func TestStorePackageRejectsAnEmptyArchive(t *testing.T) {
 // committed the replacement.
 func TestStorePackageInvalidatesBackendsOfTheReplacedApplication(t *testing.T) {
 	store := &svcFakeStore{
-		global: []service.Instance{svcInstance("uploaded-app", "", applications.StatusRunning)},
-		byProject: map[string][]service.Instance{
+		global: []applications.Instance{svcInstance("uploaded-app", "", applications.StatusRunning)},
+		byProject: map[string][]applications.Instance{
 			"p1": {svcInstance("uploaded-app", "p1", applications.StatusRunning)},
 			"p2": {svcInstance("other-app", "p2", applications.StatusRunning)},
 		},
 	}
 	host := &svcRecordingHost{}
-	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: service.Package{
+	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: applications.Package{
 		ID: "uploaded-app", Name: "Uploaded App",
 	}}}}
 	s := svcPackageService(store, catalog, host)
@@ -113,7 +113,7 @@ func TestStorePackageInvalidatesBackendsOfTheReplacedApplication(t *testing.T) {
 func TestStorePackageInvalidatesBeforeAListAllFailure(t *testing.T) {
 	store := &svcFakeStore{listAllErr: errors.New("store unavailable")}
 	host := &svcRecordingHost{}
-	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: service.Package{
+	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: applications.Package{
 		ID: "uploaded-app", Name: "Uploaded App",
 	}}}}
 	s := svcPackageService(store, catalog, host)
@@ -141,12 +141,12 @@ func TestRemovePackageRefusesWhileTheApplicationIsInstalled(t *testing.T) {
 		{
 			name:  "global",
 			where: "globally",
-			store: &svcFakeStore{global: []service.Instance{svcInstance("uploaded-app", "", applications.StatusRunning)}},
+			store: &svcFakeStore{global: []applications.Instance{svcInstance("uploaded-app", "", applications.StatusRunning)}},
 		},
 		{
 			name:  "project",
 			where: "in project p1",
-			store: &svcFakeStore{byProject: map[string][]service.Instance{
+			store: &svcFakeStore{byProject: map[string][]applications.Instance{
 				"p1": {svcInstance("uploaded-app", "p1", applications.StatusStopped)},
 			}},
 		},
@@ -174,7 +174,7 @@ func TestRemovePackageRefusesWhileTheApplicationIsInstalled(t *testing.T) {
 
 func TestRemovePackageDeletesItWhenNothingUsesIt(t *testing.T) {
 	catalog := &svcRecordingCatalog{}
-	store := &svcFakeStore{global: []service.Instance{svcInstance("other-app", "", applications.StatusRunning)}}
+	store := &svcFakeStore{global: []applications.Instance{svcInstance("other-app", "", applications.StatusRunning)}}
 	s := svcPackageService(store, catalog, nil)
 
 	if _, err := s.RemovePackage(
@@ -210,7 +210,7 @@ func TestPackageRoutesReportUnavailableWithoutAStore(t *testing.T) {
 }
 
 func TestPackagesListsWhatTheStoreHolds(t *testing.T) {
-	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: service.Package{ID: "a"}}, {Package: service.Package{ID: "b"}, Error: "broken"}}}
+	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: applications.Package{ID: "a"}}, {Package: applications.Package{ID: "b"}, Error: "broken"}}}
 	s := svcPackageService(&svcFakeStore{}, catalog, nil)
 
 	list, err := s.Packages(context.Background())
@@ -232,8 +232,8 @@ func TestPackagesListsWhatTheStoreHolds(t *testing.T) {
 // can do, so asking for it is one request rather than a hunt through projects.
 func TestRemovePackageUninstallsEveryCopyWhenAsked(t *testing.T) {
 	store := &svcFakeStore{
-		global: []service.Instance{svcInstance("uploaded-app", "", applications.StatusRunning)},
-		byProject: map[string][]service.Instance{
+		global: []applications.Instance{svcInstance("uploaded-app", "", applications.StatusRunning)},
+		byProject: map[string][]applications.Instance{
 			"p1": {svcInstance("uploaded-app", "p1", applications.StatusRunning)},
 			"p2": {svcInstance("other-app", "p2", applications.StatusRunning)},
 		},
@@ -278,7 +278,7 @@ func TestRemovePackageUninstallsEveryCopyWhenAsked(t *testing.T) {
 // which is exactly when an operator most needs to be rid of it. Refusing here
 // would leave them with a package they can neither repair nor remove.
 func TestRemovePackageDropsCopiesOfAnUnloadableApplication(t *testing.T) {
-	store := &svcFakeStore{global: []service.Instance{svcInstance("broken-app", "", applications.StatusError)}}
+	store := &svcFakeStore{global: []applications.Instance{svcInstance("broken-app", "", applications.StatusError)}}
 	catalog := &svcRecordingCatalog{}
 	host := &svcRecordingHost{}
 	// svcFakeRegistry knows nothing about "broken-app", so Uninstall reports the
@@ -316,7 +316,7 @@ func TestRemovePackageDropsCopiesOfAnUnloadableApplication(t *testing.T) {
 // package stays, so a retry after the container runtime is fixed does the
 // whole job rather than half of it.
 func TestRemovePackageReportsACopyItCouldNotUninstall(t *testing.T) {
-	store := &svcFakeStore{global: []service.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)}}
+	store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)}}
 	catalog := &svcRecordingCatalog{}
 	installer := &svcFailingInstaller{}
 	installer.uninstallErr = errors.New("lxd unavailable")
@@ -356,13 +356,13 @@ func TestRemovePackageReportsACopyItCouldNotUninstall(t *testing.T) {
 // caller decide about a removal before making it.
 func TestPackagesReportWhereTheyAreInstalled(t *testing.T) {
 	store := &svcFakeStore{
-		global: []service.Instance{svcInstance("uploaded-app", "", applications.StatusRunning)},
-		byProject: map[string][]service.Instance{
+		global: []applications.Instance{svcInstance("uploaded-app", "", applications.StatusRunning)},
+		byProject: map[string][]applications.Instance{
 			"p1": {svcInstance("uploaded-app", "p1", applications.StatusStopped)},
 		},
 	}
 	store.byProject["p1"][0].ApplicationVersion = "1.2.0"
-	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: service.Package{ID: "uploaded-app"}}, {Package: service.Package{ID: "unused"}}}}
+	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: applications.Package{ID: "uploaded-app"}}, {Package: applications.Package{ID: "unused"}}}}
 	s := svcPackageService(store, catalog, nil)
 
 	list, err := s.Packages(context.Background())
@@ -375,7 +375,7 @@ func TestPackagesReportWhereTheyAreInstalled(t *testing.T) {
 	if len(list[1].Installs) != 0 {
 		t.Fatalf("an uninstalled package reported installs: %+v", list[1].Installs)
 	}
-	scopes := map[service.Scope]string{}
+	scopes := map[applications.Scope]string{}
 	for _, install := range list[0].Installs {
 		scopes[install.Scope] = install.ProjectID
 		if install.Scope == applications.ScopeProject && install.ApplicationVersion != "1.2.0" {
@@ -396,8 +396,8 @@ func TestPackagesReportWhereTheyAreInstalled(t *testing.T) {
 // stored files are inert — and deleting inert files must not offer, let alone
 // agree, to take down the applications still running under that name.
 func TestRemovingASupersededPackageLeavesItsInstallsAlone(t *testing.T) {
-	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: service.Package{ID: "s3disk"}, Error: "superseded"}}}
-	store := &svcFakeStore{global: []service.Instance{svcInstance("s3disk", "", applications.StatusRunning)}}
+	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: applications.Package{ID: "s3disk"}, Error: "superseded"}}}
+	store := &svcFakeStore{global: []applications.Instance{svcInstance("s3disk", "", applications.StatusRunning)}}
 	s := service.New(
 		&svcFakeRegistry{builtin: []string{"s3disk"}}, store, nil, nil, nil,
 		service.WithPackageCatalog(catalog),
@@ -439,11 +439,11 @@ func TestRemovingASupersededPackageLeavesItsInstallsAlone(t *testing.T) {
 // carries none of the three fields that are only true while the server runs.
 func TestPackageViewIsOneFlatObject(t *testing.T) {
 	view := service.PackageView{
-		Package: service.Package{
+		Package: applications.Package{
 			ID:         "s3disk",
 			Name:       "S3 Disk",
 			Version:    "1.2.0",
-			Scopes:     []service.Scope{applications.ScopeGlobal, applications.ScopeProject},
+			Scopes:     []applications.Scope{applications.ScopeGlobal, applications.ScopeProject},
 			Filename:   "s3disk.zip",
 			Size:       2048,
 			SHA256:     "9f86d08",

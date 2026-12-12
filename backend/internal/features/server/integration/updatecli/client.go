@@ -137,7 +137,7 @@ func listRemoteTagRefs(ctx context.Context, installDir string) ([]remoteTagRef, 
 // exit code is written to donePath — that file, not the process, is the
 // durable record of the outcome, because the backend that spawned the run is
 // usually replaced before the run ends.
-func (Client) StartUpdater(launch service.UpdaterLaunch) (int, error) {
+func (Client) StartUpdater(launch server.UpdaterLaunch) (int, error) {
 	if launch.Kind != server.UpdateKindApplication && launch.Kind != server.UpdateKindInfrastructure {
 		return 0, fmt.Errorf("unknown update kind: %s", launch.Kind)
 	}

@@ -8,11 +8,11 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // The chat alert policy itself is tested in features/push/tests. These tests
@@ -22,19 +22,19 @@ import (
 // touches: store one chat's metadata, and echo appended events back.
 type chatRepoStub struct {
 	mu   sync.Mutex
-	meta servicechat.Meta
+	meta chat.Meta
 	seq  int64
 }
 
-func (r *chatRepoStub) List(context.Context) ([]servicechat.Meta, error) {
-	return []servicechat.Meta{r.meta}, nil
+func (r *chatRepoStub) List(context.Context) ([]chat.Meta, error) {
+	return []chat.Meta{r.meta}, nil
 }
 
-func (r *chatRepoStub) Create(_ context.Context, meta servicechat.Meta) (servicechat.Meta, error) {
+func (r *chatRepoStub) Create(_ context.Context, meta chat.Meta) (chat.Meta, error) {
 	return meta, nil
 }
 
-func (r *chatRepoStub) Get(context.Context, servicechat.ID) (servicechat.Meta, error) {
+func (r *chatRepoStub) Get(context.Context, chat.ID) (chat.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.meta, nil
@@ -42,42 +42,42 @@ func (r *chatRepoStub) Get(context.Context, servicechat.ID) (servicechat.Meta, e
 
 func (r *chatRepoStub) Update(
 	_ context.Context,
-	_ servicechat.ID,
-	fn func(*servicechat.Meta),
-) (servicechat.Meta, error) {
+	_ chat.ID,
+	fn func(*chat.Meta),
+) (chat.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	fn(&r.meta)
 	return r.meta, nil
 }
 
-func (r *chatRepoStub) Delete(context.Context, servicechat.ID) error { return nil }
+func (r *chatRepoStub) Delete(context.Context, chat.ID) error { return nil }
 
-func (r *chatRepoStub) ReadEvents(context.Context, servicechat.ID) ([]servicechat.Event, error) {
+func (r *chatRepoStub) ReadEvents(context.Context, chat.ID) ([]chat.Event, error) {
 	return nil, nil
 }
 
 func (r *chatRepoStub) ReadEventsPage(
 	context.Context,
-	servicechat.ID,
-	servicechat.EventPageQuery,
-) (servicechat.EventPage, error) {
-	return servicechat.EventPage{}, nil
+	chat.ID,
+	chat.EventPageQuery,
+) (chat.EventPage, error) {
+	return chat.EventPage{}, nil
 }
 
 func (r *chatRepoStub) ReadEventsAfter(
 	context.Context,
-	servicechat.ID,
+	chat.ID,
 	int64,
-) ([]servicechat.Event, error) {
+) ([]chat.Event, error) {
 	return nil, nil
 }
 
 func (r *chatRepoStub) AppendEvent(
 	_ context.Context,
-	_ servicechat.ID,
-	ev servicechat.Event,
-) (servicechat.Event, error) {
+	_ chat.ID,
+	ev chat.Event,
+) (chat.Event, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.seq++
@@ -85,7 +85,7 @@ func (r *chatRepoStub) AppendEvent(
 	return ev, nil
 }
 
-func (r *chatRepoStub) AppendStreamEvents(ctx context.Context, id servicechat.ID, events []servicechat.Event) error {
+func (r *chatRepoStub) AppendStreamEvents(ctx context.Context, id chat.ID, events []chat.Event) error {
 	for i, ev := range events {
 		events[i], _ = r.AppendEvent(ctx, id, ev)
 	}
@@ -94,9 +94,9 @@ func (r *chatRepoStub) AppendStreamEvents(ctx context.Context, id servicechat.ID
 
 func (r *chatRepoStub) TruncateEventsBefore(
 	context.Context,
-	servicechat.ID,
+	chat.ID,
 	int64,
-) ([]servicechat.Event, error) {
+) ([]chat.Event, error) {
 	return nil, nil
 }
 
@@ -109,7 +109,7 @@ func (s *capturingSender) PublicKey() string { return "BTestKey" }
 
 func (s *capturingSender) Send(
 	_ context.Context,
-	_ servicepush.Subscription,
+	_ push.Subscription,
 	payload []byte,
 	_ bool,
 ) error {
@@ -131,16 +131,16 @@ func (s *capturingSender) captured() []servicepush.Notification {
 
 type pushRepoStub struct {
 	mu   sync.Mutex
-	rows map[string][]servicepush.Subscription
+	rows map[string][]push.Subscription
 }
 
-func (r *pushRepoStub) List(_ context.Context, email string) ([]servicepush.Subscription, error) {
+func (r *pushRepoStub) List(_ context.Context, email string) ([]push.Subscription, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]servicepush.Subscription(nil), r.rows[email]...), nil
+	return append([]push.Subscription(nil), r.rows[email]...), nil
 }
 
-func (r *pushRepoStub) Save(_ context.Context, email string, sub servicepush.Subscription) error {
+func (r *pushRepoStub) Save(_ context.Context, email string, sub push.Subscription) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for index, existing := range r.rows[email] {
@@ -179,8 +179,8 @@ func newPushWithDevice(t *testing.T, email string) (*servicepush.Service, *captu
 	t.Helper()
 
 	sender := &capturingSender{}
-	pushService := servicepush.New(&pushRepoStub{rows: map[string][]servicepush.Subscription{}}, sender)
-	subscription := servicepush.Subscription{
+	pushService := servicepush.New(&pushRepoStub{rows: map[string][]push.Subscription{}}, sender)
+	subscription := push.Subscription{
 		Endpoint:  "https://push.example.com/device-1",
 		P256dh:    "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU",
 		Auth:      "AAAAAAAAAAAAAAAAAAAAAA",
@@ -194,7 +194,7 @@ func newPushWithDevice(t *testing.T, email string) (*servicepush.Service, *captu
 
 // newNotifyingChat assembles the same wrapper services.New builds, so the test
 // exercises the real append -> notify path rather than push alone.
-func newNotifyingChat(t *testing.T, meta servicechat.Meta) (
+func newNotifyingChat(t *testing.T, meta chat.Meta) (
 	notifyingChatRepository,
 	*capturingSender,
 ) {
@@ -216,12 +216,12 @@ func newNotifyingChat(t *testing.T, meta servicechat.Meta) (
 }
 
 func TestAppendingATerminalEventRaisesANotification(t *testing.T) {
-	repo, sender := newNotifyingChat(t, servicechat.Meta{
+	repo, sender := newNotifyingChat(t, chat.Meta{
 		ID:    "beefcafe",
 		Title: "Fix the flaky upload test",
 	})
 
-	_, err := repo.AppendEvent(context.Background(), "beefcafe", servicechat.Event{
+	_, err := repo.AppendEvent(context.Background(), "beefcafe", chat.Event{
 		T:    1,
 		Type: "complete",
 	})
@@ -243,10 +243,10 @@ func TestAppendingATerminalEventRaisesANotification(t *testing.T) {
 }
 
 func TestAppendingCopiedHistoryDoesNotRaiseNotifications(t *testing.T) {
-	repo, sender := newNotifyingChat(t, servicechat.Meta{ID: "beefcafe", Title: "Forked chat"})
+	repo, sender := newNotifyingChat(t, chat.Meta{ID: "beefcafe", Title: "Forked chat"})
 	ctx := context.Background()
 
-	for _, event := range []servicechat.Event{
+	for _, event := range []chat.Event{
 		{Type: "tool_use_start", Name: "AskUserQuestion"},
 		{Type: "complete"},
 		{Type: "error", Message: "historical failure"},
@@ -263,10 +263,10 @@ func TestAppendingCopiedHistoryDoesNotRaiseNotifications(t *testing.T) {
 }
 
 func TestDeletingAChatForgetsItsNotificationState(t *testing.T) {
-	repo, sender := newNotifyingChat(t, servicechat.Meta{ID: "beefcafe", Title: "Plan"})
+	repo, sender := newNotifyingChat(t, chat.Meta{ID: "beefcafe", Title: "Plan"})
 	ctx := context.Background()
 
-	_, _ = repo.AppendEvent(ctx, "beefcafe", servicechat.Event{Type: "tool_use_start", Name: "AskUserQuestion"})
+	_, _ = repo.AppendEvent(ctx, "beefcafe", chat.Event{Type: "tool_use_start", Name: "AskUserQuestion"})
 	repo.push.Wait()
 	if err := repo.Delete(ctx, "beefcafe"); err != nil {
 		t.Fatal(err)
@@ -274,7 +274,7 @@ func TestDeletingAChatForgetsItsNotificationState(t *testing.T) {
 
 	// Had push kept the chat's state, the parked question would swallow this
 	// completion, and the unread question would keep the chat quiet.
-	_, _ = repo.AppendEvent(ctx, "beefcafe", servicechat.Event{Type: "complete"})
+	_, _ = repo.AppendEvent(ctx, "beefcafe", chat.Event{Type: "complete"})
 	repo.push.Wait()
 	if sent := sender.captured(); len(sent) != 2 || sent[1].Kind != push.KindComplete {
 		t.Fatalf("captured %+v, want the question and then the completion", sent)

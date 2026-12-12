@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
@@ -59,7 +60,7 @@ func (m testMembership) HasAccess(ctx context.Context, projectID string, email s
 	if m.access == nil {
 		return false, nil
 	}
-	return m.access.Has(ctx, projectservice.ID(projectID), servicepermission.NormalizeEmail(email))
+	return m.access.Has(ctx, project.ID(projectID), servicepermission.NormalizeEmail(email))
 }
 
 func TestPermissionPolicySurvivesRestartWithIdenticalDecisions(t *testing.T) {

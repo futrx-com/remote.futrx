@@ -4,8 +4,8 @@ import (
 	"errors"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // Chat is the chat a file request came through, and the folder it works in.
@@ -44,15 +44,15 @@ func classifyChatError(err error) error {
 	switch {
 	case errors.Is(err, coreaccess.ErrDenied), errors.Is(err, coreaccess.ErrActorRequired):
 		kind = workspacefiles.ErrPermissionDenied
-	case errors.Is(err, servicechat.ErrInvalidID),
-		errors.Is(err, servicechat.ErrInvalidSearch),
-		errors.Is(err, servicechat.ErrInvalidProvider),
-		errors.Is(err, servicechat.ErrInvalidRewindTimestamp):
+	case errors.Is(err, chat.ErrInvalidID),
+		errors.Is(err, chat.ErrInvalidSearch),
+		errors.Is(err, chat.ErrInvalidProvider),
+		errors.Is(err, chat.ErrInvalidRewindTimestamp):
 		kind = workspacefiles.ErrInvalidChat
-	case errors.Is(err, servicechat.ErrNotFound):
+	case errors.Is(err, chat.ErrNotFound):
 		kind = workspacefiles.ErrChatNotFound
-	case errors.Is(err, servicechat.ErrProjectMembershipRequired),
-		errors.Is(err, servicechat.ErrProjectAccessDenied):
+	case errors.Is(err, chat.ErrProjectMembershipRequired),
+		errors.Is(err, chat.ErrProjectAccessDenied):
 		kind = workspacefiles.ErrChatForbidden
 	default:
 		return err

@@ -260,7 +260,7 @@ func validEventApplication() service.Application {
 		ID:      "event-source",
 		Name:    "Event Source",
 		Version: "1",
-		Scopes:  []service.Scope{applications.ScopeProject},
+		Scopes:  []applications.Scope{applications.ScopeProject},
 		Backend: &service.ApplicationBackend{},
 		Publishers: []api.PublisherDeclaration{{
 			Name: "greetings",

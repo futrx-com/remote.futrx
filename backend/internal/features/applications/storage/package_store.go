@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // An uploaded application package is a ZIP of exactly what an applications/<id>/
@@ -42,13 +41,27 @@ type PackageStore struct {
 	mu sync.Mutex
 	// now is injectable so tests can pin upload timestamps.
 	now func() time.Time
+	// reader judges each upload with the catalog's own loader.
+	reader PackageReader
 }
 
-var _ service.PackageFiles = (*PackageStore)(nil)
+// PackageReader reads an uploaded package the way the application catalog
+// will at install time. The applications service implements it, so the store
+// validates a package with the catalog's own loader rather than a parallel
+// set of checks that could drift from it.
+type PackageReader interface {
+	// ReadManifest returns the application.json at name in fsys, bounded to
+	// applications.MaxManifestBytes.
+	ReadManifest(fsys fs.FS, name string) ([]byte, error)
+	// Describe loads and validates applications/<id> in the catalog fsys and
+	// returns the id, name, version, and scopes its application.json declares.
+	Describe(fsys fs.FS, id string) (applications.Package, error)
+}
 
 // NewPackageStore prepares the store rooted at dir, creating it if needed.
-func NewPackageStore(dir string) (*PackageStore, error) {
-	store := &PackageStore{root: dir, now: time.Now}
+// reader judges every upload before it is published.
+func NewPackageStore(dir string, reader PackageReader) (*PackageStore, error) {
+	store := &PackageStore{root: dir, now: time.Now, reader: reader}
 	for _, sub := range []string{applications.PackageApplicationsDir, applications.PackageMetaDir, applications.PackageStagingDir} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o700); err != nil {
 			return nil, fmt.Errorf("prepare package store: %w", err)
@@ -74,66 +87,66 @@ func (s *PackageStore) FS() fs.FS { return os.DirFS(s.root) }
 // goes through. An upload that would not have produced a working application
 // leaves the previous one exactly as it was.
 func (s *PackageStore) Add(
-	upload service.PackageUpload,
+	upload applications.PackageUpload,
 	reserve func(string) error,
-) (service.PackageMutation, error) {
+) (applications.PackageMutation, error) {
 
 	staged, err := os.MkdirTemp(filepath.Join(s.root, applications.PackageStagingDir), "upload-")
 	if err != nil {
-		return service.PackageMutation{}, fmt.Errorf("stage package: %w", err)
+		return applications.PackageMutation{}, fmt.Errorf("stage package: %w", err)
 	}
 	defer os.RemoveAll(staged)
 
 	contents := filepath.Join(staged, "contents")
 	size, checksum, err := stagePackageArchive(upload, staged, contents)
 	if err != nil {
-		return service.PackageMutation{}, err
+		return applications.PackageMutation{}, err
 	}
-	raw, err := service.ReadApplicationManifest(os.DirFS(contents), "application.json")
+	raw, err := s.reader.ReadManifest(os.DirFS(contents), "application.json")
 	if err != nil {
-		return service.PackageMutation{}, fmt.Errorf("%w: %w", applications.ErrPackageInvalid, err)
+		return applications.PackageMutation{}, fmt.Errorf("%w: %w", applications.ErrPackageInvalid, err)
 	}
-	id, err := service.PackageID(raw)
+	id, err := applications.PackageID(raw)
 	if err != nil {
-		return service.PackageMutation{}, err
+		return applications.PackageMutation{}, err
 	}
 	if upload.ReleaseID != "" && upload.ReleaseID != id {
-		return service.PackageMutation{}, fmt.Errorf("%w: release id mismatch", applications.ErrPackageInvalid)
+		return applications.PackageMutation{}, fmt.Errorf("%w: release id mismatch", applications.ErrPackageInvalid)
 	}
 	if err := reserve(id); err != nil {
-		return service.PackageMutation{}, err
+		return applications.PackageMutation{}, err
 	}
 	parent := filepath.Join(staged, applications.PackageApplicationsDir)
 	if err := os.Mkdir(parent, 0700); err != nil {
-		return service.PackageMutation{}, err
+		return applications.PackageMutation{}, err
 	}
 	stagedDir := filepath.Join(parent, id)
 	if err := os.Rename(contents, stagedDir); err != nil {
-		return service.PackageMutation{}, err
+		return applications.PackageMutation{}, err
 	}
 	// The staged tree is laid out as a catalog of one, so the package is
-	// validated by service.LoadApplication itself — not by a parallel set of checks that
+	// validated by the catalog's loader itself — not by a parallel set of checks that
 	// could drift from what the server will actually accept at install time.
-	application, err := service.LoadApplication(os.DirFS(staged), id)
+	application, err := s.reader.Describe(os.DirFS(staged), id)
 	if err != nil {
-		return service.PackageMutation{}, fmt.Errorf("%w: %s", applications.ErrPackageInvalid, err)
+		return applications.PackageMutation{}, fmt.Errorf("%w: %s", applications.ErrPackageInvalid, err)
 	}
 
 	if upload.ReleaseID != "" {
 		if application.Version != upload.ReleaseVersion {
-			return service.PackageMutation{}, fmt.Errorf("%w: release version mismatch", applications.ErrPackageInvalid)
+			return applications.PackageMutation{}, fmt.Errorf("%w: release version mismatch", applications.ErrPackageInvalid)
 		}
 		// Archive extraction always discards ._ files. Only verified releases can
 		// carry this marker, and it is swapped atomically with the application.
 		marker, err := json.Marshal(upload.Predecessors)
 		if err != nil {
-			return service.PackageMutation{}, err
+			return applications.PackageMutation{}, err
 		}
 		if err = os.WriteFile(filepath.Join(stagedDir, applications.ReleaseMarkerFile), marker, 0600); err != nil {
-			return service.PackageMutation{}, err
+			return applications.PackageMutation{}, err
 		}
 	}
-	pkg := service.Package{
+	pkg := applications.Package{
 		ID:         id,
 		Name:       application.Name,
 		Version:    application.Version,
@@ -146,19 +159,19 @@ func (s *PackageStore) Add(
 	}
 	meta, err := json.MarshalIndent(pkg, "", "  ")
 	if err != nil {
-		return service.PackageMutation{}, err
+		return applications.PackageMutation{}, err
 	}
 	stagedMeta := filepath.Join(staged, "meta.json")
 	if err := os.WriteFile(stagedMeta, meta, 0600); err != nil {
-		return service.PackageMutation{}, fmt.Errorf("stage package metadata: %w", err)
+		return applications.PackageMutation{}, fmt.Errorf("stage package metadata: %w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	replaced, err := s.publish(id, stagedDir, stagedMeta)
 	if err != nil {
-		return service.PackageMutation{}, err
+		return applications.PackageMutation{}, err
 	}
-	return service.PackageMutation{Package: pkg, Replaced: replaced}, nil
+	return applications.PackageMutation{Package: pkg, Replaced: replaced}, nil
 }
 
 // publish swaps a staged application directory into the committed catalog. The
@@ -198,7 +211,7 @@ func (s *PackageStore) publish(id, stagedDir, stagedMeta string) (bool, error) {
 
 // Remove deletes a stored package and its metadata.
 func (s *PackageStore) Remove(id string) error {
-	if !service.ValidApplicationID(id) {
+	if !applications.ValidApplicationID(id) {
 		return applications.ErrPackageNotFound
 	}
 	s.mu.Lock()
@@ -218,19 +231,19 @@ func (s *PackageStore) Remove(id string) error {
 // List returns every stored package, newest upload first. A package whose
 // directory exists but whose metadata does not is still listed: the catalog
 // entry it produces is real, and hiding it would make it unremovable.
-func (s *PackageStore) List() []service.Package {
+func (s *PackageStore) List() []applications.Package {
 	entries, err := os.ReadDir(filepath.Join(s.root, applications.PackageApplicationsDir))
 	if err != nil {
 		return nil
 	}
-	out := make([]service.Package, 0, len(entries))
+	out := make([]applications.Package, 0, len(entries))
 	for _, entry := range entries {
-		if !entry.IsDir() || !service.ValidApplicationID(entry.Name()) {
+		if !entry.IsDir() || !applications.ValidApplicationID(entry.Name()) {
 			continue
 		}
 		pkg, err := s.readMeta(entry.Name())
 		if err != nil {
-			pkg = service.Package{ID: entry.Name(), Name: entry.Name()}
+			pkg = applications.Package{ID: entry.Name(), Name: entry.Name()}
 		}
 		out = append(out, pkg)
 	}
@@ -249,14 +262,14 @@ func (s *PackageStore) metaPath(id string) string {
 }
 
 // readMeta reads the upload record of package id.
-func (s *PackageStore) readMeta(id string) (service.Package, error) {
+func (s *PackageStore) readMeta(id string) (applications.Package, error) {
 	raw, err := os.ReadFile(s.metaPath(id))
 	if err != nil {
-		return service.Package{}, err
+		return applications.Package{}, err
 	}
-	var pkg service.Package
+	var pkg applications.Package
 	if err := json.Unmarshal(raw, &pkg); err != nil {
-		return service.Package{}, err
+		return applications.Package{}, err
 	}
 	pkg.ID = id
 	return pkg, nil

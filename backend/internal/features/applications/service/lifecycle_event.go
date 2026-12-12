@@ -34,7 +34,7 @@ func (e *lifecycleEvents) deleted(ctx context.Context, applicationID string) {
 }
 
 // installed reports a new installed copy.
-func (e *lifecycleEvents) installed(ctx context.Context, instance Instance) {
+func (e *lifecycleEvents) installed(ctx context.Context, instance applications.Instance) {
 	if e.publisher != nil {
 		e.publisher.PublishApplicationInstalled(
 			ctx,
@@ -47,7 +47,7 @@ func (e *lifecycleEvents) installed(ctx context.Context, instance Instance) {
 }
 
 // uninstalled reports a removed installed copy.
-func (e *lifecycleEvents) uninstalled(ctx context.Context, instance Instance) {
+func (e *lifecycleEvents) uninstalled(ctx context.Context, instance applications.Instance) {
 	if e.publisher != nil {
 		e.publisher.PublishApplicationUninstalled(
 			ctx,
@@ -63,8 +63,8 @@ func (e *lifecycleEvents) uninstalled(ctx context.Context, instance Instance) {
 // transition to the status it already had is not reported.
 func (e *lifecycleEvents) transition(
 	ctx context.Context,
-	instance Instance,
-	previous, target InstanceStatus,
+	instance applications.Instance,
+	previous, target applications.InstanceStatus,
 ) {
 	if e.publisher == nil || previous == target {
 		return

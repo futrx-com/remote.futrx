@@ -17,7 +17,6 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
-	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 )
 
 type doerFunc func(*http.Request) (*http.Response, error)
@@ -214,13 +213,13 @@ func testVAPIDKey(t *testing.T) webpush.VAPIDKey {
 	return key
 }
 
-func testSubscription(t *testing.T, endpoint string) service.Subscription {
+func testSubscription(t *testing.T, endpoint string) push.Subscription {
 	t.Helper()
 	privateKey, err := ecdh.P256().GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatalf("generate subscription key: %v", err)
 	}
-	return service.Subscription{
+	return push.Subscription{
 		Endpoint: endpoint,
 		P256dh:   base64.RawURLEncoding.EncodeToString(privateKey.PublicKey().Bytes()),
 		Auth:     base64.RawURLEncoding.EncodeToString(make([]byte, 16)),

@@ -198,7 +198,7 @@ func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 		"ContextWithActor": {
 			"internal/features/run/service/run.go",               // authenticated transport or persisted application owner
 			"internal/features/previewaccess/service/service.go", // validates the forward-auth session
-			"internal/transport/http/middleware/auth.go",         // attaches the authenticated session's actor, also on application origins
+			"internal/core/transport/middleware/auth.go",         // attaches the authenticated session's actor, also on application origins
 			"internal/core/access/actor.go",
 		},
 	}

@@ -7,17 +7,17 @@ import (
 	"strings"
 	"testing"
 
-	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
-	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 func TestRebuildReadsSQLiteAndNeverRecreatesLegacyIndex(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	workspaceRoot := t.TempDir()
-	store, err := sqlitechat.New(root)
+	store, err := chatstorage.New(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,8 +46,8 @@ func TestRebuildReadsSQLiteAndNeverRecreatesLegacyIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var records []usageservice.Record
-	if err := ledger.Scan(ctx, 0, 0, func(record usageservice.Record) bool { records = append(records, record); return true }); err != nil {
+	var records []usage.Record
+	if err := ledger.Scan(ctx, 0, 0, func(record usage.Record) bool { records = append(records, record); return true }); err != nil {
 		t.Fatal(err)
 	}
 	if len(records) != 1 || records[0].ChatID != "abcd" || records[0].RunID != "new-sqlite-run" {
@@ -66,7 +66,7 @@ func TestRebuildRequiresStoppedBackendAndCompletedMigration(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	workspaceRoot := t.TempDir()
-	store, err := sqlitechat.New(root)
+	store, err := chatstorage.New(root)
 	if err != nil {
 		t.Fatal(err)
 	}

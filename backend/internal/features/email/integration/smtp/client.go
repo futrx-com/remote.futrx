@@ -54,7 +54,7 @@ func New(timeout time.Duration) *Client {
 // connect dials cfg's server over plaintext TCP or implicit TLS, upgrades
 // with STARTTLS when the mode requires it, and greets the server. It returns
 // the raw connection alongside the SMTP client so the caller can close both.
-func (c *Client) connect(ctx context.Context, cfg service.SMTPConfiguration) (net.Conn, *netsmtp.Client, error) {
+func (c *Client) connect(ctx context.Context, cfg email.SMTPConfiguration) (net.Conn, *netsmtp.Client, error) {
 	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port)))
 
 	deadline := time.Now().Add(c.timeout)
@@ -105,7 +105,7 @@ func (c *Client) connect(ctx context.Context, cfg service.SMTPConfiguration) (ne
 
 // authenticate logs in with the mechanism cfg selects, or does nothing for
 // AuthenticationNone.
-func (c *Client) authenticate(client *netsmtp.Client, cfg service.SMTPConfiguration) error {
+func (c *Client) authenticate(client *netsmtp.Client, cfg email.SMTPConfiguration) error {
 	switch cfg.Authentication {
 	case email.AuthenticationNone:
 		return nil
@@ -121,7 +121,7 @@ func (c *Client) authenticate(client *netsmtp.Client, cfg service.SMTPConfigurat
 // Verify performs a real connection and login against the server without
 // sending mail. A rejection surfaces as the server's own reply text; the
 // password itself never appears in a returned error.
-func (c *Client) Verify(ctx context.Context, cfg service.SMTPConfiguration) error {
+func (c *Client) Verify(ctx context.Context, cfg email.SMTPConfiguration) error {
 	conn, client, err := c.connect(ctx, cfg)
 	if err != nil {
 		return err
@@ -136,7 +136,7 @@ func (c *Client) Verify(ctx context.Context, cfg service.SMTPConfiguration) erro
 
 // Send authenticates (when configured) and delivers msg using cfg's From
 // address as the envelope and header sender.
-func (c *Client) Send(ctx context.Context, cfg service.SMTPConfiguration, msg service.Message) error {
+func (c *Client) Send(ctx context.Context, cfg email.SMTPConfiguration, msg service.Message) error {
 	conn, client, err := c.connect(ctx, cfg)
 	if err != nil {
 		return err

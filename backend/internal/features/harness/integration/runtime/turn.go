@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"log"
 	"time"
 
@@ -113,7 +114,7 @@ func RunTurn(ctx context.Context, spec TurnSpec, req service.RunRequest, emit fu
 	}
 	if turn.Request.RequireAccountHome {
 		if turn.AccountHome == nil {
-			return service.ErrUnverifiedSession
+			return harness.ErrUnverifiedSession
 		}
 		if err := VerifyAccountSession(ctx, turn.Request.Provider, turn.Request.ResumeID, turn.ContainerName(),
 			turn.AccountHome.HostHome, turn.AccountHome.ContainerHome); err != nil {

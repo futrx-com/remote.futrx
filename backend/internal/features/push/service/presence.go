@@ -75,7 +75,7 @@ func (p *Presence) Record(caller coreaccess.Caller, report PresenceReport) error
 	if p == nil {
 		return nil
 	}
-	email := NormalizeEmail(caller.Email)
+	email := push.NormalizeEmail(caller.Email)
 	if email == "" {
 		return push.ErrInvalidIdentity
 	}
@@ -99,7 +99,7 @@ func (p *Presence) IsWatching(email, chatID string) bool {
 	if p == nil {
 		return false
 	}
-	email, chatID = NormalizeEmail(email), strings.TrimSpace(chatID)
+	email, chatID = push.NormalizeEmail(email), strings.TrimSpace(chatID)
 	if email == "" || chatID == "" {
 		return false
 	}

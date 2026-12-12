@@ -164,8 +164,8 @@ func startFakeServer(t *testing.T, behavior fakeServerBehavior) (addr string, re
 // plainCfg is an authenticated STARTTLS configuration for the fake server at
 // addr. The client dials 127.0.0.1, which net/smtp treats as local, so PLAIN
 // credentials may be sent without TLS in the tests that switch TLS off.
-func plainCfg(addr string) service.SMTPConfiguration {
-	return service.SMTPConfiguration{
+func plainCfg(addr string) email.SMTPConfiguration {
+	return email.SMTPConfiguration{
 		Host: "127.0.0.1", Port: fakeServerPort(addr), TLSMode: email.TLSModeSTARTTLS,
 		Authentication: email.AuthenticationPlain,
 		Username:       "user@example.com", Password: "abcd1234abcd1234",
@@ -260,7 +260,7 @@ func TestClientVerify(t *testing.T) {
 
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		cfg := service.SMTPConfiguration{
+		cfg := email.SMTPConfiguration{
 			Host: "127.0.0.1", Port: fakeServerPort(addr), TLSMode: email.TLSModeNone,
 			Authentication: email.AuthenticationNone, FromAddress: "relay@example.com",
 		}

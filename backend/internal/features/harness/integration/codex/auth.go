@@ -9,9 +9,9 @@ import (
 	"regexp"
 	"strings"
 
+	output "github.com/futrx-com/remote.futrx.com/internal/core/output"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 var (

@@ -3,10 +3,11 @@ package tests
 import (
 	"context"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"testing"
 	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 const testAdminPassword = "correct horse battery staple"
@@ -111,7 +112,7 @@ func TestTwoFactorEnabledRequiresChallengeIndependentlyOfOtherFlags(t *testing.T
 // involved, still supersedes an earlier device once the flag is on.
 func TestSingleSessionSupersedesWithoutTwoFactor(t *testing.T) {
 	svc, email := newTestServiceWithLocalAdmin(t)
-	if err := svc.SetSecurityPreferences(context.Background(), email, service.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(context.Background(), email, auth.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 
@@ -142,7 +143,7 @@ func TestSingleSessionSupersedesWithoutTwoFactor(t *testing.T) {
 // single-session enforcement.
 func TestHistoryEnabledAloneRecordsSignIns(t *testing.T) {
 	svc, email := newTestServiceWithLocalAdmin(t)
-	if err := svc.SetSecurityPreferences(context.Background(), email, service.SecurityPreferences{HistoryEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(context.Background(), email, auth.SecurityPreferences{HistoryEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 
@@ -188,7 +189,7 @@ func TestRecoveryCodeAlertRequiresTwoFactorAndFiresOnRecoveryCodeUse(t *testing.
 	if err != nil {
 		t.Fatalf("ConfirmTwoFactorEnrollment: %v", err)
 	}
-	if err := svc.SetSecurityPreferences(context.Background(), email, service.SecurityPreferences{RecoveryCodeAlertEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(context.Background(), email, auth.SecurityPreferences{RecoveryCodeAlertEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 

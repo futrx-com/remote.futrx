@@ -17,7 +17,7 @@ import (
 )
 
 func TestProjectInstallationReturnsAcceptedAndKeepsScopeBoundaries(t *testing.T) {
-	app := service.Application{ID: "test-ui", Name: "Test", Scopes: []service.Scope{applications.ScopeProject, applications.ScopeGlobal}}
+	app := service.Application{ID: "test-ui", Name: "Test", Scopes: []applications.Scope{applications.ScopeProject, applications.ScopeGlobal}}
 	store, err := storage.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func TestGlobalInstallationEndpointsRequireAuthentication(t *testing.T) {
 // Global installations are administration: only an administrator follows or
 // starts them, and every answer is uncacheable.
 func TestHTTPGlobalInstallationRoutes(t *testing.T) {
-	app := service.Application{ID: "test-ui", Name: "Test", Scopes: []service.Scope{applications.ScopeGlobal}}
+	app := service.Application{ID: "test-ui", Name: "Test", Scopes: []applications.Scope{applications.ScopeGlobal}}
 	store := httpNewStore()
 	mux := httpMux(transport.New(service.New(httpNewRegistry(app), store, nil, nil, nil)))
 	const route = "/api/applications/installations"

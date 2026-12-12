@@ -118,7 +118,7 @@ func TestContains(t *testing.T) {
 		{"/w/../x", "/w", false},
 		{"relative", "/w", false},
 	} {
-		if got := service.Contains(tc.path, tc.root); got != tc.want {
+		if got := workspacefiles.Contains(tc.path, tc.root); got != tc.want {
 			t.Fatalf("Contains(%q, %q) = %v, want %v", tc.path, tc.root, got, tc.want)
 		}
 	}

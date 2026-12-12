@@ -1,0 +1,4 @@
+{
+  "id": "remove-orphaned-project-applications",
+  "description": "Remove project-scoped application installation records left behind after a project was deleted."
+}

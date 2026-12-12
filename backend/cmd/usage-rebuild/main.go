@@ -21,13 +21,13 @@ import (
 	"sort"
 	"strings"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 func main() {
@@ -45,28 +45,25 @@ func main() {
 }
 
 func run(ctx context.Context, dataDir, workspaceRoot string, dryRun bool) error {
-	chats, err := sqlitechat.New(dataDir)
+	chats, err := chatservice.OpenDatabase(ctx, dataDir)
 	if err != nil {
-		return fmt.Errorf("open chat store (stop the backend before offline rebuild): %w", err)
+		return fmt.Errorf("open conversations (stop the backend and migrate them before an offline rebuild): %w", err)
 	}
 	defer chats.Close()
-	if err := chats.EnsureRuntimeReady(ctx, dataDir); err != nil {
-		return fmt.Errorf("conversation migration required before usage rebuild: %w", err)
-	}
-	projects, err := projectstorage.NewWithWorkspaceRoot(dataDir, workspaceRoot)
+	projects, err := projectservice.Open(dataDir, workspaceRoot, projectservice.ContainerDependencies{})
 	if err != nil {
 		return fmt.Errorf("open project store: %w", err)
 	}
-	ledger, err := usagestorage.New(dataDir)
+	var wrappers []usageservice.StoreWrapper
+	if dryRun {
+		wrappers = append(wrappers, func(ledger usageservice.Repository) usageservice.Repository {
+			return readOnlyRepository{Repository: ledger}
+		})
+	}
+	service, err := usageservice.Open(dataDir, projects, chats, wrappers...)
 	if err != nil {
 		return fmt.Errorf("open usage store: %w", err)
 	}
-
-	var repository usageservice.Repository = ledger
-	if dryRun {
-		repository = readOnlyRepository{Repository: ledger}
-	}
-	service := usageservice.New(repository, projectDirectory{store: projects}, chats)
 
 	// Whoever runs this command on the host, with the backend stopped, is an
 	// administrator of it.
@@ -97,27 +94,6 @@ func formatMonths(months []string) string {
 	return " (" + strings.Join(months, ", ") + ")"
 }
 
-// projectDirectory adapts the plain project store to the ledger's directory
-// port. Offline there is no caller, so every project is visible.
-type projectDirectory struct {
-	store projectservice.Repository
-}
-
-func (d projectDirectory) Get(
-	ctx context.Context,
-	id projectservice.ID,
-) (projectservice.Meta, error) {
-	return d.store.Get(ctx, id)
-}
-
-func (d projectDirectory) ListVisible(
-	ctx context.Context,
-	_ string,
-	_ bool,
-) ([]projectservice.Meta, error) {
-	return d.store.List(ctx)
-}
-
 // readOnlyRepository makes -dry-run genuinely read-only: the rebuild still
 // computes every record, but the write back to disk is dropped.
 type readOnlyRepository struct {
@@ -126,12 +102,12 @@ type readOnlyRepository struct {
 
 func (r readOnlyRepository) ReplaceAll(
 	_ context.Context,
-	records []usageservice.Record,
+	records []usage.Record,
 ) ([]string, error) {
 	seen := map[string]struct{}{}
 	months := make([]string, 0, 2)
 	for _, record := range records {
-		month := usageservice.MonthKey(record.At)
+		month := usage.MonthKey(record.At)
 		if _, ok := seen[month]; ok {
 			continue
 		}

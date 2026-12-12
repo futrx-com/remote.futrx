@@ -2,13 +2,14 @@ package httphandlers
 
 import (
 	"context"
-	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 )
 
 type stubAgentQuota struct {
@@ -30,7 +31,7 @@ func (s *stubAgentQuota) View() []harnessquota.AccountView {
 }
 
 func TestAgentQuotaResponseAndGuards(t *testing.T) {
-	_, auth, _ := newAuditTestHandler(t)
+	auth := newMembershipRoutesFixture(t).auth
 	token, err := auth.IssueSession(context.Background(), authservice.User{
 		Email: "member@example.com", Sub: "google-member",
 	}, authfeature.SignInMethodGoogle, "", "")
@@ -54,15 +55,15 @@ func TestAgentQuotaResponseAndGuards(t *testing.T) {
 		{"invalid session", http.MethodGet, NewAgentQuotaHandler(&stubAgentQuota{}, auth), "invalid", 401, `{"error":"authentication required"}`},
 		{"nil readings", http.MethodGet, NewAgentQuotaHandler(&stubAgentQuota{}, auth), token, 200, `{"accounts":[]}`},
 		{"saved account, host login and failed read", http.MethodGet, NewAgentQuotaHandler(&stubAgentQuota{accounts: []harnessquota.AccountView{
-			{AccountQuota: harnessquota.AccountQuota{Provider: "codex", Session: &harness.Quota{Window: harness.QuotaWindowSession, UsedPercent: &zero, MeasuredAt: 123}}},
-			{AccountQuota: harnessquota.AccountQuota{Provider: "codex", AccountID: "work", Weekly: &harness.Quota{Window: harness.QuotaWindowWeekly, Status: "allowed", MeasuredAt: 456}}},
+			{AccountQuota: harnessquota.AccountQuota{Provider: "codex", Session: &harnessservice.Quota{Window: harnessservice.QuotaWindowSession, UsedPercent: &zero, MeasuredAt: 123}}},
+			{AccountQuota: harnessquota.AccountQuota{Provider: "codex", AccountID: "work", Weekly: &harnessservice.Quota{Window: harnessservice.QuotaWindowWeekly, Status: "allowed", MeasuredAt: 456}}},
 			{AccountQuota: harnessquota.AccountQuota{Provider: "codex", AccountID: "spare"}, Error: "sign-in expired"},
 		}}, auth), token, 200, `{"accounts":[` +
 			`{"provider":"codex","session":{"window":"session","usedPercent":0,"measuredAt":123}},` +
 			`{"provider":"codex","accountId":"work","weekly":{"window":"weekly","status":"allowed","measuredAt":456}},` +
 			`{"provider":"codex","accountId":"spare","error":"sign-in expired"}]}`},
 		{"reported window without auth", http.MethodGet, NewAgentQuotaHandler(&stubAgentQuota{accounts: []harnessquota.AccountView{{
-			AccountQuota: harnessquota.AccountQuota{Provider: "claude", AccountID: "work", Weekly: &harness.Quota{Window: harness.QuotaWindowWeekly, Status: "allowed", MeasuredAt: 456}},
+			AccountQuota: harnessquota.AccountQuota{Provider: "claude", AccountID: "work", Weekly: &harnessservice.Quota{Window: harnessservice.QuotaWindowWeekly, Status: "allowed", MeasuredAt: 456}},
 		}}}, nil), "", 200, `{"accounts":[{"provider":"claude","accountId":"work","weekly":{"window":"weekly","status":"allowed","measuredAt":456}}]}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {

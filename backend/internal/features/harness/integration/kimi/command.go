@@ -7,11 +7,11 @@ import (
 	"slices"
 	"strings"
 
+	output "github.com/futrx-com/remote.futrx.com/internal/core/output"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 // colorCode matches the terminal colors kimi may add to its diagnostics.

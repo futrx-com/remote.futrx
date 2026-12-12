@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	output "github.com/futrx-com/remote.futrx.com/internal/core/output"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 // ProcessOptions configures RunProcess: the name and log ID in its log lines,

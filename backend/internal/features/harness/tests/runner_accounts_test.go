@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"os"
 	"path/filepath"
 	"slices"
@@ -709,7 +710,7 @@ func TestRunnerSavedAccountResumeStaysInItsHome(t *testing.T) {
 		{"no account", service.RunRequest{ConversationID: "chat", ResumeID: "s-1", RequireAccountHome: true}},
 		{"unsafe session", service.RunRequest{ConversationID: "chat", AccountID: "one", ResumeID: "../s-1", RequireAccountHome: true}},
 	} {
-		if _, err := a.tryRun(t, "refused", tc.req); !errors.Is(err, service.ErrUnverifiedSession) || a.recorded("refused", "env") != "" {
+		if _, err := a.tryRun(t, "refused", tc.req); !errors.Is(err, harness.ErrUnverifiedSession) || a.recorded("refused", "env") != "" {
 			t.Fatalf("%s: run = %v", tc.name, err)
 		}
 	}

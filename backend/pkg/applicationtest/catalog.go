@@ -17,10 +17,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
-	"github.com/futrx-com/remote.futrx.com/pkg/applications"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 // Registry loads the catalog compiled into this build through Remote's real
@@ -59,7 +59,7 @@ func BackendRoutes(t *testing.T, id string, want []string) {
 	t.Cleanup(host.Shutdown)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	descriptor, err := host.Ensure(ctx, applications.Instance{
+	descriptor, err := host.Ensure(ctx, api.Instance{
 		ID: id + "-builtin", ApplicationID: app.ID, ApplicationName: app.Name,
 		ApplicationVersion: app.Version, Scope: "project", ProjectID: "p1", ContainerName: "project-demo",
 	})
@@ -141,7 +141,7 @@ func BuildContainer(t *testing.T, script []byte, command string) {
 	build := exec.CommandContext(ctx, goTool, "build", "-mod=mod", "-buildvcs=false", "-o", filepath.Join(t.TempDir(), command), "./cmd/"+command)
 	build.Dir = directory
 	build.Env = append(os.Environ(), "GOWORK=off", "CGO_ENABLED=0",
-		"GOTOOLCHAIN=go"+constants.ApplicationContainerGoVersion)
+		"GOTOOLCHAIN=go"+applications.ContainerGoVersion)
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("generated container module: %v\n%s", err, output)
 	}

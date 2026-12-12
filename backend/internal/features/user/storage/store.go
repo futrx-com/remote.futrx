@@ -16,10 +16,7 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
-	"github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 )
-
-var _ service.Repository = (*Store)(nil)
 
 // Store keeps the user directory in one JSON file. It implements
 // service.Repository.
@@ -31,7 +28,7 @@ type Store struct {
 
 // usersFile is the shape of users.json.
 type usersFile struct {
-	Users []service.User `json:"users"`
+	Users []user.User `json:"users"`
 }
 
 // New returns a Store that keeps its file in dataDir, creating the folder if
@@ -44,7 +41,7 @@ func New(dataDir string) (*Store, error) {
 }
 
 // List returns every user, sorted by email.
-func (s *Store) List(_ context.Context) ([]service.User, error) {
+func (s *Store) List(_ context.Context) ([]user.User, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -52,7 +49,7 @@ func (s *Store) List(_ context.Context) ([]service.User, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]service.User, 0, len(m))
+	out := make([]user.User, 0, len(m))
 	for _, u := range m {
 		out = append(out, u)
 	}
@@ -61,8 +58,8 @@ func (s *Store) List(_ context.Context) ([]service.User, error) {
 }
 
 // Get returns the user stored under email, or nil when there is none.
-func (s *Store) Get(_ context.Context, email string) (*service.User, error) {
-	em := service.NormalizeEmail(email)
+func (s *Store) Get(_ context.Context, email string) (*user.User, error) {
+	em := user.NormalizeEmail(email)
 	if em == "" {
 		return nil, nil
 	}
@@ -80,8 +77,8 @@ func (s *Store) Get(_ context.Context, email string) (*service.User, error) {
 }
 
 // Add stores u, or returns ErrAlreadyExists when its email is taken.
-func (s *Store) Add(_ context.Context, u service.User) error {
-	em := service.NormalizeEmail(u.Email)
+func (s *Store) Add(_ context.Context, u user.User) error {
+	em := user.NormalizeEmail(u.Email)
 	if em == "" {
 		return user.ErrInvalidEmail
 	}
@@ -101,7 +98,7 @@ func (s *Store) Add(_ context.Context, u service.User) error {
 
 // Remove deletes the user stored under email, or returns ErrNotFound.
 func (s *Store) Remove(_ context.Context, email string) error {
-	em := service.NormalizeEmail(email)
+	em := user.NormalizeEmail(email)
 	if em == "" {
 		return user.ErrInvalidEmail
 	}
@@ -120,8 +117,8 @@ func (s *Store) Remove(_ context.Context, email string) error {
 
 // SetRole changes the role of the user stored under email, or returns
 // ErrNotFound.
-func (s *Store) SetRole(_ context.Context, email string, role service.Role) error {
-	em := service.NormalizeEmail(email)
+func (s *Store) SetRole(_ context.Context, email string, role user.Role) error {
+	em := user.NormalizeEmail(email)
 	if em == "" {
 		return user.ErrInvalidEmail
 	}
@@ -153,29 +150,29 @@ func (s *Store) Count(_ context.Context) (int, error) {
 
 // loadLocked reads the file into a map keyed by normalized email. A missing
 // or empty file is an empty directory. The caller holds s.mu.
-func (s *Store) loadLocked() (map[string]service.User, error) {
+func (s *Store) loadLocked() (map[string]user.User, error) {
 	raw, err := os.ReadFile(s.path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return map[string]service.User{}, nil
+			return map[string]user.User{}, nil
 		}
 		return nil, err
 	}
 	var f usersFile
 	if len(raw) == 0 {
-		return map[string]service.User{}, nil
+		return map[string]user.User{}, nil
 	}
 	if err := json.Unmarshal(raw, &f); err != nil {
 		return nil, fmt.Errorf("parse users.json: %w", err)
 	}
-	m := make(map[string]service.User, len(f.Users))
+	m := make(map[string]user.User, len(f.Users))
 	for _, u := range f.Users {
-		em := service.NormalizeEmail(u.Email)
+		em := user.NormalizeEmail(u.Email)
 		if em == "" {
 			continue
 		}
 		u.Email = em
-		u.Role = service.NormalizeRole(string(u.Role))
+		u.Role = user.NormalizeRole(string(u.Role))
 		m[em] = u
 	}
 	return m, nil
@@ -183,8 +180,8 @@ func (s *Store) loadLocked() (map[string]service.User, error) {
 
 // saveLocked writes m sorted by email, replacing the file through a temporary
 // copy. The caller holds s.mu.
-func (s *Store) saveLocked(m map[string]service.User) error {
-	out := usersFile{Users: make([]service.User, 0, len(m))}
+func (s *Store) saveLocked(m map[string]user.User) error {
+	out := usersFile{Users: make([]user.User, 0, len(m))}
 	for _, u := range m {
 		out.Users = append(out.Users, u)
 	}

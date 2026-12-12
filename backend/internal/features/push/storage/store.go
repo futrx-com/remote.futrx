@@ -18,10 +18,7 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 )
-
-var _ service.Repository = (*Store)(nil)
 
 // Store keeps each user's subscriptions in its own JSON file and the VAPID key
 // pair beside them, and serializes every read and write. It implements
@@ -34,8 +31,8 @@ type Store struct {
 
 // userRecord is the on-disk shape of one user's subscriptions file.
 type userRecord struct {
-	Email         string                 `json:"email"`
-	Subscriptions []service.Subscription `json:"subscriptions"`
+	Email         string              `json:"email"`
+	Subscriptions []push.Subscription `json:"subscriptions"`
 }
 
 // vapidRecord is the on-disk shape of the VAPID key file.
@@ -56,7 +53,7 @@ func New(dataDir string) (*Store, error) {
 
 // List returns the user's subscriptions, or none when they have never
 // registered a device.
-func (s *Store) List(ctx context.Context, email string) ([]service.Subscription, error) {
+func (s *Store) List(ctx context.Context, email string) ([]push.Subscription, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -72,7 +69,7 @@ func (s *Store) List(ctx context.Context, email string) ([]service.Subscription,
 
 // Save stores subscription for the user, replacing the one with the same
 // endpoint, and keeps the file ordered by creation time.
-func (s *Store) Save(ctx context.Context, email string, subscription service.Subscription) error {
+func (s *Store) Save(ctx context.Context, email string, subscription push.Subscription) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -83,7 +80,7 @@ func (s *Store) Save(ctx context.Context, email string, subscription service.Sub
 	if err != nil {
 		return err
 	}
-	record.Email = service.NormalizeEmail(email)
+	record.Email = push.NormalizeEmail(email)
 
 	replaced := false
 	for index, existing := range record.Subscriptions {
@@ -201,7 +198,7 @@ func (s *Store) read(email string) (userRecord, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return userRecord{Email: service.NormalizeEmail(email)}, nil
+			return userRecord{Email: push.NormalizeEmail(email)}, nil
 		}
 		return userRecord{}, fmt.Errorf("read push subscriptions: %w", err)
 	}
@@ -234,7 +231,7 @@ func (s *Store) write(email string, record userRecord) error {
 // path hashes the email so a directory listing does not enumerate the users of
 // this server, matching the user-settings store.
 func (s *Store) path(email string) (string, error) {
-	normalized := service.NormalizeEmail(email)
+	normalized := push.NormalizeEmail(email)
 	if normalized == "" {
 		return "", push.ErrInvalidIdentity
 	}

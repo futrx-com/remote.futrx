@@ -40,7 +40,7 @@ const (
 )
 
 const (
-	layerRoot        = "root" // the feature folder itself: constants.go and errors.go
+	layerRoot        = "root" // the feature folder itself: constants.go, errors.go, and its data types
 	layerService     = "service"
 	layerStorage     = "storage"
 	layerTransport   = "transport"
@@ -252,9 +252,6 @@ func (c *checker) checkFile(f *sourceFile) {
 		c.checkNames(f)
 		if f.loc.zone == zoneFeature {
 			c.checkTestPlacement(f)
-			if f.loc.layer == layerRoot && !f.test && rootFiles[f.name].rule == "" {
-				c.add(ruleFeatureLayout, f.path, f.name, "the feature folder holds only constants.go and errors.go; move other Go code into a layer folder")
-			}
 		}
 		if !f.test {
 			c.checkCalls(f)
@@ -318,8 +315,6 @@ func legacyClass(dir string) string {
 	switch {
 	case dir == "internal/config":
 		return "core:config"
-	case dir == "internal/transport/http":
-		return "core:transport"
 	case parts[1] == "service":
 		return classLegacyService
 	case parts[1] == "stores":
@@ -336,18 +331,18 @@ func legacyClass(dir string) string {
 // standard library and third-party modules (see forbiddenPackages).
 // "core:*" allows every core area.
 var allowedImports = map[string]map[string]bool{
-	layerRoot:        set(classShared),
-	layerService:     set("self-root", "self-service", "self-internal", classOtherRoot, classOtherService, classLegacyService, "core:access", "core:audit", "core:events", "core:version", classShared),
-	layerStorage:     set("self-root", "self-service", "self-internal", "core:storage", classShared),
+	layerRoot:        set(classOtherRoot, classLegacyService, classShared),
+	layerService:     set("self-root", "self-service", "self-storage", "self-internal", classOtherRoot, classOtherService, classLegacyService, "core:access", "core:audit", "core:events", "core:output", "core:version", classShared),
+	layerStorage:     set("self-root", "self-internal", "core:storage", classShared),
 	layerTransport:   set("self-root", "self-service", "self-internal", "core:transport", classShared),
 	layerIntegration: set("self-root", "self-service", "self-integration", "self-internal", "core:*", classLegacyIntegration, classShared),
 	layerInternal:    set("self-root", "self-service", "core:*", classShared),
 }
 
 var importRules = map[string]string{
-	layerRoot:        "constants.go and errors.go may import only shared packages",
-	layerService:     "service/ may import its feature's constants, errors, and other service/ packages, other features' constants, errors, and service/, core/access, core/audit, core/events, core/version, and shared packages",
-	layerStorage:     "storage/ may import only its own feature's constants, errors, and service/, core/storage, and shared packages",
+	layerRoot:        "the feature folder (constants, errors, and data types) may import only other features' roots, legacy services, and shared packages",
+	layerService:     "service/ may import its feature's root, storage/, and other service/ packages, other features' roots and service/, core/access, core/audit, core/events, core/output, core/version, and shared packages",
+	layerStorage:     "storage/ may import only its own feature's root (constants, errors, and data types), core/storage, and shared packages",
 	layerTransport:   "transport/ may import only its own feature's constants, errors, and service/, core/transport, and shared packages",
 	layerIntegration: "integration/<system>/ may import only its own feature's constants, errors, service/, and other integration/ packages, core, and shared packages",
 	layerInternal:    "internal/ may import only its own feature's constants, errors, and service/, core, and shared packages",
@@ -389,15 +384,29 @@ func (c *checker) checkImports(f *sourceFile) {
 					fmt.Sprintf("core may not import %s (%s)", target, describe(class)))
 			}
 		case zoneApp:
-			if class == classOtherSub {
+			// A test of the wiring builds several features end to end, so
+			// only production files are held to one feature per file.
+			if class == classOtherSub && !f.test {
 				owner := locate(target).feature
+				if locate(target).layer == layerStorage {
+					c.add(ruleWiring, f.path, target,
+						fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, owner))
+				}
 				if f.name != owner+".go" && f.name != owner+"_test.go" {
 					c.add(ruleAppWiring, f.path, target,
 						fmt.Sprintf("only internal/app/%s.go may import %s", owner, target))
 				}
 			}
 		default:
-			if class == classOtherSub && !composes(f) {
+			if class != classOtherSub {
+				break
+			}
+			t := locate(target)
+			switch {
+			case t.layer == layerStorage && !f.test:
+				c.add(ruleWiring, f.path, target,
+					fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, t.feature))
+			case t.layer != layerStorage && !composes(f):
 				c.add(ruleWiring, f.path, target,
 					fmt.Sprintf("imports %s; call the feature's service/ instead", target))
 			}
@@ -440,10 +449,11 @@ func (c *checker) checkImportName(f *sourceFile, spec *ast.ImportSpec, target st
 	}
 }
 
-// composes reports whether f may import a feature's storage/, transport/, or
-// integration/: the commands under cmd/ are composition roots, the legacy
-// wiring packages compose until internal/app replaces them, and a legacy test
-// may assemble real implementations as the wiring does.
+// composes reports whether f may import a feature's transport/ or
+// integration/ (only the feature's own service/ opens its storage/): the
+// commands under cmd/ are composition roots, the legacy wiring package
+// composes until internal/app replaces it, and a legacy test may assemble
+// real implementations as the wiring does.
 func composes(f *sourceFile) bool {
 	if strings.HasPrefix(f.loc.dir, "cmd/") || legacyWiring[f.loc.dir] {
 		return true
@@ -837,7 +847,7 @@ func (c *checker) checkTypesFirst(f *sourceFile) {
 // count. A feature's constants.go and errors.go are skipped: a function or
 // type there is already reported under their own rule.
 func (c *checker) checkDocComments(f *sourceFile) {
-	if (f.loc.zone == zoneFeature && f.loc.layer == layerRoot) || c.holderFile(f).rule != "" {
+	if c.holderFile(f).rule != "" {
 		return
 	}
 	for _, decl := range f.ast.Decls {

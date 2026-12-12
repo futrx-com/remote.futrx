@@ -11,7 +11,7 @@ import (
 	"time"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	accountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/gorilla/websocket"
@@ -19,7 +19,7 @@ import (
 
 type streamAccountPolicy struct {
 	revoked  atomic.Bool
-	provider harness.ProviderID
+	provider harnessservice.ProviderID
 }
 
 func (p *streamAccountPolicy) Require(ctx context.Context, check rbac.Check) error {
@@ -39,14 +39,14 @@ func (streamAccounts) AccountsSnapshot() harnessauth.AccountsSnapshot {
 	return harnessauth.AccountsSnapshot{ActiveAccountID: "private", Items: []harnessauth.Account{{ID: "private", Label: "Private label"}, {ID: "team", Label: "Team"}}}
 }
 func TestAccountStatusStreamsFilterAndRefreshRevocationWithoutProviderEvents(t *testing.T) {
-	for _, provider := range []harness.ProviderID{harness.ProviderClaude, harness.ProviderCodex, harness.ProviderMiniMax, harness.ProviderKimi} {
+	for _, provider := range []harnessservice.ProviderID{harnessservice.ProviderClaude, harnessservice.ProviderCodex, harnessservice.ProviderMiniMax, harnessservice.ProviderKimi} {
 		t.Run(string(provider), func(t *testing.T) {
 			t.Parallel()
 			testAccountStatusStream(t, provider)
 		})
 	}
 }
-func testAccountStatusStream(t *testing.T, provider harness.ProviderID) {
+func testAccountStatusStream(t *testing.T, provider harnessservice.ProviderID) {
 	bindings, _ := newSocketTestBindings()
 	for i := range bindings {
 		if bindings[i].ID() == provider {

@@ -33,11 +33,11 @@ func (d *diagnostics) List(_ context.Context, name string) ([]service.ContainerA
 
 func TestContainerDiagnosticsUseProjectContainerAndLimits(t *testing.T) {
 	ctx := context.Background()
-	meta := service.Meta{ID: "abcd", ContainerName: "container"}
+	meta := project.Meta{ID: "abcd", ContainerName: "container"}
 	repo := &startTestRepository{meta: meta}
 	d := &diagnostics{addresses: []string{"::1", "10.0.0.1"}}
 	svc := service.New(repo, service.ContainerDependencies{Inspector: d, Network: d, Listeners: d}, nil, nil, service.WithAuthorizer(allowAllAuthorizer{}))
-	limits := service.ContainerLimits{CPU: "2"}
+	limits := project.ContainerLimits{CPU: "2"}
 	snapshot, err := svc.SetContainerLimits(ctx, meta.ID, limits)
 	if err != nil || snapshot.LimitOverrides == nil || *snapshot.LimitOverrides != limits || snapshot.Name != meta.ContainerName {
 		t.Fatalf("set limits returned %+v, %v", snapshot, err)
@@ -74,15 +74,15 @@ func TestContainerDiagnosticsUseProjectContainerAndLimits(t *testing.T) {
 func TestReconcileRecordsObservedContainerState(t *testing.T) {
 	for _, tc := range []struct {
 		state service.ContainerState
-		want  service.Status
+		want  project.Status
 	}{
 		{project.ContainerStateStopped, project.StatusStopped},
 		{project.ContainerStateMissing, project.StatusMissing},
 		{project.ContainerStateFrozen, project.StatusUnknown},
 	} {
 		t.Run(string(tc.state), func(t *testing.T) {
-			limits := &service.ContainerLimits{CPU: "2"}
-			repo := &startTestRepository{meta: service.Meta{ID: "abcd", ContainerName: "container", Status: project.StatusRunning, ResourceLimits: limits}}
+			limits := &project.ContainerLimits{CPU: "2"}
+			repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "container", Status: project.StatusRunning, ResourceLimits: limits}}
 			svc := service.New(repo, service.ContainerDependencies{Lifecycle: &startTestLifecycle{state: tc.state}}, nil, nil)
 			if err := svc.Reconcile(context.Background()); err != nil || repo.meta.Status != tc.want || repo.meta.ResourceLimits != limits {
 				t.Fatalf("reconcile returned %+v, %v", repo.meta, err)

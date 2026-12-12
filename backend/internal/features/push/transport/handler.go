@@ -110,7 +110,7 @@ func (h *Handler) handleSubscriptions(w http.ResponseWriter, r *http.Request) {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return
 		}
-		err := h.service.Subscribe(r.Context(), caller, service.Subscription{
+		err := h.service.Subscribe(r.Context(), caller, push.Subscription{
 			Endpoint:  body.Endpoint,
 			P256dh:    body.Keys.P256dh,
 			Auth:      body.Keys.Auth,

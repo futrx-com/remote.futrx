@@ -24,10 +24,10 @@ type Application struct {
 	// Source is filled in by the registry, not accepted from application.json:
 	// it says whether this entry is built into the server or came from an
 	// uploaded package, which is what tells the UI whether it can be removed.
-	Source ApplicationSource `json:"source,omitempty"`
-	Scopes []Scope           `json:"scopes"`
-	Port   Port              `json:"port"`
-	Env    []EnvVar          `json:"env,omitempty"`
+	Source ApplicationSource    `json:"source,omitempty"`
+	Scopes []applications.Scope `json:"scopes"`
+	Port   Port                 `json:"port"`
+	Env    []EnvVar             `json:"env,omitempty"`
 
 	// GloballyInstalledInsideContainers decides where a global install lands:
 	// true installs a project instance into every existing project container,
@@ -81,20 +81,14 @@ type Application struct {
 	Skills []string `json:"skills,omitempty"`
 }
 
-// Scope selects where an application runs.
-type Scope string
-
-// Protocol is the transport a proxy device forwards.
-type Protocol string
-
 // Port describes how an application exposes itself.
 type Port struct {
 	// Internal is the port the software listens on inside the container.
 	Internal int `json:"internal"`
 	// DefaultExternal is the preferred host port; the allocator falls back to
 	// the next free port when it is taken.
-	DefaultExternal int      `json:"defaultExternal"`
-	Protocol        Protocol `json:"protocol"`
+	DefaultExternal int                   `json:"defaultExternal"`
+	Protocol        applications.Protocol `json:"protocol"`
 	// BindAddress is the host interface the proxy device listens on. Defaults
 	// to 127.0.0.1 so databases are not published to the public internet.
 	BindAddress string `json:"bindAddress,omitempty"`
@@ -292,7 +286,7 @@ func (application Application) MarshalJSON() ([]byte, error) {
 }
 
 // SupportsScope reports whether the application may be installed at the given scope.
-func (application Application) SupportsScope(s Scope) bool {
+func (application Application) SupportsScope(s applications.Scope) bool {
 	for _, sc := range application.Scopes {
 		if sc == s {
 			return true
@@ -300,9 +294,6 @@ func (application Application) SupportsScope(s Scope) bool {
 	}
 	return false
 }
-
-// Valid reports whether s is a known scope.
-func (s Scope) Valid() bool { return s == applications.ScopeGlobal || s == applications.ScopeProject }
 
 // Valid reports whether a is a known access level.
 func (a BackendAccess) Valid() bool {

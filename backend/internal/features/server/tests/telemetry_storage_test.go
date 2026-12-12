@@ -11,7 +11,6 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
-	"github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
 )
 
@@ -124,7 +123,7 @@ func TestInstallationIDReportsDiskFailures(t *testing.T) {
 
 func TestAttemptPersistsAcrossStoreInstances(t *testing.T) {
 	dataDir := t.TempDir()
-	want := service.ReportAttempt{
+	want := server.ReportAttempt{
 		Version: "0.21.0",
 		At:      time.Date(2026, time.September, 27, 12, 0, 0, 0, time.UTC),
 	}
@@ -152,7 +151,7 @@ func TestAttemptPersistsAcrossStoreInstances(t *testing.T) {
 
 func TestNoAttemptBeforeTheFirstReport(t *testing.T) {
 	got, found, err := storage.NewTelemetryStore(t.TempDir()).LastAttempt()
-	if err != nil || found || got != (service.ReportAttempt{}) {
+	if err != nil || found || got != (server.ReportAttempt{}) {
 		t.Fatalf("attempt = %+v, found = %t, err = %v; want none", got, found, err)
 	}
 }
@@ -166,7 +165,7 @@ func TestMalformedAttemptIsTreatedAsMissing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if found || got != (service.ReportAttempt{}) {
+		if found || got != (server.ReportAttempt{}) {
 			t.Fatalf("%s: attempt = %+v, found = %t; want missing", content, got, found)
 		}
 	}
@@ -183,12 +182,12 @@ func TestAttemptReportsDiskFailures(t *testing.T) {
 	t.Run("not replaceable", func(t *testing.T) {
 		dataDir := t.TempDir()
 		obstruct(t, telemetryPath(dataDir, "version-report-state.json"))
-		if err := storage.NewTelemetryStore(dataDir).SaveAttempt(service.ReportAttempt{Version: "0.21.0", At: time.Now()}); err == nil {
+		if err := storage.NewTelemetryStore(dataDir).SaveAttempt(server.ReportAttempt{Version: "0.21.0", At: time.Now()}); err == nil {
 			t.Fatal("saving over a folder succeeded")
 		}
 	})
 	t.Run("folder cannot be created", func(t *testing.T) {
-		if err := storage.NewTelemetryStore(danglingDataDir(t)).SaveAttempt(service.ReportAttempt{Version: "0.21.0", At: time.Now()}); err == nil {
+		if err := storage.NewTelemetryStore(danglingDataDir(t)).SaveAttempt(server.ReportAttempt{Version: "0.21.0", At: time.Now()}); err == nil {
 			t.Fatal("saving into a missing data folder succeeded")
 		}
 	})

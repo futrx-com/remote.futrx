@@ -3,15 +3,17 @@ package service
 import (
 	"context"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // runDelivery separates protocol acceptance from UI completion. A completed
 // text stream without acceptance evidence cannot make a native session resumable.
 type runDelivery struct {
-	store            chat.ConversationRuntime
+	store            chatservice.ConversationRuntime
 	run              chat.RunReference
 	nativeID         string
 	nativeCheckpoint string
@@ -62,7 +64,7 @@ func (d *runDelivery) finish(ctx context.Context, cancellation, errorFromRun err
 	switch {
 	case cancellation != nil || d.interrupted:
 		status = "interrupted"
-	case !d.inputObserved && (errors.Is(err, harnessservice.ErrUnverifiedSession) || errors.Is(err, harnessservice.ErrSessionNotFound) || errors.Is(err, harnessservice.ErrNativeCheckpointUnavailable)):
+	case !d.inputObserved && (errors.Is(err, harness.ErrUnverifiedSession) || errors.Is(err, harnessservice.ErrSessionNotFound) || errors.Is(err, harnessservice.ErrNativeCheckpointUnavailable)):
 		status = "unverified"
 	case err != nil || d.failed:
 		status = "failed"

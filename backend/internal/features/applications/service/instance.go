@@ -1,48 +1,11 @@
 package service
 
-// Instance is one installed copy of an application.
-type Instance struct {
-	ID            string `json:"id"`
-	ApplicationID string `json:"applicationId"`
-	// ApplicationVersion is the application.json version this copy was last installed
-	// from. It is what makes an upgrade detectable: when the catalog's version
-	// for the application no longer matches, the install script has to run again.
-	// Empty means the instance predates version tracking, which is treated as
-	// "unknown, so re-install" — install scripts are idempotent, and assuming
-	// the container already holds the new version would be a guess.
-	ApplicationVersion string `json:"applicationVersion,omitempty"`
-	// ContainerBuildVersion identifies the backend/container source installed
-	// alongside ApplicationVersion. It changes when that source changes even if
-	// an author forgets to bump application.json.
-	ContainerBuildVersion string `json:"containerBuildVersion,omitempty"`
-	Name                  string `json:"name"`
-	Scope                 Scope  `json:"scope"`
-	// ProjectID is set only for ScopeProject instances.
-	ProjectID string `json:"projectId,omitempty"`
-	// ContainerName is the LXD container the app runs in: a dedicated
-	// futrx-app-* container for global scope, or the project's container.
-	ContainerName string `json:"containerName"`
-	// DeviceName is the LXD proxy device that exposes the app on the host.
-	DeviceName   string   `json:"deviceName"`
-	InternalPort int      `json:"internalPort"`
-	ExternalPort int      `json:"externalPort"`
-	BindAddress  string   `json:"bindAddress"`
-	Protocol     Protocol `json:"protocol"`
-	// Env holds the resolved install inputs (including generated secrets).
-	Env       map[string]string `json:"env,omitempty"`
-	Status    InstanceStatus    `json:"status"`
-	Error     string            `json:"error,omitempty"`
-	CreatedAt int64             `json:"createdAt"`
-	UpdatedAt int64             `json:"updatedAt"`
-}
-
-// InstanceStatus is the coarse lifecycle state of an installed app.
-type InstanceStatus string
+import "github.com/futrx-com/remote.futrx.com/internal/features/applications"
 
 // View is the API-safe projection of an Instance: secret env values are
 // redacted, non-secret ones are kept.
 type View struct {
-	Instance
+	applications.Instance
 	// EnvPublic contains only non-secret env values, keyed by var name.
 	EnvPublic map[string]string `json:"envPublic,omitempty"`
 }
@@ -52,10 +15,10 @@ type View struct {
 // script inside a container someone is using, so its result is something the
 // administrator who triggered it has to be able to read.
 type UpgradeOutcome struct {
-	InstanceID string `json:"instanceId"`
-	Name       string `json:"name"`
-	Scope      Scope  `json:"scope"`
-	ProjectID  string `json:"projectId,omitempty"`
+	InstanceID string             `json:"instanceId"`
+	Name       string             `json:"name"`
+	Scope      applications.Scope `json:"scope"`
+	ProjectID  string             `json:"projectId,omitempty"`
 	// From is the version the instance had recorded; empty for an instance
 	// installed before versions were tracked.
 	From string `json:"fromVersion,omitempty"`
@@ -87,7 +50,7 @@ type Credentials struct {
 
 // credentialsOf resolves an instance's connection details from the
 // application's Connection descriptor.
-func credentialsOf(inst Instance, application Application) Credentials {
+func credentialsOf(inst applications.Instance, application Application) Credentials {
 	env := declaredEnv(application, inst.Env)
 	conn := application.Connection
 	username := conn.User

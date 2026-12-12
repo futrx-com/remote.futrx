@@ -14,7 +14,6 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/updatecli"
-	"github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 )
 
 func TestListRemoteTagsForCommitResolvesLightweightAndAnnotatedTags(t *testing.T) {
@@ -134,7 +133,7 @@ func TestStartUpdaterSelectsReleaseScript(t *testing.T) {
 	logPath := filepath.Join(installDir, "run.log")
 	donePath := filepath.Join(installDir, "done.json")
 	progressPath := filepath.Join(installDir, "progress.json")
-	if _, err := updatecli.New().StartUpdater(service.UpdaterLaunch{
+	if _, err := updatecli.New().StartUpdater(server.UpdaterLaunch{
 		InstallDir:   installDir,
 		Target:       "0.4.2",
 		Kind:         server.UpdateKindApplication,
@@ -195,7 +194,7 @@ func TestStartUpdaterPreselectsInfrastructureRelease(t *testing.T) {
 	logPath := filepath.Join(installDir, "run.log")
 	donePath := filepath.Join(installDir, "done.json")
 	progressPath := filepath.Join(installDir, "progress.json")
-	if _, err := updatecli.New().StartUpdater(service.UpdaterLaunch{
+	if _, err := updatecli.New().StartUpdater(server.UpdaterLaunch{
 		InstallDir:   installDir,
 		Target:       "0.16.2",
 		Kind:         server.UpdateKindInfrastructure,
@@ -222,7 +221,7 @@ func TestStartUpdaterPreselectsInfrastructureRelease(t *testing.T) {
 
 func TestStartUpdaterRejectsUnknownKind(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := updatecli.New().StartUpdater(service.UpdaterLaunch{
+	if _, err := updatecli.New().StartUpdater(server.UpdaterLaunch{
 		InstallDir:   dir,
 		Target:       "0.4.2",
 		Kind:         "surprise",
@@ -374,8 +373,8 @@ func TestProcessAlive(t *testing.T) {
 }
 
 func TestStartUpdaterReportsLaunchFailures(t *testing.T) {
-	launch := func(dir string) service.UpdaterLaunch {
-		return service.UpdaterLaunch{
+	launch := func(dir string) server.UpdaterLaunch {
+		return server.UpdaterLaunch{
 			InstallDir:   dir,
 			Target:       "0.4.2",
 			Kind:         server.UpdateKindApplication,

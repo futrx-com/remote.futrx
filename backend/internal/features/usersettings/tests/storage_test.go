@@ -24,7 +24,7 @@ func TestStoreRoundTripUsesHashedFilename(t *testing.T) {
 	settings.Chat.AccountID = "codex-work"
 	settings.UpdatedAt = 123
 
-	key := service.Key("sub:google-user-123")
+	key := usersettings.Key("sub:google-user-123")
 	if _, err := store.Save(context.Background(), key, settings); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestStoreMissingSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = store.Get(context.Background(), service.Key("sub:missing"))
+	_, err = store.Get(context.Background(), usersettings.Key("sub:missing"))
 	if err != usersettings.ErrNotFound {
 		t.Fatalf("expected ErrNotFound, got %v", err)
 	}

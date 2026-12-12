@@ -12,13 +12,13 @@ import (
 )
 
 type directoryTestRepo struct {
-	users   map[string]userservice.User
+	users   map[string]user.User
 	failErr error // returned by Get for any email, instead of the normal lookup
 }
 
-func (r *directoryTestRepo) List(context.Context) ([]userservice.User, error) { return nil, nil }
+func (r *directoryTestRepo) List(context.Context) ([]user.User, error) { return nil, nil }
 
-func (r *directoryTestRepo) Get(_ context.Context, email string) (*userservice.User, error) {
+func (r *directoryTestRepo) Get(_ context.Context, email string) (*user.User, error) {
 	if r.failErr != nil {
 		return nil, r.failErr
 	}
@@ -29,15 +29,15 @@ func (r *directoryTestRepo) Get(_ context.Context, email string) (*userservice.U
 	return &u, nil
 }
 
-func (r *directoryTestRepo) Add(context.Context, userservice.User) error { return nil }
-func (r *directoryTestRepo) Remove(context.Context, string) error        { return nil }
-func (r *directoryTestRepo) SetRole(context.Context, string, userservice.Role) error {
+func (r *directoryTestRepo) Add(context.Context, user.User) error { return nil }
+func (r *directoryTestRepo) Remove(context.Context, string) error { return nil }
+func (r *directoryTestRepo) SetRole(context.Context, string, user.Role) error {
 	return nil
 }
 func (r *directoryTestRepo) Count(context.Context) (int, error) { return 0, nil }
 
 func TestUserDirectoryUnknownUser(t *testing.T) {
-	repo := &directoryTestRepo{users: map[string]userservice.User{}}
+	repo := &directoryTestRepo{users: map[string]user.User{}}
 	dir := service.NewUserDirectory(userservice.New(repo))
 
 	_, err := dir.Address(context.Background(), "nobody@example.com")
@@ -47,7 +47,7 @@ func TestUserDirectoryUnknownUser(t *testing.T) {
 }
 
 func TestUserDirectoryResolvesARegisteredUser(t *testing.T) {
-	repo := &directoryTestRepo{users: map[string]userservice.User{
+	repo := &directoryTestRepo{users: map[string]user.User{
 		"owner@example.com": {Email: "owner@example.com"},
 	}}
 	dir := service.NewUserDirectory(userservice.New(repo))
@@ -89,7 +89,7 @@ func TestUserDirectoryNilUsers(t *testing.T) {
 }
 
 func TestUserDirectoryRejectsAMalformedKey(t *testing.T) {
-	repo := &directoryTestRepo{users: map[string]userservice.User{}}
+	repo := &directoryTestRepo{users: map[string]user.User{}}
 	dir := service.NewUserDirectory(userservice.New(repo))
 
 	_, err := dir.Address(context.Background(), "not-an-email")
@@ -99,7 +99,7 @@ func TestUserDirectoryRejectsAMalformedKey(t *testing.T) {
 }
 
 func TestUserDirectoryRejectsAUserWithoutAnAddress(t *testing.T) {
-	repo := &directoryTestRepo{users: map[string]userservice.User{
+	repo := &directoryTestRepo{users: map[string]user.User{
 		"owner@example.com": {},
 	}}
 	dir := service.NewUserDirectory(userservice.New(repo))

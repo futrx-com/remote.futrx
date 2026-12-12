@@ -7,13 +7,14 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
 )
 
 // Service is the policy layer over share links: it mints tokens, bounds their
@@ -26,33 +27,42 @@ type Service struct {
 	protectedPort func(int) bool
 }
 
-// ProjectID identifies a project in the project directory and share store.
-type ProjectID = projectservice.ID
-
 // Repository is the storage port for per-project share links. Implementations
 // persist atomically and serialize concurrent callers per project.
 type Repository interface {
-	List(ctx context.Context, projectID ProjectID) ([]Record, error)
+	List(ctx context.Context, projectID projectshare.ProjectID) ([]projectshare.Record, error)
 	// Update hands the project's stored links to fn and persists whatever fn
 	// returns. fn runs while the project's records are locked, so callers can
 	// read-modify-write without racing another request.
 	Update(
 		ctx context.Context,
-		projectID ProjectID,
-		fn func([]Record) ([]Record, error),
-	) ([]Record, error)
+		projectID projectshare.ProjectID,
+		fn func([]projectshare.Record) ([]projectshare.Record, error),
+	) ([]projectshare.Record, error)
 }
 
 // Projects is the lookup the share service needs into the project directory:
 // creation resolves an ID to its slug, and edge authorization resolves a
 // preview hostname's slug back to the project holding the links.
 type Projects interface {
-	Get(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
-	GetBySlug(ctx context.Context, slug string) (projectservice.Meta, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
+	GetBySlug(ctx context.Context, slug string) (project.Meta, error)
 }
 
 // Option customizes a Service at construction.
 type Option func(*Service)
+
+var _ Repository = (*storage.Store)(nil)
+
+// Open opens the share-link files in dataDir and returns a Service over them
+// and the project directory. The wiring calls it; tests may use New.
+func Open(dataDir string, projects Projects, options ...Option) (*Service, error) {
+	store, err := storage.New(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("init project shares store: %w", err)
+	}
+	return New(store, projects, options...), nil
+}
 
 // New constructs the share service with a project directory and repository.
 func New(repo Repository, projects Projects, options ...Option) *Service {
@@ -94,14 +104,14 @@ func (s *Service) ShareablePort(port int) error {
 // token is returned exactly once; only its digest reaches the store.
 func (s *Service) Create(
 	ctx context.Context,
-	projectID ProjectID,
+	projectID projectshare.ProjectID,
 	input CreateInput,
 	createdBy string,
 ) (Created, error) {
 	if s == nil || s.repo == nil {
 		return Created{}, projectshare.ErrUnavailable
 	}
-	if !projectservice.ValidID(projectID) {
+	if !project.ValidID(projectID) {
 		return Created{}, project.ErrInvalidID
 	}
 	if err := s.ShareablePort(input.Port); err != nil {
@@ -126,7 +136,7 @@ func (s *Service) Create(
 	}
 
 	now := s.now()
-	record := Record{
+	record := projectshare.Record{
 		ID:        id,
 		TokenHash: hashToken(token),
 		Port:      input.Port,
@@ -136,7 +146,7 @@ func (s *Service) Create(
 		ExpiresAt: now.Add(ttl).UnixMilli(),
 	}
 
-	if _, err := s.repo.Update(ctx, projectID, func(stored []Record) ([]Record, error) {
+	if _, err := s.repo.Update(ctx, projectID, func(stored []projectshare.Record) ([]projectshare.Record, error) {
 		live := activeOnly(stored, now.UnixMilli())
 		if len(live) >= projectshare.MaxPerProject {
 			return nil, projectshare.ErrTooManyShares
@@ -146,16 +156,16 @@ func (s *Service) Create(
 		return Created{}, err
 	}
 
-	return Created{Metadata: record.metadata(), Token: token, Slug: project.Slug}, nil
+	return Created{Metadata: record.Metadata(), Token: token, Slug: project.Slug}, nil
 }
 
 // List returns the project's still-usable links, newest first. Expired and
 // revoked records are storage detail and never surface.
-func (s *Service) List(ctx context.Context, projectID ProjectID) ([]Metadata, error) {
+func (s *Service) List(ctx context.Context, projectID projectshare.ProjectID) ([]projectshare.Metadata, error) {
 	if s == nil || s.repo == nil {
 		return nil, projectshare.ErrUnavailable
 	}
-	if !projectservice.ValidID(projectID) {
+	if !project.ValidID(projectID) {
 		return nil, project.ErrInvalidID
 	}
 	if _, err := s.projects.Get(ctx, projectID); err != nil {
@@ -169,20 +179,20 @@ func (s *Service) List(ctx context.Context, projectID ProjectID) ([]Metadata, er
 	sort.SliceStable(live, func(i, j int) bool {
 		return live[i].CreatedAt > live[j].CreatedAt
 	})
-	metadata := make([]Metadata, 0, len(live))
+	metadata := make([]projectshare.Metadata, 0, len(live))
 	for _, record := range live {
-		metadata = append(metadata, record.metadata())
+		metadata = append(metadata, record.Metadata())
 	}
 	return metadata, nil
 }
 
 // Revoke closes one link immediately. Revoking an already-revoked or expired
 // link reports projectshare.ErrNotFound, so the caller sees the same outcome as a bad id.
-func (s *Service) Revoke(ctx context.Context, projectID ProjectID, id ID) error {
+func (s *Service) Revoke(ctx context.Context, projectID projectshare.ProjectID, id projectshare.ID) error {
 	if s == nil || s.repo == nil {
 		return projectshare.ErrUnavailable
 	}
-	if !projectservice.ValidID(projectID) {
+	if !project.ValidID(projectID) {
 		return project.ErrInvalidID
 	}
 	if id == "" {
@@ -192,11 +202,11 @@ func (s *Service) Revoke(ctx context.Context, projectID ProjectID, id ID) error 
 		return err
 	}
 	now := s.now().UnixMilli()
-	_, err := s.repo.Update(ctx, projectID, func(stored []Record) ([]Record, error) {
-		next := make([]Record, len(stored))
+	_, err := s.repo.Update(ctx, projectID, func(stored []projectshare.Record) ([]projectshare.Record, error) {
+		next := make([]projectshare.Record, len(stored))
 		copy(next, stored)
 		for index := range next {
-			if next[index].ID != id || !next[index].active(now) {
+			if next[index].ID != id || !next[index].Active(now) {
 				continue
 			}
 			next[index].RevokedAt = now
@@ -228,7 +238,7 @@ func (s *Service) Validate(
 	digest := hashToken(token)
 	now := s.now().UnixMilli()
 	for _, candidate := range shares {
-		if candidate.Port != port || !candidate.active(now) {
+		if candidate.Port != port || !candidate.Active(now) {
 			continue
 		}
 		if subtle.ConstantTimeCompare([]byte(candidate.TokenHash), []byte(digest)) == 1 {
@@ -241,7 +251,7 @@ func (s *Service) Validate(
 // Allows answers the repeat-visit hop: the visitor already exchanged a token
 // for a signed cookie, so only the link's continued existence is in question.
 // Re-reading the store here is what makes Revoke take effect immediately.
-func (s *Service) Allows(ctx context.Context, slug string, port int, id ID) bool {
+func (s *Service) Allows(ctx context.Context, slug string, port int, id projectshare.ID) bool {
 	if s == nil || s.repo == nil || id == "" {
 		return false
 	}
@@ -254,7 +264,7 @@ func (s *Service) Allows(ctx context.Context, slug string, port int, id ID) bool
 	}
 	now := s.now().UnixMilli()
 	for _, candidate := range shares {
-		if candidate.ID == id && candidate.Port == port && candidate.active(now) {
+		if candidate.ID == id && candidate.Port == port && candidate.Active(now) {
 			return true
 		}
 	}
@@ -262,7 +272,7 @@ func (s *Service) Allows(ctx context.Context, slug string, port int, id ID) bool
 }
 
 // sharesForSlug loads the links belonging to the project named by a preview host.
-func (s *Service) sharesForSlug(ctx context.Context, slug string) ([]Record, bool) {
+func (s *Service) sharesForSlug(ctx context.Context, slug string) ([]projectshare.Record, bool) {
 	slug = strings.ToLower(strings.TrimSpace(slug))
 	if slug == "" || s.projects == nil {
 		return nil, false
@@ -306,12 +316,12 @@ func newToken() (string, error) {
 }
 
 // newID generates the identifier used to manage a link.
-func newID() (ID, error) {
+func newID() (projectshare.ID, error) {
 	buf := make([]byte, 8)
 	if _, err := rand.Read(buf); err != nil {
 		return "", err
 	}
-	return ID(hex.EncodeToString(buf)), nil
+	return projectshare.ID(hex.EncodeToString(buf)), nil
 }
 
 // sanitizeLabel keeps operator notes to a single printable line so they stay

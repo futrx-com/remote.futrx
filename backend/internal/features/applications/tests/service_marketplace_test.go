@@ -28,7 +28,7 @@ func TestSvcMarketplaceListsReleasesAgainstTheLocalCatalog(t *testing.T) {
 	registry := svcMapRegistry{"current": current, "older": older}
 	stale := svcInstalledAt("stale", "", "1.0.0", applications.StatusRunning)
 	stale.ApplicationID = "current"
-	store := &svcFakeStore{global: []service.Instance{stale, svcInstance("older", "", applications.StatusStopped)}}
+	store := &svcFakeStore{global: []applications.Instance{stale, svcInstance("older", "", applications.StatusStopped)}}
 	marketplace := &svcMarketplace{entries: map[string]service.MarketplaceEntry{
 		"current": svcRelease("Current", "1.0.0", "2.0.0"),
 		"older":   svcRelease("Older", "1.0.0", "1.1.0"),
@@ -133,12 +133,12 @@ func TestSvcApplyMarketplaceUpdatesAnOlderRelease(t *testing.T) {
 	registry := &svcSingleRegistry{application: svcDatabaseApplication("1.0.0")}
 	next := svcDatabaseApplication("2.0.0")
 	catalog := &svcRecordingCatalog{
-		pkg:      service.Package{ID: "db", Version: "2.0.0"},
-		stored:   []service.PackageView{{Package: service.Package{ID: "db", Version: "1.0.0"}}},
+		pkg:      applications.Package{ID: "db", Version: "2.0.0"},
+		stored:   []service.PackageView{{Package: applications.Package{ID: "db", Version: "1.0.0"}}},
 		registry: registry, swapTo: &next,
 	}
 	other := svcInstance("other-app", "", applications.StatusRunning)
-	store := &svcFakeStore{global: []service.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning), other}}
+	store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning), other}}
 	installer := &svcFailingInstaller{}
 	marketplace := &svcMarketplace{entries: map[string]service.MarketplaceEntry{"db": svcRelease("db", "0.9.0", "1.0.0", "2.0.0")}}
 	s := svcMarketplaceService(registry, store, installer, catalog, marketplace)
@@ -166,7 +166,7 @@ func TestSvcApplyMarketplaceRetriesCopiesOfTheCurrentRelease(t *testing.T) {
 	registry := &svcSingleRegistry{application: application}
 	failed := svcInstalledAt("failed", "", "1.0.0", applications.StatusError)
 	failed.Error = "apt-get failed"
-	store := &svcFakeStore{global: []service.Instance{
+	store := &svcFakeStore{global: []applications.Instance{
 		svcInstalledAt("running", "", "1.0.0", applications.StatusRunning),
 		failed,
 		svcInstalledAt("stopped", "", "1.0.0", applications.StatusStopped),

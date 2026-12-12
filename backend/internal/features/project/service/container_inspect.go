@@ -1,10 +1,6 @@
 package service
 
 import (
-	"regexp"
-	"strconv"
-	"strings"
-
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
@@ -13,26 +9,26 @@ import (
 // exposed at GET /api/projects/{id}/container. Fields are best-effort: a
 // stopped or missing container leaves dependent sub-structs zero-valued.
 type ContainerInspect struct {
-	Name           string                 `json:"name"`
-	State          ContainerState         `json:"state"`
-	BootAutostart  bool                   `json:"bootAutostart"`
-	Image          string                 `json:"image,omitempty"`
-	Type           string                 `json:"type,omitempty"`
-	Architecture   string                 `json:"architecture,omitempty"`
-	PID            int                    `json:"pid,omitempty"`
-	CreatedAt      string                 `json:"createdAt,omitempty"`
-	LastUsedAt     string                 `json:"lastUsedAt,omitempty"`
-	Workspace      *WorkspaceInfo         `json:"workspace,omitempty"`
-	Resources      *ResourceInfo          `json:"resources,omitempty"`
-	Network        []NetworkInterface     `json:"network,omitempty"`
-	OS             *OSInfo                `json:"os,omitempty"`
-	Disks          []DiskUsage            `json:"disks,omitempty"`
-	Limits         *ContainerLimits       `json:"limits,omitempty"`
-	LimitOverrides *ContainerLimits       `json:"limitOverrides,omitempty"`
-	Claude         ClaudeContainerStatus  `json:"claude"`
-	Codex          CodexContainerStatus   `json:"codex"`
-	Agents         []AgentContainerStatus `json:"agents,omitempty"`
-	AuthBundles    []AuthBundleStatus     `json:"authBundles"`
+	Name           string                   `json:"name"`
+	State          ContainerState           `json:"state"`
+	BootAutostart  bool                     `json:"bootAutostart"`
+	Image          string                   `json:"image,omitempty"`
+	Type           string                   `json:"type,omitempty"`
+	Architecture   string                   `json:"architecture,omitempty"`
+	PID            int                      `json:"pid,omitempty"`
+	CreatedAt      string                   `json:"createdAt,omitempty"`
+	LastUsedAt     string                   `json:"lastUsedAt,omitempty"`
+	Workspace      *WorkspaceInfo           `json:"workspace,omitempty"`
+	Resources      *ResourceInfo            `json:"resources,omitempty"`
+	Network        []NetworkInterface       `json:"network,omitempty"`
+	OS             *OSInfo                  `json:"os,omitempty"`
+	Disks          []DiskUsage              `json:"disks,omitempty"`
+	Limits         *project.ContainerLimits `json:"limits,omitempty"`
+	LimitOverrides *project.ContainerLimits `json:"limitOverrides,omitempty"`
+	Claude         ClaudeContainerStatus    `json:"claude"`
+	Codex          CodexContainerStatus     `json:"codex"`
+	Agents         []AgentContainerStatus   `json:"agents,omitempty"`
+	AuthBundles    []AuthBundleStatus       `json:"authBundles"`
 }
 
 // WorkspaceInfo identifies the host directory mounted into a container.
@@ -81,13 +77,6 @@ type DiskUsage struct {
 	TotalBytes int64  `json:"totalBytes,omitempty"`
 	UsedBytes  int64  `json:"usedBytes,omitempty"`
 	AvailBytes int64  `json:"availBytes,omitempty"`
-}
-
-// ContainerLimits holds CPU, memory, and disk overrides for one container.
-type ContainerLimits struct {
-	CPU    string `json:"cpu,omitempty"`
-	Memory string `json:"memory,omitempty"`
-	Disk   string `json:"disk,omitempty"`
 }
 
 // ClaudeContainerStatus reports Claude installation and instruction sync state.
@@ -166,29 +155,7 @@ func (i *ContainerInspect) SetAgentStatuses(statuses []AgentContainerStatus) {
 	}
 }
 
-var resourceSizePattern = regexp.MustCompile(`^[1-9][0-9]*(MiB|GiB|TiB)$`)
-
-// Normalized trims and validates CPU, memory, and disk overrides.
-func (limits ContainerLimits) Normalized() (ContainerLimits, error) {
-	limits.CPU = strings.TrimSpace(limits.CPU)
-	limits.Memory = strings.TrimSpace(limits.Memory)
-	limits.Disk = strings.TrimSpace(limits.Disk)
-	if limits.CPU != "" {
-		cores, err := strconv.Atoi(limits.CPU)
-		if err != nil || cores < 1 || cores > 256 {
-			return ContainerLimits{}, project.ErrInvalidLimits
-		}
-	}
-	if limits.Memory != "" && !resourceSizePattern.MatchString(limits.Memory) {
-		return ContainerLimits{}, project.ErrInvalidLimits
-	}
-	if limits.Disk != "" && !resourceSizePattern.MatchString(limits.Disk) {
-		return ContainerLimits{}, project.ErrInvalidLimits
-	}
-	return limits, nil
-}
-
 // limitsEmpty reports whether all resource limits inherit their defaults.
-func limitsEmpty(limits ContainerLimits) bool {
+func limitsEmpty(limits project.ContainerLimits) bool {
 	return limits.CPU == "" && limits.Memory == "" && limits.Disk == ""
 }

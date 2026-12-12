@@ -4,11 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"sync"
 
 	"futrx.local/catalog"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 )
 
 // Catalog is an in-memory, validated view of the installable applications:
@@ -39,12 +41,12 @@ type PackageFiles interface {
 	// Add validates an uploaded archive and publishes it, replacing any
 	// earlier upload with the same id. reserve checks the id in the staged
 	// manifest before the package is published.
-	Add(upload PackageUpload, reserve func(id string) error) (PackageMutation, error)
+	Add(upload applications.PackageUpload, reserve func(id string) error) (applications.PackageMutation, error)
 	// Remove deletes a stored package and its metadata. It returns
 	// applications.ErrPackageNotFound when nothing is stored under id.
 	Remove(id string) error
 	// List returns every stored package, newest upload first.
-	List() []Package
+	List() []applications.Package
 }
 
 var (
@@ -57,6 +59,18 @@ var (
 // go:embed cannot reach outside its own directory and the catalog is kept at
 // applications/, where an app author finds it.
 func EmbeddedCatalog() fs.FS { return catalog.FS }
+
+// OpenCatalog loads the catalog: base, the catalog compiled into the binary,
+// plus the packages administrators uploaded, which live under dataDir rather
+// than in the binary so an update, which replaces the program and its
+// built-in catalog, never touches them or the copies installed from them.
+func OpenCatalog(base fs.FS, dataDir string) (*Catalog, error) {
+	packages, err := storage.NewPackageStore(filepath.Join(dataDir, applications.PackageStoreDir), CatalogPackageReader{})
+	if err != nil {
+		return nil, fmt.Errorf("open application packages: %w", err)
+	}
+	return NewCatalog(base, packages)
+}
 
 // NewCatalog loads and validates every applications/<id>/application.json in
 // base, plus — when packages is non-nil — every uploaded package stored in
@@ -197,9 +211,9 @@ func (c *Catalog) Packages() []PackageView {
 // AddPackage stores an uploaded archive and reloads the catalog, so the
 // installer, the application backend host and the HTTP handlers see the new
 // entry without anything being rebuilt or restarted.
-func (c *Catalog) AddPackage(upload PackageUpload) (PackageMutation, error) {
+func (c *Catalog) AddPackage(upload applications.PackageUpload) (applications.PackageMutation, error) {
 	if c.loader.packages == nil {
-		return PackageMutation{}, applications.ErrPackagesUnavailable
+		return applications.PackageMutation{}, applications.ErrPackagesUnavailable
 	}
 	reserve := c.reservePackageID
 	existing := false
@@ -209,16 +223,16 @@ func (c *Catalog) AddPackage(upload PackageUpload) (PackageMutation, error) {
 	}
 	mutation, err := c.loader.packages.Add(upload, reserve)
 	if err != nil {
-		return PackageMutation{}, err
+		return applications.PackageMutation{}, err
 	}
 	if err := c.Reload(); err != nil {
-		return PackageMutation{}, err
+		return applications.PackageMutation{}, err
 	}
 	// A package can pass its own validation and still be kept out of the
 	// catalog — the reload is the only place that knows. Reporting that here
 	// keeps the upload from looking successful when nothing was added.
 	if reason, failed := c.packageError(mutation.ID); failed {
-		return PackageMutation{}, fmt.Errorf("%w: %s", applications.ErrPackageInvalid, reason)
+		return applications.PackageMutation{}, fmt.Errorf("%w: %s", applications.ErrPackageInvalid, reason)
 	}
 	mutation.Replaced = mutation.Replaced || existing
 	return mutation, nil

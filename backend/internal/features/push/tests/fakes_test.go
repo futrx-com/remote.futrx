@@ -6,10 +6,11 @@ import (
 	"sync"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 )
 
 // memoryRepo is an in-memory service.Repository. err fails every
@@ -17,7 +18,7 @@ import (
 // those operations alone.
 type memoryRepo struct {
 	mu        sync.Mutex
-	rows      map[string][]service.Subscription
+	rows      map[string][]push.Subscription
 	err       error
 	listErr   map[string]error
 	saveErr   error
@@ -25,10 +26,10 @@ type memoryRepo struct {
 }
 
 func newMemoryRepo() *memoryRepo {
-	return &memoryRepo{rows: map[string][]service.Subscription{}}
+	return &memoryRepo{rows: map[string][]push.Subscription{}}
 }
 
-func (r *memoryRepo) List(_ context.Context, email string) ([]service.Subscription, error) {
+func (r *memoryRepo) List(_ context.Context, email string) ([]push.Subscription, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.err != nil {
@@ -37,10 +38,10 @@ func (r *memoryRepo) List(_ context.Context, email string) ([]service.Subscripti
 	if err := r.listErr[email]; err != nil {
 		return nil, err
 	}
-	return append([]service.Subscription(nil), r.rows[email]...), nil
+	return append([]push.Subscription(nil), r.rows[email]...), nil
 }
 
-func (r *memoryRepo) Save(_ context.Context, email string, subscription service.Subscription) error {
+func (r *memoryRepo) Save(_ context.Context, email string, subscription push.Subscription) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.err != nil {
@@ -89,7 +90,7 @@ func (r *memoryRepo) DeleteAll(_ context.Context, email string) error {
 // the endpoints listed in fail.
 type recordingSender struct {
 	mu       sync.Mutex
-	sent     []service.Subscription
+	sent     []push.Subscription
 	payloads [][]byte
 	urgent   []bool
 	fail     map[string]error
@@ -101,7 +102,7 @@ func newRecordingSender() *recordingSender {
 
 func (s *recordingSender) PublicKey() string { return "test-public-key" }
 
-func (s *recordingSender) Send(_ context.Context, sub service.Subscription, payload []byte, urgent bool) error {
+func (s *recordingSender) Send(_ context.Context, sub push.Subscription, payload []byte, urgent bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err, ok := s.fail[sub.Endpoint]; ok {
@@ -148,8 +149,8 @@ func (s *recordingSender) failEndpoint(endpoint string, err error) {
 }
 
 // validSubscription is a registration that passes Validate.
-func validSubscription(endpoint string) service.Subscription {
-	return service.Subscription{
+func validSubscription(endpoint string) push.Subscription {
+	return push.Subscription{
 		Endpoint: endpoint,
 		// The encoded P-256 generator is a valid browser public key. The auth
 		// value is a 16-byte test secret.
@@ -173,31 +174,31 @@ func newTestService() (*service.Service, *memoryRepo, *recordingSender) {
 // test can move. err fails every read; reads counts them.
 type chatDirectory struct {
 	mu    sync.Mutex
-	chats map[servicechat.ID]servicechat.Meta
+	chats map[chat.ID]chat.Meta
 	err   error
 	reads int
 }
 
-func newChatDirectory(chats ...servicechat.Meta) *chatDirectory {
-	directory := &chatDirectory{chats: map[servicechat.ID]servicechat.Meta{}}
-	for _, chat := range chats {
-		directory.chats[chat.ID] = chat
+func newChatDirectory(chats ...chat.Meta) *chatDirectory {
+	directory := &chatDirectory{chats: map[chat.ID]chat.Meta{}}
+	for _, chatMeta := range chats {
+		directory.chats[chatMeta.ID] = chatMeta
 	}
 	return directory
 }
 
-func (d *chatDirectory) Get(_ context.Context, id servicechat.ID) (servicechat.Meta, error) {
+func (d *chatDirectory) Get(_ context.Context, id chat.ID) (chat.Meta, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.reads++
 	if d.err != nil {
-		return servicechat.Meta{}, d.err
+		return chat.Meta{}, d.err
 	}
-	chat, ok := d.chats[id]
+	meta, ok := d.chats[id]
 	if !ok {
-		return servicechat.Meta{}, servicechat.ErrNotFound
+		return chat.Meta{}, chat.ErrNotFound
 	}
-	return chat, nil
+	return meta, nil
 }
 
 func (d *chatDirectory) readCount() int {
@@ -207,12 +208,12 @@ func (d *chatDirectory) readCount() int {
 }
 
 // markRead moves the chat's read marker, as opening it in the UI does.
-func (d *chatDirectory) markRead(id servicechat.ID, at int64) {
+func (d *chatDirectory) markRead(id chat.ID, at int64) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	chat := d.chats[id]
-	chat.LastReadAt = at
-	d.chats[id] = chat
+	chatMeta := d.chats[id]
+	chatMeta.LastReadAt = at
+	d.chats[id] = chatMeta
 }
 
 // projectDirectory is a service.ProjectReader and service.MemberLister over
@@ -220,20 +221,20 @@ func (d *chatDirectory) markRead(id servicechat.ID, at int64) {
 // actor, so a read without the system actor fails. getErr fails reading a
 // project and listErr listing its members.
 type projectDirectory struct {
-	names   map[projectservice.ID]string
-	members map[projectservice.ID][]string
+	names   map[project.ID]string
+	members map[project.ID][]string
 	getErr  error
 	listErr error
 }
 
-func (d *projectDirectory) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
+func (d *projectDirectory) Get(_ context.Context, id project.ID) (project.Meta, error) {
 	if d.getErr != nil {
-		return projectservice.Meta{}, d.getErr
+		return project.Meta{}, d.getErr
 	}
-	return projectservice.Meta{ID: id, Name: d.names[id]}, nil
+	return project.Meta{ID: id, Name: d.names[id]}, nil
 }
 
-func (d *projectDirectory) ListAccess(ctx context.Context, id projectservice.ID) ([]string, error) {
+func (d *projectDirectory) ListAccess(ctx context.Context, id project.ID) ([]string, error) {
 	if actor, ok := coreaccess.ActorFromContext(ctx); !ok || !actor.IsSystem() {
 		return nil, errors.New("listing project members needs an actor")
 	}
@@ -246,13 +247,13 @@ func (d *projectDirectory) ListAccess(ctx context.Context, id projectservice.ID)
 // userDirectory is a service.UserLister over fixed registered users. err
 // fails listing them.
 type userDirectory struct {
-	users []userservice.User
+	users []user.User
 	err   error
 }
 
-func (d *userDirectory) List(context.Context) ([]userservice.User, error) {
+func (d *userDirectory) List(context.Context) ([]user.User, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
-	return append([]userservice.User(nil), d.users...), nil
+	return append([]user.User(nil), d.users...), nil
 }

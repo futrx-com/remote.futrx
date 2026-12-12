@@ -353,6 +353,12 @@ releases** like any other package. The update needs to reach
 `github.com/futrx-com/remote-applications` release downloads; without it the
 update stops before the restart and can be retried.
 
+**0.43.0** removes application installation records left behind by deleted
+projects. The host migration checks each project's installation file against
+`DATA_DIR/projects/<id>/meta.json`. It removes the file only when the project
+is missing and every entry belongs to that project. Global installations,
+application packages and application-owned data stay in place.
+
 ### Frontend build after a deploy
 
 An open tab checks `/build.json` when it starts, comes back into view, or

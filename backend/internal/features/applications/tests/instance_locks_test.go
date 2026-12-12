@@ -19,12 +19,12 @@ func TestReverseCallbackReadLockDoesNotWaitBehindLifecycle(t *testing.T) {
 	f := svcNewRuntimeFixture(t)
 	application := service.Application{
 		ID: "reminders", Name: "Reminders", Version: "1",
-		Scopes:  []service.Scope{applications.ScopeProject},
+		Scopes:  []applications.Scope{applications.ScopeProject},
 		Install: "infra/install.sh",
 		Service: &service.ApplicationService{Name: "reminders", Command: []string{"/usr/local/bin/reminders"}},
 		Backend: &service.ApplicationBackend{AgentTurns: true},
 	}
-	store := &svcFakeStore{byProject: map[string][]service.Instance{"project": {{
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"project": {{
 		ID: "reminders", ApplicationID: "reminders", ApplicationVersion: "1",
 		Scope: applications.ScopeProject, ProjectID: "project", Status: applications.StatusRunning,
 	}}}}

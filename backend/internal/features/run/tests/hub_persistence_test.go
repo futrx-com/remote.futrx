@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 type failingEventStore struct {
@@ -14,13 +14,13 @@ type failingEventStore struct {
 	appends int
 }
 
-func (s *failingEventStore) ReadEvents(context.Context, servicechat.ID) ([]servicechat.Event, error) {
+func (s *failingEventStore) ReadEvents(context.Context, chat.ID) ([]chat.Event, error) {
 	return nil, nil
 }
-func (s *failingEventStore) ReadEventsAfter(context.Context, servicechat.ID, int64) ([]servicechat.Event, error) {
+func (s *failingEventStore) ReadEventsAfter(context.Context, chat.ID, int64) ([]chat.Event, error) {
 	return nil, nil
 }
-func (s *failingEventStore) AppendEvent(_ context.Context, _ servicechat.ID, event servicechat.Event) (servicechat.Event, error) {
+func (s *failingEventStore) AppendEvent(_ context.Context, _ chat.ID, event chat.Event) (chat.Event, error) {
 	s.appends++
 	return event, s.err
 }
@@ -41,7 +41,7 @@ func TestPersistenceFailureStopsRunAndDoesNotBroadcastUncommittedOutput(t *testi
 		t.Fatal("start failed")
 	}
 	<-sub.Events()
-	hub.Emit("abcd", servicechat.Event{Type: "assistant_text", Text: "not committed"})
+	hub.Emit("abcd", chat.Event{Type: "assistant_text", Text: "not committed"})
 	if !errors.Is(hub.PersistenceError("abcd"), store.err) {
 		t.Fatal("persistence failure lost")
 	}
@@ -51,7 +51,7 @@ func TestPersistenceFailureStopsRunAndDoesNotBroadcastUncommittedOutput(t *testi
 	if event := <-sub.Events(); event.Type != "error" || event.Seq != 0 {
 		t.Fatalf("unexpected event: %#v", event)
 	}
-	hub.Emit("abcd", servicechat.Event{Type: "complete"})
+	hub.Emit("abcd", chat.Event{Type: "complete"})
 	if store.appends != 1 {
 		t.Fatal("events continued after persistence failed")
 	}

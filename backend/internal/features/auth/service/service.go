@@ -10,6 +10,7 @@ import (
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 )
 
 //nolint:gosec // RFC 6238 mandates SHA-1 for TOTP interop with authenticator apps.
@@ -61,10 +62,10 @@ type UserDirectory interface {
 // CompletePasswordLogin/CompleteGoogleLogin (once credentials check out but
 // before the second factor is checked) and CompleteTwoFactorChallenge.
 type PendingLogin struct {
-	Email  string       `json:"email"`
-	Sub    string       `json:"sub"`
-	Method SignInMethod `json:"method"`
-	Exp    int64        `json:"exp"`
+	Email  string            `json:"email"`
+	Sub    string            `json:"sub"`
+	Method auth.SignInMethod `json:"method"`
+	Exp    int64             `json:"exp"`
 }
 
 // LoginResult is returned by the Complete*Login methods: either a login
@@ -102,6 +103,40 @@ func NormalizeBaseURL(baseURL string) (string, error) {
 		return "", errors.New("BASE_URL env var required when auth is enabled (e.g. https://remote.example.com)")
 	}
 	return strings.TrimRight(baseURL, "/"), nil
+}
+
+var (
+	_ TwoFactorStore       = (*storage.TwoFactorStore)(nil)
+	_ SessionRegistryStore = (*storage.SessionStore)(nil)
+)
+
+// Open builds a Service over the auth files in dataDir: the Google OAuth
+// client, the local administrator, the setup token, the session key, the
+// two-factor records, and the session registry. The session key is created
+// on first use. The wiring calls it; tests may use New.
+func Open(
+	ctx context.Context,
+	dataDir string,
+	users UserDirectory,
+	oauthFactory OAuthProviderFactory,
+	baseURL string,
+	options Options,
+	auditOptions ...Option,
+) (*Service, error) {
+	twoFactor, err := storage.NewTwoFactorStore(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("init two-factor store: %w", err)
+	}
+	sessionRegistry, err := storage.NewSessionStore(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("init session registry store: %w", err)
+	}
+	store := storage.New(dataDir)
+	sessionKey, err := store.SessionKey(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return New(ctx, store, users, oauthFactory, baseURL, sessionKey, twoFactor, sessionRegistry, options, auditOptions...)
 }
 
 // New validates its dependencies and options and builds a Service, loading the
@@ -194,7 +229,7 @@ func New(
 
 // combineSignInMethod returns the SignInMethod for base completed with TOTP
 // or, when usedRecoveryCode, a recovery code. Other methods are returned as is.
-func combineSignInMethod(base SignInMethod, usedRecoveryCode bool) SignInMethod {
+func combineSignInMethod(base auth.SignInMethod, usedRecoveryCode bool) auth.SignInMethod {
 	switch base {
 	case auth.SignInMethodPassword:
 		if usedRecoveryCode {
@@ -258,6 +293,18 @@ func (s *Service) CompleteTwoFactorEnrollment(
 	return result, nil
 }
 
+// DeleteTwoFactorRecord deletes email's two-factor enrollment and recovery
+// codes. Removing an account calls it.
+func (s *Service) DeleteTwoFactorRecord(ctx context.Context, email string) error {
+	return s.twoFactor.store.Delete(ctx, email)
+}
+
+// DeleteSessionRecord deletes email's security preferences, active session,
+// and sign-in history. Removing an account calls it.
+func (s *Service) DeleteSessionRecord(ctx context.Context, email string) error {
+	return s.registry.store.Delete(ctx, email)
+}
+
 // DisableTwoFactor removes email's 2FA enrollment after verifying proof of
 // possession; see twoFactorAuthenticator.Disable.
 func (s *Service) DisableTwoFactor(ctx context.Context, email, code string) error {
@@ -287,12 +334,12 @@ func (s *Service) RegenerateRecoveryCodes(ctx context.Context, email, code strin
 }
 
 // SecurityPreferences returns email's current SecurityPreferences.
-func (s *Service) SecurityPreferences(ctx context.Context, email string) (SecurityPreferences, error) {
+func (s *Service) SecurityPreferences(ctx context.Context, email string) (auth.SecurityPreferences, error) {
 	return s.registry.Preferences(ctx, email)
 }
 
 // SetSecurityPreferences overwrites email's SecurityPreferences.
-func (s *Service) SetSecurityPreferences(ctx context.Context, email string, prefs SecurityPreferences) error {
+func (s *Service) SetSecurityPreferences(ctx context.Context, email string, prefs auth.SecurityPreferences) error {
 	return s.registry.SetPreferences(ctx, email, prefs)
 }
 
@@ -382,7 +429,7 @@ func (s *Service) SecuritySummary(ctx context.Context, email string) (SecuritySu
 // implies password; anything else implies Google) since this isn't a fresh
 // credential check.
 func (s *Service) ReissueTrackedSession(ctx context.Context, user User, ip, userAgent string) (string, error) {
-	var method SignInMethod = auth.SignInMethodGoogle
+	var method auth.SignInMethod = auth.SignInMethodGoogle
 	if user.Sub == "local-admin" {
 		method = auth.SignInMethodPassword
 	}
@@ -529,7 +576,7 @@ func (s *Service) LoginLocal(ctx context.Context, email, password string) (User,
 
 // ConfigureGoogleOAuth validates, saves, and applies new Google OAuth client
 // credentials, and audits the change with its client ID.
-func (s *Service) ConfigureGoogleOAuth(ctx context.Context, cfg OAuthConfig) error {
+func (s *Service) ConfigureGoogleOAuth(ctx context.Context, cfg auth.OAuthConfig) error {
 	err := s.google.configure(ctx, cfg)
 	if s.audit != nil {
 		s.audit.Record(ctx, coreaudit.Result(
@@ -569,7 +616,7 @@ func (s *Service) IsLocalAdmin(email string) bool {
 // and embeds the resulting session id; otherwise it behaves exactly like
 // SignSession (no registry write, no per-request registry lookup cost for
 // accounts that opt into nothing).
-func (s *Service) IssueSession(ctx context.Context, user User, method SignInMethod, ip, userAgent string) (cookieValue string, resultErr error) {
+func (s *Service) IssueSession(ctx context.Context, user User, method auth.SignInMethod, ip, userAgent string) (cookieValue string, resultErr error) {
 	defer func() {
 		callerCtx := coreaudit.EnsureCaller(ctx, coreaudit.Caller{IP: ip, UserAgent: userAgent})
 		s.recordLogin(callerCtx, string(method), user.Email, user, resultErr)
@@ -611,7 +658,7 @@ func (s *Service) CompleteGoogleLogin(ctx context.Context, code, ip, userAgent s
 // completeLogin finishes a first-factor login: with 2FA enabled it returns a
 // signed pending token for CompleteTwoFactorChallenge, otherwise it issues
 // the session cookie.
-func (s *Service) completeLogin(ctx context.Context, user User, method SignInMethod, ip, userAgent string) (LoginResult, error) {
+func (s *Service) completeLogin(ctx context.Context, user User, method auth.SignInMethod, ip, userAgent string) (LoginResult, error) {
 	if s.twoFactor.Enabled(ctx, user.Email) {
 		token := s.pendingLoginCodec.Sign(PendingLogin{
 			Email:  user.Email,

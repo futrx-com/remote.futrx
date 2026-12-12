@@ -28,6 +28,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
@@ -38,10 +39,12 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
-	"github.com/futrx-com/remote.futrx.com/internal/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/version"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
+
+	"github.com/futrx-com/remote.futrx.com/internal/app"
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
 )
 
 func main() {
@@ -81,7 +84,7 @@ func main() {
 	// checkout. That is what makes them survive an
 	// update: updating replaces the program and its built-in catalog, and never
 	// touches this directory or the instances installed from it.
-	appRegistry, err := service.NewApplicationCatalog(applicationsservice.EmbeddedCatalog(), cfg.DataDir)
+	appRegistry, err := applicationsservice.OpenCatalog(applicationsservice.EmbeddedCatalog(), cfg.DataDir)
 	if err != nil {
 		log.Fatalf("load application catalog: %v", err)
 	}
@@ -126,11 +129,20 @@ func main() {
 	////////////////////////////////////////
 	// Persistence
 	////////////////////////////////////////
-	storeSet, err := stores.New(cfg.DataDir)
+	// Each service opens its own files below. The conversation database is
+	// opened first and held here because run, usage, and push still read and
+	// write chats through it. The harness's credential and quota files stay
+	// in internal/stores until the harness is a feature that opens them.
+	chats, err := chatservice.OpenDatabase(ctx, cfg.DataDir)
 	if err != nil {
 		log.Fatalf("init stores: %v", err)
 	}
-	defer storeSet.Close()
+	defer chats.Close()
+	harnessQuota, err := fileagentquota.New(cfg.DataDir)
+	if err != nil {
+		log.Fatalf("init stores: init agent quota store: %v", err)
+	}
+	harnessCredentials := fileauth.New(cfg.DataDir)
 
 	////////////////////////////////////////
 	// Application services
@@ -150,15 +162,27 @@ func main() {
 	// cleanup needs the project service, which needs authorization, which
 	// needs auth. Only removal differs between the two views, and auth never
 	// removes users; the user service that service.New builds keeps cleanup.
-	authService, err := newAuthService(ctx, cfg, storeSet)
+	// The project service opens its files here because the permission service
+	// reads project membership through it, and every project-scoped check in
+	// the project service then goes through the permission service: service.New
+	// configures a sibling over the same files with that authorizer.
+	projects, err := projectservice.Open(cfg.DataDir, project.WorkspaceRoot, containerStack.ProjectDependencies())
+	if err != nil {
+		log.Fatalf("init projects: %v", err)
+	}
+	users, err := userservice.Open(cfg.DataDir)
+	if err != nil {
+		log.Fatalf("init users: %v", err)
+	}
+	authService, err := newAuthService(ctx, cfg, users)
 	if err != nil {
 		log.Fatalf("init auth: %v", err)
 	}
 	permissionService, err := newPermissionService(
 		ctx,
-		storeSet.Permissions,
+		cfg.DataDir,
 		authService,
-		projectMembership{access: storeSet.ProjectAccess},
+		projectMembership{projects: projects},
 	)
 	if err != nil {
 		log.Fatalf("init permissions: %v", err)
@@ -168,29 +192,18 @@ func main() {
 		PlatformInstructions:      string(harnessprovisioning.InstructionsTemplate(publicHostname)),
 		ReadWorkspaceInstructions: hostfs.ReadWorkspaceInstructions,
 
-		Chats:             storeSet.Chats,
-		Projects:          storeSet.Projects,
-		ProjectSecrets:    storeSet.ProjectSecrets,
-		ProjectAccess:     storeSet.ProjectAccess,
-		ProjectShares:     storeSet.ProjectShares,
+		Chats:             chats,
+		Projects:          projects,
 		Permissions:       permissionService,
 		Auth:              authService,
-		Users:             storeSet.Users,
-		UserSettings:      storeSet.UserSettings,
-		Audit:             storeSet.Audit,
+		Users:             users,
 		AuditRetention:    cfg.Audit.RetentionMonths,
-		TwoFactor:         storeSet.TwoFactor,
-		SessionRegistry:   storeSet.SessionRegistry,
-		Push:              storeSet.Push,
-		Usage:             storeSet.Usage,
-		Email:             storeSet.Email,
-		HarnessQuota:      storeSet.HarnessQuota,
+		HarnessQuota:      harnessQuota,
 		AuthBaseURL:       cfg.BaseURL,
-		ProjectContainers: containerStack.ProjectDependencies(),
 		HarnessContainers: containerStack.HarnessDependencies(),
 		HarnessModules:    harnessModules,
-		HarnessAPIKeys:    storeSet.HarnessAPIKeys,
-		HarnessAccounts:   storeSet.HarnessAccounts,
+		HarnessAPIKeys:    harnessCredentials,
+		HarnessAccounts:   harnessCredentials,
 		HarnessOptions: service.HarnessOptions{
 			CapabilityTimeout:          cfg.Harness.CapabilityTimeout,
 			CapabilityCacheTTL:         cfg.Harness.CapabilityCacheTTL,
@@ -198,8 +211,6 @@ func main() {
 			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
 			Environ:                    host.Environ,
 		},
-		AppStore:             storeSet.Applications,
-		AppTurns:             storeSet.ApplicationTurns,
 		AppRegistry:          appRegistry,
 		AppInstaller:         appContainers.Installer,
 		AppPorts:             appContainers.Ports,
@@ -207,12 +218,10 @@ func main() {
 		AppPackages:          appRegistry,
 		ApplicationLifecycle: applicationLifecycle,
 		ApplicationEvents:    applicationEvents,
-		CurrentVersion:       version.Version,
+		CurrentVersion:       buildVersion,
 		InstallDir:           cfg.InstallDir,
 		DataDir:              cfg.DataDir,
 		WorkspaceRoot:        project.WorkspaceRoot,
-		SelfUpdate:           storeSet.SelfUpdate,
-		VersionTelemetry:     storeSet.VersionTelemetry,
 		UpdateLifecycle:      updateLifecycle,
 	})
 	if err != nil {
@@ -252,11 +261,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	handler, err := transport.NewHTTPHandler(transport.Dependencies{
+	handler, err := app.NewHTTPHandler(app.Dependencies{
 		Services:       serviceSet,
 		Static:         static,
 		DataDir:        cfg.DataDir,
 		PublicHostname: publicHostname,
+		UploadMaxBytes: os.Getenv(workspacefiles.UploadMaxBytesEnv),
 	})
 	if err != nil {
 		log.Fatalf("init http handler: %v", err)
@@ -266,7 +276,7 @@ func main() {
 	// Process runtime
 	////////////////////////////////////////
 	address := cfg.Addr()
-	server := transport.NewHTTPServer(address, handler)
+	server := coretransport.NewServer(address, handler)
 
 	// systemd stops the service with SIGTERM and, with KillMode=process,
 	// signals only this process. Shutting down lets main return so its
@@ -295,17 +305,15 @@ func main() {
 // waited for.
 const shutdownTimeout = 5 * time.Second
 
-// newAuthService composes the runtime auth service from the stores and the
-// deployment's account-security policy. It reads users through a view with no
+// newAuthService composes the runtime auth service over the auth files in the
+// data directory and the deployment's account-security policy. It reads users through a view with no
 // removal cleanup; see the note where main calls it.
-func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stores) (*authservice.Service, error) {
+func newAuthService(ctx context.Context, cfg config.Config, users *userservice.Service) (*authservice.Service, error) {
 	return service.NewAuth(
 		ctx,
-		storeSet.Auth,
-		userservice.New(storeSet.Users),
+		cfg.DataDir,
+		users,
 		cfg.BaseURL,
-		storeSet.TwoFactor,
-		storeSet.SessionRegistry,
 		service.AuthOptions{
 			PendingLoginTTL:     cfg.Auth.PendingLoginTTL,
 			EnrollmentTTL:       cfg.Auth.EnrollmentTTL,
@@ -324,7 +332,7 @@ func permissionDefinitions() [][]rbac.Definition {
 		rbac.ManagementDefinitions(),
 		projectservice.PermissionDefinitions(),
 		workspaceaccessservice.PermissionDefinitions(),
-		servicechat.PermissionDefinitions(),
+		chatservice.PermissionDefinitions(),
 		harnessauth.PermissionDefinitions(),
 	}
 }
@@ -334,7 +342,7 @@ func permissionDefinitions() [][]rbac.Definition {
 // fails on a policy that is unreadable or names an unregistered permission.
 func newPermissionService(
 	ctx context.Context,
-	policy rbac.Repository,
+	dataDir string,
 	identity rbac.IdentityDirectory,
 	members rbac.ProjectMembership,
 ) (*rbac.Service, error) {
@@ -342,27 +350,33 @@ func newPermissionService(
 	if err != nil {
 		return nil, err
 	}
-	return rbac.NewService(
-		ctx, registry, policy, identity, members,
+	return rbac.OpenService(
+		ctx, dataDir, registry, identity, members,
 		rbac.WithBuiltinAdminRole(),
 		rbac.WithBuiltinMemberRole(harnessauth.PermissionAccountUse),
 	)
 }
 
-// projectMembership adapts the project access repository to the permission
-// layer's membership port, so the evaluator does not import the project
-// service.
+// projectMembership adapts the project service's membership read to the
+// permission layer's membership port, so the evaluator does not import the
+// project service.
 type projectMembership struct {
-	access projectservice.AccessRepository
+	projects projectMembers
+}
+
+// projectMembers says whether an email is on a project's membership list. The
+// project service implements it without an authorization check.
+type projectMembers interface {
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 func (m projectMembership) HasAccess(ctx context.Context, projectID string, email string) (bool, error) {
-	if m.access == nil {
+	if m.projects == nil {
 		return false, nil
 	}
 	email = rbac.NormalizeEmail(email)
 	if email == "" {
 		return false, nil
 	}
-	return m.access.Has(ctx, projectservice.ID(projectID), email)
+	return m.projects.HasAccess(ctx, project.ID(projectID), email)
 }

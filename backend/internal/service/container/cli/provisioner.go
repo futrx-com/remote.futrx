@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/core/output"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 const failedInstallWaitTimeout = 90 * time.Second

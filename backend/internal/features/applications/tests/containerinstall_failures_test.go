@@ -214,8 +214,8 @@ func TestInstallPublishesAndUninstallRemovesSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 	application, _ := catalog.Get("kit")
-	spec := func(scope service.Scope) service.InstallSpec {
-		return service.InstallSpec{Application: application, Instance: service.Instance{
+	spec := func(scope applications.Scope) service.InstallSpec {
+		return service.InstallSpec{Application: application, Instance: applications.Instance{
 			ID: "kit1", ApplicationID: "kit", Scope: scope, ContainerName: "my-project",
 		}}
 	}

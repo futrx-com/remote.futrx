@@ -49,8 +49,8 @@ func (s *containerRuntime) SetContainerUpgrader(upgrade func(context.Context, st
 // ClaimSetupRepair records admission before an agent can run. There is one
 // automatic attempt per failed container setup; explicit Start still retries
 // setup, and a later container replacement starts a new recovery opportunity.
-func (s *containerRuntime) ClaimSetupRepair(ctx context.Context, id ID, chatID string) (bool, error) {
-	if !ValidID(id) {
+func (s *containerRuntime) ClaimSetupRepair(ctx context.Context, id project.ID, chatID string) (bool, error) {
+	if !project.ValidID(id) {
 		return false, project.ErrInvalidID
 	}
 	unlock := s.runState.lock(id)
@@ -74,9 +74,9 @@ func (s *containerRuntime) ClaimSetupRepair(ctx context.Context, id ID, chatID s
 	if err != nil || busy {
 		return false, err
 	}
-	_, err = s.repo.Update(ctx, id, func(m *Meta) {
+	_, err = s.repo.Update(ctx, id, func(m *project.Meta) {
 		if m.NeedsSetupRepair() && (m.SetupRepair == nil || m.SetupRepair.State == "blocked") {
-			m.SetupRepair = &SetupRepair{ChatID: chatID, State: "running"}
+			m.SetupRepair = &project.SetupRepair{ChatID: chatID, State: "running"}
 			claimed = true
 		}
 	})
@@ -84,13 +84,13 @@ func (s *containerRuntime) ClaimSetupRepair(ctx context.Context, id ID, chatID s
 }
 
 // SetSetupRepair updates repair progress while preserving a newer repair's state.
-func (s *containerRuntime) SetSetupRepair(ctx context.Context, id ID, repair *SetupRepair) error {
-	if !ValidID(id) {
+func (s *containerRuntime) SetSetupRepair(ctx context.Context, id project.ID, repair *project.SetupRepair) error {
+	if !project.ValidID(id) {
 		return project.ErrInvalidID
 	}
 	unlock := s.runState.lock(id)
 	defer unlock()
-	_, err := s.repo.Update(ctx, id, func(m *Meta) {
+	_, err := s.repo.Update(ctx, id, func(m *project.Meta) {
 		if repair == nil {
 			if m.SetupRepair != nil && m.SetupRepair.State == "running" {
 				m.SetupRepair = nil
@@ -114,36 +114,36 @@ func (s *containerRuntime) SetSetupRepair(ctx context.Context, id ID, repair *Se
 
 // VerifySetup checks the repair in the current container and restores installed
 // applications. It neither recreates nor restarts a container.
-func (s *containerRuntime) VerifySetup(ctx context.Context, id ID) (Meta, error) {
-	if !ValidID(id) {
-		return Meta{}, project.ErrInvalidID
+func (s *containerRuntime) VerifySetup(ctx context.Context, id project.ID) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
 	}
 	unlock := s.runState.lock(id)
 	defer unlock()
 	if err := ctx.Err(); err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	m, err := s.repo.Get(ctx, id)
 	if err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	if s.containerLifecycle == nil {
-		return Meta{}, errors.New("container lifecycle unavailable")
+		return project.Meta{}, errors.New("container lifecycle unavailable")
 	}
 	state, err := s.containerLifecycle.State(ctx, m.ContainerName)
 	if err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	if state != project.ContainerStateRunning {
-		return Meta{}, fmt.Errorf("cannot verify setup in a %s container", state)
+		return project.Meta{}, fmt.Errorf("cannot verify setup in a %s container", state)
 	}
 	verifier, ok := s.containerSetup.(ContainerSetupVerifier)
 	if !ok {
-		return Meta{}, errors.New("setup verification unavailable")
+		return project.Meta{}, errors.New("setup verification unavailable")
 	}
 	environment, err := s.setupEnvironment(ctx, id)
 	if err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	if err := verifier.Verify(ctx, m.ContainerName, environment); err != nil {
 		if ctx.Err() != nil {
@@ -156,7 +156,7 @@ func (s *containerRuntime) VerifySetup(ctx context.Context, id ID) (Meta, error)
 	}
 	state, err = s.containerLifecycle.State(ctx, m.ContainerName)
 	if err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	if state != project.ContainerStateRunning {
 		if err := ctx.Err(); err != nil {
@@ -179,19 +179,19 @@ func (s *containerRuntime) VerifySetup(ctx context.Context, id ID) (Meta, error)
 }
 
 // setSetupComplete records successful setup and completes an active repair.
-func (s *containerRuntime) setSetupComplete(ctx context.Context, id ID) (Meta, error) {
-	return s.repo.Update(ctx, id, func(m *Meta) {
+func (s *containerRuntime) setSetupComplete(ctx context.Context, id project.ID) (project.Meta, error) {
+	return s.repo.Update(ctx, id, func(m *project.Meta) {
 		m.Status, m.ErrorMsg = project.StatusRunning, ""
 		m.SetupFailed = false
 		if m.SetupRepair != nil {
-			m.SetupRepair = &SetupRepair{ChatID: m.SetupRepair.ChatID, State: "succeeded", Message: "Project setup was repaired and verified."}
+			m.SetupRepair = &project.SetupRepair{ChatID: m.SetupRepair.ChatID, State: "succeeded", Message: "Project setup was repaired and verified."}
 		}
 	})
 }
 
 // setContainerLimits validates overrides, applies them to the runtime, and persists them.
-func (s *containerRuntime) setContainerLimits(ctx context.Context, id ID, limits ContainerLimits) (ContainerInspect, error) {
-	if !ValidID(id) {
+func (s *containerRuntime) setContainerLimits(ctx context.Context, id project.ID, limits project.ContainerLimits) (ContainerInspect, error) {
+	if !project.ValidID(id) {
 		return ContainerInspect{}, project.ErrInvalidID
 	}
 	normalized, err := limits.Normalized()
@@ -215,7 +215,7 @@ func (s *containerRuntime) setContainerLimits(ctx context.Context, id ID, limits
 		}
 	}
 
-	meta, err = s.repo.Update(ctx, id, func(project *Meta) {
+	meta, err = s.repo.Update(ctx, id, func(project *project.Meta) {
 		if limitsEmpty(normalized) {
 			project.ResourceLimits = nil
 			return
@@ -244,10 +244,10 @@ func (s *containerRuntime) setContainerLimits(ctx context.Context, id ID, limits
 // recursively acquiring the same non-reentrant mutex. The bool reports whether
 // the container was not already running, which is what makes a start worth
 // auditing.
-func (s *containerRuntime) startLocked(ctx context.Context, id ID) (Meta, bool, error) {
+func (s *containerRuntime) startLocked(ctx context.Context, id project.ID) (project.Meta, bool, error) {
 	m, err := s.repo.Get(ctx, id)
 	if err != nil {
-		return Meta{}, false, err
+		return project.Meta{}, false, err
 	}
 	converged := true
 	if s.containerLifecycle != nil {
@@ -289,15 +289,15 @@ func (s *containerRuntime) startLocked(ctx context.Context, id ID) (Meta, bool, 
 }
 
 // upgrade refreshes the project container subject to its busy-state policy.
-func (s *containerRuntime) upgrade(ctx context.Context, id ID, includeBusy bool) (Meta, error) {
-	if !ValidID(id) {
-		return Meta{}, project.ErrInvalidID
+func (s *containerRuntime) upgrade(ctx context.Context, id project.ID, includeBusy bool) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
 	}
 	unlock := s.runState.lock(id)
 	defer unlock()
 	m, err := s.repo.Get(ctx, id)
 	if err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	if s.containerLifecycle == nil {
 		return m, nil
@@ -326,8 +326,8 @@ func (s *containerRuntime) upgrade(ctx context.Context, id ID, includeBusy bool)
 			return s.setStartError(ctx, id, err)
 		}
 	}
-	if _, err := s.repo.Update(ctx, id, func(m *Meta) { m.SetupRepair = nil }); err != nil {
-		return Meta{}, err
+	if _, err := s.repo.Update(ctx, id, func(m *project.Meta) { m.SetupRepair = nil }); err != nil {
+		return project.Meta{}, err
 	}
 	if err := s.containerLifecycle.Ensure(ctx, m); err != nil {
 		return s.setStartError(ctx, id, err)
@@ -342,7 +342,7 @@ func (s *containerRuntime) upgrade(ctx context.Context, id ID, includeBusy bool)
 }
 
 // ensureUserSetup runs configured setup with the project's current environment.
-func (s *containerRuntime) ensureUserSetup(ctx context.Context, m Meta) error {
+func (s *containerRuntime) ensureUserSetup(ctx context.Context, m project.Meta) error {
 	if s.containerSetup == nil {
 		return nil
 	}
@@ -354,7 +354,7 @@ func (s *containerRuntime) ensureUserSetup(ctx context.Context, m Meta) error {
 }
 
 // setupEnvironment collects the project's secrets for the setup process.
-func (s *containerRuntime) setupEnvironment(ctx context.Context, id ID) (map[string]string, error) {
+func (s *containerRuntime) setupEnvironment(ctx context.Context, id project.ID) (map[string]string, error) {
 	secrets, err := s.secrets.list(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("load project setup environment: %w", err)
@@ -370,8 +370,8 @@ func (s *containerRuntime) setupEnvironment(ctx context.Context, id ID) (map[str
 // returning the operational failure to callers. StartForHarness only bypasses a
 // confirmed script failure after checking the container is running; failed
 // container preparation must still stop CLI provisioning.
-func (s *containerRuntime) setStartError(ctx context.Context, id ID, cause error) (Meta, error) {
-	m, statusErr := s.repo.Update(ctx, id, func(m *Meta) {
+func (s *containerRuntime) setStartError(ctx context.Context, id project.ID, cause error) (project.Meta, error) {
+	m, statusErr := s.repo.Update(ctx, id, func(m *project.Meta) {
 		m.Status, m.ErrorMsg = project.StatusError, cause.Error()
 		m.SetupFailed = errors.Is(cause, project.ErrSetupFailed)
 		if m.SetupFailed && m.SetupRepair != nil && m.SetupRepair.State == "succeeded" {
@@ -379,21 +379,21 @@ func (s *containerRuntime) setStartError(ctx context.Context, id ID, cause error
 		}
 	})
 	if statusErr != nil {
-		return Meta{}, errors.Join(cause, statusErr)
+		return project.Meta{}, errors.Join(cause, statusErr)
 	}
 	return m, cause
 }
 
 // stop serializes the stop operation with other project lifecycle transitions.
-func (s *containerRuntime) stop(ctx context.Context, id ID) (Meta, error) {
-	if !ValidID(id) {
-		return Meta{}, project.ErrInvalidID
+func (s *containerRuntime) stop(ctx context.Context, id project.ID) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
 	}
 	unlock := s.runState.lock(id)
 	defer unlock()
 	m, err := s.repo.Get(ctx, id)
 	if err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	if s.containerLifecycle != nil {
 		if err := s.containerLifecycle.Stop(ctx, m.ContainerName); err != nil {
@@ -404,15 +404,15 @@ func (s *containerRuntime) stop(ctx context.Context, id ID) (Meta, error) {
 }
 
 // restart serializes the restart and records the resulting project state.
-func (s *containerRuntime) restart(ctx context.Context, id ID) (Meta, error) {
-	if !ValidID(id) {
-		return Meta{}, project.ErrInvalidID
+func (s *containerRuntime) restart(ctx context.Context, id project.ID) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
 	}
 	unlock := s.runState.lock(id)
 	defer unlock()
 	m, err := s.repo.Get(ctx, id)
 	if err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	if s.containerLifecycle != nil {
 		state, err := s.containerLifecycle.State(ctx, m.ContainerName)
@@ -434,8 +434,8 @@ func (s *containerRuntime) restart(ctx context.Context, id ID) (Meta, error) {
 }
 
 // InspectContainer returns diagnostics from the project's container.
-func (s *containerRuntime) InspectContainer(ctx context.Context, id ID) (ContainerInspect, error) {
-	if !ValidID(id) {
+func (s *containerRuntime) InspectContainer(ctx context.Context, id project.ID) (ContainerInspect, error) {
+	if !project.ValidID(id) {
 		return ContainerInspect{}, project.ErrInvalidID
 	}
 	m, err := s.repo.Get(ctx, id)
@@ -454,8 +454,8 @@ func (s *containerRuntime) InspectContainer(ctx context.Context, id ID) (Contain
 }
 
 // repairNetwork requests network repair and returns refreshed diagnostics.
-func (s *containerRuntime) repairNetwork(ctx context.Context, id ID) (ContainerInspect, error) {
-	if !ValidID(id) {
+func (s *containerRuntime) repairNetwork(ctx context.Context, id project.ID) (ContainerInspect, error) {
+	if !project.ValidID(id) {
 		return ContainerInspect{}, project.ErrInvalidID
 	}
 	m, err := s.repo.Get(ctx, id)
@@ -528,7 +528,7 @@ func (s *containerRuntime) Reconcile(ctx context.Context) error {
 }
 
 // statusForContainerState maps a runtime state to the persisted project status.
-func statusForContainerState(state ContainerState) Status {
+func statusForContainerState(state ContainerState) project.Status {
 	switch state {
 	case project.ContainerStateRunning:
 		return project.StatusRunning

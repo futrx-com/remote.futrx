@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
@@ -80,7 +81,7 @@ func TestProjectHandlerTLSAskUsesConfiguredPublicHostname(t *testing.T) {
 	}
 }
 
-func newTLSAskProjectHandler(t *testing.T, publicHostname string) (*transport.Handler, service.Meta) {
+func newTLSAskProjectHandler(t *testing.T, publicHostname string) (*transport.Handler, project.Meta) {
 	t.Helper()
 	repo, err := storage.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
 	if err != nil {

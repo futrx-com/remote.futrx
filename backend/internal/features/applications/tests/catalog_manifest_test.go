@@ -36,7 +36,7 @@ func catalogPersisted(t *testing.T, files map[string]string) *service.Catalog {
 			t.Fatal(err)
 		}
 	}
-	store, err := storage.NewPackageStore(root)
+	store, err := storage.NewPackageStore(root, service.CatalogPackageReader{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestValidateRejectsOversizeApplicationEventSchema(t *testing.T) {
 		return service.Application{
 			Name:    "Events",
 			Version: "1",
-			Scopes:  []service.Scope{applications.ScopeProject},
+			Scopes:  []applications.Scope{applications.ScopeProject},
 			Backend: &service.ApplicationBackend{},
 			Publishers: []api.PublisherDeclaration{{
 				Name: "greetings",

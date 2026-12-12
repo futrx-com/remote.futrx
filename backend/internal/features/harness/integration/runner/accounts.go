@@ -9,13 +9,13 @@ import (
 	"path"
 	"path/filepath"
 
+	output "github.com/futrx-com/remote.futrx.com/internal/core/output"
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 // accountStore is the bridge's half of the saved accounts of a harness's

@@ -26,6 +26,7 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
+	"github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
 )
 
 // Service owns the update flow: what the running version is, whether origin
@@ -63,7 +64,7 @@ type HostClient interface {
 	ListRemoteTags(ctx context.Context, installDir string) ([]string, error)
 	ListRemoteTagsForCommit(ctx context.Context, installDir, commitPrefix string) ([]string, error)
 	ReadReleaseNotes(ctx context.Context, installDir, tag string) (string, error)
-	StartUpdater(launch UpdaterLaunch) (int, error)
+	StartUpdater(launch server.UpdaterLaunch) (int, error)
 	ProcessAlive(pid int) bool
 }
 
@@ -85,26 +86,26 @@ type RunStore interface {
 	Reset() error
 	// Launch describes an updater run toward target that reports into the
 	// store's files.
-	Launch(installDir, target string, kind UpdateKind) UpdaterLaunch
+	Launch(installDir, target string, kind server.UpdateKind) server.UpdaterLaunch
 	// Record returns the run record, or ErrNoRun when none is stored.
-	Record() (RunRecord, error)
+	Record() (server.RunRecord, error)
 	// SaveRecord replaces the run record.
-	SaveRecord(record RunRecord) error
+	SaveRecord(record server.RunRecord) error
 	// RemoveRecord discards the run record, if any.
 	RemoveRecord()
 	// Done returns the marker the updater writes when it finishes.
-	Done() (DoneRecord, error)
+	Done() (server.DoneRecord, error)
 	// Progress returns the updater's last reported phase.
-	Progress() (Progress, error)
+	Progress() (server.Progress, error)
 	// SaveProgress replaces the reported phase.
-	SaveProgress(progress Progress) error
+	SaveProgress(progress server.Progress) error
 	// RemoveProgress discards the reported phase, if any.
 	RemoveProgress()
 	// Log returns the tail of the updater's output.
-	Log() RunLog
+	Log() server.RunLog
 	// Maintenance returns the marker of the infrastructure job that owns the
 	// maintenance window, or an error when there is none or it cannot be read.
-	Maintenance() (MaintenanceMarker, error)
+	Maintenance() (server.MaintenanceMarker, error)
 }
 
 // HostCollector reads the host's resources and this process.
@@ -117,8 +118,8 @@ type HostCollector interface {
 // version-report attempt. storage/ implements it.
 type TelemetryStore interface {
 	InstallationID() (string, error)
-	LastAttempt() (ReportAttempt, bool, error)
-	SaveAttempt(ReportAttempt) error
+	LastAttempt() (server.ReportAttempt, bool, error)
+	SaveAttempt(server.ReportAttempt) error
 }
 
 // TelemetryReporter is the outbound capability used to publish one
@@ -141,6 +142,34 @@ type Config struct {
 
 // Option configures a Service.
 type Option func(*Service)
+
+var (
+	_ RunStore       = (*storage.Store)(nil)
+	_ TelemetryStore = (*storage.TelemetryStore)(nil)
+)
+
+// Open returns a Service for the running build described by config, with its
+// update runs and version-report state kept under config.DataDir. The wiring
+// calls it; tests use New.
+func Open(
+	config Config,
+	host HostClient,
+	lifecycle UpdateLifecyclePublisher,
+	collector HostCollector,
+	reporter TelemetryReporter,
+	options ...Option,
+) *Service {
+	return New(
+		config,
+		storage.New(config.DataDir),
+		host,
+		lifecycle,
+		collector,
+		storage.NewTelemetryStore(config.DataDir),
+		reporter,
+		options...,
+	)
+}
 
 // New returns a Service for the running build described by config. It keeps
 // the update run state in runs, reaches origin through host, announces runs
@@ -347,7 +376,7 @@ func (s *Service) Blocked() bool {
 	if err != nil {
 		return false
 	}
-	return marker.held(time.Now(), s.host.ProcessAlive)
+	return marker.Held(time.Now(), s.host.ProcessAlive)
 }
 
 // Info reports the host this server runs on, its resources, and this
@@ -421,7 +450,7 @@ func (s *Service) startUpdate(ctx context.Context, startedBy, currentVersion, ta
 	if kind == server.UpdateKindApplication {
 		message = "Preparing the application update"
 	}
-	if err := s.runs.SaveProgress(Progress{
+	if err := s.runs.SaveProgress(server.Progress{
 		Phase: "preparing", Message: message, UpdatedAt: time.Now().Unix(),
 	}); err != nil {
 		status := s.statusLocked()
@@ -451,7 +480,7 @@ func (s *Service) startUpdate(ctx context.Context, startedBy, currentVersion, ta
 		s.lifecycle.PublishUpdateFailed(ctx, tag, string(kind), startedBy)
 		return status, fmt.Errorf("start updater: %w", err)
 	}
-	record := RunRecord{
+	record := server.RunRecord{
 		Target: tag, UpdateKind: kind, StartedAt: time.Now().Unix(), StartedBy: startedBy, PID: pid,
 	}
 	if err := s.runs.SaveRecord(record); err != nil {
@@ -537,21 +566,21 @@ func (s *Service) statusLocked() Status {
 
 // runStatus reconstructs the most recent run from the store, or returns nil
 // when none is recorded or its record cannot be read.
-func (s *Service) runStatus() *RunStatus {
+func (s *Service) runStatus() *server.RunStatus {
 	record, err := s.runs.Record()
 	if err != nil {
 		return nil
 	}
 	log := s.runs.Log()
-	var progress *Progress
+	var progress *server.Progress
 	if reported, err := s.runs.Progress(); err == nil && reported.Phase != "" {
 		progress = &reported
 	}
-	var done *DoneRecord
+	var done *server.DoneRecord
 	if marker, err := s.runs.Done(); err == nil {
 		done = &marker
 	}
-	return record.status(log, progress, done, s.host.ProcessAlive)
+	return record.Status(log, progress, done, s.host.ProcessAlive)
 }
 
 // resolveCurrentRelease returns the release baseline represented by the

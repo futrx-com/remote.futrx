@@ -94,7 +94,7 @@ func (p *Provider) Parser(req service.RunRequest) service.LineParser {
 // the run; without saved accounts the caller must be allowed to use the host
 // login. After a successful run a refreshed login is pulled back from a
 // project container and offered to the account vault. It returns
-// service.ErrUnverifiedSession when req requires an account home that is not
+// harness.ErrUnverifiedSession when req requires an account home that is not
 // available.
 func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
 	req.Prompt = codexharness.PromptWithSkills(req.Skills, req.Prompt)

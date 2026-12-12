@@ -2,11 +2,11 @@ package transport
 
 import (
 	"errors"
+	"net/http"
+
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
-	"net/http"
 )
 
 // securityHandler exposes the authenticated account's own 2FA
@@ -33,7 +33,7 @@ func (h *securityHandler) session(r *http.Request) (*service.Session, error) {
 	if h.service == nil {
 		return nil, errors.New("auth service unavailable")
 	}
-	return httptransport.NewPrincipalResolver(h.service).Session(r)
+	return NewSessions(h.service).current(r)
 }
 
 // requireSession returns the caller's session, or answers 401 and false when

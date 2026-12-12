@@ -48,7 +48,7 @@ type upgrader struct {
 // attempted, and each carries its own result. The upload that triggered this
 // already succeeded, and reporting a per-instance failure is more useful than
 // pretending the package was never stored.
-func (u *upgrader) instances(ctx context.Context, applicationID string, instances []Instance) []UpgradeOutcome {
+func (u *upgrader) instances(ctx context.Context, applicationID string, instances []applications.Instance) []UpgradeOutcome {
 	if _, ok := u.inventory.registry.Get(applicationID); !ok {
 		return nil
 	}
@@ -104,7 +104,7 @@ func (u *upgrader) instance(
 // Only applications that reach a container can be stale. A backend-only
 // application installs nothing to re-install; its new code is picked up by
 // restarting the backend.
-func needsUpgrade(inst Instance, application Application) bool {
+func needsUpgrade(inst applications.Instance, application Application) bool {
 	return application.NeedsContainer() && (inst.ApplicationVersion != application.Version ||
 		inst.ContainerBuildVersion != application.containerBuildVersion())
 }
@@ -113,7 +113,7 @@ func needsUpgrade(inst Instance, application Application) bool {
 // records the version it now holds. It reuses the instance's existing
 // container, port and resolved env, so an upgrade changes the software without
 // changing where the app lives or what clients already connect to.
-func (u *upgrader) reinstall(ctx context.Context, application Application, inst *Instance) error {
+func (u *upgrader) reinstall(ctx context.Context, application Application, inst *applications.Instance) error {
 	if u.installer == nil {
 		return applications.ErrUnavailable
 	}

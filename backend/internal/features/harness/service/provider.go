@@ -3,12 +3,13 @@ package service
 import (
 	"context"
 	"encoding/json"
+
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness"
 )
 
 // ProviderID is the stable identifier of a harness provider, such as
-// ProviderClaude or ProviderCodex. It keys the Registry and labels the events
-// a provider emits.
-type ProviderID string
+// ProviderClaude or ProviderCodex; see harness.ProviderID.
+type ProviderID = harness.ProviderID
 
 // EventType names the kind of a normalized harness Event, such as
 // EventRunStarted or EventAssistantTextDelta.
@@ -49,18 +50,9 @@ type InteractionResponse struct {
 	Error  json.RawMessage `json:"error,omitempty"`
 }
 
-// NativeEnvelope retains provider-owned protocol data without forcing it
-// through the provider-neutral event vocabulary. Payload contains the native
-// notification params, not binary attachments or client response secrets.
-type NativeEnvelope struct {
-	SchemaVersion int             `json:"schemaVersion"`
-	Method        string          `json:"method"`
-	ThreadID      string          `json:"threadId,omitempty"`
-	TurnID        string          `json:"turnId,omitempty"`
-	ItemID        string          `json:"itemId,omitempty"`
-	RequestID     string          `json:"requestId,omitempty"`
-	Payload       json.RawMessage `json:"payload,omitempty"`
-}
+// NativeEnvelope is a provider's own protocol data; see
+// harness.NativeEnvelope.
+type NativeEnvelope = harness.NativeEnvelope
 
 // ContextOperation is empty for normal prompts.
 type ContextOperation string

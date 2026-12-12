@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
+	output "github.com/futrx-com/remote.futrx.com/internal/core/output"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 // DeviceStatus is a device-code sign-in's status as its status routes send

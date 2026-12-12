@@ -3,15 +3,15 @@ package service
 import (
 	"strings"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // notificationText owns the title and bounded body sent through browser push.
 func notificationText(
 	kind Kind,
 	projectName string,
-	event servicechat.Event,
+	event chat.Event,
 ) (title, body string) {
 	projectName = truncatePushText(strings.TrimSpace(projectName), 120)
 	if projectName == "" {
@@ -52,7 +52,7 @@ func errorBody(detail string) string {
 
 // completionBody is the run's private summary on one line, bounded to fit an
 // encrypted push payload, or fallback when the run left none.
-func completionBody(event servicechat.Event, fallback string) string {
+func completionBody(event chat.Event, fallback string) string {
 	summary := strings.Join(strings.Fields(event.NotificationSummary), " ")
 	if summary == "" {
 		return fallback

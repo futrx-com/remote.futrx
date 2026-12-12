@@ -62,7 +62,7 @@ pending answers are kept in memory and end with the process.
 ## Routes
 
 None. The chat WebSocket, `/ws/chat/{id}`, is still served by
-`internal/transport/ws/chat_socket.go`: it needs the legacy chat, project,
+`internal/features/chat/transport/socket.go`: it needs the legacy chat, project,
 and audit services, which a feature's `transport/` may not import. It reaches
 the feature through the `Hub` and the `Service`.
 

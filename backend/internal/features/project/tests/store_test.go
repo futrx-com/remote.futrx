@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 )
 
@@ -20,17 +19,17 @@ func TestStoreCreatesUniqueSlugsAndLooksUpBySlug(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	first, err := store.Create(context.Background(), service.Meta{
+	first, err := store.Create(context.Background(), project.Meta{
 		Name:   "My Project",
-		Slug:   service.Slugify("My Project"),
+		Slug:   project.Slugify("My Project"),
 		Status: project.StatusProvisioning,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := store.Create(context.Background(), service.Meta{
+	second, err := store.Create(context.Background(), project.Meta{
 		Name:   "My-Project",
-		Slug:   service.Slugify("My-Project"),
+		Slug:   project.Slugify("My-Project"),
 		Status: project.StatusProvisioning,
 	})
 	if err != nil {
@@ -69,14 +68,14 @@ func TestStoreRejectsDuplicateProjectNames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	first, err := store.Create(context.Background(), service.Meta{Name: "My Project"})
+	first, err := store.Create(context.Background(), project.Meta{Name: "My Project"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for _, name := range []string{"My Project", "  mY pRoJeCt  "} {
 		t.Run(name, func(t *testing.T) {
-			_, err := store.Create(context.Background(), service.Meta{Name: name})
+			_, err := store.Create(context.Background(), project.Meta{Name: name})
 			if !errors.Is(err, project.ErrNameAlreadyExists) {
 				t.Fatalf("Create(%q) error = %v, want %v", name, err, project.ErrNameAlreadyExists)
 			}
@@ -98,15 +97,15 @@ func TestStoreRejectsRenamingProjectToDuplicateName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := store.Create(context.Background(), service.Meta{Name: "First Project"}); err != nil {
+	if _, err := store.Create(context.Background(), project.Meta{Name: "First Project"}); err != nil {
 		t.Fatal(err)
 	}
-	second, err := store.Create(context.Background(), service.Meta{Name: "Second Project"})
+	second, err := store.Create(context.Background(), project.Meta{Name: "Second Project"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = store.Update(context.Background(), second.ID, func(project *service.Meta) {
+	_, err = store.Update(context.Background(), second.ID, func(project *project.Meta) {
 		project.Name = " first PROJECT "
 	})
 	if !errors.Is(err, project.ErrNameAlreadyExists) {
@@ -132,7 +131,7 @@ func TestStoreRejectsConcurrentDuplicateProjectNames(t *testing.T) {
 	results := make(chan error, attempts)
 	for range attempts {
 		go func() {
-			_, err := store.Create(context.Background(), service.Meta{Name: "Concurrent Project"})
+			_, err := store.Create(context.Background(), project.Meta{Name: "Concurrent Project"})
 			results <- err
 		}()
 	}
@@ -161,20 +160,20 @@ func TestStoreAllowsReusingProjectNameAfterDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	project, err := store.Create(context.Background(), service.Meta{Name: "Reusable Project"})
+	original, err := store.Create(context.Background(), project.Meta{Name: "Reusable Project"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Delete(context.Background(), project.ID); err != nil {
+	if err := store.Delete(context.Background(), original.ID); err != nil {
 		t.Fatal(err)
 	}
 
-	reused, err := store.Create(context.Background(), service.Meta{Name: "  reusable PROJECT  "})
+	reused, err := store.Create(context.Background(), project.Meta{Name: "  reusable PROJECT  "})
 	if err != nil {
 		t.Fatalf("Create() after delete: %v", err)
 	}
-	if reused.Slug != project.Slug {
-		t.Fatalf("reused slug = %q, want %q", reused.Slug, project.Slug)
+	if reused.Slug != original.Slug {
+		t.Fatalf("reused slug = %q, want %q", reused.Slug, original.Slug)
 	}
 }
 
@@ -186,11 +185,11 @@ func TestStoreRecognizesEveryLegacyDuplicateName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	first, err := store.Create(context.Background(), service.Meta{Name: "Legacy Project"})
+	first, err := store.Create(context.Background(), project.Meta{Name: "Legacy Project"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := store.Create(context.Background(), service.Meta{Name: "Different Project"})
+	second, err := store.Create(context.Background(), project.Meta{Name: "Different Project"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +210,7 @@ func TestStoreRecognizesEveryLegacyDuplicateName(t *testing.T) {
 
 	assertDuplicate := func() {
 		t.Helper()
-		_, err := store.Create(context.Background(), service.Meta{Name: "Legacy Project"})
+		_, err := store.Create(context.Background(), project.Meta{Name: "Legacy Project"})
 		if !errors.Is(err, project.ErrNameAlreadyExists) {
 			t.Fatalf("Create() error = %v, want %v", err, project.ErrNameAlreadyExists)
 		}
@@ -224,7 +223,7 @@ func TestStoreRecognizesEveryLegacyDuplicateName(t *testing.T) {
 	if err := store.Delete(context.Background(), second.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Create(context.Background(), service.Meta{Name: "Legacy Project"}); err != nil {
+	if _, err := store.Create(context.Background(), project.Meta{Name: "Legacy Project"}); err != nil {
 		t.Fatalf("Create() after deleting every duplicate: %v", err)
 	}
 }
@@ -236,7 +235,7 @@ func TestSlugCollisionDoesNotProduceReservedSeparator(t *testing.T) {
 	}
 	base := strings.Repeat("a", 29) + "-bc"
 	for _, name := range []string{"first", "second"} {
-		meta, err := store.Create(context.Background(), service.Meta{Name: name, Slug: base})
+		meta, err := store.Create(context.Background(), project.Meta{Name: name, Slug: base})
 		if err != nil {
 			t.Fatal(err)
 		}

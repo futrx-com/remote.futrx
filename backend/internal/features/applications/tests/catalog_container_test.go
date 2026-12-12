@@ -15,7 +15,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
@@ -30,7 +30,7 @@ func TestContainerGoBootstrap(t *testing.T) {
 		{"stalled connection stops without retry", "stall", "old toolchain", 1, true},
 		{"corrupt download preserves old toolchain", "corrupt", "old toolchain", 1, true},
 		{"interrupted publication restores old toolchain", "interrupt", "old toolchain", 1, true},
-		{"matching toolchain needs no network", "valid", "go" + configconstants.ApplicationContainerGoVersion + " linux/amd64", 0, false},
+		{"matching toolchain needs no network", "valid", "go" + applications.ContainerGoVersion + " linux/amd64", 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, pins, environment, log := goBootstrapFixture(t, tc.mode)
@@ -52,7 +52,7 @@ func TestContainerGoBootstrap(t *testing.T) {
 			if err != nil {
 				t.Fatalf("installed toolchain is not executable: %v", err)
 			}
-			want := "go" + configconstants.ApplicationContainerGoVersion
+			want := "go" + applications.ContainerGoVersion
 			if tc.wantError {
 				want = tc.existing
 			}
@@ -79,12 +79,12 @@ func goBootstrapFixture(t *testing.T, mode string) (string, map[string]string, [
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "tools")
 	log := filepath.Join(dir, "curl.log")
-	program := []byte("#!/bin/sh\necho 'go" + configconstants.ApplicationContainerGoVersion + " linux/amd64'\n")
+	program := []byte("#!/bin/sh\necho 'go" + applications.ContainerGoVersion + " linux/amd64'\n")
 	files := []string{"bin/go", "bin/gofmt", "pkg/tool/linux_amd64/compile"}
 	var module bytes.Buffer
 	zipper := zip.NewWriter(&module)
 	for _, name := range files {
-		header := &zip.FileHeader{Name: "golang.org/toolchain@v0.0.1-go" + configconstants.ApplicationContainerGoVersion + ".linux-amd64/" + name}
+		header := &zip.FileHeader{Name: "golang.org/toolchain@v0.0.1-go" + applications.ContainerGoVersion + ".linux-amd64/" + name}
 		header.SetMode(0644)
 		file, err := zipper.CreateHeader(header)
 		if err != nil {
@@ -175,7 +175,7 @@ func TestContainerBuildScriptBuildsCommandsAndUsesMarker(t *testing.T) {
 		"./cmd/worker",
 		"/usr/local/bin/agent",
 		"/usr/local/bin/worker",
-		"GO_VERSION=" + catalogShellQuote(configconstants.ApplicationContainerGoVersion),
+		"GO_VERSION=" + catalogShellQuote(applications.ContainerGoVersion),
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("generated script does not contain %q", want)
@@ -237,7 +237,7 @@ func TestPackContainerSourceIsDeterministicAndSynthesizesModule(t *testing.T) {
 	packed := catalogPayload(t, oneScript)
 	module := string(packed["infra/go.mod"])
 	if !strings.Contains(module, "module futrx.local/catalog/applications/example/backend/container") ||
-		!strings.Contains(module, "go "+configconstants.ApplicationContainerGoVersion) {
+		!strings.Contains(module, "go "+applications.ContainerGoVersion) {
 		t.Fatalf("synthesized go.mod = %q", module)
 	}
 	if string(packed["infra/cmd/worker/main.go"]) == "" {

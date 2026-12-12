@@ -6,9 +6,9 @@ import (
 	"strings"
 	"sync"
 
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // chatAlerts turns stored chat events into push notifications. The chat
@@ -26,14 +26,14 @@ type chatAlerts struct {
 	// notification that follows would replace the question in the tray —
 	// burying the one notification that actually needs the user.
 	mu     sync.Mutex
-	parked map[servicechat.ID]struct{}
+	parked map[chat.ID]struct{}
 
 	// notified records, per chat, the chat's read marker at the moment its
 	// last notification went out. Until that marker moves forward the user
 	// has not seen the chat since, so later turns stay quiet instead of
 	// piling up: iOS ignores the per-chat tag and stacks every notification.
 	// Held in memory; a restart costs at most one extra notification per chat.
-	notified map[servicechat.ID]unreadNotice
+	notified map[chat.ID]unreadNotice
 	claims   uint64
 }
 
@@ -60,15 +60,15 @@ func newChatAlerts(sources ChatSources) *chatAlerts {
 		projects: sources.Projects,
 		audience: audience{members: sources.Members, users: sources.Users},
 		presence: sources.Presence,
-		parked:   map[servicechat.ID]struct{}{},
-		notified: map[servicechat.ID]unreadNotice{},
+		parked:   map[chat.ID]struct{}{},
+		notified: map[chat.ID]unreadNotice{},
 	}
 }
 
 // alertFor decides whether an appended event deserves a notification and, if
 // so, who receives it and what it says. It reads the chat, its project, and
 // the audience within AudienceTimeout, and never touches a push service.
-func (a *chatAlerts) alertFor(chatID servicechat.ID, event servicechat.Event) (alert, bool) {
+func (a *chatAlerts) alertFor(chatID chat.ID, event chat.Event) (alert, bool) {
 	a.trackUserPrompt(chatID, event)
 	kind, urgent, ok := notificationKind(event)
 	if !a.trackParkedRun(chatID, event, ok && kind == push.KindQuestion) {
@@ -106,7 +106,7 @@ func (a *chatAlerts) alertFor(chatID servicechat.ID, event servicechat.Event) (a
 
 	projectName := "Remote"
 	if meta.ProjectID != "" && a.projects != nil {
-		if project, err := a.projects.Get(ctx, projectservice.ID(meta.ProjectID)); err == nil {
+		if project, err := a.projects.Get(ctx, project.ID(meta.ProjectID)); err == nil {
 			projectName = project.Name
 		}
 	}
@@ -135,7 +135,7 @@ func (a *chatAlerts) alertFor(chatID servicechat.ID, event servicechat.Event) (a
 // The slot is claimed before delivery so two events racing through here
 // cannot both send; releaseUnreadSlot hands it back if nothing arrived.
 func (a *chatAlerts) claimUnreadSlot(
-	chatID servicechat.ID,
+	chatID chat.ID,
 	lastReadAt int64,
 	isQuestion bool,
 ) (uint64, bool) {
@@ -152,7 +152,7 @@ func (a *chatAlerts) claimUnreadSlot(
 // releaseUnreadSlot forgets a claim whose notification reached no device, so
 // the chat is not kept quiet about something the user never saw. A newer
 // claim for the same chat is left alone.
-func (a *chatAlerts) releaseUnreadSlot(chatID servicechat.ID, claim uint64) {
+func (a *chatAlerts) releaseUnreadSlot(chatID chat.ID, claim uint64) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if notice, ok := a.notified[chatID]; ok && notice.claim == claim {
@@ -161,7 +161,7 @@ func (a *chatAlerts) releaseUnreadSlot(chatID servicechat.ID, claim uint64) {
 }
 
 // forget drops everything held for a chat that no longer exists.
-func (a *chatAlerts) forget(chatID servicechat.ID) {
+func (a *chatAlerts) forget(chatID chat.ID) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	delete(a.parked, chatID)
@@ -171,7 +171,7 @@ func (a *chatAlerts) forget(chatID servicechat.ID) {
 // trackUserPrompt treats a prompt the user typed as having seen the chat, so
 // the run it starts may notify again. An application or legacy scheduled prompt
 // does not indicate that the user has seen the chat and leaves it unread.
-func (a *chatAlerts) trackUserPrompt(chatID servicechat.ID, event servicechat.Event) {
+func (a *chatAlerts) trackUserPrompt(chatID chat.ID, event chat.Event) {
 	if event.Type != "user" || strings.TrimSpace(event.ScheduledTaskID) != "" || event.ApplicationID != "" {
 		return
 	}
@@ -184,8 +184,8 @@ func (a *chatAlerts) trackUserPrompt(chatID servicechat.ID, event servicechat.Ev
 // the event should still be allowed to notify. It swallows exactly one
 // terminal event per parked run: the one the agent emits when it stops to ask.
 func (a *chatAlerts) trackParkedRun(
-	chatID servicechat.ID,
-	event servicechat.Event,
+	chatID chat.ID,
+	event chat.Event,
 	isQuestion bool,
 ) bool {
 	a.mu.Lock()
@@ -213,7 +213,7 @@ func (a *chatAlerts) trackParkedRun(
 // notificationKind maps a chat event onto a notification, or reports that the
 // event is not worth interrupting anyone for. Streaming deltas, tool traffic,
 // and session bookkeeping all fall through.
-func notificationKind(event servicechat.Event) (kind Kind, urgent, ok bool) {
+func notificationKind(event chat.Event) (kind Kind, urgent, ok bool) {
 	application := event.ApplicationID != ""
 	legacyScheduled := strings.TrimSpace(event.ScheduledTaskID) != ""
 	switch event.Type {

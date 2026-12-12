@@ -130,7 +130,7 @@ func TestEventRouterMatchesExactSubscriptionsAndSkipsStoppedInstances(t *testing
 		"stopped": svcSubscriberApplication(
 			"stopped", "remote.applications", "installed"),
 	}
-	store := &svcFakeStore{global: []service.Instance{
+	store := &svcFakeStore{global: []applications.Instance{
 		svcRunningApplicationInstance("match-1", "matching"),
 		svcRunningApplicationInstance("wrong-event-1", "wrong-event"),
 		svcRunningApplicationInstance("wrong-publisher-1", "wrong-publisher"),
@@ -175,7 +175,7 @@ func TestEventRouterNameSubscriptionsDeliverEveryEventVersion(t *testing.T) {
 			api.RemoteApplicationInstalled,
 		),
 	}
-	store := &svcFakeStore{global: []service.Instance{
+	store := &svcFakeStore{global: []applications.Instance{
 		svcRunningApplicationInstance("consumer-1", "consumer"),
 	}}
 	svcNewEventRoutingService(ctx, registry, store, host, source)
@@ -201,7 +201,7 @@ func TestEventRouterDeliversRecipientsInInstanceIDOrder(t *testing.T) {
 	source := svcNewEventSource()
 	host := svcNewRoutingHost()
 	application := svcSubscriberApplication("consumer", "remote.applications", "installed")
-	store := &svcFakeStore{global: []service.Instance{
+	store := &svcFakeStore{global: []applications.Instance{
 		svcRunningApplicationInstance("z-copy", "consumer"),
 		svcRunningApplicationInstance("a-copy", "consumer"),
 		svcRunningApplicationInstance("m-copy", "consumer"),
@@ -233,8 +233,8 @@ func TestEventRouterKeepsProjectEventsInsideTheirProject(t *testing.T) {
 	application := svcSubscriberApplication(
 		"consumer", "applications.producer.activity", "changed")
 	store := &svcFakeStore{
-		global: []service.Instance{svcRunningApplicationInstance("global", "consumer")},
-		byProject: map[string][]service.Instance{
+		global: []applications.Instance{svcRunningApplicationInstance("global", "consumer")},
+		byProject: map[string][]applications.Instance{
 			"project-a": {svcRunningProjectApplicationInstance("project-a-copy", "consumer", "project-a")},
 			"project-b": {svcRunningProjectApplicationInstance("project-b-copy", "consumer", "project-b")},
 		},
@@ -284,7 +284,7 @@ func TestEventRouterRejectsInconsistentOriginScope(t *testing.T) {
 	source := svcNewEventSource()
 	host := svcNewRoutingHost()
 	application := svcSubscriberApplication("consumer", "remote.applications", "installed")
-	store := &svcFakeStore{global: []service.Instance{
+	store := &svcFakeStore{global: []applications.Instance{
 		svcRunningApplicationInstance("global", "consumer"),
 	}}
 	svcNewEventRoutingService(
@@ -314,7 +314,7 @@ func TestEventRouterIsolatesBackendFailuresAndTimeouts(t *testing.T) {
 			"times-out", "remote.applications", "started", 10),
 		"healthy": svcSubscriberApplication("healthy", "remote.applications", "started"),
 	}
-	store := &svcFakeStore{global: []service.Instance{
+	store := &svcFakeStore{global: []applications.Instance{
 		svcRunningApplicationInstance("failing", "fails"),
 		svcRunningApplicationInstance("timed-out", "times-out"),
 		svcRunningApplicationInstance("z-healthy", "healthy"),
@@ -355,7 +355,7 @@ func TestEventRouterCapsDeliveryBelowLongBackendTimeout(t *testing.T) {
 		"started",
 		applications.MaxBackendTimeoutMS,
 	)
-	store := &svcFakeStore{global: []service.Instance{
+	store := &svcFakeStore{global: []applications.Instance{
 		svcRunningApplicationInstance("consumer-1", "consumer"),
 	}}
 	svcNewEventRoutingService(
@@ -396,7 +396,7 @@ func TestEventRouterPassesCompleteManifestDetailsToLazyNotify(t *testing.T) {
 			Name: "recorded", Version: 1,
 		}},
 	}}
-	store := &svcFakeStore{global: []service.Instance{svcRunningApplicationInstance("consumer-1", "consumer")}}
+	store := &svcFakeStore{global: []applications.Instance{svcRunningApplicationInstance("consumer-1", "consumer")}}
 	svcNewEventRoutingService(
 		ctx, svcMapRegistry{"consumer": application}, store, host, source)
 
@@ -431,7 +431,7 @@ func TestEventRouterUsesABoundedNonblockingQueue(t *testing.T) {
 	release := make(chan struct{})
 	host.blocks = map[string]<-chan struct{}{"consumer-1": release}
 	application := svcSubscriberApplication("consumer", "remote.applications", "started")
-	store := &svcFakeStore{global: []service.Instance{svcRunningApplicationInstance("consumer-1", "consumer")}}
+	store := &svcFakeStore{global: []applications.Instance{svcRunningApplicationInstance("consumer-1", "consumer")}}
 	svcNewEventRoutingService(ctx, svcMapRegistry{"consumer": application}, store, host, source)
 
 	event := func(index int) api.Event {
@@ -491,7 +491,7 @@ func TestEventRouterCloseWaitsForActiveDeliveryAndUnsubscribe(t *testing.T) {
 	host := svcNewRoutingHost()
 	host.blocks = map[string]<-chan struct{}{"consumer-1": make(chan struct{})}
 	application := svcSubscriberApplication("consumer", "remote.applications", "started")
-	store := &svcFakeStore{global: []service.Instance{
+	store := &svcFakeStore{global: []applications.Instance{
 		svcRunningApplicationInstance("consumer-1", "consumer"),
 	}}
 	s := svcNewEventRoutingService(
@@ -557,7 +557,7 @@ func svcSubscriberApplicationWithTimeout(id, publisher, event string, timeoutMS 
 		ID:      id,
 		Name:    id,
 		Version: "1",
-		Scopes:  []service.Scope{applications.ScopeGlobal, applications.ScopeProject},
+		Scopes:  []applications.Scope{applications.ScopeGlobal, applications.ScopeProject},
 		Backend: &service.ApplicationBackend{TimeoutMS: timeoutMS},
 		Subscriptions: []api.Subscription{{
 			Publisher: publisher,
@@ -566,14 +566,14 @@ func svcSubscriberApplicationWithTimeout(id, publisher, event string, timeoutMS 
 	}
 }
 
-func svcRunningApplicationInstance(id, applicationID string) service.Instance {
-	return service.Instance{
+func svcRunningApplicationInstance(id, applicationID string) applications.Instance {
+	return applications.Instance{
 		ID: id, ApplicationID: applicationID, Scope: applications.ScopeGlobal, Status: applications.StatusRunning,
 	}
 }
 
-func svcRunningProjectApplicationInstance(id, applicationID, projectID string) service.Instance {
-	return service.Instance{
+func svcRunningProjectApplicationInstance(id, applicationID, projectID string) applications.Instance {
+	return applications.Instance{
 		ID: id, ApplicationID: applicationID, Scope: applications.ScopeProject,
 		ProjectID: projectID, Status: applications.StatusRunning,
 	}

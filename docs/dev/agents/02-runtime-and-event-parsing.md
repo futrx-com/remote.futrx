@@ -44,7 +44,7 @@ sequenceDiagram
 
 The concrete entry points are:
 
-1. [`ChatSocket.handle`](../../../backend/internal/transport/ws/chat_socket.go)
+1. [`ChatSocket.handle`](../../../backend/internal/features/chat/transport/socket.go)
    validates the chat and caller, subscribes to replay plus live events, and
    accepts `prompt` and `cancel` messages.
 2. [`runservice.Service.Start`](../../../backend/internal/features/run/service/service.go)

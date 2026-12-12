@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // meter forwards what runs spend to the usage ledger and the provider plan
@@ -23,7 +23,7 @@ type meter struct {
 // once per prompt so the per-event hook stays allocation free.
 type ledgerRun struct {
 	runID                string
-	chatID               servicechat.ID
+	chatID               chat.ID
 	projectID            string
 	userEmail            string
 	model                string
@@ -86,7 +86,7 @@ func (m meter) recordRunUsage(ctx context.Context, ledger ledgerRun, ev harnesss
 // handoffUsage accounts a native compaction's inference as its own run of
 // the same turn, with the giver's model.
 func (m meter) handoffUsage(ledger ledgerRun) HandoffUsage {
-	return func(ctx context.Context, src servicechat.NativeSource) func(harnessservice.Event) {
+	return func(ctx context.Context, src chat.NativeSource) func(harnessservice.Event) {
 		ledger.runID, ledger.model = newLedgerRunID(), src.Model
 		return func(event harnessservice.Event) { m.recordQuota(ctx, event); m.recordRunUsage(ctx, ledger, event) }
 	}

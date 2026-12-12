@@ -8,14 +8,13 @@ import (
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
-	"github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 )
 
 // memoryRepository is an in-memory service.Repository keyed by normalized
 // email. It counts removals so a test can tell whether one happened.
 type memoryRepository struct {
 	mu      sync.Mutex
-	users   map[string]service.User
+	users   map[string]user.User
 	removed []string
 }
 
@@ -38,19 +37,19 @@ type removalCleanup struct {
 }
 
 // newMemoryRepository returns a repository holding users.
-func newMemoryRepository(users ...service.User) *memoryRepository {
-	r := &memoryRepository{users: map[string]service.User{}}
+func newMemoryRepository(users ...user.User) *memoryRepository {
+	r := &memoryRepository{users: map[string]user.User{}}
 	for _, u := range users {
-		r.users[service.NormalizeEmail(u.Email)] = u
+		r.users[user.NormalizeEmail(u.Email)] = u
 	}
 	return r
 }
 
 // List returns every user, sorted by email.
-func (r *memoryRepository) List(context.Context) ([]service.User, error) {
+func (r *memoryRepository) List(context.Context) ([]user.User, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := make([]service.User, 0, len(r.users))
+	out := make([]user.User, 0, len(r.users))
 	for _, u := range r.users {
 		out = append(out, u)
 	}
@@ -59,10 +58,10 @@ func (r *memoryRepository) List(context.Context) ([]service.User, error) {
 }
 
 // Get returns the user stored under email, or nil.
-func (r *memoryRepository) Get(_ context.Context, email string) (*service.User, error) {
+func (r *memoryRepository) Get(_ context.Context, email string) (*user.User, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	u, ok := r.users[service.NormalizeEmail(email)]
+	u, ok := r.users[user.NormalizeEmail(email)]
 	if !ok {
 		return nil, nil
 	}
@@ -70,7 +69,7 @@ func (r *memoryRepository) Get(_ context.Context, email string) (*service.User, 
 }
 
 // Add stores u.
-func (r *memoryRepository) Add(_ context.Context, u service.User) error {
+func (r *memoryRepository) Add(_ context.Context, u user.User) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if _, ok := r.users[u.Email]; ok {
@@ -90,7 +89,7 @@ func (r *memoryRepository) Remove(_ context.Context, email string) error {
 }
 
 // SetRole changes the role of the user stored under email.
-func (r *memoryRepository) SetRole(_ context.Context, email string, role service.Role) error {
+func (r *memoryRepository) SetRole(_ context.Context, email string, role user.Role) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	u := r.users[email]
@@ -146,19 +145,19 @@ type failingRepository struct {
 }
 
 // List fails.
-func (r failingRepository) List(context.Context) ([]service.User, error) { return nil, r.err }
+func (r failingRepository) List(context.Context) ([]user.User, error) { return nil, r.err }
 
 // Get fails.
-func (r failingRepository) Get(context.Context, string) (*service.User, error) { return nil, r.err }
+func (r failingRepository) Get(context.Context, string) (*user.User, error) { return nil, r.err }
 
 // Add fails.
-func (r failingRepository) Add(context.Context, service.User) error { return r.err }
+func (r failingRepository) Add(context.Context, user.User) error { return r.err }
 
 // Remove fails.
 func (r failingRepository) Remove(context.Context, string) error { return r.err }
 
 // SetRole fails.
-func (r failingRepository) SetRole(context.Context, string, service.Role) error { return r.err }
+func (r failingRepository) SetRole(context.Context, string, user.Role) error { return r.err }
 
 // Count fails.
 func (r failingRepository) Count(context.Context) (int, error) { return 0, r.err }
@@ -170,4 +169,4 @@ type listFailingRepository struct {
 }
 
 // List fails.
-func (r *listFailingRepository) List(context.Context) ([]service.User, error) { return nil, r.err }
+func (r *listFailingRepository) List(context.Context) ([]user.User, error) { return nil, r.err }

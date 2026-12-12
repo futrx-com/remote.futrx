@@ -15,7 +15,6 @@ import (
 	"syscall"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // availablePackageBytes reports the free space for an unprivileged writer in dir.
@@ -29,7 +28,7 @@ func availablePackageBytes(dir string) (uint64, error) {
 
 // stagePackageArchive hashes the incoming stream once and uses the private
 // staging directory for the random access required by archive/zip.
-func stagePackageArchive(upload service.PackageUpload, staged, contents string) (int64, string, error) {
+func stagePackageArchive(upload applications.PackageUpload, staged, contents string) (int64, string, error) {
 	if upload.Archive == nil {
 		return 0, "", fmt.Errorf("%w: the archive is empty", applications.ErrPackageInvalid)
 	}

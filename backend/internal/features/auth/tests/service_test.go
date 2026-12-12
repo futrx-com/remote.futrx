@@ -3,12 +3,13 @@ package tests
 import (
 	"context"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"sort"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 func authTestOptions() service.Options {
@@ -22,34 +23,34 @@ func authTestOptions() service.Options {
 }
 
 type authTestStore struct {
-	local      *service.LocalAdminCredential
-	oauth      service.OAuthConfig
+	local      *auth.LocalAdminCredential
+	oauth      auth.OAuthConfig
 	key        []byte
 	deleteErr  error
-	setupToken *service.SetupTokenRecord
+	setupToken *auth.SetupTokenRecord
 	// setupTokenErr simulates an unreadable token file, which claims must
 	// treat as "gate broken", never as "no gate".
 	setupTokenErr error
 }
 
-func (s *authTestStore) OAuthConfig(context.Context) (service.OAuthConfig, error) {
+func (s *authTestStore) OAuthConfig(context.Context) (auth.OAuthConfig, error) {
 	if s.oauth.GoogleClientID == "" {
-		return service.OAuthConfig{}, auth.ErrOAuthConfigNotFound
+		return auth.OAuthConfig{}, auth.ErrOAuthConfigNotFound
 	}
 	return s.oauth, nil
 }
-func (s *authTestStore) SaveOAuthConfig(_ context.Context, cfg service.OAuthConfig) error {
+func (s *authTestStore) SaveOAuthConfig(_ context.Context, cfg auth.OAuthConfig) error {
 	s.oauth = cfg
 	return nil
 }
-func (s *authTestStore) LocalAdmin(context.Context) (*service.LocalAdminCredential, error) {
+func (s *authTestStore) LocalAdmin(context.Context) (*auth.LocalAdminCredential, error) {
 	if s.local == nil {
 		return nil, nil
 	}
 	copy := *s.local
 	return &copy, nil
 }
-func (s *authTestStore) CreateLocalAdmin(_ context.Context, credential service.LocalAdminCredential) error {
+func (s *authTestStore) CreateLocalAdmin(_ context.Context, credential auth.LocalAdminCredential) error {
 	if s.local != nil {
 		return auth.ErrLocalAdminAlreadyClaimed
 	}
@@ -57,7 +58,7 @@ func (s *authTestStore) CreateLocalAdmin(_ context.Context, credential service.L
 	s.local = &copy
 	return nil
 }
-func (s *authTestStore) DeleteLocalAdmin(ctx context.Context, expected service.LocalAdminCredential) error {
+func (s *authTestStore) DeleteLocalAdmin(ctx context.Context, expected auth.LocalAdminCredential) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -73,14 +74,14 @@ func (s *authTestStore) DeleteLocalAdmin(ctx context.Context, expected service.L
 	s.local = nil
 	return nil
 }
-func (s *authTestStore) SetupToken(context.Context) (*service.SetupTokenRecord, error) {
+func (s *authTestStore) SetupToken(context.Context) (*auth.SetupTokenRecord, error) {
 	if s.setupTokenErr != nil {
 		return nil, s.setupTokenErr
 	}
 	return s.setupToken, nil
 }
 
-func (s *authTestStore) SaveSetupToken(_ context.Context, record service.SetupTokenRecord) error {
+func (s *authTestStore) SaveSetupToken(_ context.Context, record auth.SetupTokenRecord) error {
 	s.setupToken = &record
 	return nil
 }
@@ -94,7 +95,7 @@ func (s *authTestStore) SessionKey(context.Context) ([]byte, error) { return s.k
 // which is how the ordering characterization tests in twofactor_test.go pin
 // "store before cache" without reaching into private timing.
 type authTestTwoFactorStore struct {
-	records map[string]service.TwoFactorRecord
+	records map[string]auth.TwoFactorRecord
 
 	saveErr   error
 	deleteErr error
@@ -102,15 +103,15 @@ type authTestTwoFactorStore struct {
 	saveCalls   int
 	deleteCalls int
 
-	beforeSave   func(email string, record service.TwoFactorRecord)
+	beforeSave   func(email string, record auth.TwoFactorRecord)
 	beforeDelete func(email string)
 }
 
 func newAuthTestTwoFactorStore() *authTestTwoFactorStore {
-	return &authTestTwoFactorStore{records: map[string]service.TwoFactorRecord{}}
+	return &authTestTwoFactorStore{records: map[string]auth.TwoFactorRecord{}}
 }
 
-func (s *authTestTwoFactorStore) Get(_ context.Context, email string) (*service.TwoFactorRecord, error) {
+func (s *authTestTwoFactorStore) Get(_ context.Context, email string) (*auth.TwoFactorRecord, error) {
 	record, ok := s.records[service.NormalizeEmail(email)]
 	if !ok {
 		return nil, nil
@@ -118,7 +119,7 @@ func (s *authTestTwoFactorStore) Get(_ context.Context, email string) (*service.
 	copy := record
 	return &copy, nil
 }
-func (s *authTestTwoFactorStore) Save(_ context.Context, email string, record service.TwoFactorRecord) error {
+func (s *authTestTwoFactorStore) Save(_ context.Context, email string, record auth.TwoFactorRecord) error {
 	s.saveCalls++
 	if s.beforeSave != nil {
 		s.beforeSave(email, record)
@@ -142,14 +143,14 @@ func (s *authTestTwoFactorStore) Delete(_ context.Context, email string) error {
 }
 
 type authTestSessionRegistryStore struct {
-	records map[string]service.SessionRegistryRecord
+	records map[string]auth.SessionRegistryRecord
 }
 
 func newAuthTestSessionRegistryStore() *authTestSessionRegistryStore {
-	return &authTestSessionRegistryStore{records: map[string]service.SessionRegistryRecord{}}
+	return &authTestSessionRegistryStore{records: map[string]auth.SessionRegistryRecord{}}
 }
 
-func (s *authTestSessionRegistryStore) Get(_ context.Context, email string) (*service.SessionRegistryRecord, error) {
+func (s *authTestSessionRegistryStore) Get(_ context.Context, email string) (*auth.SessionRegistryRecord, error) {
 	record, ok := s.records[service.NormalizeEmail(email)]
 	if !ok {
 		return nil, nil
@@ -157,7 +158,7 @@ func (s *authTestSessionRegistryStore) Get(_ context.Context, email string) (*se
 	copy := record
 	return &copy, nil
 }
-func (s *authTestSessionRegistryStore) Save(_ context.Context, email string, record service.SessionRegistryRecord) error {
+func (s *authTestSessionRegistryStore) Save(_ context.Context, email string, record auth.SessionRegistryRecord) error {
 	s.records[service.NormalizeEmail(email)] = record
 	return nil
 }
@@ -422,7 +423,7 @@ func TestLocalAdminClaimReconcilesAfterRollbackFailure(t *testing.T) {
 }
 
 func TestGoogleCannotBootstrapAdministrator(t *testing.T) {
-	store := &authTestStore{oauth: service.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}}
+	store := &authTestStore{oauth: auth.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}}
 	users := newAuthTestUsers()
 	svc := newAuthTestService(t, store, users, service.User{Email: "stranger@example.com", Sub: "google-user"})
 
@@ -440,7 +441,7 @@ func TestGoogleCannotBootstrapAdministrator(t *testing.T) {
 }
 
 func TestLegacyAdminMustAuthorizeLocalPasswordSetup(t *testing.T) {
-	store := &authTestStore{oauth: service.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}}
+	store := &authTestStore{oauth: auth.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}}
 	users := newAuthTestUsers()
 	users.roles["admin@example.com"] = true
 	svc := newAuthTestService(t, store, users, service.User{})
@@ -459,7 +460,7 @@ func TestConfigureGoogleOAuthAtRuntime(t *testing.T) {
 	if svc.GoogleOAuthEnabled() {
 		t.Fatal("Google OAuth started enabled")
 	}
-	if err := svc.ConfigureGoogleOAuth(context.Background(), service.OAuthConfig{
+	if err := svc.ConfigureGoogleOAuth(context.Background(), auth.OAuthConfig{
 		GoogleClientID: "client-id", GoogleClientSecret: "client-secret",
 	}); err != nil {
 		t.Fatalf("ConfigureGoogleOAuth: %v", err)
@@ -470,7 +471,7 @@ func TestConfigureGoogleOAuthAtRuntime(t *testing.T) {
 }
 
 func TestLocalAdministratorCannotUseGoogleLogin(t *testing.T) {
-	store := &authTestStore{oauth: service.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}}
+	store := &authTestStore{oauth: auth.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}}
 	users := newAuthTestUsers()
 	svc := newAuthTestService(t, store, users, service.User{Email: "admin@example.com", Sub: "google-admin"})
 	token := issueSetupTokenForTest(t, svc, store)

@@ -238,7 +238,7 @@ func validSubscriptionPublisher(name string) bool {
 		return false
 	}
 	applicationID, publisher, ok := strings.Cut(rest, ".")
-	return ok && ValidApplicationID(applicationID) && validLocalPublisherName(publisher)
+	return ok && applications.ValidApplicationID(applicationID) && validLocalPublisherName(publisher)
 }
 
 // validateService checks the systemd service an application declares.

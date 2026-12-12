@@ -57,15 +57,15 @@ func projectRequest(t *testing.T, api http.Handler, caller coreaccess.Caller, me
 	}
 }
 
-func createProject(t *testing.T, api http.Handler, caller coreaccess.Caller, name string) service.Meta {
+func createProject(t *testing.T, api http.Handler, caller coreaccess.Caller, name string) project.Meta {
 	t.Helper()
 	body, err := json.Marshal(service.CreateInput{Name: name})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var m service.Meta
+	var m project.Meta
 	projectRequest(t, api, caller, "POST", project.CollectionRoute, string(body), 201, &m)
-	if !service.ValidID(m.ID) || m.Name != name || m.Slug == "" {
+	if !project.ValidID(m.ID) || m.Name != name || m.Slug == "" {
 		t.Fatalf("created project = %+v", m)
 	}
 	return m
@@ -82,14 +82,14 @@ func TestProjectManagementPersistsAcrossReopen(t *testing.T) {
 	second := createProject(t, api, admin, "Admin project")
 	path := project.ResourceRoute + string(first.ID)
 	secondPath := project.ResourceRoute + string(second.ID)
-	var visible []service.Meta
+	var visible []project.Meta
 	projectRequest(t, api, member, "GET", project.CollectionRoute, "", 200, &visible)
 	if len(visible) != 1 || visible[0].ID != first.ID {
 		t.Fatalf("member's visible projects = %+v", visible)
 	}
 	order := fmt.Sprintf(`{"ids":[%q,%q,%q]}`, first.ID, second.ID, first.ID)
 	projectRequest(t, api, member, "POST", project.ReorderRoute, order, 403, nil)
-	var unchanged service.Meta
+	var unchanged project.Meta
 	projectRequest(t, api, member, "GET", path, "", 200, &unchanged)
 	if unchanged != first {
 		t.Fatalf("unauthorized reorder altered first project: %+v", unchanged)
@@ -144,13 +144,13 @@ func TestProjectSecretsPersistAndPropagate(t *testing.T) {
 	path := project.ResourceRoute + string(m.ID) + "/secrets"
 	projectRequest(t, api, member, "PUT", path+"/bad-key", `{"value":"unused"}`, 400, nil)
 	const value = "example \"one\"\\two\n\r"
-	var saved service.Secret
+	var saved project.Secret
 	projectRequest(t, api, member, "PUT", path+"/SETTING", `{"value":"example \"one\"\\two\n\r"}`, 200, &saved)
 	if saved.Key != "SETTING" || saved.Value != value || env.name != m.ContainerName || env.set["SETTING"] != value || len(env.unset) != 0 {
 		t.Fatalf("secret write returned %+v, propagated %+v", saved, env)
 	}
 	api = open()
-	var entries []service.Secret
+	var entries []project.Secret
 	projectRequest(t, api, member, "GET", path, "", 200, &entries)
 	if len(entries) != 1 || entries[0] != saved {
 		t.Fatalf("reopened secrets = %+v", entries)
@@ -174,11 +174,11 @@ func TestContainerManagementRoutes(t *testing.T) {
 	path := project.ResourceRoute + string(m.ID)
 	for _, action := range []struct {
 		path string
-		want service.Status
+		want project.Status
 	}{
 		{"stop", project.StatusStopped}, {"start", project.StatusRunning}, {"restart", project.StatusRunning},
 	} {
-		var got service.Meta
+		var got project.Meta
 		projectRequest(t, api, member, "POST", path+"/"+action.path, "", 200, &got)
 		if got.ID != m.ID || got.Status != action.want || string(lifecycle.state) != strings.ToUpper(string(action.want)) {
 			t.Fatalf("%s returned %+v, runtime %q", action.path, got, lifecycle.state)
@@ -188,7 +188,7 @@ func TestContainerManagementRoutes(t *testing.T) {
 	projectRequest(t, api, admin, "PUT", path+"/limits", `{"cpu":"0"}`, 400, nil)
 	var snapshot service.ContainerInspect
 	projectRequest(t, api, admin, "PUT", path+"/limits", `{"cpu":" 2 ","memory":"4GiB"}`, 200, &snapshot)
-	limits := service.ContainerLimits{CPU: "2", Memory: "4GiB"}
+	limits := project.ContainerLimits{CPU: "2", Memory: "4GiB"}
 	if snapshot.LimitOverrides == nil || *snapshot.LimitOverrides != limits {
 		t.Fatalf("set limits returned %+v", snapshot)
 	}
@@ -200,7 +200,7 @@ func TestContainerManagementRoutes(t *testing.T) {
 		}
 	}
 	projectRequest(t, api, admin, "PUT", path+"/limits", "{}", 200, nil)
-	var got service.Meta
+	var got project.Meta
 	projectRequest(t, api, member, "GET", path, "", 200, &got)
 	if got.ResourceLimits != nil {
 		t.Fatalf("cleared overrides = %+v", got.ResourceLimits)
@@ -264,7 +264,7 @@ func TestProjectRoutesRejectInvalidRequests(t *testing.T) {
 
 func TestProjectApplicationCertificateAdmission(t *testing.T) {
 	admin := coreaccess.Caller{Email: "admin@example.com", IsAdmin: true}
-	var expectedID service.ID
+	var expectedID project.ID
 	config := transport.Config{
 		PublicHostname: "remote.example.test",
 		ApplicationSubdomain: func(_ context.Context, id, label string) (string, bool, error) {

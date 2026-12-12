@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 )
 
@@ -33,7 +32,7 @@ func TestTwoFactorStoreSaveGetRoundTripAndHashedFilename(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	record := service.TwoFactorRecord{
+	record := auth.TwoFactorRecord{
 		Secret:             []byte("super-secret"),
 		RecoveryCodeHashes: []string{"hash-a", "hash-b"},
 		EnabledAt:          1000,
@@ -68,10 +67,10 @@ func TestTwoFactorStoreSaveOverwritesAtomically(t *testing.T) {
 		t.Fatal(err)
 	}
 	email := "user@example.com"
-	if err := store.Save(context.Background(), email, service.TwoFactorRecord{EnabledAt: 1}); err != nil {
+	if err := store.Save(context.Background(), email, auth.TwoFactorRecord{EnabledAt: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Save(context.Background(), email, service.TwoFactorRecord{EnabledAt: 2}); err != nil {
+	if err := store.Save(context.Background(), email, auth.TwoFactorRecord{EnabledAt: 2}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.Get(context.Background(), email)
@@ -97,7 +96,7 @@ func TestTwoFactorStoreDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	email := "user@example.com"
-	if err := store.Save(context.Background(), email, service.TwoFactorRecord{EnabledAt: 1}); err != nil {
+	if err := store.Save(context.Background(), email, auth.TwoFactorRecord{EnabledAt: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Delete(context.Background(), email); err != nil {

@@ -6,18 +6,19 @@ import (
 	"sync"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // Hub owns each chat's live run: it admits one run per chat, writes every
 // event before broadcasting it, and replays history to new subscribers.
 type Hub struct {
 	store             EventStore
-	streamStore       servicechat.StreamEventAppender
+	streamStore       chatservice.StreamEventAppender
 	mu                sync.Mutex
-	rooms             map[servicechat.ID]*room
-	runningSubscriber func(servicechat.ID, bool)
+	rooms             map[chat.ID]*room
+	runningSubscriber func(chat.ID, bool)
 }
 
 // EventStore is the chat event log the hub writes to and replays from. A
@@ -25,9 +26,9 @@ type Hub struct {
 // text in batches, and one that implements servicechat.HistoryVersionSource
 // stamps each subscriber's first sync event with its history version.
 type EventStore interface {
-	ReadEvents(ctx context.Context, chatID servicechat.ID) ([]servicechat.Event, error)
-	ReadEventsAfter(ctx context.Context, chatID servicechat.ID, afterSeq int64) ([]servicechat.Event, error)
-	AppendEvent(ctx context.Context, chatID servicechat.ID, ev servicechat.Event) (servicechat.Event, error)
+	ReadEvents(ctx context.Context, chatID chat.ID) ([]chat.Event, error)
+	ReadEventsAfter(ctx context.Context, chatID chat.ID, afterSeq int64) ([]chat.Event, error)
+	AppendEvent(ctx context.Context, chatID chat.ID, ev chat.Event) (chat.Event, error)
 }
 
 // room is one chat's run state and subscribers.
@@ -41,7 +42,7 @@ type room struct {
 	persistenceErr error
 
 	// Guarded by emitMu. Only consecutive text and reasoning events can wait.
-	pending         []servicechat.Event
+	pending         []chat.Event
 	flushTimer      *time.Timer
 	lastStreamWrite time.Time
 }
@@ -49,7 +50,7 @@ type room struct {
 // runState is the active run of a room.
 type runState struct {
 	id              uint64
-	handoff         *servicechat.HandoffCompaction
+	handoff         *chat.HandoffCompaction
 	cancel          context.CancelFunc
 	cancelRequested bool
 }
@@ -57,17 +58,17 @@ type runState struct {
 // NewHub returns a Hub that writes to and replays from store. A nil store
 // keeps events in memory only for live subscribers.
 func NewHub(store EventStore) *Hub {
-	streamStore, _ := store.(servicechat.StreamEventAppender)
+	streamStore, _ := store.(chatservice.StreamEventAppender)
 	return &Hub{
 		store:       store,
 		streamStore: streamStore,
-		rooms:       map[servicechat.ID]*room{},
+		rooms:       map[chat.ID]*room{},
 	}
 }
 
 // SetRunningSubscriber installs fn, which is told whenever a chat starts or
 // stops running.
-func (h *Hub) SetRunningSubscriber(fn func(servicechat.ID, bool)) {
+func (h *Hub) SetRunningSubscriber(fn func(chat.ID, bool)) {
 	h.mu.Lock()
 	h.runningSubscriber = fn
 	h.mu.Unlock()
@@ -75,7 +76,7 @@ func (h *Hub) SetRunningSubscriber(fn func(servicechat.ID, bool)) {
 
 // Subscribe replays a chat's whole history, then a sync event, then live
 // events.
-func (h *Hub) Subscribe(ctx context.Context, chatID servicechat.ID) (*Subscription, error) {
+func (h *Hub) Subscribe(ctx context.Context, chatID chat.ID) (*Subscription, error) {
 	return h.SubscribeAfter(ctx, chatID, 0)
 }
 
@@ -83,7 +84,7 @@ func (h *Hub) Subscribe(ctx context.Context, chatID servicechat.ID) (*Subscripti
 // event, then live events.
 func (h *Hub) SubscribeAfter(
 	ctx context.Context,
-	chatID servicechat.ID,
+	chatID chat.ID,
 	afterSeq int64,
 ) (*Subscription, error) {
 	r := h.room(chatID)
@@ -96,9 +97,9 @@ func (h *Hub) SubscribeAfter(
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	var replay []servicechat.Event
+	var replay []chat.Event
 	var historyVersion string
-	if source, ok := h.store.(servicechat.HistoryVersionSource); ok {
+	if source, ok := h.store.(chatservice.HistoryVersionSource); ok {
 		var err error
 		historyVersion, err = source.HistoryVersion(ctx, chatID)
 		if err != nil {
@@ -106,7 +107,7 @@ func (h *Hub) SubscribeAfter(
 		}
 	}
 	if h.store != nil {
-		var events []servicechat.Event
+		var events []chat.Event
 		var err error
 		if afterSeq > 0 {
 			events, err = h.store.ReadEventsAfter(ctx, chatID, afterSeq)
@@ -121,7 +122,7 @@ func (h *Hub) SubscribeAfter(
 
 	sub := &Subscription{
 		room:   r,
-		events: make(chan servicechat.Event, len(replay)+run.SubscriptionLiveBuffer),
+		events: make(chan chat.Event, len(replay)+run.SubscriptionLiveBuffer),
 	}
 	for _, ev := range replay {
 		sub.events <- ev
@@ -137,7 +138,7 @@ func (h *Hub) SubscribeAfter(
 // active, assistant text and reasoning chunks are batched into one write.
 // After a write fails, the run is cancelled and no further event is
 // written or broadcast until the next run starts.
-func (h *Hub) Emit(chatID servicechat.ID, ev servicechat.Event) {
+func (h *Hub) Emit(chatID chat.ID, ev chat.Event) {
 	r := h.room(chatID)
 	r.emitMu.Lock()
 	defer r.emitMu.Unlock()
@@ -185,7 +186,7 @@ func (h *Hub) Emit(chatID servicechat.ID, ev servicechat.Event) {
 
 // PersistenceError prevents a caller from advancing a session bookmark after
 // any event in the run failed to commit. StartRun resets it for a new attempt.
-func (h *Hub) PersistenceError(chatID servicechat.ID) error {
+func (h *Hub) PersistenceError(chatID chat.ID) error {
 	r := h.room(chatID)
 	r.emitMu.Lock()
 	defer r.emitMu.Unlock()
@@ -197,7 +198,7 @@ func (h *Hub) PersistenceError(chatID servicechat.ID) error {
 
 // BroadcastTransient sends ev to the chat's current subscribers without
 // writing it.
-func (h *Hub) BroadcastTransient(chatID servicechat.ID, ev servicechat.Event) {
+func (h *Hub) BroadcastTransient(chatID chat.ID, ev chat.Event) {
 	r := h.room(chatID)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -205,7 +206,7 @@ func (h *Hub) BroadcastTransient(chatID servicechat.ID, ev servicechat.Event) {
 }
 
 // BeginHandoffCompaction publishes the native operation to current and reconnecting clients.
-func (h *Hub) BeginHandoffCompaction(chatID servicechat.ID, from, to servicechat.Provider) func() {
+func (h *Hub) BeginHandoffCompaction(chatID chat.ID, from, to chat.Provider) func() {
 	r := h.room(chatID)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -213,7 +214,7 @@ func (h *Hub) BeginHandoffCompaction(chatID servicechat.ID, from, to servicechat
 	if active == nil {
 		return func() {}
 	}
-	handoff := &servicechat.HandoffCompaction{From: from, To: to}
+	handoff := &chat.HandoffCompaction{From: from, To: to}
 	active.handoff = handoff
 	r.broadcastLocked(r.syncEventLocked())
 	return func() {
@@ -228,7 +229,7 @@ func (h *Hub) BeginHandoffCompaction(chatID servicechat.ID, from, to servicechat
 
 // StartRun admits a run on the chat and returns its id, or false while
 // another run is active. cancel is called when the run is cancelled.
-func (h *Hub) StartRun(chatID servicechat.ID, cancel context.CancelFunc) (uint64, bool) {
+func (h *Hub) StartRun(chatID chat.ID, cancel context.CancelFunc) (uint64, bool) {
 	r := h.room(chatID)
 	r.lifecycleMu.Lock()
 	defer r.lifecycleMu.Unlock()
@@ -249,19 +250,19 @@ func (h *Hub) StartRun(chatID servicechat.ID, cancel context.CancelFunc) (uint64
 
 // MutateIdle prevents a run from starting between the idle check and a
 // history mutation. The callback may use ordinary repository notifications.
-func (h *Hub) MutateIdle(chatID servicechat.ID, mutate func() error) error {
+func (h *Hub) MutateIdle(chatID chat.ID, mutate func() error) error {
 	r := h.room(chatID)
 	r.lifecycleMu.Lock()
 	defer r.lifecycleMu.Unlock()
 	if h.IsRunning(chatID) {
-		return servicechat.ErrChatRunning
+		return chat.ErrChatRunning
 	}
 	return mutate()
 }
 
 // FinishRun ends the run runID, after writing any batched text. A stale id
 // changes nothing.
-func (h *Hub) FinishRun(chatID servicechat.ID, runID uint64) {
+func (h *Hub) FinishRun(chatID chat.ID, runID uint64) {
 	r := h.room(chatID)
 	r.lifecycleMu.Lock()
 	defer r.lifecycleMu.Unlock()
@@ -283,7 +284,7 @@ func (h *Hub) FinishRun(chatID servicechat.ID, runID uint64) {
 }
 
 // IsRunning reports whether the chat has an active run.
-func (h *Hub) IsRunning(chatID servicechat.ID) bool {
+func (h *Hub) IsRunning(chatID chat.ID) bool {
 	r := h.room(chatID)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -291,14 +292,14 @@ func (h *Hub) IsRunning(chatID servicechat.ID) bool {
 }
 
 // Cancel requests cancellation of the chat's active run, if any.
-func (h *Hub) Cancel(ctx context.Context, chatID servicechat.ID) error {
+func (h *Hub) Cancel(ctx context.Context, chatID chat.ID) error {
 	h.CancelRun(chatID)
 	return nil
 }
 
 // CancelRun requests cancellation of the chat's active run and reports
 // whether there was one. The run stays active until it finishes.
-func (h *Hub) CancelRun(chatID servicechat.ID) bool {
+func (h *Hub) CancelRun(chatID chat.ID) bool {
 	r := h.room(chatID)
 	r.mu.Lock()
 	running := r.running
@@ -321,7 +322,7 @@ func (h *Hub) CancelRun(chatID servicechat.ID) bool {
 }
 
 // room returns the chat's room, creating it on first use.
-func (h *Hub) room(chatID servicechat.ID) *room {
+func (h *Hub) room(chatID chat.ID) *room {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if r, ok := h.rooms[chatID]; ok {
@@ -334,7 +335,7 @@ func (h *Hub) room(chatID servicechat.ID) *room {
 
 // flushStream writes and broadcasts the batched text. The caller holds
 // emitMu, including across the commit and its broadcast.
-func (h *Hub) flushStream(id servicechat.ID, r *room) bool {
+func (h *Hub) flushStream(id chat.ID, r *room) bool {
 	if len(r.pending) == 0 {
 		return true
 	}
@@ -358,17 +359,17 @@ func (h *Hub) flushStream(id servicechat.ID, r *room) bool {
 }
 
 // appendFailed stops the run after a write failed and tells subscribers.
-func (h *Hub) appendFailed(id servicechat.ID, r *room, err error) {
+func (h *Hub) appendFailed(id chat.ID, r *room, err error) {
 	log.Printf("chat %s append: %v", id, err)
 	r.mu.Lock()
 	r.persistenceErr = err
-	r.broadcastLocked(servicechat.Event{T: time.Now().UnixMilli(), Type: "error", Message: "Conversation could not be saved. The run was stopped."})
+	r.broadcastLocked(chat.Event{T: time.Now().UnixMilli(), Type: "error", Message: "Conversation could not be saved. The run was stopped."})
 	r.mu.Unlock()
 	h.CancelRun(id)
 }
 
 // publishRunning tells the running subscriber about a transition.
-func (h *Hub) publishRunning(chatID servicechat.ID, running bool) {
+func (h *Hub) publishRunning(chatID chat.ID, running bool) {
 	h.mu.Lock()
 	fn := h.runningSubscriber
 	h.mu.Unlock()
@@ -379,7 +380,7 @@ func (h *Hub) publishRunning(chatID servicechat.ID, running bool) {
 
 // broadcastLocked sends ev to every subscriber, dropping and closing any
 // whose buffer is full. The caller holds mu.
-func (r *room) broadcastLocked(ev servicechat.Event) {
+func (r *room) broadcastLocked(ev chat.Event) {
 	for sub := range r.subs {
 		if sub.trySend(ev) {
 			continue
@@ -391,8 +392,8 @@ func (r *room) broadcastLocked(ev servicechat.Event) {
 
 // syncEventLocked describes whether the room is running and any handoff in
 // progress. The caller holds mu.
-func (r *room) syncEventLocked() servicechat.Event {
-	ev := servicechat.Event{T: time.Now().UnixMilli(), Type: "sync", Running: r.running != nil}
+func (r *room) syncEventLocked() chat.Event {
+	ev := chat.Event{T: time.Now().UnixMilli(), Type: "sync", Running: r.running != nil}
 	if r.running != nil {
 		ev.Handoff = r.running.handoff
 	}

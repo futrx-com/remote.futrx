@@ -21,10 +21,11 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/storage"
 )
 
 // Service opens workspace files for a chat, decides the files gate and who
@@ -70,20 +71,20 @@ type UploadStore interface {
 // Chats looks chats up by ID and resolves the folder uploads into a chat
 // land in. *servicechat.Service implements it.
 type Chats interface {
-	Get(ctx context.Context, id servicechat.ID) (servicechat.Meta, error)
-	UploadTarget(ctx context.Context, id servicechat.ID) (string, error)
+	Get(ctx context.Context, id chat.ID) (chat.Meta, error)
+	UploadTarget(ctx context.Context, id chat.ID) (string, error)
 }
 
 // ChatAccess returns a chat the caller may see: administrators see every
 // chat, and anyone else the chats outside a project and those in projects
 // they are a member of. *servicechat.AccessService implements it.
 type ChatAccess interface {
-	Get(ctx context.Context, id servicechat.ID, email string, isAdmin bool) (servicechat.Meta, error)
+	Get(ctx context.Context, id chat.ID, email string, isAdmin bool) (chat.Meta, error)
 }
 
 // Projects answers project membership. *projectservice.Service implements it.
 type Projects interface {
-	HasAccess(ctx context.Context, id projectservice.ID, email string) (bool, error)
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 // WorkspaceAccess decides whether the actor in the context may use a
@@ -106,6 +107,16 @@ type Dependencies struct {
 
 // Option configures an optional collaborator.
 type Option func(*Service)
+
+// Open returns a Service over the host's workspace files that keeps
+// unfinished uploads under dataDir. The wiring calls it; tests use New.
+func Open(dataDir string, config Config, deps Dependencies, options ...Option) (*Service, error) {
+	uploads, err := storage.NewUploads(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	return New(config, storage.New(), uploads, deps, options...), nil
+}
 
 // New returns a Service that reads workspace files through files and keeps
 // unfinished uploads in uploads.
@@ -194,7 +205,7 @@ func (s *Service) AuthorizeFiles(ctx context.Context, chatID string) error {
 	if s.chats == nil {
 		return workspacefiles.ErrFilesUnavailable
 	}
-	meta, err := s.chats.Get(ctx, servicechat.ID(chatID))
+	meta, err := s.chats.Get(ctx, chat.ID(chatID))
 	if err != nil {
 		return chatLookupError{kind: workspacefiles.ErrChatNotFound, cause: err}
 	}
@@ -208,7 +219,7 @@ func (s *Service) AuthorizeFiles(ctx context.Context, chatID string) error {
 // message and are classified as ErrPermissionDenied, ErrInvalidChat,
 // ErrChatNotFound, or ErrChatForbidden; any other error is returned as it is.
 func (s *Service) Chat(ctx context.Context, caller Caller, id string) (Chat, error) {
-	meta, err := s.access.Get(ctx, servicechat.ID(id), caller.Email, caller.IsAdmin)
+	meta, err := s.access.Get(ctx, chat.ID(id), caller.Email, caller.IsAdmin)
 	if err != nil {
 		return Chat{}, classifyChatError(err)
 	}
@@ -224,12 +235,12 @@ func (s *Service) CanUpload(ctx context.Context, caller Caller, chatID string) (
 	if caller.Email == "" || s.chats == nil {
 		return false, nil
 	}
-	meta, err := s.chats.Get(ctx, servicechat.ID(chatID))
+	meta, err := s.chats.Get(ctx, chat.ID(chatID))
 	if err != nil {
 		return false, err
 	}
 	if !caller.IsAdmin && meta.ProjectID != "" {
-		allowed, err := s.hasProjectAccess(ctx, projectservice.ID(meta.ProjectID), caller.Email)
+		allowed, err := s.hasProjectAccess(ctx, project.ID(meta.ProjectID), caller.Email)
 		if err != nil || !allowed {
 			return false, err
 		}
@@ -286,7 +297,7 @@ func (s *Service) finishUpload(ctx context.Context, upload Upload) (string, erro
 	if err != nil {
 		return "", err
 	}
-	target, err := s.chats.UploadTarget(ctx, servicechat.ID(chatID))
+	target, err := s.chats.UploadTarget(ctx, chat.ID(chatID))
 	if err != nil {
 		return "", fmt.Errorf("resolve chat %s upload dir: %w", chatID, err)
 	}
@@ -295,7 +306,7 @@ func (s *Service) finishUpload(ctx context.Context, upload Upload) (string, erro
 
 // hasProjectAccess reports whether email is a member of project id. Without
 // Projects nobody is.
-func (s *Service) hasProjectAccess(ctx context.Context, id projectservice.ID, email string) (bool, error) {
+func (s *Service) hasProjectAccess(ctx context.Context, id project.ID, email string) (bool, error) {
 	if s.projects == nil {
 		return false, nil
 	}

@@ -59,5 +59,5 @@ write `WriteTimeout`, and closes the socket on a browser message larger than
   change, and the run hub republishes a chat when it starts or stops running.
   `services.go` builds the `Hub` before those repositories, and the `Service`
   once the chat and project services exist.
-- `internal/transport/transport.go` mounts the handler, and the server passes
+- `internal/app` mounts the handler, and the server passes
   it the shared WebSocket upgrader.

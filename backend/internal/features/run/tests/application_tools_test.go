@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 type applicationPromptProvider struct {
@@ -106,17 +106,17 @@ func (i *recordingApplicationIssuer) request(t *testing.T, index int) service.Ap
 func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *testing.T) {
 	ctx := context.Background()
 	store := newMemoryChats()
-	meta, err := store.Create(ctx, servicechat.Meta{
+	meta, err := store.Create(ctx, chat.Meta{
 		ID:        "aabbcc11",
 		Title:     "watch deploy",
-		Provider:  servicechat.ProviderCodex,
+		Provider:  chat.ProviderCodex,
 		AccountID: "work-account",
 		Cwd:       t.TempDir(),
 		ProjectID: "project-1",
-		SelectedSkills: []servicechat.SkillRef{{
+		SelectedSkills: []chat.SkillRef{{
 			Name:     "Scheduled Tasks",
 			Command:  "scheduled-tasks",
-			Provider: servicechat.ProviderCodex,
+			Provider: chat.ProviderCodex,
 		}},
 	})
 	if err != nil {
@@ -191,10 +191,10 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 	ctx := context.Background()
 	store := newMemoryChats()
-	meta, err := store.Create(ctx, servicechat.Meta{
+	meta, err := store.Create(ctx, chat.Meta{
 		ID:        "aabbcc22",
 		Title:     "scheduled run",
-		Provider:  servicechat.ProviderCodex,
+		Provider:  chat.ProviderCodex,
 		Cwd:       t.TempDir(),
 		ProjectID: "project-2",
 	})
@@ -258,10 +258,10 @@ func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 func TestStartReturnsBusyWhilePriorRunIsActive(t *testing.T) {
 	ctx := context.Background()
 	store := newMemoryChats()
-	meta, err := store.Create(ctx, servicechat.Meta{
+	meta, err := store.Create(ctx, chat.Meta{
 		ID:       "aabbcc33",
 		Title:    "busy",
-		Provider: servicechat.ProviderCodex,
+		Provider: chat.ProviderCodex,
 		Cwd:      t.TempDir(),
 	})
 	if err != nil {
@@ -302,10 +302,10 @@ func TestStartReturnsBusyWhilePriorRunIsActive(t *testing.T) {
 func TestStartCancelsRunWithParentContext(t *testing.T) {
 	t.Parallel()
 	store := newMemoryChats()
-	meta, err := store.Create(context.Background(), servicechat.Meta{
+	meta, err := store.Create(context.Background(), chat.Meta{
 		ID:       "aabbcc44",
 		Title:    "scheduled cancellation",
-		Provider: servicechat.ProviderCodex,
+		Provider: chat.ProviderCodex,
 		Cwd:      t.TempDir(),
 	})
 	if err != nil {
@@ -360,7 +360,7 @@ func TestInstalledSchedulerGrantsAccessWithoutAddingSkills(t *testing.T) {
 		t.Run(fmt.Sprintf("installed=%t", installed), func(t *testing.T) {
 			ctx := context.Background()
 			store := newMemoryChats()
-			meta, err := store.Create(ctx, servicechat.Meta{ID: "aabbcc66", Provider: servicechat.ProviderCodex, ProjectID: "project"})
+			meta, err := store.Create(ctx, chat.Meta{ID: "aabbcc66", Provider: chat.ProviderCodex, ProjectID: "project"})
 			if err != nil {
 				t.Fatal(err)
 			}

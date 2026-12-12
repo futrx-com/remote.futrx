@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/gorilla/websocket"
 )
@@ -108,14 +108,14 @@ func TestAgentAuthSocketExposesNormalizedProviderStream(t *testing.T) {
 
 func TestAgentAuthSocketUnavailableRoutesKeepProviderError(t *testing.T) {
 	bindings := []harnessauth.Binding{
-		harnessauth.NewCodeBinding(harness.ProviderClaude, nil),
-		harnessauth.NewDeviceBinding[socketDeviceStatus](harness.ProviderCodex, nil),
-		harnessauth.NewDeviceBinding[socketDeviceStatus](harness.ProviderKimi, nil),
+		harnessauth.NewCodeBinding(harnessservice.ProviderClaude, nil),
+		harnessauth.NewDeviceBinding[socketDeviceStatus](harnessservice.ProviderCodex, nil),
+		harnessauth.NewDeviceBinding[socketDeviceStatus](harnessservice.ProviderKimi, nil),
 	}
 	mux := http.NewServeMux()
 	NewAgentAuthSocket(bindings).RegisterRoutes(mux, websocket.Upgrader{})
 
-	for _, id := range []harness.ProviderID{harness.ProviderClaude, harness.ProviderCodex, harness.ProviderKimi} {
+	for _, id := range []harnessservice.ProviderID{harnessservice.ProviderClaude, harnessservice.ProviderCodex, harnessservice.ProviderKimi} {
 		t.Run(string(id), func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ws/"+string(id)+"/auth-status", nil))
@@ -140,29 +140,29 @@ func newSocketTestBindings() ([]harnessauth.Binding, *harnessauth.CodeService) {
 			NotFound: errors.New("not found"),
 		})
 	}
-	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harness.ProviderMiniMax, socketAPIKeyStore{}, nil, nil)
+	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harnessservice.ProviderMiniMax, socketAPIKeyStore{}, nil, nil)
 	if err != nil {
 		panic(err)
 	}
 	return []harnessauth.Binding{
-		harnessauth.NewCodeBinding(harness.ProviderClaude, code),
-		harnessauth.NewDeviceBinding(harness.ProviderCodex, device()),
-		harnessauth.NewDeviceBinding(harness.ProviderKimi, device()),
-		harnessauth.NewAPIKeyBinding(harness.ProviderMiniMax, apiKeys),
+		harnessauth.NewCodeBinding(harnessservice.ProviderClaude, code),
+		harnessauth.NewDeviceBinding(harnessservice.ProviderCodex, device()),
+		harnessauth.NewDeviceBinding(harnessservice.ProviderKimi, device()),
+		harnessauth.NewAPIKeyBinding(harnessservice.ProviderMiniMax, apiKeys),
 	}, code
 }
 
 type socketAPIKeyStore struct{}
 
-func (socketAPIKeyStore) HarnessAPIKey(context.Context, harness.ProviderID) (string, error) {
+func (socketAPIKeyStore) HarnessAPIKey(context.Context, harnessservice.ProviderID) (string, error) {
 	return "", nil
 }
 
-func (socketAPIKeyStore) SaveHarnessAPIKey(context.Context, harness.ProviderID, string) error {
+func (socketAPIKeyStore) SaveHarnessAPIKey(context.Context, harnessservice.ProviderID, string) error {
 	return nil
 }
 
-func (socketAPIKeyStore) DeleteHarnessAPIKey(context.Context, harness.ProviderID) error {
+func (socketAPIKeyStore) DeleteHarnessAPIKey(context.Context, harnessservice.ProviderID) error {
 	return nil
 }
 

@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // Handoff prepares one user send for its receiver, across every retry of
@@ -119,7 +120,7 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 	}
 	h.retryCompacted = true
 	if dst.RequireAccountHome {
-		return "", "", harnessservice.ErrUnverifiedSession
+		return "", "", harness.ErrUnverifiedSession
 	}
 	if progress := h.compaction.deps.Progress; progress != nil {
 		defer progress.BeginHandoffCompaction(prepared.ChatID, giver, dst.Provider)()
@@ -274,7 +275,7 @@ func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, d
 	returning := false
 	if h.direct == nil {
 		if dst.RequireAccountHome {
-			return nil, harnessservice.ErrUnverifiedSession
+			return nil, harness.ErrUnverifiedSession
 		}
 		after = prepared.History.AfterSeq
 	} else if prefix == nil {
@@ -290,7 +291,7 @@ func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, d
 		}
 	} else {
 		if dst.RequireAccountHome {
-			return nil, harnessservice.ErrUnverifiedSession
+			return nil, harness.ErrUnverifiedSession
 		}
 		if h.tail == nil || h.tailAfterSeq != after {
 			if prepared.ReadRetained == nil {

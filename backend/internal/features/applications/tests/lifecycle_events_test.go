@@ -23,7 +23,7 @@ func svcPackageMarketplace(ids ...string) *svcMarketplace {
 func TestApplicationInstanceLifecyclePublishesCommittedTransitions(t *testing.T) {
 	for _, testCase := range []struct {
 		name      string
-		scope     service.Scope
+		scope     applications.Scope
 		projectID string
 	}{
 		{name: "global", scope: applications.ScopeGlobal},
@@ -32,7 +32,7 @@ func TestApplicationInstanceLifecyclePublishesCommittedTransitions(t *testing.T)
 		t.Run(testCase.name, func(t *testing.T) {
 			application := service.Application{
 				ID: "demo", Name: "Demo", Version: "1",
-				Scopes: []service.Scope{applications.ScopeGlobal, applications.ScopeProject},
+				Scopes: []applications.Scope{applications.ScopeGlobal, applications.ScopeProject},
 				UI:     &service.ApplicationUI{},
 			}
 			store := &svcFakeStore{}
@@ -91,11 +91,11 @@ func TestApplicationInstanceLifecyclePublishesCommittedTransitions(t *testing.T)
 
 func TestApplicationLifecycleDoesNotPublishFailedOperations(t *testing.T) {
 	application := service.Application{
-		ID: "demo", Name: "Demo", Version: "1", Scopes: []service.Scope{applications.ScopeGlobal}, UI: &service.ApplicationUI{},
+		ID: "demo", Name: "Demo", Version: "1", Scopes: []applications.Scope{applications.ScopeGlobal}, UI: &service.ApplicationUI{},
 	}
 	publisher := &svcRecordingPublisher{}
 	store := &svcFakeStore{
-		global: []service.Instance{{
+		global: []applications.Instance{{
 			ID: "instance-1", ApplicationID: "demo", Scope: applications.ScopeGlobal, Status: applications.StatusRunning,
 		}},
 		deleteErr: errors.New("disk full"),
@@ -169,13 +169,13 @@ func TestApplicationAddedPublishesEvenWhenUpgradeEnumerationFails(t *testing.T) 
 func TestPackageRemovalPublishesUninstallsBeforeDelete(t *testing.T) {
 	publisher := &svcRecordingPublisher{}
 	store := &svcFakeStore{
-		global: []service.Instance{svcInstance("uploaded-app", "", applications.StatusRunning)},
-		byProject: map[string][]service.Instance{
+		global: []applications.Instance{svcInstance("uploaded-app", "", applications.StatusRunning)},
+		byProject: map[string][]applications.Instance{
 			"project-1": {svcInstance("uploaded-app", "project-1", applications.StatusStopped)},
 		},
 	}
 	catalog := &svcRecordingCatalog{stored: []service.PackageView{{
-		Package: service.Package{ID: "uploaded-app", Name: "Uploaded App"},
+		Package: applications.Package{ID: "uploaded-app", Name: "Uploaded App"},
 	}}}
 	s := service.New(
 		&svcFakeRegistry{}, store, nil, nil, nil,

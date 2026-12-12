@@ -55,7 +55,7 @@ func (t *applicationTools) issue(ctx context.Context, request runservice.Applica
 	if err != nil {
 		return runservice.ApplicationToolAccess{}, err
 	}
-	candidates := []Instance{}
+	candidates := []applications.Instance{}
 	for _, i := range instances {
 		if i.Status != applications.StatusRunning || (i.Scope == applications.ScopeProject && i.ProjectID != string(request.ProjectID)) || (request.ApplicationInstanceID != "" && i.ID != request.ApplicationInstanceID) {
 			continue
@@ -68,7 +68,7 @@ func (t *applicationTools) issue(ctx context.Context, request runservice.Applica
 	if len(candidates) == 0 {
 		return runservice.ApplicationToolAccess{}, nil
 	}
-	actor, err := t.runtime.authorize(ctx, Instance{Scope: applications.ScopeProject, ProjectID: string(request.ProjectID)}, string(request.ChatID), strings.ToLower(strings.TrimSpace(request.Actor.Email)))
+	actor, err := t.runtime.authorize(ctx, applications.Instance{Scope: applications.ScopeProject, ProjectID: string(request.ProjectID)}, string(request.ChatID), strings.ToLower(strings.TrimSpace(request.Actor.Email)))
 	if err != nil {
 		return runservice.ApplicationToolAccess{}, err
 	}

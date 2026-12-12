@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"os"
 	"slices"
 	"testing"
@@ -198,7 +199,7 @@ func TestRuntimeRunTurnRefusesAResumeWithoutAnAccountHome(t *testing.T) {
 	spec := runtimeRecordingSpec(t, &steps, accounts)
 	req := service.RunRequest{RequireAccountHome: true, AccountID: runtimeSavedAccount, ResumeID: "session"}
 	err := harnessruntime.RunTurn(context.Background(), spec, req, nil)
-	if !errors.Is(err, service.ErrUnverifiedSession) || slices.Contains(steps, "execute") {
+	if !errors.Is(err, harness.ErrUnverifiedSession) || slices.Contains(steps, "execute") {
 		t.Fatalf("err = %v, steps = %v; want an unverified session and no execution", err, steps)
 	}
 	if !slices.Contains(steps, "prepare") {
@@ -254,7 +255,7 @@ func TestRuntimeDefaultLoginAccess(t *testing.T) {
 	}{
 		"denied":                 {false, service.RunRequest{}, rbac.ErrDenied},
 		"named account":          {true, service.RunRequest{AccountID: "work"}, auth.ErrAccountNotFound},
-		"isolated home required": {true, service.RunRequest{RequireAccountHome: true}, service.ErrUnverifiedSession},
+		"isolated home required": {true, service.RunRequest{RequireAccountHome: true}, harness.ErrUnverifiedSession},
 		"allowed":                {true, service.RunRequest{}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -312,7 +313,7 @@ func TestRuntimeAPIKeyAccess(t *testing.T) {
 		t.Fatalf("no key service: err = %v, prepared = %v", err, observed.prepared)
 	}
 	keys := &runtimeKeyRunner{key: auth.RunAPIKey{AccountID: "team", Key: "sk-test"}, ok: true}
-	if observed, err := run(harnessruntime.APIKeyAccess(keys, missing), service.RunRequest{RequireAccountHome: true}); !errors.Is(err, service.ErrUnverifiedSession) || observed.prepared {
+	if observed, err := run(harnessruntime.APIKeyAccess(keys, missing), service.RunRequest{RequireAccountHome: true}); !errors.Is(err, harness.ErrUnverifiedSession) || observed.prepared {
 		t.Fatalf("isolated home required: err = %v, prepared = %v", err, observed.prepared)
 	}
 	observed, err := run(harnessruntime.APIKeyAccess(keys, missing), service.RunRequest{})

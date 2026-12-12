@@ -90,8 +90,8 @@ func (h *Handler) handleSettings(w http.ResponseWriter, r *http.Request) {
 		settings, err := h.service.Configure(r.Context(), caller, service.ConfigureRequest{
 			Host:           body.Host,
 			Port:           body.Port,
-			TLSMode:        service.TLSMode(body.TLSMode),
-			Authentication: service.AuthenticationMode(body.Authentication),
+			TLSMode:        email.TLSMode(body.TLSMode),
+			Authentication: email.AuthenticationMode(body.Authentication),
 			Username:       body.Username,
 			Password:       body.Password,
 			FromAddress:    body.FromAddress,

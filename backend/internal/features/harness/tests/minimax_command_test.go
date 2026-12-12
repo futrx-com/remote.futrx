@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -116,7 +117,7 @@ func TestMinimaxRunRefusesWithoutKeyOrWithAccountHome(t *testing.T) {
 	}{
 		"no key store": {nil, service.RunRequest{ProjectID: "project"}, minimax.ErrMiniMaxAPIKeyMissing},
 		"no key":       {&minimaxKeyStore{}, service.RunRequest{ProjectID: "project"}, minimax.ErrMiniMaxAPIKeyMissing},
-		"account home": {&minimaxKeyStore{key: "sk-cp-managed-key"}, service.RunRequest{ProjectID: "project", RequireAccountHome: true}, service.ErrUnverifiedSession},
+		"account home": {&minimaxKeyStore{key: "sk-cp-managed-key"}, service.RunRequest{ProjectID: "project", RequireAccountHome: true}, harness.ErrUnverifiedSession},
 	} {
 		env := minimaxNewEnv(t)
 		env.keys = test.keys

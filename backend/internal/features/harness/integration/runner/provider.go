@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"log"
 	"os"
 	"path"
@@ -467,12 +468,12 @@ func (p *provider) prepareHost(t *turn, at *adapter.LaunchContext) {
 	at.Scope, at.WorkDir, at.Home = adapter.ScopeHost, cwd, home
 }
 
-// verifySession returns service.ErrUnverifiedSession unless the session t
+// verifySession returns harness.ErrUnverifiedSession unless the session t
 // resumes is in t's isolated account home, where the CLI will run: no other
 // home is searched.
 func (p *provider) verifySession(ctx context.Context, t *turn) error {
 	if t.home == nil || p.store == nil || !sessionIDPattern.MatchString(t.req.ResumeID) {
-		return service.ErrUnverifiedSession
+		return harness.ErrUnverifiedSession
 	}
 	for _, pattern := range p.store.keeper.SessionFiles(t.req.ResumeID) {
 		matches, err := t.login.Machine.Glob(ctx, pattern)
@@ -486,7 +487,7 @@ func (p *provider) verifySession(ctx context.Context, t *turn) error {
 			return nil
 		}
 	}
-	return service.ErrUnverifiedSession
+	return harness.ErrUnverifiedSession
 }
 
 // execute runs the prepared turn: a context export through the adapter's

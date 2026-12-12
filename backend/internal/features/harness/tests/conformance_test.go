@@ -8,6 +8,7 @@ package tests
 import (
 	"context"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	"os"
 	"path/filepath"
@@ -538,7 +539,7 @@ func TestEveryProviderRefusesAResumeWithoutItsAccountHome(t *testing.T) {
 			ran()
 			ctx := rbac.ContextWithActor(context.Background(), rbac.UserActor("member@example.com"))
 			err := runtime.Lookup(d.ID).Run(ctx, req, func(service.Event) {})
-			diverges := !errors.Is(err, service.ErrUnverifiedSession)
+			diverges := !errors.Is(err, harness.ErrUnverifiedSession)
 			if skipKnown(t, "refuses a resume without its account home", d.ID, diverges) {
 				return
 			}

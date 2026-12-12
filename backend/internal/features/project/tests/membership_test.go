@@ -9,7 +9,7 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 )
 
@@ -51,7 +51,7 @@ func TestMembershipRoutesUseTheAuthenticatedCaller(t *testing.T) {
 			}
 		})
 	}
-	if members, err := projects.ListAccess(context.Background(), service.ID("abcd")); err != nil || len(members) != 0 {
+	if members, err := projects.ListAccess(context.Background(), project.ID("abcd")); err != nil || len(members) != 0 {
 		t.Fatalf("final members = %v, %v", members, err)
 	}
 }

@@ -12,8 +12,6 @@ var ErrRunFailed = errors.New("agent run failed")
 
 var ErrSessionNotFound = errors.New("agent session not found")
 
-var ErrUnverifiedSession = errors.New("could not verify the saved conversation for this account; select its original account or start a new chat")
-
 // ErrNativeCheckpointUnavailable means native branching failed before the
 // current prompt was delivered. Callers may reconstruct a fresh session.
 var ErrNativeCheckpointUnavailable = errors.New("native checkpoint unavailable")

@@ -4,9 +4,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // promptWithVisibleHistory puts the chat's visible transcript before the
@@ -26,7 +26,7 @@ func promptWithVisibleHistory(events []ChatEvent, prompt string) string {
 // those picked for this message and, unless the run continues the native
 // session that loaded them (sameSession), those loaded before, which a new
 // or forked session does not hold. A module without skills invokes none.
-func skillsToInvoke(strategy harnessmodule.SkillStrategy, provider harnessservice.ProviderID, picked, loaded []servicechat.SkillRef, sameSession bool) []string {
+func skillsToInvoke(strategy harnessmodule.SkillStrategy, provider harnessservice.ProviderID, picked, loaded []chat.SkillRef, sameSession bool) []string {
 	if strategy == harnessmodule.SkillsNone {
 		return nil
 	}
@@ -44,8 +44,8 @@ func skillsToInvoke(strategy harnessmodule.SkillStrategy, provider harnessservic
 }
 
 // skillsOf returns the skills of provider among skills.
-func skillsOf(provider harnessservice.ProviderID, skills []servicechat.SkillRef) []servicechat.SkillRef {
-	var out []servicechat.SkillRef
+func skillsOf(provider harnessservice.ProviderID, skills []chat.SkillRef) []chat.SkillRef {
+	var out []chat.SkillRef
 	for _, skill := range skills {
 		if providerIDFromChatProvider(skill.Provider) == provider {
 			out = append(out, skill)
@@ -55,7 +55,7 @@ func skillsOf(provider harnessservice.ProviderID, skills []servicechat.SkillRef)
 }
 
 // skillNames returns the names provider's CLI invokes skills by, each once.
-func skillNames(provider harnessservice.ProviderID, skills []servicechat.SkillRef) []string {
+func skillNames(provider harnessservice.ProviderID, skills []chat.SkillRef) []string {
 	var names []string
 	for _, skill := range skillsOf(provider, skills) {
 		name := skillTriggerName(skill.Command)
@@ -70,7 +70,7 @@ func skillNames(provider harnessservice.ProviderID, skills []servicechat.SkillRe
 }
 
 // skillKey identifies a skill by its provider and command.
-func skillKey(skill servicechat.SkillRef) string {
+func skillKey(skill chat.SkillRef) string {
 	command := skill.Command
 	if command == "" {
 		command = skill.Name

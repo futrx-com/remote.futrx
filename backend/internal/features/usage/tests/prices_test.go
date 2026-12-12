@@ -5,11 +5,10 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 )
 
 func TestPriceTableLookupPrefersTheLongestMatch(t *testing.T) {
-	table, err := service.DefaultPriceTable().Normalize()
+	table, err := usage.DefaultPriceTable().Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +45,7 @@ func TestPriceTableLookupPrefersTheLongestMatch(t *testing.T) {
 }
 
 func TestDefaultOpenAIPricesIncludeCacheWrites(t *testing.T) {
-	table, err := service.DefaultPriceTable().Normalize()
+	table, err := usage.DefaultPriceTable().Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,9 +60,9 @@ func TestDefaultOpenAIPricesIncludeCacheWrites(t *testing.T) {
 }
 
 func TestPriceTableEstimate(t *testing.T) {
-	table, err := service.PriceTable{
+	table, err := usage.PriceTable{
 		Currency: "usd",
-		Models: []service.ModelPrice{{
+		Models: []usage.ModelPrice{{
 			Match:             "test-model",
 			InputPerMTok:      3,
 			OutputPerMTok:     15,
@@ -124,13 +123,13 @@ func TestPriceTableEstimate(t *testing.T) {
 func TestPriceTableNormalizeRejectsUnusableTables(t *testing.T) {
 	tests := []struct {
 		name  string
-		table service.PriceTable
+		table usage.PriceTable
 	}{
-		{name: "no rows", table: service.PriceTable{}},
-		{name: "empty match", table: service.PriceTable{Models: []service.ModelPrice{{Match: "  "}}}},
+		{name: "no rows", table: usage.PriceTable{}},
+		{name: "empty match", table: usage.PriceTable{Models: []usage.ModelPrice{{Match: "  "}}}},
 		{
 			name:  "negative rate",
-			table: service.PriceTable{Models: []service.ModelPrice{{Match: "x", InputPerMTok: -1}}},
+			table: usage.PriceTable{Models: []usage.ModelPrice{{Match: "x", InputPerMTok: -1}}},
 		},
 	}
 	for _, test := range tests {
@@ -143,8 +142,8 @@ func TestPriceTableNormalizeRejectsUnusableTables(t *testing.T) {
 }
 
 func TestPriceTableNormalizeCleansRows(t *testing.T) {
-	table, err := service.PriceTable{
-		Models: []service.ModelPrice{
+	table, err := usage.PriceTable{
+		Models: []usage.ModelPrice{
 			{Match: " GPT-5 ", InputPerMTok: 1},
 			{Match: "gpt-5", InputPerMTok: 99},
 			{Match: "gpt-5-codex", InputPerMTok: 2},

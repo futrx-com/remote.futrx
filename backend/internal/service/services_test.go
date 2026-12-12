@@ -3,12 +3,11 @@ package service
 import (
 	"context"
 	"errors"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"strings"
 	"testing"
 	"time"
 
-	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
@@ -19,35 +18,25 @@ type stubCLIProvisioner struct{}
 func (stubCLIProvisioner) Ensure(context.Context, string, provisioning.CLISpec) error { return nil }
 
 type serviceTestProvider struct {
-	id harness.ProviderID
+	id harnessservice.ProviderID
 }
 
-func (p serviceTestProvider) ID() harness.ProviderID { return p.id }
+func (p serviceTestProvider) ID() harnessservice.ProviderID { return p.id }
 
-func (p serviceTestProvider) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
-	return harness.Capabilities{Provider: p.id}, nil
+func (p serviceTestProvider) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
+	return harnessservice.Capabilities{Provider: p.id}, nil
 }
 
-func (p serviceTestProvider) Run(context.Context, harness.RunRequest, func(harness.Event)) error {
+func (p serviceTestProvider) Run(context.Context, harnessservice.RunRequest, func(harnessservice.Event)) error {
 	return nil
 }
 
 func TestNewAuthAllowsLocalAdminWithoutGoogleOAuth(t *testing.T) {
-	twoFactorStore, err := authstorage.NewTwoFactorStore(t.TempDir())
-	if err != nil {
-		t.Fatalf("init two-factor store: %v", err)
-	}
-	sessionRegistryStore, err := authstorage.NewSessionStore(t.TempDir())
-	if err != nil {
-		t.Fatalf("init session registry store: %v", err)
-	}
 	auth, err := NewAuth(
 		context.Background(),
-		authstorage.New(t.TempDir()),
+		t.TempDir(),
 		nil,
 		"https://remote.example.com",
-		twoFactorStore,
-		sessionRegistryStore,
 		AuthOptions{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,
@@ -69,6 +58,7 @@ func TestNewAuthAllowsLocalAdminWithoutGoogleOAuth(t *testing.T) {
 
 func TestNewRejectsPartialAgentContainerDependencies(t *testing.T) {
 	_, err := New(context.Background(), Dependencies{
+		DataDir:           t.TempDir(),
 		HarnessContainers: provisioning.ContainerDependencies{CLI: stubCLIProvisioner{}},
 	})
 	if err == nil {
@@ -103,17 +93,8 @@ func TestNewRejectsAuthenticatedDeploymentWithoutAgentAccessGate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	twoFactorStore, err := authstorage.NewTwoFactorStore(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	sessionRegistryStore, err := authstorage.NewSessionStore(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
 	auth, err := NewAuth(
-		context.Background(), authstorage.New(t.TempDir()), nil, "https://remote.example.com",
-		twoFactorStore, sessionRegistryStore, AuthOptions{
+		context.Background(), t.TempDir(), nil, "https://remote.example.com", AuthOptions{
 			PendingLoginTTL: time.Minute, EnrollmentTTL: time.Minute, RecoveryCodeCount: 10,
 			SessionHistoryLimit: 20, SetupTokenTTL: time.Minute,
 		},
@@ -122,6 +103,7 @@ func TestNewRejectsAuthenticatedDeploymentWithoutAgentAccessGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = New(context.Background(), Dependencies{
+		DataDir:        t.TempDir(),
 		Auth:           auth,
 		HarnessModules: catalog,
 	})

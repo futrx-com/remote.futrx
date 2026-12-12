@@ -11,8 +11,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/stores/chatmigration"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
 func runChatMigration(ctx context.Context, root string, out io.Writer) error {
@@ -37,9 +38,9 @@ func runChatMigration(ctx context.Context, root string, out io.Writer) error {
 			}
 		}
 	}
-	result, err := chatmigration.Run(ctx, root, chatmigration.Options{
+	result, err := chatservice.Migrate(ctx, root, chatservice.MigrationOptions{
 		ChatsImported: report,
-		Progress: func(p sqlitechat.ImportProgress) error {
+		Progress: func(p chatservice.ImportProgress) error {
 			if lastChat == string(p.ChatID) && time.Since(lastReport) < time.Second {
 				return nil
 			}
@@ -54,7 +55,7 @@ func runChatMigration(ctx context.Context, root string, out io.Writer) error {
 		return err
 	}
 	if result.SchemaUpgrade != nil {
-		if r := result.SchemaUpgrade.SpaceReclaim; r != nil && r.Status == sqlitechat.ReclaimDeferred {
+		if r := result.SchemaUpgrade.SpaceReclaim; r != nil && r.Status == chat.ReclaimDeferred {
 			const gib = 1 << 30
 			log.Printf("Conversation compaction deferred for disk space. Preflight found %.2f GiB available and %.2f GiB estimated required. After freeing space, retry with Remote stopped using remote migrate-chats.", float64(r.AvailableBytes)/gib, float64(r.RequiredBytes)/gib)
 		}

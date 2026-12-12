@@ -19,8 +19,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
 // marketplace is a signed release index served from disk, in the layout of
@@ -185,7 +186,7 @@ func TestRestoreMarketplaceApplicationsKeepsInstalledVersions(t *testing.T) {
 		}
 	}
 
-	registry, err := service.NewApplicationCatalog(fstest.MapFS{"applications/README.md": &fstest.MapFile{}}, dataDir)
+	registry, err := applicationsservice.OpenCatalog(fstest.MapFS{"applications/README.md": &fstest.MapFile{}}, dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

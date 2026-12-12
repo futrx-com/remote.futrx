@@ -1,25 +1,20 @@
 package service
 
-import "context"
+import (
+	"context"
 
-// Secret is one per-project environment variable. Stored on the host and
-// injected as `--env KEY=VALUE` when running provider commands inside the
-// project's container. Never synced into the container's filesystem.
-type Secret struct {
-	Key       string `json:"key"`
-	Value     string `json:"value"`
-	UpdatedAt int64  `json:"updatedAt"`
-}
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+)
 
 // SecretsRepository is the storage port for project secrets. Implementations
 // must persist atomically; concurrent callers from different goroutines are
 // serialized.
 type SecretsRepository interface {
-	WriteWorkspaceEnv(cwd string, secrets []Secret) error
-	List(ctx context.Context, projectID ID) ([]Secret, error)
-	Set(ctx context.Context, projectID ID, key, value string) (Secret, error)
-	Delete(ctx context.Context, projectID ID, key string) error
-	DeleteAll(ctx context.Context, projectID ID) error
+	WriteWorkspaceEnv(cwd string, secrets []project.Secret) error
+	List(ctx context.Context, projectID project.ID) ([]project.Secret, error)
+	Set(ctx context.Context, projectID project.ID, key, value string) (project.Secret, error)
+	Delete(ctx context.Context, projectID project.ID, key string) error
+	DeleteAll(ctx context.Context, projectID project.ID) error
 }
 
 // ValidSecretKey allows POSIX-style env var names: [A-Za-z_][A-Za-z0-9_]*.

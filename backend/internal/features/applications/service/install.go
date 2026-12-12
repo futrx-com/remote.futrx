@@ -30,7 +30,7 @@ type provisioner struct {
 // InstallRequest is a validated user request to install an application.
 type InstallRequest struct {
 	ApplicationID string
-	Scope         Scope
+	Scope         applications.Scope
 	ProjectID     string
 	Name          string
 	Env           map[string]string
@@ -42,7 +42,7 @@ type InstallRequest struct {
 // container. It is derived from an Application plus the user's resolved inputs.
 type InstallSpec struct {
 	Application Application
-	Instance    Instance
+	Instance    applications.Instance
 }
 
 // install validates the request, provisions the app in a container, and
@@ -112,7 +112,7 @@ func (p *provisioner) instance(ctx context.Context, req InstallRequest, applicat
 	unlock := p.inventory.locks.lock(id)
 	defer unlock()
 
-	inst := Instance{
+	inst := applications.Instance{
 		ID:                    id,
 		ApplicationID:         application.ID,
 		ApplicationVersion:    application.Version,
@@ -182,7 +182,7 @@ func (p *provisioner) instance(ctx context.Context, req InstallRequest, applicat
 
 // resolveContainerTarget picks the container an instance runs in: a project's
 // container (readied first) for project scope, or a dedicated one for global.
-func (p *provisioner) resolveContainerTarget(ctx context.Context, req InstallRequest, inst *Instance) error {
+func (p *provisioner) resolveContainerTarget(ctx context.Context, req InstallRequest, inst *applications.Instance) error {
 	switch req.Scope {
 	case applications.ScopeProject:
 		if req.ProjectID == "" {
@@ -207,7 +207,7 @@ func (p *provisioner) resolveContainerTarget(ctx context.Context, req InstallReq
 
 // allocateHostPort assigns a free host port, preferring the requested port,
 // then the application default, then the internal port.
-func (p *provisioner) allocateHostPort(ctx context.Context, req InstallRequest, application Application, inst *Instance) error {
+func (p *provisioner) allocateHostPort(ctx context.Context, req InstallRequest, application Application, inst *applications.Instance) error {
 	preferred := req.ExternalPort
 	if preferred == 0 {
 		preferred = application.Port.DefaultExternal
@@ -243,7 +243,7 @@ func (p *provisioner) allocateHostPort(ctx context.Context, req InstallRequest, 
 // Installing over a *working* instance is still refused. That is the invariant
 // the rest of the system reads: one running copy per application per scope, so an
 // extension's identity and its backend are unambiguous.
-func (p *provisioner) claimSlot(ctx context.Context, scope Scope, projectID, applicationID string) error {
+func (p *provisioner) claimSlot(ctx context.Context, scope applications.Scope, projectID, applicationID string) error {
 	existing, found, err := p.inventory.instanceOfApplication(ctx, scope, projectID, applicationID)
 	if err != nil || !found {
 		return err
@@ -285,7 +285,7 @@ func displayName(requested, fallback string) string {
 }
 
 // protoOr is p, or def when p is empty.
-func protoOr(p, def Protocol) Protocol {
+func protoOr(p, def applications.Protocol) applications.Protocol {
 	if p == "" {
 		return def
 	}

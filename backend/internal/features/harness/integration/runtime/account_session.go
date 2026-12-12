@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"os/exec"
 	"regexp"
 
@@ -16,7 +17,7 @@ var sessionFileID = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 // environment where the CLI will run. No other account directory is searched.
 func VerifyAccountSession(ctx context.Context, provider service.ProviderID, id, container, hostHome, containerHome string) error {
 	if !sessionFileID.MatchString(id) {
-		return service.ErrUnverifiedSession
+		return harness.ErrUnverifiedSession
 	}
 	home := hostHome
 	if container != "" {
@@ -30,7 +31,7 @@ func VerifyAccountSession(ctx context.Context, provider service.ProviderID, id, 
 	case service.ProviderClaude:
 		dirs, name = []string{home + "/projects"}, id+".jsonl"
 	default:
-		return service.ErrUnverifiedSession
+		return harness.ErrUnverifiedSession
 	}
 	const check = `name=$1; shift
 for dir do
@@ -50,7 +51,7 @@ exit 1`
 		}
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 1 {
-			return service.ErrUnverifiedSession
+			return harness.ErrUnverifiedSession
 		}
 		return fmt.Errorf("check saved conversation: %w", err)
 	}

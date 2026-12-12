@@ -67,7 +67,7 @@ func (w *webTargets) instance(ctx context.Context, instanceID string) (WebTarget
 
 // of returns the web target of a running project installation whose
 // application declares a web service.
-func (w *webTargets) of(instance Instance) (WebTarget, bool) {
+func (w *webTargets) of(instance applications.Instance) (WebTarget, bool) {
 	application, ok := w.registry.Get(instance.ApplicationID)
 	if !ok || application.Web == nil || instance.Scope != applications.ScopeProject ||
 		instance.ProjectID == "" || instance.Status != applications.StatusRunning {

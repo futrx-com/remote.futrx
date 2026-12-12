@@ -10,16 +10,14 @@ import (
 	"testing"
 	"time"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 )
 
 const (
-	projectOne = projectservice.ID("aaaa1111")
-	projectTwo = projectservice.ID("bbbb2222")
+	projectOne = project.ID("aaaa1111")
+	projectTwo = project.ID("bbbb2222")
 	slugOne    = "alpha"
 	slugTwo    = "beta"
 )
@@ -28,7 +26,7 @@ func TestCreateValidatesInput(t *testing.T) {
 	tests := []struct {
 		name    string
 		input   service.CreateInput
-		project projectservice.ID
+		project project.ID
 		wantErr error
 	}{
 		{name: "defaults to 24h", input: service.CreateInput{Port: 3000}, project: projectOne},
@@ -48,7 +46,7 @@ func TestCreateValidatesInput(t *testing.T) {
 		},
 		{
 			name:    "browser DevTools port",
-			input:   service.CreateInput{Port: configconstants.ProjectPreviewBrowserDevToolsPort},
+			input:   service.CreateInput{Port: projectshare.BrowserDevToolsPort},
 			project: projectOne,
 			wantErr: projectshare.ErrPortNotShareable,
 		},
@@ -67,13 +65,13 @@ func TestCreateValidatesInput(t *testing.T) {
 		{
 			name:    "unknown project",
 			input:   service.CreateInput{Port: 3000},
-			project: projectservice.ID("cccc3333"),
+			project: project.ID("cccc3333"),
 			wantErr: project.ErrNotFound,
 		},
 		{
 			name:    "malformed project id",
 			input:   service.CreateInput{Port: 3000},
-			project: projectservice.ID("nope"),
+			project: project.ID("nope"),
 			wantErr: project.ErrInvalidID,
 		},
 	}
@@ -208,7 +206,7 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "browser DevTools port",
-			slug: slugOne, port: configconstants.ProjectPreviewBrowserDevToolsPort, token: created.Token, at: base,
+			slug: slugOne, port: projectshare.BrowserDevToolsPort, token: created.Token, at: base,
 		},
 		{
 			name: "one second before expiry",
@@ -274,7 +272,7 @@ func TestRevokeStopsValidationAndListing(t *testing.T) {
 	if err := svc.Revoke(ctx, projectOne, created.Metadata.ID); !errors.Is(err, projectshare.ErrNotFound) {
 		t.Fatalf("second Revoke = %v, want %v", err, projectshare.ErrNotFound)
 	}
-	if err := svc.Revoke(ctx, projectOne, service.ID("missing")); !errors.Is(err, projectshare.ErrNotFound) {
+	if err := svc.Revoke(ctx, projectOne, projectshare.ID("missing")); !errors.Is(err, projectshare.ErrNotFound) {
 		t.Fatalf("Revoke of an unknown id = %v, want %v", err, projectshare.ErrNotFound)
 	}
 }
@@ -314,8 +312,8 @@ func TestListReturnsLiveSharesNewestFirst(t *testing.T) {
 
 func newTestService(t *testing.T, options ...service.Option) (*service.Service, *memoryRepo) {
 	t.Helper()
-	repo := &memoryRepo{shares: map[projectservice.ID][]service.Record{}}
-	projects := &fakeProjects{metas: []projectservice.Meta{
+	repo := &memoryRepo{shares: map[project.ID][]projectshare.Record{}}
+	projects := &fakeProjects{metas: []project.Meta{
 		{ID: projectOne, Slug: slugOne},
 		{ID: projectTwo, Slug: slugTwo},
 	}}
@@ -323,49 +321,49 @@ func newTestService(t *testing.T, options ...service.Option) (*service.Service, 
 }
 
 type fakeProjects struct {
-	metas []projectservice.Meta
+	metas []project.Meta
 }
 
-func (p *fakeProjects) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
-	if !projectservice.ValidID(id) {
-		return projectservice.Meta{}, project.ErrInvalidID
+func (p *fakeProjects) Get(_ context.Context, id project.ID) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
 	}
 	for _, meta := range p.metas {
 		if meta.ID == id {
 			return meta, nil
 		}
 	}
-	return projectservice.Meta{}, project.ErrNotFound
+	return project.Meta{}, project.ErrNotFound
 }
 
-func (p *fakeProjects) GetBySlug(_ context.Context, slug string) (projectservice.Meta, error) {
+func (p *fakeProjects) GetBySlug(_ context.Context, slug string) (project.Meta, error) {
 	for _, meta := range p.metas {
 		if meta.Slug == slug {
 			return meta, nil
 		}
 	}
-	return projectservice.Meta{}, project.ErrNotFound
+	return project.Meta{}, project.ErrNotFound
 }
 
 type memoryRepo struct {
 	mu     sync.Mutex
-	shares map[projectservice.ID][]service.Record
+	shares map[project.ID][]projectshare.Record
 }
 
-func (r *memoryRepo) List(_ context.Context, projectID projectservice.ID) ([]service.Record, error) {
+func (r *memoryRepo) List(_ context.Context, projectID project.ID) ([]projectshare.Record, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]service.Record(nil), r.shares[projectID]...), nil
+	return append([]projectshare.Record(nil), r.shares[projectID]...), nil
 }
 
 func (r *memoryRepo) Update(
 	_ context.Context,
-	projectID projectservice.ID,
-	fn func([]service.Record) ([]service.Record, error),
-) ([]service.Record, error) {
+	projectID project.ID,
+	fn func([]projectshare.Record) ([]projectshare.Record, error),
+) ([]projectshare.Record, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	next, err := fn(append([]service.Record(nil), r.shares[projectID]...))
+	next, err := fn(append([]projectshare.Record(nil), r.shares[projectID]...))
 	if err != nil {
 		return nil, err
 	}
@@ -373,15 +371,15 @@ func (r *memoryRepo) Update(
 	return next, nil
 }
 
-func (r *memoryRepo) snapshot(projectID projectservice.ID) []service.Record {
+func (r *memoryRepo) snapshot(projectID project.ID) []projectshare.Record {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]service.Record(nil), r.shares[projectID]...)
+	return append([]projectshare.Record(nil), r.shares[projectID]...)
 }
 
 // encoded renders everything the repository holds, so a test can assert no
 // plaintext token is anywhere inside it.
-func (r *memoryRepo) encoded(projectID projectservice.ID) string {
+func (r *memoryRepo) encoded(projectID project.ID) string {
 	var builder strings.Builder
 	for _, record := range r.snapshot(projectID) {
 		builder.WriteString(string(record.ID))

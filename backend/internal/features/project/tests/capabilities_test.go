@@ -28,7 +28,7 @@ func TestCapabilitiesDenyBeforeRepositoryOrContainerIO(t *testing.T) {
 		}},
 		{"delete", project.PermissionControlsManage, func(s *service.Service) error { return s.Delete(context.Background(), "abcd") }},
 		{"limits", project.PermissionControlsManage, func(s *service.Service) error {
-			_, e := s.SetContainerLimits(context.Background(), "abcd", service.ContainerLimits{})
+			_, e := s.SetContainerLimits(context.Background(), "abcd", project.ContainerLimits{})
 			return e
 		}},
 		{"upgrade", project.PermissionControlsManage, func(s *service.Service) error { _, e := s.Upgrade(context.Background(), "abcd", false); return e }},

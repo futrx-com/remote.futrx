@@ -15,7 +15,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 )
 
 // membershipDirectory registers each email, mapped to whether it is an
@@ -69,17 +68,9 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	transport.New(projects, transport.Config{
-		PublicHostname: "remote.example.test",
-		Subroutes: map[string]transport.Subroute{
-			// No share store is configured, so share management answers
-			// unavailable once the project router lets the caller through.
-			projectshare.RouteSegment: func(w http.ResponseWriter, _ *http.Request, _ service.ID, _ string, _ []string) error {
-				coretransport.SendErr(w, http.StatusServiceUnavailable, projectshare.ErrUnavailable.Error())
-				return nil
-			},
-		},
-	}).RegisterRoutes(mux)
+	// No share store is configured, so share management answers unavailable
+	// once the project router lets the caller through.
+	transport.New(projects, transport.Config{PublicHostname: "remote.example.test"}).RegisterRoutes(mux)
 	return membershipRoutesFixture{
 		handler:     mux,
 		users:       users,
@@ -138,7 +129,7 @@ func (d membershipDirectory) IsRegistered(_ context.Context, email string) (bool
 
 // HasAccess reports whether email is a member of projectID.
 func (m membershipAccess) HasAccess(ctx context.Context, projectID, email string) (bool, error) {
-	return m.access.Has(ctx, service.ID(projectID), coreaccess.NormalizeEmail(email))
+	return m.access.Has(ctx, project.ID(projectID), coreaccess.NormalizeEmail(email))
 }
 
 // Load returns the policy.
@@ -263,7 +254,7 @@ func TestProjectScopedDenyBlocksRoutesThatPassTheMembershipCheck(t *testing.T) {
 	if added.Code == http.StatusOK {
 		t.Fatal("a denied member added access")
 	}
-	members, err := fixture.projects.ListAccess(adminContext(), service.ID(fixture.projectID))
+	members, err := fixture.projects.ListAccess(adminContext(), project.ID(fixture.projectID))
 	if err != nil || len(members) != 1 {
 		t.Fatalf("members = %v, %v; want the list untouched", members, err)
 	}
@@ -279,7 +270,7 @@ func TestProjectScopedDenyBlocksRoutesThatPassTheMembershipCheck(t *testing.T) {
 // the same decision.
 func TestDirectServiceCallsReceiveTheSameDecision(t *testing.T) {
 	fixture := newMembershipRoutesFixture(t)
-	id := service.ID(fixture.projectID)
+	id := project.ID(fixture.projectID)
 	memberContext := coreaccess.ContextWithActor(
 		context.Background(), coreaccess.UserActor("member@example.com"),
 	)

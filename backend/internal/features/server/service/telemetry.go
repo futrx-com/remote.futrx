@@ -30,13 +30,6 @@ type VersionReport struct {
 	Version        string
 }
 
-// ReportAttempt records the last version-report request, whether or not the
-// remote collector accepted it.
-type ReportAttempt struct {
-	Version string
-	At      time.Time
-}
-
 // newTelemetry returns the report loop for version, on the real clock.
 func newTelemetry(version string, store TelemetryStore, reporter TelemetryReporter) *telemetry {
 	return &telemetry{
@@ -89,10 +82,10 @@ func (t *telemetry) report(ctx context.Context) {
 
 	now := t.now()
 	lastAttempt, found, err := t.store.LastAttempt()
-	if err != nil || found && !lastAttempt.due(t.version, now) {
+	if err != nil || found && !lastAttempt.Due(t.version, now) {
 		return
 	}
-	if err := t.store.SaveAttempt(ReportAttempt{Version: t.version, At: now}); err != nil {
+	if err := t.store.SaveAttempt(server.ReportAttempt{Version: t.version, At: now}); err != nil {
 		return
 	}
 	_ = t.reporter.ReportVersion(ctx, VersionReport{
@@ -118,15 +111,4 @@ func waitForInterval(ctx context.Context, interval time.Duration) bool {
 // not "dev" and not a "qa-" candidate.
 func shouldReportVersion(version string) bool {
 	return version != "dev" && !strings.HasPrefix(version, "qa-")
-}
-
-// due reports whether version should be reported at now, after this
-// attempt: at once for another version or an attempt dated in the future,
-// otherwise once VersionReportInterval has passed.
-func (a ReportAttempt) due(version string, now time.Time) bool {
-	if a.Version != version {
-		return true
-	}
-	elapsed := now.Sub(a.At)
-	return elapsed < 0 || elapsed >= server.VersionReportInterval
 }

@@ -47,7 +47,7 @@ func TestSendAppErrorMapsServiceErrorsToStatuses(t *testing.T) {
 	}
 	// The store fails the read the admin route makes first, so whatever it
 	// returns is what the route has to answer.
-	store := httpNewStore(service.Instance{ID: "g1", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusRunning})
+	store := httpNewStore(applications.Instance{ID: "g1", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusRunning})
 	mux := httpMux(transport.New(service.New(httpNewRegistry(), store, nil, nil, nil)))
 	for err, want := range cases {
 		// Wrapped, because that is how the service returns them: the sentinel

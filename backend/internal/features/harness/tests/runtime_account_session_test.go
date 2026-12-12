@@ -3,6 +3,7 @@ package tests
 import (
 	"context"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"os"
 	"path/filepath"
 	"testing"
@@ -31,7 +32,7 @@ func TestRuntimeVerifyAccountSessionUsesOnlySelectedHome(t *testing.T) {
 			for _, test := range []struct {
 				home, id string
 				want     error
-			}{{owner, "thread", nil}, {other, "thread", service.ErrUnverifiedSession}, {owner, "*", service.ErrUnverifiedSession}} {
+			}{{owner, "thread", nil}, {other, "thread", harness.ErrUnverifiedSession}, {owner, "*", harness.ErrUnverifiedSession}} {
 				err := harnessruntime.VerifyAccountSession(context.Background(), tc.provider, test.id, "", test.home, "")
 				if !errors.Is(err, test.want) {
 					t.Fatalf("session %q: %v", test.id, err)

@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -24,19 +23,19 @@ func svcNewStorage(t *testing.T) (*storage.Store, string) {
 	return store, filepath.Join(dataDir, applications.StoreDir)
 }
 
-func svcPut(t *testing.T, store *storage.Store, inst service.Instance) {
+func svcPut(t *testing.T, store *storage.Store, inst applications.Instance) {
 	t.Helper()
 	if err := store.Put(context.Background(), inst); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func svcGlobalInstance(id string) service.Instance {
-	return service.Instance{ID: id, ApplicationID: "db", Scope: applications.ScopeGlobal}
+func svcGlobalInstance(id string) applications.Instance {
+	return applications.Instance{ID: id, ApplicationID: "db", Scope: applications.ScopeGlobal}
 }
 
-func svcProjectInstance(id, projectID string) service.Instance {
-	return service.Instance{ID: id, ApplicationID: "db", Scope: applications.ScopeProject, ProjectID: projectID}
+func svcProjectInstance(id, projectID string) applications.Instance {
+	return applications.Instance{ID: id, ApplicationID: "db", Scope: applications.ScopeProject, ProjectID: projectID}
 }
 
 // An instance is addressed by id alone — start, stop and uninstall all begin
@@ -304,7 +303,7 @@ func TestTurnStoreKeepsReceiptsPerInstallation(t *testing.T) {
 	dataDir := t.TempDir()
 	turns := storage.NewTurnStore(dataDir)
 	ctx := context.Background()
-	record := service.AgentTurnRecord{
+	record := applications.AgentTurnRecord{
 		Request: api.AgentTurnRequest{RequestID: "../../escape", ChatID: "chat", Prompt: "Do it"},
 		Turn:    api.AgentTurn{RequestID: "../../escape", Status: "running"},
 	}
@@ -365,7 +364,7 @@ func TestTurnStoreRefusesCancelledAndCorruptWork(t *testing.T) {
 	turns := storage.NewTurnStore(dataDir)
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	record := service.AgentTurnRecord{Request: api.AgentTurnRequest{RequestID: "job"}}
+	record := applications.AgentTurnRecord{Request: api.AgentTurnRequest{RequestID: "job"}}
 	if _, _, err := turns.Get(cancelled, "copy", "job"); !errors.Is(err, context.Canceled) {
 		t.Errorf("get = %v", err)
 	}

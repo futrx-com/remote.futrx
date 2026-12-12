@@ -10,7 +10,6 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/updatecli"
-	"github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
 )
 
@@ -32,10 +31,10 @@ func (h *ownerHost) ProcessAlive(pid int) bool { return pid == h.live }
 // after decoding marker, as a partly decoded file would.
 type failingMaintenanceStore struct {
 	*storage.Store
-	marker service.MaintenanceMarker
+	marker server.MaintenanceMarker
 }
 
-func (s failingMaintenanceStore) Maintenance() (service.MaintenanceMarker, error) {
+func (s failingMaintenanceStore) Maintenance() (server.MaintenanceMarker, error) {
 	return s.marker, errMarkerUnreadable
 }
 
@@ -131,7 +130,7 @@ func TestBlockedFailsOpenOnAStorageError(t *testing.T) {
 	// error with it; the service must not trust it.
 	store := failingMaintenanceStore{
 		Store:  storage.New(t.TempDir()),
-		marker: service.MaintenanceMarker{PID: liveOwner, StartedAt: time.Now().Unix()},
+		marker: server.MaintenanceMarker{PID: liveOwner, StartedAt: time.Now().Unix()},
 	}
 	svc := newUpdateService("0.1.0", "", store, &ownerHost{live: liveOwner}, noopUpdateLifecyclePublisher{})
 	if svc.Blocked() {
@@ -161,7 +160,7 @@ func TestStoreReadsTheMaintenanceMarker(t *testing.T) {
 		t.Fatalf("Maintenance without a marker = %v, want not exist", err)
 	}
 	writeMaintenance(t, dataDir, scriptMarker(7, 1_800_000_000))
-	want := service.MaintenanceMarker{PID: 7, StartedAt: 1_800_000_000}
+	want := server.MaintenanceMarker{PID: 7, StartedAt: 1_800_000_000}
 	if got, err := store.Maintenance(); err != nil || got != want {
 		t.Fatalf("Maintenance = %+v, %v, want %+v", got, err, want)
 	}

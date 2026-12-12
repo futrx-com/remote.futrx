@@ -14,13 +14,15 @@ package service
 
 import (
 	"context"
+	"log"
 	"sync/atomic"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 )
 
 // Service is the stable Push entry point. Registration policy, notification
@@ -40,8 +42,8 @@ type Service struct {
 // Repository stores each user's registered devices, keyed by lowercased email.
 // storage.Store implements it.
 type Repository interface {
-	List(ctx context.Context, email string) ([]Subscription, error)
-	Save(ctx context.Context, email string, subscription Subscription) error
+	List(ctx context.Context, email string) ([]push.Subscription, error)
+	Save(ctx context.Context, email string, subscription push.Subscription) error
 	Delete(ctx context.Context, email, endpoint string) error
 	// DeleteAll removes every device of one account. Removing an account
 	// with no devices is not an error.
@@ -55,7 +57,7 @@ type Sender interface {
 	PublicKey() string
 	// Send returns push.ErrGone when the push service has retired the
 	// subscription.
-	Send(ctx context.Context, subscription Subscription, payload []byte, urgent bool) error
+	Send(ctx context.Context, subscription push.Subscription, payload []byte, urgent bool) error
 }
 
 // ChatSources is what chat alerts read: the chat an event belongs to, its
@@ -74,25 +76,25 @@ type ChatSources struct {
 // ChatReader reads a chat's metadata: its project and when it was last read.
 // The chat repository implements it.
 type ChatReader interface {
-	Get(ctx context.Context, id servicechat.ID) (servicechat.Meta, error)
+	Get(ctx context.Context, id chat.ID) (chat.Meta, error)
 }
 
 // ProjectReader reads a project's metadata for the project name a chat
 // alert's title starts with. The project repository implements it.
 type ProjectReader interface {
-	Get(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
 }
 
 // MemberLister lists the emails with access to a project. The project service
 // implements it; chat alerts call it as the system actor.
 type MemberLister interface {
-	ListAccess(ctx context.Context, id projectservice.ID) ([]string, error)
+	ListAccess(ctx context.Context, id project.ID) ([]string, error)
 }
 
 // UserLister lists the registered users, the only people a chat alert
 // reaches. The user service implements it.
 type UserLister interface {
-	List(ctx context.Context) ([]userservice.User, error)
+	List(ctx context.Context) ([]user.User, error)
 }
 
 // Status is what the settings page needs to offer notifications to the
@@ -102,6 +104,35 @@ type Status struct {
 	Enabled    bool
 	PublicKey  string
 	Subscribed bool
+}
+
+var _ Repository = (*storage.Store)(nil)
+
+// Open returns a Service over the device subscriptions and the VAPID key
+// pair in dataDir. The pair is created with generate the first time and
+// handed to connect, which builds the Web Push sender. Open fails only when
+// the store cannot be opened: a key or sender failure leaves notifications
+// switched off, and is logged, rather than refusing to boot.
+func Open(
+	dataDir string,
+	generate func() (private string, public string, err error),
+	connect func(private, public string) (Sender, error),
+) (*Service, error) {
+	store, err := storage.New(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	private, public, err := store.VAPIDKeys(generate)
+	if err != nil {
+		log.Printf("push: notifications disabled: %v", err)
+		return New(store, nil), nil
+	}
+	sender, err := connect(private, public)
+	if err != nil {
+		log.Printf("push: notifications disabled: %v", err)
+		return New(store, nil), nil
+	}
+	return New(store, sender), nil
 }
 
 // New builds a Service. A nil repo or sender leaves push disabled: every
@@ -137,7 +168,7 @@ func (s *Service) Status(ctx context.Context, caller coreaccess.Caller) (Status,
 }
 
 // Subscribe registers (or refreshes) one of the caller's devices.
-func (s *Service) Subscribe(ctx context.Context, caller coreaccess.Caller, subscription Subscription) error {
+func (s *Service) Subscribe(ctx context.Context, caller coreaccess.Caller, subscription push.Subscription) error {
 	if !s.Enabled() {
 		return push.ErrDisabled
 	}
@@ -228,7 +259,7 @@ func (s *Service) SetChatSources(sources ChatSources) {
 // on the chat's unread slot is released when no device accepts the
 // notification. It does nothing while push is disabled or before
 // SetChatSources.
-func (s *Service) ChatEvent(chatID servicechat.ID, event servicechat.Event) {
+func (s *Service) ChatEvent(chatID chat.ID, event chat.Event) {
 	if !s.Enabled() {
 		return
 	}
@@ -249,7 +280,7 @@ func (s *Service) ChatEvent(chatID servicechat.ID, event servicechat.Event) {
 
 // ChatDeleted drops everything chat alerts hold for a chat that no longer
 // exists.
-func (s *Service) ChatDeleted(chatID servicechat.ID) {
+func (s *Service) ChatDeleted(chatID chat.ID) {
 	if s == nil {
 		return
 	}

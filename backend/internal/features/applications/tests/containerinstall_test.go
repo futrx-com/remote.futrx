@@ -169,7 +169,7 @@ func hostToolSpec(t *testing.T, catalog *service.Catalog, env map[string]string)
 	}
 	return service.InstallSpec{
 		Application: application,
-		Instance:    service.Instance{ApplicationID: application.ID, Scope: applications.ScopeProject, ContainerName: "project", Env: env},
+		Instance:    applications.Instance{ApplicationID: application.ID, Scope: applications.ScopeProject, ContainerName: "project", Env: env},
 	}
 }
 
@@ -259,7 +259,7 @@ func TestInstallDeadlineReportsCancellation(t *testing.T) {
 
 // serviceSpec is the fixture service application, used throughout: it has an install script the
 // registry can hand the installer, and a port to proxy.
-func serviceSpec(scope service.Scope, container string) service.InstallSpec {
+func serviceSpec(scope applications.Scope, container string) service.InstallSpec {
 	return service.InstallSpec{
 		Application: service.Application{
 			ID:      fixtureService,
@@ -270,7 +270,7 @@ func serviceSpec(scope service.Scope, container string) service.InstallSpec {
 			},
 			Port: service.Port{Internal: 3306, DefaultExternal: 3306},
 		},
-		Instance: service.Instance{
+		Instance: applications.Instance{
 			ID:            "abc123",
 			ApplicationID: fixtureService,
 			Scope:         scope,
@@ -458,7 +458,7 @@ func portlessInfrastructureSpec(container string) service.InstallSpec {
 				Name: "fixture-portless", Command: []string{"/usr/local/bin/fixture-portless"},
 			},
 		},
-		Instance: service.Instance{
+		Instance: applications.Instance{
 			ID:            "abc123",
 			ApplicationID: fixturePortless,
 			Scope:         applications.ScopeProject,

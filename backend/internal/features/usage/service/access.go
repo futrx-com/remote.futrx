@@ -35,7 +35,7 @@ func (s scope) allowsProject(projectID string) bool {
 }
 
 // allows reports whether the caller may see a record.
-func (s scope) allows(record Record) bool {
+func (s scope) allows(record usage.Record) bool {
 	if s.isAdmin {
 		return true
 	}

@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
@@ -47,13 +47,13 @@ func TestAgentAuthCatalogPublishesOrderedFactoryMetadata(t *testing.T) {
 			Auth:            harnessmodule.AuthExternal, AuthInstructions: "Run future-agent login.",
 		},
 		{
-			ID: harness.ProviderCodex, Label: "Codex",
+			ID: harnessservice.ProviderCodex, Label: "Codex",
 			ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeHost, harnessmodule.ScopeProject},
 			Auth:            harnessmodule.AuthManagedDevice, AuthInstructions: "Complete device login.",
 			SatisfiesAccessGate: true,
 		},
 		{
-			ID: harness.ProviderMiniMax, Label: "MiniMax",
+			ID: harnessservice.ProviderMiniMax, Label: "MiniMax",
 			ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeProject},
 			Auth:            harnessmodule.AuthManagedAPIKey, AuthInstructions: "Add an API key.",
 			APIKeyAuth: &harnessmodule.APIKeyAuth{
@@ -225,8 +225,8 @@ func TestAgentAuthAPIKeyRouteValidatesMethodAndKey(t *testing.T) {
 func TestAgentAuthAPIKeyRouteMapsProviderRejectionToCallerError(t *testing.T) {
 	apiKeys, err := harnessauth.NewAPIKeyService(
 		context.Background(),
-		harness.ProviderMiniMax,
-		&agentAuthMemoryKeyStore{keys: map[harness.ProviderID]string{}},
+		harnessservice.ProviderMiniMax,
+		&agentAuthMemoryKeyStore{keys: map[harnessservice.ProviderID]string{}},
 		harnessauth.APIKeyValidatorFunc(func(context.Context, string) error {
 			return harnessauth.ErrAPIKeyRejected
 		}),
@@ -236,7 +236,7 @@ func TestAgentAuthAPIKeyRouteMapsProviderRejectionToCallerError(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := NewAgentAuthHandler([]harnessauth.Binding{
-		harnessauth.NewAPIKeyBinding(harness.ProviderMiniMax, apiKeys),
+		harnessauth.NewAPIKeyBinding(harnessservice.ProviderMiniMax, apiKeys),
 	}, nil)
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
@@ -254,20 +254,20 @@ func TestAgentAuthAPIKeyRouteMapsProviderRejectionToCallerError(t *testing.T) {
 }
 
 func TestAgentAuthAPIKeyRoutesFailClosedWithoutPolicy(t *testing.T) {
-	store := &agentAuthMemoryKeyStore{keys: map[harness.ProviderID]string{harness.ProviderMiniMax: "existing-key"}}
-	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harness.ProviderMiniMax, store, nil, nil)
+	store := &agentAuthMemoryKeyStore{keys: map[harnessservice.ProviderID]string{harnessservice.ProviderMiniMax: "existing-key"}}
+	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harnessservice.ProviderMiniMax, store, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	NewAgentAuthHandler([]harnessauth.Binding{harnessauth.NewAPIKeyBinding(harness.ProviderMiniMax, apiKeys)}, nil).RegisterRoutes(mux)
+	NewAgentAuthHandler([]harnessauth.Binding{harnessauth.NewAPIKeyBinding(harnessservice.ProviderMiniMax, apiKeys)}, nil).RegisterRoutes(mux)
 	for _, method := range []string{http.MethodPost, http.MethodDelete} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(method, "/api/minimax/login/api-key", strings.NewReader(`{"apiKey":"replacement-key"}`)))
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("%s: %d %s", method, rec.Code, rec.Body)
 		}
-		if store.keys[harness.ProviderMiniMax] != "existing-key" {
+		if store.keys[harnessservice.ProviderMiniMax] != "existing-key" {
 			t.Fatalf("%s changed denied credential", method)
 		}
 	}
@@ -383,8 +383,8 @@ func newTestAgentAuthHandler() *AgentAuthHandler {
 		})
 	}
 
-	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harness.ProviderMiniMax, &agentAuthMemoryKeyStore{
-		keys: map[harness.ProviderID]string{},
+	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harnessservice.ProviderMiniMax, &agentAuthMemoryKeyStore{
+		keys: map[harnessservice.ProviderID]string{},
 	}, nil, allowAgentAccountPolicy{})
 	if err != nil {
 		panic(err)
@@ -398,13 +398,13 @@ func newTestAgentAuthHandler() *AgentAuthHandler {
 			}, ActiveAccountID: "first"},
 		}
 	}
-	claudeBinding := harnessauth.NewCodeBinding(harness.ProviderClaude, code).WithAccounts(savedAccounts())
-	codexBinding := harnessauth.NewDeviceBinding(harness.ProviderCodex, device("codex CLI not found on PATH - install it first")).WithAccounts(savedAccounts())
+	claudeBinding := harnessauth.NewCodeBinding(harnessservice.ProviderClaude, code).WithAccounts(savedAccounts())
+	codexBinding := harnessauth.NewDeviceBinding(harnessservice.ProviderCodex, device("codex CLI not found on PATH - install it first")).WithAccounts(savedAccounts())
 	return NewAgentAuthHandler([]harnessauth.Binding{
 		claudeBinding,
 		codexBinding,
-		harnessauth.NewDeviceBinding(harness.ProviderKimi, device("kimi CLI not found on PATH - install it first")),
-		harnessauth.NewAPIKeyBinding(harness.ProviderMiniMax, apiKeys),
+		harnessauth.NewDeviceBinding(harnessservice.ProviderKimi, device("kimi CLI not found on PATH - install it first")),
+		harnessauth.NewAPIKeyBinding(harnessservice.ProviderMiniMax, apiKeys),
 	}, nil)
 }
 
@@ -425,19 +425,19 @@ func (s *agentAuthMemoryAccounts) ActivateAccount(_ context.Context, id string) 
 func (s *agentAuthMemoryAccounts) DeleteAccount(context.Context, string) error { return nil }
 
 type agentAuthMemoryKeyStore struct {
-	keys map[harness.ProviderID]string
+	keys map[harnessservice.ProviderID]string
 }
 
-func (s *agentAuthMemoryKeyStore) HarnessAPIKey(_ context.Context, id harness.ProviderID) (string, error) {
+func (s *agentAuthMemoryKeyStore) HarnessAPIKey(_ context.Context, id harnessservice.ProviderID) (string, error) {
 	return s.keys[id], nil
 }
 
-func (s *agentAuthMemoryKeyStore) SaveHarnessAPIKey(_ context.Context, id harness.ProviderID, key string) error {
+func (s *agentAuthMemoryKeyStore) SaveHarnessAPIKey(_ context.Context, id harnessservice.ProviderID, key string) error {
 	s.keys[id] = key
 	return nil
 }
 
-func (s *agentAuthMemoryKeyStore) DeleteHarnessAPIKey(_ context.Context, id harness.ProviderID) error {
+func (s *agentAuthMemoryKeyStore) DeleteHarnessAPIKey(_ context.Context, id harnessservice.ProviderID) error {
 	delete(s.keys, id)
 	return nil
 }

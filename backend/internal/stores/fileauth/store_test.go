@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
@@ -55,7 +55,7 @@ func TestAgentAccountsArePrivateAndRoundTripOpaqueCredentials(t *testing.T) {
 			Credential: []byte(`{"auth_mode":"chatgpt","token":"secret"}`),
 		}},
 	}
-	if err := store.SaveHarnessAccounts(context.Background(), harness.ProviderCodex, want); err != nil {
+	if err := store.SaveHarnessAccounts(context.Background(), harnessservice.ProviderCodex, want); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(filepath.Join(dir, agentAccountsFile))
@@ -65,7 +65,7 @@ func TestAgentAccountsArePrivateAndRoundTripOpaqueCredentials(t *testing.T) {
 	if got := info.Mode().Perm(); got != 0o600 {
 		t.Fatalf("%s mode = %o, want 600", agentAccountsFile, got)
 	}
-	got, err := store.HarnessAccounts(context.Background(), harness.ProviderCodex)
+	got, err := store.HarnessAccounts(context.Background(), harnessservice.ProviderCodex)
 	if err != nil {
 		t.Fatal(err)
 	}

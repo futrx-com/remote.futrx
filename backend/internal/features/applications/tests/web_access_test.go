@@ -38,8 +38,8 @@ func (r *svcAuditRecorder) Record(_ context.Context, entry coreaudit.Entry) {
 
 func TestFileManagerWebAccessRequiresFilesPermission(t *testing.T) {
 	store := &svcFakeStore{
-		global: []service.Instance{{ID: "files-global", ApplicationID: "file-manager", Scope: applications.ScopeGlobal}},
-		byProject: map[string][]service.Instance{"beef": {
+		global: []applications.Instance{{ID: "files-global", ApplicationID: "file-manager", Scope: applications.ScopeGlobal}},
+		byProject: map[string][]applications.Instance{"beef": {
 			{ID: "files-project", ApplicationID: "file-manager", Scope: applications.ScopeProject, ProjectID: "beef"},
 		}},
 	}
@@ -72,12 +72,12 @@ func TestFileManagerWebAccessRequiresFilesPermission(t *testing.T) {
 // audited with the actor that asked.
 func TestWorkspaceApplicationsAreCheckedAndAudited(t *testing.T) {
 	store := &svcFakeStore{
-		global: []service.Instance{
+		global: []applications.Instance{
 			{ID: "ide-global", ApplicationID: "code-server", Scope: applications.ScopeGlobal},
 			{ID: "terminal-global", ApplicationID: "terminal", Scope: applications.ScopeGlobal},
 			{ID: "database", ApplicationID: "db", Scope: applications.ScopeGlobal},
 		},
-		byProject: map[string][]service.Instance{"beef": {
+		byProject: map[string][]applications.Instance{"beef": {
 			{ID: "ide", ApplicationID: "code-server", Scope: applications.ScopeProject, ProjectID: "beef"},
 			{ID: "terminal", ApplicationID: "terminal", Scope: applications.ScopeProject, ProjectID: "beef"},
 		}},
@@ -133,7 +133,7 @@ func TestWorkspaceApplicationsAreCheckedAndAudited(t *testing.T) {
 // Without an authorizer the IDE admits only trusted system work, and the
 // terminal and file manager are denied.
 func TestWorkspaceApplicationsFailClosedWithoutWorkspaceAccess(t *testing.T) {
-	store := &svcFakeStore{byProject: map[string][]service.Instance{"beef": {
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"beef": {
 		{ID: "ide", ApplicationID: "code-server", Scope: applications.ScopeProject, ProjectID: "beef"},
 		{ID: "terminal", ApplicationID: "terminal", Scope: applications.ScopeProject, ProjectID: "beef"},
 	}}}
@@ -153,7 +153,7 @@ func TestWorkspaceApplicationsFailClosedWithoutWorkspaceAccess(t *testing.T) {
 // AuthorizeWeb marks each kind of permission failure with the feature's own
 // access error and keeps the permission error's message.
 func TestAuthorizeWebClassifiesPermissionFailures(t *testing.T) {
-	store := &svcFakeStore{byProject: map[string][]service.Instance{"beef": {
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"beef": {
 		{ID: "terminal", ApplicationID: "terminal", Scope: applications.ScopeProject, ProjectID: "beef"},
 	}}}
 	for _, tc := range []struct {

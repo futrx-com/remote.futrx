@@ -12,9 +12,9 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -35,7 +35,7 @@ func (a *svcRuntimeAccess) IsAdmin(context.Context, string) (bool, error) {
 	defer a.mu.Unlock()
 	return a.admin, nil
 }
-func (a *svcRuntimeAccess) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
+func (a *svcRuntimeAccess) HasAccess(context.Context, project.ID, string) (bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.member, nil
@@ -103,10 +103,10 @@ type svcRuntimeFixture struct {
 // the background.
 func svcNewRuntimeFixture(t *testing.T) *svcRuntimeFixture {
 	t.Helper()
-	f := &svcRuntimeFixture{registry: svcMapRegistry{}, store: &svcFakeStore{byProject: map[string][]service.Instance{}}, access: &svcRuntimeAccess{registered: true, member: true}, prompts: &svcRuntimePrompts{}, repo: storage.NewTurnStore(t.TempDir()), host: &svcRecordingHost{}}
+	f := &svcRuntimeFixture{registry: svcMapRegistry{}, store: &svcFakeStore{byProject: map[string][]applications.Instance{}}, access: &svcRuntimeAccess{registered: true, member: true}, prompts: &svcRuntimePrompts{}, repo: storage.NewTurnStore(t.TempDir()), host: &svcRecordingHost{}}
 	for _, id := range []string{"reminders", "build-monitor"} {
-		f.registry[id] = service.Application{ID: id, Scopes: []service.Scope{applications.ScopeProject}, Backend: &service.ApplicationBackend{AgentTurns: true, AgentTools: true, Background: true}, Skills: []string{id}}
-		f.store.byProject["project"] = append(f.store.byProject["project"], service.Instance{ID: id, ApplicationID: id, Scope: applications.ScopeProject, ProjectID: "project", Status: applications.StatusRunning})
+		f.registry[id] = service.Application{ID: id, Scopes: []applications.Scope{applications.ScopeProject}, Backend: &service.ApplicationBackend{AgentTurns: true, AgentTools: true, Background: true}, Skills: []string{id}}
+		f.store.byProject["project"] = append(f.store.byProject["project"], applications.Instance{ID: id, ApplicationID: id, Scope: applications.ScopeProject, ProjectID: "project", Status: applications.StatusRunning})
 	}
 	return f
 }
@@ -269,7 +269,7 @@ func TestBackgroundRecoveryUsesManifestAndLifecycle(t *testing.T) {
 	app := f.registry["build-monitor"]
 	app.Backend = &service.ApplicationBackend{}
 	f.registry["build-monitor"] = app
-	_ = f.store.Put(context.Background(), service.Instance{ID: "stopped", ApplicationID: "reminders", Scope: applications.ScopeProject, ProjectID: "project", Status: applications.StatusStopped})
+	_ = f.store.Put(context.Background(), applications.Instance{ID: "stopped", ApplicationID: "reminders", Scope: applications.ScopeProject, ProjectID: "project", Status: applications.StatusStopped})
 	s := f.service(t)
 	s.RestoreBackground(context.Background())
 	s.RestoreBackground(context.Background())
@@ -297,7 +297,7 @@ type svcFailingReceipts struct {
 	attempts atomic.Int32
 }
 
-func (s *svcFailingReceipts) Put(ctx context.Context, id string, record service.AgentTurnRecord) error {
+func (s *svcFailingReceipts) Put(ctx context.Context, id string, record applications.AgentTurnRecord) error {
 	if record.Turn.Status == "succeeded" || record.Turn.Status == "failed" {
 		s.attempts.Add(1)
 		if s.blocked.Load() {

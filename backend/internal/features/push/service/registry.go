@@ -26,9 +26,9 @@ func newSubscriptionRegistry(repo Repository) subscriptionRegistry {
 func (r subscriptionRegistry) subscribe(
 	ctx context.Context,
 	email string,
-	subscription Subscription,
+	subscription push.Subscription,
 ) error {
-	email = NormalizeEmail(email)
+	email = push.NormalizeEmail(email)
 	if email == "" {
 		return push.ErrInvalidIdentity
 	}
@@ -61,7 +61,7 @@ func (r subscriptionRegistry) subscribe(
 
 // unsubscribe removes one of email's devices by endpoint.
 func (r subscriptionRegistry) unsubscribe(ctx context.Context, email, endpoint string) error {
-	email = NormalizeEmail(email)
+	email = push.NormalizeEmail(email)
 	if email == "" {
 		return push.ErrInvalidIdentity
 	}
@@ -74,7 +74,7 @@ func (r subscriptionRegistry) unsubscribe(ctx context.Context, email, endpoint s
 
 // unsubscribeAll removes every device of email.
 func (r subscriptionRegistry) unsubscribeAll(ctx context.Context, email string) error {
-	email = NormalizeEmail(email)
+	email = push.NormalizeEmail(email)
 	if email == "" {
 		return push.ErrInvalidIdentity
 	}
@@ -83,7 +83,7 @@ func (r subscriptionRegistry) unsubscribeAll(ctx context.Context, email string) 
 
 // has reports whether email has any device registered.
 func (r subscriptionRegistry) has(ctx context.Context, email string) (bool, error) {
-	subscriptions, err := r.repo.List(ctx, NormalizeEmail(email))
+	subscriptions, err := r.repo.List(ctx, push.NormalizeEmail(email))
 	if err != nil {
 		return false, err
 	}
@@ -92,7 +92,7 @@ func (r subscriptionRegistry) has(ctx context.Context, email string) (bool, erro
 
 // owns reports whether endpoint is one of email's devices.
 func (r subscriptionRegistry) owns(ctx context.Context, email, endpoint string) (bool, error) {
-	email = NormalizeEmail(email)
+	email = push.NormalizeEmail(email)
 	if email == "" {
 		return false, push.ErrInvalidIdentity
 	}

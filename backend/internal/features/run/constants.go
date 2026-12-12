@@ -45,3 +45,7 @@ const (
 // is stopped before its prompt reached the chat. The event's text is the
 // prompt, so the client can put it back in the composer.
 const PromptCanceledSubtype = "prompt_canceled"
+
+// InteractionResponseQueueCapacity bounds the browser's answers waiting for
+// the active provider turn to consume them.
+const InteractionResponseQueueCapacity = 64

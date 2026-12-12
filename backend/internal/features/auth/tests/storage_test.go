@@ -10,14 +10,13 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 )
 
 func TestLocalAdminCredentialIsPrivateAndCreateOnly(t *testing.T) {
 	dir := t.TempDir()
 	store := storage.New(dir)
-	credential := service.LocalAdminCredential{
+	credential := auth.LocalAdminCredential{
 		Email: "admin@example.com", PasswordHash: "$argon2id$hash",
 	}
 	if err := store.CreateLocalAdmin(context.Background(), credential); err != nil {
@@ -38,7 +37,7 @@ func TestLocalAdminCredentialIsPrivateAndCreateOnly(t *testing.T) {
 func TestDeleteLocalAdminRequiresExpectedCredential(t *testing.T) {
 	dir := t.TempDir()
 	store := storage.New(dir)
-	credential := service.LocalAdminCredential{
+	credential := auth.LocalAdminCredential{
 		Email: "admin@example.com", PasswordHash: "$argon2id$hash",
 	}
 	if err := store.CreateLocalAdmin(context.Background(), credential); err != nil {
@@ -68,7 +67,7 @@ func TestDeleteLocalAdminRequiresExpectedCredential(t *testing.T) {
 func TestOAuthSecretIsPrivate(t *testing.T) {
 	dir := t.TempDir()
 	store := storage.New(dir)
-	if err := store.SaveOAuthConfig(context.Background(), service.OAuthConfig{
+	if err := store.SaveOAuthConfig(context.Background(), auth.OAuthConfig{
 		GoogleClientID: "id", GoogleClientSecret: "secret",
 	}); err != nil {
 		t.Fatalf("SaveOAuthConfig: %v", err)
@@ -93,7 +92,7 @@ func TestSetupTokenRecordIsPrivateAndRotates(t *testing.T) {
 		t.Fatalf("SetupToken before any issue = %#v, %v; want nil, nil", record, err)
 	}
 
-	first := service.SetupTokenRecord{
+	first := auth.SetupTokenRecord{
 		Hash: "hash-one", ExpiresAt: time.Now().Add(time.Hour),
 	}
 	if err := store.SaveSetupToken(ctx, first); err != nil {
@@ -118,7 +117,7 @@ func TestSetupTokenRecordIsPrivateAndRotates(t *testing.T) {
 
 	// Saving again replaces rather than appends: a reissue must invalidate
 	// whatever was printed before, never leave two live tokens.
-	second := service.SetupTokenRecord{
+	second := auth.SetupTokenRecord{
 		Hash: "hash-two", ExpiresAt: time.Now().Add(time.Hour),
 	}
 	if err := store.SaveSetupToken(ctx, second); err != nil {

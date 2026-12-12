@@ -39,41 +39,32 @@ func (a userDirectoryAdapter) FirstAdmin(ctx context.Context) (*authservice.User
 	return &authservice.UserDirectoryEntry{Email: first.Email}, nil
 }
 
-// NewSetupTokenIssuer composes the operator-only setup-token use case from
-// its narrow persistence and user-directory dependencies.
+// NewSetupTokenIssuer composes the operator-only setup-token use case over
+// the auth files in dataDir and the user directory.
 func NewSetupTokenIssuer(
 	ctx context.Context,
-	store authservice.SetupTokenIssuerStore,
+	dataDir string,
 	users *userservice.Service,
 	ttl time.Duration,
 ) (*authservice.SetupTokenIssuer, error) {
 	if users == nil {
 		return nil, errors.New("user directory is required")
 	}
-	return authservice.NewSetupTokenIssuer(ctx, store, userDirectoryAdapter{users: users}, ttl)
+	return authservice.OpenSetupTokenIssuer(ctx, dataDir, userDirectoryAdapter{users: users}, ttl)
 }
 
-// NewAuth composes the complete runtime auth service. Operator commands use
-// NewSetupTokenIssuer instead so they do not initialize unrelated auth
-// capabilities or create a session key.
+// NewAuth composes the complete runtime auth service over the auth files in
+// dataDir. Operator commands use NewSetupTokenIssuer instead so they do not
+// initialize unrelated auth capabilities or create a session key.
 func NewAuth(
 	ctx context.Context,
-	store AuthStore,
+	dataDir string,
 	users *userservice.Service,
 	baseURL string,
-	twoFactor authservice.TwoFactorStore,
-	sessionRegistry authservice.SessionRegistryStore,
 	options AuthOptions,
 	auditOptions ...authservice.Option,
 ) (*authservice.Service, error) {
-	if store == nil {
-		return nil, errors.New("authentication store is required")
-	}
 	baseURL, err := authservice.NormalizeBaseURL(baseURL)
-	if err != nil {
-		return nil, err
-	}
-	sessionKey, err := store.SessionKey(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -82,17 +73,14 @@ func NewAuth(
 	if users != nil {
 		directory = userDirectoryAdapter{users: users}
 	}
-	return authservice.New(
+	return authservice.Open(
 		ctx,
-		store,
+		dataDir,
 		directory,
 		func(clientID, clientSecret, redirectURL string) authservice.OAuthProvider {
 			return googleoauth.New(clientID, clientSecret, redirectURL)
 		},
 		baseURL,
-		sessionKey,
-		twoFactor,
-		sessionRegistry,
 		authservice.Options{
 			PendingLoginTTL:     options.PendingLoginTTL,
 			EnrollmentTTL:       options.EnrollmentTTL,

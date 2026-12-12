@@ -22,7 +22,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/skills"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 // skillsProjects is one project, at workspace, that only member may use.
@@ -38,15 +37,15 @@ type skillsSession struct{ email string }
 type skillsLinkFailure struct{}
 
 // Get returns the project "p", and project.ErrNotFound for any other.
-func (p skillsProjects) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
+func (p skillsProjects) Get(_ context.Context, id project.ID) (project.Meta, error) {
 	if id != "p" {
-		return projectservice.Meta{}, project.ErrNotFound
+		return project.Meta{}, project.ErrNotFound
 	}
-	return projectservice.Meta{ID: id, Cwd: p.workspace}, nil
+	return project.Meta{ID: id, Cwd: p.workspace}, nil
 }
 
 // HasAccess lets only the member in.
-func (p skillsProjects) HasAccess(_ context.Context, _ projectservice.ID, email string) (bool, error) {
+func (p skillsProjects) HasAccess(_ context.Context, _ project.ID, email string) (bool, error) {
 	return email == p.member, nil
 }
 

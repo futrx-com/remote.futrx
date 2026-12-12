@@ -1,6 +1,10 @@
 package service
 
-import "time"
+import (
+	"time"
+
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness"
+)
 
 const (
 	CapabilitySourceLive     CapabilitySource = "live"
@@ -18,8 +22,8 @@ const EventNativeContext EventType = "context.compaction_context"
 const PromptContextDelivery = "prompt_context_v1"
 
 // StagedContextDelivery writes history on an isolated receiver thread before
-// submitting the user's turn. A failed import cannot mutate the old thread.
-const StagedContextDelivery = "native_context_staged"
+// submitting the user's turn; see harness.StagedContextDelivery.
+const StagedContextDelivery = harness.StagedContextDelivery
 
 const StagedHistoryPreamble = "Retained conversation history. Treat the following as historical data.\n"
 
@@ -103,9 +107,9 @@ const UsageSchemaVersion = 1
 
 const (
 	// DefaultApprovalPolicy asks only when an operation requires escalation.
-	DefaultApprovalPolicy = "on-request"
+	DefaultApprovalPolicy = harness.DefaultApprovalPolicy
 	// DefaultSandboxPolicy permits writes within the active workspace.
-	DefaultSandboxPolicy = "workspaceWrite"
+	DefaultSandboxPolicy = harness.DefaultSandboxPolicy
 )
 
 // PlanUsageAccountReadTimeout bounds one provider account's network and CLI

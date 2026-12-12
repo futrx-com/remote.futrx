@@ -31,7 +31,7 @@ func TestUpgradeAllBudgetsEachWorkspaceIncludingAppRestoration(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				repo := newUpgradeTestRepository(tc.count)
 				var contexts []context.Context
-				lifecycle := &upgradeTestLifecycle{ensure: func(ctx context.Context, meta projectservice.Meta) error {
+				lifecycle := &upgradeTestLifecycle{ensure: func(ctx context.Context, meta project.Meta) error {
 					contexts = append(contexts, ctx)
 					if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) != 30*time.Minute {
 						t.Fatalf("workspace %s did not receive a fresh 30-minute budget", meta.ID)
@@ -67,7 +67,7 @@ func TestUpgradeAllBudgetsEachWorkspaceIncludingAppRestoration(t *testing.T) {
 func TestUpgradeAllStopsAfterParentCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, projectservice.Meta) error { return nil }}
+	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, project.Meta) error { return nil }}
 	projects := projectservice.New(newUpgradeTestRepository(3), projectservice.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
 	restore := func(context.Context, string) error { cancel(); return nil }
 	upgraded, skipped, setupFailed, failed, err := upgradeAll(ctx, projects, lifecycle, false, false, newProgressWriter(""), nil, restore)
@@ -89,7 +89,7 @@ func waitForUpgrade(ctx context.Context, duration time.Duration) error {
 
 type upgradeTestLifecycle struct {
 	projectservice.ContainerLifecycle
-	ensure func(context.Context, projectservice.Meta) error
+	ensure func(context.Context, project.Meta) error
 	states map[string]projectservice.ContainerState
 }
 
@@ -100,7 +100,7 @@ func (l *upgradeTestLifecycle) State(ctx context.Context, name string) (projects
 	return project.ContainerStateMissing, ctx.Err()
 }
 
-func (l *upgradeTestLifecycle) Ensure(ctx context.Context, meta projectservice.Meta) error {
+func (l *upgradeTestLifecycle) Ensure(ctx context.Context, meta project.Meta) error {
 	if err := l.ensure(ctx, meta); err != nil {
 		return err
 	}
@@ -113,7 +113,7 @@ func (l *upgradeTestLifecycle) Ensure(ctx context.Context, meta projectservice.M
 
 type upgradeTestRepository struct {
 	projectservice.Repository
-	metas     []projectservice.Meta
+	metas     []project.Meta
 	statusErr error
 }
 
@@ -121,27 +121,27 @@ func newUpgradeTestRepository(count int) *upgradeTestRepository {
 	repo := &upgradeTestRepository{}
 	for i := range count {
 		id := fmt.Sprintf("%04x", i)
-		repo.metas = append(repo.metas, projectservice.Meta{ID: projectservice.ID(id), Slug: id, ContainerName: id})
+		repo.metas = append(repo.metas, project.Meta{ID: project.ID(id), Slug: id, ContainerName: id})
 	}
 	return repo
 }
 
-func (r *upgradeTestRepository) List(context.Context) ([]projectservice.Meta, error) {
+func (r *upgradeTestRepository) List(context.Context) ([]project.Meta, error) {
 	return r.metas, nil
 }
 
-func (r *upgradeTestRepository) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
+func (r *upgradeTestRepository) Get(_ context.Context, id project.ID) (project.Meta, error) {
 	for _, meta := range r.metas {
 		if meta.ID == id {
 			return meta, nil
 		}
 	}
-	return projectservice.Meta{}, project.ErrNotFound
+	return project.Meta{}, project.ErrNotFound
 }
 
-func (r *upgradeTestRepository) Update(ctx context.Context, id projectservice.ID, update func(*projectservice.Meta)) (projectservice.Meta, error) {
+func (r *upgradeTestRepository) Update(ctx context.Context, id project.ID, update func(*project.Meta)) (project.Meta, error) {
 	if r.statusErr != nil {
-		return projectservice.Meta{}, r.statusErr
+		return project.Meta{}, r.statusErr
 	}
 	meta, err := r.Get(ctx, id)
 	if err != nil {
@@ -156,9 +156,9 @@ func (r *upgradeTestRepository) Update(ctx context.Context, id projectservice.ID
 	return meta, nil
 }
 
-func (r *upgradeTestRepository) SetStatus(ctx context.Context, id projectservice.ID, status projectservice.Status, message string) (projectservice.Meta, error) {
+func (r *upgradeTestRepository) SetStatus(ctx context.Context, id project.ID, status project.Status, message string) (project.Meta, error) {
 	if r.statusErr != nil {
-		return projectservice.Meta{}, r.statusErr
+		return project.Meta{}, r.statusErr
 	}
 	meta, err := r.Get(ctx, id)
 	meta.Status, meta.ErrorMsg = status, message
@@ -201,7 +201,7 @@ func TestUpgradeAllSeparatesSetupRepairFromInfrastructureFailure(t *testing.T) {
 			if tc.persistFails {
 				repo.statusErr = errors.New("project store unavailable")
 			}
-			lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, projectservice.Meta) error { return nil }}
+			lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, project.Meta) error { return nil }}
 			setup := upgradeTestSetup(func(_ context.Context, name string, _ map[string]string) error {
 				if name != "0000" {
 					return nil
@@ -251,7 +251,7 @@ func TestUpgradeAllSeparatesSetupRepairFromInfrastructureFailure(t *testing.T) {
 func TestUpgradeDefersApplicationsUntilSetupRepairIsVerified(t *testing.T) {
 	ctx := context.Background()
 	repo := newUpgradeTestRepository(2)
-	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, projectservice.Meta) error { return nil }}
+	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, project.Meta) error { return nil }}
 	repaired := false
 	setup := upgradeTestSetup(func(_ context.Context, name string, _ map[string]string) error {
 		if name == "0000" && !repaired {
@@ -283,10 +283,10 @@ func TestUpgradeDefersApplicationsUntilSetupRepairIsVerified(t *testing.T) {
 func TestWorkspaceMigrationRunsBeforeRestorationAndPropagatesFailure(t *testing.T) {
 	repo := newUpgradeTestRepository(2)
 	repo.metas[0].CreatedRelease = "0.39.0"
-	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, projectservice.Meta) error { return nil }}
+	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, project.Meta) error { return nil }}
 	projects := projectservice.New(repo, projectservice.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
 	var calls []string
-	migrate := func(_ context.Context, meta projectservice.Meta) error {
+	migrate := func(_ context.Context, meta project.Meta) error {
 		calls = append(calls, "migrate "+string(meta.ID))
 		if meta.ID == "0000" {
 			if meta.CreatedRelease != "0.39.0" {
@@ -323,7 +323,7 @@ func TestWorkspaceHookPassesReleaseAndProjectToCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	hook := workspaceHook([]string{path, result, "--target-version=0.40.0"})
-	if err := hook(context.Background(), projectservice.Meta{ID: "abcd", ContainerName: "project-a", CreatedRelease: "0.39.0"}); err != nil {
+	if err := hook(context.Background(), project.Meta{ID: "abcd", ContainerName: "project-a", CreatedRelease: "0.39.0"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(result)

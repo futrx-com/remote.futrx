@@ -21,14 +21,13 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 // ProjectCatalog looks up a project and checks whether a user's email has
 // access to it. List uses it to find a project's container and authorize the caller.
 type ProjectCatalog interface {
-	Get(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
-	HasAccess(ctx context.Context, id projectservice.ID, email string) (bool, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 // Authorizer resolves the signed-in session from a session cookie and reports
@@ -60,7 +59,7 @@ type DescriptorPolicy interface {
 // otherwise that project's container. SessionCookie identifies the caller for
 // project authorization, and Refresh bypasses a cached result.
 type ListQuery struct {
-	ProjectID     projectservice.ID
+	ProjectID     project.ID
 	SessionCookie string
 	Refresh       bool
 }
@@ -330,7 +329,7 @@ func (c *Service) capabilityProviders(scope module.ExecutionScope) []service.Cap
 // ErrAuthenticationRequired without a valid session and ErrProjectAccessDenied
 // without access. An admin lookup error counts as not admin. With no
 // Authorizer configured it allows every caller.
-func (c *Service) authorize(ctx context.Context, projectID projectservice.ID, cookie string) error {
+func (c *Service) authorize(ctx context.Context, projectID project.ID, cookie string) error {
 	if c.auth == nil {
 		return nil
 	}

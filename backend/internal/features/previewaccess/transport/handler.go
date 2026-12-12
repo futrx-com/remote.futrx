@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/previewaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 // Handler serves /auth/verify, the forward-auth check Caddy makes before
@@ -17,11 +17,20 @@ import (
 // asks the service, which decides who may through.
 type Handler struct {
 	service *service.Service
+	config  Config
+}
+
+// Config says how the handler reads the browser session.
+type Config struct {
+	// SessionToken returns the token of the browser session a request
+	// carries, from the auth feature's session cookie, or "" when it carries
+	// none. Without it, every request is anonymous.
+	SessionToken func(*http.Request) string
 }
 
 // New returns a Handler for svc.
-func New(svc *service.Service) *Handler {
-	return &Handler{service: svc}
+func New(svc *service.Service, config Config) *Handler {
+	return &Handler{service: svc, config: config}
 }
 
 // RegisterRoutes mounts the forward-auth check on mux.
@@ -92,7 +101,7 @@ func (h *Handler) authorizeShare(w http.ResponseWriter, r *http.Request, slug st
 // refusal: a redirect to sign in, 404 for an unknown project, 403 for a
 // caller the project or the workspace policy refuses, and 500 otherwise.
 func (h *Handler) verifySession(w http.ResponseWriter, r *http.Request, slug string, port int) bool {
-	err := h.service.AuthorizeSession(r.Context(), httptransport.SessionCookieValue(r), slug, port)
+	err := h.service.AuthorizeSession(r.Context(), h.sessionToken(r), slug, port)
 	if err == nil {
 		return true
 	}
@@ -121,7 +130,7 @@ func (h *Handler) redirectToLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	loginURL := base + "/"
-	if returnTo := reconstructOriginalURL(r); returnTo != "" && httptransport.IsSafeReturnTo(returnTo, base) {
+	if returnTo := reconstructOriginalURL(r); returnTo != "" && coretransport.IsSafeReturnTo(returnTo, base) {
 		loginURL += "?return_to=" + url.QueryEscape(returnTo)
 	}
 	http.Redirect(w, r, loginURL, http.StatusFound)
@@ -158,7 +167,7 @@ func shareLandingURL(r *http.Request, clean url.URL, base string) string {
 		clean.Path = "/"
 	}
 	landing := proto + "://" + r.Header.Get("X-Forwarded-Host") + clean.RequestURI()
-	if !httptransport.IsSafeReturnTo(landing, base) {
+	if !coretransport.IsSafeReturnTo(landing, base) {
 		return ""
 	}
 	return landing
@@ -200,4 +209,12 @@ func shareCookieValue(r *http.Request) string {
 		return ""
 	}
 	return cookie.Value
+}
+
+// sessionToken returns the token of the session r carries, or "".
+func (h *Handler) sessionToken(r *http.Request) string {
+	if h.config.SessionToken == nil {
+		return ""
+	}
+	return h.config.SessionToken(r)
 }

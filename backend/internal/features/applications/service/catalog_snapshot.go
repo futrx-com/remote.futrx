@@ -59,7 +59,7 @@ func (s *catalogSnapshot) load(catalog fs.FS, source ApplicationSource, reserve 
 			continue
 		}
 		id := e.Name()
-		if isCatalogMetadataDirectory(id) {
+		if applications.IsCatalogMetadataDirectory(id) {
 			continue
 		}
 		if reserve != nil {

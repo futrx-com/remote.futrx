@@ -18,10 +18,7 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
-	"github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 )
-
-var _ service.RunStore = (*Store)(nil)
 
 // Store owns the durable files of the most recent update run. Update
 // selection and launch policy remain in the service.
@@ -56,8 +53,8 @@ func (s *Store) Reset() error {
 
 // Launch describes an updater run toward target that writes its log,
 // progress, and done marker into this store's files.
-func (s *Store) Launch(installDir, target string, kind service.UpdateKind) service.UpdaterLaunch {
-	return service.UpdaterLaunch{
+func (s *Store) Launch(installDir, target string, kind server.UpdateKind) server.UpdaterLaunch {
+	return server.UpdaterLaunch{
 		InstallDir:   installDir,
 		Target:       target,
 		Kind:         kind,
@@ -68,17 +65,17 @@ func (s *Store) Launch(installDir, target string, kind service.UpdateKind) servi
 }
 
 // Record returns the run record, or ErrNoRun when no run has been recorded.
-func (s *Store) Record() (service.RunRecord, error) {
-	var record service.RunRecord
+func (s *Store) Record() (server.RunRecord, error) {
+	var record server.RunRecord
 	err := readJSONFile(s.runPath(), &record)
 	if errors.Is(err, fs.ErrNotExist) {
-		return service.RunRecord{}, server.ErrNoRun
+		return server.RunRecord{}, server.ErrNoRun
 	}
 	return record, err
 }
 
 // SaveRecord replaces the run record.
-func (s *Store) SaveRecord(record service.RunRecord) error {
+func (s *Store) SaveRecord(record server.RunRecord) error {
 	return writeJSONFile(s.runPath(), record)
 }
 
@@ -90,21 +87,21 @@ func (s *Store) RemoveRecord() {
 }
 
 // Done returns the marker the updater writes when it finishes.
-func (s *Store) Done() (service.DoneRecord, error) {
-	var done service.DoneRecord
+func (s *Store) Done() (server.DoneRecord, error) {
+	var done server.DoneRecord
 	err := readJSONFile(s.donePath(), &done)
 	return done, err
 }
 
 // Progress returns the updater's last reported phase.
-func (s *Store) Progress() (service.Progress, error) {
-	var progress service.Progress
+func (s *Store) Progress() (server.Progress, error) {
+	var progress server.Progress
 	err := readJSONFile(s.progressPath(), &progress)
 	return progress, err
 }
 
 // SaveProgress replaces the reported phase.
-func (s *Store) SaveProgress(progress service.Progress) error {
+func (s *Store) SaveProgress(progress server.Progress) error {
 	return writeJSONFile(s.progressPath(), progress)
 }
 
@@ -115,33 +112,33 @@ func (s *Store) RemoveProgress() {
 
 // Log returns up to the last LogTailBytes of the updater's output and the
 // log's modification time, or an empty log when it cannot be read.
-func (s *Store) Log() service.RunLog {
+func (s *Store) Log() server.RunLog {
 	file, err := os.Open(s.logPath())
 	if err != nil {
-		return service.RunLog{}
+		return server.RunLog{}
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
-		return service.RunLog{}
+		return server.RunLog{}
 	}
 	if size := info.Size(); size > server.LogTailBytes {
 		if _, err := file.Seek(size-server.LogTailBytes, io.SeekStart); err != nil {
-			return service.RunLog{}
+			return server.RunLog{}
 		}
 	}
 	data, err := io.ReadAll(file)
 	if err != nil {
-		return service.RunLog{}
+		return server.RunLog{}
 	}
-	return service.RunLog{Text: string(data), UpdatedAt: info.ModTime().Unix()}
+	return server.RunLog{Text: string(data), UpdatedAt: info.ModTime().Unix()}
 }
 
 // Maintenance returns the marker an infrastructure job writes while it owns
 // the maintenance window. The store only reads it; the job writes and removes
 // it.
-func (s *Store) Maintenance() (service.MaintenanceMarker, error) {
-	var marker service.MaintenanceMarker
+func (s *Store) Maintenance() (server.MaintenanceMarker, error) {
+	var marker server.MaintenanceMarker
 	err := readJSONFile(s.maintenancePath(), &marker)
 	return marker, err
 }

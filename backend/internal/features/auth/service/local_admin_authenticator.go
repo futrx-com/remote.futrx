@@ -23,16 +23,9 @@ type LocalAdminAuthenticator struct {
 	setupTokens *SetupTokenGuard
 
 	mu         sync.RWMutex
-	credential *LocalAdminCredential
+	credential *auth.LocalAdminCredential
 	dummyHash  string
 	claimMu    sync.Mutex
-}
-
-// LocalAdminCredential is the persisted local administrator email and its
-// Argon2id password hash.
-type LocalAdminCredential struct {
-	Email        string `json:"email"`
-	PasswordHash string `json:"passwordHash"`
 }
 
 // ClaimRequest carries the inputs of a local-admin claim. They are all
@@ -53,11 +46,11 @@ type ClaimRequest struct {
 
 // LocalAdminStore persists the single local administrator credential.
 type LocalAdminStore interface {
-	LocalAdmin(context.Context) (*LocalAdminCredential, error)
-	CreateLocalAdmin(context.Context, LocalAdminCredential) error
+	LocalAdmin(context.Context) (*auth.LocalAdminCredential, error)
+	CreateLocalAdmin(context.Context, auth.LocalAdminCredential) error
 	// DeleteLocalAdmin removes only the credential that exactly matches the
 	// expected value. It is reserved for compensating a failed claim.
-	DeleteLocalAdmin(context.Context, LocalAdminCredential) error
+	DeleteLocalAdmin(context.Context, auth.LocalAdminCredential) error
 }
 
 // newLocalAdminAuthenticator returns a LocalAdminAuthenticator seeded with the
@@ -66,7 +59,7 @@ func newLocalAdminAuthenticator(
 	store LocalAdminStore,
 	users UserDirectory,
 	setupTokens *SetupTokenGuard,
-	credential *LocalAdminCredential,
+	credential *auth.LocalAdminCredential,
 ) *LocalAdminAuthenticator {
 	return &LocalAdminAuthenticator{
 		store: store, users: users, setupTokens: setupTokens, credential: credential,
@@ -141,7 +134,7 @@ func (a *LocalAdminAuthenticator) claim(ctx context.Context, req ClaimRequest) (
 		return User{}, err
 	}
 
-	credential := LocalAdminCredential{Email: email, PasswordHash: passwordHash}
+	credential := auth.LocalAdminCredential{Email: email, PasswordHash: passwordHash}
 	if err := a.store.CreateLocalAdmin(ctx, credential); err != nil {
 		return User{}, err
 	}
@@ -172,7 +165,7 @@ func (a *LocalAdminAuthenticator) claim(ctx context.Context, req ClaimRequest) (
 // and joins the rollback (and any reload) error to claimErr.
 func (a *LocalAdminAuthenticator) abortClaim(
 	ctx context.Context,
-	credential LocalAdminCredential,
+	credential auth.LocalAdminCredential,
 	claimErr error,
 ) error {
 	rollbackCtx := context.WithoutCancel(ctx)
@@ -202,8 +195,8 @@ func (a *LocalAdminAuthenticator) abortClaim(
 }
 
 // setCredential stores a copy of credential under a.mu; nil clears it.
-func (a *LocalAdminAuthenticator) setCredential(credential *LocalAdminCredential) {
-	var copy *LocalAdminCredential
+func (a *LocalAdminAuthenticator) setCredential(credential *auth.LocalAdminCredential) {
+	var copy *auth.LocalAdminCredential
 	if credential != nil {
 		value := *credential
 		copy = &value

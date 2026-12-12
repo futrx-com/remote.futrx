@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 )
 
@@ -53,11 +53,11 @@ func TestSaveRoundTripAndPermissions(t *testing.T) {
 	}
 	zero := 0.0
 	want := []harnessquota.AccountQuota{
-		{Provider: "codex", Session: &harness.Quota{
-			Window: harness.QuotaWindowSession, UsedPercent: &zero, MeasuredAt: 123,
+		{Provider: "codex", Session: &harnessservice.Quota{
+			Window: harnessservice.QuotaWindowSession, UsedPercent: &zero, MeasuredAt: 123,
 		}},
-		{Provider: "codex", AccountID: "work", Weekly: &harness.Quota{
-			Window: harness.QuotaWindowWeekly, Status: "allowed", MeasuredAt: 456,
+		{Provider: "codex", AccountID: "work", Weekly: &harnessservice.Quota{
+			Window: harnessservice.QuotaWindowWeekly, Status: "allowed", MeasuredAt: 456,
 		}},
 	}
 	if err := store.Save(context.Background(), want); err != nil {

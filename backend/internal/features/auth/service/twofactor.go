@@ -30,30 +30,15 @@ type TwoFactorAuthenticator struct {
 	account keyedMutex
 
 	mu    sync.RWMutex
-	cache map[string]*TwoFactorRecord
-}
-
-// TwoFactorRecord is the persisted state of one account's TOTP enrollment:
-// the raw secret (plaintext at rest - see plan Deviations, it must be
-// recoverable to recompute HMAC codes) and the remaining recovery-code
-// hashes.
-type TwoFactorRecord struct {
-	Secret             []byte   `json:"secret"`
-	RecoveryCodeHashes []string `json:"recoveryCodeHashes"`
-	EnabledAt          int64    `json:"enabledAt"`
-	// LastUsedTOTPCounter is the time-step counter of the most recent code
-	// accepted for a sign-in, so the same code cannot be replayed inside its
-	// validity window. Zero for records written before replay tracking
-	// existed, which simply means the next code is unconstrained.
-	LastUsedTOTPCounter uint64 `json:"lastUsedTotpCounter,omitempty"`
+	cache map[string]*auth.TwoFactorRecord
 }
 
 // TwoFactorStore persists one TwoFactorRecord per enrolled account, keyed by
 // email. Get returns (nil, nil) when the account has never enrolled - that
 // absence is the correct "2FA not enabled" state, not an error.
 type TwoFactorStore interface {
-	Get(ctx context.Context, email string) (*TwoFactorRecord, error)
-	Save(ctx context.Context, email string, record TwoFactorRecord) error
+	Get(ctx context.Context, email string) (*auth.TwoFactorRecord, error)
+	Save(ctx context.Context, email string, record auth.TwoFactorRecord) error
 	Delete(ctx context.Context, email string) error
 }
 
@@ -90,7 +75,7 @@ func NewTwoFactorAuthenticator(
 		codec:             NewPendingEnrollmentPayload(key),
 		enrollmentTTL:     enrollmentTTL,
 		recoveryCodeCount: recoveryCodeCount,
-		cache:             map[string]*TwoFactorRecord{},
+		cache:             map[string]*auth.TwoFactorRecord{},
 	}
 }
 
@@ -110,7 +95,7 @@ func newRecoveryCodeSet(count int) (codes, hashes []string, err error) {
 
 // Load returns email's TwoFactorRecord (nil if not enrolled), reading the
 // store once and caching the result. It does not take the per-account lock.
-func (a *TwoFactorAuthenticator) Load(ctx context.Context, email string) (*TwoFactorRecord, error) {
+func (a *TwoFactorAuthenticator) Load(ctx context.Context, email string) (*auth.TwoFactorRecord, error) {
 	email = NormalizeEmail(email)
 	a.mu.RLock()
 	if record, ok := a.cache[email]; ok {
@@ -128,14 +113,14 @@ func (a *TwoFactorAuthenticator) Load(ctx context.Context, email string) (*TwoFa
 }
 
 // SetCache replaces the cached TwoFactorRecord for email.
-func (a *TwoFactorAuthenticator) SetCache(email string, record *TwoFactorRecord) {
+func (a *TwoFactorAuthenticator) SetCache(email string, record *auth.TwoFactorRecord) {
 	a.mu.Lock()
 	a.cache[NormalizeEmail(email)] = record
 	a.mu.Unlock()
 }
 
 // Cached reports the record cached for email without reading the store.
-func (a *TwoFactorAuthenticator) Cached(email string) (*TwoFactorRecord, bool) {
+func (a *TwoFactorAuthenticator) Cached(email string) (*auth.TwoFactorRecord, bool) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	record, ok := a.cache[NormalizeEmail(email)]
@@ -195,7 +180,7 @@ func (a *TwoFactorAuthenticator) ConfirmEnrollment(ctx context.Context, expected
 	if err != nil {
 		return nil, "", err
 	}
-	record := TwoFactorRecord{
+	record := auth.TwoFactorRecord{
 		Secret:             pending.Secret,
 		RecoveryCodeHashes: hashes,
 		EnabledAt:          time.Now().Unix(),

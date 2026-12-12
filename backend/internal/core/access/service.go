@@ -44,6 +44,24 @@ func WithIDGenerator(newID func() (string, error)) Option {
 	return func(service *Service) { service.newID = newID }
 }
 
+// OpenService opens the permission policy file in dataDir and returns the
+// service over it, validated as NewService does. The wiring calls it; tests
+// may use NewService.
+func OpenService(
+	ctx context.Context,
+	dataDir string,
+	registry *Registry,
+	identity IdentityDirectory,
+	members ProjectMembership,
+	options ...Option,
+) (*Service, error) {
+	repo, err := NewFileStore(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("init permissions store: %w", err)
+	}
+	return NewService(ctx, registry, repo, identity, members, options...)
+}
+
 // NewService validates the stored policy against the registry and returns the
 // service. Stored policy that names an unregistered permission fails startup
 // with an actionable error instead of being silently discarded.

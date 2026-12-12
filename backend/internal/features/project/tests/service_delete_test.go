@@ -6,36 +6,37 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 type deleteTestRepository struct {
 	service.Repository
-	meta    service.Meta
+	meta    project.Meta
 	deleted bool
 }
 
-func (repository *deleteTestRepository) Get(context.Context, service.ID) (service.Meta, error) {
+func (repository *deleteTestRepository) Get(context.Context, project.ID) (project.Meta, error) {
 	return repository.meta, nil
 }
 
-func (repository *deleteTestRepository) Delete(context.Context, service.ID) error {
+func (repository *deleteTestRepository) Delete(context.Context, project.ID) error {
 	repository.deleted = true
 	return nil
 }
 
 type deleteTestChatCleanup struct {
-	projectID service.ID
+	projectID project.ID
 	err       error
 }
 
-func (cleanup *deleteTestChatCleanup) DeleteProjectChats(_ context.Context, projectID service.ID) error {
+func (cleanup *deleteTestChatCleanup) DeleteProjectChats(_ context.Context, projectID project.ID) error {
 	cleanup.projectID = projectID
 	return cleanup.err
 }
 
 func TestDeleteRemovesAssociatedChats(t *testing.T) {
-	repository := &deleteTestRepository{meta: service.Meta{ID: "deadbeef"}}
+	repository := &deleteTestRepository{meta: project.Meta{ID: "deadbeef"}}
 	chats := &deleteTestChatCleanup{}
 	svc := service.New(
 		repository,
@@ -58,7 +59,7 @@ func TestDeleteRemovesAssociatedChats(t *testing.T) {
 }
 
 func TestDeletePreservesProjectWhenChatCleanupFails(t *testing.T) {
-	repository := &deleteTestRepository{meta: service.Meta{ID: "deadbeef"}}
+	repository := &deleteTestRepository{meta: project.Meta{ID: "deadbeef"}}
 	wantErr := errors.New("disk full")
 	svc := service.New(
 		repository,

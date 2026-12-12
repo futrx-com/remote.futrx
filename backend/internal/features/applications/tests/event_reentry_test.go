@@ -66,7 +66,7 @@ func TestBackendCallPublicationAllowsCoreLifecycleReentry(t *testing.T) {
 		stopped:   make(chan struct{}),
 	}
 	application := svcSubscriberApplication("consumer", "remote.applications", "installed")
-	store := &svcFakeStore{global: []service.Instance{svcRunningApplicationInstance("copy-1", "consumer")}}
+	store := &svcFakeStore{global: []applications.Instance{svcRunningApplicationInstance("copy-1", "consumer")}}
 	s := service.New(
 		svcMapRegistry{"consumer": application},
 		store,
@@ -122,7 +122,7 @@ func TestBackendEventPublicationAllowsCoreLifecycleReentry(t *testing.T) {
 		"applications.producer.activity",
 		"trigger",
 	)
-	store := &svcFakeStore{global: []service.Instance{svcRunningApplicationInstance("copy-1", "consumer")}}
+	store := &svcFakeStore{global: []applications.Instance{svcRunningApplicationInstance("copy-1", "consumer")}}
 	s := service.New(
 		svcMapRegistry{"consumer": application},
 		store,

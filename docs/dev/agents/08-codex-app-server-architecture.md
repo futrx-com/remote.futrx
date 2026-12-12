@@ -241,7 +241,7 @@ sequenceDiagram
 ```
 
 The browser response is not a new prompt and does not start another turn.
-[`ChatSocket`](../../../backend/internal/transport/ws/chat_socket.go) accepts an
+[`ChatSocket`](../../../backend/internal/features/chat/transport/socket.go) accepts an
 `interaction_response` message and passes it to
 [`runservice.Service.RespondInteraction`](../../../backend/internal/features/run/service/service.go).
 The service routes it to the active run through a bounded channel. The harness

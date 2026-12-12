@@ -8,10 +8,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
 )
 
-// UpdateKind selects the smallest safe deployment path for a release:
-// server.UpdateKindApplication or UpdateKindInfrastructure.
-type UpdateKind string
-
 // ReleaseNotes is the body of a release's tagged commit.
 type ReleaseNotes struct {
 	Tag  string `json:"tag"`
@@ -46,7 +42,7 @@ func compareVersions(a, b []int) int {
 // classifyUpdate is conservative for legacy or malformed versions. Only
 // releases with a major, minor, and patch component in the same release line
 // can use the application-only deployment path.
-func classifyUpdate(currentVersion, targetTag string) UpdateKind {
+func classifyUpdate(currentVersion, targetTag string) server.UpdateKind {
 	current, currentOK := parseReleaseTag(describeBase(currentVersion))
 	target, targetOK := parseReleaseTag(targetTag)
 	if !currentOK || !targetOK || len(current) < 3 || len(target) < 3 {

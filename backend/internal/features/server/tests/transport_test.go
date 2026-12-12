@@ -11,6 +11,7 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/features/server"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/transport"
 )
@@ -171,7 +172,7 @@ func TestStatusCheckAndApplyRoutes(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &applied); err != nil || recorder.Code != http.StatusOK {
 		t.Fatalf("apply = %d %s (%v)", recorder.Code, recorder.Body, err)
 	}
-	var run service.RunStatus
+	var run server.RunStatus
 	if err := json.Unmarshal(applied["run"], &run); err != nil {
 		t.Fatalf("apply run %s: %v", applied["run"], err)
 	}

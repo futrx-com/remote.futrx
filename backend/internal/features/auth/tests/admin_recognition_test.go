@@ -2,8 +2,10 @@ package tests
 
 import (
 	"context"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 // The permission layer treats Service.IsAdmin as its root policy, so both
@@ -12,7 +14,7 @@ func TestIsAdminRecognizesLocalAndDirectoryAdministrators(t *testing.T) {
 	users := newAuthTestUsers()
 	users.roles["directory-admin@example.com"] = true
 	users.roles["member@example.com"] = false
-	store := &authTestStore{local: &service.LocalAdminCredential{Email: "local-admin@example.com"}}
+	store := &authTestStore{local: &auth.LocalAdminCredential{Email: "local-admin@example.com"}}
 	svc := newAuthTestService(t, store, users, service.User{})
 
 	tests := []struct {
@@ -42,7 +44,7 @@ func TestIsAdminRecognizesLocalAndDirectoryAdministrators(t *testing.T) {
 func TestIsRegisteredIncludesLocalAdministrator(t *testing.T) {
 	users := newAuthTestUsers()
 	users.roles["member@example.com"] = false
-	store := &authTestStore{local: &service.LocalAdminCredential{Email: "local-admin@example.com"}}
+	store := &authTestStore{local: &auth.LocalAdminCredential{Email: "local-admin@example.com"}}
 	svc := newAuthTestService(t, store, users, service.User{})
 
 	for email, want := range map[string]bool{

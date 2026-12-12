@@ -63,7 +63,7 @@ func TestAdapterLXDProbesPopulateProviderNeutralSnapshot(t *testing.T) {
 	if out.Architecture != "x86_64" || out.Type != "container" || !out.BootAutostart || out.Image != "futrx-base" {
 		t.Fatalf("configuration fields = %#v", out)
 	}
-	if out.Limits == nil || *out.Limits != (projectservice.ContainerLimits{CPU: "4", Memory: "8GiB", Disk: "40GiB"}) {
+	if out.Limits == nil || *out.Limits != (project.ContainerLimits{CPU: "4", Memory: "8GiB", Disk: "40GiB"}) {
 		t.Fatalf("limits = %#v", out.Limits)
 	}
 	if out.Workspace == nil || out.Workspace.HostSource != "/host/workspace" || out.Workspace.ContainerPath != "/workspace" {

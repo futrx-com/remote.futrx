@@ -34,8 +34,8 @@ func serve(mux *http.ServeMux, caller *coreaccess.Caller, method, path, body str
 
 func TestUsersRoutes(t *testing.T) {
 	repo := newMemoryRepository(
-		service.User{Email: "owner@example.com", Role: user.RoleAdmin, AddedAt: 1},
-		service.User{Email: "member@example.com", AddedAt: 2},
+		user.User{Email: "owner@example.com", Role: user.RoleAdmin, AddedAt: 1},
+		user.User{Email: "member@example.com", AddedAt: 2},
 	)
 	mux := newUsersMux(repo, signIn{localAdmin: "local@example.com"})
 	enabled := newUsersMux(repo, signIn{localAdmin: "local@example.com", googleEnabled: true})

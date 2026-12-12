@@ -10,12 +10,12 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
-func svcInstance(applicationID, projectID string, status service.InstanceStatus) service.Instance {
-	scope := service.Scope(applications.ScopeGlobal)
+func svcInstance(applicationID, projectID string, status applications.InstanceStatus) applications.Instance {
+	scope := applications.Scope(applications.ScopeGlobal)
 	if projectID != "" {
 		scope = applications.ScopeProject
 	}
-	return service.Instance{
+	return applications.Instance{
 		ID:            applicationID + "-" + projectID,
 		ApplicationID: applicationID,
 		Scope:         scope,
@@ -30,8 +30,8 @@ func svcServiceWith(store *svcFakeStore, registry *svcFakeRegistry) *service.Ser
 
 func TestUIExtensionsReportsInstallScope(t *testing.T) {
 	store := &svcFakeStore{
-		global: []service.Instance{svcInstance("global-app", "", applications.StatusRunning)},
-		byProject: map[string][]service.Instance{
+		global: []applications.Instance{svcInstance("global-app", "", applications.StatusRunning)},
+		byProject: map[string][]applications.Instance{
 			"p1": {svcInstance("project-app", "p1", applications.StatusRunning)},
 			"p2": {svcInstance("other-app", "p2", applications.StatusRunning)},
 		},
@@ -70,8 +70,8 @@ func TestUIExtensionsReportsInstallScope(t *testing.T) {
 // installs is what decides where it applies.
 func TestUIExtensionsUnionsEveryInstallOfOneApplication(t *testing.T) {
 	store := &svcFakeStore{
-		global: []service.Instance{svcInstance("app", "", applications.StatusRunning)},
-		byProject: map[string][]service.Instance{
+		global: []applications.Instance{svcInstance("app", "", applications.StatusRunning)},
+		byProject: map[string][]applications.Instance{
 			"p1": {svcInstance("app", "p1", applications.StatusRunning)},
 			"p2": {svcInstance("app", "p2", applications.StatusRunning)},
 		},
@@ -97,7 +97,7 @@ func TestUIExtensionsUnionsEveryInstallOfOneApplication(t *testing.T) {
 // reach them — this is the membership boundary, enforced by the caller.
 func TestUIExtensionsIgnoresProjectsNotAskedFor(t *testing.T) {
 	store := &svcFakeStore{
-		byProject: map[string][]service.Instance{
+		byProject: map[string][]applications.Instance{
 			"mine":         {svcInstance("app", "mine", applications.StatusRunning)},
 			"someone-else": {svcInstance("secret-app", "someone-else", applications.StatusRunning)},
 		},
@@ -115,7 +115,7 @@ func TestUIExtensionsIgnoresProjectsNotAskedFor(t *testing.T) {
 
 func TestUIExtensionsSkipsStoppedAndUIlessApplications(t *testing.T) {
 	store := &svcFakeStore{
-		global: []service.Instance{
+		global: []applications.Instance{
 			svcInstance("stopped-app", "", applications.StatusStopped),
 			svcInstance("failed-app", "", applications.StatusError),
 			svcInstance("no-ui-app", "", applications.StatusRunning),
@@ -142,8 +142,8 @@ func TestUIExtensionsSkipsStoppedAndUIlessApplications(t *testing.T) {
 func TestUIExtensionsListEachBackendInstanceOnce(t *testing.T) {
 	shared := svcInstance("app", "p1", applications.StatusRunning)
 	store := &svcFakeStore{
-		global: []service.Instance{svcInstance("app", "", applications.StatusRunning), shared},
-		byProject: map[string][]service.Instance{
+		global: []applications.Instance{svcInstance("app", "", applications.StatusRunning), shared},
+		byProject: map[string][]applications.Instance{
 			"p1": {shared},
 		},
 	}

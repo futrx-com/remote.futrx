@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -98,7 +99,7 @@ func (a defaultLoginAccess) acquire(ctx context.Context, req *service.RunRequest
 		return grant{}, auth.ErrAccountNotFound
 	}
 	if req.RequireAccountHome {
-		return grant{}, service.ErrUnverifiedSession
+		return grant{}, harness.ErrUnverifiedSession
 	}
 	return grant{
 		recheck: func(ctx context.Context) error {
@@ -116,7 +117,7 @@ func (a savedAccountAccess) acquire(ctx context.Context, req *service.RunRequest
 		return grant{}, err
 	}
 	if req.RequireAccountHome && (!isolated || saved.AccountID != req.AccountID) {
-		return grant{}, service.ErrUnverifiedSession
+		return grant{}, harness.ErrUnverifiedSession
 	}
 	if isolated {
 		// Plan-usage reads leave the account alone until this run has
@@ -145,7 +146,7 @@ func (a savedAccountAccess) acquire(ctx context.Context, req *service.RunRequest
 // acquire takes the key the caller may use and pins the run to its account.
 func (a apiKeyAccess) acquire(ctx context.Context, req *service.RunRequest) (grant, error) {
 	if req.RequireAccountHome {
-		return grant{}, service.ErrUnverifiedSession
+		return grant{}, harness.ErrUnverifiedSession
 	}
 	if a.keys == nil {
 		return grant{}, a.missing

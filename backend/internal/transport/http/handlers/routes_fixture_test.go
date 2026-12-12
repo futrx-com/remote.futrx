@@ -13,17 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
-
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
 // membershipUserDirectory is an in-memory user directory: the map value is
@@ -53,30 +50,29 @@ type membershipRoutesFixture struct {
 	projectID   string
 }
 
-// membershipAccess adapts the project access repository to the permission
-// layer's membership port, as the composition root does.
+// membershipAccess adapts the project service's membership read to the
+// permission service's membership port.
 type membershipAccess struct {
-	access projectservice.AccessRepository
+	projects *projectservice.Service
 }
 
 func (m membershipAccess) HasAccess(ctx context.Context, projectID, email string) (bool, error) {
-	return m.access.Has(ctx, projectservice.ID(projectID), servicepermission.NormalizeEmail(email))
+	return m.projects.HasAccess(ctx, project.ID(projectID), servicepermission.NormalizeEmail(email))
 }
 
-// newMembershipRoutesFixture wires the project routes the way production
-// does: the auth middleware attaches the actor, and the project service
-// authorizes through the real permission service over a file store.
+// newMembershipRoutesFixture builds the auth service, the real permission
+// service over a file store, and a project service that authorizes through
+// it, with one project whose only member is member@example.com. Each test
+// mounts its own routes behind the auth middleware in handler.
 func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 	t.Helper()
-	projectStores, err := app.NewProjectRepositories(t.TempDir(), t.TempDir())
-	repo := projectStores.Projects
+	opened, err := projectservice.Open(t.TempDir(), t.TempDir(), projectservice.ContainerDependencies{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	access := projectStores.Access
-	auth, err := authservice.New(
+	auth, err := authservice.Open(
 		context.Background(),
-		stores.NewAuthStore(t.TempDir()),
+		t.TempDir(),
 		membershipUserDirectory{
 			"admin@example.com":    true,
 			"member@example.com":   false,
@@ -84,29 +80,20 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 		},
 		func(string, string, string) authservice.OAuthProvider { return membershipOAuthProvider{} },
 		"https://"+membershipBaseHost,
-		[]byte("membership-routes-test-key"),
-		twoFactorStoreForTest(t),
-		sessionRegistryStoreForTest(t),
 		testAuthOptions(),
 	)
 	if err != nil {
 		t.Fatalf("New auth service: %v", err)
 	}
-	permissions := newMembershipPermissions(t, t.TempDir(), auth, access)
-	projects := projectservice.New(
-		repo, projectservice.ContainerDependencies{}, nil, access,
-		projectservice.WithAuthorizer(permissions),
-	)
+	permissions := newMembershipPermissions(t, t.TempDir(), auth, opened)
+	projects := opened.With(projectservice.WithAuthorizer(permissions))
 	project, err := projects.Create(
 		adminContext(), projectservice.CreateInput{Name: "Members Only"}, "member@example.com",
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mux := http.NewServeMux()
-	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: membershipBaseHost}).RegisterRoutes(mux)
 	return membershipRoutesFixture{
-		handler:     httpmiddleware.NewAuth(auth).Wrap(mux),
 		auth:        auth,
 		projects:    projects,
 		permissions: permissions,
@@ -118,7 +105,7 @@ func newMembershipPermissions(
 	t *testing.T,
 	dataDir string,
 	auth *authservice.Service,
-	access projectservice.AccessRepository,
+	projects *projectservice.Service,
 ) *servicepermission.Service {
 	t.Helper()
 	store, err := servicepermission.NewFileStore(dataDir)
@@ -126,13 +113,13 @@ func newMembershipPermissions(
 		t.Fatal(err)
 	}
 	registry, err := servicepermission.NewRegistry(
-		servicepermission.ManagementDefinitions(), projectservice.PermissionDefinitions(), servicechat.PermissionDefinitions(), workspaceaccessservice.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
+		servicepermission.ManagementDefinitions(), projectservice.PermissionDefinitions(), chatservice.PermissionDefinitions(), workspaceaccessservice.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	service, err := servicepermission.NewService(
-		context.Background(), registry, store, auth, membershipAccess{access: access},
+		context.Background(), registry, store, auth, membershipAccess{projects: projects},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -176,26 +163,6 @@ func (membershipOAuthProvider) AuthCodeURL(string) string { return "https://acco
 // ExchangeUser returns no user.
 func (membershipOAuthProvider) ExchangeUser(context.Context, string) (authservice.User, error) {
 	return authservice.User{}, nil
-}
-
-// twoFactorStoreForTest and sessionRegistryStoreForTest give the auth service
-// the two collaborators it requires. Neither is exercised by these tests.
-func twoFactorStoreForTest(t *testing.T) authservice.TwoFactorStore {
-	t.Helper()
-	_, store, _, err := stores.NewAuthStores(t.TempDir())
-	if err != nil {
-		t.Fatalf("two-factor store: %v", err)
-	}
-	return store
-}
-
-func sessionRegistryStoreForTest(t *testing.T) authservice.SessionRegistryStore {
-	t.Helper()
-	_, _, store, err := stores.NewAuthStores(t.TempDir())
-	if err != nil {
-		t.Fatalf("session registry store: %v", err)
-	}
-	return store
 }
 
 // testAuthOptions are the auth service's tunings, spelled out because New

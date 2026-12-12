@@ -19,23 +19,23 @@ type inventory struct {
 }
 
 // load returns an instance and the catalog entry it was installed from.
-func (v *inventory) load(ctx context.Context, id string) (Instance, Application, error) {
+func (v *inventory) load(ctx context.Context, id string) (applications.Instance, Application, error) {
 	inst, ok, err := v.store.Get(ctx, id)
 	if err != nil {
-		return Instance{}, Application{}, err
+		return applications.Instance{}, Application{}, err
 	}
 	if !ok {
-		return Instance{}, Application{}, applications.ErrNotFound
+		return applications.Instance{}, Application{}, applications.ErrNotFound
 	}
 	application, ok := v.registry.Get(inst.ApplicationID)
 	if !ok {
-		return Instance{}, Application{}, applications.ErrUnknownApplication
+		return applications.Instance{}, Application{}, applications.ErrUnknownApplication
 	}
 	return inst, application, nil
 }
 
 // saveStatus stamps status/error/updatedAt on an instance and persists it.
-func (v *inventory) saveStatus(ctx context.Context, inst *Instance, status InstanceStatus, errMsg string) error {
+func (v *inventory) saveStatus(ctx context.Context, inst *applications.Instance, status applications.InstanceStatus, errMsg string) error {
 	inst.Status = status
 	application, _ := v.registry.Get(inst.ApplicationID)
 	protected := installLog{}
@@ -46,7 +46,7 @@ func (v *inventory) saveStatus(ctx context.Context, inst *Instance, status Insta
 }
 
 // view projects an Instance to an API-safe View (secret env redacted).
-func (v *inventory) view(inst Instance) View {
+func (v *inventory) view(inst applications.Instance) View {
 	application, _ := v.registry.Get(inst.ApplicationID)
 	// Old records may predate the write-side bound. Never make an applications
 	// page carry an arbitrarily large command dump just because one is still on
@@ -68,7 +68,7 @@ func (v *inventory) view(inst Instance) View {
 }
 
 // views projects every instance with view.
-func (v *inventory) views(insts []Instance) []View {
+func (v *inventory) views(insts []applications.Instance) []View {
 	out := make([]View, 0, len(insts))
 	for _, in := range insts {
 		out = append(out, v.view(in))
@@ -78,9 +78,9 @@ func (v *inventory) views(insts []Instance) []View {
 
 // instanceOfApplication returns the instance of an application in the given scope
 // (globally, or within the given project), if there is one.
-func (v *inventory) instanceOfApplication(ctx context.Context, scope Scope, projectID, applicationID string) (Instance, bool, error) {
+func (v *inventory) instanceOfApplication(ctx context.Context, scope applications.Scope, projectID, applicationID string) (applications.Instance, bool, error) {
 	var (
-		list []Instance
+		list []applications.Instance
 		err  error
 	)
 	if scope == applications.ScopeGlobal {
@@ -89,14 +89,14 @@ func (v *inventory) instanceOfApplication(ctx context.Context, scope Scope, proj
 		list, err = v.store.ListProject(ctx, projectID)
 	}
 	if err != nil {
-		return Instance{}, false, err
+		return applications.Instance{}, false, err
 	}
 	for _, in := range list {
 		if in.ApplicationID == applicationID {
 			return in, true, nil
 		}
 	}
-	return Instance{}, false, nil
+	return applications.Instance{}, false, nil
 }
 
 // reservedPorts is the set of host ports already claimed by other instances.

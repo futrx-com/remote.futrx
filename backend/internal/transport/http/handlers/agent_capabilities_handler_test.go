@@ -3,12 +3,13 @@ package httphandlers
 import (
 	"context"
 	"encoding/json"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
 )
 
 type stubAgentCapabilitiesService struct {
@@ -18,14 +19,14 @@ type stubAgentCapabilitiesService struct {
 func (s *stubAgentCapabilitiesService) List(
 	_ context.Context,
 	query harnesscapability.ListQuery,
-) ([]harness.Capabilities, error) {
+) ([]harnessservice.Capabilities, error) {
 	s.query = query
-	return []harness.Capabilities{{
-		Provider: harness.ProviderCodex,
+	return []harnessservice.Capabilities{{
+		Provider: harnessservice.ProviderCodex,
 		Label:    "Codex",
-		Source:   harness.CapabilitySourceLive,
-		Models:   []harness.ModelCapability{},
-		Modes:    []harness.CapabilityOption{},
+		Source:   harnessservice.CapabilitySourceLive,
+		Models:   []harnessservice.ModelCapability{},
+		Modes:    []harnessservice.CapabilityOption{},
 	}}, nil
 }
 
@@ -49,12 +50,12 @@ func TestAgentCapabilitiesHandlerReturnsProjectCatalog(t *testing.T) {
 		t.Fatalf("unexpected query: %+v", service.query)
 	}
 	var body struct {
-		Providers []harness.Capabilities `json:"providers"`
+		Providers []harnessservice.Capabilities `json:"providers"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
 		t.Fatal(err)
 	}
-	if len(body.Providers) != 1 || body.Providers[0].Provider != harness.ProviderCodex {
+	if len(body.Providers) != 1 || body.Providers[0].Provider != harnessservice.ProviderCodex {
 		t.Fatalf("unexpected response: %+v", body)
 	}
 }

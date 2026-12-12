@@ -6,10 +6,10 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 type testHarnessPolicy map[string]harnessmodule.Descriptor
@@ -53,12 +53,12 @@ func requestWithSelectedSkills(
 	t *testing.T,
 	strategy harnessmodule.SkillStrategy,
 	provider harnessservice.ProviderID,
-	skills []servicechat.SkillRef,
+	skills []chat.SkillRef,
 	prompt string,
 ) harnessservice.RunRequest {
 	t.Helper()
 	store := newMemoryChats()
-	meta := servicechat.Meta{ID: "abcdef12", Provider: provider, SelectedSkills: skills, ProjectID: "p1"}
+	meta := chat.Meta{ID: "abcdef12", Provider: provider, SelectedSkills: skills, ProjectID: "p1"}
 	if _, err := store.Create(context.Background(), meta); err != nil {
 		t.Fatal(err)
 	}
@@ -83,23 +83,23 @@ func requestWithSelectedSkills(
 // word), each once, and leaves the prompt alone: each harness invokes skills
 // its CLI's way, ahead of any history a handoff adds.
 func TestRunHandsTheHarnessItsSelectedSkills(t *testing.T) {
-	req := requestWithSelectedSkills(t, harnessmodule.SkillsSlashCommand, harnessservice.ProviderClaude, []servicechat.SkillRef{
-		{Name: "Frontend Design", Command: "frontend-design", Provider: servicechat.ProviderClaude},
-		{Name: "Review", Provider: servicechat.ProviderClaude},
-		{Name: "Frontend Design", Command: "frontend-design", Provider: servicechat.ProviderClaude, Source: "user"},
-		{Name: "Codex Only", Command: "codex-only", Provider: servicechat.ProviderCodex},
+	req := requestWithSelectedSkills(t, harnessmodule.SkillsSlashCommand, harnessservice.ProviderClaude, []chat.SkillRef{
+		{Name: "Frontend Design", Command: "frontend-design", Provider: chat.ProviderClaude},
+		{Name: "Review", Provider: chat.ProviderClaude},
+		{Name: "Frontend Design", Command: "frontend-design", Provider: chat.ProviderClaude, Source: "user"},
+		{Name: "Codex Only", Command: "codex-only", Provider: chat.ProviderCodex},
 	}, "build the UI")
 	if req.Prompt != "build the UI" || !slices.Equal(req.Skills, []string{"frontend-design", "Review"}) {
 		t.Fatalf("request prompt %q, skills %q", req.Prompt, req.Skills)
 	}
-	spaced := requestWithSelectedSkills(t, harnessmodule.SkillsDollarMention, harnessservice.ProviderCodex, []servicechat.SkillRef{
-		{Name: "Frontend Design", Provider: servicechat.ProviderCodex},
+	spaced := requestWithSelectedSkills(t, harnessmodule.SkillsDollarMention, harnessservice.ProviderCodex, []chat.SkillRef{
+		{Name: "Frontend Design", Provider: chat.ProviderCodex},
 	}, "ship it")
 	if !slices.Equal(spaced.Skills, []string{"Frontend-Design"}) {
 		t.Fatalf("skills = %q", spaced.Skills)
 	}
 	// A module without skills gets none.
-	none := requestWithSelectedSkills(t, harnessmodule.SkillsNone, "future-agent", []servicechat.SkillRef{
+	none := requestWithSelectedSkills(t, harnessmodule.SkillsNone, "future-agent", []chat.SkillRef{
 		{Name: "Review", Command: "review", Provider: "future-agent"},
 	}, "ship it")
 	if len(none.Skills) != 0 || none.Prompt != "ship it" {
@@ -111,12 +111,12 @@ func TestRunHandsTheHarnessItsSelectedSkills(t *testing.T) {
 // session ("" for none) and has picked and loaded skills, against a provider
 // that ends with err, and returns the request it was given and the chat
 // afterwards.
-func runWithSkills(t *testing.T, session string, picked, loaded []servicechat.SkillRef, err error) (harnessservice.RunRequest, servicechat.Meta) {
+func runWithSkills(t *testing.T, session string, picked, loaded []chat.SkillRef, err error) (harnessservice.RunRequest, chat.Meta) {
 	t.Helper()
 	store := newMemoryChats()
-	meta := servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderClaude, SelectedSkills: picked, LoadedSkills: loaded}
+	meta := chat.Meta{ID: "abcdef12", Provider: chat.ProviderClaude, SelectedSkills: picked, LoadedSkills: loaded}
 	if session != "" {
-		meta.SetSessionID(servicechat.ProviderClaude, session)
+		meta.SetSessionID(chat.ProviderClaude, session)
 	}
 	if _, err := store.Create(context.Background(), meta); err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func runWithSkills(t *testing.T, session string, picked, loaded []servicechat.Sk
 }
 
 // skillCommands returns the commands of skills.
-func skillCommands(skills []servicechat.SkillRef) []string {
+func skillCommands(skills []chat.SkillRef) []string {
 	var commands []string
 	for _, skill := range skills {
 		commands = append(commands, skill.Command)
@@ -157,10 +157,10 @@ func skillCommands(skills []servicechat.SkillRef) []string {
 // skills picked now, while a new session invokes the loaded ones again too.
 // A run that fails gives the picked skills back to the composer.
 func TestPickedSkillsLoadOnceForEachNativeSession(t *testing.T) {
-	review := servicechat.SkillRef{Name: "Review", Command: "review", Provider: servicechat.ProviderClaude}
-	browser := servicechat.SkillRef{Name: "browser", Command: "browser", Provider: servicechat.ProviderClaude}
-	picked := []servicechat.SkillRef{review}
-	loaded := []servicechat.SkillRef{browser}
+	review := chat.SkillRef{Name: "Review", Command: "review", Provider: chat.ProviderClaude}
+	browser := chat.SkillRef{Name: "browser", Command: "browser", Provider: chat.ProviderClaude}
+	picked := []chat.SkillRef{review}
+	loaded := []chat.SkillRef{browser}
 
 	req, after := runWithSkills(t, "native-1", picked, loaded, nil)
 	if !slices.Equal(req.Skills, []string{"review"}) || len(after.SelectedSkills) != 0 ||

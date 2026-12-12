@@ -67,7 +67,7 @@ func (p *Provider) ID() service.ProviderID {
 // key's account and rechecked after preparation, and returns
 // ErrMiniMaxAPIKeyMissing without one. MiniMax uses one project-wide CLI home
 // for all saved accounts, so a run that requires a per-account home returns
-// service.ErrUnverifiedSession. Preparation resolves the model against
+// harness.ErrUnverifiedSession. Preparation resolves the model against
 // MiniMax's live list and publishes the runtime model catalog.
 func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
 	req.Prompt = codexharness.PromptWithSkills(req.Skills, req.Prompt)

@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 type recordedQuota struct {
@@ -92,7 +92,7 @@ func TestRecordQuotaPreservesValuesWithoutCancellation(t *testing.T) {
 		reading := harnessservice.Quota{Window: harnessservice.QuotaWindowSession, MeasuredAt: 123}
 		provider := &waitingQuotaProvider{scriptedProvider: scriptedProvider{id: harnessservice.ProviderCodex}, live: live, started: make(chan struct{}), reading: reading}
 		store := newMemoryChats()
-		meta, err := store.Create(context.Background(), servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex})
+		meta, err := store.Create(context.Background(), chat.Meta{ID: "abcdef12", Provider: chat.ProviderCodex})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +143,7 @@ func TestRecordQuotaDropsOtherEventsAndMissingReadings(t *testing.T) {
 			provider.events = append(provider.events, harnessservice.Event{Type: harnessservice.EventQuotaUpdated, Quota: reading})
 		}
 		store := newMemoryChats()
-		meta, err := store.Create(context.Background(), servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex})
+		meta, err := store.Create(context.Background(), chat.Meta{ID: "abcdef12", Provider: chat.ProviderCodex})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -35,9 +35,9 @@ func serve(mux *http.ServeMux, method, body string) *httptest.ResponseRecorder {
 	return recorder
 }
 
-func decodeSettings(t *testing.T, recorder *httptest.ResponseRecorder) service.Settings {
+func decodeSettings(t *testing.T, recorder *httptest.ResponseRecorder) usersettings.Settings {
 	t.Helper()
-	var settings service.Settings
+	var settings usersettings.Settings
 	if err := json.NewDecoder(recorder.Body).Decode(&settings); err != nil {
 		t.Fatalf("decode settings: %v", err)
 	}

@@ -18,7 +18,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 // Catalog lists the skills a harness's CLI can use in a chat, checking that
@@ -46,8 +45,8 @@ type Scanner interface {
 
 // ProjectCatalog finds a project and whether a user may use it.
 type ProjectCatalog interface {
-	Get(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
-	HasAccess(ctx context.Context, id projectservice.ID, email string) (bool, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 // Authorizer reads the signed-in session and whether its user is an admin.
@@ -61,7 +60,7 @@ type Authorizer interface {
 // for the user signed in with SessionCookie.
 type ListQuery struct {
 	Provider      service.ProviderID
-	ProjectID     projectservice.ID
+	ProjectID     project.ID
 	SessionCookie string
 }
 
@@ -98,28 +97,28 @@ func (c *Catalog) List(ctx context.Context, query ListQuery) ([]service.Skill, e
 
 // allowedProject returns the project query names once its session's user
 // may use it: an admin, or a member.
-func (c *Catalog) allowedProject(ctx context.Context, query ListQuery) (projectservice.Meta, error) {
+func (c *Catalog) allowedProject(ctx context.Context, query ListQuery) (project.Meta, error) {
 	if c.projects == nil || c.auth == nil {
-		return projectservice.Meta{}, ErrProjectLookupUnavailable
+		return project.Meta{}, ErrProjectLookupUnavailable
 	}
 	meta, err := c.projects.Get(ctx, query.ProjectID)
 	if errors.Is(err, project.ErrNotFound) {
-		return projectservice.Meta{}, ErrProjectNotFound
+		return project.Meta{}, ErrProjectNotFound
 	}
 	if err != nil {
-		return projectservice.Meta{}, err
+		return project.Meta{}, err
 	}
 	session, err := c.auth.CurrentSession(ctx, query.SessionCookie)
 	if err != nil || session == nil {
-		return projectservice.Meta{}, ErrAuthenticationRequired
+		return project.Meta{}, ErrAuthenticationRequired
 	}
 	email := strings.ToLower(strings.TrimSpace(session.Email))
 	if email == "" {
-		return projectservice.Meta{}, ErrAuthenticationRequired
+		return project.Meta{}, ErrAuthenticationRequired
 	}
 	if isAdmin, _ := c.auth.IsAdmin(ctx, email); !isAdmin {
 		if allowed, _ := c.projects.HasAccess(ctx, meta.ID, email); !allowed {
-			return projectservice.Meta{}, ErrProjectAccessDenied
+			return project.Meta{}, ErrProjectAccessDenied
 		}
 	}
 	return meta, nil

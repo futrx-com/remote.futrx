@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -37,7 +38,7 @@ type grant struct {
 // acquire checks that the caller in ctx may run req and reserves the login
 // it runs on until the grant is released. A resume that may only continue in
 // its account's isolated home (RequireAccountHome) is refused with
-// service.ErrUnverifiedSession when the run would not use that home.
+// harness.ErrUnverifiedSession when the run would not use that home.
 func (a access) acquire(ctx context.Context, req *service.RunRequest) (grant, error) {
 	if a.accounts == nil {
 		return a.defaultLogin(ctx, req)
@@ -47,7 +48,7 @@ func (a access) acquire(ctx context.Context, req *service.RunRequest) (grant, er
 		return grant{}, err
 	}
 	if req.RequireAccountHome && (!isolated || saved.AccountID != req.AccountID) {
-		return grant{}, service.ErrUnverifiedSession
+		return grant{}, harness.ErrUnverifiedSession
 	}
 	if isolated {
 		// Plan-limit reads leave the account alone until this run has
@@ -81,7 +82,7 @@ func (a access) defaultLogin(ctx context.Context, req *service.RunRequest) (gran
 		return grant{}, auth.ErrAccountNotFound
 	}
 	if req.RequireAccountHome {
-		return grant{}, service.ErrUnverifiedSession
+		return grant{}, harness.ErrUnverifiedSession
 	}
 	return grant{
 		recheck: func(ctx context.Context) error {

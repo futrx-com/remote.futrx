@@ -254,7 +254,7 @@ const (
 )
 
 // The Go toolchain the generated container build installs. Update the module
-// ZIP digests with constants.ApplicationContainerGoVersion; they were
+// ZIP digests with ContainerGoVersion; they were
 // calculated after go mod download verified the toolchain modules against
 // sum.golang.org.
 const (
@@ -332,3 +332,13 @@ const (
 	// progress for this long.
 	HostToolDownloadIdleTimeout = 30 * time.Second
 )
+
+// ContainerGoVersion is the Go version of the toolchain that builds an
+// application's backend/container/ programs. The generated module directive
+// and the downloaded toolchain both use it, so builds are reproducible.
+const ContainerGoVersion = "1.24.7"
+
+// ContainerBuildMarkerDir holds the source-version markers that make
+// backend/container/ installation idempotent, without each application
+// binary implementing its own version command.
+const ContainerBuildMarkerDir = "/usr/local/lib/remote"

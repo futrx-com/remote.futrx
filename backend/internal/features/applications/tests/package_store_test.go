@@ -64,7 +64,7 @@ func uploadedPackage() map[string]string {
 func newTestRegistry(t *testing.T) (*service.Catalog, *storage.PackageStore, string) {
 	t.Helper()
 	root := t.TempDir()
-	store, err := storage.NewPackageStore(root)
+	store, err := storage.NewPackageStore(root, service.CatalogPackageReader{})
 	if err != nil {
 		t.Fatalf("new package store: %v", err)
 	}
@@ -76,9 +76,9 @@ func newTestRegistry(t *testing.T) (*service.Catalog, *storage.PackageStore, str
 }
 
 // upload adds files as a first upload, failing the test otherwise.
-func upload(t *testing.T, r *service.Catalog, files map[string]string) service.Package {
+func upload(t *testing.T, r *service.Catalog, files map[string]string) applications.Package {
 	t.Helper()
-	pkg, err := r.AddPackage(service.PackageUpload{
+	pkg, err := r.AddPackage(applications.PackageUpload{
 		Filename: "app.zip",
 		Archive:  zipOf(t, files),
 		Actor:    "admin@example.com",
@@ -204,7 +204,7 @@ func main() {}
 
 func TestUploadedBackendRejectsLifecycleModuleFile(t *testing.T) {
 	registry, _, root := newTestRegistry(t)
-	_, err := registry.AddPackage(service.PackageUpload{Archive: zipOf(t, map[string]string{
+	_, err := registry.AddPackage(applications.PackageUpload{Archive: zipOf(t, map[string]string{
 		"application.json": `{
 			"id": "uploaded-lifecycle-module",
 			"name": "Uploaded Lifecycle Module",
@@ -318,7 +318,7 @@ func TestPackageIsRejectedWhenItCannotBecomeAnApplication(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			registry, _, root := newTestRegistry(t)
-			_, err := registry.AddPackage(service.PackageUpload{Archive: zipOf(t, testCase.files)})
+			_, err := registry.AddPackage(applications.PackageUpload{Archive: zipOf(t, testCase.files)})
 			if !errors.Is(err, testCase.want) {
 				t.Fatalf("err = %v, want %v", err, testCase.want)
 			}
@@ -333,7 +333,7 @@ func TestPackageIsRejectedWhenItCannotBecomeAnApplication(t *testing.T) {
 
 func TestPackageCannotShadowABuiltInApplication(t *testing.T) {
 	registry, _, _ := newTestRegistry(t)
-	_, err := registry.AddPackage(service.PackageUpload{Archive: zipOf(t, map[string]string{
+	_, err := registry.AddPackage(applications.PackageUpload{Archive: zipOf(t, map[string]string{
 		"application.json": `{
 			"id": "` + fixtureUI + `",
 			"name": "Impostor",
@@ -357,7 +357,7 @@ func TestUploadingAgainReplacesTheStoredPackage(t *testing.T) {
 	next["application.json"] = strings.Replace(uploadedManifest, `"1.0.0"`, `"2.0.0"`, 1)
 	next["ui/scripts/main.js"] = "export default () => 2;\n"
 	delete(next, "ui/views/panel.html")
-	mutation, err := registry.AddPackage(service.PackageUpload{Archive: zipOf(t, next)})
+	mutation, err := registry.AddPackage(applications.PackageUpload{Archive: zipOf(t, next)})
 	if err != nil {
 		t.Fatalf("replace package: %v", err)
 	}
@@ -385,7 +385,7 @@ func TestFailedReplacementLeavesThePreviousPackageInstalled(t *testing.T) {
 	registry, _, _ := newTestRegistry(t)
 	upload(t, registry, uploadedPackage())
 
-	_, err := registry.AddPackage(service.PackageUpload{Archive: zipOf(t, map[string]string{
+	_, err := registry.AddPackage(applications.PackageUpload{Archive: zipOf(t, map[string]string{
 		"application.json": `{"id": "uploaded-app", "name": "Broken", "scopes": ["global"]}`,
 	})})
 	if !errors.Is(err, applications.ErrPackageInvalid) {
@@ -428,7 +428,7 @@ func TestUploadedPackagesSurviveARestart(t *testing.T) {
 	registry, _, root := newTestRegistry(t)
 	upload(t, registry, uploadedPackage())
 
-	reopened, err := storage.NewPackageStore(root)
+	reopened, err := storage.NewPackageStore(root, service.CatalogPackageReader{})
 	if err != nil {
 		t.Fatalf("reopen store: %v", err)
 	}
@@ -481,7 +481,7 @@ func TestUnloadablePackageIsReportedRatherThanFatal(t *testing.T) {
 // mustStore opens the package store at root.
 func mustStore(t *testing.T, root string) *storage.PackageStore {
 	t.Helper()
-	store, err := storage.NewPackageStore(root)
+	store, err := storage.NewPackageStore(root, service.CatalogPackageReader{})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -493,7 +493,7 @@ func TestRegistryWithoutAPackageStoreRefusesUploads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new registry: %v", err)
 	}
-	if _, err := registry.AddPackage(service.PackageUpload{Archive: strings.NewReader("x")}); !errors.Is(
+	if _, err := registry.AddPackage(applications.PackageUpload{Archive: strings.NewReader("x")}); !errors.Is(
 		err, applications.ErrPackagesUnavailable,
 	) {
 		t.Fatalf("err = %v, want %v", err, applications.ErrPackagesUnavailable)
@@ -597,7 +597,7 @@ func TestMarketplaceOverrideSurvivesRestartAndReservesBuiltinID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain := service.PackageUpload{Filename: "update.zip", Archive: bytes.NewReader(archive)}
+	plain := applications.PackageUpload{Filename: "update.zip", Archive: bytes.NewReader(archive)}
 	if _, err := registry.AddPackage(plain); !errors.Is(err, applications.ErrPackageReserved) {
 		t.Fatal(err)
 	}
@@ -628,7 +628,7 @@ func TestMarketplaceOverrideSurvivesRestartAndReservesBuiltinID(t *testing.T) {
 
 func TestRejectedReleaseLeavesNoStagingFiles(t *testing.T) {
 	registry, _, root := newTestRegistry(t)
-	_, err := registry.AddPackage(service.PackageUpload{Archive: strings.NewReader("changed"), ReleaseID: "fixture-service", ExpectedSHA256: strings.Repeat("0", 64)})
+	_, err := registry.AddPackage(applications.PackageUpload{Archive: strings.NewReader("changed"), ReleaseID: "fixture-service", ExpectedSHA256: strings.Repeat("0", 64)})
 	if !errors.Is(err, applications.ErrPackageInvalid) || !strings.Contains(err.Error(), "checksum") {
 		t.Fatalf("expected checksum rejection before extracting, got %v", err)
 	}
@@ -641,7 +641,7 @@ func TestRejectedReleaseLeavesNoStagingFiles(t *testing.T) {
 func TestPackageDiskSpaceAdmission(t *testing.T) {
 	registry, _, root := newTestRegistry(t)
 	input := zipOf(t, uploadedPackage())
-	_, err := registry.AddPackage(service.PackageUpload{Archive: input, ContentLength: math.MaxInt64})
+	_, err := registry.AddPackage(applications.PackageUpload{Archive: input, ContentLength: math.MaxInt64})
 	if !errors.Is(err, syscall.ENOSPC) || int64(input.Len()) != input.Size() {
 		t.Fatalf("expected insufficient space before download, got %v", err)
 	}
@@ -654,7 +654,7 @@ func TestPackageDiskSpaceAdmission(t *testing.T) {
 	if err := archive.Close(); err != nil {
 		t.Fatal(err)
 	}
-	_, err = registry.AddPackage(service.PackageUpload{Archive: &buffer})
+	_, err = registry.AddPackage(applications.PackageUpload{Archive: &buffer})
 	if !errors.Is(err, syscall.ENOSPC) {
 		t.Fatalf("expected insufficient extraction space, got %v", err)
 	}

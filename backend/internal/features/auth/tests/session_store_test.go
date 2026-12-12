@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 )
 
@@ -33,10 +32,10 @@ func TestSessionStoreSaveGetRoundTripAndHashedFilename(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	record := service.SessionRegistryRecord{
-		Preferences:     service.SecurityPreferences{SingleSessionEnabled: true, HistoryEnabled: true},
+	record := auth.SessionRegistryRecord{
+		Preferences:     auth.SecurityPreferences{SingleSessionEnabled: true, HistoryEnabled: true},
 		ActiveSessionID: "sid-1",
-		History: service.SessionHistory{Entries: []service.SessionRecord{
+		History: auth.SessionHistory{Entries: []auth.SessionRecord{
 			{SID: "sid-1", Method: auth.SignInMethodPassword, IssuedAt: 1000},
 		}},
 	}
@@ -70,10 +69,10 @@ func TestSessionStoreSaveOverwritesAtomically(t *testing.T) {
 		t.Fatal(err)
 	}
 	email := "user@example.com"
-	if err := store.Save(context.Background(), email, service.SessionRegistryRecord{ActiveSessionID: "sid-1"}); err != nil {
+	if err := store.Save(context.Background(), email, auth.SessionRegistryRecord{ActiveSessionID: "sid-1"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Save(context.Background(), email, service.SessionRegistryRecord{ActiveSessionID: "sid-2"}); err != nil {
+	if err := store.Save(context.Background(), email, auth.SessionRegistryRecord{ActiveSessionID: "sid-2"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.Get(context.Background(), email)
@@ -99,7 +98,7 @@ func TestSessionStoreDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	email := "user@example.com"
-	if err := store.Save(context.Background(), email, service.SessionRegistryRecord{ActiveSessionID: "sid-1"}); err != nil {
+	if err := store.Save(context.Background(), email, auth.SessionRegistryRecord{ActiveSessionID: "sid-1"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Delete(context.Background(), email); err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
@@ -93,7 +94,7 @@ func (i *containerLXDInspector) inspectConfiguration(ctx context.Context, name s
 		disk = root["size"]
 	}
 	if cpu, memory := cfg.effectiveConfig("limits.cpu"), cfg.effectiveConfig("limits.memory"); cpu != "" || memory != "" || disk != "" {
-		out.Limits = &projectservice.ContainerLimits{CPU: cpu, Memory: memory, Disk: disk}
+		out.Limits = &project.ContainerLimits{CPU: cpu, Memory: memory, Disk: disk}
 	}
 	if workspace, ok := cfg.Devices["workspace"]; ok {
 		out.Workspace = &projectservice.WorkspaceInfo{

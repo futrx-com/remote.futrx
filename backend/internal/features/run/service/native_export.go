@@ -7,8 +7,8 @@ import (
 	"fmt"
 	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // compactionUnavailable reports whether a native export failed for a reason

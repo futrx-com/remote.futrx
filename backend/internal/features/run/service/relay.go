@@ -4,8 +4,9 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // runEventRelay keeps a provider run's private notification trailer out of
@@ -14,10 +15,10 @@ import (
 // collaboration events carry. It attributes events to the selected provider
 // once, before any consumer sees them.
 type runEventRelay struct {
-	store         servicechat.Repository
+	store         chatservice.Repository
 	meter         meter
 	ctx           context.Context
-	chatID        servicechat.ID
+	chatID        chat.ID
 	providerID    harnessservice.ProviderID
 	ledger        ledgerRun
 	emit          func(ChatEvent)
@@ -77,7 +78,7 @@ func (r *runEventRelay) finish() {
 func (r *runEventRelay) emitAgentEvent(ev harnessservice.Event, emit func(ChatEvent)) {
 	if ev.Type == harnessservice.EventSessionUpdated && ev.SessionID != "" {
 		_, _ = r.store.Update(r.ctx, r.chatID, func(m *ChatMeta) {
-			m.SetSessionID(servicechat.Provider(ev.Provider), ev.SessionID)
+			m.SetSessionID(chat.Provider(ev.Provider), ev.SessionID)
 			m.ForkPending = false
 			if m.Model == "" && ev.Model != "" {
 				m.Model = ev.Model

@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 type testModelWindow int
@@ -62,7 +62,7 @@ func prepareCapacity(t *testing.T, cfg harnesscompaction.Config, window int, cou
 		cfg:    cfg,
 		render: func(conversation.History, string) (string, string, error) { return input, "", nil },
 	}
-	prepared := servicechat.PreparedRun{ContextTokens: occupied, History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "earlier"}}}}
+	prepared := chat.PreparedRun{ContextTokens: occupied, History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "earlier"}}}}
 	dst := harnessservice.RunRequest{Provider: harnessservice.ProviderCodex, Model: "gpt-4o", Instructions: harnessservice.ProjectInstructions{Platform: instructions}}
 	handoff := compaction.NewHandoff(nil)
 	_, _, err := handoff.Prepare(context.Background(), prepared, &dst, receiver)
