@@ -15,20 +15,10 @@ import type {
 } from "@/modules/chat/models/modelPicker.ts";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
-import {
-  Check,
-  ChevronDown,
-  Loader,
-  Lock,
-  RotateCcw,
-  Search,
-  Star,
-  Users,
-  X,
-} from "@/core/ui/icons.tsx";
-import { ProviderIcon } from "@/core/ui/ProviderIcon.tsx";
-
-const SHORTCUT_ROWS = 9;
+import { Lock, Search, X } from "@/core/ui/icons.tsx";
+import { ModelPickerAccountMenu } from "@/modules/chat/ui/composer/model-picker/ModelPickerAccountMenu.tsx";
+import { ModelPickerRow } from "@/modules/chat/ui/composer/model-picker/ModelPickerRow.tsx";
+import { ModelPickerSources } from "@/modules/chat/ui/composer/model-picker/ModelPickerSources.tsx";
 
 /**
  * Choose a model for the chat. Arrows move through the results, Enter selects,
@@ -70,7 +60,7 @@ export function ModelPickerPanel({
   const { shortcutService } = useShortcutRules();
   const { harnessAuthRegistryService } = useHarnessAuthRegistry();
   const { accountsForProvider } = useHarnessAccountSelection();
-  const { modelPickerService, modelFavoritesState } = useModelPicker();
+  const { modelPickerService, favorites, toggleFavorite } = useModelPicker();
   const { auth } = useAuthContext();
   const { showSettings } = useWorkspaceContext();
   const [view, setView] = useState<ModelPickerView>({
@@ -78,9 +68,6 @@ export function ModelPickerPanel({
     provider,
   });
   const [query, setQuery] = useState("");
-  const [favorites, setFavorites] = useState(() =>
-    modelFavoritesState.readFavorites(),
-  );
   const currentAccount = accountsForProvider(
     authProviders,
     provider,
@@ -147,35 +134,6 @@ export function ModelPickerPanel({
     harnessAuthRegistryService.statusKind(viewedAuth) === "unconfigured" &&
     !(accounts?.defaultAllowed === false && accounts.items.length === 0);
   const chosenAccount = viewed ? accountFor(viewed.value) : "";
-  const accountMissing =
-    !!chosenAccount &&
-    !!accounts &&
-    !accounts.items.some((item) => item.id === chosenAccount);
-  const selectedAccount = accounts?.items.find(
-    (account) => account.id === chosenAccount,
-  );
-  const accountMenuRef = useRef<HTMLDetailsElement>(null);
-  const accountSummaryRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    function closeAccountListOutside(event: Event) {
-      const accountMenu = accountMenuRef.current;
-      if (
-        accountMenu?.open &&
-        event.target instanceof Node &&
-        !accountMenu.contains(event.target)
-      ) {
-        accountMenu.open = false;
-      }
-    }
-
-    document.addEventListener("pointerdown", closeAccountListOutside);
-    document.addEventListener("focusin", closeAccountListOutside);
-    return () => {
-      document.removeEventListener("pointerdown", closeAccountListOutside);
-      document.removeEventListener("focusin", closeAccountListOutside);
-    };
-  }, []);
-  const showAccounts = !!viewed && !viewed.disabled && !!accounts?.items.length;
   const noAccounts =
     !searching &&
     !!viewed &&
@@ -229,79 +187,14 @@ export function ModelPickerPanel({
       onKeyDown={onKeyDown}
     >
       <div class="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
-        <nav
-          class="model-picker-sources no-scrollbar"
-          aria-label="Model sources"
-        >
-          <button
-            type="button"
-            class="model-picker-source"
-            aria-pressed={!searching && view.kind === "favorites"}
-            onClick={() => show({ kind: "favorites" })}
-            aria-label="Favorite models"
-            title="Favorite models"
-          >
-            <Star class="h-5 w-5" aria-hidden="true" />
-            <span>Favorites</span>
-          </button>
-          {[...providerOptions]
-            .sort(
-              (left, right) =>
-                Number(!!left.disabled) - Number(!!right.disabled),
-            )
-            .map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                class="model-picker-source"
-                aria-pressed={
-                  !searching &&
-                  view.kind === "provider" &&
-                  view.provider === option.value
-                }
-                onClick={() =>
-                  show({ kind: "provider", provider: option.value })
-                }
-                aria-label={
-                  option.disabled
-                    ? `${option.label} (unavailable)`
-                    : option.label
-                }
-                title={
-                  option.disabled
-                    ? `${option.label}: ${option.disabledReason || "Unavailable"}`
-                    : option.label
-                }
-              >
-                <ProviderIcon provider={option.value} class="h-5 w-5" />
-                <span class="max-w-full truncate">{option.label}</span>
-                {option.disabled && (
-                  <Lock
-                    class="absolute top-1 right-1 h-2.5 w-2.5"
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-            ))}
-          <button
-            type="button"
-            class="model-picker-source ml-auto disabled:opacity-50 md:ml-0 md:mt-auto"
-            onClick={() => void onRefresh()}
-            disabled={refreshing}
-            aria-label={refreshing ? "Refreshing models" : "Refresh models"}
-            title={refreshing ? "Refreshing models" : "Refresh models"}
-          >
-            {refreshing ? (
-              <Loader
-                class="h-4 w-4 motion-safe:animate-spin"
-                aria-hidden="true"
-              />
-            ) : (
-              <RotateCcw class="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>Refresh</span>
-          </button>
-        </nav>
+        <ModelPickerSources
+          providerOptions={providerOptions}
+          view={view}
+          searching={searching}
+          refreshing={refreshing}
+          onShow={show}
+          onRefresh={onRefresh}
+        />
 
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
           <div class="mx-3 mb-2 flex flex-none items-center gap-1 border-b border-line">
@@ -339,84 +232,13 @@ export function ModelPickerPanel({
             </button>
           </div>
 
-          {showAccounts && (
-            <details
-              key={viewed.value}
-              ref={accountMenuRef}
-              class="model-picker-account group relative z-10 mx-3 mb-2 flex-none"
-              onKeyDown={(event) => {
-                if (
-                  !shortcutService.isDismiss(event) ||
-                  !event.currentTarget.open
-                )
-                  return;
-                event.preventDefault();
-                event.stopPropagation();
-                event.currentTarget.open = false;
-                accountSummaryRef.current?.focus();
-              }}
-            >
-              <summary
-                ref={accountSummaryRef}
-                class="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-lg px-2.5 hover:bg-tint-strong"
-              >
-                <Users
-                  class="h-4 w-4 flex-none text-ink-300"
-                  aria-hidden="true"
-                />
-                <span class="min-w-0 flex-1">
-                  <span class="block text-xs text-ink-300">Account</span>
-                  <span class="block truncate text-[13px] font-medium text-ink-50">
-                    {selectedAccount?.label || "Choose an account"}
-                  </span>
-                </span>
-                <ChevronDown
-                  class="h-4 w-4 flex-none text-ink-300 group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-              <div
-                role="group"
-                aria-label={`${viewed.label} accounts`}
-                class="absolute inset-x-0 top-full mt-1 space-y-0.5 overflow-y-auto rounded-lg border border-line bg-raised p-1 shadow-pop scrollbar-thin"
-                style={{ maxHeight: `min(7rem, calc(${height}px - 10rem))` }}
-              >
-                {accounts.items.map((account) => (
-                  <button
-                    key={account.id}
-                    type="button"
-                    aria-pressed={account.id === chosenAccount}
-                    class="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-ink-100 hover:bg-tint-strong aria-pressed:bg-tint-active"
-                    onClick={() => {
-                      onPickAccount(viewed.value, account.id);
-                      if (accountMenuRef.current)
-                        accountMenuRef.current.open = false;
-                      accountSummaryRef.current?.focus();
-                    }}
-                  >
-                    <span class="min-w-0 flex-1">
-                      <span class="block truncate text-[13px] font-medium">
-                        {account.label}
-                      </span>
-                      {account.email && account.email !== account.label && (
-                        <span class="block truncate text-xs text-ink-300">
-                          {account.email}
-                        </span>
-                      )}
-                    </span>
-                    {account.id === chosenAccount && (
-                      <Check class="h-4 w-4 flex-none" aria-hidden="true" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </details>
-          )}
-          {showAccounts && accountMissing && (
-            <p class="px-3 pt-1.5 text-[11.5px] text-accent-yellow">
-              This chat's account is no longer available. Choose another.
-            </p>
-          )}
+          <ModelPickerAccountMenu
+            viewed={viewed}
+            accounts={accounts}
+            chosenAccount={chosenAccount}
+            height={height}
+            onPickAccount={onPickAccount}
+          />
 
           {noAccounts ? (
             <p class="min-h-0 flex-1 overflow-y-auto px-5 py-8 text-center text-[13px] text-ink-300">
@@ -471,86 +293,22 @@ export function ModelPickerPanel({
                   .filter(Boolean)
                   .join(" / ");
                 return (
-                  <li
+                  <ModelPickerRow
                     key={row.key}
-                    role="presentation"
-                    class="model-picker-row"
-                    data-highlighted={index === active ? "true" : undefined}
-                    data-selected={row.key === currentKey ? "true" : undefined}
-                  >
-                    <button
-                      type="button"
-                      id={`${listId}-${index}`}
-                      data-index={index}
-                      role="option"
-                      aria-selected={row.key === currentKey}
-                      title={
-                        row.key === currentKey ? currentSelection : undefined
-                      }
-                      disabled={blocked}
-                      onClick={() => onChoose(row)}
-                      onMouseMove={() => {
-                        if (index !== active) setHighlight(index);
-                      }}
-                      class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md py-2 pl-2 pr-1 text-left disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      <span class="min-w-0 flex-1">
-                        <span class="block truncate text-[13px] font-medium text-ink-50">
-                          {row.label}
-                        </span>
-                        <span class="mt-0.5 flex items-center gap-1.5 text-xs text-ink-300">
-                          <ProviderIcon
-                            provider={row.provider}
-                            class="h-3 w-3 flex-none"
-                          />
-                          <span class="truncate">{details}</span>
-                        </span>
-                      </span>
-                      {row.key === currentKey && (
-                        <Check
-                          class="h-3.5 w-3.5 flex-none text-accent-blue"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {index < SHORTCUT_ROWS && !blocked && (
-                        <kbd
-                          class="hidden flex-none rounded border border-line bg-tint-strong px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-ink-300 md:block"
-                          aria-hidden="true"
-                        >
-                          {isMac ? "⌘" : "Ctrl "}
-                          {index + 1}
-                        </kbd>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFavorites((current) => {
-                          const next = modelPickerService.toggleFavorite(
-                            current,
-                            row.key,
-                          );
-                          modelFavoritesState.writeFavorites(next);
-                          return next;
-                        })
-                      }
-                      aria-pressed={starred}
-                      aria-label={
-                        starred
-                          ? `Remove ${row.label} from favorites`
-                          : `Add ${row.label} to favorites`
-                      }
-                      title={
-                        starred ? "Remove from favorites" : "Add to favorites"
-                      }
-                      class={`model-picker-icon-button self-center
-                              ${starred ? "text-accent-blue" : "text-ink-400 hover:text-ink-100"}`}
-                    >
-                      <Star
-                        class={`h-4 w-4 ${starred ? "fill-current" : ""}`}
-                      />
-                    </button>
-                  </li>
+                    row={row}
+                    index={index}
+                    listId={listId}
+                    highlighted={index === active}
+                    selected={row.key === currentKey}
+                    currentSelection={currentSelection}
+                    blocked={blocked}
+                    details={details}
+                    starred={starred}
+                    isMac={isMac}
+                    onChoose={() => onChoose(row)}
+                    onHighlight={() => setHighlight(index)}
+                    onToggleFavorite={() => toggleFavorite(row.key)}
+                  />
                 );
               })}
               {rows.length === 0 && (
