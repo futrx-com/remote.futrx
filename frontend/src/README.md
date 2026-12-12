@@ -6,7 +6,7 @@ Read [Frontend guardrails](../../.development/guardrails/frontend/README.md) bef
 
 ## Run locally
 
-Start the [Go backend](../../CONTRIBUTING.md#backend) on port 7682. From the repository root, run:
+Start the [Go backend](../../.development/setup/README.md#backend) on port 7682. From the repository root, run:
 
 ```sh
 cd frontend

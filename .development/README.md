@@ -1,6 +1,14 @@
 # Development
 
-The rules that keep the codebase consistent, and the checks that enforce them. They are written for both people and coding agents: read the guide for the part you are changing before you edit it, and run its check before you hand off.
+Everything for working on the code: setting it up, the rules it follows, and testing it on a QA server. It is written for both people and coding agents. Read the guide for the part you are changing before you edit it, and run its check before you hand off.
+
+| Topic                                         | Guide                           |
+| --------------------------------------------- | ------------------------------- |
+| Build, run, and test locally                  | [setup/](setup/README.md)       |
+| Rules and checks for the frontend and backend | [Guardrails](#guardrails) below |
+| Deploy and verify a change on a QA server     | [qa/](qa/README.md)             |
+
+For how the system fits together, read the [architecture overview](../ARCHITECTURE.md) and the [development documentation](../docs/dev/).
 
 ## Guardrails
 

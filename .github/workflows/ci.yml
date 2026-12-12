@@ -1,7 +1,7 @@
 # Validates pull requests and pushes to main/qa: the frontend (tests, lint,
 # build, architecture) and the backend's architecture. Backend tests and
 # builds and infra are not checked here. Every step runs the same way locally
-# (see CONTRIBUTING.md and .development/README.md).
+# (see .development/README.md).
 name: CI
 
 on:

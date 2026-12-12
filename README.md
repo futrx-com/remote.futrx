@@ -373,7 +373,7 @@ The full updater preserves project files and provider homes. Coordinate a mainte
 - [Frontend guardrails](.development/guardrails/frontend/README.md) — architecture rules and checks for frontend changes
 - [Backend guardrails](.development/guardrails/backend/README.md) — architecture rules and checks for backend changes
 - [Project philosophy](docs/01-overview/00-philosophy.md) — why Remote treats each project as a computer
-- [Contributing](CONTRIBUTING.md) — local development and contribution workflow
+- [Contributing](CONTRIBUTING.md) — issues, pull requests, and the contribution workflow
 - [Issue tracker](https://github.com/futrx-com/remote.futrx/issues) — bugs, ideas, and roadmap
 
 ## License
