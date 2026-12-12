@@ -547,7 +547,6 @@ If those questions have no concrete answers, the feature is not yet compatible w
 
 ## Related documentation
 
-- [Architecture](https://github.com/futrx-com/remote.futrx.com/blob/main/ARCHITECTURE.md) maps the single-host topology and trust boundaries.
 - [Threat model](../threat-model.md) evaluates concrete attacks and residual security risk.
 - [Known limitations](../known-limitations.md) records operational, scaling, durability, and product constraints.
 - [System overview](01-system-overview.md) describes the complete runtime and application layers.

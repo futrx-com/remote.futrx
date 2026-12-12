@@ -12,4 +12,4 @@ Use `useUsageDashboard` for platform reports, [`useProjectUsage`](hooks/useProje
 
 [User documentation](../../../../docs/02-workspaces/10-usage-and-cost.md).
 
-See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.
+See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

@@ -1,6 +1,6 @@
 # Threat model
 
-This document analyzes the security posture of remote.futrx: the trust boundaries it defends, the threats against each, what the code already does about them, and the residual gaps. It is written for operators deciding how to deploy the platform and for contributors changing security-relevant code. Read the [architecture](../ARCHITECTURE.md) first — this document assumes its vocabulary (host classes, layers, container model).
+This document analyzes the security posture of remote.futrx: the trust boundaries it defends, the threats against each, what the code already does about them, and the residual gaps. It is written for operators deciding how to deploy the platform and for contributors changing security-relevant code.
 
 ## Scope and method
 

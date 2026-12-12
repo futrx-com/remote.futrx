@@ -185,7 +185,7 @@ reusing another adapter's launch, protocol, and export.
 
 ## Rules for these folders
 
-From [Backend guardrails](../../../../GUARDRAILS.md):
+From [Backend guardrails](../../../../../.development/guardrails/backend/README.md):
 
 - An integration package may import its own feature's `service/` packages,
   other integration packages here (such as `runtime`, or `codex` from

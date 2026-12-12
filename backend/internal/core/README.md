@@ -16,4 +16,4 @@ standard library, third-party modules, and other core packages.
 | [version](version/) | `Release` and `ParseRelease`: parse release tags (an optional `v` prefix, legacy fourth components) and order them. The running binary's own version is stamped into `cmd/remote` as `main.buildVersion` and reaches the features through the wiring |
 
 Move something into core once two features need it, not before. The rules are
-in [Backend guardrails](../../GUARDRAILS.md#core).
+in [Backend guardrails](../../../.development/guardrails/backend/README.md#core).

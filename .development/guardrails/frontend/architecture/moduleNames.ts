@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const SOURCE_ROOT = fileURLToPath(new URL("../../src", import.meta.url));
+const SOURCE_ROOT = fileURLToPath(
+  new URL("../../../../frontend/src", import.meta.url),
+);
 const MODULE_EXTENSION = /\.(?:tsx?|jsx?|mts|mjs|cts|cjs)$/;
 
 export function checkModuleNames(): void {
