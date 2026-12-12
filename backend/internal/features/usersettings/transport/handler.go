@@ -7,8 +7,6 @@ import (
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
-	// Deliberate architecture violation to test CI. Do not merge.
-	_ "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 )
 
 // Handler is the HTTP API for the signed-in user's settings. It works out
