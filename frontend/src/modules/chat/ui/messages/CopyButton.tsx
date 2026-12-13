@@ -3,10 +3,12 @@ import { Check, Copy } from "@/core/ui/icons.tsx";
 
 export function CopyButton({
   text,
+  html,
   label,
   class: className = "",
 }: {
   text: () => string;
+  html?: () => string;
   label: string;
   class?: string;
 }) {
@@ -17,15 +19,34 @@ export function CopyButton({
     return () => window.clearTimeout(timer);
   }, [copied]);
 
+  async function copy() {
+    const clipboard = navigator.clipboard;
+    if (!clipboard) return;
+    const plain = text();
+    if (html && typeof ClipboardItem !== "undefined" && clipboard.write) {
+      try {
+        await clipboard.write([
+          new ClipboardItem({
+            "text/html": new Blob([html()], { type: "text/html" }),
+            "text/plain": new Blob([plain], { type: "text/plain" }),
+          }),
+        ]);
+        setCopied(true);
+        return;
+      } catch {
+        // Keep copying available when rich clipboard writes are blocked.
+      }
+    }
+    await clipboard.writeText(plain).then(
+      () => setCopied(true),
+      () => {},
+    );
+  }
+
   return (
     <button
       type="button"
-      onClick={() => {
-        void navigator.clipboard?.writeText(text()).then(
-          () => setCopied(true),
-          () => {},
-        );
-      }}
+      onClick={() => void copy()}
       class={`pressable grid h-7 w-7 flex-none place-items-center rounded-lg text-ink-400 hover:bg-tint-strong hover:text-ink-50 ${className}`}
       aria-label={copied ? "Copied" : label}
       title={copied ? "Copied" : label}

@@ -84,6 +84,12 @@ export function DataTable({
                 order.map((index) => rows[index]),
               )
             }
+            html={() =>
+              tableDataService.toHtml(
+                header,
+                order.map((index) => rows[index]),
+              )
+            }
           />
           <button
             type="button"

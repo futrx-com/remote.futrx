@@ -45,3 +45,10 @@ test("copies as spreadsheet cells without live formulas", () => {
     "name\tvalue\n'=HYPERLINK(1)\t-5%\n'+cmd\ta b",
   );
 });
+
+test("exports an HTML table with escaped cells and spreadsheet-safe text", () => {
+  assert.equal(
+    service.toHtml(["**Name**", "Value"], [["<img>&", "=2+2"], ["Missing"]]),
+    "<table><thead><tr><th>Name</th><th>Value</th></tr></thead><tbody><tr><td>&lt;img&gt;&amp;</td><td>'=2+2</td></tr><tr><td>Missing</td><td></td></tr></tbody></table>",
+  );
+});

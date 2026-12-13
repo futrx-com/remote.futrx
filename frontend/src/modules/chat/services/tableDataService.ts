@@ -95,6 +95,26 @@ class TableDataService {
       .join("\n");
   }
 
+  /** HTML clipboard representation for editors that accept rich tables. */
+  toHtml(header: string[], rows: string[][]): string {
+    const rowHtml = (row: string[], tag: "th" | "td") =>
+      "<tr>" +
+      header
+        .map((_, column) => {
+          const value = this.spreadsheetSafe(row[column] ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;");
+          return `<${tag}>${value}</${tag}>`;
+        })
+        .join("") +
+      "</tr>";
+
+    return `<table><thead>${rowHtml(header, "th")}</thead><tbody>${rows
+      .map((row) => rowHtml(row, "td"))
+      .join("")}</tbody></table>`;
+  }
+
   private spreadsheetSafe(cell: string): string {
     const value = this.plainText(cell).replace(/[\t\r\n]+/g, " ");
     const formula =
