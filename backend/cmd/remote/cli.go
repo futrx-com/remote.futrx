@@ -7,7 +7,6 @@ import (
 	"os"
 
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config"
 )
@@ -51,18 +50,13 @@ func runCLICommand(ctx context.Context, cfg config.Config, args []string) bool {
 			log.Fatalf("migrate-chats: %v", err)
 		}
 		return true
-	case "migrate-minimax":
-		if err := runMiniMaxCommand(cfg.DataDir, project.WorkspaceRoot, args[2:], os.Stdout); err != nil {
-			log.Fatalf("migrate-minimax: %v", err)
-		}
-		return true
 	case "setup-token":
 		if err := runSetupToken(ctx, cfg.DataDir, cfg.BaseURL, cfg.Auth.SetupTokenTTL, os.Stdout); err != nil {
 			log.Fatalf("setup-token: %v", err)
 		}
 		return true
 	default:
-		log.Fatalf("unknown command %q (supported commands: setup-token, migrate-chats, migrate-minimax, storage-version, storage-schema, storage-status)", command)
+		log.Fatalf("unknown command %q (supported commands: setup-token, migrate-chats, storage-version, storage-schema, storage-status)", command)
 		return true
 	}
 }
