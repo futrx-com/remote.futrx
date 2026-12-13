@@ -58,4 +58,4 @@ server on 127.0.0.1.
 - `features/user`: `UserDirectory` (`service/user_directory.go`)
   resolves user keys to addresses through the user service, which the wiring
   passes in. It is the `Directory` the `Mailer` uses.
-- The wiring supplies the SMTP dial timeout from `config/constants`.
+- The wiring passes the SMTP integration the feature's `SMTPDialTimeout`.

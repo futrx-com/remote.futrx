@@ -325,8 +325,6 @@ func (c *checker) classify(src location, importPath string) (class, target strin
 func legacyClass(dir string) string {
 	parts := strings.Split(dir, "/")
 	switch {
-	case dir == "internal/config":
-		return "core:config"
 	case parts[1] == "service":
 		return classLegacyService
 	case parts[1] == "stores":

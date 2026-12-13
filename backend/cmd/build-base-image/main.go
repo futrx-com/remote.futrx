@@ -21,7 +21,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/config"
+	"github.com/futrx-com/remote.futrx.com/cmd/internal/containerstack"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
@@ -51,11 +51,12 @@ func run(alias string, overwrite bool) error {
 	if err != nil {
 		return fmt.Errorf("configure agent modules: %w", err)
 	}
-	containerStack := config.NewContainerStack(
+	containerStack := containerstack.New(
 		lxcClient,
 		harnessModules.Profiles(),
-		config.ContainerStackOptions{
+		containerstack.Options{
 			ImageBuildProgress: newLogBuildProgressReporter(log.Default()),
+			LaunchTimeout:      coreconfig.LoadServer().ContainerLaunchTimeout,
 		},
 	)
 

@@ -561,7 +561,7 @@ If those questions have no concrete answers, the feature is not yet compatible w
 
 ## Code map
 
-- Container composition: [`backend/internal/config/containers.go`](../../backend/internal/config/containers.go)
+- Container composition: [`backend/cmd/internal/containerstack/stack.go`](../../backend/cmd/internal/containerstack/stack.go)
 - Durable mount and lifecycle policy: [`backend/internal/service/container/lifecycle/service.go`](../../backend/internal/service/container/lifecycle/service.go)
 - LXD runtime adapter: [`backend/internal/integration/containers/lifecycle/runtime.go`](../../backend/internal/integration/containers/lifecycle/runtime.go)
 - Resource envelope: [`backend/internal/integration/containers/resources/manager.go`](../../backend/internal/integration/containers/resources/manager.go)

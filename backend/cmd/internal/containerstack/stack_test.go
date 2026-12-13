@@ -1,9 +1,11 @@
-package config
+package containerstack_test
 
 import (
 	"context"
 	"io"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/cmd/internal/containerstack"
 )
 
 type stubContainerRunner struct{}
@@ -17,7 +19,7 @@ func (stubContainerRunner) RunStdin(context.Context, io.Reader, ...string) (stri
 }
 
 func TestContainerStackExposesCompleteCapabilityBundles(t *testing.T) {
-	stack := NewContainerStack(stubContainerRunner{}, nil, ContainerStackOptions{})
+	stack := containerstack.New(stubContainerRunner{}, nil, containerstack.Options{})
 
 	projects := stack.ProjectDependencies()
 	if projects.Lifecycle != stack.Lifecycle ||

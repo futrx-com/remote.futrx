@@ -11,7 +11,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // Handoff prepares one user send for its receiver, across every retry of
@@ -30,13 +29,13 @@ type Handoff struct {
 	incomingAfterSeq  int64
 	triedGiver        bool
 	tailAfterSeq      int64
-	tail              []conversation.Record
+	tail              []harness.HistoryRecord
 	// rejections counts the receiver's rejections of this send as too long.
 	rejections int
 	// unseen are the retained records after a returning receiver's
 	// bookmark, unseenAfterSeq.
 	unseenAfterSeq int64
-	unseen         []conversation.Record
+	unseen         []harness.HistoryRecord
 }
 
 // Prepare reads before compacting. The only reasons to compact are a measured
@@ -63,15 +62,15 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 		}
 	}
 	capacity := h.compaction.capacity(ctx, *dst, h.receiver)
-	historyFor := func(items json.RawMessage) conversation.History {
+	historyFor := func(items json.RawMessage) harness.History {
 		history := prepared.History
 		history.Records = nil
 		if len(items) > 0 {
-			history.Records = []conversation.Record{{Kind: "handoff_context", Provider: string(giver), AccountID: giverAccount, Seq: history.ThroughSeq, Data: items}}
+			history.Records = []harness.HistoryRecord{{Kind: "handoff_context", Provider: string(giver), AccountID: giverAccount, Seq: history.ThroughSeq, Data: items}}
 		}
 		return history
 	}
-	render := func(history conversation.History, method string) (string, string, error) {
+	render := func(history harness.History, method string) (string, string, error) {
 		dst.HistoryPrefix = ""
 		input, _, err := adapter.HistoryInput(history, dst.Prompt)
 		var staged string
@@ -405,7 +404,7 @@ func (h *Handoff) export(ctx context.Context, src chat.NativeSource, compact fun
 
 // compactOnReceiver returns the archived receiver session that compacted the
 // largest newest part of original, or "" when nothing fits.
-func (h *Handoff) compactOnReceiver(ctx context.Context, dst harnessservice.RunRequest, original json.RawMessage, historyFor func(json.RawMessage) conversation.History) (string, error) {
+func (h *Handoff) compactOnReceiver(ctx context.Context, dst harnessservice.RunRequest, original json.RawMessage, historyFor func(json.RawMessage) harness.History) (string, error) {
 	history, err := newIncomingHistory(ctx, original, h.receiver.Rules.Handoff)
 	if err != nil {
 		return "", err
@@ -437,7 +436,7 @@ func (h *Handoff) compactOnReceiver(ctx context.Context, dst harnessservice.RunR
 // appendRetained appends only the verified rows beyond the native boundary.
 // Keep native entries and portable records in order through every reduction
 // attempt.
-func appendRetained(native json.RawMessage, tail []conversation.Record) (json.RawMessage, error) {
+func appendRetained(native json.RawMessage, tail []harness.HistoryRecord) (json.RawMessage, error) {
 	if len(tail) == 0 {
 		return native, nil
 	}

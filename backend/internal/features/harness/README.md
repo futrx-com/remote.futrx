@@ -22,7 +22,9 @@ integration works, and how to add one, is in
 
 `service/` is split into subpackages, one level deep, so each part keeps its
 own entry point. A package with a `service.go` declares `Service` and `New`
-there.
+there. The feature root holds the types other features and `storage/` share:
+`ProviderID`, the history handed between harnesses (`History`,
+`HistoryRecord`), saved accounts, and quota readings.
 
 | Package | Entry point | Holds |
 | --- | --- | --- |
@@ -115,7 +117,10 @@ The feature reads no environment variables. `core/config` reads `HOME`,
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_CODE_HOME`, and the whole environment
 once at startup; `integration/builtin` passes them to every `NewFactory` as a
 `service.HostEnvironment`, and the login launcher starts commands from the same
-environment.
+environment. `core/config` also reads `AGENT_CAPABILITY_TIMEOUT`. The capability
+cache lifetimes, the credential sync timeout, and the host CLI version probe
+timeout are this feature's constants (`constants.go`), which the wiring passes
+in.
 
 ## Depends on
 
@@ -127,5 +132,4 @@ environment.
   through a temporary copy.
 - `service/project` and `service/auth` (legacy services): projects and the
   signed-in user.
-- `model/conversation`: the history records handed between harnesses.
 - `shared/output`: trimming CLI output kept in install errors.

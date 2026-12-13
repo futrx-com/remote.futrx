@@ -112,7 +112,7 @@ flowchart TD
 
 [`cmd/remote/main.go`](../../../backend/cmd/remote/main.go) calls the explicit
 composition root once. Project profiles configure
-[`config.NewContainerStack`](../../../backend/internal/config/containers.go),
+[`containerstack.New`](../../../backend/cmd/internal/containerstack/stack.go),
 and [`service.New`](../../../backend/internal/service/services.go) builds one
 `module.Runtime` and injects it through each consumer's narrow interface. This
 keeps registration order, identity, auth, and metadata consistent across all

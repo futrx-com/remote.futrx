@@ -1,18 +1,6 @@
 [
   {
     "rule": "legacy-freeze",
-    "path": "internal/config/config.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/constants/runtime_assets.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/containers.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/integration/containers/assets/publisher.go"
   },
   {
@@ -118,10 +106,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/integration/lxc/client.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/model/conversation/history.go"
   },
   {
     "rule": "legacy-freeze",

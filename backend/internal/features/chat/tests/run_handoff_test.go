@@ -16,10 +16,10 @@ import (
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 type switchingProvider struct {
@@ -39,7 +39,7 @@ type switchingProvider struct {
 	directText              string
 	directRows              json.RawMessage
 	summaryText             string
-	histories               []conversation.History
+	histories               []harness.History
 	fail                    bool
 	interrupt               bool
 	missing                 bool
@@ -55,7 +55,7 @@ func (p *switchingProvider) ID() harnessservice.ProviderID { return p.id }
 func (p *switchingProvider) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
 	return harnessservice.Capabilities{}, nil
 }
-func (p *switchingProvider) HistoryInput(h conversation.History, input string) (string, string, error) {
+func (p *switchingProvider) HistoryInput(h harness.History, input string) (string, string, error) {
 	p.histories = append(p.histories, h)
 	if p.id == harnessservice.ProviderCodex || p.id == harnessservice.ProviderID("minimax") {
 		return codexHistoryInput(h, input)
@@ -361,7 +361,7 @@ func TestHandoffExportsWithoutCompactingAndResumesReturningReceiver(t *testing.T
 		}
 		before, rest, found := strings.Cut(delivered, "BEGIN_REMOTE_HISTORY\n")
 		raw, _, ended := strings.Cut(rest, "\nEND_REMOTE_HISTORY")
-		var transfer conversation.History
+		var transfer harness.History
 		if !found || !ended || before == "" || json.Unmarshal([]byte(raw), &transfer) != nil || len(transfer.Records) != 1 || transfer.Records[0].Kind != "handoff_context" {
 			t.Fatal("missing native context envelope")
 		}
@@ -1190,7 +1190,7 @@ func TestInterruptedHandoffBetweenAccountsOfOneHarness(t *testing.T) {
 // codexHistoryInput formats history as the Codex and MiniMax receivers do:
 // the shared format, refused when it exceeds the 1 MiB of text the pinned
 // Codex app-server accepts in one turn.
-func codexHistoryInput(h conversation.History, input string) (string, string, error) {
+func codexHistoryInput(h harness.History, input string) (string, string, error) {
 	const maxTurnInputChars = 1 << 20
 	prompt, method, err := harnessservice.PromptWithHistory(h, input)
 	if err == nil && len(prompt) > maxTurnInputChars && utf8.RuneCountInString(prompt) > maxTurnInputChars {

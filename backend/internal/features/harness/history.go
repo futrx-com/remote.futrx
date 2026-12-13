@@ -1,10 +1,12 @@
-// Package conversation defines the history Remote can carry between harnesses.
-// It intentionally excludes runtime diagnostics and private native session state.
-package conversation
+package harness
 
 import "encoding/json"
 
-type Record struct {
+// HistoryRecord is one entry of the history Remote carries from one harness
+// to another: a message, a tool call or its result, or the context a giver's
+// native compaction exported. It leaves out runtime diagnostics and each
+// CLI's private native session state.
+type HistoryRecord struct {
 	Seq        int64           `json:"seq"`
 	EndSeq     int64           `json:"endSeq,omitempty"`
 	TurnID     string          `json:"turnId,omitempty"`
@@ -24,10 +26,11 @@ type Record struct {
 }
 
 // History identifies a delivery boundary on a branch. It can carry portable
-// recovery records or the ordered context exported from the giver’s native compaction.
+// recovery records or the ordered context exported from the giver's native
+// compaction.
 type History struct {
-	BranchID   string   `json:"branchId"`
-	AfterSeq   int64    `json:"afterSeq"`
-	ThroughSeq int64    `json:"throughSeq"`
-	Records    []Record `json:"records"`
+	BranchID   string          `json:"branchId"`
+	AfterSeq   int64           `json:"afterSeq"`
+	ThroughSeq int64           `json:"throughSeq"`
+	Records    []HistoryRecord `json:"records"`
 }

@@ -1,7 +1,13 @@
-package config
+// Package containerstack builds the project-container services and their LXD
+// and host-filesystem adapters, which the commands that start Remote, build
+// its base image, and upgrade workspaces share. It stays with the commands
+// until the container code becomes a feature.
+package containerstack
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	"time"
+
+	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
 	containerbaseimage "github.com/futrx-com/remote.futrx.com/internal/integration/containers/baseimage"
@@ -27,11 +33,11 @@ import (
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
 )
 
+// hostMappedUID is the host user ID a container's first user maps to.
 const hostMappedUID = 1000000
 
-// ContainerStack is the composition root for container application services
-// and their LXD/host-filesystem adapters.
-type ContainerStack struct {
+// Stack holds the container services and the adapters they run on.
+type Stack struct {
 	Lifecycle     *servicelifecycle.Service
 	Inspection    *serviceinspection.Service
 	Credentials   *servicecredentials.Service
@@ -45,16 +51,18 @@ type ContainerStack struct {
 	UserSetup     *containerusersetup.Provisioner
 }
 
-// ContainerStackOptions supplies presentation dependencies to the container
-// composition root.
-type ContainerStackOptions struct {
+// Options are what a command may set on the stack.
+type Options struct {
+	// ImageBuildProgress reports a base image build's progress, or is nil.
 	ImageBuildProgress serviceimage.ProgressReporter
+	// LaunchTimeout bounds launching a container, or is 0 for no limit.
+	LaunchTimeout time.Duration
 }
 
 // ProjectDependencies exposes only the capabilities consumed by project
 // policy. Each capability can be replaced independently in tests or by a
 // different runtime adapter.
-func (s ContainerStack) ProjectDependencies() projectservice.ContainerDependencies {
+func (s Stack) ProjectDependencies() projectservice.ContainerDependencies {
 	return projectservice.ContainerDependencies{
 		Lifecycle:   s.Lifecycle,
 		Environment: s.Environment,
@@ -67,8 +75,8 @@ func (s ContainerStack) ProjectDependencies() projectservice.ContainerDependenci
 
 // HarnessDependencies exposes only the capabilities used while preparing a
 // container for an agent provider.
-func (s ContainerStack) HarnessDependencies() provisioning.ContainerDependencies {
-	return provisioning.ContainerDependencies{
+func (s Stack) HarnessDependencies() harnessprovisioning.ContainerDependencies {
+	return harnessprovisioning.ContainerDependencies{
 		CLI:           s.CLI,
 		Credentials:   s.Credentials,
 		Workspace:     s.Workspace,
@@ -77,11 +85,13 @@ func (s ContainerStack) HarnessDependencies() provisioning.ContainerDependencies
 	}
 }
 
-func NewContainerStack(
+// New builds the stack over runner, the lxc command, for the harness CLIs'
+// provisioning profiles.
+func New(
 	runner command.Runner,
-	configuredProfiles []provisioning.Profile,
-	options ContainerStackOptions,
-) ContainerStack {
+	configuredProfiles []harnessprovisioning.Profile,
+	options Options,
+) Stack {
 	profiles := serviceprofiles.NewCatalog(configuredProfiles)
 	publisher := assets.NewPublisher(runner)
 	credentialTransfer := containercredentials.NewAdapter(runner)
@@ -108,7 +118,7 @@ func NewContainerStack(
 	)
 	resources := containerresources.NewManager(runner)
 	lifecycle := servicelifecycle.NewService(
-		containerlifecycle.NewClient(runner, envDuration("FUTRX_LAUNCH_TIMEOUT", 0)),
+		containerlifecycle.NewClient(runner, options.LaunchTimeout),
 		serviceimage.Alias,
 		hostfs.NewWorkspacePreparer(hostMappedUID, hostMappedUID),
 		resources,
@@ -125,7 +135,7 @@ func NewContainerStack(
 		Credentials:   inspectionAdapter,
 	})
 
-	return ContainerStack{
+	return Stack{
 		Lifecycle:     lifecycle,
 		Inspection:    inspection,
 		Credentials:   credentials,

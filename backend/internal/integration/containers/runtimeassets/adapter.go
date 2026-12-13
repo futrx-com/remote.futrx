@@ -5,12 +5,15 @@ package runtimeassets
 import (
 	"context"
 	"fmt"
+	"time"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
 )
+
+// ensureTimeout bounds publishing one preparation's runtime assets.
+const ensureTimeout = 30 * time.Second
 
 // Adapter publishes the selected provider's non-secret runtime configuration.
 // Content is declared by the provider profile and verified on every
@@ -40,7 +43,7 @@ func (a *Adapter) Ensure(
 		return command.ErrUnavailable
 	}
 
-	dctx, cancel := context.WithTimeout(ctx, configconstants.RuntimeAssetEnsureTimeout)
+	dctx, cancel := context.WithTimeout(ctx, ensureTimeout)
 	defer cancel()
 	created := make(map[string]struct{}, len(assetsToPublish))
 	for _, asset := range assetsToPublish {

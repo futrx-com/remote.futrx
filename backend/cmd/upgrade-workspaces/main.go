@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/config"
+	"github.com/futrx-com/remote.futrx.com/cmd/internal/containerstack"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
@@ -34,13 +34,13 @@ func main() {
 	}
 	flag.Parse()
 
-	cfg := config.Load()
+	cfg := coreconfig.LoadServer()
 	lxcClient := lxc.New()
 	harnessModules, err := harnessbuiltin.NewCatalog(coreconfig.LoadHost())
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}
-	containerStack := config.NewContainerStack(lxcClient, harnessModules.Profiles(), config.ContainerStackOptions{})
+	containerStack := containerstack.New(lxcClient, harnessModules.Profiles(), containerstack.Options{LaunchTimeout: cfg.ContainerLaunchTimeout})
 	services, err := openWorkspaceServices(cfg.DataDir, project.WorkspaceRoot, lxcClient, containerStack.ProjectDependencies())
 	if err != nil {
 		log.Fatalf("init services: %v", err)

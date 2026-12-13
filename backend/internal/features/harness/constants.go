@@ -1,5 +1,7 @@
 package harness
 
+import "time"
+
 const (
 	// DefaultApprovalPolicy asks only when an operation requires escalation.
 	DefaultApprovalPolicy = "on-request"
@@ -30,3 +32,23 @@ const AccountsFileVersion = 1
 // QuotaFile is the file in the data directory that keeps the last
 // plan-limit reading of each provider account (mode 0600).
 const QuotaFile = "agent-quota.json"
+
+// How long each kind of capability catalog is kept before it is read again,
+// and the limits on reaching a provider's CLI outside a run.
+const (
+	// CapabilityCacheTTL keeps a fully live, warning-free catalog.
+	CapabilityCacheTTL = 24 * time.Hour
+	// DegradedCapabilityCacheTTL keeps a catalog read from a fallback, or one
+	// with warnings, for less time than a healthy one.
+	DegradedCapabilityCacheTTL = 2 * time.Hour
+	// TransientCapabilityCacheTTL keeps, for only a moment, a catalog read
+	// while a project's container was not running, such as during an update,
+	// or by a probe that ran out of time.
+	TransientCapabilityCacheTTL = 30 * time.Second
+	// CredentialSyncTimeout bounds the best-effort copy of refreshed provider
+	// credentials from a project container back to the host after a run.
+	CredentialSyncTimeout = 30 * time.Second
+	// HostCLIVersionTimeout bounds each version probe of a CLI installed on
+	// the host.
+	HostCLIVersionTimeout = 15 * time.Second
+)

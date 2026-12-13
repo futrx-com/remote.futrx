@@ -10,9 +10,9 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // Adapter is Codex's RemoteHarnessAdapter, which runs turns through
@@ -151,6 +151,6 @@ func (Adapter) SessionFiles(id string) []string {
 
 // HistoryInput quotes another harness's history ahead of prompt, within
 // the app server's limit for one turn.
-func (Adapter) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+func (Adapter) HistoryInput(history harness.History, prompt string) (string, string, error) {
 	return HistoryInput(history, prompt)
 }

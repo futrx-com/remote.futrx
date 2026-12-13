@@ -21,14 +21,16 @@ import (
 	"time"
 
 	remote "github.com/futrx-com/remote.futrx.com"
-	"github.com/futrx-com/remote.futrx.com/internal/config"
+	"github.com/futrx-com/remote.futrx.com/cmd/internal/containerstack"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
@@ -54,7 +56,7 @@ func main() {
 	// Configuration
 	////////////////////////////////////////
 	ctx, cancel := context.WithCancel(context.Background())
-	cfg := config.Load()
+	cfg := coreconfig.LoadServer()
 
 	if runCLICommand(ctx, cfg, os.Args) {
 		cancel()
@@ -64,7 +66,7 @@ func main() {
 	if err := serveMigrationScreen(cfg.Addr(), cfg.DataDir); err != nil {
 		log.Fatalf("migration screen: %v", err)
 	}
-	publicHostname, err := config.PublicHostname(cfg.BaseURL)
+	publicHostname, err := coreconfig.PublicHostname(cfg.BaseURL)
 	if err != nil {
 		log.Fatalf("configure public hostname: %v", err)
 	}
@@ -95,7 +97,7 @@ func main() {
 	appBackends := service.NewApplicationBackends(
 		filepath.Join(cfg.DataDir, applications.StoreDir),
 		appRegistry,
-		cfg.Applications.GoTool,
+		cfg.ApplicationGoTool,
 		applicationEvents,
 	)
 	// Backends a previous server left running (it crashed or was killed before
@@ -114,10 +116,10 @@ func main() {
 	defer cancel()
 
 	lxcRunner := lxc.New()
-	containerStack := config.NewContainerStack(
+	containerStack := containerstack.New(
 		lxcRunner,
 		harnessModules.Profiles(),
-		config.ContainerStackOptions{},
+		containerstack.Options{LaunchTimeout: cfg.ContainerLaunchTimeout},
 	)
 	// Applications are installed through the same lxc runner, and an
 	// application that needs a host-side executable has it installed beneath
@@ -189,18 +191,18 @@ func main() {
 		Permissions:       permissionService,
 		Auth:              authService,
 		Users:             users,
-		AuditRetention:    cfg.Audit.RetentionMonths,
+		AuditRetention:    cfg.AuditRetentionMonths,
 		AuthBaseURL:       cfg.BaseURL,
 		HarnessContainers: containerStack.HarnessDependencies(),
 		ContainerStates:   containerStack.Lifecycle,
 		HarnessModules:    harnessModules,
 		HarnessOptions: service.HarnessOptions{
-			CapabilityTimeout:          cfg.Harness.CapabilityTimeout,
-			CapabilityCacheTTL:         cfg.Harness.CapabilityCacheTTL,
-			DegradedCapabilityCacheTTL: cfg.Harness.DegradedCapabilityCacheTTL,
-			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
+			CapabilityTimeout:          cfg.AgentCapabilityTimeout,
+			CapabilityCacheTTL:         harness.CapabilityCacheTTL,
+			DegradedCapabilityCacheTTL: harness.DegradedCapabilityCacheTTL,
+			CredentialSyncTimeout:      harness.CredentialSyncTimeout,
 
-			TransientCapabilityCacheTTL: cfg.Harness.TransientCapabilityCacheTTL,
+			TransientCapabilityCacheTTL: harness.TransientCapabilityCacheTTL,
 			Environ:                     host.Environ,
 		},
 		AppRegistry:          appRegistry,
@@ -300,18 +302,18 @@ const shutdownTimeout = 5 * time.Second
 // newAuthService composes the runtime auth service over the auth files in the
 // data directory and the deployment's account-security policy. It reads users through a view with no
 // removal cleanup; see the note where main calls it.
-func newAuthService(ctx context.Context, cfg config.Config, users *userservice.Service) (*authservice.Service, error) {
+func newAuthService(ctx context.Context, cfg coreconfig.Server, users *userservice.Service) (*authservice.Service, error) {
 	return service.NewAuth(
 		ctx,
 		cfg.DataDir,
 		users,
 		cfg.BaseURL,
 		service.AuthOptions{
-			PendingLoginTTL:     cfg.Auth.PendingLoginTTL,
-			EnrollmentTTL:       cfg.Auth.EnrollmentTTL,
-			RecoveryCodeCount:   cfg.Auth.RecoveryCodeCount,
-			SessionHistoryLimit: cfg.Auth.SessionHistoryLimit,
-			SetupTokenTTL:       cfg.Auth.SetupTokenTTL,
+			PendingLoginTTL:     auth.PendingLoginTTL,
+			EnrollmentTTL:       auth.EnrollmentTTL,
+			RecoveryCodeCount:   auth.RecoveryCodeCount,
+			SessionHistoryLimit: auth.SessionHistoryLimit,
+			SetupTokenTTL:       cfg.SetupTokenTTL,
 		},
 	)
 }
