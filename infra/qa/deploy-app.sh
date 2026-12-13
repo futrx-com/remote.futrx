@@ -131,7 +131,7 @@ rollback() {
 . infra/lib/chat-migration.sh
 remote_check_storage_compatibility "$stage_dir/remote" "$install_dir/data"
 install -m 0755 "$stage_dir/remote" "$binary"
-if ! remote_migrate_conversations "$binary" "$install_dir/data" "$service_name"; then
+if ! remote_migrate_conversations "$binary" "$install_dir/data" "$service_name" "$install_dir" "$app_version"; then
     if [ ! -d "$install_dir/data/conversation-migration" ]; then rollback; fi
     exit 1
 fi
@@ -147,6 +147,7 @@ if ! wait_for_http_health http://127.0.0.1:7682/ 30; then
     exit 1
 fi
 
+remote_clear_upgrade_page
 deployed_sha="$(git rev-parse --verify 'HEAD^{commit}')"
 if [ "$deployed_sha" != "$candidate_sha" ]; then
     rollback

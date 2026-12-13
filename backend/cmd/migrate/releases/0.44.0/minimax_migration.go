@@ -15,24 +15,17 @@ package main
 //     agent-home/withcodex/minimax so Codex resumes the chats' threads. The
 //     old folder is left in place.
 //
-// The server runs it once on start, before it opens the conversations, and
-// records that it is done in miniMaxReceipt; `remote migrate-minimax`, with
-// the server stopped, runs it again by hand, and `-dry-run` only reports.
-// Every step is idempotent: a second run finds nothing to move.
-
+// The release runner invokes this program while chat writes are paused.
 import (
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
-	"strings"
-	"time"
 
-	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 // The retired harness's provider ID, the ID of the harness that replaced
@@ -44,8 +37,7 @@ const (
 	miniMaxMovedLabelNote = " (MiniMax)"
 )
 
-// miniMaxReceipt is the file in DATA_DIR that records the move as done, so
-// later starts skip it.
+// Early 0.44.0 installations may already have completed the startup migration.
 const miniMaxReceipt = "migrations/minimax-to-withcodex"
 
 // miniMaxMigration is one run of the move.
@@ -62,48 +54,25 @@ type miniMaxStep struct {
 	run  func(m miniMaxMigration) (string, error)
 }
 
-// migrateLegacyMiniMaxOnStart runs the move once, before the server opens
-// the conversations, unless miniMaxReceipt records it as done. A failure is
-// logged and leaves no receipt, so the next start tries again; every step
-// writes atomically, so a partial move resumes.
-func migrateLegacyMiniMaxOnStart(dataDir, projectsRoot string) {
-	receipt := filepath.Join(dataDir, miniMaxReceipt)
-	if _, err := os.Stat(receipt); err == nil {
-		return
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		log.Printf("MiniMax migration: check %s: %v", receipt, err)
-		return
+func main() {
+	dryRun := flag.Bool("dry-run", false, "report changes without writing them")
+	flag.Parse()
+	dataDir := os.Getenv("DATA_DIR")
+	if dataDir == "" {
+		log.Fatal("DATA_DIR is required")
 	}
-	var report strings.Builder
-	if err := runMiniMaxMigration(dataDir, projectsRoot, false, &report); err != nil {
-		log.Printf("MiniMax migration failed, retrying on the next start: %v", err)
-		return
-	}
-	if moved := strings.TrimSpace(report.String()); moved != "" {
-		log.Printf("MiniMax migration:\n%s", moved)
-	}
-	if err := os.MkdirAll(filepath.Dir(receipt), corestorage.DirMode); err != nil {
-		log.Printf("MiniMax migration: record it as done: %v", err)
-		return
-	}
-	stamp := []byte(time.Now().UTC().Format(time.RFC3339) + "\n" + report.String())
-	if err := corestorage.ReplaceFile(receipt, stamp, corestorage.FileMode); err != nil {
-		log.Printf("MiniMax migration: record it as done: %v", err)
+	if err := migrateRelease(dataDir, project.WorkspaceRoot, *dryRun, os.Stdout); err != nil {
+		log.Fatal(err)
 	}
 }
 
-// runMiniMaxCommand runs `remote migrate-minimax [-dry-run]` with args, the
-// arguments after the command, writing its report to out.
-func runMiniMaxCommand(dataDir, projectsRoot string, args []string, out io.Writer) error {
-	flags := flag.NewFlagSet("migrate-minimax", flag.ContinueOnError)
-	dryRun := flags.Bool("dry-run", false, "report what would change without writing anything")
-	if err := flags.Parse(args); err != nil {
+func migrateRelease(dataDir, projectsRoot string, dryRun bool, out io.Writer) error {
+	if _, err := os.Stat(filepath.Join(dataDir, miniMaxReceipt)); err == nil {
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if *dryRun {
-		fmt.Fprintln(out, "dry run: nothing is written")
-	}
-	return runMiniMaxMigration(dataDir, projectsRoot, *dryRun, out)
+	return runMiniMaxMigration(dataDir, projectsRoot, dryRun, out)
 }
 
 // runMiniMaxMigration moves every store, writing one line per store that

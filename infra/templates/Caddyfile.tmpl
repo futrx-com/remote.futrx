@@ -30,6 +30,30 @@ ${HOSTNAME} {
         respond 403
     }
     reverse_proxy 127.0.0.1:${SERVICE_PORT}
+
+    # During an upgrade the backend can briefly have no listener. Only the
+    # main site may serve this public file, with the same 503 as the live screen.
+    handle_errors 502 504 {
+        @upgrading {
+            method GET HEAD
+            file {
+                root /run/remote-futrx-upgrade
+                try_files /updating.html
+            }
+        }
+        handle @upgrading {
+            root * /run/remote-futrx-upgrade
+            rewrite * /updating.html
+            header Cache-Control no-store
+            header Retry-After 3
+            file_server {
+                status 503
+            }
+        }
+        handle {
+            respond "{err.status_text}" {err.status_code}
+        }
+    }
 }
 
 # Manifest-defined <label>--<project>.<host> origins use the platform wildcard.

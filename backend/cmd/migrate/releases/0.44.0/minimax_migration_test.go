@@ -202,45 +202,22 @@ func TestMiniMaxMovedLabelStaysWithinTheLimit(t *testing.T) {
 	}
 }
 
-func TestMiniMaxMigrationRunsOnceOnStart(t *testing.T) {
+func TestReleaseSkipsCompletedStartupMigration(t *testing.T) {
 	dataDir, projectsRoot := t.TempDir(), t.TempDir()
 	writeMiniMaxFixtures(t, dataDir, projectsRoot)
-
-	migrateLegacyMiniMaxOnStart(dataDir, projectsRoot)
-	if keys := readMiniMaxFile(t, filepath.Join(dataDir, miniMaxAPIKeysFile)); strings.Contains(keys, `"minimax"`) {
-		t.Fatalf("the start did not move the key: %s", keys)
-	}
-	receipt := readMiniMaxFile(t, filepath.Join(dataDir, miniMaxReceipt))
-	if !strings.Contains(receipt, "saved accounts: 2 account(s) moved") {
-		t.Fatalf("receipt = %q", receipt)
-	}
-
-	// Once done, a later start leaves even new data alone.
-	if err := os.WriteFile(filepath.Join(dataDir, miniMaxAPIKeysFile), []byte(`{"minimax":"sk-again"}`), 0o600); err != nil {
+	receipt := filepath.Join(dataDir, miniMaxReceipt)
+	if err := os.MkdirAll(filepath.Dir(receipt), 0700); err != nil {
 		t.Fatal(err)
 	}
-	migrateLegacyMiniMaxOnStart(dataDir, projectsRoot)
-	if keys := readMiniMaxFile(t, filepath.Join(dataDir, miniMaxAPIKeysFile)); keys != `{"minimax":"sk-again"}` {
-		t.Fatalf("a later start moved data again: %s", keys)
+	if err := os.WriteFile(receipt, nil, 0600); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestMiniMaxCommandDryRunWritesNothing(t *testing.T) {
-	dataDir, projectsRoot := t.TempDir(), t.TempDir()
-	writeMiniMaxFixtures(t, dataDir, projectsRoot)
 	before := miniMaxSnapshot(t, dataDir, projectsRoot)
-	var out bytes.Buffer
-	if err := runMiniMaxCommand(dataDir, projectsRoot, []string{"-dry-run"}, &out); err != nil {
+	if err := migrateRelease(dataDir, projectsRoot, false, &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
-	}
-	if !strings.HasPrefix(out.String(), "dry run: nothing is written\n") || !strings.Contains(out.String(), "would be moved") {
-		t.Fatalf("report = %s", out.String())
 	}
 	if miniMaxSnapshot(t, dataDir, projectsRoot) != before {
-		t.Fatal("a dry run changed files")
-	}
-	if _, err := os.Stat(filepath.Join(dataDir, miniMaxReceipt)); err == nil {
-		t.Fatal("a dry run recorded the move as done")
+		t.Fatal("already migrated installation changed")
 	}
 }
 

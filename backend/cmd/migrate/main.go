@@ -17,6 +17,7 @@ import (
 func main() {
 	target := flag.String("target-version", "", "release through which to apply scripts; with --host, empty applies every script in this build")
 	host := flag.Bool("host", false, "apply host scripts once for this server")
+	offline := flag.Bool("offline", false, "with --host, apply scripts that require chat writes to be paused")
 	project := flag.String("project-id", "", "persistent project ID for migration receipts")
 	container := flag.String("container", "", "running project container")
 	created := flag.String("created-release", "", "release that created the project, if known")
@@ -27,7 +28,7 @@ func main() {
 		if *project != "" || *container != "" || *created != "" || flag.NArg() != 0 {
 			log.Fatal("usage: migrate --host [--target-version RELEASE]")
 		}
-		runner, err := newHostRunner(runHostScript, *target, config.Load().DataDir)
+		runner, err := newHostRunner(runHostScript, *target, config.Load().DataDir, *offline)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -36,7 +37,7 @@ func main() {
 		}
 		return
 	}
-	if *container == "" || *project == "" || *target == "" || flag.NArg() != 0 {
+	if *offline || *container == "" || *project == "" || *target == "" || flag.NArg() != 0 {
 		log.Fatal("usage: migrate --target-version RELEASE --project-id ID --container NAME [--created-release RELEASE]")
 	}
 	runner, err := newRunner(lxc.New(), *target, config.Load().DataDir)

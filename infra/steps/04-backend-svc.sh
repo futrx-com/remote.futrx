@@ -116,7 +116,7 @@ fi
 # Chat writers must be stopped before reading the legacy source. This
 # phase has its own lifetime; the 30-second HTTP deadline starts only below.
 log "Migrating conversation storage"
-if ! remote_migrate_conversations "$INSTALL_DIR/backend/remote" "$INSTALL_DIR/data" "$SERVICE_NAME"; then
+if ! remote_migrate_conversations "$INSTALL_DIR/backend/remote" "$INSTALL_DIR/data" "$SERVICE_NAME" "$INSTALL_DIR" "$migration_release"; then
     err "Conversation migration failed; chat remains paused. Fix the reported source issue and rerun the upgrade to resume."
     exit 1
 fi
@@ -160,6 +160,7 @@ if ! wait_for_http_health "http://127.0.0.1:${SERVICE_PORT}/" 30; then
     journalctl -u "$SERVICE_NAME" -n 30 --no-pager >&2 || true
     exit 1
 fi
+remote_clear_upgrade_page
 ok "backend responding"
 
 if ! complete_legacy_service_migration "$LEGACY_SERVICE_NAME" "$LEGACY_SERVICE_UNIT_PATH"; then

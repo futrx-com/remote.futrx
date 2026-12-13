@@ -13,7 +13,7 @@ import (
 	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
 )
 
-//go:embed releases
+//go:embed releases/*/meta.json releases/*/*.sh
 var releases embed.FS
 
 var migrationID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -27,6 +27,7 @@ type migration struct {
 	id      string
 	script  string
 	host    string
+	offline bool
 }
 
 // catalog reads every release folder and returns those through target, in
@@ -50,7 +51,8 @@ func catalog(files fs.FS, target coreversion.Release) ([]migration, error) {
 			return nil, err
 		}
 		var manifest struct {
-			ID string `json:"id"`
+			ID      string `json:"id"`
+			Offline bool   `json:"offline"`
 		}
 		if err := json.Unmarshal(meta, &manifest); err != nil {
 			return nil, fmt.Errorf("%s/meta.json: %w", dir, err)
@@ -67,6 +69,9 @@ func catalog(files fs.FS, target coreversion.Release) ([]migration, error) {
 		if err != nil {
 			return nil, err
 		}
+		if manifest.Offline && host == "" {
+			return nil, fmt.Errorf("%s: offline requires host.sh", dir)
+		}
 		if script == "" && host == "" {
 			return nil, fmt.Errorf("%s: needs migrate.sh, host.sh, or both", dir)
 		}
@@ -76,7 +81,7 @@ func catalog(files fs.FS, target coreversion.Release) ([]migration, error) {
 			return nil, fmt.Errorf("%s: host.sh may ship only in a MAJOR.MINOR.0 release", dir)
 		}
 		if target == nil || release.Compare(target) <= 0 {
-			selected = append(selected, migration{release, manifest.ID, script, host})
+			selected = append(selected, migration{release: release, id: manifest.ID, script: script, host: host, offline: manifest.Offline})
 		}
 	}
 	slices.SortFunc(selected, func(a, b migration) int { return a.release.Compare(b.release) })

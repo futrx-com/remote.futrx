@@ -208,7 +208,7 @@ rollback() {
 . "$stage_dir/infra/lib/chat-migration.sh"
 remote_check_storage_compatibility "$candidate_binary" "$install_dir/data"
 mv -f "$candidate_binary" "$binary"
-if ! remote_migrate_conversations "$binary" "$install_dir/data" "$service_name"; then
+if ! remote_migrate_conversations "$binary" "$install_dir/data" "$service_name" "$stage_dir" "$app_version"; then
     if [ ! -d "$install_dir/data/conversation-migration" ]; then rollback; fi
     exit 1
 fi
@@ -230,6 +230,7 @@ if ! systemctl is-active --quiet "$service_name"; then
     exit 1
 fi
 
+remote_clear_upgrade_page
 printf 'QA_DEPLOYED_VERSION=%s\n' "$app_version"
 REMOTE
 
