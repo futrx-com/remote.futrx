@@ -55,7 +55,7 @@ These are the constraints worth understanding before you deploy or rely on remot
 - **Agent modules are compiled in, not runtime plugins.** Each provider package
   owns a validated factory combining its adapter, auth, feature policy, and
   provisioning profile. A new integration still requires an explicit reviewed
-  factory entry in `internal/config/harnesses.go`, followed by a rebuild and
+  factory entry in `builtin.CLIs` (`features/harness/integration/builtin`), followed by a rebuild and
   deployment.
   Remote does not load third-party provider modules from configuration or
   shared objects.
@@ -80,10 +80,14 @@ These are the constraints worth understanding before you deploy or rely on remot
   but swaps the tokens it syncs back (see
   [threat model](threat-model.md) finding 8). Kimi still retains only one host
   login.
-- **MiniMax identities are installation-wide named Token Plan subscription keys.** Each key is stored in a
+- **Keys for other providers' models are installation-wide named API keys.**
+  [Claude Code or Codex with another provider's models](02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
+  such as MiniMax (Claude) or MiniMax (Codex), use administrator-managed keys.
+  Each key is stored in a
   mode-`0600` control-plane file without application-level encryption, and only
-  the chat's selected key is injected into that MiniMax run. MiniMax uses a separate `/root/.minimax`
-  runtime home, but container root can also read the other mounted provider
+  the chat's selected key is injected into that run. Each provider uses a
+  separate runtime home under `/root/.withclaude` or `/root/.withcodex`, but
+  container root can also read the other mounted provider
   homes; that separation is not a security boundary.
 - **Codex's API-key guard inspects only the host record.** Remote rejects a
   host `auth.json` explicitly marked `apikey`, clears `OPENAI_API_KEY`, and
@@ -109,12 +113,15 @@ These are the constraints worth understanding before you deploy or rely on remot
   prefer native forks at saved checkpoints. Missing or unsupported checkpoints,
   including older history without them, and missing-session recovery start
   fresh with retained user and assistant messages, tool calls/results and
-  attachments. A harness switch delivers the native context exposed after the
-  giver compacts a fork. Antigravity currently supports receiving only.
-  A receiver can reject an export that exceeds its input capacity.
+  attachments. A harness switch delivers the giver's native context, which
+  the giver compacts on a fork when it does not fit the receiver. Antigravity
+  cannot compact as a giver, so its history is trimmed from the oldest turn
+  instead, losing early details. A receiver can reject an export that exceeds
+  its input capacity.
 - **Provider Plan modes differ.** Remote forwards provider-native Default and
   Plan modes instead of adding workflow prompts. Claude Plan is read-only;
-  Codex and MiniMax Plan use a Codex-harness collaboration-instruction preset
+  Codex Plan, also in Codex with other providers' models, uses a Codex-harness
+  collaboration-instruction preset
   rather than an OS-level read-only sandbox. Default project runs bypass provider approvals,
   and Remote has no human-confirmation gate for irreversible or external
   actions.
@@ -122,9 +129,8 @@ These are the constraints worth understanding before you deploy or rely on remot
   Thinking choice is displayed and saved but is not forwarded to the Kimi run,
   and the currently pinned Kimi CLI rejects its advertised Plan flag with the
   prompt mode Remote requires. Antigravity print mode exposes plain streamed
-  text rather than structured tool/usage events, selected skills use explicit
-  `SKILL.md` instruction paths
-  rather than native triggers, and Browser MCP is unavailable. Model catalogs
+  text rather than structured tool/usage events, and Browser MCP is
+  unavailable. Model catalogs
   reflect the installed CLI, its configuration,
   the signed-in account, and current entitlements; they are not a promise that
   every provider model in existence is available to that account. Claude Fast

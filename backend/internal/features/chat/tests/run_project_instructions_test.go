@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 type rulesProject struct {
@@ -27,11 +27,11 @@ func (p rulesProject) Get(context.Context, project.ID) (project.Meta, error) {
 
 func TestKimiProjectRulesRefreshOldConversationsAndResumeUnchangedOnes(t *testing.T) {
 	f := newHandoffFixture(t)
-	provider := &switchingProvider{id: harness.ProviderKimi}
+	provider := &switchingProvider{id: harnessservice.ProviderKimi}
 	if err := f.harnesses.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	f.policy = testHarnessPolicy{"kimi": compiledHarness(t, harness.ProviderKimi)}
+	f.policy = testHarnessPolicy{"kimi": harnessDescriptor(t, harnessservice.ProviderKimi)}
 	workspace := t.TempDir()
 	f.projects = rulesProject{workspace: workspace}
 	_, err := f.store.Update(context.Background(), f.id, func(m *chat.Meta) { m.ProjectID = "project-id" })

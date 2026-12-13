@@ -8,13 +8,13 @@ import (
 	"net/http"
 	"strings"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
 )
 
 type AgentCapabilitiesService interface {
-	List(context.Context, harnesscapability.ListQuery) ([]harness.Capabilities, error)
+	List(context.Context, harnesscapability.ListQuery) ([]harnessservice.Capabilities, error)
 }
 
 type AgentCapabilitiesHandler struct {
@@ -47,7 +47,7 @@ func (h *AgentCapabilitiesHandler) HandleCollection(w http.ResponseWriter, r *ht
 		sendAgentCapabilitiesError(w, err)
 		return
 	}
-	coretransport.SendJSON(w, http.StatusOK, map[string][]harness.Capabilities{"providers": items})
+	coretransport.SendJSON(w, http.StatusOK, map[string][]harnessservice.Capabilities{"providers": items})
 }
 
 func sendAgentCapabilitiesError(w http.ResponseWriter, err error) {

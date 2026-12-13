@@ -10,7 +10,14 @@ import (
 	servicecli "github.com/futrx-com/remote.futrx.com/internal/service/container/cli"
 )
 
-const queryTimeout = 10 * time.Second
+// queryTimeout bounds a quick probe, such as which or pgrep, and
+// versionTimeout a CLI's version query: a Node CLI can take several seconds
+// to start, more the first time after an install, and a version query that
+// times out reads as a missing CLI, which is installed again.
+const (
+	queryTimeout   = 10 * time.Second
+	versionTimeout = 30 * time.Second
+)
 
 // Client performs raw CLI queries and mutations inside project containers.
 type Client struct {
@@ -30,7 +37,7 @@ func (c *Client) Available() bool {
 func (c *Client) Version(ctx context.Context, containerName, binary string, arguments ...string) (string, error) {
 	commandArgs := []string{"exec", containerName, "--", binary}
 	commandArgs = append(commandArgs, arguments...)
-	return command.RunWithTimeout(ctx, c.runner, queryTimeout, commandArgs...)
+	return command.RunWithTimeout(ctx, c.runner, versionTimeout, commandArgs...)
 }
 
 func (c *Client) CommandExists(ctx context.Context, containerName, commandName string) bool {

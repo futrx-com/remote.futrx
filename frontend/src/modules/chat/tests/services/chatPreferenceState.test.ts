@@ -49,7 +49,65 @@ test("preserves normalized skill identity and chat defaults", () => {
       approvalPolicy: "on-request",
       sandboxPolicy: "workspaceWrite",
       selectedSkills: [],
+      loadedSkills: [],
     },
+  );
+});
+
+test("knows the skills a chat loaded, whatever folder they came from", () => {
+  const loaded = [
+    {
+      name: "browser",
+      command: "browser",
+      provider: "claude" as const,
+      source: "project",
+    },
+    { name: "review", command: "review", provider: "codex" as const },
+  ];
+  const fromRemote = {
+    name: "browser",
+    command: "browser",
+    provider: "claude" as const,
+    source: "remote",
+  };
+
+  assert.equal(
+    chatPreferenceState.isLoaded(loaded, fromRemote, "claude"),
+    true,
+  );
+  assert.equal(
+    chatPreferenceState.isLoaded(
+      loaded,
+      { name: "review", command: "review" },
+      "claude",
+    ),
+    false,
+  );
+  assert.deepEqual(chatPreferenceState.loadedFor(loaded, "claude"), [
+    loaded[0],
+  ]);
+  assert.deepEqual(
+    chatPreferenceState.resolveMeta(
+      {
+        id: "chat",
+        title: "Chat",
+        createdAt: 1,
+        lastMessageAt: 1,
+        loadedSkills: loaded,
+      },
+      null,
+      {
+        provider: "claude",
+        accountId: "",
+        model: "opus",
+        mode: "default",
+        reasoningEffort: "high",
+        serviceTier: "priority",
+        approvalPolicy: "on-request",
+        sandboxPolicy: "workspaceWrite",
+      },
+    ).loadedSkills,
+    loaded,
   );
 });
 

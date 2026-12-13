@@ -9,11 +9,11 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coremiddleware "github.com/futrx-com/remote.futrx.com/internal/core/transport/middleware"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	accountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	accountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 )
 
 type permissionAccountSource struct{ harnessauth.AccountController }
@@ -22,18 +22,18 @@ func (permissionAccountSource) AccountsSnapshot() harnessauth.AccountsSnapshot {
 	return harnessauth.AccountsSnapshot{ActiveAccountID: "private", Items: []harnessauth.Account{{ID: "private", Label: "private label", Email: "private@example.com"}, {ID: "team", Label: "Team"}}}
 }
 
-type permissionQuota struct{ provider harness.ProviderID }
+type permissionQuota struct{ provider harnessservice.ProviderID }
 
 func (permissionQuota) Refresh(context.Context) {}
 func (q permissionQuota) View() []harnessquota.AccountView {
 	return []harnessquota.AccountView{{AccountQuota: harnessquota.AccountQuota{Provider: string(q.provider), AccountID: "private"}}, {AccountQuota: harnessquota.AccountQuota{Provider: string(q.provider), AccountID: "team"}}}
 }
 func TestAccountMetadataRoutesFilterWithRealMiddlewareAndPolicy(t *testing.T) {
-	for _, provider := range []harness.ProviderID{harness.ProviderClaude, harness.ProviderCodex, harness.ProviderMiniMax, harness.ProviderKimi, harness.ProviderAntigravity} {
+	for _, provider := range []harnessservice.ProviderID{harnessservice.ProviderClaude, harnessservice.ProviderCodex, harnessservice.ProviderID("minimax"), harnessservice.ProviderKimi, harnessservice.ProviderAntigravity} {
 		t.Run(string(provider), func(t *testing.T) { testAccountMetadataRoutes(t, provider) })
 	}
 }
-func testAccountMetadataRoutes(t *testing.T, provider harness.ProviderID) {
+func testAccountMetadataRoutes(t *testing.T, provider harnessservice.ProviderID) {
 	f := newMembershipRoutesFixture(t)
 	binding := harnessauth.NewExternalBinding(provider).WithAccounts(permissionAccountSource{})
 	access := accountaccess.New(f.permissions, []harnessauth.Binding{binding})

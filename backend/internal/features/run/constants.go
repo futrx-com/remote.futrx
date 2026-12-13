@@ -41,6 +41,24 @@ const (
 	SetupRepairTimeout  = 30 * time.Minute
 )
 
+// PromptCanceledSubtype marks the transient system event a run sends when it
+// is stopped before its prompt reached the chat. The event's text is the
+// prompt, so the client can put it back in the composer.
+const PromptCanceledSubtype = "prompt_canceled"
+
 // InteractionResponseQueueCapacity bounds the browser's answers waiting for
 // the active provider turn to consume them.
 const InteractionResponseQueueCapacity = 64
+
+// CompactedExportsKept is how many chats' latest giver compactions the run
+// service keeps, so a send retried after its receiver failed reuses the
+// compaction instead of making, and paying for, another.
+const CompactedExportsKept = 32
+
+// InlineMediaMinBytes is the shortest base64 data a handoff replaces with a
+// note of its type and size; shorter data is left as it is.
+const InlineMediaMinBytes = 1024
+
+// HandoffMediaPrefix starts the name of each file a handoff saves for media
+// it takes out of history.
+const HandoffMediaPrefix = "handoff-"

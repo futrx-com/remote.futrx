@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 func TestAppendItemPreservesCurrentAndPreviousNativePayloads(t *testing.T) {
@@ -48,8 +48,8 @@ func TestAppendItemPreservesCurrentAndPreviousNativePayloads(t *testing.T) {
 					Output: "Found SQLite documentation", Raw: json.RawMessage(test.endRaw)},
 			}
 			for i := range original {
-				original[i].Native = &harness.NativeEnvelope{
-					SchemaVersion: harness.NativeEnvelopeSchemaVersion, ThreadID: "thread-1", TurnID: "turn-1",
+				original[i].Native = &harnessservice.NativeEnvelope{
+					SchemaVersion: harnessservice.NativeEnvelopeSchemaVersion, ThreadID: "thread-1", TurnID: "turn-1",
 					Payload: original[i].Raw,
 				}
 			}

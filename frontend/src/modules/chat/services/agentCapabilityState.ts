@@ -19,22 +19,32 @@ class AgentCapabilityState {
     model: string,
     loading: boolean,
     unavailableProviders: Partial<Record<ChatProvider, string>> = {},
+    listedProviders?: ReadonlySet<string>,
   ): ComposerCapabilityState {
     const providerCapabilities = catalog?.providers.find(
       (item) => item.provider === provider,
     );
-    const discoveredProviderOptions =
-      catalog?.providers.map((item) => ({
-        value: item.provider,
-        label: item.label,
-        disabled: !!unavailableProviders[item.provider],
-        disabledReason: unavailableProviders[item.provider],
-        models: item.models.map((modelItem) => ({
-          value: modelItem.id,
-          label: modelItem.label,
-          sub: this.modelSubtitle(modelItem),
-        })),
-      })) ?? [];
+    // A paired harness, such as "MiniMax (Claude)", is offered once it has a
+    // saved key, and always while the chat uses it.
+    const offered =
+      catalog?.providers.filter(
+        (item) =>
+          !item.pairing ||
+          item.provider === provider ||
+          !listedProviders ||
+          listedProviders.has(item.provider),
+      ) ?? [];
+    const discoveredProviderOptions = offered.map((item) => ({
+      value: item.provider,
+      label: item.label,
+      disabled: !!unavailableProviders[item.provider],
+      disabledReason: unavailableProviders[item.provider],
+      models: item.models.map((modelItem) => ({
+        value: modelItem.id,
+        label: modelItem.label,
+        sub: this.modelSubtitle(modelItem),
+      })),
+    }));
     const savedProviderFallback: ComposerProviderOption = {
       value: provider,
       label: this.providerLabel(provider),

@@ -18,6 +18,7 @@ import (
 	auth "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
@@ -26,7 +27,6 @@ import (
 	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 )
 

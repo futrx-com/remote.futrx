@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 type runtimeResponse struct {
@@ -105,7 +105,7 @@ func TestBuildPreservesImageWorkflowOrder(t *testing.T) {
 		"script " + baseImageBuilderName + " " + ipv4EgressProbe,
 		"script " + baseImageBuilderName + " " + installScript,
 		"stop " + baseImageBuilderName,
-		"publish " + baseImageBuilderName + " " + Alias + " futrx remote dev base: ubuntu 24.04 + node 22 + alpha-cli",
+		"publish " + baseImageBuilderName + " " + Alias + " futrx remote dev base: ubuntu 24.04 + node " + provisioning.MustPin("NODE_MAJOR") + " + alpha-cli",
 		"delete " + baseImageBuilderName,
 	}
 	assertEvents(t, runtime.events, want)

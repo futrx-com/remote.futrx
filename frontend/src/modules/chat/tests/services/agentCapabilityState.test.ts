@@ -338,3 +338,44 @@ test("every emitted mode correction is one the provider offers", () => {
     }
   }
 });
+
+test("offers a paired harness once it has a saved key, or while the chat uses it", () => {
+  const pairedCatalog: HarnessCapabilitiesCatalog = {
+    providers: [
+      ...catalog.providers,
+      ...["withclaude-minimax", "withclaude-glm"].map((provider) => ({
+        provider,
+        label: provider,
+        source: "live" as const,
+        pairing: {
+          family: "withclaude",
+          familyLabel: "Claude Code",
+          vendor: provider,
+        },
+        modes: [],
+        models: [
+          { id: "m", label: "M", reasoningEfforts: [], serviceTiers: [] },
+        ],
+      })),
+    ],
+  };
+  const offered = (provider: string, listed?: ReadonlySet<string>) =>
+    agentCapabilityState
+      .resolve(pairedCatalog, provider, "", false, {}, listed)
+      .providerOptions.map((option) => option.value);
+
+  assert.deepEqual(offered("codex", new Set(["codex", "withclaude-minimax"])), [
+    "codex",
+    "withclaude-minimax",
+  ]);
+  assert.deepEqual(offered("withclaude-glm", new Set(["codex"])), [
+    "codex",
+    "withclaude-glm",
+  ]);
+  assert.deepEqual(offered("codex", new Set()), ["codex"]);
+  assert.deepEqual(offered("codex"), [
+    "codex",
+    "withclaude-minimax",
+    "withclaude-glm",
+  ]);
+});

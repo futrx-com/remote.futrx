@@ -27,7 +27,7 @@ Every signed-in user reads and changes only their own settings.
 
 ## Depends on
 
-- `service/harness` and `service/harness/module`: provider IDs, execution
+- `features/harness/service` and `harness/service/module`: provider IDs, execution
   scopes, and preference validation.
 - `config/constants`: the default approval and sandbox policies. These move to
   `harness` when it migrates.

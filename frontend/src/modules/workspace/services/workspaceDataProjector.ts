@@ -90,7 +90,8 @@ class WorkspaceDataProjector {
         left.approvalPolicy !== right.approvalPolicy ||
         left.sandboxPolicy !== right.sandboxPolicy ||
         left.projectId !== right.projectId ||
-        !this.sameSelectedSkills(left.selectedSkills, right.selectedSkills)
+        !this.sameSelectedSkills(left.selectedSkills, right.selectedSkills) ||
+        !this.sameSelectedSkills(left.loadedSkills, right.loadedSkills)
       ) {
         return false;
       }

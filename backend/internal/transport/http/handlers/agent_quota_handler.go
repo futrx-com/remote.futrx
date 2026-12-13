@@ -8,9 +8,9 @@ import (
 
 	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 )
 
 // HarnessQuotaService reports each provider account's plan windows, asking the
@@ -75,7 +75,7 @@ func (h *AgentQuotaHandler) handle(w http.ResponseWriter, r *http.Request) {
 	if h.accountAccess != nil {
 		visible := make([]harnessquota.AccountView, 0, len(accounts))
 		for _, a := range accounts {
-			allowed, err := h.accountAccess.CanViewAccount(r.Context(), harness.ProviderID(a.Provider), a.AccountID)
+			allowed, err := h.accountAccess.CanViewAccount(r.Context(), harnessservice.ProviderID(a.Provider), a.AccountID)
 			if err != nil {
 				accesshandler.SendError(w, err)
 				return

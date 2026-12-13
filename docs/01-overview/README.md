@@ -55,7 +55,7 @@ flowchart TD
     Identity --> Users["Invited Google users"]
     Identity --> Sharing["Per-project membership"]
 
-    Workspace --> Providers["Claude, Codex, MiniMax, Kimi, Antigravity"]
+    Workspace --> Providers["Claude, Codex, Kimi, Antigravity, other models via Claude Code or Codex"]
     Workspace --> Chat["Streaming chats"]
     Workspace --> Skills["Reusable skills"]
     Workspace --> Schedules["One-time and recurring tasks"]

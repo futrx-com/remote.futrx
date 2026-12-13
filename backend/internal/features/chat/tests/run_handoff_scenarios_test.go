@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 func TestHandoffRouting(t *testing.T) {
@@ -31,7 +31,7 @@ func testHandoffRoute(t *testing.T, imported bool, branch, destination string, g
 	ctx := context.Background()
 	var f *handoffFixture
 	if imported {
-		f = importedChat(t, harness.ProviderCodex, "")
+		f = importedChat(t, harnessservice.ProviderCodex, "")
 		f.audit = recoveryAudit{account: "giver"}
 	} else {
 		f = newHandoffFixture(t)
@@ -49,8 +49,8 @@ func testHandoffRoute(t *testing.T, imported bool, branch, destination string, g
 		}
 	}
 	if giverQuota {
-		f.codex.errorAfterInput = harness.ErrCompactionQuota
-		if err := f.run(t, f.codex.id, "giver", "later failed turn"); !errors.Is(err, harness.ErrCompactionQuota) {
+		f.codex.errorAfterInput = harnessservice.ErrCompactionQuota
+		if err := f.run(t, f.codex.id, "giver", "later failed turn"); !errors.Is(err, harnessservice.ErrCompactionQuota) {
 			t.Fatalf("giver quota error = %v", err)
 		}
 		f.codex.errorAfterInput = nil
@@ -104,7 +104,7 @@ type receiverWithQuota struct {
 	turns     int
 }
 
-func (p *receiverWithQuota) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+func (p *receiverWithQuota) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	p.turns++
 	if p.exhausted {
 		return emitQuotaFailure(emit)
@@ -112,9 +112,9 @@ func (p *receiverWithQuota) Run(ctx context.Context, req harness.RunRequest, emi
 	return p.switchingProvider.Run(ctx, req, emit)
 }
 
-func emitQuotaFailure(emit func(harness.Event)) error {
-	emit(harness.Event{Type: harness.EventRunFailed, Subtype: "quota_limit", Message: "You've hit your usage limit"})
-	return harness.ErrRunFailed
+func emitQuotaFailure(emit func(harnessservice.Event)) error {
+	emit(harnessservice.Event{Type: harnessservice.EventRunFailed, Subtype: "quota_limit", Message: "You've hit your usage limit"})
+	return harnessservice.ErrRunFailed
 }
 
 func TestHandoffCredits(t *testing.T) {
@@ -135,7 +135,7 @@ func testHandoffCredits(t *testing.T, route string, oversized, giverOut, receive
 	var f *handoffFixture
 	var giver *switchingProvider
 	if route == "importedRewindSwitchAccount" {
-		f = importedChat(t, harness.ProviderCodex, "")
+		f = importedChat(t, harnessservice.ProviderCodex, "")
 		f.audit = recoveryAudit{account: "A"}
 		seedPostImportCheckpoint(t, f, "A", f.codex.id, "retained-cursor")
 		f.timestamp++
@@ -155,8 +155,8 @@ func testHandoffCredits(t *testing.T, route string, oversized, giverOut, receive
 		}
 	}
 	receiver := &receiverWithQuota{switchingProvider: f.codex, exhausted: receiverOut}
-	registry := harness.NewRegistry()
-	for _, p := range []harness.Provider{f.claude, receiver} {
+	registry := harnessservice.NewRegistry()
+	for _, p := range []harnessservice.Provider{f.claude, receiver} {
 		if err := registry.Register(p); err != nil {
 			t.Fatal(err)
 		}
@@ -171,10 +171,10 @@ func testHandoffCredits(t *testing.T, route string, oversized, giverOut, receive
 	}
 	giver.summaryText = "small giver summary"
 	if giverOut {
-		giver.summaryErr = harness.ErrCompactionQuota
+		giver.summaryErr = harnessservice.ErrCompactionQuota
 	}
 	receiverCompactions := 0
-	receiver.probeIncoming = func(_ context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	receiver.probeIncoming = func(_ context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 		receiverCompactions++
 		if req.AccountID != "B" || req.ResumeID != "" || req.Prompt != "" || !strings.Contains(req.HistoryPrefix, "retained latest facts") {
 			t.Fatal("receiver compaction did not use the retained history in its own session")
@@ -182,8 +182,8 @@ func testHandoffCredits(t *testing.T, route string, oversized, giverOut, receive
 		if receiverOut {
 			return emitQuotaFailure(emit)
 		}
-		emit(harness.Event{Type: harness.EventNativeContext, SessionID: "receiver-compacted", Data: json.RawMessage(`[{"type":"compaction"}]`)})
-		emit(harness.Event{Type: harness.EventRunCompleted})
+		emit(harnessservice.Event{Type: harnessservice.EventNativeContext, SessionID: "receiver-compacted", Data: json.RawMessage(`[{"type":"compaction"}]`)})
+		emit(harnessservice.Event{Type: harnessservice.EventRunCompleted})
 		return nil
 	}
 
@@ -196,7 +196,7 @@ func testHandoffCredits(t *testing.T, route string, oversized, giverOut, receive
 		if export.AccountID != "A" || (route == "importedRewindSwitchAccount" && export.NativeCheckpoint != "retained-cursor") {
 			t.Fatal("history was exported from the wrong account or checkpoint")
 		}
-		if export.ContextOperation == harness.CompactContext {
+		if export.ContextOperation == harnessservice.CompactContext {
 			giverCompactions++
 		}
 	}
@@ -211,7 +211,7 @@ func testHandoffCredits(t *testing.T, route string, oversized, giverOut, receive
 		t.Fatalf("compactions (giver, receiver) = (%d, %d), want (%d, %d)", giverCompactions, receiverCompactions, wantGiver, wantReceiver)
 	}
 	if receiverOut && wantReceiver == 1 {
-		if !errors.Is(err, harness.ErrCompactionQuota) || receiver.turns != 0 {
+		if !errors.Is(err, harnessservice.ErrCompactionQuota) || receiver.turns != 0 {
 			t.Fatalf("receiver compaction exhausted quota: err=%v, turns=%d", err, receiver.turns)
 		}
 		return
@@ -220,7 +220,7 @@ func testHandoffCredits(t *testing.T, route string, oversized, giverOut, receive
 		t.Fatalf("receiver got %d turn attempts, want one", receiver.turns)
 	}
 	if receiverOut {
-		if !errors.Is(err, harness.ErrRunFailed) {
+		if !errors.Is(err, harnessservice.ErrRunFailed) {
 			t.Fatalf("receiver quota error = %v", err)
 		}
 		return

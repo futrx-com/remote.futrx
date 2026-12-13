@@ -7,38 +7,38 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 type recoveryProvider struct {
-	requests  []harness.RunRequest
+	requests  []harnessservice.RunRequest
 	failFirst bool
 }
 
 func (*recoveryProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
+	return harnessservice.PromptWithHistory(history, prompt)
 }
 
-func (p *recoveryProvider) ID() harness.ProviderID                       { return harness.ProviderCodex }
-func (p *recoveryProvider) Parser(harness.RunRequest) harness.LineParser { return nil }
-func (p *recoveryProvider) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
-	return harness.Capabilities{Provider: harness.ProviderCodex}, nil
+func (p *recoveryProvider) ID() harnessservice.ProviderID                              { return harnessservice.ProviderCodex }
+func (p *recoveryProvider) Parser(harnessservice.RunRequest) harnessservice.LineParser { return nil }
+func (p *recoveryProvider) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
+	return harnessservice.Capabilities{Provider: harnessservice.ProviderCodex}, nil
 }
-func (p *recoveryProvider) Run(_ context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+func (p *recoveryProvider) Run(_ context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	p.requests = append(p.requests, req)
 	if p.failFirst && len(p.requests) == 1 {
-		return harness.ErrSessionNotFound
+		return harnessservice.ErrSessionNotFound
 	}
-	emit(harness.Event{
-		T: time.Now().UnixMilli(), Type: harness.EventSessionUpdated,
-		Provider: harness.ProviderCodex, SessionID: "new-thread",
+	emit(harnessservice.Event{
+		T: time.Now().UnixMilli(), Type: harnessservice.EventSessionUpdated,
+		Provider: harnessservice.ProviderCodex, SessionID: "new-thread",
 	})
-	emit(harness.Event{T: time.Now().UnixMilli(), Type: harness.EventAssistantTextDelta, Text: "recovered"})
-	emit(harness.Event{T: time.Now().UnixMilli(), Type: harness.EventRunCompleted})
+	emit(harnessservice.Event{T: time.Now().UnixMilli(), Type: harnessservice.EventAssistantTextDelta, Text: "recovered"})
+	emit(harnessservice.Event{T: time.Now().UnixMilli(), Type: harnessservice.EventRunCompleted})
 	return nil
 }
 
@@ -63,7 +63,7 @@ func TestRunPromptRecoversMissingCodexSessionFromVisibleTranscript(t *testing.T)
 	}
 
 	provider := &recoveryProvider{failFirst: true}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -129,12 +129,12 @@ func TestRunPromptDoesNotResumeWhenModuleDisablesSessions(t *testing.T) {
 	}
 
 	provider := &recoveryProvider{}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
 	policy := testHarnessPolicy{"codex": {
-		ID: harness.ProviderCodex, Label: "Codex",
+		ID: harnessservice.ProviderCodex, Label: "Codex",
 		ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeHost},
 		Features:        harnessmodule.Features{Skills: harnessmodule.SkillsNone},
 	}}
@@ -174,12 +174,12 @@ func TestProjectRunUsesContainerWorkspace(t *testing.T) {
 	}
 
 	provider := &recoveryProvider{}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
 	policy := testHarnessPolicy{"codex": {
-		ID:              harness.ProviderCodex,
+		ID:              harnessservice.ProviderCodex,
 		Label:           "Codex",
 		ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeProject},
 	}}
@@ -199,8 +199,8 @@ func TestProjectRunUsesContainerWorkspace(t *testing.T) {
 	if len(provider.requests) != 1 {
 		t.Fatalf("requests = %d, want 1", len(provider.requests))
 	}
-	if got := provider.requests[0].Cwd; got != harness.ProjectWorkspacePath {
-		t.Fatalf("project run cwd = %q, want %q", got, harness.ProjectWorkspacePath)
+	if got := provider.requests[0].Cwd; got != harnessservice.ProjectWorkspacePath {
+		t.Fatalf("project run cwd = %q, want %q", got, harnessservice.ProjectWorkspacePath)
 	}
 }
 
@@ -217,8 +217,8 @@ func TestClearSessionIDForProvider(t *testing.T) {
 	}
 	// The codex session is missing, so the run forgets it and starts fresh;
 	// the provider reports no new session.
-	provider := &scriptedProvider{id: harness.ProviderCodex, err: harness.ErrSessionNotFound}
-	registry := harness.NewRegistry()
+	provider := &scriptedProvider{id: harnessservice.ProviderCodex, err: harnessservice.ErrSessionNotFound}
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -249,12 +249,12 @@ func TestRunPromptRejectsProviderOutsideChatScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	provider := &recoveryProvider{}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
 	policy := testHarnessPolicy{"codex": {
-		ID: harness.ProviderCodex, Label: "Codex", ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeHost},
+		ID: harnessservice.ProviderCodex, Label: "Codex", ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeHost},
 	}}
 	svc := service.New(store, nil, service.NewHub(store), registry, service.WithHarnessPolicy(policy))
 	var transient chat.Event

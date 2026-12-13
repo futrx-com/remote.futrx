@@ -19,6 +19,7 @@ import type {
 } from "@/modules/chat/models/chatMessage.ts";
 import { isTerminalTurnStatus } from "@/modules/chat/services/turnStatus.ts";
 import { stopRunningChat } from "@/modules/chat/services/stopRunningChat.ts";
+import { chatComposerSessionStore } from "@/modules/chat/state/persistent/composerSessionStore.ts";
 import { useChatTranscriptWindow } from "@/modules/chat/hooks/useChatTranscriptWindow.ts";
 
 interface UseChatResult {
@@ -314,6 +315,14 @@ export function useChat(chatId: string): UseChatResult {
             }
             if (event.subtype === "prompt_rejected")
               setLocallyStartedTurn(false);
+            return;
+          }
+          if (event.type === "system" && event.subtype === "prompt_canceled") {
+            // The run was stopped before the prompt reached the chat. Give it
+            // back to the composer unless something new was typed meanwhile.
+            const drafts = chatComposerSessionStore.getState();
+            if (event.text && !(drafts.drafts.get(chatId) ?? "").trim())
+              drafts.setDraft(chatId, event.text);
             return;
           }
           if (refreshingHistory) eventsDuringRefresh.push(event);

@@ -7,20 +7,28 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 const (
 	containerWorkspacePath = "/workspace"
 	agentHomeDirName       = "agent-home"
 )
+
+// mountChangeTimeout bounds migrating, attaching, and restarting for new
+// mounts once it has begun. It does not end with the request that started
+// it: a container left stopped or half-mounted would not start again.
+const mountChangeTimeout = 5 * time.Minute
 
 var ErrContainerBusy = errors.New("container has an active agent process")
 
@@ -156,7 +164,24 @@ func (s *Service) Ensure(ctx context.Context, meta project.Meta) error {
 	if err != nil {
 		return s.launchError(ctx, meta.ContainerName, created, err)
 	}
+	attachedLive := false
+	if !created && state == project.ContainerStateRunning && len(changes) > 0 && onlyAgentHomes(changes) {
+		// A running container takes new agent homes without stopping, so a
+		// release that adds one never interrupts its terminals and servers.
+		attached, err := s.attachRunning(ctx, meta.ContainerName, agentRoot, changes)
+		if err != nil {
+			return err
+		}
+		mounts = withoutDeferred(mounts, changes, attached)
+		attachedLive = len(attached) > 0
+		changes = nil
+	}
 	if !created && len(changes) > 0 {
+		// Once the container changes, a canceled request must not leave it
+		// stopped or half-mounted.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), mountChangeTimeout)
+		defer cancel()
 		busy, err := s.runtime.Busy(ctx, meta.ContainerName)
 		if err != nil {
 			return err
@@ -274,10 +299,97 @@ func (s *Service) Ensure(ctx context.Context, meta project.Meta) error {
 			return retryErr
 		}
 	}
-	if created || len(changes) > 0 || meta.Status == project.StatusError {
+	if created || len(changes) > 0 || attachedLive || meta.Status == project.StatusError {
 		s.provisioner.Provision(ctx, meta.ContainerName, meta.Name)
 	}
 	return nil
+}
+
+// onlyAgentHomes reports whether every mount in changes is an agent's
+// persistent home, which a running container can take without stopping.
+func onlyAgentHomes(changes []durableMount) bool {
+	for _, mount := range changes {
+		if !mount.migrateExisting {
+			return false
+		}
+	}
+	return true
+}
+
+// attachRunning attaches the new agent homes in changes to the running
+// container without stopping it, after moving anything the container
+// already keeps at their paths into them, and returns those it attached.
+// While an agent is busy in the container it attaches none: they wait for
+// the next start, so the run that asked goes on. The attach is bounded but
+// not canceled with ctx, so a canceled request cannot leave it half done. A
+// home that fails to attach waits for the next start too, its device
+// removed so that start attaches it again instead of restarting the
+// container.
+func (s *Service) attachRunning(ctx context.Context, container, agentRoot string, changes []durableMount) ([]durableMount, error) {
+	busy, err := s.runtime.Busy(ctx, container)
+	if err != nil {
+		return nil, err
+	}
+	if busy {
+		log.Printf("projects: %s is busy; its new agent homes attach at its next start", container)
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mountChangeTimeout)
+	defer cancel()
+	if err := s.preparePrivateDirectory(agentRoot); err != nil {
+		return nil, fmt.Errorf("prepare agent home: %w", err)
+	}
+	if err := s.migratePersistentState(ctx, container, changes); err != nil {
+		return nil, err
+	}
+	var attached []durableMount
+	for _, mount := range changes {
+		if err := s.attachLive(ctx, container, mount); err != nil {
+			log.Printf("projects: attach %s to running %s: %v; it attaches at the next start", mount.device, container, err)
+			_ = s.runtime.RemoveDevice(ctx, container, mount.device)
+			continue
+		}
+		attached = append(attached, mount)
+	}
+	return attached, nil
+}
+
+// attachLive replaces any stale device of mount with one for its host
+// folder in the running container, and checks the container sees it.
+func (s *Service) attachLive(ctx context.Context, container string, mount durableMount) error {
+	_, _, exists, err := s.runtime.Disk(ctx, container, mount.device)
+	if err != nil {
+		return err
+	}
+	if exists {
+		if err := s.runtime.RemoveDevice(ctx, container, mount.device); err != nil {
+			return err
+		}
+	}
+	if err := s.runtime.AttachDisk(ctx, container, mount.device, mount.hostPath, mount.containerPath, false); err != nil {
+		return err
+	}
+	mounted, err := s.runtime.Mounted(ctx, container, mount.containerPath)
+	if err != nil {
+		return err
+	}
+	if !mounted {
+		return fmt.Errorf("%s is not mounted at %s", mount.device, mount.containerPath)
+	}
+	return nil
+}
+
+// withoutDeferred returns mounts without those of changes that are not in
+// attached: they wait for the next start, so nothing checks them now.
+func withoutDeferred(mounts, changes, attached []durableMount) []durableMount {
+	kept := make([]durableMount, 0, len(mounts))
+	for _, mount := range mounts {
+		if slices.Contains(changes, mount) && !slices.Contains(attached, mount) {
+			continue
+		}
+		kept = append(kept, mount)
+	}
+	return kept
 }
 
 func (s *Service) profileSnapshot() []provisioning.Profile {
@@ -303,6 +415,14 @@ func persistentMounts(project project.Meta, profiles []provisioning.Profile) ([]
 		for _, state := range profile.PersistentState {
 			if err := state.Validate(); err != nil {
 				return nil, "", fmt.Errorf("invalid persistent state for agent %q: %w", profile.ID, err)
+			}
+			// Agents of one CLI family share a folder by declaring it
+			// identically; it is mounted once.
+			if slices.ContainsFunc(mounts, func(mount durableMount) bool {
+				return mount.device == state.Device && mount.hostPath == filepath.Join(agentRoot, state.HostDirectory) &&
+					mount.containerPath == state.ContainerPath
+			}) {
+				continue
 			}
 			for _, mount := range mounts {
 				if mount.device == state.Device || mount.hostPath == filepath.Join(agentRoot, state.HostDirectory) ||

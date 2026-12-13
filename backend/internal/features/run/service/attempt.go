@@ -3,23 +3,27 @@ package service
 import (
 	"context"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // providerAttempt contains the inputs for one provider invocation. The caller
 // passes the prepared history explicitly again when a missing session is retried.
 type providerAttempt struct {
 	service  *Service
-	provider harness.Provider
+	provider harnessservice.Provider
 	input    StartInput
 	meta     ChatMeta
 	ledger   ledgerRun
-	request  harness.RunRequest
+	request  harnessservice.RunRequest
 	handoff  *Handoff
+	// started is set once the attempt starts the provider's CLI; an error
+	// before then is Remote refusing the message, not the CLI exiting.
+	started bool
 }
 
 // setupVerifier verifies a project's setup after a repair run. The project
@@ -36,6 +40,7 @@ func (attempt *providerAttempt) execute(
 	prepared chat.PreparedRun,
 	emit func(ChatEvent),
 ) (runErr error) {
+	attempt.started = false
 	rnr := attempt.service
 	id, meta := attempt.input.ChatID, attempt.meta
 	request := attempt.request
@@ -68,7 +73,7 @@ func (attempt *providerAttempt) execute(
 	}
 
 	if rnr.conversationRuntime != nil {
-		adapter, ok := attempt.provider.(harness.HistoryInputAdapter)
+		adapter, ok := attempt.provider.(harnessservice.HistoryInputAdapter)
 		if !ok {
 			return errors.New(string(providerID) + " does not implement conversation history delivery")
 		}
@@ -104,10 +109,11 @@ func (attempt *providerAttempt) execute(
 	}
 	runCtx, cancelRun := context.WithCancel(ctx)
 	defer cancelRun()
-	var completion *harness.Event
+	var completion *harnessservice.Event
 	delivery := attempt.handoff.NewDelivery()
 	request.TrackInputAcceptance = tracking != nil
-	runErr = attempt.provider.Run(runCtx, request, func(event harness.Event) {
+	attempt.started = true
+	runErr = attempt.provider.Run(runCtx, request, func(event harnessservice.Event) {
 		event = withDefaultProvider(event, providerID)
 		if event.AccountID == "" {
 			event.AccountID = meta.AccountID
@@ -122,7 +128,7 @@ func (attempt *providerAttempt) execute(
 				cancelRun()
 			}
 		}
-		if meta.SetupRepair && event.Type == harness.EventRunCompleted {
+		if meta.SetupRepair && event.Type == harnessservice.EventRunCompleted {
 			completion = &event
 			return
 		}

@@ -7,7 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 )
 
 // incomingHistory belongs to one handoff. Retain the reduced rows across native
@@ -17,6 +18,7 @@ type incomingHistory struct {
 	starts        []int
 	group         int
 	omittedOutput bool
+	excerpt       bool
 	excerptStart  int
 	newestText    string
 	newestRole    string
@@ -28,17 +30,18 @@ type renderHistory func(json.RawMessage) (string, string, error)
 // handoffTooLarge reports whether err means a candidate does not fit the
 // receiver.
 func handoffTooLarge(err error) bool {
-	return errors.Is(err, harness.ErrContextLimit) || errors.Is(err, harness.ErrPromptTransportLimit)
+	return errors.Is(err, harnessservice.ErrContextLimit) || errors.Is(err, harnessservice.ErrPromptTransportLimit)
 }
 
-// newIncomingHistory reads native rows, omits tool output, and groups each
-// tool call with its result so a reduction never splits them.
-func newIncomingHistory(ctx context.Context, items json.RawMessage) (*incomingHistory, error) {
+// newIncomingHistory reads native rows and groups each tool call with its
+// result so a reduction never splits them, omitting tool output and keeping
+// an excerpt of the newest message as rules say.
+func newIncomingHistory(ctx context.Context, items json.RawMessage, rules harnesscompaction.HandoffRules) (*incomingHistory, error) {
 	var rows []json.RawMessage
 	if err := json.Unmarshal(items, &rows); err != nil {
 		return nil, err
 	}
-	h := &incomingHistory{rows: rows}
+	h := &incomingHistory{rows: rows, excerpt: rules.ExcerptNewest}
 	if len(rows) == 0 {
 		return h, nil
 	}
@@ -55,7 +58,7 @@ func newIncomingHistory(ctx context.Context, items json.RawMessage) (*incomingHi
 			return nil, err
 		}
 		var links toolLinks
-		if omitToolOutput(entry, &links) {
+		if omitToolOutput(entry, &links) && rules.OmitToolOutput {
 			var err error
 			rows[i], err = json.Marshal(entry)
 			if err != nil {
@@ -177,9 +180,14 @@ func lastMessageText(row json.RawMessage) (string, string) {
 	return msg.Role, text
 }
 
-// fitExcerpt renders the longest suffix of the newest message that fits.
+// fitExcerpt renders the longest suffix of the newest message that fits, or
+// no history when the rules keep no excerpt.
 func (h *incomingHistory) fitExcerpt(ctx context.Context, render renderHistory) (string, string, error) {
 	text := h.newestText
+	if !h.excerpt {
+		h.excerptStart = len(text)
+		return render(nil)
+	}
 	try := func(start int) (string, string, error) {
 		for start < len(text) && !utf8.RuneStart(text[start]) {
 			start++

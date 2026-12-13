@@ -5,8 +5,8 @@ import (
 	"sync"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // interactionResponseRouter hands the browser's answers to the agent's
@@ -19,7 +19,7 @@ type interactionResponseRouter struct {
 // interactionResponseRoute is the active run of a chat and its answer queue.
 type interactionResponseRoute struct {
 	runID     uint64
-	responses chan harness.InteractionResponse
+	responses chan harnessservice.InteractionResponse
 }
 
 // newInteractionResponseRouter returns a router with no active runs.
@@ -33,9 +33,9 @@ func newInteractionResponseRouter() interactionResponseRouter {
 func (router *interactionResponseRouter) open(
 	chatID chat.ID,
 	runID uint64,
-) chan harness.InteractionResponse {
+) chan harnessservice.InteractionResponse {
 	responses := make(
-		chan harness.InteractionResponse,
+		chan harnessservice.InteractionResponse,
 		run.InteractionResponseQueueCapacity,
 	)
 	router.mu.Lock()
@@ -50,7 +50,7 @@ func (router *interactionResponseRouter) open(
 // respond queues an answer for the chat's active run without waiting.
 func (router *interactionResponseRouter) respond(
 	chatID chat.ID,
-	response harness.InteractionResponse,
+	response harnessservice.InteractionResponse,
 ) error {
 	if strings.TrimSpace(response.ID) == "" || (len(response.Result) == 0 && len(response.Error) == 0) {
 		return run.ErrNoPendingInteraction

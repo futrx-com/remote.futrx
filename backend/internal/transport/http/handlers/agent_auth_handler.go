@@ -13,9 +13,9 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
 // AgentAuthHandler exposes the shared host-side auth flows registered by the
@@ -133,7 +133,17 @@ type agentAuthProviderResponse struct {
 	Default         bool                           `json:"default,omitempty"`
 	ExecutionScopes []harnessmodule.ExecutionScope `json:"executionScopes"`
 	Authentication  agentAuthPolicyResponse        `json:"authentication"`
+	Pairing         *agentAuthPairingResponse      `json:"pairing,omitempty"`
 	Status          harnessauth.Snapshot           `json:"status"`
+}
+
+// agentAuthPairingResponse names the CLI family and the model vendor of a
+// provider that runs one harness's CLI against a third-party vendor's
+// models.
+type agentAuthPairingResponse struct {
+	Family      string `json:"family"`
+	FamilyLabel string `json:"familyLabel"`
+	Vendor      string `json:"vendor"`
 }
 
 type agentAuthPolicyResponse struct {
@@ -186,8 +196,15 @@ func (h *AgentAuthHandler) handleCatalog(w http.ResponseWriter, r *http.Request)
 				CredentialLabel: descriptor.APIKeyAuth.CredentialLabel,
 			}
 		}
+		var pairing *agentAuthPairingResponse
+		if descriptor.Pairing != nil {
+			pairing = &agentAuthPairingResponse{
+				Family: descriptor.Pairing.Family, FamilyLabel: descriptor.Pairing.FamilyLabel, Vendor: descriptor.Pairing.Vendor,
+			}
+		}
 		providers = append(providers, agentAuthProviderResponse{
 			Provider:        string(descriptor.ID),
+			Pairing:         pairing,
 			Label:           descriptor.Label,
 			Default:         descriptor.Default,
 			ExecutionScopes: append([]harnessmodule.ExecutionScope(nil), descriptor.ExecutionScopes...),

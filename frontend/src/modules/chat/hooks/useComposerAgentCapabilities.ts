@@ -54,6 +54,11 @@ export function useComposerAgentCapabilities({
     return unavailable;
   }, [agentAuth.providers, providerAuthChecked, capabilities.catalog]);
 
+  const listedProviders = useMemo(
+    () => harnessAuthRegistryService.listedProviders(agentAuth.providers),
+    [agentAuth.providers],
+  );
+
   // resolve() builds fresh arrays every call, so computing it inline gave the
   // correction effect below new modeOptions/reasoningEffortOptions identities
   // on every render — and that effect writes to the server. Memoize on the
@@ -66,6 +71,7 @@ export function useComposerAgentCapabilities({
         model,
         capabilities.loading,
         unavailableProviders,
+        listedProviders,
       ),
     [
       capabilities.catalog,
@@ -73,6 +79,7 @@ export function useComposerAgentCapabilities({
       model,
       capabilities.loading,
       unavailableProviders,
+      listedProviders,
     ],
   );
 

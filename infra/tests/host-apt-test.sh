@@ -169,14 +169,14 @@ cat > "$TEST_DIR/bin/curl" <<'SCRIPT'
 cat <<'SETUP'
 set -euo pipefail
 apt-get update -y
-printf 'deb [signed-by=/node.gpg] https://deb.nodesource.com/node_22.x nodistro main\n' \
+printf 'deb [signed-by=/node.gpg] https://deb.nodesource.com/node_24.x nodistro main\n' \
     > "$APT_TEST_DIR/sources/sources.list.d/nodesource.list"
 apt-get update -y
 SETUP
 SCRIPT
 chmod +x "$TEST_DIR/bin/curl"
-install_nodesource_node 22 > "$TEST_DIR/out" 2>&1 || fail 'NodeSource refresh failed'
-grep -Fq 'https://deb.nodesource.com/node_22.x' \
+install_nodesource_node 24 > "$TEST_DIR/out" 2>&1 || fail 'NodeSource refresh failed'
+grep -Fq 'https://deb.nodesource.com/node_24.x' \
     "$TEST_DIR/captured-view/sources.list.d/nodesource.list" || fail 'new NodeSource repository was lost'
 grep -Fxq 'install -y -qq nodejs' "$TEST_DIR/calls" || fail 'node package was not installed'
 cp "$TEST_DIR/sources/sources.list.d/nodesource.list" "$TEST_DIR/expected/sources.list.d/"

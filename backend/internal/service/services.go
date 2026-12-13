@@ -10,6 +10,7 @@ import (
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/backendhost"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/containerinstall"
@@ -23,6 +24,16 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/email"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
+	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/skillfolders"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
+	harnessskills "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/skills"
 	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
@@ -39,14 +50,8 @@ import (
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	workspacefilesservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
-	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 )
 
 // ChatStore is the complete persistence capability required at composition;
@@ -75,10 +80,13 @@ type Dependencies struct {
 	HarnessQuota      harnessquota.Repository
 	AuthBaseURL       string
 	HarnessContainers provisioning.ContainerDependencies
-	HarnessModules    *harnessmodule.Catalog
-	HarnessAPIKeys    harnessauth.APIKeyStore
-	HarnessAccounts   harnessauth.AccountStore
-	HarnessOptions    HarnessOptions
+	// ContainerStates reports project containers' runtime state, so model
+	// catalogs read while a container is down are not kept for long.
+	ContainerStates harnesscapability.ContainerStates
+	HarnessModules  *harnessmodule.Catalog
+	HarnessAPIKeys  harnessauth.APIKeyStore
+	HarnessAccounts harnessauth.AccountStore
+	HarnessOptions  HarnessOptions
 
 	// Installable-application capabilities. When AppRegistry is set the
 	// Applications service is enabled over the files in DataDir.
@@ -120,6 +128,12 @@ type HarnessOptions struct {
 	CapabilityCacheTTL         time.Duration
 	DegradedCapabilityCacheTTL time.Duration
 	CredentialSyncTimeout      time.Duration
+	// TransientCapabilityCacheTTL keeps catalogs read while a project's
+	// container was not running, or by a probe that ran out of time, for
+	// only a moment.
+	TransientCapabilityCacheTTL time.Duration
+	// Environ is the server's environment, which login commands start from.
+	Environ []string
 }
 
 // AuthOptions mirrors application-wide account security policy without
@@ -148,7 +162,7 @@ type Services struct {
 	Users               *userservice.Service
 	Permissions         *servicepermission.Service
 	UserSettings        *serviceusersettings.Service
-	Skills              *serviceskills.Catalog
+	Skills              *harnessskills.Catalog
 	PreviewAccess       *previewaccessservice.Service
 	Applications        *serviceapplications.Service
 	Push                *servicepush.Service
@@ -165,6 +179,13 @@ type Services struct {
 	// WorkspaceAccess guards the workspace tools and the IDE for transport
 	// entry points: file routes, uploads, and preview ports.
 	WorkspaceAccess *workspaceaccessservice.Service
+}
+
+// CompiledHarnesses returns the catalog of the harness CLIs compiled into
+// Remote for host. cmd/remote builds the server's own; tests of other
+// features use this one, as they may not import the harness integrations.
+func CompiledHarnesses(host coreconfig.Host) (*harnessmodule.Catalog, error) {
+	return harnessbuiltin.NewCatalog(host)
 }
 
 func New(ctx context.Context, deps Dependencies) (Services, error) {
@@ -248,6 +269,9 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Accounts:              harnessauth.NewAccountVault(deps.HarnessAccounts, permissionService).WithAudit(auditLog),
 		AccountAuthorizer:     permissionService,
 		CredentialSyncTimeout: deps.HarnessOptions.CredentialSyncTimeout,
+		Launcher: harnessprocess.New(func() []string {
+			return deps.HarnessOptions.Environ
+		}),
 	})
 	if err != nil {
 		return Services{}, fmt.Errorf("build agent modules: %w", err)
@@ -344,10 +368,19 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			CapabilityTimeout:          deps.HarnessOptions.CapabilityTimeout,
 			CapabilityCacheTTL:         deps.HarnessOptions.CapabilityCacheTTL,
 			DegradedCapabilityCacheTTL: deps.HarnessOptions.DegradedCapabilityCacheTTL,
+
+			TransientCacheTTL: deps.HarnessOptions.TransientCapabilityCacheTTL,
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
+		harnesscapability.WithContainerStates(deps.ContainerStates),
 	)
-	promptOptions = append(promptOptions, runservice.WithCompaction(runservice.NewCompaction(runservice.CompactionDependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
+	// Handoffs save the images they take out of history in the chat's
+	// uploads folder, the way the workspace files feature saves uploads.
+	handoffMedia, err := workspacefilesservice.Open(deps.DataDir, workspacefilesservice.Config{}, workspacefilesservice.Dependencies{Chats: chatService})
+	if err != nil {
+		return Services{}, fmt.Errorf("init handoff media: %w", err)
+	}
+	promptOptions = append(promptOptions, runservice.WithCompaction(runservice.NewCompaction(runservice.CompactionDependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs, Media: handoffMedia})))
 	promptService := runservice.New(
 		chats,
 		projectService,
@@ -359,8 +392,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	if err != nil {
 		return Services{}, fmt.Errorf("init user settings: %w", err)
 	}
-	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
-	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
+	skillCatalog := harnessskills.NewCatalog(harnessRuntime, skillfolders.Scanner{}, projectService, authService)
 
 	shareService, err := projectshareservice.Open(deps.DataDir, projectService,
 		projectshareservice.WithProtectedPort(func(port int) bool {

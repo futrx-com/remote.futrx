@@ -8,34 +8,36 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 type interactionResponseProvider struct {
 	started  chan struct{}
-	received chan harness.InteractionResponse
+	received chan harnessservice.InteractionResponse
 }
 
 func (*interactionResponseProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
+	return harnessservice.PromptWithHistory(history, prompt)
 }
 
-func (p *interactionResponseProvider) ID() harness.ProviderID { return harness.ProviderCodex }
+func (p *interactionResponseProvider) ID() harnessservice.ProviderID {
+	return harnessservice.ProviderCodex
+}
 
 func (p *interactionResponseProvider) Capabilities(
 	context.Context,
-	harness.CapabilityRequest,
-) (harness.Capabilities, error) {
-	return harness.Capabilities{Provider: harness.ProviderCodex}, nil
+	harnessservice.CapabilityRequest,
+) (harnessservice.Capabilities, error) {
+	return harnessservice.Capabilities{Provider: harnessservice.ProviderCodex}, nil
 }
 
 func (p *interactionResponseProvider) Run(
 	ctx context.Context,
-	req harness.RunRequest,
-	emit func(harness.Event),
+	req harnessservice.RunRequest,
+	emit func(harnessservice.Event),
 ) error {
 	close(p.started)
 	select {
@@ -44,7 +46,7 @@ func (p *interactionResponseProvider) Run(
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	emit(harness.Event{Type: harness.EventRunCompleted})
+	emit(harnessservice.Event{Type: harnessservice.EventRunCompleted})
 	return nil
 }
 
@@ -63,9 +65,9 @@ func TestRespondInteractionRoutesAnswerToActiveRun(t *testing.T) {
 
 	provider := &interactionResponseProvider{
 		started:  make(chan struct{}),
-		received: make(chan harness.InteractionResponse, 1),
+		received: make(chan harnessservice.InteractionResponse, 1),
 	}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +83,7 @@ func TestRespondInteractionRoutesAnswerToActiveRun(t *testing.T) {
 		t.Fatal(ctx.Err())
 	}
 
-	want := harness.InteractionResponse{
+	want := harnessservice.InteractionResponse{
 		ID:     `"request-42"`,
 		Result: json.RawMessage(`{"decision":"accept"}`),
 	}
@@ -115,17 +117,17 @@ func TestRespondInteractionRefusesAnswersNoRunCanTake(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := make(chan struct{})
-	provider := &runtimeAgent{id: harness.ProviderCodex, script: func(ctx context.Context, _ int, _ harness.RunRequest, _ func(harness.Event)) error {
+	provider := &runtimeAgent{id: harnessservice.ProviderCodex, script: func(ctx context.Context, _ int, _ harnessservice.RunRequest, _ func(harnessservice.Event)) error {
 		close(started)
 		<-ctx.Done()
 		return ctx.Err()
 	}}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
 	svc := service.New(store, nil, nil, registry)
-	answer := harness.InteractionResponse{ID: "1", Result: json.RawMessage(`{}`)}
+	answer := harnessservice.InteractionResponse{ID: "1", Result: json.RawMessage(`{}`)}
 	if err := svc.RespondInteraction(meta.ID, answer); !errors.Is(err, run.ErrNoPendingInteraction) {
 		t.Fatalf("idle chat: %v", err)
 	}
@@ -134,7 +136,7 @@ func TestRespondInteractionRefusesAnswersNoRunCanTake(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-started
-	for _, invalid := range []harness.InteractionResponse{{Result: json.RawMessage(`{}`)}, {ID: " "}, {ID: "1"}} {
+	for _, invalid := range []harnessservice.InteractionResponse{{Result: json.RawMessage(`{}`)}, {ID: " "}, {ID: "1"}} {
 		if err := svc.RespondInteraction(meta.ID, invalid); !errors.Is(err, run.ErrNoPendingInteraction) {
 			t.Fatalf("invalid answer %+v: %v", invalid, err)
 		}

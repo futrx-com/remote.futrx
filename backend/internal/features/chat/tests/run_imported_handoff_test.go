@@ -3,16 +3,17 @@ package tests
 import (
 	"context"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"strings"
 	"testing"
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
-func seedPostImportCheckpoint(t *testing.T, f *handoffFixture, account string, provider harness.ProviderID, cursor string) {
+func seedPostImportCheckpoint(t *testing.T, f *handoffFixture, account string, provider harnessservice.ProviderID, cursor string) {
 	t.Helper()
 	ctx := context.Background()
 	r, err := f.store.PrepareRun(ctx, chat.RunPreparation{ChatID: f.id, Provider: provider, AccountID: account, RunID: "later", ForceFresh: true})
@@ -59,7 +60,7 @@ func (unavailableImportAudit) VisitQuery(context.Context, coreaudit.Query, func(
 
 type accountHomeReceiver struct{ *switchingProvider }
 
-func (p *accountHomeReceiver) Run(ctx context.Context, r harness.RunRequest, emit func(harness.Event)) error {
+func (p *accountHomeReceiver) Run(ctx context.Context, r harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	if r.RequireAccountHome {
 		return harness.ErrUnverifiedSession
 	}
@@ -95,10 +96,10 @@ func TestImportedHandoffOwnership(t *testing.T) {
 			if tc.scenario == "stored" {
 				owner = tc.owner
 			}
-			f := importedChat(t, harness.ProviderCodex, owner)
+			f := importedChat(t, harnessservice.ProviderCodex, owner)
 			r := &accountHomeReceiver{switchingProvider: f.codex}
-			registry := harness.NewRegistry()
-			for _, v := range []harness.Provider{r, f.claude} {
+			registry := harnessservice.NewRegistry()
+			for _, v := range []harnessservice.Provider{r, f.claude} {
 				if err := registry.Register(v); err != nil {
 					t.Fatal(err)
 				}
@@ -138,7 +139,7 @@ func TestImportedHandoffOwnership(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.scenario == "missing" {
-				r.summaryErr = harness.ErrSessionNotFound
+				r.summaryErr = harnessservice.ErrSessionNotFound
 			}
 			if tc.scenario == "overflow" {
 				r.rejectMarkers = []string{"excessive direct export"}
@@ -146,7 +147,7 @@ func TestImportedHandoffOwnership(t *testing.T) {
 				r.summaryText = "codex native history"
 			}
 			if tc.scenario == "noFork" || tc.scenario == "noForkOriginal" {
-				desc := compiledHarness(t, harness.ProviderCodex)
+				desc := harnessDescriptor(t, harnessservice.ProviderCodex)
 				desc.Features.Sessions.Fork = false
 				f.policy = testHarnessPolicy{"codex": desc}
 			}
@@ -203,14 +204,13 @@ func TestImportedHandoffOwnership(t *testing.T) {
 }
 
 func TestImportedHandoffAcrossHarnesses(t *testing.T) {
-	for _, provider := range []harness.ProviderID{harness.ProviderCodex, harness.ProviderClaude, harness.ProviderMiniMax, harness.ProviderKimi, harness.ProviderAntigravity} {
-		desc := compiledHarness(t, provider)
+	for _, desc := range harnessDescriptors(t) {
 		t.Run(string(desc.ID), func(t *testing.T) {
 			ctx := context.Background()
 			f := importedChat(t, desc.ID, "")
 			f.audit = recoveryAudit{account: "owner", provider: string(desc.ID)}
-			adapter := &switchingProvider{id: desc.ID, noExport: desc.ID == harness.ProviderAntigravity, nativeCheckpoints: desc.Features.Sessions.Fork}
-			reg := harness.NewRegistry()
+			adapter := &switchingProvider{id: desc.ID, noExport: desc.ID == harnessservice.ProviderAntigravity, nativeCheckpoints: desc.Features.Sessions.Fork}
+			reg := harnessservice.NewRegistry()
 			if err := reg.Register(adapter); err != nil {
 				t.Fatal(err)
 			}

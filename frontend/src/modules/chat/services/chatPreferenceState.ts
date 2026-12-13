@@ -15,6 +15,7 @@ class ChatPreferenceState {
   ): ResolvedChatMeta {
     const baseMeta = loadedMeta ?? chat;
     const selectedSkills = chat.selectedSkills ?? [];
+    const loadedSkills = chat.loadedSkills ?? baseMeta.loadedSkills ?? [];
     return {
       ...baseMeta,
       // Workspace chat upserts are the live cross-client source. Prefer their
@@ -37,6 +38,7 @@ class ChatPreferenceState {
       sandboxPolicy:
         chat.sandboxPolicy ?? baseMeta.sandboxPolicy ?? defaults.sandboxPolicy,
       selectedSkills,
+      loadedSkills,
     };
   }
 
@@ -63,6 +65,31 @@ class ChatPreferenceState {
     );
   }
 
+  /**
+   * Reports whether skill is among loadedSkills for its provider, whatever
+   * folder it was found in: the agent invokes a skill by its command.
+   */
+  isLoaded(
+    loadedSkills: SelectedSkill[],
+    skill: SelectedSkill | RegisteredSkill,
+    defaultProvider: ChatProvider,
+  ): boolean {
+    const key = this.loadedKey(skill, defaultProvider);
+    return loadedSkills.some(
+      (loaded) => this.loadedKey(loaded, defaultProvider) === key,
+    );
+  }
+
+  /** Returns the skills of loadedSkills that belong to provider. */
+  loadedFor(
+    loadedSkills: SelectedSkill[],
+    provider: ChatProvider,
+  ): SelectedSkill[] {
+    return loadedSkills.filter(
+      (skill) => (skill.provider || provider) === provider,
+    );
+  }
+
   withoutSkill(
     selectedSkills: SelectedSkill[],
     skill: SelectedSkill,
@@ -72,6 +99,14 @@ class ChatPreferenceState {
     return selectedSkills.filter(
       (selected) => this.skillKey(selected, defaultProvider) !== key,
     );
+  }
+
+  private loadedKey(
+    skill: SelectedSkill | RegisteredSkill,
+    defaultProvider: ChatProvider,
+  ): string {
+    const provider = skill.provider || defaultProvider;
+    return `${provider}:${(skill.command || skill.name).trim().toLowerCase()}`;
   }
 
   private skillKey(

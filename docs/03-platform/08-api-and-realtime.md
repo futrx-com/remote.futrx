@@ -56,16 +56,17 @@ catalog, streams, and compatibility auth routes needed to finish onboarding.
 | POST | `/api/{provider}/login/code` | Submit a managed authorization code; currently Claude; admin only |
 | POST | `/api/{provider}/login/cancel` | Cancel a managed authorization-code flow; currently Claude; admin only |
 | POST | `/api/{provider}/login/device` | Start a managed device flow; currently Codex and Kimi; admin only |
-| POST | `/api/{provider}/login/api-key` | Validate and save a managed provider API key; currently MiniMax; optional `{label, accountId}` creates or reconnects a named account; admin only; response never includes the key |
-| DELETE | `/api/{provider}/login/api-key` | Remove a managed provider API key; currently MiniMax; admin only |
+| POST | `/api/{provider}/login/api-key` | Validate and save a managed provider API key; currently the `withclaude-*` and `withcodex-*` harnesses, such as `withclaude-minimax`; optional `{label, accountId}` creates or reconnects a named account; admin only; response never includes the key |
+| DELETE | `/api/{provider}/login/api-key` | Remove a managed provider API key; currently the `withclaude-*` and `withcodex-*` harnesses; admin only |
 | GET | `/api/agent-capabilities[?projectId=<id>&refresh=1]` | Discover normalized provider/model controls on the host or in an accessible project; `refresh=1` bypasses the current backend cache entry |
 | GET | `/api/skills?provider=...&projectId=...` | List accessible provider and project skills |
 
 The module descriptor chooses one auth mode: managed authorization code,
 managed device flow, managed API key, external, or none. Route registration follows the built
 auth binding, so a provider exposes only operations valid for its declared
-flow. MiniMax uses a write-only managed API-key binding whose status exposes
-only configured/unconfigured. Antigravity uses an external binding with no
+flow. Claude Code and Codex with other providers' models (`withclaude-*`,
+`withcodex-*`, such as MiniMax (Claude)) use a write-only managed API-key
+binding whose status exposes only configured/unconfigured. Antigravity uses an external binding with no
 observable status, status stream, or managed host-login route; users
 authenticate it with `agy` inside each project.
 
@@ -90,8 +91,9 @@ The access gate uses descriptor policy rather than a fixed provider list. A
 no-auth module marked `satisfiesAccessGate` opens it immediately; managed
 code/device/API-key modules require an authenticated binding. External authentication
 cannot satisfy the gate because Remote cannot observe it reliably. The current
-built-ins mark Claude, Codex, and Kimi as gate providers; MiniMax is managed
-but not a gate provider, and Antigravity is external.
+built-ins mark Claude, Codex, and Kimi as gate providers; the `withclaude-*`
+and `withcodex-*` harnesses are managed but not gate providers, and
+Antigravity is external.
 
 The capability response has a `providers` array in registry order. Each
 provider includes its `source` (`live` or `fallback`), optional warning and
