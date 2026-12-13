@@ -111,7 +111,7 @@ Preview apps may set and receive their own cookies. Caddy removes only the platf
 
 ## Code map
 
-- App scanning: [`backend/internal/integration/containers/listeners/scanner.go`](../../backend/internal/integration/containers/listeners/scanner.go)
+- App scanning: [`backend/internal/features/container/integration/listeners/scanner.go`](../../backend/internal/features/container/integration/listeners/scanner.go)
 - Browser application: [`applications/browser`](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser/)
 - Caddy routes: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)
 - Share links service: [`backend/internal/features/projectshare/service/service.go`](../../backend/internal/features/projectshare/service/service.go)

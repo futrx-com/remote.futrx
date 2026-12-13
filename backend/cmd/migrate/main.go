@@ -11,7 +11,7 @@ import (
 	"syscall"
 
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 )
 
 func main() {
@@ -40,7 +40,7 @@ func main() {
 	if *offline || *container == "" || *project == "" || *target == "" || flag.NArg() != 0 {
 		log.Fatal("usage: migrate --target-version RELEASE --project-id ID --container NAME [--created-release RELEASE]")
 	}
-	runner, err := newRunner(lxc.New(), *target, coreconfig.LoadServer().DataDir)
+	runner, err := newRunner(corelxd.New(), *target, coreconfig.LoadServer().DataDir)
 	if err != nil {
 		log.Fatal(err)
 	}

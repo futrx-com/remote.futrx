@@ -192,7 +192,7 @@ var rules = map[string]rule{
 	},
 	ruleCoreLayout: {
 		"unknown core area",
-		"core/ contains only access/, audit/, config/, events/, storage/, transport/, and version/.",
+		"core/ contains only access/, audit/, config/, events/, lxd/, output/, storage/, transport/, and version/.",
 		"Core",
 		"`internal/core/` holds the mechanisms features share and the event streams they publish to each other, never a feature's rules.",
 	},
@@ -204,7 +204,7 @@ var rules = map[string]rule{
 	},
 }
 
-var coreAreas = map[string]bool{"access": true, "audit": true, "config": true, "events": true, "output": true, "storage": true, "transport": true, "version": true}
+var coreAreas = map[string]bool{"access": true, "audit": true, "config": true, "events": true, "lxd": true, "output": true, "storage": true, "transport": true, "version": true}
 
 var bannedNames = map[string]bool{
 	"util": true, "utils": true, "helper": true, "helpers": true, "common": true,

@@ -412,7 +412,7 @@ Relevant code:
   `backend/internal/features/harness/integration/runner/{signin,accounts,logins,access}.go`,
   with Claude's account logins in `integration/claude/{accounts,account_validation}.go`;
 - host-authoritative credential push:
-  `backend/internal/integration/containers/credentials/files.go`;
+  `backend/internal/features/container/integration/credentials/files.go`;
 - HTTP catalog/actions:
   `backend/internal/features/harness/transport/sign_in.go`;
 - status WebSockets: `backend/internal/features/harness/transport/socket.go`;

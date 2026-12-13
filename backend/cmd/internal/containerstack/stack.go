@@ -1,36 +1,36 @@
-// Package containerstack builds the project-container services and their LXD
-// and host-filesystem adapters, which the commands that start Remote, build
-// its base image, and upgrade workspaces share. It stays with the commands
-// until the container code becomes a feature.
+// Package containerstack wires the container feature: its services and their
+// LXD and host-filesystem adapters, which the commands that start Remote,
+// build its base image, and upgrade workspaces share. It lives with the
+// commands because only a composition root may build a feature's
+// integrations.
 package containerstack
 
 import (
 	"time"
 
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
+	lxdbaseimage "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/baseimage"
+	lxdcli "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/cli"
+	lxdcredentials "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/credentials"
+	lxdenvironment "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/environment"
+	"github.com/futrx-com/remote.futrx.com/internal/features/container/integration/hostfs"
+	lxdinspection "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/inspection"
+	lxdlifecycle "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/lifecycle"
+	lxdlisteners "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/listeners"
+	lxdnetwork "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/network"
+	lxdresources "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/resources"
+	lxdruntimeassets "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/runtimeassets"
+	lxdusersetup "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/usersetup"
+	lxdworkspace "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/workspace"
+	containercli "github.com/futrx-com/remote.futrx.com/internal/features/container/service/cli"
+	containercredentials "github.com/futrx-com/remote.futrx.com/internal/features/container/service/credentials"
+	containerimage "github.com/futrx-com/remote.futrx.com/internal/features/container/service/image"
+	containerinspection "github.com/futrx-com/remote.futrx.com/internal/features/container/service/inspection"
+	containerlaunch "github.com/futrx-com/remote.futrx.com/internal/features/container/service/launch"
+	containerlifecycle "github.com/futrx-com/remote.futrx.com/internal/features/container/service/lifecycle"
+	containerprofiles "github.com/futrx-com/remote.futrx.com/internal/features/container/service/profiles"
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
-	containerbaseimage "github.com/futrx-com/remote.futrx.com/internal/integration/containers/baseimage"
-	containercli "github.com/futrx-com/remote.futrx.com/internal/integration/containers/cli"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
-	containercredentials "github.com/futrx-com/remote.futrx.com/internal/integration/containers/credentials"
-	containerenvironment "github.com/futrx-com/remote.futrx.com/internal/integration/containers/environment"
-	containerinspection "github.com/futrx-com/remote.futrx.com/internal/integration/containers/inspection"
-	containerlifecycle "github.com/futrx-com/remote.futrx.com/internal/integration/containers/lifecycle"
-	containerlisteners "github.com/futrx-com/remote.futrx.com/internal/integration/containers/listeners"
-	containernetwork "github.com/futrx-com/remote.futrx.com/internal/integration/containers/network"
-	containerresources "github.com/futrx-com/remote.futrx.com/internal/integration/containers/resources"
-	containerruntimeassets "github.com/futrx-com/remote.futrx.com/internal/integration/containers/runtimeassets"
-	containerusersetup "github.com/futrx-com/remote.futrx.com/internal/integration/containers/usersetup"
-	containerworkspace "github.com/futrx-com/remote.futrx.com/internal/integration/containers/workspace"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
-	servicecli "github.com/futrx-com/remote.futrx.com/internal/service/container/cli"
-	servicecredentials "github.com/futrx-com/remote.futrx.com/internal/service/container/credentials"
-	serviceimage "github.com/futrx-com/remote.futrx.com/internal/service/container/image"
-	serviceinspection "github.com/futrx-com/remote.futrx.com/internal/service/container/inspection"
-	containerlaunch "github.com/futrx-com/remote.futrx.com/internal/service/container/launch"
-	servicelifecycle "github.com/futrx-com/remote.futrx.com/internal/service/container/lifecycle"
-	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
 )
 
 // hostMappedUID is the host user ID a container's first user maps to.
@@ -38,23 +38,23 @@ const hostMappedUID = 1000000
 
 // Stack holds the container services and the adapters they run on.
 type Stack struct {
-	Lifecycle     *servicelifecycle.Service
-	Inspection    *serviceinspection.Service
-	Credentials   *servicecredentials.Service
-	Environment   *containerenvironment.Client
-	CLI           *servicecli.Provisioner
-	Listeners     *containerlisteners.Scanner
-	Network       *containernetwork.Repairer
-	Workspace     *containerworkspace.Provisioner
-	RuntimeAssets *containerruntimeassets.Adapter
-	Images        *serviceimage.Builder
-	UserSetup     *containerusersetup.Provisioner
+	Lifecycle     *containerlifecycle.Service
+	Inspection    *containerinspection.Service
+	Credentials   *containercredentials.Service
+	Environment   *lxdenvironment.Client
+	CLI           *containercli.Provisioner
+	Listeners     *lxdlisteners.Scanner
+	Network       *lxdnetwork.Repairer
+	Workspace     *lxdworkspace.Provisioner
+	RuntimeAssets *lxdruntimeassets.Adapter
+	Images        *containerimage.Builder
+	UserSetup     *lxdusersetup.Provisioner
 }
 
 // Options are what a command may set on the stack.
 type Options struct {
 	// ImageBuildProgress reports a base image build's progress, or is nil.
-	ImageBuildProgress serviceimage.ProgressReporter
+	ImageBuildProgress containerimage.ProgressReporter
 	// LaunchTimeout bounds launching a container, or is 0 for no limit.
 	LaunchTimeout time.Duration
 }
@@ -88,27 +88,27 @@ func (s Stack) HarnessDependencies() harnessprovisioning.ContainerDependencies {
 // New builds the stack over runner, the lxc command, for the harness CLIs'
 // provisioning profiles.
 func New(
-	runner command.Runner,
+	runner corelxd.Runner,
 	configuredProfiles []harnessprovisioning.Profile,
 	options Options,
 ) Stack {
-	profiles := serviceprofiles.NewCatalog(configuredProfiles)
-	publisher := assets.NewPublisher(runner)
-	credentialTransfer := containercredentials.NewAdapter(runner)
-	credentials := servicecredentials.NewService(profiles, credentialTransfer)
-	environment := containerenvironment.NewClient(runner)
-	listeners := containerlisteners.NewScanner(runner)
-	network := containernetwork.NewRepairer(runner)
-	cliRuntime := containercli.NewClient(runner)
-	cli := servicecli.NewProvisioner(cliRuntime, profiles, serviceimage.InstallScript)
-	workspace := containerworkspace.NewProvisioner(
+	profiles := containerprofiles.NewCatalog(configuredProfiles)
+	publisher := corelxd.NewPublisher(runner)
+	credentialTransfer := lxdcredentials.NewAdapter(runner)
+	credentials := containercredentials.New(profiles, credentialTransfer)
+	environment := lxdenvironment.NewClient(runner)
+	listeners := lxdlisteners.NewScanner(runner)
+	network := lxdnetwork.NewRepairer(runner)
+	cliRuntime := lxdcli.NewClient(runner)
+	cli := containercli.NewProvisioner(cliRuntime, profiles, containerimage.InstallScript)
+	workspace := lxdworkspace.NewProvisioner(
 		runner,
 		profiles,
 		publisher,
 	)
-	runtimeAssets := containerruntimeassets.NewAdapter(runner, publisher)
-	images := serviceimage.NewBuilder(
-		containerbaseimage.NewClient(runner),
+	runtimeAssets := lxdruntimeassets.NewAdapter(runner, publisher)
+	images := containerimage.NewBuilder(
+		lxdbaseimage.NewClient(runner),
 		profiles,
 		options.ImageBuildProgress,
 	)
@@ -116,17 +116,17 @@ func New(
 		credentials,
 		workspace,
 	)
-	resources := containerresources.NewManager(runner)
-	lifecycle := servicelifecycle.NewService(
-		containerlifecycle.NewClient(runner, options.LaunchTimeout),
-		serviceimage.Alias,
+	resources := lxdresources.NewManager(runner)
+	lifecycle := containerlifecycle.New(
+		lxdlifecycle.NewClient(runner, options.LaunchTimeout),
+		containerimage.Alias,
 		hostfs.NewWorkspacePreparer(hostMappedUID, hostMappedUID),
 		resources,
 		launchProvisioner,
 		profiles,
 	)
-	inspectionAdapter := containerinspection.NewAdapter(runner, profiles)
-	inspection := serviceinspection.NewService(serviceinspection.Dependencies{
+	inspectionAdapter := lxdinspection.NewAdapter(runner, profiles)
+	inspection := containerinspection.New(containerinspection.Dependencies{
 		States:        lifecycle,
 		Configuration: inspectionAdapter,
 		Runtime:       inspectionAdapter,
@@ -146,6 +146,6 @@ func New(
 		Workspace:     workspace,
 		RuntimeAssets: runtimeAssets,
 		Images:        images,
-		UserSetup:     containerusersetup.NewProvisioner(runner),
+		UserSetup:     lxdusersetup.NewProvisioner(runner),
 	}
 }

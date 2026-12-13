@@ -1,9 +1,9 @@
 package main
 
 import (
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
@@ -18,7 +18,7 @@ type workspaceServices struct {
 // only the project and application files required to rebuild its containers.
 func openWorkspaceServices(
 	dataDir, workspaceRoot string,
-	lxcClient *lxc.Client,
+	lxcClient *corelxd.Client,
 	containers projectservice.ContainerDependencies,
 ) (workspaceServices, error) {
 	projects, err := projectservice.Open(dataDir, workspaceRoot, containers)

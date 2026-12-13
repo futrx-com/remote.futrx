@@ -17,10 +17,10 @@ import (
 	"github.com/futrx-com/remote.futrx.com/cmd/internal/containerstack"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 )
 
 func main() {
@@ -35,7 +35,7 @@ func main() {
 	flag.Parse()
 
 	cfg := coreconfig.LoadServer()
-	lxcClient := lxc.New()
+	lxcClient := corelxd.New()
 	harnessModules, err := harnessbuiltin.NewCatalog(coreconfig.LoadHost())
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)

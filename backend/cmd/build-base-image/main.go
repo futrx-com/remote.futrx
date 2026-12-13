@@ -23,13 +23,13 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/cmd/internal/containerstack"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
+	containerimage "github.com/futrx-com/remote.futrx.com/internal/features/container/service/image"
 	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	serviceimage "github.com/futrx-com/remote.futrx.com/internal/service/container/image"
 )
 
 func main() {
-	alias := flag.String("alias", serviceimage.Alias, "image alias to publish under")
+	alias := flag.String("alias", containerimage.Alias, "image alias to publish under")
 	overwrite := flag.Bool("overwrite", false, "delete any existing image at -alias before publishing")
 	flag.Parse()
 
@@ -43,7 +43,7 @@ func main() {
 // run builds and publishes the base image under alias, optionally deleting
 // any existing image at that alias first.
 func run(alias string, overwrite bool) error {
-	lxcClient := lxc.New()
+	lxcClient := corelxd.New()
 	if !lxcClient.Available() {
 		return errors.New("lxc CLI not found on PATH - install LXD on the host first")
 	}
@@ -71,7 +71,7 @@ func run(alias string, overwrite bool) error {
 		}
 	}
 
-	log.Printf("building %q from %q...", alias, serviceimage.SourceImage)
+	log.Printf("building %q from %q...", alias, containerimage.SourceImage)
 	log.Printf("(the first build can take up to 10 minutes; progress is reported every 30 seconds)")
 
 	if err := containerStack.Images.Build(ctx, alias); err != nil {

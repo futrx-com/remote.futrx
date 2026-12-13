@@ -166,9 +166,9 @@ longer registered.
   `service.go` and `agent_turn.go` declare: `ProjectContainers`,
   `RunningProjects`, `Accounts`, `ProjectDirectory`, `AgentChats`,
   `AgentProjects`, `AgentIdentities`, and `AgentPrompts`.
-- The legacy container integrations `internal/integration/containers/command`,
-  `assets`, and `listeners`, used by `integration/containerinstall` and
-  `integration/hostports`.
+- `core/lxd`, the shared LXD mechanics: `Runner`, `RunWithTimeout`,
+  `WithOutput`, and `Publisher` for `integration/containerinstall`, and
+  `SplitListenerAddr` for `integration/hostports`.
 - The wiring: `internal/service/services.go` opens the service
   (`service.Open`) with the marketplace client, the project visibility, and
   the agent runtime, and `NewWorkspaceApplications` does the same for

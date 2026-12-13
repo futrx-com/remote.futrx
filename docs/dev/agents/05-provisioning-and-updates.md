@@ -284,7 +284,7 @@ See [Versioned workspace migrations](../../04-operations/09-deployment-and-opera
 A one-time change to server state instead uses `host.sh`; see
 [Host migrations](../../04-operations/09-deployment-and-operations.md#host-migrations).
 
-The [`runtimeassets.Adapter`](../../../backend/internal/integration/containers/runtimeassets/adapter.go)
+The [`runtimeassets.Adapter`](../../../backend/internal/features/container/integration/runtimeassets/adapter.go)
 publishes the selected profile's `RuntimeAssets` and any provider-native
 instruction file for the project run. Keeping that adapter out of the shared workspace
 provisioner prevents provider-specific runtime configuration from being
