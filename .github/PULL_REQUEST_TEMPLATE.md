@@ -48,18 +48,6 @@ flowchart LR
     click Second href "https://github.com/futrx-com/remote.futrx/pull/PR_NUMBER/files#diff-SECOND_HASH"
 ```
 
-## Testing
-
-<!-- What did you run? Paste commands or short logs. -->
-
-- [ ] `go test ./...` passes (backend and catalog)
-- [ ] `npm test` passes (frontend)
-- [ ] `gofmt` / `go vet ./...` clean
-- [ ] `npm run build` succeeds
-- [ ] Infra tests (if `infra/` changed):
-  - [ ] `bash infra/tests/health-check-test.sh`
-  - [ ] `bash .github/scripts/classify-release-test.sh`
-
 ## UI changes
 
 <!-- Skip if N/A. -->
@@ -67,11 +55,3 @@ flowchart LR
 - [ ] Screenshots or screen recording attached
 - [ ] Slot contract still valid (no new modal/menu without a slot)
 - [ ] Tested in a real project workspace (not just `npm run dev`)
-
-## Docs
-
-<!-- Skip if N/A. -->
-
-- [ ] `README.md` updated for user-facing behavior
-- [ ] `docs/` updated for architecture / agent / app changes
-- [ ] `CONTRIBUTING.md` updated if workflow changed

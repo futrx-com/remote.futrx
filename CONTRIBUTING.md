@@ -142,11 +142,10 @@ flowchart LR
     click Home href "https://github.com/futrx-com/remote.futrx/pull/523/files#diff-02e25ce1b412704c797932f05fab0a6dedb2e2a100d141491704989731a48ec0"
 ```
 
-### Testing and documentation
+### UI changes
 
-List the checks you ran, their results and any untested behavior. For UI
-changes, include a screenshot or recording with sensitive information
-removed. Identify any guides that changed with the behavior.
+For UI changes, include a screenshot or recording with sensitive information
+removed. Skip this section for changes that do not affect the UI.
 
 ## Development
 
