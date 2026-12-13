@@ -11,7 +11,9 @@ import { join } from "node:path";
 
 const [oldDir, newDir, ...goDirs] = process.argv.slice(2);
 if (!oldDir || !newDir || goDirs.length === 0) {
-  console.error("usage: node codex-schema-diff.mjs OLD_SCHEMA_DIR NEW_SCHEMA_DIR GO_DIR...");
+  console.error(
+    "usage: node codex-schema-diff.mjs OLD_SCHEMA_DIR NEW_SCHEMA_DIR GO_DIR...",
+  );
   process.exit(2);
 }
 
@@ -29,8 +31,10 @@ function load(dir) {
   const definitions = new Map();
   for (const path of jsonFiles(dir)) {
     const schema = JSON.parse(readFileSync(path, "utf8"));
-    for (const [name, definition] of Object.entries(schema.definitions ?? {})) definitions.set(name, definition);
-    if (schema.title && !definitions.has(schema.title)) definitions.set(schema.title, schema);
+    for (const [name, definition] of Object.entries(schema.definitions ?? {}))
+      definitions.set(name, definition);
+    if (schema.title && !definitions.has(schema.title))
+      definitions.set(schema.title, schema);
   }
   const methods = new Map();
   for (const [file, direction] of [
@@ -44,14 +48,20 @@ function load(dir) {
       if (!method) continue;
       const params = refName(variant.properties?.params?.$ref);
       const response = params?.replace(/Params$/, "Response");
-      methods.set(method, { direction, params, response: definitions.has(response) ? response : undefined });
+      methods.set(method, {
+        direction,
+        params,
+        response: definitions.has(response) ? response : undefined,
+      });
     }
   }
   return { definitions, methods };
 }
 
 function refName(ref) {
-  return typeof ref === "string" ? ref.replace(/^#\/definitions\//, "") : undefined;
+  return typeof ref === "string"
+    ? ref.replace(/^#\/definitions\//, "")
+    : undefined;
 }
 
 // refs returns the names of the definitions schema refers to.
@@ -75,7 +85,9 @@ function usedMethods(dirs, known) {
   for (const dir of dirs) {
     for (const name of readdirSync(dir)) {
       if (!name.endsWith(".go") || name.endsWith("_test.go")) continue;
-      for (const match of readFileSync(join(dir, name), "utf8").matchAll(/"([a-zA-Z]+(?:\/[a-zA-Z]+)+)"/g)) {
+      for (const match of readFileSync(join(dir, name), "utf8").matchAll(
+        /"([a-zA-Z]+(?:\/[a-zA-Z]+)+)"/g,
+      )) {
         if (known.has(match[1])) used.add(match[1]);
       }
     }
@@ -99,7 +111,8 @@ function reach(definitions, roots) {
     methods.add(method);
     via.set(name, methods);
     const definition = definitions.get(name);
-    if (definition) for (const next of refs(definition)) queue.push([next, method]);
+    if (definition)
+      for (const next of refs(definition)) queue.push([next, method]);
   }
   return via;
 }
@@ -111,7 +124,8 @@ function withoutDocs(schema) {
   if (!schema || typeof schema !== "object") return schema;
   const out = {};
   for (const [key, value] of Object.entries(schema)) {
-    if (key !== "description" && key !== "title" && key !== "examples") out[key] = withoutDocs(value);
+    if (key !== "description" && key !== "title" && key !== "examples")
+      out[key] = withoutDocs(value);
   }
   return out;
 }
@@ -121,7 +135,9 @@ function withoutDocs(schema) {
 // keeps its shape.
 function shape(schema, definitions) {
   return JSON.stringify(withoutDocs(schema), (key, value) =>
-    key === "$ref" ? JSON.stringify(withoutDocs(definitions.get(refName(value)) ?? value)) : value,
+    key === "$ref"
+      ? JSON.stringify(withoutDocs(definitions.get(refName(value)) ?? value))
+      : value,
   );
 }
 
@@ -134,8 +150,15 @@ function target(schema) {
 // variantKey names one variant of a union: its tag, its title, or the
 // definition it refers to.
 function variantKey(variant) {
-  const tag = variant.properties?.type?.enum?.[0] ?? variant.properties?.method?.enum?.[0];
-  return tag ?? variant.title ?? refName(variant.$ref) ?? JSON.stringify(withoutDocs(variant));
+  const tag =
+    variant.properties?.type?.enum?.[0] ??
+    variant.properties?.method?.enum?.[0];
+  return (
+    tag ??
+    variant.title ??
+    refName(variant.$ref) ??
+    JSON.stringify(withoutDocs(variant))
+  );
 }
 
 // compare returns the changes from a to b of one definition.
@@ -149,31 +172,67 @@ function compare(a, b) {
     if (!(name in bProps)) changes.push(`! removed field \`${name}\``);
   }
   for (const name of Object.keys(bProps)) {
-    if (!(name in aProps)) changes.push(`${bRequired.has(name) ? "!" : "+"} added ${bRequired.has(name) ? "required" : "optional"} field \`${name}\``);
-    else if (JSON.stringify(withoutDocs(aProps[name])) !== JSON.stringify(withoutDocs(bProps[name]))) {
+    if (!(name in aProps))
+      changes.push(
+        `${bRequired.has(name) ? "!" : "+"} added ${bRequired.has(name) ? "required" : "optional"} field \`${name}\``,
+      );
+    else if (
+      JSON.stringify(withoutDocs(aProps[name])) !==
+      JSON.stringify(withoutDocs(bProps[name]))
+    ) {
       const [aRef, bRef] = [target(aProps[name]), target(bProps[name])];
-      if (shape(aProps[name], before.definitions) === shape(bProps[name], after.definitions)) {
-        changes.push(`+ field \`${name}\` refers to a renamed definition of the same shape`);
-      } else if (aRef && bRef && aRef !== bRef && before.definitions.has(aRef) && after.definitions.has(bRef)) {
+      if (
+        shape(aProps[name], before.definitions) ===
+        shape(bProps[name], after.definitions)
+      ) {
+        changes.push(
+          `+ field \`${name}\` refers to a renamed definition of the same shape`,
+        );
+      } else if (
+        aRef &&
+        bRef &&
+        aRef !== bRef &&
+        before.definitions.has(aRef) &&
+        after.definitions.has(bRef)
+      ) {
         // The field refers to another definition: what differs between them.
-        changes.push(`+ field \`${name}\` now refers to \`${bRef}\` instead of \`${aRef}\``);
-        for (const change of compare(before.definitions.get(aRef), after.definitions.get(bRef))) {
-          changes.push(`${change[0]} \`${name}\` (${aRef} -> ${bRef}): ${change.slice(2)}`);
+        changes.push(
+          `+ field \`${name}\` now refers to \`${bRef}\` instead of \`${aRef}\``,
+        );
+        for (const change of compare(
+          before.definitions.get(aRef),
+          after.definitions.get(bRef),
+        )) {
+          changes.push(
+            `${change[0]} \`${name}\` (${aRef} -> ${bRef}): ${change.slice(2)}`,
+          );
         }
       } else {
-        changes.push(`! field \`${name}\` changed: ${JSON.stringify(withoutDocs(aProps[name]))} -> ${JSON.stringify(withoutDocs(bProps[name]))}`);
+        changes.push(
+          `! field \`${name}\` changed: ${JSON.stringify(withoutDocs(aProps[name]))} -> ${JSON.stringify(withoutDocs(bProps[name]))}`,
+        );
       }
     }
   }
-  for (const name of bRequired) if (name in aProps && !aRequired.has(name)) changes.push(`! field \`${name}\` is now required`);
-  for (const name of aRequired) if (name in bProps && !bRequired.has(name)) changes.push(`! field \`${name}\` is now optional`);
+  for (const name of bRequired)
+    if (name in aProps && !aRequired.has(name))
+      changes.push(`! field \`${name}\` is now required`);
+  for (const name of aRequired)
+    if (name in bProps && !bRequired.has(name))
+      changes.push(`! field \`${name}\` is now optional`);
   const aEnum = new Set((a.enum ?? []).map(String));
   const bEnum = new Set((b.enum ?? []).map(String));
-  for (const value of aEnum) if (!bEnum.has(value)) changes.push(`! removed value \`${value}\``);
-  for (const value of bEnum) if (!aEnum.has(value)) changes.push(`+ added value \`${value}\``);
+  for (const value of aEnum)
+    if (!bEnum.has(value)) changes.push(`! removed value \`${value}\``);
+  for (const value of bEnum)
+    if (!aEnum.has(value)) changes.push(`+ added value \`${value}\``);
   for (const key of ["oneOf", "anyOf"]) {
-    const aVariants = new Map((a[key] ?? []).map((variant) => [variantKey(variant), variant]));
-    const bVariants = new Map((b[key] ?? []).map((variant) => [variantKey(variant), variant]));
+    const aVariants = new Map(
+      (a[key] ?? []).map((variant) => [variantKey(variant), variant]),
+    );
+    const bVariants = new Map(
+      (b[key] ?? []).map((variant) => [variantKey(variant), variant]),
+    );
     for (const [name, variant] of aVariants) {
       if (!bVariants.has(name)) changes.push(`! removed variant \`${name}\``);
       else if (!variant.$ref) {
@@ -184,37 +243,67 @@ function compare(a, b) {
         }
       }
     }
-    for (const name of bVariants.keys()) if (!aVariants.has(name)) changes.push(`+ added variant \`${name}\``);
+    for (const name of bVariants.keys())
+      if (!aVariants.has(name)) changes.push(`+ added variant \`${name}\``);
   }
-  if (JSON.stringify(a.type) !== JSON.stringify(b.type)) changes.push(`! type ${JSON.stringify(a.type)} -> ${JSON.stringify(b.type)}`);
-  if (changes.length === 0 && JSON.stringify(withoutDocs(a)) !== JSON.stringify(withoutDocs(b))) {
-    changes.push("! changed in a nested schema; compare the definition by hand");
+  if (JSON.stringify(a.type) !== JSON.stringify(b.type))
+    changes.push(
+      `! type ${JSON.stringify(a.type)} -> ${JSON.stringify(b.type)}`,
+    );
+  if (
+    changes.length === 0 &&
+    JSON.stringify(withoutDocs(a)) !== JSON.stringify(withoutDocs(b))
+  ) {
+    changes.push(
+      "! changed in a nested schema; compare the definition by hand",
+    );
   }
   return changes;
 }
 
 const before = load(oldDir);
 const after = load(newDir);
-const used = usedMethods(goDirs, new Set([...before.methods.keys(), ...after.methods.keys()]));
-console.log(`Methods Remote uses (${used.length}): ${used.map((m) => `\`${m}\``).join(", ")}`);
+const used = usedMethods(
+  goDirs,
+  new Set([...before.methods.keys(), ...after.methods.keys()]),
+);
+console.log(
+  `Methods Remote uses (${used.length}): ${used.map((m) => `\`${m}\``).join(", ")}`,
+);
 const missing = used.filter((method) => !after.methods.has(method));
-console.log(missing.length ? `\n! Missing in the new release: ${missing.join(", ")}` : "\nEvery one of them is still in the new release.");
+console.log(
+  missing.length
+    ? `\n! Missing in the new release: ${missing.join(", ")}`
+    : "\nEvery one of them is still in the new release.",
+);
 
 const rootsOf = (methods) =>
   used.flatMap((method) => {
     const entry = methods.get(method);
-    return entry ? [[entry.params, method], [entry.response, method]] : [];
+    return entry
+      ? [
+          [entry.params, method],
+          [entry.response, method],
+        ]
+      : [];
   });
 const reachedBefore = reach(before.definitions, rootsOf(before.methods));
 const reachedAfter = reach(after.definitions, rootsOf(after.methods));
-const names = [...new Set([...reachedBefore.keys(), ...reachedAfter.keys()])].sort();
+const names = [
+  ...new Set([...reachedBefore.keys(), ...reachedAfter.keys()]),
+].sort();
 let breaking = 0;
 let changed = 0;
 const lines = [];
 for (const name of names) {
   const a = before.definitions.get(name);
   const b = after.definitions.get(name);
-  const methods = [...new Set([...(reachedBefore.get(name) ?? []), ...(reachedAfter.get(name) ?? [])])].sort();
+  const methods = [
+    ...new Set([
+      ...(reachedBefore.get(name) ?? []),
+      ...(reachedAfter.get(name) ?? []),
+    ]),
+  ].sort();
   let changes;
   if (a && !b) changes = ["! removed definition"];
   else if (!a && b) changes = ["+ new definition"];
@@ -223,8 +312,12 @@ for (const name of names) {
   if (changes.length === 0) continue;
   changed++;
   if (changes.some((change) => change.startsWith("!"))) breaking++;
-  lines.push(`- \`${name}\` (via ${methods.slice(0, 4).join(", ")}${methods.length > 4 ? ", ..." : ""})`);
+  lines.push(
+    `- \`${name}\` (via ${methods.slice(0, 4).join(", ")}${methods.length > 4 ? ", ..." : ""})`,
+  );
   for (const change of changes) lines.push(`    ${change}`);
 }
-console.log(`\n${names.length} definitions reachable; ${changed} changed, ${breaking} with a possibly breaking change.`);
+console.log(
+  `\n${names.length} definitions reachable; ${changed} changed, ${breaking} with a possibly breaking change.`,
+);
 if (lines.length) console.log("\n" + lines.join("\n"));

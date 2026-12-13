@@ -8,14 +8,14 @@ pin reaches the host, the base image, and project containers.
 
 ## What is pinned
 
-| Pin | Used by | Where it applies |
-| --- | --- | --- |
-| `CLAUDE_CODE_VERSION` | Claude, every `(Claude)` pairing | host and project containers |
-| `CODEX_CLI_VERSION` | Codex, every `(Codex)` pairing | host and project containers |
-| `KIMI_CODE_VERSION` | Kimi | host and project containers |
-| `ANTIGRAVITY_CLI_VERSION` and its two `*_SHA512` | Antigravity | host and project containers |
-| `NODE_MAJOR`, `NODE_MIN_VERSION` | the host, the base image, and every npm CLI | host, base image; CI pins its own `node-version` in `.github/workflows/ci.yml` |
-| `GO_VERSION` | the host toolchain | host; the `go` line of each `go.mod` names the same version |
+| Pin                                              | Used by                                     | Where it applies                                                               |
+| ------------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------ |
+| `CLAUDE_CODE_VERSION`                            | Claude, every `(Claude)` pairing            | host and project containers                                                    |
+| `CODEX_CLI_VERSION`                              | Codex, every `(Codex)` pairing              | host and project containers                                                    |
+| `KIMI_CODE_VERSION`                              | Kimi                                        | host and project containers                                                    |
+| `ANTIGRAVITY_CLI_VERSION` and its two `*_SHA512` | Antigravity                                 | host and project containers                                                    |
+| `NODE_MAJOR`, `NODE_MIN_VERSION`                 | the host, the base image, and every npm CLI | host, base image; CI pins its own `node-version` in `.github/workflows/ci.yml` |
+| `GO_VERSION`                                     | the host toolchain                          | host; the `go` line of each `go.mod` names the same version                    |
 
 ## How to tell whether a release breaks Remote
 
@@ -60,7 +60,7 @@ each CLI, and those can change without a note. Check them directly:
 3. **Run the tests.** `go test ./...` in `backend/`. The adapter tests replay
    output recorded from earlier releases, so they catch a change in Remote,
    not in the CLI; comments and fixtures that name a version (`grep -rn
-   "<old version>" backend/internal/features/harness`) mark output to record
+"<old version>" backend/internal/features/harness`) mark output to record
    again when the CLI changed it.
 
 4. **Try it on QA** (below). Only a real run shows a changed event stream,
@@ -78,7 +78,7 @@ each CLI, and those can change without a note. Check them directly:
    and fixtures that describe the old release's output.
 4. In `backend/`, run `go test ./...` and the architecture check.
 5. Deploy to QA with the full updater from a pushed ref, `npm run
-   qa:update -- <ref>`: it installs the host's CLIs. `deploy-local` and
+qa:update -- <ref>`: it installs the host's CLIs. `deploy-local` and
    `deploy-app` only update project containers, which install the new pin on
    their next run.
 6. On QA, with the updated CLI, check:
@@ -99,7 +99,7 @@ each CLI, and those can change without a note. Check them directly:
 2. Change `NODE_MAJOR` and `NODE_MIN_VERSION` in `versions.env`, and
    `node-version` in both jobs of `.github/workflows/ci.yml`.
 3. With that Node, run the frontend's `npm ci`, `npm test`, and `npm run
-   build`, and the backend tests.
+build`, and the backend tests.
 4. Deploy with the full updater, `npm run qa:update -- <ref>`. It upgrades
    the host's Node, rebuilds the base image, and replaces idle project
    containers. A container that was busy keeps its Node until it is replaced;
