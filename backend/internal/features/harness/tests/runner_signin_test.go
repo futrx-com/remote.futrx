@@ -315,8 +315,8 @@ func TestRunnerRefusesSignInItCannotRunYet(t *testing.T) {
 	if _, err := runner.NewFactory(runnerCodeAdapter{variant: "files-and-folder"}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
 		t.Errorf("NewFactory(files-and-folder) = %v, want ErrUnsupportedSignIn", err)
 	}
-	if _, err := runner.NewFactory(runnerFolderAccountsAdapter{}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
-		t.Errorf("NewFactory(saved accounts of a login kept in a folder) = %v, want ErrUnsupportedSignIn", err)
+	if _, err := runner.NewFactory(runnerFolderAccountsAdapter{}, service.HostEnvironment{}); err != nil {
+		t.Errorf("NewFactory(saved accounts of a login kept in a folder) = %v, want a factory", err)
 	}
 	if _, err := runner.NewFactory(runnerKeyAdapter{}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
 		t.Errorf("NewFactory(api key without a link) = %v, want ErrUnsupportedSignIn", err)
@@ -324,7 +324,7 @@ func TestRunnerRefusesSignInItCannotRunYet(t *testing.T) {
 }
 
 // runnerFolderAccountsAdapter keeps saved accounts of a login kept in a
-// folder, which the bridge cannot run them for yet.
+// folder.
 type runnerFolderAccountsAdapter struct {
 	runnerAccountsAdapter
 }

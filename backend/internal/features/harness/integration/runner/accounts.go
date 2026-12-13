@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 
 	output "github.com/futrx-com/remote.futrx.com/internal/core/output"
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
@@ -102,6 +104,9 @@ func (s *accountStore) Validate(ctx context.Context, login json.RawMessage) (aut
 	if err := s.writeLogin(files, login); err != nil {
 		return auth.ValidatedAccount{}, err
 	}
+	if err := s.placeSettings(home); err != nil {
+		return auth.ValidatedAccount{}, err
+	}
 	profile, err := s.keeper.DescribeAccount(ctx, adapter.Login{Method: s.method.ID, Machine: s.machine(home, root)})
 	if err != nil {
 		return auth.ValidatedAccount{}, err
@@ -171,8 +176,12 @@ func (s *accountStore) machine(home, workDir string) *Machine {
 // homeFor creates, or reuses, the isolated home of saved for req, which is
 // one per account, project, and native conversation, so a fork resumes the
 // home its source session is in. It writes the saved login into it, keeping
-// the home's other files, and links the default home's shared entries
-// (Home.Shared) into it.
+// the home's other files, links the default home's shared entries
+// (Home.Shared) into it, and copies in the host's Settings files for a run
+// on the host; a project run gets them as assets. A CLI found through HOME
+// (Home.ViaHOME) gets its home as Home.Dir inside the scope's folder, which
+// becomes the run's HOME, with the user home's other entries linked into
+// it.
 //
 // A home the hand-written Codex provider made kept the CLI home one folder
 // down, named Home.Dir, with the login and the conversation's sessions in
@@ -189,7 +198,11 @@ func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential)
 		host:      filepath.Join(sharedHome, accountHomesDir, scope),
 		container: path.Join(containerHome(s.manifest), accountHomesDir, scope),
 	}
-	if legacy := filepath.Join(home.host, s.manifest.Home.Dir); s.manifest.Home.Dir != "" && len(s.method.Credentials.Files) > 0 {
+	userHome := home.host
+	if s.manifest.Home.ViaHOME {
+		home.host = filepath.Join(home.host, filepath.FromSlash(s.manifest.Home.Dir))
+		home.container = path.Join(home.container, s.manifest.Home.Dir)
+	} else if legacy := filepath.Join(home.host, s.manifest.Home.Dir); s.manifest.Home.Dir != "" && len(s.method.Credentials.Files) > 0 {
 		if info, err := os.Lstat(filepath.Join(legacy, s.method.Credentials.Files[0])); err == nil && info.Mode().IsRegular() {
 			home.host, home.container = legacy, path.Join(home.container, s.manifest.Home.Dir)
 		}
@@ -197,8 +210,10 @@ func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential)
 	if err := os.MkdirAll(home.host, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create isolated %s account home: %w", s.manifest.Label, err)
 	}
-	if err := os.Chmod(home.host, corestorage.DirMode); err != nil {
-		return nil, fmt.Errorf("secure isolated %s account home: %w", s.manifest.Label, err)
+	for _, folder := range []string{userHome, home.host} {
+		if err := os.Chmod(folder, corestorage.DirMode); err != nil {
+			return nil, fmt.Errorf("secure isolated %s account home: %w", s.manifest.Label, err)
+		}
 	}
 	home.files = homeLoginFiles(s.method, home.host)
 	if err := s.writeLogin(home.files, saved.Credential); err != nil {
@@ -207,8 +222,23 @@ func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential)
 	if err := linkShared(home.host, sharedHome, s.manifest.Home.Shared); err != nil {
 		return nil, err
 	}
+	if s.manifest.Home.ViaHOME {
+		if err := linkUserHome(userHome, s.realUserHome(), topFolder(s.manifest.Home.Dir)); err != nil {
+			return nil, err
+		}
+	}
+	if req.ProjectID == "" {
+		if err := s.placeSettings(home.host); err != nil {
+			return nil, err
+		}
+	}
 	home.credentials = provisioning.CredentialSpec{
 		Name: string(s.manifest.ID) + "-run-account", HostDir: home.host, ContainerDir: home.container,
+	}
+	if len(s.method.Credentials.Files) > 0 {
+		// Files are pushed into an existing folder, such as agy's
+		// antigravity-cli inside its home, which the push creates first.
+		home.credentials.ContainerDir = path.Join(home.container, path.Dir(s.method.Credentials.Files[0]))
 	}
 	for _, file := range s.method.Credentials.Files {
 		home.credentials.Files = append(home.credentials.Files, provisioning.CredentialFile{
@@ -216,7 +246,72 @@ func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential)
 			PushRequired: true, PullRequired: true, HostAuthoritative: true,
 		})
 	}
+	if folder := s.method.Credentials.Directory; folder != "" {
+		// The account's folder is written before every run, so it is newer
+		// than the container's and replaces it; the run's refreshed copy
+		// comes back after it.
+		home.credentials.Directory = &provisioning.CredentialDirectory{
+			HostPath:           home.files.folderPath,
+			ContainerPath:      path.Join(home.container, folder),
+			ContainerDirs:      foldersDownTo(home.container, folder),
+			MissingErrorFormat: missingLoginFormat(s.manifest, s.method),
+		}
+	}
 	return home, nil
+}
+
+// placeSettings copies each of the method's Settings files the host CLI
+// home has into the CLI home home, replacing its copy: the host's wins, and
+// nothing is copied back. A setting the host lacks is skipped.
+func (s *accountStore) placeSettings(home string) error {
+	hostHome := hostCLIHome(s.manifest, s.host)
+	for _, file := range s.method.Credentials.Settings {
+		content, err := readSetting(filepath.Join(hostHome, filepath.FromSlash(file)))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := replacePrivateFile(filepath.Join(home, filepath.FromSlash(file)), content); err != nil {
+			return fmt.Errorf("place %s's %s: %w", s.manifest.Label, file, err)
+		}
+	}
+	return nil
+}
+
+// publishSettings copies each of the method's Settings files that the CLI
+// home home has and the host CLI home lacks into the host's, so runs on
+// saved accounts can use them even though the host never signed in: an
+// account login writes them to its private home. The host's own copy is
+// never replaced.
+func (s *accountStore) publishSettings(home string) error {
+	hostHome := hostCLIHome(s.manifest, s.host)
+	for _, file := range s.method.Credentials.Settings {
+		target := filepath.Join(hostHome, filepath.FromSlash(file))
+		if _, err := os.Lstat(target); !errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		content, err := readSetting(filepath.Join(home, filepath.FromSlash(file)))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := replacePrivateFile(target, content); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// realUserHome returns the server user's home on the host.
+func (s *accountStore) realUserHome() string {
+	if s.host.Home != "" {
+		return s.host.Home
+	}
+	return containerUserHome
 }
 
 // Reset makes way for a new account login (hostSignIn.resetLogin).
@@ -262,11 +357,13 @@ func (l *accountLogin) Finish(exitErr error, loginOutput string) (json.RawMessag
 	files := homeLoginFiles(l.store.method, l.home)
 	login, err := l.store.readLogin(files)
 	if errors.Is(err, adapter.ErrNotSignedIn) {
-		written := files.paths[files.names[0]]
-		return nil, l.failure(fmt.Sprintf("%s login completed without writing credentials to %s", l.store.manifest.Label, written), loginOutput)
+		return nil, l.failure(fmt.Sprintf("%s login completed without writing credentials to %s", l.store.manifest.Label, files.location()), loginOutput)
 	}
 	if err != nil {
 		return nil, l.failure(fmt.Sprintf("read %s login credential: %s", l.store.manifest.Label, output.TruncateHead(err.Error(), loginErrorBytes)), loginOutput)
+	}
+	if err := l.store.publishSettings(l.home); err != nil {
+		log.Printf("%s: keep the settings the account login wrote: %v", l.store.manifest.ID, err)
 	}
 	return login, nil
 }
@@ -311,6 +408,47 @@ func linkShared(home, sharedHome string, entries []string) error {
 		}
 	}
 	return nil
+}
+
+// linkUserHome links each entry of userHome but skip into home, a user home
+// of a run's own, skipping one home already has, so the CLI and the tools
+// it runs there still find the user's settings.
+func linkUserHome(home, userHome, skip string) error {
+	entries, err := os.ReadDir(userHome)
+	if err != nil {
+		return fmt.Errorf("list the user home: %w", err)
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Name() != skip {
+			names = append(names, entry.Name())
+		}
+	}
+	return linkShared(home, userHome, names)
+}
+
+// linkUserHomeInContainer returns the command that, inside a container,
+// links each entry of userHome but skip into home, as linkUserHome does,
+// and then runs name with args.
+func linkUserHomeInContainer(id service.ProviderID, home, userHome, skip string, name string, args []string) (string, []string) {
+	wrapped := []string{"-c", linkUserHomeScript, "remote-" + string(id) + "-home", home, userHome, skip, name}
+	return "sh", append(wrapped, args...)
+}
+
+// topFolder returns the first folder of the relative path dir, such as
+// ".config" for ".config/agy".
+func topFolder(dir string) string {
+	first, _, _ := strings.Cut(path.Clean(dir), "/")
+	return first
+}
+
+// userHomeOf returns the user home that holds the CLI home home, Home.Dir
+// inside it, with dir the host's or a container's path syntax.
+func userHomeOf(manifest adapter.Manifest, home string, dir func(string) string) string {
+	for range strings.Split(path.Clean(manifest.Home.Dir), "/") {
+		home = dir(home)
+	}
+	return home
 }
 
 // linkSharedInContainer returns the command that, inside a container, links

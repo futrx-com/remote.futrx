@@ -6,6 +6,7 @@ package antigravity
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -14,13 +15,14 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 )
 
-// Adapter is agy's RemoteHarnessAdapter, and its ExtensionManager for
-// plugins.
+// Adapter is agy's RemoteHarnessAdapter, its ExtensionManager for plugins,
+// and its AccountKeeper for saved accounts.
 type Adapter struct{}
 
 var (
 	_ adapter.RemoteHarnessAdapter = Adapter{}
 	_ adapter.ExtensionManager     = Adapter{}
+	_ adapter.AccountKeeper        = Adapter{}
 )
 
 // Manifest returns agy's manifest.
@@ -176,4 +178,35 @@ func (Adapter) SetExtensionEnabled(ctx context.Context, login adapter.Login, kin
 	}
 	_, err := login.Machine.Output(ctx, "plugin", command, id)
 	return err
+}
+
+// ReadLogin returns the saved account's login the credential files hold:
+// agy's login file.
+func (Adapter) ReadLogin(_ string, files map[string][]byte) (json.RawMessage, error) {
+	return readLogin(files)
+}
+
+// WriteLogin returns files with login as agy's login file.
+func (Adapter) WriteLogin(_ string, files map[string][]byte, login json.RawMessage) (map[string][]byte, error) {
+	return writeLogin(files, login)
+}
+
+// AccountIdentity returns the Google account login signs in as; see
+// accountIdentity.
+func (Adapter) AccountIdentity(_ string, login json.RawMessage) map[string]string {
+	return accountIdentity(login)
+}
+
+// DescribeAccount asks agy in the login's home whether its login is usable,
+// and returns its email; see describeAccount.
+func (Adapter) DescribeAccount(ctx context.Context, login adapter.Login) (adapter.AccountProfile, error) {
+	if login.Machine == nil {
+		return adapter.AccountProfile{}, ErrNoMachine
+	}
+	return describeAccount(ctx, login.Machine)
+}
+
+// SessionFiles returns where agy keeps conversation id.
+func (Adapter) SessionFiles(id string) []string {
+	return []string{conversationsDir + "/" + id + conversationSuffix}
 }

@@ -6,8 +6,10 @@ package kimi
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path"
+	"time"
 
 	output "github.com/futrx-com/remote.futrx.com/internal/core/output"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -15,14 +17,15 @@ import (
 )
 
 // Adapter is kimi's RemoteHarnessAdapter, its ContextExporter for
-// handoffs, and its FailureReader for the errors Kimi keeps in its session
-// record.
+// handoffs, its FailureReader for the errors Kimi keeps in its session
+// record, and its AccountKeeper for saved accounts.
 type Adapter struct{}
 
 var (
 	_ adapter.RemoteHarnessAdapter = Adapter{}
 	_ adapter.ContextExporter      = Adapter{}
 	_ adapter.FailureReader        = Adapter{}
+	_ adapter.AccountKeeper        = Adapter{}
 )
 
 // Manifest returns kimi's manifest.
@@ -159,4 +162,35 @@ func (Adapter) ExportContext(ctx context.Context, req service.RunRequest, login 
 		return adapter.ContextExport{}, fmt.Errorf("Kimi did not complete its native compaction export: %w", err)
 	}
 	return adapter.ContextExport{Items: items}, nil
+}
+
+// ReadLogin returns the saved account's login the credential files hold:
+// the whole credentials folder.
+func (Adapter) ReadLogin(_ string, files map[string][]byte) (json.RawMessage, error) {
+	return readLogin(files)
+}
+
+// WriteLogin returns files with login's credentials folder in their place.
+func (Adapter) WriteLogin(_ string, files map[string][]byte, login json.RawMessage) (map[string][]byte, error) {
+	return writeLogin(files, login)
+}
+
+// AccountIdentity returns the Kimi user login signs in as; see
+// accountIdentity.
+func (Adapter) AccountIdentity(_ string, login json.RawMessage) map[string]string {
+	return accountIdentity(login)
+}
+
+// DescribeAccount checks the login in the login's home; see
+// describeAccount.
+func (Adapter) DescribeAccount(ctx context.Context, login adapter.Login) (adapter.AccountProfile, error) {
+	if login.Machine == nil {
+		return adapter.AccountProfile{}, ErrNoMachine
+	}
+	return describeAccount(ctx, login.Machine, time.Now())
+}
+
+// SessionFiles returns where Kimi keeps session id's record.
+func (Adapter) SessionFiles(id string) []string {
+	return []string{path.Join("sessions", "*", id, sessionWireRecord)}
 }

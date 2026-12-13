@@ -13,6 +13,8 @@ import (
 // signs in with a Kimi Code subscription through Remote, which runs
 // `kimi login` and shows its device code, and whose login, a folder of
 // files Kimi refreshes, is copied into projects and back after each run;
+// lets users keep several saved accounts, each run in its own Kimi home
+// with the user's skills linked in and the host's config.toml copied in;
 // reads skills from the workspace's .kimi-code/skills and .agents/skills
 // and from its home and the user's .agents/skills, invoking a selected one
 // as /skill:<name> (https://moonshotai.github.io/kimi-code/en/customization/skills.md);
@@ -56,9 +58,10 @@ func manifest() adapter.Manifest {
 				Timeout:      loginTimeout,
 				CodeTTL:      loginCodeTTL,
 			},
-			Credentials: adapter.Credentials{Directory: credentialsDir, Refreshed: true, Env: []string{globalOAuthHost, globalBaseURL}, Settings: []string{configFile}},
+			Credentials:   adapter.Credentials{Directory: credentialsDir, Refreshed: true, Env: []string{globalOAuthHost, globalBaseURL}, Settings: []string{configFile}},
+			SavedAccounts: true,
 		}}},
-		Home:  adapter.Home{Dir: homeDir, EnvVar: homeVariable},
+		Home:  adapter.Home{Dir: homeDir, EnvVar: homeVariable, Shared: []string{skillsDir}},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{
 			{Root: adapter.SkillRootWorkspace, Path: ".kimi-code/" + skillsDir},

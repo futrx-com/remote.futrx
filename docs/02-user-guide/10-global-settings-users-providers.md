@@ -79,13 +79,14 @@ Codex subscriptions.
 
 To add one:
 
-1. Open **Settings → Harnesses** and find **Other models with your API key**.
-2. Pick the CLI, **Claude Code** or **Codex**, then a provider under
-   **Choose a provider…**, and choose **Add provider**. The list shows only
-   the providers that CLI can use.
-3. Follow the link to get a key from the provider, give the key a label, paste
-   it, and choose **Save API key**. Remote asks the provider whether it takes
-   the key before saving it.
+1. Open **Settings → Harnesses** and choose **Add provider** in the header of
+   **Other models with your API key**.
+2. Under **Run with**, pick **Claude Code** or **Codex**, then pick a provider.
+   The dialog shows only the providers that CLI can use and you have not
+   added yet.
+3. Follow the link to get a key from the provider, check the account label,
+   paste the key, and choose **Add provider**. Remote asks the provider whether
+   it takes the key before saving it.
 4. In a project chat, pick the new entry, such as **MiniMax (Claude)**, and one
    of its models.
 
@@ -108,41 +109,43 @@ a pay-as-you-go key; for a Token Plan key, Remote shows the plan's limits in
 
 ### Connect Kimi
 
-1. Under **Kimi authentication**, start device login.
-2. Open the verification URL.
-3. Enter the displayed code.
-4. Approve the account.
-5. Return to Remote and wait for the connected state.
+1. Under **Kimi authentication**, choose **Add account** and give the account
+   a label.
+2. Choose **Authenticate new account**, open the verification URL, and enter
+   the displayed code.
+3. Approve the account.
+4. Return to Remote and wait for the account to appear under
+   **Saved accounts**.
+
+Add as many Kimi Code accounts as you like and pick one per chat, as with
+Claude and Codex. A Kimi login made before saved accounts keeps working while
+no account is active; **Save current login** in the **Add account** form keeps
+it as a saved account.
 
 ### Use Antigravity
 
-Antigravity appears in both the chat provider picker and the administrator's
-global **Harnesses** list. Its card is informational and marked provider-managed: the `agy` CLI does
-not expose a host-wide sign-in flow that Remote can complete and distribute,
-so Remote's supported sign-in workflow is project-local.
+Antigravity signs in with a Google account from **Settings → Harnesses**:
 
-Sign in separately in each project:
+1. Under **Antigravity authentication**, choose **Add account** and give the
+   account a label.
+2. Choose **Authenticate new account** and open the Google sign-in link.
+3. Sign in, copy the code Google's Antigravity page shows, paste it into
+   Remote, and choose **Submit code**.
+4. Wait for the account to appear under **Saved accounts**, then select
+   **Antigravity** and a model in a chat.
 
-1. Open a chat in the project.
-2. Select **Open Terminal**.
-3. Run `agy`.
-4. Complete the URL-and-code flow displayed by Antigravity.
-5. Exit the interactive CLI.
-6. Return to the chat and choose **Refresh models** in the provider/model picker.
-7. Select **Antigravity** and a discovered model.
+You can save several Google accounts and pick one per chat. Each account runs
+with a home of its own, so its conversations and tokens never mix with
+another account's; your Antigravity settings, rules, plugins, and skills are
+shared by every account. A login made before saved accounts keeps working
+while no account is active; **Save current login** keeps it as a saved
+account.
 
-That sign-in is shared with other users and agents inside the same project
-container. Its files under `/root/.gemini/antigravity-cli` are a durable
-provider-home mount. They survive ordinary stop/start and container
-replacement; unrelated files elsewhere under `/root/.gemini` do not.
-
-Remote cannot observe this terminal-based login, so it cannot invalidate the
-model cache automatically. Use **Refresh models** after every Antigravity
-sign-in or account change.
-
-A loose chat can probe `agy` state that an operator configured directly on the
-host, but Remote has no UI for establishing that state and its project Terminal
-is unavailable to a loose chat. Use a project chat for normal Antigravity work.
+Without a login in Remote, a login made by running `agy` in a project's
+**Terminal** keeps working in that project. Its files under
+`/root/.gemini/antigravity-cli` are a durable provider-home mount, shared with
+everyone who can access the project. Remote cannot observe that terminal
+login, so choose **Refresh models** after it.
 
 Antigravity does not satisfy Remote's initial provider gate because Remote
 cannot observe external auth authoritatively. A server administrator must still

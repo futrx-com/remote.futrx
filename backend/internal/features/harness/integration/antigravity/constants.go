@@ -21,6 +21,13 @@ const homeDir = ".gemini"
 // state, relative to the user's home.
 const stateDirUnderHome = ".gemini/antigravity-cli"
 
+// conversationsDir is where agy keeps each conversation, relative to its
+// home, as <id> followed by conversationSuffix.
+const (
+	conversationsDir   = "antigravity-cli/conversations"
+	conversationSuffix = ".db"
+)
+
 // releaseBaseURL contains version-addressed Antigravity CLI assets.
 const releaseBaseURL = "https://github.com/google-antigravity/antigravity-cli/releases/download"
 

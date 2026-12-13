@@ -11,13 +11,18 @@ import openai from "./providers/openai.svg?raw";
 const colourLogos: Record<string, string> = { antigravity, claude, minimax };
 const monoLogos: Record<string, string> = { codex: openai, kimi };
 
+// A paired harness, such as "withclaude-minimax", shows its vendor's mark.
+const PAIRED_PREFIX = /^with(?:claude|codex)-/;
+
 export function ProviderIcon({
-  provider,
+  provider: id,
   class: className = "h-3.5 w-3.5",
 }: {
   provider: string;
   class?: string;
 }) {
+  const provider =
+    colourLogos[id] || monoLogos[id] ? id : id.replace(PAIRED_PREFIX, "");
   if (colourLogos[provider]) {
     return (
       <img

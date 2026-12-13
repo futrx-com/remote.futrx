@@ -70,8 +70,8 @@ func kimiLaunch(t *testing.T, req service.RunRequest, scope adapter.Scope) adapt
 
 // Kimi's adapter is complete, and claims what Kimi does: resume with
 // instructions fixed at creation, native compaction, a device-code
-// subscription login kept in a folder that runs refresh, and a home
-// KIMI_CODE_HOME moves.
+// subscription login kept in a folder that runs refresh, with saved
+// accounts, and a home KIMI_CODE_HOME moves.
 func TestKimiAdapterClaimsWhatKimiDoes(t *testing.T) {
 	if err := adapter.Validate(kimi.Adapter{}); err != nil {
 		t.Fatalf("Validate() = %v", err)
@@ -85,7 +85,7 @@ func TestKimiAdapterClaimsWhatKimiDoes(t *testing.T) {
 	}
 	method := manifest.Auth.Methods[0]
 	if len(manifest.Auth.Methods) != 1 || method.Kind != adapter.AuthDeviceCode || !slices.Equal(method.Login.Args, []string{"login"}) ||
-		method.Credentials.Directory != "credentials" || !method.Credentials.Refreshed || method.SavedAccounts ||
+		method.Credentials.Directory != "credentials" || !method.Credentials.Refreshed || !method.SavedAccounts ||
 		!slices.Equal(method.Credentials.Env, []string{"KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai", "KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1"}) {
 		t.Fatalf("sign-in methods = %+v", manifest.Auth.Methods)
 	}
