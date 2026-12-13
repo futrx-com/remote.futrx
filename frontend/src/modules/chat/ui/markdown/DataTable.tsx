@@ -5,7 +5,7 @@ import { useTableData } from "@/modules/chat/hooks/useTableData.ts";
 import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
-import { ChevronDown, Maximize, Minimize } from "@/core/ui/icons.tsx";
+import { ChevronDown, Code, Maximize, Minimize } from "@/core/ui/icons.tsx";
 import { CopyButton } from "@/modules/chat/ui/messages/CopyButton.tsx";
 
 /** A row-number column only needs to be as wide as its numbers. */
@@ -86,6 +86,16 @@ export function DataTable({
             }
             html={() =>
               tableDataService.toHtml(
+                header,
+                order.map((index) => rows[index]),
+              )
+            }
+          />
+          <CopyButton
+            label="Copy table as Markdown"
+            icon={<Code class="h-3.5 w-3.5" aria-hidden="true" />}
+            text={() =>
+              tableDataService.toMarkdown(
                 header,
                 order.map((index) => rows[index]),
               )

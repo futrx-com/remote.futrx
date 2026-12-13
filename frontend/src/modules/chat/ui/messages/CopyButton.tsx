@@ -1,14 +1,17 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Check, Copy } from "@/core/ui/icons.tsx";
 
 export function CopyButton({
   text,
   html,
+  icon,
   label,
   class: className = "",
 }: {
   text: () => string;
   html?: () => string;
+  icon?: ComponentChildren;
   label: string;
   class?: string;
 }) {
@@ -54,7 +57,7 @@ export function CopyButton({
       {copied ? (
         <Check class="h-3.5 w-3.5 text-accent-green" />
       ) : (
-        <Copy class="h-3.5 w-3.5" />
+        (icon ?? <Copy class="h-3.5 w-3.5" />)
       )}
     </button>
   );
