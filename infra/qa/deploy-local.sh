@@ -151,14 +151,12 @@ done
     echo "installed application binary is missing or not executable: $binary" >&2
     exit 1
 }
-[ -r "$install_dir/infra/lib/health-check.sh" ] || {
-    echo "installed health-check helper is missing" >&2
-    echo "Use infra/qa/update.sh to converge the QA installation." >&2
-    exit 1
-}
 
 stage_dir="$(mktemp -d /tmp/remote-futrx-local-build.XXXXXX)"
 tar --extract --gzip --file "$archive_path" --directory "$stage_dir"
+# Use the candidate's health check with the installed server's project records.
+# shellcheck source=../lib/health-check.sh
+. "$stage_dir/infra/lib/health-check.sh"
 for required_path in frontend/package.json backend/go.mod backend/cmd/remote go.mod applications; do
     [ -e "$stage_dir/$required_path" ] || {
         echo "local source archive is missing: $required_path" >&2
@@ -217,11 +215,7 @@ if ! systemctl restart "$service_name"; then
     exit 1
 fi
 
-# Use the installed health-check implementation because this app-only command
-# must not apply or depend on local infrastructure changes.
-# shellcheck source=../lib/health-check.sh
-. "$install_dir/infra/lib/health-check.sh"
-if ! wait_for_http_health http://127.0.0.1:7682/ 30; then
+if ! wait_for_http_health http://127.0.0.1:7682/ 30 "$install_dir/data/projects"; then
     rollback
     exit 1
 fi

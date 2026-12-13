@@ -14,7 +14,7 @@ flowchart TD
     Agents --> Build["Build frontend and Go backend"]
     Build --> Proxy["Render, validate, and reload Caddy"]
     Proxy --> Service["Install and start systemd backend service"]
-    Service --> Health["Poll backend health for up to 30 seconds"]
+    Service --> Health["Poll backend health for up to 30 seconds plus 2 seconds per registered project"]
     Health --> Image["Build reusable LXD workspace image"]
     Image --> SSH["Disable SSH password authentication"]
     SSH --> Heal["Enable minutely LXD IPv4 repair timer"]

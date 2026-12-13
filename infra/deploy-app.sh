@@ -184,7 +184,7 @@ systemctl restart "$SERVICE_NAME"
 
 # shellcheck source=lib/health-check.sh
 . "$INSTALL_DIR/infra/lib/health-check.sh"
-wait_for_http_health "http://127.0.0.1:${SERVICE_PORT}/" 30
+wait_for_http_health "http://127.0.0.1:${SERVICE_PORT}/" 30 "$INSTALL_DIR/data/projects"
 remote_clear_upgrade_page
 systemctl is-active --quiet "$SERVICE_NAME"
 write_update_progress "finishing" "Verifying the application update"
