@@ -296,19 +296,34 @@ func (s *Session) decode(line []byte) {
 	s.awaitExit()
 }
 
-// awaitExit gives a CLI whose run settled and whose input is closed
-// exitGrace to exit by itself, then stops it: the run is over, and its
-// completion waits for the process. The caller holds s.mu.
+// awaitExit gives a settled CLI with closed input one grace period to
+// exit. New work cancels the timer, and the next idle period gets a fresh
+// one. The caller holds s.mu.
 func (s *Session) awaitExit() {
 	if s.exitTimer != nil || !s.inputClosed || !s.lifecycle.Settled() {
 		return
 	}
-	s.exitTimer = time.AfterFunc(s.exitGrace, func() {
+	var timer *time.Timer
+	timer = time.AfterFunc(s.exitGrace, func() {
 		s.mu.Lock()
+		defer s.mu.Unlock()
+		// Stop may race a callback already waiting for the lock, even
+		// after a later turn has finished and armed a different timer.
+		if s.exitTimer != timer || !s.lifecycle.Settled() {
+			return
+		}
 		s.settledKill = true
-		s.mu.Unlock()
 		s.Stop()
 	})
+	s.exitTimer = timer
+}
+
+// cancelExit clears the pending shutdown while the caller holds s.mu.
+func (s *Session) cancelExit() {
+	if s.exitTimer != nil {
+		s.exitTimer.Stop()
+		s.exitTimer = nil
+	}
 }
 
 // apply queues output's writes, closes the input when it asks, and applies
@@ -320,6 +335,9 @@ func (s *Session) apply(output adapter.Output) {
 	}
 	for _, event := range output.Events {
 		transition, err := s.lifecycle.Observe(event)
+		if s.exitTimer != nil && !s.lifecycle.Settled() {
+			s.cancelExit()
+		}
 		if err == nil && event.Kind == adapter.EventFailed {
 			failure := event
 			s.failure = &failure
@@ -346,9 +364,7 @@ func (s *Session) finish(waitErr error) {
 	s.Stop()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.exitTimer != nil {
-		s.exitTimer.Stop()
-	}
+	s.cancelExit()
 	if s.settledKill {
 		// The run had settled; stopping a CLI that lingered is no failure.
 		waitErr = nil

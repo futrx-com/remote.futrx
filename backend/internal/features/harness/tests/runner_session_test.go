@@ -229,3 +229,30 @@ func TestRunnerSessionStopsWhenContextEnds(t *testing.T) {
 		t.Fatalf("Wait() = %+v, %v; want a failed, incomplete turn", outcome, err)
 	}
 }
+
+// TestRunnerSessionWaitsForResumedWork exercises a one-way CLI that keeps
+// working after its first result, then lingers after its final result.
+func TestRunnerSessionWaitsForResumedWork(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	record := runnerNewRecorder()
+	script := `read prompt
+echo done
+echo text:working
+sleep 0.5
+echo text:answer
+echo done
+exec sleep 60`
+	session, err := runner.Start(ctx, exec.Command("sh", "-c", script), runnerLineAdapter{},
+		adapter.Run{Message: adapter.TextMessage("hi")}, record.record, runner.WithExitGrace(150*time.Millisecond))
+	if err != nil {
+		t.Fatal(err)
+	}
+	outcome, err := session.Wait()
+	if err != nil || outcome.Result != adapter.ResultCompleted || outcome.Turns != 2 || ctx.Err() != nil {
+		t.Fatalf("Wait() = %+v, %v, context = %v", outcome, err, ctx.Err())
+	}
+	if got := record.texts(); !slices.Equal(got, []string{"working", "answer"}) {
+		t.Fatalf("texts = %q", got)
+	}
+}
