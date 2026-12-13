@@ -54,7 +54,7 @@ export function SurfaceLauncher({
       aria-label="Open a surface"
       class="workspace-surfaces-launcher absolute inset-y-0 right-0 z-20 md:relative flex h-full w-full flex-none flex-col border-l border-line bg-canvas focus:outline-none md:w-[22rem]"
     >
-      <div class="workspace-pane-header surface-header justify-end !border-b-0">
+      <div class="workspace-pane-header surface-header mobile-fixed-header justify-end !border-b-0">
         <button
           type="button"
           data-workspace-pane-close

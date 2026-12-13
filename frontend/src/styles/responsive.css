@@ -1,20 +1,67 @@
-/* ---------------------------------------------------------------------------
-   Mobile sidebar drawer
-
-   The drawer is fixed to the viewport, so the app frame's inset padding cannot
-   move it the way it moves the desktop window cards. It takes the top inset as
-   its own offset and gives that height back, otherwise the panel's own edge --
-   border, shadow and all -- sits behind the status bar even though `safe-top`
-   holds its contents clear of the clock.
---------------------------------------------------------------------------- */
 @media (max-width: 767px) {
+  .scroll-edge-top {
+    display: none;
+  }
+}
+
+/* Fixed containers bypass the document padding. Keep their backgrounds
+   edge to edge and inset only the controls that touch a screen edge. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+.safe-dialog,
+.app-shell:not(.codex-app) {
+  --gutter: 1rem;
+  padding: max(var(--gutter), var(--safe-top))
+    max(var(--gutter), var(--safe-right)) max(var(--gutter), var(--safe-bottom))
+    max(var(--gutter), var(--safe-left));
+}
+
+.app-shell:not(.codex-app) {
+  --gutter: 1.25rem;
+}
+
+.safe-dialog.search-dialog {
+  padding-top: max(8vh, var(--safe-top));
+  padding-bottom: max(8vh, var(--safe-bottom));
+}
+
+@media (min-width: 640px) {
+  .safe-dialog.modal-dialog {
+    --gutter: 2rem;
+  }
+
+  .safe-dialog.search-dialog {
+    padding-top: max(12vh, var(--safe-top));
+  }
+}
+
+@media (max-width: 767px) {
+  .codex-app {
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
+  }
+
   .codex-sidebar.mobile-sheet {
-    top: env(safe-area-inset-top, 0px);
-    padding-top: 0;
-    height: calc(var(--app-height, 100vh) - env(safe-area-inset-top, 0px));
-    height: calc(var(--app-height, 100dvh) - env(safe-area-inset-top, 0px));
-    max-height: calc(var(--app-height, 100vh) - env(safe-area-inset-top, 0px));
-    max-height: calc(var(--app-height, 100dvh) - env(safe-area-inset-top, 0px));
+    padding-left: var(--safe-left);
+    max-width: calc(100vw - var(--safe-right));
+  }
+
+  .codex-sidebar.mobile-sheet:not(:has(.safe-bottom-control)) {
+    padding-bottom: var(--safe-bottom);
+  }
+
+  .model-picker {
+    left: max(0.75rem, var(--safe-left));
+    right: max(0.75rem, var(--safe-right));
+    bottom: max(0.75rem, var(--safe-bottom));
+    max-height: calc(
+      100dvh - max(0.75rem, var(--safe-top)) - max(0.75rem, var(--safe-bottom))
+    );
   }
 }
 
@@ -25,8 +72,34 @@
    need a rounder card, a taller prompt, and the folded settings sheet.
 --------------------------------------------------------------------------- */
 @media (max-width: 767px) {
+  html,
+  body {
+    background: rgb(var(--bg-canvas-rgb));
+  }
+
+  /* The card margin already clears the home indicator. */
+  .composer-form {
+    padding-bottom: 0.5rem;
+  }
+
   .codex-composer-card {
-    margin: 0 0.75rem max(0.5rem, env(safe-area-inset-bottom, 0px)) !important;
+    --composer-clearance: env(safe-area-inset-bottom, 0px);
+    margin: 0 0.75rem max(0.5rem, var(--composer-clearance)) !important;
+  }
+
+  @media (display-mode: standalone) and (orientation: portrait) {
+    .codex-composer-card {
+      /* Only discount a gap up to the status bar height. The home
+         indicator still needs its full clearance on full-height screens. */
+      --outside-gap: clamp(
+        0px,
+        var(--device-screen-height, 100dvh) - 100dvh,
+        env(safe-area-inset-top, 0px)
+      );
+      --composer-clearance: calc(
+        env(safe-area-inset-bottom, 0px) - var(--outside-gap)
+      );
+    }
   }
 
   .codex-composer-textarea {
@@ -87,10 +160,8 @@
   }
 }
 
-/* Tablet-sized viewports only (phones in landscape clear 768px width but not
-   this height): keep the panes clear of the device status bar / home
-   indicator (iPad PWA with viewport-fit=cover). On desktop the insets are 0. */
-@media (min-width: 768px) and (min-height: 500px) {
+/* Landscape phones also use the two-pane layout at this width. */
+@media (min-width: 768px) {
   .codex-app {
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
       env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
@@ -117,5 +188,94 @@
   .safe-bottom-control,
   .composer-form {
     padding-bottom: 0.625rem;
+  }
+}
+
+/* Keep the entire opaque header at the viewport edge in installed phone
+   apps. Reserve the same space in the column for the toolbar below it. */
+@media (display-mode: standalone) and (max-width: 767px) {
+  .codex-app {
+    background-color: rgb(var(--bg-canvas-rgb));
+  }
+
+  .mermaid-viewer,
+  .media-viewer,
+  .codex-app :has(> .mobile-fixed-header) {
+    --header-top: calc(1rem + var(--safe-top));
+    --header-height: calc(var(--header-top) + 3.25rem);
+    padding-top: var(--header-height);
+  }
+
+  .mobile-fixed-header {
+    position: fixed;
+    inset: var(--app-offset-top, 0px) 0 auto;
+    height: var(--header-height);
+    padding: var(--header-top) max(1rem, var(--safe-right)) 0.5rem
+      max(1rem, var(--safe-left));
+    background-color: rgb(var(--bg-canvas-rgb));
+  }
+
+  .workspace-pane-header.mobile-fixed-header,
+  .settings-page > .mobile-fixed-header {
+    z-index: 20;
+    /* Balance the bottom divider so the title centers with the chat name. */
+    padding-top: calc(var(--header-top) + 1px);
+  }
+
+  /* Settings hides its header when its navigation fits beside the content. */
+  .codex-app .settings-page:has(> .mobile-fixed-header) {
+    padding-top: 0;
+  }
+
+  @container settings (width < 44rem) {
+    .settings-page > .settings-layout {
+      padding-top: var(--header-height);
+    }
+  }
+
+  .media-viewer,
+  .safe-dialog.search-dialog,
+  .safe-dialog > .modal-backdrop-fade {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgb(0 0 0 / 0.8);
+  }
+
+  /* Keep the open panel from becoming the fixed header's containing block. */
+  .workspace-surfaces-launcher[aria-hidden="false"],
+  .workspace-extension-pane[aria-hidden="false"] {
+    transform: none;
+    transition-property: opacity;
+  }
+
+  .codex-sidebar.mobile-sheet {
+    top: var(--app-offset-top, 0px);
+    padding-top: 0;
+    height: var(--app-height, 100dvh);
+    max-height: var(--app-height, 100dvh);
+  }
+
+  .codex-sidebar .mobile-fixed-header {
+    right: auto;
+    width: min(88vw, 340px, calc(100vw - var(--safe-right)));
+    background-color: rgb(var(--bg-sidebar-rgb));
+  }
+}
+
+.mermaid-tint-edge {
+  display: none;
+}
+
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 767px) {
+    /* Safari samples this fixed edge ahead of the visible toolbar. */
+    .mermaid-tint-edge {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto;
+      height: 11px;
+      z-index: 11;
+      pointer-events: none;
+    }
   }
 }

@@ -146,7 +146,7 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
       appUpdatesKey={outdatedApps
         .map((app) => `${app.id}@${app.version}`)
         .join()}
-      dismissedNotice={sidebar.dismissedNotice}
+      dismissedNotices={sidebar.dismissedNotices}
       onDismissNotice={sidebar.dismissNotice}
       onOpenApplications={() => workspace.showSettings("applications")}
       updateTag={updateTag}

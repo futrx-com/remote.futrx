@@ -49,7 +49,11 @@ class AppearanceThemeState {
     );
     if (!meta) return;
     const ground = getComputedStyle(document.documentElement)
-      .getPropertyValue("--bg-app-rgb")
+      .getPropertyValue(
+        window.matchMedia("(max-width: 767px)").matches
+          ? "--bg-canvas-rgb"
+          : "--bg-app-rgb",
+      )
       .trim();
     if (ground) meta.content = `rgb(${ground})`;
   }

@@ -4,6 +4,7 @@ export interface Attachment {
   size: number;
   serverPath: string;
   isImage: boolean;
+  previewUrl?: string;
   objectUrl?: string;
   /** 0–1, only set while uploading. */
   progress?: number;

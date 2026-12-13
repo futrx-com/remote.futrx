@@ -10,35 +10,33 @@ export function useSidebarState(open: boolean, onClose: () => void) {
     sidebarPreferenceService.readCollapsed(),
   );
 
-  const [dismissedNotice, setDismissedNotice] = useState(() =>
-    sidebarPreferenceService.readDismissedNotice(),
+  const [dismissedNotices, setDismissedNotices] = useState(() =>
+    sidebarPreferenceService.readDismissedNotices(),
   );
 
   useDismissShortcut(onClose, { enabled: open });
-
-  useEffect(() => {
-    sidebarPreferenceService.writeCollapsedProjects(collapsed);
-  }, [collapsed]);
 
   useEffect(() => {
     sidebarPreferenceService.writeCollapsed(sidebarCollapsed);
   }, [sidebarCollapsed]);
 
   function toggleCollapsed(id: string) {
-    setCollapsed((current) => ({ ...current, [id]: !current[id] }));
+    const next = !collapsed[id];
+    sidebarPreferenceService.setProjectCollapsed(id, next);
+    setCollapsed((current) => ({ ...current, [id]: next }));
   }
 
   function toggleSidebarCollapsed() {
     setSidebarCollapsed((current) => !current);
   }
 
-  function dismissNotice(notice: string) {
-    setDismissedNotice(notice);
-    sidebarPreferenceService.writeDismissedNotice(notice);
+  function dismissNotice(kind: "core" | "apps", version: string) {
+    setDismissedNotices((current) => ({ ...current, [kind]: version }));
+    sidebarPreferenceService.writeDismissedNotice(kind, version);
   }
 
   return {
-    dismissedNotice,
+    dismissedNotices,
     dismissNotice,
     collapsed,
     toggleCollapsed,

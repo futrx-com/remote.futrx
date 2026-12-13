@@ -167,9 +167,16 @@ export function ChatThread({
             </div>
           )}
           {!empty && <div class="scroll-edge-top" aria-hidden="true" />}
-          {!empty && <div class="scroll-edge-bottom" aria-hidden="true" />}
+          {!empty && !showJump && (
+            <div class="scroll-edge-bottom" aria-hidden="true" />
+          )}
           <ChatFindBar find={find} />
-          {showJump && <JumpToLatestButton onClick={onJumpToBottom} />}
+          {showJump && (
+            <JumpToLatestButton
+              running={status === "streaming"}
+              onClick={onJumpToBottom}
+            />
+          )}
         </div>
 
         {status === "loading" ? (

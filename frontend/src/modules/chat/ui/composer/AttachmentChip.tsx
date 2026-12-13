@@ -23,14 +23,15 @@ export function AttachmentChip({
     ? attachment.error
     : attachment.serverPath || attachment.name;
 
-  if (attachment.isImage && attachment.objectUrl) {
+  const preview = attachment.objectUrl ?? attachment.previewUrl;
+  if (attachment.isImage && preview) {
     return (
       <div
         class="relative w-20 h-20 rounded-lg overflow-hidden bg-surface border border-line group"
         title={title}
       >
         <img
-          src={attachment.objectUrl}
+          src={preview}
           class="w-full h-full object-cover"
           alt={attachment.name}
         />
@@ -60,9 +61,6 @@ export function AttachmentChip({
             />
           </div>
         )}
-        <div class="absolute bottom-0 left-0 right-0 px-1.5 py-0.5 bg-gradient-to-t from-black/85 to-transparent text-white text-[9.5px] truncate">
-          {attachment.name}
-        </div>
       </div>
     );
   }
@@ -85,7 +83,9 @@ export function AttachmentChip({
       <span class="text-ink-300 text-[10px] flex-none">
         {pending && pctLabel
           ? pctLabel
-          : formatBytesShort(attachment.size, { byteSeparator: "" })}
+          : attachment.size
+            ? formatBytesShort(attachment.size, { byteSeparator: "" })
+            : null}
       </span>
       <button
         type="button"

@@ -262,7 +262,7 @@
 }
 
 /* The app frame already clears the inset on these viewports. */
-@media (min-width: 768px) and (min-height: 500px) {
+@media (min-width: 768px) {
   .settings-sidebar-header {
     padding-top: 0.75rem;
   }
