@@ -170,33 +170,43 @@ func TestLXDLifecycleInitPreservesCallerDeadlineAndCancellation(t *testing.T) {
 }
 
 func TestLXDLifecycleClientStateMapsLXCOutput(t *testing.T) {
+	failure := lxdlifecycleRunnerResponse{out: "daemon unavailable", err: errors.New("exit 1")}
 	tests := []struct {
 		name      string
 		available bool
-		response  lxdlifecycleRunnerResponse
+		responses []lxdlifecycleRunnerResponse
 		want      service.ContainerState
 		wantErr   string
+		wantCalls int
 	}{
 		{name: "unavailable", want: service.ContainerStateUnknown},
-		{name: "running", available: true, response: lxdlifecycleRunnerResponse{out: "Name: c1\nStatus: RUNNING\n"}, want: service.ContainerStateRunning},
-		{name: "stopped", available: true, response: lxdlifecycleRunnerResponse{out: "Status: stopped"}, want: service.ContainerStateStopped},
-		{name: "frozen", available: true, response: lxdlifecycleRunnerResponse{out: "Status: Frozen"}, want: service.ContainerStateFrozen},
-		{name: "unrecognized", available: true, response: lxdlifecycleRunnerResponse{out: "Status: EVACUATED"}, want: service.ContainerStateUnknown},
-		{name: "missing status", available: true, response: lxdlifecycleRunnerResponse{out: "Name: c1"}, want: service.ContainerStateUnknown},
-		{name: "not found", available: true, response: lxdlifecycleRunnerResponse{out: "Error: Instance not found", err: errors.New("exit 1")}, want: service.ContainerStateMissing},
-		{name: "does not exist", available: true, response: lxdlifecycleRunnerResponse{out: "Instance doesn't exist", err: errors.New("exit 1")}, want: service.ContainerStateMissing},
+		{name: "running", available: true, responses: []lxdlifecycleRunnerResponse{{out: "Name: c1\nStatus: RUNNING\n"}}, want: service.ContainerStateRunning, wantCalls: 1},
+		{name: "stopped", available: true, responses: []lxdlifecycleRunnerResponse{{out: "Status: stopped"}}, want: service.ContainerStateStopped, wantCalls: 1},
+		{name: "frozen", available: true, responses: []lxdlifecycleRunnerResponse{{out: "Status: Frozen"}}, want: service.ContainerStateFrozen, wantCalls: 1},
+		{name: "unrecognized", available: true, responses: []lxdlifecycleRunnerResponse{{out: "Status: EVACUATED"}}, want: service.ContainerStateUnknown, wantCalls: 1},
+		{name: "missing status", available: true, responses: []lxdlifecycleRunnerResponse{{out: "Name: c1"}}, want: service.ContainerStateUnknown, wantCalls: 1},
+		{name: "not found", available: true, responses: []lxdlifecycleRunnerResponse{{out: "Error: Instance not found", err: errors.New("exit 1")}}, want: service.ContainerStateMissing, wantCalls: 1},
+		{name: "does not exist", available: true, responses: []lxdlifecycleRunnerResponse{{out: "Instance doesn't exist", err: errors.New("exit 1")}}, want: service.ContainerStateMissing, wantCalls: 1},
+		{
+			name:      "one failed read is retried",
+			available: true,
+			responses: []lxdlifecycleRunnerResponse{failure, {out: "Status: RUNNING"}},
+			want:      service.ContainerStateRunning,
+			wantCalls: 2,
+		},
 		{
 			name:      "runtime error",
 			available: true,
-			response:  lxdlifecycleRunnerResponse{out: "daemon unavailable", err: errors.New("exit 1")},
+			responses: []lxdlifecycleRunnerResponse{failure, failure},
 			want:      service.ContainerStateUnknown,
 			wantErr:   "lxc info: exit 1; output: daemon unavailable",
+			wantCalls: 2,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			runner := &lxdlifecycleRecordingRunner{available: tt.available, responses: []lxdlifecycleRunnerResponse{tt.response}}
+			runner := &lxdlifecycleRecordingRunner{available: tt.available, responses: tt.responses}
 			got, err := lxdlifecycle.NewClient(runner, 0).State(context.Background(), "c1")
 
 			if got != tt.want {
@@ -205,12 +215,41 @@ func TestLXDLifecycleClientStateMapsLXCOutput(t *testing.T) {
 			lxdlifecycleAssertError(t, err, tt.wantErr)
 
 			var wantCalls [][]string
-			if tt.available {
-				wantCalls = [][]string{{"info", "c1"}}
+			for range tt.wantCalls {
+				wantCalls = append(wantCalls, []string{"info", "c1"})
 			}
 			lxdlifecycleAssertArgv(t, runner.calls, wantCalls)
 		})
 	}
+}
+
+func TestLXDLifecycleClientStateGivesEachReadItsOwnDeadline(t *testing.T) {
+	runner := &lxdlifecycleDeadlineRunner{lxdlifecycleRecordingRunner: lxdlifecycleRecordingRunner{
+		available: true,
+		responses: []lxdlifecycleRunnerResponse{{out: "Status: RUNNING"}},
+	}}
+	before := time.Now()
+	if _, err := lxdlifecycle.NewClient(runner, 0).State(context.Background(), "c1"); err != nil {
+		t.Fatal(err)
+	}
+	const want = 15 * time.Second
+	if runner.deadline.Before(before.Add(want)) || runner.deadline.After(time.Now().Add(want)) {
+		t.Fatalf("state read deadline = %s, want a %s timeout", runner.deadline, want)
+	}
+}
+
+func TestLXDLifecycleClientStateStopsRetryingWhenTheCallerGivesUp(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	runner := &lxdlifecycleRecordingRunner{available: true, responses: []lxdlifecycleRunnerResponse{
+		{err: context.Canceled},
+		{out: "Status: RUNNING"},
+	}}
+	state, err := lxdlifecycle.NewClient(runner, 0).State(ctx, "c1")
+	if state != service.ContainerStateUnknown || !errors.Is(err, context.Canceled) {
+		t.Fatalf("State() = %q, %v; want unknown and context.Canceled", state, err)
+	}
+	lxdlifecycleAssertArgv(t, runner.calls, [][]string{{"info", "c1"}})
 }
 
 func TestLXDLifecycleClientReadsLocalDiskDeviceFromLXDQuery(t *testing.T) {

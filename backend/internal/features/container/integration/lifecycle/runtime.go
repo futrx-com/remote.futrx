@@ -370,16 +370,30 @@ func (c *Client) missingAfterDeleteTimeout(ctx context.Context, containerName st
 // State reads the container's state from the Status line of `lxc info`. A
 // container that is not found is missing, and the state is unknown when lxc
 // is not available or reports no status it recognises.
+//
+// Every agent run reads the state before it starts, so a failed read is tried
+// again once while ctx allows. On a host stalled on disk the lxc client alone
+// can take seconds to start, and one slow read must not fail the run.
 func (c *Client) State(ctx context.Context, containerName string) (service.ContainerState, error) {
 	if !c.runner.Available() {
 		return service.ContainerStateUnknown, nil
 	}
-	out, err := corelxd.RunWithTimeout(ctx, c.runner, queryTimeout, "info", containerName)
-	if err != nil {
+	var out string
+	var err error
+	for attempt := 0; attempt < stateAttempts; attempt++ {
+		out, err = c.info(ctx, containerName)
+		if err == nil {
+			break
+		}
 		if strings.Contains(out, "not found") || strings.Contains(out, "doesn't exist") {
 			return service.ContainerStateMissing, nil
 		}
-		return service.ContainerStateUnknown, fmt.Errorf("lxc info: %w; output: %s", err, out)
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	if err != nil {
+		return service.ContainerStateUnknown, err
 	}
 	for _, line := range strings.Split(out, "\n") {
 		if strings.HasPrefix(line, "Status:") {
@@ -397,4 +411,20 @@ func (c *Client) State(ctx context.Context, containerName string) (service.Conta
 		}
 	}
 	return service.ContainerStateUnknown, nil
+}
+
+// info runs one `lxc info` bounded by stateTimeout and returns its output. A
+// read that ran out of its own time says so, since the killed client's error
+// alone ("signal: killed") does not.
+func (c *Client) info(ctx context.Context, containerName string) (string, error) {
+	infoCtx, cancel := context.WithTimeout(ctx, stateTimeout)
+	defer cancel()
+	out, err := c.runner.Run(infoCtx, "info", containerName)
+	if err == nil {
+		return out, nil
+	}
+	if ctx.Err() == nil && errors.Is(infoCtx.Err(), context.DeadlineExceeded) {
+		err = fmt.Errorf("no answer within %s: %w", stateTimeout, err)
+	}
+	return out, fmt.Errorf("lxc info: %w; output: %s", err, out)
 }
