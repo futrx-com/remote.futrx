@@ -142,7 +142,7 @@ fi
 
 # shellcheck source=../lib/health-check.sh
 . infra/lib/health-check.sh
-if ! wait_for_http_health http://127.0.0.1:7682/ 30; then
+if ! wait_for_http_health http://127.0.0.1:7682/ 30 "$install_dir/data/projects"; then
     rollback
     exit 1
 fi

@@ -70,8 +70,9 @@ chat. Project-wide search can do this for each selected chat.
 The production installer/updater and QA deployers stop the backend before
 running migration. This prevents new runs and chat writes during the offline
 phase, but does not drain active runs before stopping; those runs can be
-interrupted. The 30-second HTTP health deadline begins only after this separate
-migration phase finishes.
+interrupted. The backend HTTP health check starts after migration finishes.
+It allows 30 seconds plus 2 seconds per registered project and returns as soon
+as the backend responds.
 The migration command is also available for stopped-service recovery:
 
 ```bash

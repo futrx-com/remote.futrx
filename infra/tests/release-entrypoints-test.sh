@@ -104,6 +104,24 @@ mapfile -t update_state < "$TEST_DIR/update-selected-state"
 [ "${update_state[2]}" = "0.21.1" ] ||
     fail "no-ref infrastructure update lost its selected release during re-exec"
 
+# The updater can start in a non-login shell. Test the PATH inherited by the
+# workspace upgrader's child processes, including on hosts with native LXD.
+(
+    . "$TESTS_DIR/../upgrade-workspaces.sh"
+    remote_load_configuration
+    mkdir -p "$TEST_DIR/native/bin"
+    touch "$TEST_DIR/native/bin/lxc"
+    chmod +x "$TEST_DIR/native/bin/lxc"
+    export PATH="$TEST_DIR/native/bin"
+    remote_validate_host
+    [ "$("$BASH" -c 'command -v lxc')" = "$TEST_DIR/native/bin/lxc" ] || fail "lost native lxc"
+    if [ -x /snap/bin/lxc ]; then
+        export PATH="$TEST_DIR"
+        remote_validate_host
+        [ "$("$BASH" -c 'command -v lxc')" = /snap/bin/lxc ] || fail "lost snap lxc"
+    fi
+)
+
 # Exercise the actual upgrade-workspaces -> Go argument boundary, using the
 # same checkout and ref exported by update.sh without running LXD.
 (

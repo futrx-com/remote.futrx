@@ -50,6 +50,32 @@ fi
 [ "$LAST_REQUEST_TIMEOUT" = "2.000" ] || \
     fail "last request timeout = $LAST_REQUEST_TIMEOUT, want 2.000"
 
+test_dir="$(mktemp -d)"
+trap 'rm -rf -- "$test_dir"' EXIT
+projects="$test_dir/projects"
+assert_startup_deadline() {
+    local expected_ms="$1"
+    FAKE_NOW_MS=0
+    if wait_for_http_health "http://127.0.0.1:7682/" 30 "$projects"; then
+        fail "unhealthy backend unexpectedly succeeded"
+    fi
+    [ "$FAKE_NOW_MS" -eq "$expected_ms" ] || fail "startup deadline was ${FAKE_NOW_MS}ms, expected ${expected_ms}ms"
+}
+
+assert_startup_deadline 30000
+mkdir -p "$projects/incomplete"
+for ((i=1; i<=21; i++)); do
+    mkdir "$projects/project-$i"
+    touch "$projects/project-$i/meta.json"
+done
+ln -s "$projects/project-1" "$projects/link"
+assert_startup_deadline 72000
+
+FAKE_NOW_MS=0
+health_check_request() { [ "$FAKE_NOW_MS" -ge 32000 ]; }
+wait_for_http_health "http://127.0.0.1:7682/" 30 "$projects" || fail "slow startup timed out"
+[ "$FAKE_NOW_MS" -eq 32000 ] || fail "polling continued after the backend was ready"
+
 FAKE_NOW_MS=0
 REQUEST_COUNT=0
 health_check_request() {

@@ -150,10 +150,8 @@ if ! systemctl is-active --quiet "$SERVICE_NAME"; then
 fi
 
 log "Health-checking backend on 127.0.0.1:${SERVICE_PORT}"
-# Cold start binds the port only after converging container resource envelopes
-# (~13s with 16 projects), so allow a real 30-second wall-clock deadline.
-if ! wait_for_http_health "http://127.0.0.1:${SERVICE_PORT}/" 30; then
-    err "Backend did not respond on 127.0.0.1:${SERVICE_PORT} within 30s"
+if ! wait_for_http_health "http://127.0.0.1:${SERVICE_PORT}/" 30 "$INSTALL_DIR/data/projects"; then
+    err "Backend did not respond on 127.0.0.1:${SERVICE_PORT} before the startup deadline"
     if ! rollback_storage_compatible_legacy_service; then
         err "Automatic rollback to $LEGACY_SERVICE_NAME also failed."
     fi
