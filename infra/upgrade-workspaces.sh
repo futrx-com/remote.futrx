@@ -104,6 +104,8 @@ remote_select_migration_target() {
 
 remote_validate_host() {
 # ───────────────── 0. validate ─────────────────
+# SSH and other non-login shells can omit the directory where Ubuntu installs LXD.
+export PATH="$PATH:/snap/bin"
 if ! command -v lxc >/dev/null; then
     err "lxc CLI not found"
     exit 1
