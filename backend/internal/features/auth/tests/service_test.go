@@ -508,3 +508,20 @@ func TestClaimInvalidatesLegacyGoogleAdminSession(t *testing.T) {
 		t.Fatalf("local admin session: %v", err)
 	}
 }
+
+func (s *authTestStore) ReplaceLocalAdmin(ctx context.Context, expected, next auth.LocalAdminCredential) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	expected.Email = service.NormalizeEmail(expected.Email)
+	next.Email = service.NormalizeEmail(next.Email)
+	if expected.Email == "" || expected.PasswordHash == "" || next.Email == "" || next.PasswordHash == "" {
+		return errors.New("local admin credential is incomplete")
+	}
+	if s.local == nil || *s.local != expected {
+		return auth.ErrLocalAdminCredentialChanged
+	}
+	copy := next
+	s.local = &copy
+	return nil
+}

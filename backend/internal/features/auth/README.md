@@ -30,6 +30,32 @@ Who is signed in, and how they got there.
   share links themselves belong to `projectshare`.
 - Sign-ins, sign-outs, claims, and Google configuration changes are audited.
 
+## Changing the local administrator password
+
+**Settings → Security → Password** appears when `GET /api/me/security`
+returns `passwordSignIn: true`. Google-only accounts do not see the form.
+
+`POST /api/me/security/password` requires a signed-in session and accepts
+`currentPassword`, `newPassword`, and `code`. When two-factor authentication
+is enabled, supply an authenticator code or an unused recovery code in
+`code`. Otherwise, omit it. The new password must differ from the current
+one, contain at least 12 Unicode code points, and fit in 1,024 UTF-8 bytes.
+After five failed password or second-factor checks in five minutes for the
+same account and client IP, further attempts return HTTP 429 until the
+window expires.
+
+After verifying the credentials, `Service.ChangePassword` records a session
+cutoff, replaces the stored Argon2id hash, and issues a fresh
+`remote_session` cookie so the current browser stays signed in.
+`CurrentSession` rejects older cookies on the next authenticated request,
+even when single-session mode is off. Existing WebSocket connections stay
+open until they disconnect.
+
+The order matters for recovery. If saving the new hash fails after the
+cutoff is stored, the old password still works but prior sessions remain
+revoked. If issuing the new cookie fails after the hash is saved, sign in
+again with the new password.
+
 ## Storage
 
 All in `DATA_DIR`, mode 0600, replaced through a temporary file:
@@ -41,7 +67,7 @@ All in `DATA_DIR`, mode 0600, replaced through a temporary file:
 | `setup-token.json` | The hash, expiry, and use of the first-boot setup token |
 | `session.key` | The key that signs sessions, pending logins, enrollment tokens, and share passes |
 | `twofactor/<sha256(email)>.json` | One account's TOTP secret, recovery-code hashes, and last used code |
-| `sessions/<sha256(email)>.json` | One account's security preferences, active session, sign-in history, and alert |
+| `sessions/<sha256(email)>.json` | Security preferences, active session, sign-in history, alert, and password-change cutoff (`sessionsValidAfter` in Unix nanoseconds) |
 
 A missing file means the default: no Google sign-in, no local
 administrator, no setup token issued, two-factor off, preferences off.
@@ -62,6 +88,7 @@ Served by the handlers in `transport/`:
 | `POST` | `/auth/logout` | Sign out |
 | `GET`, `PUT` | `/api/admin/auth/google` | Read or save the Google OAuth client (administrators) |
 | `GET` | `/api/me/security` | The caller's Security tab |
+| `POST` | `/api/me/security/password` | Change the local password and revoke prior sessions |
 | `POST` | `/api/me/security/2fa/enroll` | Start two-factor enrollment |
 | `POST` | `/api/me/security/2fa/confirm` | Finish enrollment and receive recovery codes |
 | `POST` | `/api/me/security/2fa/disable` | Turn two-factor off |

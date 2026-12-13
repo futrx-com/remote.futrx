@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { securityService } from "@/modules/auth/services/securityService.ts";
 import type {
+  PasswordChangeInput,
   SecurityPreferencesInput,
   SecuritySettings,
   TwoFactorEnrollment,
@@ -23,6 +24,7 @@ export interface SecuritySettingsController extends TwoFactorSettingsActions {
   setSingleSessionEnabled: (enabled: boolean) => Promise<void>;
   setHistoryEnabled: (enabled: boolean) => Promise<void>;
   setRecoveryCodeAlertEnabled: (enabled: boolean) => Promise<void>;
+  changePassword: (input: PasswordChangeInput) => Promise<void>;
   acknowledgeAlert: () => Promise<void>;
 }
 
@@ -124,6 +126,10 @@ export function useSecuritySettings(
     setSingleSessionEnabled,
     setHistoryEnabled,
     setRecoveryCodeAlertEnabled,
+    changePassword: async (input) => {
+      await securityService.changePassword(input);
+      await refresh();
+    },
     acknowledgeAlert,
   };
 }

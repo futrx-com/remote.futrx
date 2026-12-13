@@ -1,3 +1,4 @@
+import { PasswordChangeForm } from "@/modules/auth/ui/security/PasswordChangeForm.tsx";
 import type { SecuritySettingsController } from "@/modules/auth/hooks/useSecuritySettings.ts";
 import { SecurityAlertBanner } from "@/modules/auth/ui/security/SecurityAlertBanner.tsx";
 import { SecurityPreferenceToggle } from "@/modules/auth/ui/security/SecurityPreferenceToggle.tsx";
@@ -27,6 +28,12 @@ export function SecuritySettings({
         <SecurityAlertBanner
           alert={settings.securityAlert}
           onAck={controller.acknowledgeAlert}
+        />
+      )}
+      {settings?.passwordSignIn && (
+        <PasswordChangeForm
+          twoFactorEnabled={settings.twoFactorEnabled}
+          changePassword={controller.changePassword}
         />
       )}
       <TwoFactorSettings controller={controller} />

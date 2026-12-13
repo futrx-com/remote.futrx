@@ -14,11 +14,13 @@ import (
 // SecurityPreferences toggles, and alert acknowledgement under
 // /api/me/security/*, mirroring how the usersettings feature owns /api/me/settings.
 type securityHandler struct {
-	service *service.Service
+	passwordChanges *localLoginLimiter
+	service         *service.Service
 }
 
 // RegisterRoutes mounts the Security tab routes under /api/me/security on mux.
 func (h *securityHandler) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("/api/me/security/password", h.handlePasswordChange)
 	mux.HandleFunc("/api/me/security", h.handleSummary)
 	mux.HandleFunc("/api/me/security/2fa/enroll", h.handleEnroll)
 	mux.HandleFunc("/api/me/security/2fa/confirm", h.handleConfirm)
@@ -259,4 +261,61 @@ func (h *securityHandler) handleAckAlert(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// handlePasswordChange checks the session and limits failed attempts per account and IP.
+func (h *securityHandler) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	session, ok := h.requireSession(w, r)
+	if !ok {
+		return
+	}
+	key := localClientIP(r) + "|" + session.Email + "|password-change"
+	if !h.passwordChanges.Allow(key) {
+		w.Header().Set("Retry-After", "300")
+		coretransport.SendErr(w, http.StatusTooManyRequests, "too many attempts; try again in a few minutes")
+		return
+	}
+	var body *struct {
+		CurrentPassword string `json:"currentPassword"`
+		NewPassword     string `json:"newPassword"`
+		Code            string `json:"code"`
+	}
+	if err := readJSONBody(r, &body); err != nil || body == nil {
+		coretransport.SendErr(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	cookieValue, err := h.service.ChangePassword(r.Context(), service.User{Email: session.Email, Sub: session.Sub},
+		service.PasswordChange{Current: body.CurrentPassword, New: body.NewPassword, Code: body.Code},
+		localClientIP(r), r.UserAgent())
+	if err != nil {
+		status, message := http.StatusInternalServerError, auth.ErrPasswordNotChanged.Error()
+		switch {
+		case errors.Is(err, auth.ErrPasswordSignInUnavailable):
+			status, message = http.StatusConflict, auth.ErrPasswordSignInUnavailable.Error()
+		case errors.Is(err, auth.ErrLocalAdminCredentialChanged):
+			status, message = http.StatusConflict, "password was changed elsewhere; reload and try again"
+		case errors.Is(err, auth.ErrCurrentPasswordIncorrect):
+			h.passwordChanges.Failure(key)
+			status, message = http.StatusForbidden, auth.ErrCurrentPasswordIncorrect.Error()
+		case errors.Is(err, auth.ErrInvalidTwoFactorCode), errors.Is(err, auth.ErrTwoFactorCodeReused):
+			h.passwordChanges.Failure(key)
+			status, message = http.StatusForbidden, auth.ErrInvalidTwoFactorCode.Error()
+		case errors.Is(err, auth.ErrTwoFactorCodeRequired), errors.Is(err, auth.ErrPasswordReuse),
+			errors.Is(err, auth.ErrPasswordTooShort), errors.Is(err, auth.ErrPasswordTooLong):
+			status, message = http.StatusBadRequest, err.Error()
+		case errors.Is(err, auth.ErrPasswordNotChangedSessionsRevoked):
+			message = auth.ErrPasswordNotChangedSessionsRevoked.Error()
+		case errors.Is(err, auth.ErrPasswordChangedSessionFailed):
+			message = auth.ErrPasswordChangedSessionFailed.Error()
+		}
+		coretransport.SendErr(w, status, message)
+		return
+	}
+	h.passwordChanges.Success(key)
+	setSessionCookie(w, h.service, cookieValue)
+	coretransport.SendJSON(w, http.StatusOK, h.service.Status(r.Context(), cookieValue))
 }

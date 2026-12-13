@@ -46,6 +46,7 @@ type ClaimRequest struct {
 
 // LocalAdminStore persists the single local administrator credential.
 type LocalAdminStore interface {
+	ReplaceLocalAdmin(ctx context.Context, expected, next auth.LocalAdminCredential) error
 	LocalAdmin(context.Context) (*auth.LocalAdminCredential, error)
 	CreateLocalAdmin(context.Context, auth.LocalAdminCredential) error
 	// DeleteLocalAdmin removes only the credential that exactly matches the
@@ -255,4 +256,32 @@ func (a *LocalAdminAuthenticator) adminEmail() (string, bool) {
 		return "", false
 	}
 	return a.credential.Email, true
+}
+
+// verifyPassword snapshots and verifies the password credential. The caller
+// holds claimMu across verification and replacement to serialize changes.
+func (a *LocalAdminAuthenticator) verifyPassword(email, password string) (auth.LocalAdminCredential, error) {
+	a.mu.RLock()
+	if a.credential == nil || a.credential.Email != NormalizeEmail(email) {
+		a.mu.RUnlock()
+		return auth.LocalAdminCredential{}, auth.ErrPasswordSignInUnavailable
+	}
+	credential := *a.credential
+	a.mu.RUnlock()
+	ok, err := VerifyPassword(credential.PasswordHash, password)
+	if err != nil || !ok {
+		return auth.LocalAdminCredential{}, auth.ErrCurrentPasswordIncorrect
+	}
+	return credential, nil
+}
+
+// replacePassword requires claimMu held by the workflow; durable replacement
+// must succeed before the in-memory credential changes.
+func (a *LocalAdminAuthenticator) replacePassword(ctx context.Context, expected auth.LocalAdminCredential, hash string) error {
+	next := auth.LocalAdminCredential{Email: expected.Email, PasswordHash: hash}
+	if err := a.store.ReplaceLocalAdmin(ctx, expected, next); err != nil {
+		return err
+	}
+	a.setCredential(&next)
+	return nil
 }

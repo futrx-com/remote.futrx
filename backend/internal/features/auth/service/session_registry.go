@@ -38,6 +38,7 @@ type SessionRegistry struct {
 // GET /api/me/security endpoint) renders: 2FA status, the three independent
 // SecurityPreferences flags, sign-in history, and any pending alert.
 type SecuritySummary struct {
+	PasswordSignIn           bool                 `json:"passwordSignIn"`
 	TwoFactorEnabled         bool                 `json:"twoFactorEnabled"`
 	RecoveryCodesRemaining   int                  `json:"recoveryCodesRemaining"`
 	SingleSessionEnabled     bool                 `json:"singleSessionEnabled"`
@@ -106,7 +107,13 @@ func (r *SessionRegistry) Load(ctx context.Context, email string) (*auth.Session
 	if err != nil {
 		return nil, err
 	}
-	r.SetCache(email, record)
+	// Another request may have published newer state during the store read.
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if current, ok := r.cache[email]; ok {
+		return current, nil
+	}
+	r.cache[email] = record
 	return record, nil
 }
 
@@ -205,19 +212,44 @@ func (r *SessionRegistry) IssueForAccount(ctx context.Context, email string, met
 	return sid, nil
 }
 
-// IsActive reports whether sid is still the account's active session. Only
-// meaningful (and only ever false for a previously-issued sid) once
-// SingleSessionEnabled is on; before that, or for an account with no
-// record, every issued sid is treated as active.
-func (r *SessionRegistry) IsActive(ctx context.Context, email, sid string) bool {
-	record, err := r.Load(ctx, email)
+// IsActive checks password-change revocation before the optional single-session
+// rule. Registry read errors retain the existing fail-open behavior.
+func (r *SessionRegistry) IsActive(ctx context.Context, session Session) error {
+	record, err := r.Load(ctx, session.Email)
 	if err != nil || record == nil {
-		return true
+		return nil
 	}
-	if !record.Preferences.SingleSessionEnabled {
-		return true
+	if session.IssuedAtNano < record.SessionsValidAfter {
+		return auth.ErrSessionRevoked
 	}
-	return record.ActiveSessionID == sid
+	if record.Preferences.SingleSessionEnabled && record.ActiveSessionID != session.SID {
+		return auth.ErrSessionSuperseded
+	}
+	return nil
+}
+
+// RevokeSessionsBefore rejects sessions issued before cutoff without changing
+// the account's independent preferences, history, or alert.
+func (r *SessionRegistry) RevokeSessionsBefore(ctx context.Context, email string, cutoff time.Time) error {
+	email = NormalizeEmail(email)
+	defer r.account.lock(email)()
+	record, err := r.Load(ctx, email)
+	if err != nil {
+		return err
+	}
+	updated := auth.SessionRegistryRecord{}
+	if record != nil {
+		updated = *record
+	}
+	if cutoff.UnixNano() <= updated.SessionsValidAfter {
+		return nil
+	}
+	updated.SessionsValidAfter = cutoff.UnixNano()
+	if err := r.store.Save(ctx, email, updated); err != nil {
+		return err
+	}
+	r.SetCache(email, &updated)
+	return nil
 }
 
 // Revoke replaces email's active session id with an unissued id (used on
