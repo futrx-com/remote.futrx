@@ -47,11 +47,14 @@ func workspaceFacetValues(meta chat.Meta, p *project.Meta, skills []string) work
 	}
 }
 
-// workspaceSkillNames returns the names of the chat's selected skills.
+// workspaceSkillNames returns the names of the chat's loaded and selected
+// skills.
 func workspaceSkillNames(meta chat.Meta) []string {
-	names := make([]string, 0, len(meta.SelectedSkills))
-	for _, skill := range meta.SelectedSkills {
-		names = append(names, skill.Name)
+	names := make([]string, 0, len(meta.SelectedSkills)+len(meta.LoadedSkills))
+	for _, skill := range append(slices.Clone(meta.LoadedSkills), meta.SelectedSkills...) {
+		if !slices.Contains(names, skill.Name) {
+			names = append(names, skill.Name)
+		}
 	}
 	return names
 }

@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // RebuildResult reports what a ledger rebuild produced.
@@ -33,13 +33,13 @@ func recordFromChatEvent(
 	if provider == "" {
 		provider = strings.TrimSpace(string(chat.NormalizeProvider(meta.Provider)))
 	}
-	parsed, hasUsage := harness.ParseUsage(event.Usage)
+	parsed, hasUsage := harnessservice.ParseUsage(event.Usage)
 	// Before the normalized usage schema was versioned, Remote persisted
 	// Codex's inclusive input_tokens beside cache_read_input_tokens. Convert
 	// that legacy shape once during rebuild. This provider-specific branch is
 	// migration code only; live adapters emit the provider-neutral contract.
-	if provider == string(harness.ProviderCodex) && parsed.SchemaVersion < harness.UsageSchemaVersion {
-		parsed = harness.NormalizeInclusiveInput(parsed)
+	if provider == string(harnessservice.ProviderCodex) && parsed.SchemaVersion < harnessservice.UsageSchemaVersion {
+		parsed = harnessservice.NormalizeInclusiveInput(parsed)
 	}
 	model := strings.TrimSpace(parsed.Model)
 	if model == "" {

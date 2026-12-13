@@ -1,12 +1,12 @@
 package service
 
 import (
-	"path"
+	"slices"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
 // promptWithVisibleHistory puts the chat's visible transcript before the
@@ -22,67 +22,60 @@ func promptWithVisibleHistory(events []ChatEvent, prompt string) string {
 		prompt
 }
 
-// promptWithSelectedSkills asks the agent to use the chat's selected skills
-// for its provider, the way its module triggers skills.
-func promptWithSelectedSkills(
-	strategy harnessmodule.SkillStrategy,
-	providerLabel string,
-	provider harness.ProviderID,
-	skills []chat.SkillRef,
-	projectScoped bool,
-	prompt string,
-) string {
-	if len(skills) == 0 || strategy == harnessmodule.SkillsNone {
-		return prompt
+// skillsToInvoke returns the names of the skills a run invokes, each once:
+// those picked for this message and, unless the run continues the native
+// session that loaded them (sameSession), those loaded before, which a new
+// or forked session does not hold. A module without skills invokes none.
+func skillsToInvoke(strategy harnessmodule.SkillStrategy, provider harnessservice.ProviderID, picked, loaded []chat.SkillRef, sameSession bool) []string {
+	if strategy == harnessmodule.SkillsNone {
+		return nil
 	}
-
-	triggers := make([]string, 0, len(skills))
-	for _, skill := range skills {
-		if providerIDFromChatProvider(skill.Provider) != provider {
-			continue
+	names := skillNames(provider, picked)
+	held := skillNames(provider, loaded)
+	if sameSession {
+		return slices.DeleteFunc(names, func(name string) bool { return slices.Contains(held, name) })
+	}
+	for _, name := range held {
+		if !slices.Contains(names, name) {
+			names = append(names, name)
 		}
+	}
+	return names
+}
+
+// skillsOf returns the skills of provider among skills.
+func skillsOf(provider harnessservice.ProviderID, skills []chat.SkillRef) []chat.SkillRef {
+	var out []chat.SkillRef
+	for _, skill := range skills {
+		if providerIDFromChatProvider(skill.Provider) == provider {
+			out = append(out, skill)
+		}
+	}
+	return out
+}
+
+// skillNames returns the names provider's CLI invokes skills by, each once.
+func skillNames(provider harnessservice.ProviderID, skills []chat.SkillRef) []string {
+	var names []string
+	for _, skill := range skillsOf(provider, skills) {
 		name := skillTriggerName(skill.Command)
 		if name == "" {
 			name = skillTriggerName(skill.Name)
 		}
-		if name == "" {
-			continue
+		if name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
 		}
+	}
+	return names
+}
 
-		switch strategy {
-		case harnessmodule.SkillsSlashCommand:
-			triggers = append(triggers, "/"+name)
-		case harnessmodule.SkillsDollarMention:
-			triggers = append(triggers, "$"+name)
-		case harnessmodule.SkillsInstructions:
-			if name == "." || name == ".." || path.Base(name) != name {
-				continue
-			}
-			root := "/root/.agents/skills"
-			if projectScoped {
-				root = "/workspace/.agents/skills"
-			}
-			triggers = append(triggers, path.Join(root, name, "SKILL.md"))
-		}
+// skillKey identifies a skill by its provider and command.
+func skillKey(skill chat.SkillRef) string {
+	command := skill.Command
+	if command == "" {
+		command = skill.Name
 	}
-	if len(triggers) == 0 {
-		return prompt
-	}
-
-	switch strategy {
-	case harnessmodule.SkillsSlashCommand:
-		return strings.Join(triggers, "\n") + "\n\n" + prompt
-	case harnessmodule.SkillsDollarMention:
-		if strings.TrimSpace(providerLabel) == "" {
-			providerLabel = string(provider)
-		}
-		return "Use these " + providerLabel + " skills for this request: " + strings.Join(triggers, " ") + "\n\n" + prompt
-	case harnessmodule.SkillsInstructions:
-		return "Read and follow the selected skill instructions at " +
-			strings.Join(triggers, ", ") + ".\n\n" + prompt
-	default:
-		return prompt
-	}
+	return strings.ToLower(string(skill.Provider)) + "\x00" + strings.ToLower(strings.TrimSpace(command))
 }
 
 // skillTriggerName turns a skill's command or name into one trigger word.

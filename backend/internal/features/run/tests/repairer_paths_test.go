@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // repairProjects is a project list whose one project's setup failed.
@@ -88,7 +88,7 @@ func newRepairRig(t *testing.T) (*repairProjects, *memoryChats, chat.Meta) {
 	t.Helper()
 	failed := project.Meta{ID: "a1b2c3d4", Status: project.StatusError, SetupFailed: true, ErrorMsg: "setup failed: exit 1"}
 	chats := newMemoryChats()
-	source, err := chats.Create(context.Background(), chat.Meta{ProjectID: chat.ProjectID(failed.ID), Provider: harness.ProviderCodex, Model: "m"})
+	source, err := chats.Create(context.Background(), chat.Meta{ProjectID: chat.ProjectID(failed.ID), Provider: harnessservice.ProviderCodex, Model: "m"})
 	if err != nil {
 		t.Fatal(err)
 	}

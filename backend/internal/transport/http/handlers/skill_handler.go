@@ -7,15 +7,16 @@ import (
 	"net/http"
 	"strings"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessskills "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/skills"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 )
 
 type SkillHandler struct {
-	skills *serviceskills.Catalog
+	skills *harnessskills.Catalog
 }
 
-func NewSkillHandler(skills *serviceskills.Catalog) *SkillHandler {
+func NewSkillHandler(skills *harnessskills.Catalog) *SkillHandler {
 	return &SkillHandler{skills: skills}
 }
 
@@ -33,8 +34,8 @@ func (h *SkillHandler) HandleCollection(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	items, err := h.skills.List(r.Context(), serviceskills.ListQuery{
-		Provider:      serviceskills.Provider(strings.TrimSpace(r.URL.Query().Get("provider"))),
+	items, err := h.skills.List(r.Context(), harnessskills.ListQuery{
+		Provider:      harnessservice.ProviderID(strings.TrimSpace(r.URL.Query().Get("provider"))),
 		ProjectID:     project.ID(strings.TrimSpace(r.URL.Query().Get("projectId"))),
 		SessionCookie: sessionCookie(r),
 	})
@@ -47,15 +48,15 @@ func (h *SkillHandler) HandleCollection(w http.ResponseWriter, r *http.Request) 
 
 func sendSkillError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, serviceskills.ErrInvalidProvider):
+	case errors.Is(err, harnessskills.ErrInvalidProvider):
 		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, serviceskills.ErrProjectLookupUnavailable):
+	case errors.Is(err, harnessskills.ErrProjectLookupUnavailable):
 		coretransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
-	case errors.Is(err, serviceskills.ErrProjectNotFound):
+	case errors.Is(err, harnessskills.ErrProjectNotFound):
 		coretransport.SendErr(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, serviceskills.ErrAuthenticationRequired):
+	case errors.Is(err, harnessskills.ErrAuthenticationRequired):
 		coretransport.SendErr(w, http.StatusUnauthorized, err.Error())
-	case errors.Is(err, serviceskills.ErrProjectAccessDenied):
+	case errors.Is(err, harnessskills.ErrProjectAccessDenied):
 		coretransport.SendErr(w, http.StatusForbidden, err.Error())
 	default:
 		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())

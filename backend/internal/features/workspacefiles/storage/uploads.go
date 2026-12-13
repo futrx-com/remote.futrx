@@ -75,6 +75,40 @@ func (u *Uploads) Move(id, dir, name string) (string, error) {
 	return dest, nil
 }
 
+// Write puts data into dir as name, the way Move puts an upload there, and
+// returns its path. A file already there under name is kept and its path
+// returned: callers name files after their content.
+func (u *Uploads) Write(dir, name string, data []byte) (string, error) {
+	if name == "" || filepath.Base(name) != name {
+		return "", fmt.Errorf("invalid file name %q", name)
+	}
+	if err := os.MkdirAll(dir, workspacefiles.UploadDirMode); err != nil {
+		return "", fmt.Errorf("create uploads dir %s: %w", dir, err)
+	}
+	_ = os.Chown(dir, workspacefiles.ContainerRootUID, workspacefiles.ContainerRootUID)
+	ensureUploadsGitignore(dir)
+	dest := filepath.Join(dir, name)
+	out, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, workspacefiles.UploadFileMode)
+	if errors.Is(err, os.ErrExist) {
+		return dest, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if _, err := out.Write(data); err != nil {
+		out.Close()
+		os.Remove(dest)
+		return "", err
+	}
+	if err := out.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Chown(dest, workspacefiles.ContainerRootUID, workspacefiles.ContainerRootUID); err != nil {
+		log.Printf("uploads write %s chown: %v", dest, err)
+	}
+	return dest, nil
+}
+
 // Discard removes upload id's chunks and sidecar. An ID that is not a plain
 // name is ignored, so it cannot reach outside the upload folder.
 func (u *Uploads) Discard(id string) {

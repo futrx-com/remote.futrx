@@ -6,7 +6,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 // runEventRelay keeps a provider run's private notification trailer out of
@@ -19,7 +19,7 @@ type runEventRelay struct {
 	meter         meter
 	ctx           context.Context
 	chatID        chat.ID
-	providerID    harness.ProviderID
+	providerID    harnessservice.ProviderID
 	ledger        ledgerRun
 	emit          func(ChatEvent)
 	notification  notificationSummaryFilter
@@ -28,28 +28,28 @@ type runEventRelay struct {
 }
 
 // forward strips the trailer from ev, then stores, streams, and accounts it.
-func (r *runEventRelay) forward(ev harness.Event) {
+func (r *runEventRelay) forward(ev harnessservice.Event) {
 	ev = withDefaultProvider(ev, r.providerID)
-	if ev.Type == harness.EventAssistantTextDelta {
+	if ev.Type == harnessservice.EventAssistantTextDelta {
 		r.lastMessageID = agentEventMessageID(ev)
 		ev.Text = r.notification.text(ev.Text)
 		if ev.Text == "" {
 			return
 		}
 	}
-	if ev.Type == harness.EventCollaboration {
+	if ev.Type == harnessservice.EventCollaboration {
 		ev.Data = stripSubagentNotificationSummaries(ev.Data)
 	}
-	if ev.Type == harness.EventRunCompleted || ev.Type == harness.EventRunFailed || ev.Type == harness.EventError {
+	if ev.Type == harnessservice.EventRunCompleted || ev.Type == harnessservice.EventRunFailed || ev.Type == harnessservice.EventError {
 		r.terminalSeen = true
 		visible, summary := r.notification.finish()
 		if visible != "" {
-			r.emitAgentEvent(harness.Event{
-				T: ev.T, Type: harness.EventAssistantTextDelta, Text: visible,
+			r.emitAgentEvent(harnessservice.Event{
+				T: ev.T, Type: harnessservice.EventAssistantTextDelta, Text: visible,
 				Provider: ev.Provider, MessageID: r.lastMessageID,
 			}, r.emit)
 		}
-		if ev.Type == harness.EventRunCompleted {
+		if ev.Type == harnessservice.EventRunCompleted {
 			ev.NotificationSummary = summary
 		}
 	}
@@ -66,8 +66,8 @@ func (r *runEventRelay) finish() {
 	}
 	visible, _ := r.notification.finish()
 	if visible != "" {
-		r.emitAgentEvent(harness.Event{
-			Type: harness.EventAssistantTextDelta, Text: visible,
+		r.emitAgentEvent(harnessservice.Event{
+			Type: harnessservice.EventAssistantTextDelta, Text: visible,
 			Provider: r.providerID, MessageID: r.lastMessageID,
 		}, r.emit)
 	}
@@ -75,8 +75,8 @@ func (r *runEventRelay) finish() {
 
 // emitAgentEvent remembers a session the agent reports on the chat, then
 // emits the chat event the agent event maps to, if any.
-func (r *runEventRelay) emitAgentEvent(ev harness.Event, emit func(ChatEvent)) {
-	if ev.Type == harness.EventSessionUpdated && ev.SessionID != "" {
+func (r *runEventRelay) emitAgentEvent(ev harnessservice.Event, emit func(ChatEvent)) {
+	if ev.Type == harnessservice.EventSessionUpdated && ev.SessionID != "" {
 		_, _ = r.store.Update(r.ctx, r.chatID, func(m *ChatMeta) {
 			m.SetSessionID(chat.Provider(ev.Provider), ev.SessionID)
 			m.ForkPending = false

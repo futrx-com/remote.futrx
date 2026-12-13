@@ -3,7 +3,7 @@ package usersettings
 import (
 	"strings"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 )
 
 // Chat is what a new chat starts with. Host chats and project chats each have

@@ -10,6 +10,7 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/hashicorp/go-hclog v1.6.3
 	github.com/hashicorp/go-plugin v1.8.0
+	github.com/pkoukk/tiktoken-go v0.1.8
 	github.com/tiktoken-go/tokenizer v0.7.0
 	github.com/tus/tusd/v2 v2.9.2
 	golang.org/x/crypto v0.55.0

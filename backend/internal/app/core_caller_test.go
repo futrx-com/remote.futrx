@@ -23,6 +23,8 @@ import (
 	emailservice "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	pushservice "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
 	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
@@ -32,8 +34,6 @@ import (
 	usersettingsservice "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 // callerDirectory registers admin@example.com as an administrator and
@@ -85,7 +85,7 @@ type anyProvider struct{}
 
 func (anyProvider) HasProvider(string) bool                                 { return true }
 func (anyProvider) SupportsScope(string, harnessmodule.ExecutionScope) bool { return true }
-func (anyProvider) DefaultProvider(harnessmodule.ExecutionScope) harness.ProviderID {
+func (anyProvider) DefaultProvider(harnessmodule.ExecutionScope) harnessservice.ProviderID {
 	return ""
 }
 

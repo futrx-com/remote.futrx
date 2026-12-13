@@ -17,10 +17,10 @@ import (
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 )
 
 // membershipUserDirectory is an in-memory user directory: the map value is

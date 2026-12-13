@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
 type deniedAccountSelection struct {
-	provider harness.ProviderID
+	provider harnessservice.ProviderID
 	id       string
 }
 
@@ -50,12 +50,12 @@ func (r *accountSelectionRepository) Update(ctx context.Context, id chat.ID, mut
 
 func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testing.T) {
 	for _, tc := range []struct {
-		provider  harness.ProviderID
+		provider  harnessservice.ProviderID
 		accountID string
 	}{
-		{harness.ProviderMiniMax, "team"},
-		{harness.ProviderKimi, ""},
-		{harness.ProviderAntigravity, ""},
+		{harnessservice.ProviderID("minimax"), "team"},
+		{harnessservice.ProviderKimi, ""},
+		{harnessservice.ProviderAntigravity, ""},
 	} {
 		for _, operation := range []string{"create", "fork", "account", "provider"} {
 			t.Run(string(tc.provider)+"/"+operation, func(t *testing.T) {
@@ -77,7 +77,7 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 					repo.source.AccountID = "old"
 				}
 				if operation == "provider" {
-					repo.source.Provider = harness.ProviderCodex
+					repo.source.Provider = harnessservice.ProviderCodex
 				}
 				svc := service.New(repo, nil, nil, service.WithAuthorizer(policy), service.WithAccountAccess(access))
 				member := coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("member@example.com"))
@@ -130,7 +130,7 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 	}
 }
 
-func (d *deniedAccountSelection) Resolve(_ context.Context, p harness.ProviderID, id string) (string, error) {
+func (d *deniedAccountSelection) Resolve(_ context.Context, p harnessservice.ProviderID, id string) (string, error) {
 	d.provider = p
 	d.id = id
 	return "", coreaccess.ErrDenied
@@ -160,7 +160,7 @@ func TestChatAccountSelectionDeniesCreateForkAndChangesBeforeWrites(t *testing.T
 		if repo.created.ID != "" || repo.source.AccountID != "old" {
 			t.Fatalf("%s modified chat", operation)
 		}
-		if operation == "provider" && (policy.provider != harness.ProviderClaude || policy.id != "") {
+		if operation == "provider" && (policy.provider != harnessservice.ProviderClaude || policy.id != "") {
 			t.Fatalf("provider change must check its default: %+v", policy)
 		}
 	}

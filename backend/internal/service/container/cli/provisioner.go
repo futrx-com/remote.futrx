@@ -9,11 +9,18 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/core/output"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
-const failedInstallWaitTimeout = 90 * time.Second
+// failedInstallWaitTimeout is how long Ensure waits, after an install,
+// for the CLI to answer with the required version: a failed install may
+// have raced one that succeeded, and a CLI that has just been installed may
+// be slow to start the first time. readyPollInterval is how often it asks.
+const (
+	failedInstallWaitTimeout = 90 * time.Second
+	readyPollInterval        = 2 * time.Second
+)
 
 // Runtime translates CLI queries and mutations into container operations.
 type Runtime interface {
@@ -31,6 +38,8 @@ type Provisioner struct {
 	runtime      Runtime
 	profiles     serviceprofiles.Source
 	repairRecipe func([]provisioning.Profile) (string, error)
+	installWait  time.Duration
+	pollInterval time.Duration
 }
 
 func NewProvisioner(
@@ -42,6 +51,8 @@ func NewProvisioner(
 		runtime:      runtime,
 		profiles:     profileSource,
 		repairRecipe: repairRecipe,
+		installWait:  failedInstallWaitTimeout,
+		pollInterval: readyPollInterval,
 	}
 }
 
@@ -91,17 +102,17 @@ func (p *Provisioner) Ensure(ctx context.Context, containerName string, spec pro
 		out, err = p.runtime.Repair(installCtx, containerName, installScript)
 	}
 	if err != nil {
-		waitCtx, cancelWait := context.WithTimeout(ctx, failedInstallWaitTimeout)
-		defer cancelWait()
-		if waitErr := p.waitUntilReady(waitCtx, containerName, spec); waitErr == nil {
+		if waitErr := p.waitAfterInstall(ctx, containerName, spec); waitErr == nil {
 			return nil
 		}
 		return fmt.Errorf("install %s in %s: %w; output: %s",
 			cliInstallLabel(spec), containerName, err, output.TruncateTail(out, 1000))
 	}
-	if spec.VerifyAfterInstall && !p.ready(ctx, containerName, spec) {
-		return fmt.Errorf("install %s in %s completed but the required version is unavailable",
-			cliInstallLabel(spec), containerName)
+	if spec.VerifyAfterInstall {
+		if err := p.waitAfterInstall(ctx, containerName, spec); err != nil {
+			return fmt.Errorf("install %s in %s completed but the required version is unavailable: %w",
+				cliInstallLabel(spec), containerName, err)
+		}
 	}
 	return nil
 }
@@ -121,8 +132,16 @@ func (p *Provisioner) ready(ctx context.Context, containerName string, spec prov
 	return err == nil && semanticVersionAtLeast(out, spec.Version)
 }
 
+// waitAfterInstall waits, for up to installWait, until the CLI answers with
+// the required version.
+func (p *Provisioner) waitAfterInstall(ctx context.Context, containerName string, spec provisioning.CLISpec) error {
+	waitCtx, cancel := context.WithTimeout(ctx, p.installWait)
+	defer cancel()
+	return p.waitUntilReady(waitCtx, containerName, spec)
+}
+
 func (p *Provisioner) waitUntilReady(ctx context.Context, containerName string, spec provisioning.CLISpec) error {
-	ticker := time.NewTicker(2 * time.Second)
+	ticker := time.NewTicker(p.pollInterval)
 	defer ticker.Stop()
 	for {
 		if p.ready(ctx, containerName, spec) {

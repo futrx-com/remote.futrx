@@ -2,6 +2,7 @@ import type {
   AgentAuthProvider,
   AgentAuthSnapshot,
   AgentAuthStatusKind,
+  PairedHarnessFamily,
 } from "@/core/models/auth.ts";
 
 // Questions the app asks of the agent-auth provider list: how one provider
@@ -15,6 +16,63 @@ class AgentAuthRegistryService {
       entry.authentication.mode !== "external" &&
       entry.authentication.mode !== "none"
     );
+  }
+
+  /** Whether a key or login is saved for the provider: a paired harness,
+   *  such as "MiniMax (Claude)", is listed for chats only once it has one. */
+  hasSavedLogin(entry: AgentAuthProvider): boolean {
+    return entry.status.authenticated || !!entry.status.accounts?.items.length;
+  }
+
+  /** The providers a chat may list: every unpaired one, and each paired one
+   *  with a saved key. */
+  listedProviders(providers: AgentAuthProvider[]): ReadonlySet<string> {
+    return new Set(
+      providers
+        .filter((entry) => !entry.pairing || this.hasSavedLogin(entry))
+        .map((entry) => entry.provider),
+    );
+  }
+
+  /** The providers whose login status is watched live: every managed one,
+   *  except a paired harness without a saved key, which has nothing to watch
+   *  until a key is added. */
+  watchedProviders(providers: AgentAuthProvider[]): string[] {
+    return providers
+      .filter(
+        (entry) =>
+          (entry.authentication.mode === "managed-code" ||
+            entry.authentication.mode === "managed-device" ||
+            entry.authentication.mode === "managed-api-key") &&
+          (!entry.pairing || this.hasSavedLogin(entry)),
+      )
+      .map((entry) => entry.provider);
+  }
+
+  /** The providers without a pairing, as the settings list draws them. */
+  unpairedProviders(providers: AgentAuthProvider[]): AgentAuthProvider[] {
+    return providers.filter((entry) => !entry.pairing);
+  }
+
+  /** The paired providers grouped by CLI family, in catalog order. */
+  pairedFamilies(providers: AgentAuthProvider[]): PairedHarnessFamily[] {
+    const families: PairedHarnessFamily[] = [];
+    for (const entry of providers) {
+      if (!entry.pairing) continue;
+      let family = families.find(
+        (item) => item.family === entry.pairing?.family,
+      );
+      if (!family) {
+        family = {
+          family: entry.pairing.family,
+          familyLabel: entry.pairing.familyLabel,
+          providers: [],
+        };
+        families.push(family);
+      }
+      family.providers.push(entry);
+    }
+    return families;
   }
 
   statusKind(entry: AgentAuthProvider): AgentAuthStatusKind {

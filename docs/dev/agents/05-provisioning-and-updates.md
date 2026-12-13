@@ -8,7 +8,7 @@ declare their small policy differences and still construct native host/project
 CLI arguments, prompt transport, and run/probe protocols.
 
 The contract is defined in
-[`provisioning/profile.go`](../../../backend/internal/service/harness/provisioning/profile.go).
+[`provisioning/profile.go`](../../../backend/internal/features/harness/service/provisioning/profile.go).
 Each provider passes its profile separately from its public descriptor to
 `module.NewFactory` in `factory.go`. The factory validates and retains a
 defensive snapshot; consumers that only need metadata never receive
@@ -81,7 +81,7 @@ parallel provider list in infrastructure shell.
 ## Version pins and host convergence
 
 All external pins live in
-[`backend/internal/service/harness/provisioning/versions.env`](../../../backend/internal/service/harness/provisioning/versions.env).
+[`backend/internal/features/harness/service/provisioning/versions.env`](../../../backend/internal/features/harness/service/provisioning/versions.env).
 `infra/versions.env` is a symlink to it, while the backend embeds the same file
 through `versions.go`. `MustCLIVersion` fails fast on a missing or malformed
 strict semver pin.
@@ -141,7 +141,7 @@ provider state are added through project-specific mounts and provisioning.
 
 The base image is an optimization, not the only readiness check. Before a
 project run, each provider delegates to
-[`service/harness/execution.Preparer`](../../../backend/internal/service/harness/execution/preparer.go),
+[`harness/service/execution.Preparer`](../../../backend/internal/features/harness/service/execution/preparer.go),
 constructed by the generic module factory with the validated profile and its
 declared `ProjectPreparationPolicy`. Provider callbacks receive the resulting
 `ProjectPreparer`; they do not receive `ProjectResolver` or full container
@@ -208,7 +208,9 @@ verifies the mount is active. This is why provider sessions and project-local
 login can survive container replacement and workspace image upgrades.
 
 The module catalog rejects duplicate device names or host directories and
-equal/nested container mount paths across providers. The lifecycle service
+equal/nested container mount paths across providers, except that harnesses
+of one CLI family, such as every `withclaude-*` vendor, may share a folder by
+declaring it identically; it is mounted once. The lifecycle service
 validates the same safety boundary again before touching LXD.
 
 Current durable paths are:
@@ -217,7 +219,8 @@ Current durable paths are:
 | --- | --- | --- | --- |
 | Claude | `claude-home` | `claude` | `/root/.claude` |
 | Codex | `codex-home` | `codex` | `/root/.codex` |
-| MiniMax | `minimax-home` | `minimax` | `/root/.minimax` |
+| Every `withclaude-*` harness | `withclaude-home` | `withclaude` | `/root/.withclaude` (each vendor's home is `/root/.withclaude/<vendor-id>`) |
+| Every `withcodex-*` harness | `withcodex-home` | `withcodex` | `/root/.withcodex` (each vendor's home is `/root/.withcodex/<vendor-id>`) |
 | Kimi | `kimi-home` | `kimi` | `/root/.kimi-code` |
 | Antigravity | `antigravity-home` | `antigravity` | `/root/.gemini/antigravity-cli` |
 
@@ -246,13 +249,13 @@ already exists.
 
 | Provider | Current credential policy |
 | --- | --- |
-| Claude | Seeds `/root/.claude.json` (required) and optional `/root/.claude/.credentials.json` from the resolved host paths (`CLAUDE_CONFIG_DIR` when set); both relevant credential forms can be pulled back, and a pulled login reaches the [saved-account vault](04-authentication-and-access.md#saved-accounts) only after validation. Launch seeding is enabled. |
+| Claude | Seeds `/root/.claude/.credentials.json` and `/root/.claude.json` from the resolved host paths (`CLAUDE_CONFIG_DIR/.credentials.json` and `CLAUDE_CONFIG_DIR/.claude.json` when the server sets it, `~/.claude/.credentials.json` and `~/.claude.json` otherwise) when the host's copy is newer, each optional: a project with no Remote login keeps any login made inside it. Both are pulled back when present, and a pulled login reaches the [saved-account vault](04-authentication-and-access.md#saved-accounts) only after validation. Launch seeding is enabled, after the `claude-auth` device an earlier Remote shared the login with is removed. A run on a saved account seeds and pulls its isolated home instead. The adapter bridge builds this policy from the manifest's `Credentials` (`Files`, `Refreshed`, `SeedOnLaunch`, `LegacyDevices`) and `Home.Beside`. |
 | Codex | Seeds and pulls `auth.json` from the resolved host Codex home (`CODEX_HOME`, the Snap data directory, or `~/.codex`); explicitly detected API-key mode in the host record is rejected, and subscription auth is the intended flow. The file is host-authoritative, so the selected [saved account](04-authentication-and-access.md#saved-accounts) replaces the project copy before every run. Launch seeding is enabled. |
-| Kimi | Synchronizes regular files under `.kimi-code/credentials`; container-only login is allowed, launch seeding is disabled, and host-empty state remains project-local. |
-| Antigravity | Declares no credential transfer because the CLI has no stable documented token subpath. Its project-local login/state survives through the persistent directory. |
+| Kimi | Synchronizes regular files under `.kimi-code/credentials` (`$KIMI_CODE_HOME/credentials` on a server that sets it), newer copy winning; container-only login is allowed, launch seeding is disabled, and host-empty state remains project-local. The adapter bridge builds this policy from the manifest's `Credentials.Directory` and `Refreshed`. While the host holds the login, its `config.toml`, where `kimi login` records the provider and models, is also published into the container's Kimi home before each run (`Credentials.Settings`) and never copied back; without it Kimi stops with "No model configured". |
+| Antigravity | Pushes the host's `~/.gemini/antigravity-cli/antigravity-oauth-token` (optional, host-authoritative) into `/root/.gemini/antigravity-cli/` before every run, so Remote's login replaces a project-terminal login; with no host login the project's own login/state survives through the persistent directory. Nothing is pulled back: Google refresh tokens do not rotate, and a pull would let a project replace the host login. |
 
 Claude, Codex, and Kimi attempt a bounded pull after a **successful** project
-run. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
+run; for Claude and Kimi the adapter bridge does it, one run at a time. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
 to 30 seconds. `service.New` passes it through application-facing
 `module.BuildDependencies`; each module factory then projects the collector and
 timeout through provider-facing `module.Dependencies`. Providers that support
@@ -270,8 +273,8 @@ files stay in place. Project conventions take precedence over Remote defaults.
 
 | Harness | Project instruction delivery |
 | --- | --- |
-| Claude | Appends the platform text followed by the workspace rules on each run, with system prompt snapshots disabled so resumed turns pick up edits. Uses the native prompt-file flag when the text cannot travel in one argument. |
-| Codex and MiniMax | Send the same combined text as `developerInstructions` on thread start, resume and fork. |
+| Claude and `withclaude-*` | Appends the platform text followed by the workspace rules on each run, with system prompt snapshots disabled so resumed turns pick up edits. Uses the native prompt-file flag when the text cannot travel in one argument. |
+| Codex and `withcodex-*` | Send the same combined text as `developerInstructions` on thread start, resume and fork. |
 | Kimi | Selects a Remote agent file when creating a native session. The template retains Kimi's base prompt and expands its native workspace instruction variable after the platform rules. Kimi binds that prompt to the session. When either layer changes, Remote starts a fresh native session in the same chat with its retained history. |
 | Antigravity | Publishes the platform text as a global `always_on` rule. The CLI loads the workspace file itself on every turn, subject to its native rule budgets (24,000 bytes per rule file). |
 
@@ -289,15 +292,16 @@ conflated with installation-wide instructions and cross-provider skill links.
 It verifies the destination bytes even when the in-container hash marker is
 current, because both files live in a root-writable provider home.
 
-The canonical project skill directory is `/workspace/.agents/skills`.
-`WorkspaceSkills` creates compatibility links such as
-`/workspace/.claude/skills`, `/workspace/.codex/skills`, and
-`/workspace/.minimax/skills`, migrates legacy children into the canonical
-directory when safe, and can mirror canonical
+The canonical project skill directory is `/workspace/.agents/skills`. Kimi
+and Antigravity read it themselves. For a CLI that does not, the profile's
+`WorkspaceSkills` creates a compatibility link (`/workspace/.claude/skills`,
+`/workspace/.codex/skills`), migrates legacy
+children into the canonical directory when safe, and can mirror canonical
 skills into a provider-home directory (currently Codex's
-`/root/.codex/skills` and MiniMax's `/root/.minimax/skills`). The module descriptor's skill strategy controls how a
-selected skill reaches the prompt: slash-style skill trigger, dollar mention,
-explicit instruction path, or disabled.
+`/root/.codex/skills`); project
+preparation fails a run of such a CLI when the link cannot be made. An
+adapter's link comes from its manifest's `Skills.Folders`. Each harness
+invokes a selected skill as its CLI documents.
 
 Application tooling is provider-neutral. A module declares `ApplicationTools`;
 the prompt service injects application-owned skills and short-lived runtime
@@ -316,7 +320,8 @@ would make that selected run unusable.
 | --- | --- | --- | ---: |
 | Claude | npm `@anthropic-ai/claude-code` | `claude --version` | 5m / 2m |
 | Codex | npm `@openai/codex` | `codex --version` | 5m / 2m |
-| MiniMax | npm `@openai/codex` (shared harness) | `codex --version` | 5m / 2m |
+| `withclaude-*` | npm `@anthropic-ai/claude-code` (Claude's CLI) | `claude --version` | 5m / 2m |
+| `withcodex-*` | npm `@openai/codex` (Codex's CLI) | `codex --version` | 5m / 2m |
 | Kimi | image repair using `@moonshot-ai/kimi-code` | `kimi --version` | 8m / 5m |
 | Antigravity | pinned release archive script with per-architecture SHA-512 verification | `agy --version` | 8m / 5m |
 
@@ -348,11 +353,11 @@ not sufficient for a profile/toolchain change.
 Release classification rejects an application-only patch when changes touch
 protected infrastructure paths, including:
 
-- `backend/internal/service/harness/provisioning`;
+- `backend/internal/features/harness/service/provisioning`;
 - provider `assets/`, `factory*.go`, `profile*.go`, `install*.go`, and
-  `provisioning*.go` under `backend/internal/integration/harnesses`;
-- `backend/internal/config/harnesses.go` and
-  `backend/internal/service/harness/module`;
+  `provisioning*.go` under `backend/internal/features/harness/integration`;
+- `backend/internal/features/harness/integration/builtin` and
+  `backend/internal/features/harness/service/module`;
 - host-agent installer/runtime and container-image services;
 - the relevant `infra/` installer/updater paths.
 

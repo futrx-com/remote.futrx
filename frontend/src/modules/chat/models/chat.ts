@@ -41,6 +41,12 @@ export interface ChatMeta {
   sandboxPolicy?: SandboxPolicy;
   projectId?: string;
   selectedSkills?: SelectedSkill[];
+  /**
+   * Skills a message of this chat has loaded, for each provider. The agent
+   * keeps them for the rest of its session, so they cannot be picked again;
+   * the backend loads them again in a new session.
+   */
+  loadedSkills?: SelectedSkill[];
 }
 
 export interface SelectedSkill {
@@ -119,7 +125,13 @@ export type ChatEvent = ChatEventBase &
     | { type: "turn_status"; data?: Record<string, unknown> }
     | { type: "provider_event"; name?: string; data?: unknown }
     | { type: "usage_update"; usage?: ChatUsagePayload }
-    | { type: "system"; subtype: string; data?: Record<string, unknown> }
+    | {
+        type: "system";
+        subtype: string;
+        data?: Record<string, unknown>;
+        /** The prompt a run stopped before it reached the chat (prompt_canceled). */
+        text?: string;
+      }
     | {
         type: "session";
         sessionId?: string;

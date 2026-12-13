@@ -26,3 +26,7 @@ LXD, and the Claude Code, Codex, and Kimi Code agent CLIs. Those
 components remain the property of their respective copyright holders and are
 governed by their own license terms; nothing in this NOTICE or the AGPL grant
 applies to them.
+
+It also ships Moonshot AI's Kimi tokenizer file,
+backend/internal/features/harness/integration/tiktoken/assets/kimi.tiktoken,
+under the Kimi K3.1-Pro License in kimi.LICENSE beside it.

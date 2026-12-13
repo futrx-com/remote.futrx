@@ -3,7 +3,7 @@
 The permissions screen uses these endpoints to list permissions and manage
 roles and assignments. Elsewhere in the app, the browser asks for the signed-in
 user's effective permissions so it knows which controls to show. The server
-checks permissions on every request. See the [Go handler](../../../../../backend/internal/core/access/handler/handler.go)
+checks permissions on every request. See the [Go handler](../../../../../../backend/internal/core/access/handler/handler.go)
 for the request and response types.
 
 ## Types (field names from `backend/internal/core/access/policy`)

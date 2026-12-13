@@ -3,6 +3,7 @@ package tests
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 
 	"context"
 	"encoding/json"
@@ -11,11 +12,11 @@ import (
 	"testing"
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
-func importedChat(t *testing.T, provider harness.ProviderID, owner string) *handoffFixture {
+func importedChat(t *testing.T, provider harnessservice.ProviderID, owner string) *handoffFixture {
 	t.Helper()
 	ctx := context.Background()
 	f := newHandoffFixture(t)
@@ -26,7 +27,7 @@ func importedChat(t *testing.T, provider harness.ProviderID, owner string) *hand
 	for i, e := range []chat.Event{
 		{Type: "user", Text: "old request"},
 		{Type: "tool_use_end", Output: strings.Repeat("x", 1<<20)},
-		{Type: "complete", Provider: provider, AccountID: owner, Status: "completed", Native: &harness.NativeEnvelope{Method: "turn/completed", ThreadID: "original", TurnID: "cursor"}},
+		{Type: "complete", Provider: provider, AccountID: owner, Status: "completed", Native: &harnessservice.NativeEnvelope{Method: "turn/completed", ThreadID: "original", TurnID: "cursor"}},
 	} {
 		e.T, e.TurnID = int64(i+1), "original-run"
 		if _, err := f.store.AppendEvent(ctx, f.id, e); err != nil {
@@ -68,19 +69,19 @@ func (r recoveryAudit) VisitQuery(_ context.Context, q coreaudit.Query, visit fu
 }
 
 func TestImportedChatVerifiesOnlySelectedAccount(t *testing.T) {
-	f := importedChat(t, harness.ProviderCodex, "")
+	f := importedChat(t, harnessservice.ProviderCodex, "")
 	f.audit = recoveryAudit{account: "owner"}
-	if err := f.run(t, harness.ProviderCodex, "other", "continue"); !errors.Is(err, harness.ErrUnverifiedSession) || len(f.codex.requests) != 0 {
+	if err := f.run(t, harnessservice.ProviderCodex, "other", "continue"); !errors.Is(err, harness.ErrUnverifiedSession) || len(f.codex.requests) != 0 {
 		t.Fatalf("wrong account dispatched: %v", err)
 	}
-	if err := f.run(t, harness.ProviderCodex, "owner", "continue"); err != nil {
+	if err := f.run(t, harnessservice.ProviderCodex, "owner", "continue"); err != nil {
 		t.Fatal(err)
 	}
 	r := f.codex.requests[0]
 	if r.ResumeID != "original" || r.RequireAccountHome || strings.Contains(r.Prompt, strings.Repeat("x", 100)) {
 		t.Fatal("original session was not resumed from its bookmark")
 	}
-	if err := f.run(t, harness.ProviderCodex, "owner", "next"); err != nil {
+	if err := f.run(t, harnessservice.ProviderCodex, "owner", "next"); err != nil {
 		t.Fatal(err)
 	}
 	if r := f.codex.requests[1]; r.ResumeID != "original" || r.Prompt != "next" {
@@ -89,15 +90,15 @@ func TestImportedChatVerifiesOnlySelectedAccount(t *testing.T) {
 }
 
 func TestMissingImportedSessionDoesNotStartNewThread(t *testing.T) {
-	f := importedChat(t, harness.ProviderClaude, "")
+	f := importedChat(t, harnessservice.ProviderClaude, "")
 	f.claude.missing = true
-	if err := f.run(t, harness.ProviderClaude, "first", "continue"); !errors.Is(err, harness.ErrUnverifiedSession) {
+	if err := f.run(t, harnessservice.ProviderClaude, "first", "continue"); !errors.Is(err, harness.ErrUnverifiedSession) {
 		t.Fatal(err)
 	}
 	if len(f.claude.requests) != 1 || !f.claude.requests[0].RequireAccountHome || f.claude.requests[0].ResumeID != "original" {
 		t.Fatal("missing thread was silently replayed")
 	}
-	if err := f.run(t, harness.ProviderClaude, "second", "continue"); err != nil {
+	if err := f.run(t, harnessservice.ProviderClaude, "second", "continue"); err != nil {
 		t.Fatal(err)
 	}
 	if r := f.claude.requests[1]; r.ResumeID != "original" || !r.RequireAccountHome {
@@ -106,7 +107,7 @@ func TestMissingImportedSessionDoesNotStartNewThread(t *testing.T) {
 }
 
 func TestRecoverAlreadyRewoundImport(t *testing.T) {
-	f := importedChat(t, harness.ProviderCodex, "")
+	f := importedChat(t, harnessservice.ProviderCodex, "")
 	for _, e := range []chat.Event{{Type: "user", T: 10, Text: "discarded"}, {Type: "error", T: 11, Message: "failed"}} {
 		if _, err := f.store.AppendEvent(context.Background(), f.id, e); err != nil {
 			t.Fatal(err)
@@ -120,7 +121,7 @@ func TestRecoverAlreadyRewoundImport(t *testing.T) {
 	if _, err := f.store.DB().Exec("UPDATE chats SET sessions_json=? WHERE id=?", state, f.id); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.run(t, harness.ProviderCodex, "owner", "retry"); err != nil {
+	if err := f.run(t, harnessservice.ProviderCodex, "owner", "retry"); err != nil {
 		t.Fatal(err)
 	}
 	r := f.codex.requests[0]
@@ -132,10 +133,10 @@ func TestRecoverAlreadyRewoundImport(t *testing.T) {
 func TestOversizedFreshHistoryStagesWithoutANativeSource(t *testing.T) {
 	f := newHandoffFixture(t)
 	output := strings.Repeat("a", (1<<20)+1)
-	if _, err := f.store.AppendEvent(context.Background(), f.id, chat.Event{Type: "tool_use_end", Provider: harness.ProviderCodex, AccountID: "owner", Output: output}); err != nil {
+	if _, err := f.store.AppendEvent(context.Background(), f.id, chat.Event{Type: "tool_use_end", Provider: harnessservice.ProviderCodex, AccountID: "owner", Output: output}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.run(t, harness.ProviderCodex, "owner", "continue"); err != nil {
+	if err := f.run(t, harnessservice.ProviderCodex, "owner", "continue"); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.codex.requests) != 1 || len(f.codex.exports) != 0 {
@@ -149,18 +150,18 @@ func TestOversizedFreshHistoryStagesWithoutANativeSource(t *testing.T) {
 
 type deletedAccount struct{}
 
-func (deletedAccount) Resolve(context.Context, harness.ProviderID, string) (string, error) {
+func (deletedAccount) Resolve(context.Context, harnessservice.ProviderID, string) (string, error) {
 	return "", harnessauth.ErrAccountNotFound
 }
 
 func TestDeletedImportedAccountKeepsOriginalSession(t *testing.T) {
-	f := importedChat(t, harness.ProviderClaude, "owner")
+	f := importedChat(t, harnessservice.ProviderClaude, "owner")
 	f.accountAccess = deletedAccount{}
-	if err := f.run(t, harness.ProviderClaude, "owner", "continue"); !errors.Is(err, harnessauth.ErrAccountNotFound) || len(f.claude.requests) != 0 {
+	if err := f.run(t, harnessservice.ProviderClaude, "owner", "continue"); !errors.Is(err, harnessauth.ErrAccountNotFound) || len(f.claude.requests) != 0 {
 		t.Fatalf("deleted account dispatched: %v", err)
 	}
 	f.accountAccess = nil
-	if err := f.run(t, harness.ProviderClaude, "owner", "continue"); err != nil {
+	if err := f.run(t, harnessservice.ProviderClaude, "owner", "continue"); err != nil {
 		t.Fatal(err)
 	}
 	if r := f.claude.requests[0]; r.ResumeID != "original" || r.RequireAccountHome {
@@ -169,18 +170,18 @@ func TestDeletedImportedAccountKeepsOriginalSession(t *testing.T) {
 }
 
 func TestImportedMiniMaxNeedsAccountEvidence(t *testing.T) {
-	f := importedChat(t, harness.ProviderMiniMax, "")
-	mini := &switchingProvider{id: harness.ProviderMiniMax}
-	registry := harness.NewRegistry()
+	f := importedChat(t, harnessservice.ProviderID("minimax"), "")
+	mini := &switchingProvider{id: harnessservice.ProviderID("minimax")}
+	registry := harnessservice.NewRegistry()
 	f.harnesses = registry
 	if err := registry.Register(mini); err != nil {
 		t.Fatal(err)
 	}
 	f.audit = recoveryAudit{account: "owner", provider: "minimax"}
-	if err := f.run(t, harness.ProviderMiniMax, "other", "hi"); !errors.Is(err, harness.ErrUnverifiedSession) || len(mini.requests) != 0 {
+	if err := f.run(t, harnessservice.ProviderID("minimax"), "other", "hi"); !errors.Is(err, harness.ErrUnverifiedSession) || len(mini.requests) != 0 {
 		t.Fatalf("shared MiniMax home accepted mismatched account: %v", err)
 	}
-	if err := f.run(t, harness.ProviderMiniMax, "owner", "hi"); err != nil {
+	if err := f.run(t, harnessservice.ProviderID("minimax"), "owner", "hi"); err != nil {
 		t.Fatal(err)
 	}
 	if r := mini.requests[0]; r.RequireAccountHome || r.ResumeID != "original" {
@@ -194,7 +195,7 @@ func TestClaudeImportRewindUsesTerminalAssistantUUID(t *testing.T) {
 		ok   bool
 	}{{"end_turn", true}, {"tool_use", false}} {
 		t.Run(tc.stop, func(t *testing.T) {
-			f := importedChat(t, harness.ProviderClaude, "owner")
+			f := importedChat(t, harnessservice.ProviderClaude, "owner")
 			// Claude's result UUID is distinct from the terminal assistant UUID.
 			db := f.store.DB()
 			_, err := db.Exec(`UPDATE events SET payload_json=json_set(payload_json,'$.native',json_object('method','assistant','threadId','original','payload',
@@ -211,7 +212,7 @@ func TestClaudeImportRewindUsesTerminalAssistantUUID(t *testing.T) {
 			if err = f.store.RewindBranch(context.Background(), f.id, 4); err != nil {
 				t.Fatal(err)
 			}
-			err = f.run(t, harness.ProviderClaude, "owner", "continue")
+			err = f.run(t, harnessservice.ProviderClaude, "owner", "continue")
 			if !tc.ok {
 				if !errors.Is(err, harness.ErrUnverifiedSession) || len(f.claude.requests) != 0 {
 					t.Fatal("unverified rewind was delivered", err)

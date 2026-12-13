@@ -33,7 +33,8 @@ end-to-end flow is in the
   compact a staged copy itself, and otherwise the newest whole tool groups,
   then an excerpt of the newest message, are kept, with tool output replaced
   by a placeholder. A handoff that keeps nothing stops with
-  `ErrNoHistoryFits`.
+  `ErrNoHistoryFits`. The supported cases are listed in
+  [Handoff scenarios](../harness/service/compaction/README.md).
 - Run tracking: with a conversation runtime (the SQLite chat store), each
   attempt records how its history was delivered, whether the provider
   accepted the input, and how it ended, so only an accepted, completed run
@@ -68,15 +69,17 @@ the feature through the `Hub` and the `Service`.
 
 ## Integrations
 
-None of its own. Each harness in `internal/integration/harnesses` that takes
-part in native handoffs implements `CompactionIntegration`, built from
-`NativeSession`, `NativeLimit`, and `LimitDiagnostic`.
+None of its own. Each harness CLI in `features/harness/integration` that takes
+part in native handoffs implements the harness feature's
+`harnesscompaction.Integration`, built from `NativeSession`, `NativeLimit`, and
+`LimitDiagnostic`. `Compaction` reads it through `harnesscompaction.ConfigFor`.
 
 ## Depends on
 
-- The chat, project, harness, and audit services, and the usage feature's
-  `service/`, through the interfaces `service.go`, `compaction.go`, and
-  `repairer.go` declare.
+- The chat, project, and audit services, the harness feature's `service/`
+  and its `service/compaction` contract, and the usage feature's `service/`,
+  through the interfaces `service.go`, `compaction.go`, and `repairer.go`
+  declare.
 - `core/access`: the actor an account check is made for.
 - The wiring (`internal/service/services.go`) builds the `Hub` over the
   notifying chat repository, `Compaction` with the model windows from the

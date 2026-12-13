@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 func TestInterruptedClaudeToolResultHandoff(t *testing.T) {
@@ -30,7 +30,7 @@ func TestInterruptedClaudeToolResultHandoff(t *testing.T) {
 			msg := json.RawMessage(fmt.Sprintf(`{"type":"user","session_id":%q,"uuid":"result-uuid","parent_tool_use_id":%q,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"call"}]}}`, tc.session, tc.parent))
 			appendEvents(t, s, "aaaa",
 				chat.Event{T: 1, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "resume"},
-				chat.Event{T: 2, Type: "tool_use_end", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", ID: "call", Native: &harness.NativeEnvelope{Payload: msg}},
+				chat.Event{T: 2, Type: "tool_use_end", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", ID: "call", Native: &harnessservice.NativeEnvelope{Payload: msg}},
 			)
 			if tc.laterOutput {
 				appendEvents(t, s, "aaaa", chat.Event{T: 3, Type: "assistant_text", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "partial"})
@@ -81,8 +81,8 @@ func TestRewoundResumedClaudeHandoffUsesSameTurnInit(t *testing.T) {
 			result := json.RawMessage(`{"type":"user","uuid":"latest-result","session_id":"source","message":{"content":[{"type":"tool_result","tool_use_id":"call"}]}}`)
 			appendEvents(t, s, "aaaa",
 				chat.Event{T: 20, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "continue"},
-				chat.Event{T: 21, Type: "system", Subtype: "init", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: tc.account, Native: &harness.NativeEnvelope{Payload: init}},
-				chat.Event{T: 22, Type: "tool_use_end", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Native: &harness.NativeEnvelope{Payload: result}},
+				chat.Event{T: 21, Type: "system", Subtype: "init", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: tc.account, Native: &harnessservice.NativeEnvelope{Payload: init}},
+				chat.Event{T: 22, Type: "tool_use_end", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Native: &harnessservice.NativeEnvelope{Payload: result}},
 				chat.Event{T: 23, Type: "error", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Message: "rate limit"},
 			)
 			if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed"}); err != nil {
@@ -135,7 +135,7 @@ func TestClaudeQuotaOnFirstResponseHandoff(t *testing.T) {
 			appendEvents(t, s, "aaaa",
 				chat.Event{T: 20, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "resume"},
 				chat.Event{T: 21, Type: "session", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", SessionID: "new"},
-				chat.Event{T: 22, Type: "provider_event", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Name: "input.accepted", Status: "claude_assistant_message", Native: &harness.NativeEnvelope{Payload: raw}},
+				chat.Event{T: 22, Type: "provider_event", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Name: "input.accepted", Status: "claude_assistant_message", Native: &harnessservice.NativeEnvelope{Payload: raw}},
 				chat.Event{T: 23, Type: "error", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Message: "usage limit"},
 			)
 			if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed"}); err != nil {
@@ -586,7 +586,7 @@ func TestFailedStagingKeepsOriginalReceiverCheckpoint(t *testing.T) {
 	first := completeNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "old-thread", "old-turn", 10)
 	completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "giver", "source", "source-turn", 20)
 	run := prepareNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "partial-import")
-	if err := s.RecordRunInput(testContext, run.RunReference, harness.StagedContextDelivery); err != nil {
+	if err := s.RecordRunInput(testContext, run.RunReference, harnessservice.StagedContextDelivery); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed", NativeSessionID: "partial-fork"}); err != nil {

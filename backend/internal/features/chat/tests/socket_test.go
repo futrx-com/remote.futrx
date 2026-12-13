@@ -16,8 +16,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/transport"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/gorilla/websocket"
 )
 
@@ -26,7 +26,7 @@ import (
 type recordingRuns struct {
 	hub        *runservice.Hub
 	prompts    chan service.PromptInput
-	responses  chan harness.InteractionResponse
+	responses  chan harnessservice.InteractionResponse
 	mu         sync.Mutex
 	startErr   error
 	respondErr error
@@ -43,7 +43,7 @@ func newRecordingRuns(store service.Repository) *recordingRuns {
 	return &recordingRuns{
 		hub:       runservice.NewHub(store),
 		prompts:   make(chan service.PromptInput, 4),
-		responses: make(chan harness.InteractionResponse, 4),
+		responses: make(chan harnessservice.InteractionResponse, 4),
 	}
 }
 
@@ -76,7 +76,7 @@ func (r *recordingRuns) Start(input service.PromptInput, _ func(chat.Event)) err
 func (r *recordingRuns) CancelPrompt(context.Context, chat.ID) bool { return false }
 
 // RespondInteraction records the answer and fails with respondErr.
-func (r *recordingRuns) RespondInteraction(_ chat.ID, response harness.InteractionResponse) error {
+func (r *recordingRuns) RespondInteraction(_ chat.ID, response harnessservice.InteractionResponse) error {
 	r.responses <- response
 	r.mu.Lock()
 	defer r.mu.Unlock()

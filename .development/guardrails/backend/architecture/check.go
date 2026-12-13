@@ -58,6 +58,7 @@ type location struct {
 	dir     string
 	feature string // zoneFeature: the feature folder
 	layer   string // zoneFeature: one of the layer constants
+	sub     string // zoneFeature: the service/ subpackage folder, or empty
 	area    string // zoneCore: the core area
 }
 
@@ -76,6 +77,9 @@ func locate(dir string) location {
 		}
 		loc.feature = parts[2]
 		loc.layer = featureLayer(parts[3:])
+		if loc.layer == layerService && len(parts) == 5 {
+			loc.sub = parts[4]
+		}
 	case "core":
 		loc.zone = zoneCore
 		if len(parts) > 2 {
@@ -95,6 +99,8 @@ func featureLayer(rest []string) string {
 		return layerRoot
 	case len(rest) == 1 && (rest[0] == layerService || rest[0] == layerStorage || rest[0] == layerTransport || rest[0] == layerTests):
 		return rest[0]
+	case rest[0] == layerService && len(rest) == 2:
+		return layerService
 	case rest[0] == layerIntegration && len(rest) == 2:
 		return layerIntegration
 	case rest[0] == layerInternal:
@@ -119,6 +125,7 @@ type checker struct {
 	paths      map[string]bool // every file, relative to the root
 	goDirs     map[string]bool // every directory holding Go files
 	features   map[string]bool // folder names under internal/features
+	split      map[string]bool // features whose service/ has subpackages
 	violations map[string]Violation
 
 	typeFiles map[string]string // "dir.Type" -> file declaring the type
@@ -144,11 +151,17 @@ func check(root string) ([]Violation, error) {
 		paths:      map[string]bool{},
 		goDirs:     map[string]bool{},
 		features:   map[string]bool{},
+		split:      map[string]bool{},
 		violations: map[string]Violation{},
 		typeFiles:  map[string]string{},
 	}
 	if err := c.load(); err != nil {
 		return nil, err
+	}
+	for dir := range c.goDirs {
+		if loc := locate(dir); loc.zone == zoneFeature && loc.sub != "" {
+			c.split[loc.feature] = true
+		}
 	}
 	for _, f := range c.files {
 		c.checkFile(f)
@@ -331,19 +344,19 @@ func legacyClass(dir string) string {
 // "core:*" allows every core area.
 var allowedImports = map[string]map[string]bool{
 	layerRoot:        set(classOtherRoot, classLegacyService, classShared),
-	layerService:     set("self-root", "self-storage", "self-internal", classOtherRoot, classOtherService, classLegacyService, "core:access", "core:audit", "core:events", "core:version", classShared),
+	layerService:     set("self-root", "self-service", "self-storage", "self-internal", classOtherRoot, classOtherService, classLegacyService, "core:access", "core:audit", "core:events", "core:output", "core:version", classShared),
 	layerStorage:     set("self-root", "self-internal", "core:storage", classShared),
 	layerTransport:   set("self-root", "self-service", "self-internal", "core:transport", classShared),
-	layerIntegration: set("self-root", "self-service", "self-internal", "core:*", classLegacyIntegration, classShared),
+	layerIntegration: set("self-root", "self-service", "self-integration", "self-internal", "core:*", classLegacyIntegration, classShared),
 	layerInternal:    set("self-root", "self-service", "core:*", classShared),
 }
 
 var importRules = map[string]string{
 	layerRoot:        "the feature folder (constants, errors, and data types) may import only other features' roots, legacy services, and shared packages",
-	layerService:     "service/ may import its feature's root and storage/, other features' roots and service/, core/access, core/audit, core/events, core/version, and shared packages",
+	layerService:     "service/ may import its feature's root, storage/, and other service/ packages, other features' roots and service/, core/access, core/audit, core/events, core/output, core/version, and shared packages",
 	layerStorage:     "storage/ may import only its own feature's root (constants, errors, and data types), core/storage, and shared packages",
 	layerTransport:   "transport/ may import only its own feature's constants, errors, and service/, core/transport, and shared packages",
-	layerIntegration: "integration/<system>/ may import only its own feature's constants, errors, and service/, core, and shared packages",
+	layerIntegration: "integration/<system>/ may import only its own feature's constants, errors, service/, and other integration/ packages, core, and shared packages",
 	layerInternal:    "internal/ may import only its own feature's constants, errors, and service/, core, and shared packages",
 	layerTests:       "tests/ may not import another feature's storage, transport, or integration",
 }
@@ -405,7 +418,7 @@ func (c *checker) checkImports(f *sourceFile) {
 			case t.layer == layerStorage && !f.test:
 				c.addAt(spec.Pos(), ruleWiring, f.path, target,
 					fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, t.feature))
-			case t.layer != layerStorage && !legacyWiring[f.loc.dir]:
+			case t.layer != layerStorage && !composes(f):
 				c.addAt(spec.Pos(), ruleWiring, f.path, target,
 					fmt.Sprintf("imports %s; call the feature's service/ instead", target))
 			}
@@ -414,19 +427,25 @@ func (c *checker) checkImports(f *sourceFile) {
 }
 
 // checkImportName keeps feature imports under one name each: a feature's root
-// package as the feature, so code reads usersettings.ErrNotFound, and its
-// service/ as service inside the feature and <feature>service outside it.
-// Legacy folders are exempt.
+// package as the feature, so code reads usersettings.ErrNotFound, its service/
+// as service inside the feature and <feature>service outside it, and a
+// service/ subpackage under its folder name inside the feature and as
+// <feature><folder> outside it, such as harnessauth. Legacy folders are exempt.
 func (c *checker) checkImportName(f *sourceFile, spec *ast.ImportSpec, target string) {
 	t := locate(target)
 	if f.loc.zone == zoneLegacy || t.zone != zoneFeature {
 		return
 	}
+	inside := f.loc.zone == zoneFeature && f.loc.feature == t.feature
 	var want string
 	switch {
 	case t.layer == layerRoot:
 		want = t.feature
-	case t.layer == layerService && f.loc.zone == zoneFeature && f.loc.feature == t.feature:
+	case t.layer == layerService && t.sub != "" && inside:
+		want = t.sub
+	case t.layer == layerService && t.sub != "":
+		want = t.feature + t.sub
+	case t.layer == layerService && inside:
 		want = layerService
 	case t.layer == layerService:
 		want = t.feature + layerService
@@ -440,6 +459,18 @@ func (c *checker) checkImportName(f *sourceFile, spec *ast.ImportSpec, target st
 	if name != want && name != "_" {
 		c.addAt(spec.Pos(), ruleImportName, f.path, target, fmt.Sprintf("import %s as %s, not %s", target, want, name))
 	}
+}
+
+// composes reports whether f may import a feature's transport/ or
+// integration/ (only the feature's own service/ opens its storage/): the
+// commands under cmd/ are composition roots, the legacy wiring package
+// composes until internal/app replaces it, and a legacy test may assemble
+// real implementations as the wiring does.
+func composes(f *sourceFile) bool {
+	if strings.HasPrefix(f.loc.dir, "cmd/") || legacyWiring[f.loc.dir] {
+		return true
+	}
+	return f.test && f.loc.zone == zoneLegacy
 }
 
 func featureImportProblem(layer, class, target string) string {
@@ -578,10 +609,7 @@ func (c *checker) checkDecls(f *sourceFile) {
 	c.checkDocComments(f)
 	// In constants.go and errors.go, anything else is reported under the rule
 	// for that file.
-	var root rootFile
-	if inFeature && f.loc.layer == layerRoot {
-		root = rootFiles[f.name]
-	}
+	root := c.holderFile(f)
 	for _, decl := range f.ast.Decls {
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
@@ -625,6 +653,23 @@ type rootFile struct{ rule, holds string }
 var rootFiles = map[string]rootFile{
 	"constants.go": {ruleConstPlacement, "constants"},
 	"errors.go":    {ruleErrorPlacement, "sentinel errors"},
+}
+
+// holderFile returns the rule for f when it is a constants.go or errors.go
+// that may hold the feature's constants or sentinel errors: the feature
+// root's, and, in a feature whose service/ is split into subpackages, each
+// service/ and integration/<system>/ package's own.
+func (c *checker) holderFile(f *sourceFile) rootFile {
+	if f.loc.zone != zoneFeature {
+		return rootFile{}
+	}
+	switch {
+	case f.loc.layer == layerRoot:
+	case c.split[f.loc.feature] && (f.loc.layer == layerService || f.loc.layer == layerIntegration):
+	default:
+		return rootFile{}
+	}
+	return rootFiles[f.name]
 }
 
 // checkValueNames keeps every constant of a feature in its constants.go and
@@ -814,7 +859,7 @@ func (c *checker) checkTypesFirst(f *sourceFile) {
 // count. A feature's constants.go and errors.go are skipped: a function or
 // type there is already reported under their own rule.
 func (c *checker) checkDocComments(f *sourceFile) {
-	if f.loc.zone == zoneFeature && f.loc.layer == layerRoot && rootFiles[f.name].rule != "" {
+	if c.holderFile(f).rule != "" {
 		return
 	}
 	for _, decl := range f.ast.Decls {
@@ -858,9 +903,19 @@ func (c *checker) checkFeatures() {
 			c.add(ruleFeatureName, dir, name, "")
 		}
 		c.checkReadme(dir)
-		if !c.goDirs[dir+"/service"] {
+		switch {
+		case !c.goDirs[dir+"/service"]:
 			c.add(ruleFeatureLayout, dir, "missing service/", "business logic goes in service/")
-		} else {
+		case c.split[name]:
+			// A split service/ names its entry points in the README; a
+			// package that has a service.go still declares Service and New.
+			for _, p := range sortedKeys(c.paths) {
+				if loc := locate(path.Dir(p)); path.Base(p) == "service.go" && loc.zone == zoneFeature &&
+					loc.feature == name && loc.layer == layerService {
+					c.checkServiceEntry(p)
+				}
+			}
+		default:
 			c.checkServiceEntry(dir + "/service/service.go")
 		}
 		if !c.hasTests(dir + "/tests") {

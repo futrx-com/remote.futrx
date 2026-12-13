@@ -7,6 +7,7 @@ Everything for working on the code: setting it up, the rules it follows, and tes
 | Build, run, and test locally                  | [setup/](setup/README.md)       |
 | Rules and checks for the frontend and backend | [Guardrails](#guardrails) below |
 | Deploy and verify a change on a QA server     | [qa/](qa/README.md)             |
+| Update an agent CLI, Node, or Go              | [updates/](updates/README.md)   |
 
 For how the system fits together, read the [development documentation](../docs/dev/).
 

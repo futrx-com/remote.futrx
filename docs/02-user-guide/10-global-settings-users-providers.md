@@ -26,8 +26,9 @@ without login controls.
 
 Claude, Codex, and Kimi authentication is host-wide and administrator-managed.
 Sign in once on the parent host; Remote then seeds those provider credentials
-into project containers. MiniMax uses a host-managed Token Plan subscription
-key. Antigravity uses a project-local sign-in flow; both are described below.
+into project containers. Claude Code and Codex with other providers' models
+use API keys you save in Remote. Antigravity uses a project-local sign-in
+flow; both are described below.
 
 ![Administrator view of Claude, Codex, and Kimi authentication](/assets/docs/screenshots/03-agent-authentication-01m05s.webp)
 
@@ -57,35 +58,53 @@ credentials, choose **Refresh models** again afterward.
 
 Remote may also detect a configured API key, but subscription/device authentication is the intended shared-host flow.
 
-### Use MiniMax
+### Use other models with Claude Code or Codex
 
-MiniMax is project-only and runs `MiniMax-M3` through Remote's pinned Codex
-app-server harness. It deliberately uses an isolated `/root/.minimax` home, so
-its model catalog, sessions, and provider settings do not replace the normal
-Codex account or `/root/.codex` state. This is runtime separation, not a
-security boundary: container root can read every provider home mounted in that
-project.
+Remote can run Claude Code or Codex against another provider's models with
+your own API key. Each provider you add becomes its own entry in the chat's
+agent list, named after the provider and the CLI, such as **MiniMax (Claude)**
+or **MiniMax (Codex)**. Until a provider has a key, chats do not list it.
 
-Configure one or more MiniMax accounts for the Remote installation:
+| CLI | Providers |
+| --- | --- |
+| Claude Code | OpenRouter, Anthropic API, MiniMax, GLM (Z.ai), DeepSeek, Kimi (Kimi platform), Vercel AI Gateway, Together AI, Fireworks AI, DeepInfra, Novita AI, Hugging Face, Ollama Cloud, StepFun, Xiaomi MiMo, LongCat, SiliconFlow, MiniMax China, GLM China, Kimi China |
+| Codex | OpenRouter, OpenAI API, xAI, MiniMax, GLM (Z.ai), DeepSeek, Kimi (Kimi platform), Vercel AI Gateway, Together AI, DeepInfra, Novita AI, StepFun, Xiaomi MiMo, LongCat, MiniMax China, GLM China, Kimi China |
 
-1. Open **Settings → Harnesses**, expand **MiniMax Saved accounts**, and choose
-   **Add account** (or **Reconnect** when replacing one account's key).
-2. Follow the **Get a MiniMax Token Plan subscription key** link to subscribe,
-   create, or retrieve the supported key from MiniMax. Remote does not link to
-   the pay-as-you-go key console because standard API keys are not supported.
-3. Give the account a recognizable label, paste the `sk-cp-…` key into the
-   masked field, and choose **Save API key**.
-   Remote checks that it is a Token Plan key and validates it with MiniMax's
-   subscription quota endpoint before storing it.
-4. Return to a project chat and select the account, **MiniMax**, and
-   **MiniMax-M3** in the composer.
+Codex offers only providers that document OpenAI's Responses API, which it
+needs. Subscription plans whose terms allow only interactive use, such as
+Kimi Code, Alibaba's Coding and Token Plans, and Volcengine's Coding Plan, are
+not offered, since Remote runs these CLIs unattended. The Anthropic API and
+OpenAI API entries bill your API key by the token, apart from the Claude and
+Codex subscriptions.
 
-Remote passes only the chat's selected key to the Codex process as an environment variable and
-configures Codex to read that variable. It does not embed the key in the
-generated model catalog or command-line configuration. The key is never
-returned to the browser after saving. MiniMax is not offered for loose chats.
-In project chats it stays visible as a locked **Sign in to use** provider, but
-its model list remains unavailable until a validated key exists.
+To add one:
+
+1. Open **Settings → Harnesses** and find **Other models with your API key**.
+2. Pick the CLI, **Claude Code** or **Codex**, then a provider under
+   **Choose a provider…**, and choose **Add provider**. The list shows only
+   the providers that CLI can use.
+3. Follow the link to get a key from the provider, give the key a label, paste
+   it, and choose **Save API key**. Remote asks the provider whether it takes
+   the key before saving it.
+4. In a project chat, pick the new entry, such as **MiniMax (Claude)**, and one
+   of its models.
+
+You can save several keys for one provider and pick one per chat, as with
+other saved accounts. The trash button on a provider's card removes it with
+all its keys; chats stop listing it, and chats that used it keep their history.
+
+These harnesses run in project chats only. Each keeps its own CLI home, such
+as `/root/.withclaude/minimax` or `/root/.withcodex/deepseek`, so its sessions and
+settings never mix with your Claude or Codex login. This is runtime
+separation, not a security boundary: container root can read every provider
+home mounted in that project. Remote passes the chat's key to the CLI in an
+environment variable, never on its command line, and never shows it again
+after saving. These harnesses offer no effort or Fast settings: each provider
+decides how much its models reason.
+
+**MiniMax (Claude)** and **MiniMax (Codex)** take a Token Plan (`sk-cp-…`) or
+a pay-as-you-go key; for a Token Plan key, Remote shows the plan's limits in
+**Usage**.
 
 ### Connect Kimi
 
@@ -141,9 +160,10 @@ connect one of the current gate-eligible modules: Claude, Codex, or Kimi.
 - Antigravity is project-local rather than host-wide, but its credential state
   is still readable by container root and shared by everyone with authority in
   that project.
-- MiniMax runs only in projects. Its named Token Plan subscription keys are
-  installation-wide and administrator-managed; the account selected in a chat
-  determines which key is injected into that run and whose quota it uses.
+- Claude Code and Codex with other providers' models run only in projects.
+  Their named API keys are installation-wide and administrator-managed; the
+  account selected in a chat determines which key is injected into that run
+  and whose quota it uses.
 
 Non-admins can use connected providers but cannot connect or refresh them.
 
@@ -247,7 +267,7 @@ Use the sign-out control in the account footer. This clears the platform session
 | Change own appearance | Yes | Yes |
 | View own account and server information | Yes | Yes |
 | Connect or refresh agent providers | Yes | No |
-| Add, replace, or remove MiniMax Token Plan subscription keys | Yes | No |
+| Add, replace, or remove other providers' API keys | Yes | No |
 | Sign in to Antigravity inside an assigned project | Yes | Yes |
 | Configure Google OAuth | Yes | No |
 | Add, remove, promote, or demote users | Yes | No |

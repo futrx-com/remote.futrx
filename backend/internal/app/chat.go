@@ -9,8 +9,8 @@ import (
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	chattransport "github.com/futrx-com/remote.futrx.com/internal/features/chat/transport"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // chatRuns adapts the run feature's hub and service to the chat socket's
@@ -79,6 +79,6 @@ func (c chatRuns) CancelPrompt(ctx context.Context, id chat.ID) bool {
 }
 
 // RespondInteraction hands an answer to the chat's run.
-func (c chatRuns) RespondInteraction(id chat.ID, response harness.InteractionResponse) error {
+func (c chatRuns) RespondInteraction(id chat.ID, response harnessservice.InteractionResponse) error {
 	return c.runs.RespondInteraction(id, response)
 }

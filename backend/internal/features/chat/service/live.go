@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 // Live is a chat's live connection: it follows the chat's events as they are
@@ -29,7 +29,7 @@ type LiveRuns interface {
 	// running.
 	CancelPrompt(ctx context.Context, id chat.ID) bool
 	// RespondInteraction hands an answer to the chat's run.
-	RespondInteraction(id chat.ID, response harness.InteractionResponse) error
+	RespondInteraction(id chat.ID, response harnessservice.InteractionResponse) error
 }
 
 // Feed is one connection's stream of a chat's events.
@@ -75,7 +75,7 @@ func (l *Live) Cancel(ctx context.Context, id chat.ID) bool {
 // Respond hands the browser's answer to the agent's question interactionID
 // to the chat's run.
 func (l *Live) Respond(id chat.ID, interactionID string, result, failure json.RawMessage) error {
-	return l.runs.RespondInteraction(id, harness.InteractionResponse{
+	return l.runs.RespondInteraction(id, harnessservice.InteractionResponse{
 		ID: interactionID, Result: result, Error: failure,
 	})
 }

@@ -1,19 +1,18 @@
 package service
 
 import (
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // defaultChat is the Chat every scope starts with.
 func defaultChat() usersettings.Chat {
 	return usersettings.Chat{
-		Provider:        harness.ProviderCodex,
+		Provider:        harnessservice.ProviderCodex,
 		Mode:            usersettings.ChatModeDefault,
 		ReasoningEffort: usersettings.ReasoningEffortAuto,
 		ServiceTier:     usersettings.ServiceTierAuto,
-		ApprovalPolicy:  usersettings.ApprovalPolicy(configconstants.DefaultHarnessApprovalPolicy),
-		SandboxPolicy:   usersettings.SandboxPolicy(configconstants.DefaultHarnessSandboxPolicy),
+		ApprovalPolicy:  usersettings.ApprovalPolicy(harnessservice.DefaultApprovalPolicy),
+		SandboxPolicy:   usersettings.SandboxPolicy(harnessservice.DefaultSandboxPolicy),
 	}
 }

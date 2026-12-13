@@ -50,6 +50,10 @@ type HarnessOptions struct {
 	// DegradedCapabilityCacheTTL retries fallback or warning-bearing catalogs
 	// sooner than healthy catalogs.
 	DegradedCapabilityCacheTTL time.Duration
+	// TransientCapabilityCacheTTL keeps, for only a moment, catalogs read
+	// while a project's container was not running, such as during an
+	// update, or by a probe that ran out of time.
+	TransientCapabilityCacheTTL time.Duration
 	// CredentialSyncTimeout bounds the best-effort post-run copy of refreshed
 	// provider credentials from a project container back to the host.
 	CredentialSyncTimeout time.Duration
@@ -87,6 +91,8 @@ func Load() Config {
 			CapabilityCacheTTL:         24 * time.Hour,
 			DegradedCapabilityCacheTTL: 2 * time.Hour,
 			CredentialSyncTimeout:      30 * time.Second,
+
+			TransientCapabilityCacheTTL: 30 * time.Second,
 		},
 		Auth: AuthOptions{
 			PendingLoginTTL:     5 * time.Minute,

@@ -18,8 +18,8 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
 // Service manages chats in its Repository: it creates, updates, forks,
@@ -60,7 +60,7 @@ type ProviderPolicy interface {
 
 // defaultProviderPolicy names the agent a chat without one gets in a scope.
 type defaultProviderPolicy interface {
-	DefaultProvider(scope harnessmodule.ExecutionScope) harness.ProviderID
+	DefaultProvider(scope harnessmodule.ExecutionScope) harnessservice.ProviderID
 }
 
 // ProjectResolver answers where a project's workspace lives. It reports
@@ -111,7 +111,7 @@ type Authorizer interface {
 // AccountAccess is implemented by the existing-policy adapter. No account ACL
 // or credential material is stored in the chat service.
 type AccountAccess interface {
-	Resolve(context.Context, harness.ProviderID, string) (string, error)
+	Resolve(context.Context, harnessservice.ProviderID, string) (string, error)
 }
 
 // Repository stores chats and their events: the chat store implements it.
@@ -377,6 +377,7 @@ func (s *Service) Fork(ctx context.Context, id chat.ID) (chat.Meta, error) {
 		SandboxPolicy:   chat.NormalizeSandboxPolicy(src.SandboxPolicy),
 		ProjectID:       src.ProjectID,
 		SelectedSkills:  src.SelectedSkills,
+		LoadedSkills:    src.LoadedSkills,
 		ForkPending:     forkPending,
 	}
 	forkMeta.NormalizeSessions()
@@ -853,14 +854,14 @@ func (s *Service) providerForScope(input chat.Provider, projectID chat.ProjectID
 	if projectID != "" {
 		scope = harnessmodule.ScopeProject
 	}
-	normalized := harness.NormalizeProviderID(string(input))
+	normalized := harnessservice.NormalizeProviderID(string(input))
 	if normalized == "" {
 		normalized = chat.ProviderCodex
 		if defaults, ok := s.providers.(defaultProviderPolicy); ok {
 			normalized = defaults.DefaultProvider(scope)
 		}
 	}
-	if !harness.ValidProviderID(normalized) || !s.validProviderScope(normalized, projectID) {
+	if !harnessservice.ValidProviderID(normalized) || !s.validProviderScope(normalized, projectID) {
 		return "", false
 	}
 	return normalized, true
@@ -894,7 +895,7 @@ func (s *Service) requireAccount(ctx context.Context, provider chat.Provider, id
 	if s.accountAccess == nil {
 		return nil
 	}
-	_, err := s.accountAccess.Resolve(ctx, harness.ProviderID(provider), id)
+	_, err := s.accountAccess.Resolve(ctx, harnessservice.ProviderID(provider), id)
 	return err
 }
 

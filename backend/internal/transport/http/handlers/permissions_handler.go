@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
 )
 
 // PermissionAccountsHandler serves /api/admin/permissions/accounts: the saved

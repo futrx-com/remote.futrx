@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 type stubCLIProvisioner struct{}
@@ -18,16 +18,16 @@ type stubCLIProvisioner struct{}
 func (stubCLIProvisioner) Ensure(context.Context, string, provisioning.CLISpec) error { return nil }
 
 type serviceTestProvider struct {
-	id harness.ProviderID
+	id harnessservice.ProviderID
 }
 
-func (p serviceTestProvider) ID() harness.ProviderID { return p.id }
+func (p serviceTestProvider) ID() harnessservice.ProviderID { return p.id }
 
-func (p serviceTestProvider) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
-	return harness.Capabilities{Provider: p.id}, nil
+func (p serviceTestProvider) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
+	return harnessservice.Capabilities{Provider: p.id}, nil
 }
 
-func (p serviceTestProvider) Run(context.Context, harness.RunRequest, func(harness.Event)) error {
+func (p serviceTestProvider) Run(context.Context, harnessservice.RunRequest, func(harnessservice.Event)) error {
 	return nil
 }
 

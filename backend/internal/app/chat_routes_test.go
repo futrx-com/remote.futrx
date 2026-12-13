@@ -26,13 +26,13 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	"github.com/gorilla/websocket"
 )
 
@@ -79,20 +79,20 @@ type chatRouteProviders struct{}
 
 // HasProvider reports whether provider is installed.
 func (chatRouteProviders) HasProvider(provider string) bool {
-	return provider == string(harness.ProviderClaude) || provider == string(harness.ProviderCodex)
+	return provider == string(harnessservice.ProviderClaude) || provider == string(harnessservice.ProviderCodex)
 }
 
 // SupportsScope reports whether provider runs in scope.
 func (chatRouteProviders) SupportsScope(provider string, scope harnessmodule.ExecutionScope) bool {
-	return provider == string(harness.ProviderClaude) || scope == harnessmodule.ScopeProject
+	return provider == string(harnessservice.ProviderClaude) || scope == harnessmodule.ScopeProject
 }
 
 // DefaultProvider returns the agent a new chat in scope gets.
-func (chatRouteProviders) DefaultProvider(scope harnessmodule.ExecutionScope) harness.ProviderID {
+func (chatRouteProviders) DefaultProvider(scope harnessmodule.ExecutionScope) harnessservice.ProviderID {
 	if scope == harnessmodule.ScopeProject {
-		return harness.ProviderCodex
+		return harnessservice.ProviderCodex
 	}
-	return harness.ProviderClaude
+	return harnessservice.ProviderClaude
 }
 
 // newChatRouteServices builds the chat, run hub, and run services over a new
@@ -106,8 +106,8 @@ func newChatRouteServices(t *testing.T, f *chatRouteFixture) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	repository := chatRouteRepository{Repository: store, HistoryVersionSource: store}
-	registry := harness.NewRegistry()
-	for _, agent := range []harness.Provider{f.agent, chatRouteCodex{f.agent}} {
+	registry := harnessservice.NewRegistry()
+	for _, agent := range []harnessservice.Provider{f.agent, chatRouteCodex{f.agent}} {
 		if err := registry.Register(agent); err != nil {
 			t.Fatal(err)
 		}
@@ -260,19 +260,19 @@ func (s *chatRouteAuditStore) snapshot() []coreaudit.Entry {
 type chatRouteAgent struct {
 	mu      sync.Mutex
 	callers []coreaudit.Caller
-	answers []harness.InteractionResponse
+	answers []harnessservice.InteractionResponse
 }
 
 // ID names the agent.
-func (*chatRouteAgent) ID() harness.ProviderID { return harness.ProviderClaude }
+func (*chatRouteAgent) ID() harnessservice.ProviderID { return harnessservice.ProviderClaude }
 
 // Capabilities reports none.
-func (*chatRouteAgent) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
-	return harness.Capabilities{}, nil
+func (*chatRouteAgent) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
+	return harnessservice.Capabilities{}, nil
 }
 
 // Run records the audit caller on ctx and answers the prompt.
-func (a *chatRouteAgent) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+func (a *chatRouteAgent) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	caller, _ := coreaudit.CallerFrom(ctx)
 	a.mu.Lock()
 	a.callers = append(a.callers, caller)
@@ -289,8 +289,8 @@ func (a *chatRouteAgent) Run(ctx context.Context, req harness.RunRequest, emit f
 			}
 		}
 	}
-	emit(harness.Event{T: time.Now().UnixMilli(), Type: harness.EventAssistantTextDelta, Text: "pong"})
-	emit(harness.Event{T: time.Now().UnixMilli(), Type: harness.EventRunCompleted})
+	emit(harnessservice.Event{T: time.Now().UnixMilli(), Type: harnessservice.EventAssistantTextDelta, Text: "pong"})
+	emit(harnessservice.Event{T: time.Now().UnixMilli(), Type: harnessservice.EventRunCompleted})
 	return nil
 }
 
@@ -298,13 +298,13 @@ func (a *chatRouteAgent) Run(ctx context.Context, req harness.RunRequest, emit f
 type chatRouteCodex struct{ *chatRouteAgent }
 
 // ID names the agent.
-func (chatRouteCodex) ID() harness.ProviderID { return harness.ProviderCodex }
+func (chatRouteCodex) ID() harnessservice.ProviderID { return harnessservice.ProviderCodex }
 
 // recorded returns the audit callers the runs carried and the answers.
-func (a *chatRouteAgent) recorded() ([]coreaudit.Caller, []harness.InteractionResponse) {
+func (a *chatRouteAgent) recorded() ([]coreaudit.Caller, []harnessservice.InteractionResponse) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return append([]coreaudit.Caller(nil), a.callers...), append([]harness.InteractionResponse(nil), a.answers...)
+	return append([]coreaudit.Caller(nil), a.callers...), append([]harnessservice.InteractionResponse(nil), a.answers...)
 }
 
 // chatRouteIdentities registers everyone and makes admin@example.com the
@@ -929,8 +929,8 @@ func TestChatSocketRoute(t *testing.T) {
 	socket.expect(map[string]any{"type": "error", "message": "no active agent interaction for this chat"})
 	socket.send(`not json`)
 	socket.send(`{"type":"unknown"}`)
+	// A stop the user asked for is not an error.
 	socket.send(`{"type":"cancel"}`)
-	socket.expect(map[string]any{"type": "error", "message": "claude exit: context canceled"})
 	socket.expect(map[string]any{"type": "sync"})
 	socket.send(`{"type":"cancel"}`)
 	socket.expect(map[string]any{"type": "error", "message": "no prompt is currently running"})

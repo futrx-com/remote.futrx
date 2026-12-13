@@ -273,3 +273,49 @@ func TestNewUploadsFailsWhenTheFolderCannotBeCreated(t *testing.T) {
 		t.Fatalf("NewUploads over a file error = %v", err)
 	}
 }
+
+// chatUploads is a chat, inside a project or not, whose uploads folder is
+// dir.
+type chatUploads struct {
+	meta chat.Meta
+	dir  string
+}
+
+// Get returns the chat.
+func (c chatUploads) Get(context.Context, chat.ID) (chat.Meta, error) { return c.meta, nil }
+
+// UploadTarget returns dir.
+func (c chatUploads) UploadTarget(context.Context, chat.ID) (string, error) { return c.dir, nil }
+
+// A file saved for a chat lands in its uploads folder, beside a .gitignore,
+// once: a name already there is kept, since files are named after their
+// content. The agent of a project chat opens it under the container's
+// /workspace; a chat outside a project at its host path.
+func TestSaveChatFileLandsInTheChatsUploadsFolder(t *testing.T) {
+	uploads := newUploads(t)
+	dir := filepath.Join(t.TempDir(), "workspace", ".uploads")
+	files := service.New(service.Config{}, storage.New(), uploads, service.Dependencies{Chats: chatUploads{meta: chat.Meta{ProjectID: "p1"}, dir: dir}})
+	got, err := files.SaveChatFile(context.Background(), "chat-1", "handoff-ab.png", []byte("png bytes"))
+	if err != nil || got != "/workspace/.uploads/handoff-ab.png" {
+		t.Fatalf("SaveChatFile = %q, %v", got, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "handoff-ab.png")); err != nil || string(data) != "png bytes" {
+		t.Fatalf("saved = %q, %v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".gitignore")); err != nil {
+		t.Fatalf("no .gitignore: %v", err)
+	}
+	if _, err := files.SaveChatFile(context.Background(), "chat-1", "handoff-ab.png", []byte("other")); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(dir, "handoff-ab.png")); string(data) != "png bytes" {
+		t.Fatalf("an existing file was overwritten: %q", data)
+	}
+	if _, err := files.SaveChatFile(context.Background(), "chat-1", "../escape.png", []byte("x")); err == nil {
+		t.Fatal("a name outside the folder was accepted")
+	}
+	host := service.New(service.Config{}, storage.New(), uploads, service.Dependencies{Chats: chatUploads{dir: dir}})
+	if got, err := host.SaveChatFile(context.Background(), "chat-2", "handoff-cd.png", []byte("x")); err != nil || got != filepath.Join(dir, "handoff-cd.png") {
+		t.Fatalf("host chat SaveChatFile = %q, %v", got, err)
+	}
+}

@@ -2,13 +2,14 @@ package tests
 
 import (
 	"context"
-	"strings"
+	"errors"
+	"slices"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 type testHarnessPolicy map[string]harnessmodule.Descriptor
@@ -36,7 +37,7 @@ func (p testHarnessPolicy) SupportsScope(provider string, scope harnessmodule.Ex
 
 func codexTestHarnessPolicy() testHarnessPolicy {
 	return testHarnessPolicy{"codex": {
-		ID:    harness.ProviderCodex,
+		ID:    harnessservice.ProviderCodex,
 		Label: "Codex",
 		Features: harnessmodule.Features{
 			Skills:           harnessmodule.SkillsDollarMention,
@@ -45,33 +46,28 @@ func codexTestHarnessPolicy() testHarnessPolicy {
 	}}
 }
 
-// promptWithSelectedSkills runs prompt on a chat of provider with skills
-// selected, for a module that triggers skills with strategy, and returns the
-// prompt the provider was given.
-func promptWithSelectedSkills(
+// requestWithSelectedSkills runs prompt on a chat of provider with skills
+// selected, for a module whose skill strategy is strategy, and returns the
+// request the provider was given.
+func requestWithSelectedSkills(
 	t *testing.T,
 	strategy harnessmodule.SkillStrategy,
-	label string,
-	provider harness.ProviderID,
+	provider harnessservice.ProviderID,
 	skills []chat.SkillRef,
-	projectScoped bool,
 	prompt string,
-) string {
+) harnessservice.RunRequest {
 	t.Helper()
 	store := newMemoryChats()
-	meta := chat.Meta{ID: "abcdef12", Provider: provider, SelectedSkills: skills}
-	if projectScoped {
-		meta.ProjectID = "p1"
-	}
+	meta := chat.Meta{ID: "abcdef12", Provider: provider, SelectedSkills: skills, ProjectID: "p1"}
 	if _, err := store.Create(context.Background(), meta); err != nil {
 		t.Fatal(err)
 	}
-	agent := &scriptedProvider{id: provider, events: []harness.Event{{Type: harness.EventRunCompleted}}}
-	registry := harness.NewRegistry()
+	agent := &scriptedProvider{id: provider, events: []harnessservice.Event{{Type: harnessservice.EventRunCompleted}}}
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(agent); err != nil {
 		t.Fatal(err)
 	}
-	policy := testHarnessPolicy{string(provider): {ID: provider, Label: label, Features: harnessmodule.Features{Skills: strategy}}}
+	policy := testHarnessPolicy{string(provider): {ID: provider, Label: string(provider), Features: harnessmodule.Features{Skills: strategy}}}
 	handle, err := service.New(store, nil, nil, registry, service.WithHarnessPolicy(policy)).Start(service.StartInput{ChatID: meta.ID, Prompt: prompt}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -79,80 +75,109 @@ func promptWithSelectedSkills(
 	if result := awaitIdle(t, handle); result.Err != nil {
 		t.Fatal(result.Err)
 	}
-	return agent.requests[0].Prompt
+	return agent.requests[0]
 }
 
-func TestPromptWithSelectedSkillsPrefixesClaudeSlashCommands(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsSlashCommand, "Claude", harness.ProviderClaude, []chat.SkillRef{
+// The run service hands the harness the chat's selected skills for it, by
+// the name its CLI invokes them by (the skill's folder, or its name made one
+// word), each once, and leaves the prompt alone: each harness invokes skills
+// its CLI's way, ahead of any history a handoff adds.
+func TestRunHandsTheHarnessItsSelectedSkills(t *testing.T) {
+	req := requestWithSelectedSkills(t, harnessmodule.SkillsSlashCommand, harnessservice.ProviderClaude, []chat.SkillRef{
 		{Name: "Frontend Design", Command: "frontend-design", Provider: chat.ProviderClaude},
-	}, true, "build the UI")
-
-	want := "/frontend-design\n\nbuild the UI"
-	if got != want {
-		t.Fatalf("prompt = %q, want %q", got, want)
+		{Name: "Review", Provider: chat.ProviderClaude},
+		{Name: "Frontend Design", Command: "frontend-design", Provider: chat.ProviderClaude, Source: "user"},
+		{Name: "Codex Only", Command: "codex-only", Provider: chat.ProviderCodex},
+	}, "build the UI")
+	if req.Prompt != "build the UI" || !slices.Equal(req.Skills, []string{"frontend-design", "Review"}) {
+		t.Fatalf("request prompt %q, skills %q", req.Prompt, req.Skills)
 	}
-}
-
-func TestPromptWithSelectedSkillsPrefixesCodexDollarTriggers(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harness.ProviderCodex, []chat.SkillRef{
-		{Name: "Frontend Design", Command: "frontend-design", Provider: chat.ProviderCodex},
-		{Name: "Review", Command: "review", Provider: chat.ProviderCodex},
-	}, true, "build the UI")
-
-	if !strings.HasPrefix(got, "Use these Codex skills for this request: $frontend-design $review\n\n") {
-		t.Fatalf("missing codex skill prefix: %q", got)
-	}
-	if !strings.HasSuffix(got, "build the UI") {
-		t.Fatalf("missing original prompt: %q", got)
-	}
-}
-
-func TestPromptWithSelectedSkillsFiltersOtherProviders(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harness.ProviderCodex, []chat.SkillRef{
-		{Name: "Claude Only", Command: "claude-only", Provider: chat.ProviderClaude},
-	}, true, "ship it")
-
-	if got != "ship it" {
-		t.Fatalf("prompt = %q", got)
-	}
-}
-
-func TestPromptWithSelectedSkillsLoadsScheduledTasksForKimi(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsInstructions, "Kimi", harness.ProviderKimi, []chat.SkillRef{{
-		Name:     "Scheduled Tasks",
-		Command:  "scheduled-tasks",
-		Provider: chat.ProviderKimi,
-	}}, true, "watch the deploy")
-
-	if !strings.Contains(got, "/workspace/.agents/skills/scheduled-tasks/SKILL.md") {
-		t.Fatalf("Kimi prompt missing scheduled-task skill path: %q", got)
-	}
-	if !strings.HasSuffix(got, "watch the deploy") {
-		t.Fatalf("Kimi prompt missing user request: %q", got)
-	}
-}
-
-func TestSkillTriggerNameFallsBackToSingleToken(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harness.ProviderCodex, []chat.SkillRef{
+	spaced := requestWithSelectedSkills(t, harnessmodule.SkillsDollarMention, harnessservice.ProviderCodex, []chat.SkillRef{
 		{Name: "Frontend Design", Provider: chat.ProviderCodex},
-	}, true, "ship it")
-
-	if !strings.Contains(got, "$Frontend-Design") {
-		t.Fatalf("prompt = %q", got)
+	}, "ship it")
+	if !slices.Equal(spaced.Skills, []string{"Frontend-Design"}) {
+		t.Fatalf("skills = %q", spaced.Skills)
+	}
+	// A module without skills gets none.
+	none := requestWithSelectedSkills(t, harnessmodule.SkillsNone, "future-agent", []chat.SkillRef{
+		{Name: "Review", Command: "review", Provider: "future-agent"},
+	}, "ship it")
+	if len(none.Skills) != 0 || none.Prompt != "ship it" {
+		t.Fatalf("request = %q, %q", none.Prompt, none.Skills)
 	}
 }
 
-func TestPromptWithSelectedSkillsSupportsFutureInstructionAgent(t *testing.T) {
-	got := promptWithSelectedSkills(
-		t,
-		harnessmodule.SkillsInstructions,
-		"Future Agent",
-		"future-agent",
-		[]chat.SkillRef{{Name: "Review", Command: "review", Provider: "future-agent"}},
-		false,
-		"ship it",
-	)
-	if !strings.Contains(got, "/root/.agents/skills/review/SKILL.md") {
-		t.Fatalf("future-agent prompt missing skill instructions: %q", got)
+// runWithSkills runs prompt on a Claude chat, which holds the native session
+// session ("" for none) and has picked and loaded skills, against a provider
+// that ends with err, and returns the request it was given and the chat
+// afterwards.
+func runWithSkills(t *testing.T, session string, picked, loaded []chat.SkillRef, err error) (harnessservice.RunRequest, chat.Meta) {
+	t.Helper()
+	store := newMemoryChats()
+	meta := chat.Meta{ID: "abcdef12", Provider: chat.ProviderClaude, SelectedSkills: picked, LoadedSkills: loaded}
+	if session != "" {
+		meta.SetSessionID(chat.ProviderClaude, session)
+	}
+	if _, err := store.Create(context.Background(), meta); err != nil {
+		t.Fatal(err)
+	}
+	agent := &scriptedProvider{id: harnessservice.ProviderClaude, events: []harnessservice.Event{{Type: harnessservice.EventRunCompleted}}, err: err}
+	registry := harnessservice.NewRegistry()
+	if err := registry.Register(agent); err != nil {
+		t.Fatal(err)
+	}
+	policy := testHarnessPolicy{"claude": {ID: harnessservice.ProviderClaude, Label: "Claude", Features: harnessmodule.Features{
+		Skills: harnessmodule.SkillsSlashCommand, Sessions: harnessmodule.SessionSupport{Resume: true},
+	}}}
+	handle, startErr := service.New(store, nil, nil, registry, service.WithHarnessPolicy(policy)).Start(service.StartInput{ChatID: meta.ID, Prompt: "go"}, nil)
+	if startErr != nil {
+		t.Fatal(startErr)
+	}
+	awaitIdle(t, handle)
+	after, getErr := store.Get(context.Background(), meta.ID)
+	if getErr != nil {
+		t.Fatal(getErr)
+	}
+	return agent.requests[0], after
+}
+
+// skillCommands returns the commands of skills.
+func skillCommands(skills []chat.SkillRef) []string {
+	var commands []string
+	for _, skill := range skills {
+		commands = append(commands, skill.Command)
+	}
+	return commands
+}
+
+// A skill is picked for one message: sending it clears the selection and
+// records the skill as loaded in the chat, which the composer then offers as
+// loaded rather than to pick again. Since the CLI keeps a skill it loaded for
+// the rest of its session, a run continuing that session invokes only the
+// skills picked now, while a new session invokes the loaded ones again too.
+// A run that fails gives the picked skills back to the composer.
+func TestPickedSkillsLoadOnceForEachNativeSession(t *testing.T) {
+	review := chat.SkillRef{Name: "Review", Command: "review", Provider: chat.ProviderClaude}
+	browser := chat.SkillRef{Name: "browser", Command: "browser", Provider: chat.ProviderClaude}
+	picked := []chat.SkillRef{review}
+	loaded := []chat.SkillRef{browser}
+
+	req, after := runWithSkills(t, "native-1", picked, loaded, nil)
+	if !slices.Equal(req.Skills, []string{"review"}) || len(after.SelectedSkills) != 0 ||
+		!slices.Equal(skillCommands(after.LoadedSkills), []string{"browser", "review"}) {
+		t.Fatalf("same session: invoked %q, chat selected %+v, loaded %+v", req.Skills, after.SelectedSkills, after.LoadedSkills)
+	}
+	if req, _ := runWithSkills(t, "", picked, loaded, nil); !slices.Equal(req.Skills, []string{"review", "browser"}) {
+		t.Fatalf("new session invoked %q", req.Skills)
+	}
+	if req, _ := runWithSkills(t, "", nil, loaded, nil); !slices.Equal(req.Skills, []string{"browser"}) {
+		t.Fatalf("new session without a pick invoked %q", req.Skills)
+	}
+	if req, _ := runWithSkills(t, "native-1", nil, loaded, nil); len(req.Skills) != 0 {
+		t.Fatalf("same session without a pick invoked %q", req.Skills)
+	}
+	_, failed := runWithSkills(t, "native-1", picked, loaded, errors.New("container failed"))
+	if !slices.Equal(skillCommands(failed.SelectedSkills), []string{"review"}) || !slices.Equal(skillCommands(failed.LoadedSkills), []string{"browser"}) {
+		t.Fatalf("after a failed run: selected %+v, loaded %+v", failed.SelectedSkills, failed.LoadedSkills)
 	}
 }

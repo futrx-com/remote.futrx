@@ -60,13 +60,13 @@ var rules = map[string]rule{
 	},
 	ruleWiring: {
 		"a feature's subfolder is imported outside its service or the wiring",
-		"Only the feature's own service/ (and tests) imports its storage/: the service opens its stores, so the wiring calls the service's Open. Only internal/app (and internal/service, which still builds the services) may import transport/ or integration/. Call the feature's service/ instead.",
+		"Only the feature's own service/ (and tests) imports its storage/: the service opens its stores, so the wiring calls the service's Open. Only the composition roots may import transport/ or integration/: the commands under cmd/, internal/app, and internal/service, which still builds the services, plus tests outside the features. Call the feature's service/ instead.",
 		"Imports",
 		"Only the feature's own `service/` imports its `storage/`, and only the wiring imports its `transport/` or `integration/`; everyone else calls its `service/`.",
 	},
 	ruleImportName: {
 		"a feature package imported under another name",
-		"Import a feature's root package as <name>, so code reads usersettings.ErrNotFound. Import its service/ as service inside the feature and as <name>service outside it.",
+		"Import a feature's root package as <name>, so code reads usersettings.ErrNotFound. Import its service/ as service inside the feature and as <name>service outside it, and a service/ subpackage under its folder name inside the feature and as <name><folder>, such as harnessauth, outside it.",
 		"Features",
 		"`constants.go` and `errors.go` are package `<name>`, and every layer imports it under that name.",
 	},
@@ -78,7 +78,7 @@ var rules = map[string]rule{
 	},
 	ruleFeatureLayout: {
 		"unexpected folder or Go file in a feature",
-		"A feature holds README.md, constants.go, errors.go, files declaring its data types, and the folders service/, storage/, transport/, integration/<system>/, internal/, tests/, and testdata/. Every feature has service/. Make a sub-feature a sibling feature.",
+		"A feature holds README.md, constants.go, errors.go, files declaring its data types, and the folders service/ (optionally split into service/<name>/ subpackages, one level deep), storage/, transport/, integration/<system>/, internal/, tests/, and testdata/. Every feature has service/. Make a sub-feature a sibling feature.",
 		"Features",
 		"The feature folder itself holds only these folders, the README, `constants.go`, `errors.go`, and the files declaring the data types its layers share.",
 	},
@@ -138,13 +138,13 @@ var rules = map[string]rule{
 	},
 	ruleConstPlacement: {
 		"constant declared outside the feature's constants.go",
-		"Declare every constant of the feature in constants.go at the top of the feature folder. constants.go holds only constants.",
+		"Declare every constant of the feature in constants.go at the top of the feature folder. A feature whose service/ is split into subpackages may instead declare them in the constants.go of the service/ or integration/<system>/ package that uses them. constants.go holds only constants.",
 		"Features",
 		"Every constant of the feature, from any layer, such as its route and theme names.",
 	},
 	ruleErrorPlacement: {
 		"sentinel error declared outside the feature's errors.go",
-		"Declare every sentinel error of the feature (Err... variables) in errors.go at the top of the feature folder. errors.go holds only sentinel errors.",
+		"Declare every sentinel error of the feature (Err... variables) in errors.go at the top of the feature folder. A feature whose service/ is split into subpackages may instead declare them in the errors.go of the service/ or integration/<system>/ package that returns them. errors.go holds only sentinel errors.",
 		"Features",
 		"Every sentinel error of the feature (`Err...`), from any layer.",
 	},
@@ -162,7 +162,7 @@ var rules = map[string]rule{
 	},
 	ruleServiceEntry: {
 		"service/service.go does not declare Service and New",
-		"Every feature's service/service.go declares the Service struct, the interfaces it needs, and New, which returns the Service. It is where a reader starts.",
+		"Every feature's service/service.go declares the Service struct, the interfaces it needs, and New, which returns the Service. It is where a reader starts. When service/ is split into subpackages, the README names each package's entry point instead, and any service.go still declares Service and New.",
 		"Features",
 		"Every feature has `service/service.go` with the `Service` struct, the interfaces it needs, and `New`",
 	},

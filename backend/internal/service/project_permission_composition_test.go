@@ -7,11 +7,11 @@ import (
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 const systemCallerProjectID = project.ID("beefcafe")
@@ -89,8 +89,8 @@ func realAuthorizerProjects(t *testing.T) (*projectservice.Service, *systemCalle
 func TestTrustedInternalCallersStartProjectsWithoutAnActor(t *testing.T) {
 	t.Run("agent runs", func(t *testing.T) {
 		projects, repo := realAuthorizerProjects(t)
-		meta, err := harnessProjectResolver{projects: projects}.Start(context.Background(), harness.ProjectID(systemCallerProjectID))
-		if err != nil || meta.Status != harness.ProjectStatus(project.StatusRunning) {
+		meta, err := harnessProjectResolver{projects: projects}.Start(context.Background(), harnessservice.ProjectID(systemCallerProjectID))
+		if err != nil || meta.Status != harnessservice.ProjectStatus(project.StatusRunning) {
 			t.Fatalf("Start() = %+v, %v; want a running project", meta, err)
 		}
 		if repo.status != project.StatusRunning {
