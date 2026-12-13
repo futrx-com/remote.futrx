@@ -78,67 +78,75 @@ without review.**
 
 ## Write the pull request description
 
-Follow [PR #523](https://github.com/futrx-com/remote.futrx/pull/523) and the
-[pull request template](.github/PULL_REQUEST_TEMPLATE.md). Name the area and
-the outcome in the title, for example **Chat: Show background tasks and
-subagent commands**.
+Start with the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Use the
+five-column review table from [PR #430](https://github.com/futrx-com/remote.futrx/pull/430)
+and the clickable diagrams from [PR #523](https://github.com/futrx-com/remote.futrx/pull/523).
 
 ### What
 
-Number the changes a reviewer can observe. Start each item with the outcome
-in bold. On the next line, explain the problem it solves. Put the closing
+Give each issue or outcome its own numbered item. Put a concrete example
+on the **Why** line directly under the change it explains. Keep the closing
 issue reference on its own line after the list.
 
 ```markdown
-1. **Each subagent shows the commands it ran.**\
-   **Why:** A list of completed Bash calls gave no clue which checks ran.
+1. **Keep background commands running after the reply.**\
+   **Why:** A 40-second check could be cut off when the session closed after 30 seconds.
+2. **Show the command each subagent ran.**\
+   **Why:** Two entries labeled “Bash · completed” left reviewers guessing which agent ran the tests.
 
 Closes #526
 ```
 
 ### How
 
-Use a short numbered list for the decisions a reviewer needs to understand.
-Explain constraints, trade-offs and limits. For example, a harness can
-acknowledge a launch before the job finishes, so the UI waits for a separate
-completion event before showing success.
+Summarize the implementation decisions in a short numbered list. Explain
+constraints or trade-offs that affect the outcome. For example, a launch
+receipt confirms that a job started. The UI needs a separate completion
+event before it can show success.
 
 ### Layers touched
 
-Group files by directory or responsibility. Give the common path above the
-table if you shorten directory names. Link each filename to its change in
-the PR. Include tests and documentation alongside the implementation.
+Group rows by responsibility. Under **Location**, use the full path from
+the repository root as the link text. Give each file its own link, even
+when several files share a directory. Include tests and docs. Under
+**Change**, use Added, Modified, Removed or Renamed. Explain the behavior
+and the reason for changing that layer separately.
 
-| Path | Files | What changed |
-| --- | --- | --- |
-| `backend/internal/features/harness/service/adapter/` | [`manifest.go`](https://github.com/futrx-com/remote.futrx/pull/523/files#diff-1186c32c141d7d31edbe202c1848aac9594732d56e892e941b75bdf12bae7404) | Describes how a harness selects an account home |
+These two rows link to the changes in PR #523.
 
-### Show the flow
+| Layer | Location | Change | What changed | Why |
+| --- | --- | --- | --- | --- |
+| Saved login | [`backend/internal/features/harness/integration/runner/logins.go`](https://github.com/futrx-com/remote.futrx/pull/523/files#diff-d0657a5248e348ddaf50845ae80abefbd16cbac57a89bf6a49c7262350d1461f) | Modified | Saves and restores a directory of login files. | Kimi stores credentials across several files. |
+| Account home | [`backend/internal/features/harness/integration/runner/accounts.go`](https://github.com/futrx-com/remote.futrx/pull/523/files#diff-02e25ce1b412704c797932f05fab0a6dedb2e2a100d141491704989731a48ec0) | Modified | Gives each account its own home directory. | Antigravity reads the login from HOME. |
 
-For changes that span components, add a Mermaid flowchart under a heading
-that names the behavior. PR #523 shows the runtime path and the settings
-page separately. Use short labels and link each relevant box to the same
-diff as its file in the table. Skip diagrams that add no information.
+### Link files and diagram components to the PR
 
-Once the PR has a number, open **Files changed**, copy the link to each
-file's diff and edit the description. Use the full URL in both the table and
-the Mermaid `click` line. For example, this box opens the runner change in
-PR #523.
+1. Once the PR has a number, open **Files changed**. Select each file in
+   the file tree and copy its full URL, including `/pull/<number>/files#diff-<hash>`.
+   A link to a specific changed line can also include a line suffix.
+2. Use that URL in the table. Check that it opens the right file inside this
+   PR. A commit, branch or source-file URL loses the PR review context.
+3. For a change spanning components, name the diagram after the behavior.
+   Give each node an ID and a short label. Add a `click` line for each ID
+   using the same URL as its table entry. If a component spans files, link
+   the node to its main change and keep the other links in the table.
+4. Preview the description. Click each component and check its destination.
+   Replace all example numbers, paths and hashes before requesting review.
 
-````markdown
-## How a chat runs on a saved account
+For example, both components below open their changes in PR #523.
 
 ```mermaid
 flowchart LR
-    Chat["Chat"] -->|pinned account| Runner["Runner"]
-    click Runner href "https://github.com/futrx-com/remote.futrx/pull/523/files#diff-d0657a5248e348ddaf50845ae80abefbd16cbac57a89bf6a49c7262350d1461f"
+    Login["Saved login"] -->|restored into| Home["Account home"]
+    click Login href "https://github.com/futrx-com/remote.futrx/pull/523/files#diff-d0657a5248e348ddaf50845ae80abefbd16cbac57a89bf6a49c7262350d1461f"
+    click Home href "https://github.com/futrx-com/remote.futrx/pull/523/files#diff-02e25ce1b412704c797932f05fab0a6dedb2e2a100d141491704989731a48ec0"
 ```
-````
 
-Preview the description, check the links and replace all example issue
-numbers and URLs. Include the checks you ran, their results and any
-untested behavior. For UI changes, show the result in a screenshot or
-recording with sensitive information removed.
+### Testing and documentation
+
+List the checks you ran, their results and any untested behavior. For UI
+changes, include a screenshot or recording with sensitive information
+removed. Identify any guides that changed with the behavior.
 
 ## Development
 
