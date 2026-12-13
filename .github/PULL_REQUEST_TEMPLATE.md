@@ -1,30 +1,38 @@
 <!--
-Thanks for opening a PR! A few things that help the review go fast:
-
-1. This PR must contain `Fixes #N` (or `Closes #N`) in the description,
-   pointing at the issue it closes. Without it, the issue stays open and
-   the project board doesn't move.
-2. Branch from `qa`, not `main`. Open the PR against `qa`.
-3. Keep the diff focused on one issue. Open a follow-up issue for the rest.
-4. Run the relevant tests locally before pushing, including `go test ./...`
-   from `backend/` and from the repo root. CI runs them too, but a local run
-   catches failures before review.
-5. Sign off your commits (`git commit -s`). See CONTRIBUTING.md for why.
+Branch from qa and target qa. Keep the change focused on one issue.
+Sign off your commits with git commit -s. Run the relevant checks locally.
+Follow CONTRIBUTING.md and https://github.com/futrx-com/remote.futrx/pull/523.
+Replace the prompts and remove sections that do not apply.
 -->
 
 ## What
 
-<!-- One-paragraph summary of what this PR changes. -->
+<!-- Repeat the numbered item for each distinct outcome. -->
 
-## Why
+1. **What changes for users or maintainers?**\
+   **Why:** What problem did they face before?
 
-<!-- What problem does this fix? Link the issue with Fixes #N. -->
-
-Fixes #
+<!-- Complete the issue reference with the real number. -->
+Closes #
 
 ## How
 
-<!-- Short description of the approach. Mention any non-obvious trade-offs. -->
+1. Explain the main implementation decision and why it fits the problem.
+2. Describe any constraints, trade-offs or limits reviewers should know about.
+
+## Layers touched
+
+<!-- Group by directory. State any shared path prefix here. Once the PR is
+open, link each filename to its diff in Files changed. Include tests and docs. -->
+
+| Path | Files | What changed |
+| --- | --- | --- |
+| `directory/` | `filename` | Describe the change in this layer. |
+
+<!-- For changes spanning components, add a section per useful flow here.
+Name each section after the behavior. Use Mermaid flowchart LR and link
+boxes to the same file diffs as the table with click Node href "URL".
+See CONTRIBUTING.md for a copyable example. -->
 
 ## Testing
 
