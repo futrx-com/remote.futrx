@@ -9,6 +9,15 @@ export function useViewportHeightSync(): void {
     const focusTimers = new Set<number>();
     const observedVisualViewport = window.visualViewport;
 
+    // A standalone phone may already leave space outside the web view.
+    // Use this only to reduce composer spacing, never to extend the shell.
+    const syncScreenHeight = () => {
+      document.documentElement.style.setProperty(
+        "--device-screen-height",
+        `${window.screen.height}px`,
+      );
+    };
+
     const inputFocused = () => {
       const active = document.activeElement;
       const tag = active?.tagName.toLowerCase();
@@ -53,7 +62,9 @@ export function useViewportHeightSync(): void {
       focusTimers.add(timer);
     };
 
+    syncScreenHeight();
     sync();
+    window.addEventListener("resize", syncScreenHeight);
     window.addEventListener("resize", sync);
     window.addEventListener("orientationchange", sync);
     window.addEventListener("focusin", sync);
@@ -66,6 +77,8 @@ export function useViewportHeightSync(): void {
       for (const timer of focusTimers) window.clearTimeout(timer);
       document.documentElement.style.removeProperty("--app-height");
       document.documentElement.style.removeProperty("--app-offset-top");
+      document.documentElement.style.removeProperty("--device-screen-height");
+      window.removeEventListener("resize", syncScreenHeight);
       window.removeEventListener("resize", sync);
       window.removeEventListener("orientationchange", sync);
       window.removeEventListener("focusin", sync);

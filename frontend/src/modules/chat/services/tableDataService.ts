@@ -95,6 +95,45 @@ class TableDataService {
       .join("\n");
   }
 
+  /** Markdown source in the same column and row order as the visible table. */
+  toMarkdown(header: string[], rows: string[][]): string {
+    function formatRow(row: string[]): string {
+      const cells = header.map((_, column) =>
+        (row[column] ?? "")
+          .trim()
+          .replace(/[\r\n]+/g, " ")
+          .replace(
+            /(\\*)\|/g,
+            (_, slashes: string) =>
+              slashes + (slashes.length % 2 === 0 ? "\\|" : "|"),
+          ),
+      );
+      return "| " + cells.join(" | ") + " |";
+    }
+
+    return [header, header.map(() => "---"), ...rows].map(formatRow).join("\n");
+  }
+
+  /** HTML clipboard representation for editors that accept rich tables. */
+  toHtml(header: string[], rows: string[][]): string {
+    const rowHtml = (row: string[], tag: "th" | "td") =>
+      "<tr>" +
+      header
+        .map((_, column) => {
+          const value = this.spreadsheetSafe(row[column] ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;");
+          return `<${tag}>${value}</${tag}>`;
+        })
+        .join("") +
+      "</tr>";
+
+    return `<table><thead>${rowHtml(header, "th")}</thead><tbody>${rows
+      .map((row) => rowHtml(row, "td"))
+      .join("")}</tbody></table>`;
+  }
+
   private spreadsheetSafe(cell: string): string {
     const value = this.plainText(cell).replace(/[\t\r\n]+/g, " ");
     const formula =

@@ -101,7 +101,12 @@ export function useChatComposerController({
         stopAgent: stopActiveRun,
         rewind,
         clearQueuedPrompts: queue.clearQueuedPrompts,
-        restorePrompt: setText,
+        restorePrompt: (prompt) => {
+          const { message, paths } =
+            chatAttachmentService.parseAttachedPaths(prompt);
+          setText(message);
+          upload.restoreAttachments(paths);
+        },
         refreshMeta,
         onComplete: () => {
           scroll.unlockAutoScroll();

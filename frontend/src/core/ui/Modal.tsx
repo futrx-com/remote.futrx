@@ -48,7 +48,7 @@ export function Modal({
 
   return (
     <div
-      class={`fixed inset-0 ${stacked ? "z-[60]" : "z-50"} flex items-center justify-center p-4 sm:p-8`}
+      class={`fixed inset-0 ${stacked ? "z-[60]" : "z-50"} flex items-center justify-center safe-dialog modal-dialog`}
     >
       <div
         class="absolute inset-0 bg-black/55 backdrop-blur-[3px] modal-backdrop-fade"

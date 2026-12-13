@@ -180,7 +180,7 @@ export function ChatComposer({
 
   return (
     <div class="codex-composer-shell relative z-20 flex-none bg-canvas">
-      <div class="mx-auto w-full max-w-[54rem]">
+      <div class="relative mx-auto w-full max-w-[54rem]">
         {dragging && <ComposerDropOverlay />}
 
         {skillsEnabled && command.query !== null && (

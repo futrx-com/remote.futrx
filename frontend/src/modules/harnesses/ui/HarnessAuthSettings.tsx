@@ -1,3 +1,4 @@
+import { ProviderIcon } from "@/core/ui/ProviderIcon.tsx";
 import { useHarnessAuthRegistry } from "@/core/hooks/useHarnessAuthRegistry.ts";
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -11,7 +12,6 @@ import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import {
   Check,
   ExternalLink,
-  Key,
   Loader,
   Plus,
   Trash,
@@ -148,7 +148,7 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
     <section class="space-y-3 rounded-md border border-line bg-tint p-3">
       <div class="flex items-start gap-3">
         <div class="grid h-9 w-9 flex-none place-items-center rounded-md border border-line bg-tint text-ink-200">
-          <Key class="h-4 w-4" />
+          <ProviderIcon provider={entry.provider} class="h-5 w-5" />
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">

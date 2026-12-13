@@ -1,5 +1,11 @@
+import { createPortal } from "preact/compat";
+import { SafeArea } from "@/core/ui/SafeArea.tsx";
+import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
+import { ZoomViewport } from "@/modules/chat/ui/files/ZoomViewport.tsx";
 import { useMermaidDiagram } from "@/modules/chat/hooks/useMermaidDiagram.ts";
-import { AlertTriangle } from "@/core/ui/icons.tsx";
+import { useState } from "preact/hooks";
+import { CopyButton } from "@/modules/chat/ui/messages/CopyButton.tsx";
+import { AlertTriangle, Maximize, X } from "@/core/ui/icons.tsx";
 
 export function MermaidBlock({
   source,
@@ -9,20 +15,74 @@ export function MermaidBlock({
   idHint?: string;
 }) {
   const { ref, outcome } = useMermaidDiagram(source);
+  const [expanded, setExpanded] = useState(false);
+
+  useDismissShortcut(() => setExpanded(false), { enabled: expanded });
 
   if (outcome.status === "rendered" && outcome.svg) {
+    const viewer = (
+      <>
+        <div
+          dir="ltr"
+          class={`flex flex-none items-center justify-end gap-1 px-2 pt-2 ${expanded ? "mobile-fixed-header z-10" : ""}`}
+        >
+          <CopyButton
+            class={expanded ? "max-md:size-10" : undefined}
+            label="Copy diagram source"
+            text={() => source}
+          />
+          <button
+            type="button"
+            class="grid size-7 max-md:size-10 place-items-center rounded-lg text-ink-200 hover:bg-tint-strong"
+            aria-label={expanded ? "Collapse diagram" : "Expand diagram"}
+            aria-expanded={expanded}
+            onClick={(event) => {
+              event.stopPropagation();
+              setExpanded(!expanded);
+            }}
+          >
+            {expanded ? <X class="size-5" /> : <Maximize class="size-4" />}
+          </button>
+        </div>
+        <ZoomViewport diagram={expanded ? "fullscreen" : "inline"} key={source}>
+          <div
+            class="mermaid-svg-host md:pr-32 flex h-full w-full items-center justify-center p-3 [&_svg]:!h-full [&_svg]:!w-full [&_svg]:!max-w-full"
+            dangerouslySetInnerHTML={{ __html: outcome.svg }}
+          />
+        </ZoomViewport>
+      </>
+    );
     return (
       <div
         ref={ref}
-        class="my-3 overflow-x-auto touch-scroll-x rounded-lg border border-line bg-surface p-4 flex justify-center"
+        class="my-3 overflow-hidden rounded-lg border border-line bg-surface"
         data-testid="mermaid-block"
         aria-label={idHint ? `${idHint} diagram` : "Mermaid diagram"}
       >
         <div
-          class="mermaid-svg-host max-w-full [&_svg]:max-w-full"
-          // Safe: produced by mermaid.render with strict securityLevel.
-          dangerouslySetInnerHTML={{ __html: outcome.svg }}
-        />
+          class="flex flex-col"
+          style={{ height: "clamp(280px, 42dvh, 480px)" }}
+        >
+          {expanded
+            ? createPortal(
+                <SafeArea
+                  edges={["left", "right", "bottom"]}
+                  class="mermaid-viewer safe-top fixed inset-0 z-[70] flex flex-col bg-surface"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Mermaid diagram"
+                >
+                  <div
+                    aria-hidden="true"
+                    class="mermaid-tint-edge"
+                    style={{ backgroundColor: "transparent" }}
+                  />
+                  {viewer}
+                </SafeArea>,
+                document.body,
+              )
+            : viewer}
+        </div>
       </div>
     );
   }

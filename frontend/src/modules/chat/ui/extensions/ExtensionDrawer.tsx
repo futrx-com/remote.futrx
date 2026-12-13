@@ -174,7 +174,7 @@ export function ExtensionDrawer({
       <div
         class={`h-full min-h-0 w-full flex flex-col md:motion-safe:transition-transform md:motion-safe:duration-200 md:ease-out ${open ? "" : "md:translate-x-full"}`}
       >
-        <header class="workspace-pane-header surface-header">
+        <header class="workspace-pane-header surface-header mobile-fixed-header">
           <div class="surface-tab">
             <span
               aria-hidden="true"

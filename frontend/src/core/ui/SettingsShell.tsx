@@ -55,7 +55,7 @@ export function SettingsShell<Id extends string>({
 
   return (
     <div class="settings-page flex flex-1 flex-col min-h-0 min-w-0 overflow-hidden">
-      <header class="codex-header top-chrome z-20 flex-none border-b border-line px-3 pb-2 flex items-center gap-2 min-h-[52px]">
+      <header class="codex-header top-chrome mobile-fixed-header z-20 flex-none border-b border-line px-3 pb-2 flex items-center gap-2 min-h-[52px]">
         <button
           type="button"
           onClick={onBack}
