@@ -16,8 +16,11 @@ role.
   neither demoted nor removed.
 - The local administrator (the password account claimed at setup) can be
   neither demoted nor removed. The sign-in service answers who that is.
-- Nobody can be invited until Google sign-in is configured, because invited
-  users sign in with Google.
+- Google invitations require Google sign-in. Password invitations work without
+  Google or SMTP. The administrator receives the temporary password once
+  and can request email delivery. Failed delivery leaves the account usable.
+- Administrators can reset another invited account, including a Google-only
+  account. They cannot reset themselves or the local administrator.
 - Who may change it: only administrators may list, invite, change roles, or
   remove. The service makes that decision; the handler reads who is calling
   from the auth middleware's record, asks the service before it reads the
@@ -27,7 +30,7 @@ role.
   that fails, so a removal can be retried.
 - Invitations, role changes, and removals that reach the directory are
   audited, whether or not they succeed. Refusals of the caller, of an
-  invitation without Google sign-in, and of the local administrator are not.
+  Google invitation without Google sign-in, and of the local administrator are not.
 
 Other features read the directory through the service: auth asks whether an
 address is registered or an administrator, who the first administrator is,
@@ -45,7 +48,8 @@ directory. A file that cannot be parsed is reported, never overwritten.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/admin/users` | Every user, sorted by email |
-| `POST` | `/api/admin/users` | Invite `{email, role}` |
+| `POST` | `/api/admin/users` | Invite `{email, role, method?, sendEmail?}` (defaults to Google) |
+| `POST` | `/api/admin/users/{email}/temporary-password` | Reset an invited account and revoke previous sessions |
 | `PUT` | `/api/admin/users/{email}/role` | Change the user's role to `{role}` |
 | `DELETE` | `/api/admin/users/{email}` | Remove the user; anything after the email is ignored |
 
@@ -53,7 +57,7 @@ Status codes: 401 without a session, 403 "admin only" for non-administrators
 (checked before anything else), 400 for invalid JSON, an invalid role or
 email, or a missing or badly escaped email in the path, 404 for an unknown
 user, and 409 for an existing user, the last administrator, the local
-administrator, or an invitation without Google sign-in (checked before the
+administrator, or a Google invitation without Google sign-in (checked before the
 body is read).
 
 ## Depends on

@@ -99,6 +99,11 @@ func (h *googleLoginHandler) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if result.PasswordChangeRequired {
+		setPasswordChangeCookie(w, h.service, result.PasswordChangeToken)
+		http.Redirect(w, r, h.service.BaseURL()+"/?passwordChangeRequired=1", http.StatusFound)
+		return
+	}
 	if !result.Completed {
 		setPendingCookie(w, h.service, result.PendingToken)
 		http.Redirect(w, r, h.service.BaseURL()+"/?twoFactorRequired=1", http.StatusFound)

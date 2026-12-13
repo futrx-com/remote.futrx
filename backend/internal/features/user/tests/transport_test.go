@@ -55,7 +55,7 @@ func TestUsersRoutes(t *testing.T) {
 		{"member list", mux, &member, http.MethodGet, user.UsersRoute, "", http.StatusForbidden, "admin only"},
 		{"member bad invite", enabled, &member, http.MethodPost, user.UsersRoute, "{", http.StatusForbidden, "admin only"},
 		{"member bad path", mux, &member, http.MethodGet, user.UserRoute, "", http.StatusForbidden, "admin only"},
-		{"list", mux, &admin, http.MethodGet, user.UsersRoute, "", http.StatusOK, `{"email":"member@example.com","role":"","addedAt":2}`},
+		{"list", mux, &admin, http.MethodGet, user.UsersRoute, "", http.StatusOK, `{"email":"member@example.com","role":"","addedAt":2,"passwordSignIn":false,"passwordChangePending":false}`},
 		{"collection method", mux, &admin, http.MethodPut, user.UsersRoute, "", http.StatusMethodNotAllowed, "method not allowed"},
 		{"invite without Google", mux, &admin, http.MethodPost, user.UsersRoute, "{", http.StatusConflict, "configure Google sign-in before adding users"},
 		{"invite bad json", enabled, &admin, http.MethodPost, user.UsersRoute, "{", http.StatusBadRequest, "invalid json"},

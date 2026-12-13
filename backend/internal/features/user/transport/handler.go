@@ -1,7 +1,10 @@
 package transport
 
 import (
+	"encoding/json"
 	"errors"
+
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -21,13 +24,33 @@ type Handler struct {
 
 // inviteRequest is the POST /api/admin/users request body.
 type inviteRequest struct {
-	Email string `json:"email"`
-	Role  string `json:"role"`
+	Method    string `json:"method"`
+	SendEmail *bool  `json:"sendEmail"`
+	Email     string `json:"email"`
+	Role      string `json:"role"`
 }
 
 // roleRequest is the PUT /api/admin/users/{email}/role request body.
 type roleRequest struct {
 	Role string `json:"role"`
+}
+
+// userListItem is a directory entry joined with how the account signs in. The
+// join is presentation only; the policy lives in the auth service.
+type userListItem struct {
+	user.User
+	PasswordSignIn        bool `json:"passwordSignIn"`
+	PasswordChangePending bool `json:"passwordChangePending"`
+}
+
+// inviteResult is the response of a password invite or a reset. It carries
+// the temporary password, so it is never cached.
+type inviteResult struct {
+	User              user.User `json:"user"`
+	Method            string    `json:"method"`
+	Delivery          string    `json:"delivery"`
+	DeliveryError     string    `json:"deliveryError,omitempty"`
+	TemporaryPassword string    `json:"temporaryPassword"`
 }
 
 // New returns a Handler for svc.
@@ -59,18 +82,23 @@ func (h *Handler) handleCollection(w http.ResponseWriter, r *http.Request) {
 			sendError(w, err)
 			return
 		}
-		if list == nil {
-			list = []user.User{}
+		items := make([]userListItem, 0, len(list))
+		for _, u := range list {
+			enabled, pending := h.service.PasswordStateFor(u.Email)
+			items = append(items, userListItem{User: u, PasswordSignIn: enabled, PasswordChangePending: pending})
 		}
-		coretransport.SendJSON(w, http.StatusOK, list)
-
+		coretransport.SendJSON(w, http.StatusOK, items)
 	case http.MethodPost:
-		if err := h.service.AuthorizeInvite(caller); err != nil {
-			sendError(w, err)
-			return
-		}
 		var body inviteRequest
-		if err := coretransport.DecodeJSON(r, user.MaxRequestBytes, &body); err != nil {
+		err := coretransport.DecodeJSON(r, user.MaxRequestBytes, &body)
+		method := service.Method(strings.ToLower(strings.TrimSpace(body.Method)))
+		if err != nil || method == "" || method == user.MethodGoogle {
+			if authErr := h.service.AuthorizeInvite(caller); authErr != nil {
+				sendError(w, authErr)
+				return
+			}
+		}
+		if err != nil {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return
 		}
@@ -79,12 +107,16 @@ func (h *Handler) handleCollection(w http.ResponseWriter, r *http.Request) {
 			coretransport.SendErr(w, http.StatusBadRequest, "role must be 'admin' or empty")
 			return
 		}
-		u, err := h.service.Invite(r.Context(), caller, body.Email, role)
+		result, err := h.service.InviteAccount(r.Context(), caller, service.InviteRequest{Email: body.Email, Role: role, Method: method, SendEmail: body.SendEmail == nil || *body.SendEmail})
 		if err != nil {
 			sendError(w, err)
 			return
 		}
-		coretransport.SendJSON(w, http.StatusCreated, u)
+		if result.Method == user.MethodPassword {
+			sendInviteResult(w, http.StatusCreated, result)
+			return
+		}
+		coretransport.SendJSON(w, http.StatusCreated, result.User)
 
 	default:
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -117,6 +149,32 @@ func (h *Handler) handleResource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if len(parts) == 2 && parts[1] == "temporary-password" {
+		if r.Method != http.MethodPost {
+			coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		var body struct {
+			SendEmail *bool `json:"sendEmail"`
+		}
+		// The body is optional: an empty one means the default (send the email).
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		result, err := h.service.ResetTemporaryPassword(r.Context(), caller, service.ResetRequest{
+			Email: email,
+
+			SendEmail: body.SendEmail == nil || *body.SendEmail,
+		})
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		sendInviteResult(w, http.StatusOK, result)
+
+		return
+	}
 	if len(parts) == 2 && parts[1] == user.RoleSegment {
 		if r.Method != http.MethodPut {
 			coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -158,6 +216,14 @@ func (h *Handler) handleResource(w http.ResponseWriter, r *http.Request) {
 // 409 when the change is refused, and 500 for anything else.
 func sendError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, user.ErrAccountNotRolledBack):
+		coretransport.SendErr(w, 500, user.ErrAccountNotRolledBack.Error())
+	case errors.Is(err, user.ErrAccountNotCreated):
+		coretransport.SendErr(w, 500, user.ErrAccountNotCreated.Error())
+	case errors.Is(err, user.ErrInvalidMethod):
+		coretransport.SendErr(w, 400, err.Error())
+	case errors.Is(err, user.ErrResetSelf), errors.Is(err, user.ErrResetLocalAdmin):
+		coretransport.SendErr(w, 409, err.Error())
 	case errors.Is(err, user.ErrAdminRequired):
 		coretransport.SendErr(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, user.ErrInvalidEmail), errors.Is(err, user.ErrInvalidRole):
@@ -174,4 +240,16 @@ func sendError(w http.ResponseWriter, err error) {
 	default:
 		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())
 	}
+}
+
+// sendInviteResult prevents caching of the one-time password.
+func sendInviteResult(w http.ResponseWriter, status int, result service.Result) {
+	w.Header().Set("Cache-Control", "no-store")
+	coretransport.SendJSON(w, status, inviteResult{
+		User:              result.User,
+		Method:            string(result.Method),
+		Delivery:          string(result.Delivery),
+		DeliveryError:     result.DeliveryError,
+		TemporaryPassword: result.TemporaryPassword,
+	})
 }

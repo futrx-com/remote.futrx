@@ -1,3 +1,4 @@
+import { useInitialPasswordChange } from "@/modules/auth/hooks/useInitialPasswordChange.ts";
 import { useState } from "preact/hooks";
 import { localAuthService } from "@/modules/auth/services/authService.ts";
 import type { LoginMode } from "@/modules/auth/models/auth.ts";
@@ -52,6 +53,13 @@ export function useLocalAuthController({
   ////////////////
   // Handlers
   ////////////////
+  const initialPassword = useInitialPasswordChange({
+    initiallyPending:
+      mode === "login" && params.get("passwordChangeRequired") === "1",
+    onSignedIn: completeLogin,
+    onTwoFactorRequired: twoFactorChallenge.begin,
+    onExpired: setError,
+  });
   async function submit(event: Event) {
     event.preventDefault();
     const submission = localAuthFormState.prepareSubmission({
@@ -74,7 +82,12 @@ export function useLocalAuthController({
         return;
       }
       const result = await localAuthService.login(submission.email, password);
-      if (result.twoFactorRequired) {
+      if (result.outcome === "password-change") {
+        setPassword("");
+        initialPassword.begin();
+        return;
+      }
+      if (result.outcome === "two-factor") {
         twoFactorChallenge.begin();
         return;
       }
@@ -106,6 +119,7 @@ export function useLocalAuthController({
     setupToken,
     submit,
     submitting,
+    initialPassword,
     challenge: {
       cancel: twoFactorChallenge.cancel,
       code: twoFactorChallenge.code,

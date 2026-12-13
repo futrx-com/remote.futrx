@@ -196,6 +196,10 @@ export const API_ROUTES = {
     test: "/api/push/test",
     presence: "/api/push/presence",
   },
+  localPassword: {
+    initial: "/auth/local/password/initial",
+    cancel: "/auth/local/password/cancel",
+  },
   auth2fa: {
     verify: "/auth/2fa/verify",
     cancel: "/auth/2fa/cancel",
@@ -213,6 +217,8 @@ export const API_ROUTES = {
     `/api/agent-capabilities${query ? `?${query}` : ""}`,
   uploads: "/api/uploads",
   users: {
+    temporaryPassword: (email: string) =>
+      `/api/admin/users/${encodeURIComponent(email)}/temporary-password`,
     collection: "/api/admin/users",
     item: (email: string) => `/api/admin/users/${encodeURIComponent(email)}`,
     role: (email: string) =>

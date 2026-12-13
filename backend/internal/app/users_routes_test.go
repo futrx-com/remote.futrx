@@ -156,8 +156,8 @@ func TestAdminUsersRoutes(t *testing.T) {
 
 	// An administrator lists the directory, sorted by email.
 	expect(owner, http.MethodGet, "/api/admin/users", "", http.StatusOK,
-		`[{"email":"member@example.com","role":"","addedAt":2,"addedBy":"owner@example.com"},`+
-			`{"email":"owner@example.com","role":"admin","addedAt":1}]`+"\n")
+		`[{"email":"member@example.com","role":"","addedAt":2,"addedBy":"owner@example.com","passwordSignIn":false,"passwordChangePending":false},`+
+			`{"email":"owner@example.com","role":"admin","addedAt":1,"passwordSignIn":false,"passwordChangePending":false}]`+"\n")
 	expectError(owner, http.MethodPatch, "/api/admin/users", "", http.StatusMethodNotAllowed, "method not allowed")
 
 	// Nobody is invited until Google sign-in is configured, whatever the body.

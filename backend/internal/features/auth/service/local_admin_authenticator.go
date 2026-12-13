@@ -70,7 +70,7 @@ func newLocalAdminAuthenticator(
 // localAdminUser returns the User for the local administrator, whose Sub is
 // always "local-admin".
 func localAdminUser(email string) User {
-	return User{Email: NormalizeEmail(email), Sub: "local-admin"}
+	return User{Email: NormalizeEmail(email), Sub: auth.SubjectLocalAdmin}
 }
 
 // NormalizeEmail trims surrounding whitespace from email and lowercases it.
@@ -207,29 +207,21 @@ func (a *LocalAdminAuthenticator) setCredential(credential *auth.LocalAdminCrede
 	a.mu.Unlock()
 }
 
-// login checks email and password against the local credential, always
-// running the password hash check (against the dummy hash when unclaimed).
-// Any mismatch returns auth.ErrInvalidCredentials.
-func (a *LocalAdminAuthenticator) login(email, password string) (User, error) {
+// resolveCredential returns the credential owning email, or nil on a miss,
+// plus the hash a password must be verified against. The hash is a real one
+// even on a miss (the configured credential's, else the dummy) so a miss costs
+// the same as a hit.
+func (a *LocalAdminAuthenticator) resolveCredential(email string) (*auth.LocalAdminCredential, string) {
 	a.mu.RLock()
-	credential := a.credential
-	hash := a.dummyHash
-	if credential != nil {
-		copy := *credential
-		credential = &copy
-		hash = copy.PasswordHash
+	defer a.mu.RUnlock()
+	if a.credential == nil {
+		return nil, a.dummyHash
 	}
-	a.mu.RUnlock()
-
-	passwordOK, err := VerifyPassword(hash, password)
-	if err != nil {
-		return User{}, auth.ErrInvalidCredentials
+	if a.credential.Email != NormalizeEmail(email) {
+		return nil, a.credential.PasswordHash
 	}
-	emailOK := credential != nil && NormalizeEmail(email) == credential.Email
-	if !emailOK || !passwordOK {
-		return User{}, auth.ErrInvalidCredentials
-	}
-	return localAdminUser(credential.Email), nil
+	credential := *a.credential
+	return &credential, credential.PasswordHash
 }
 
 // configured reports whether the local administrator has been claimed.
@@ -261,18 +253,15 @@ func (a *LocalAdminAuthenticator) adminEmail() (string, bool) {
 // verifyPassword snapshots and verifies the password credential. The caller
 // holds claimMu across verification and replacement to serialize changes.
 func (a *LocalAdminAuthenticator) verifyPassword(email, password string) (auth.LocalAdminCredential, error) {
-	a.mu.RLock()
-	if a.credential == nil || a.credential.Email != NormalizeEmail(email) {
-		a.mu.RUnlock()
+	credential, hash := a.resolveCredential(email)
+	if credential == nil {
 		return auth.LocalAdminCredential{}, auth.ErrPasswordSignInUnavailable
 	}
-	credential := *a.credential
-	a.mu.RUnlock()
-	ok, err := VerifyPassword(credential.PasswordHash, password)
+	ok, err := VerifyPassword(hash, password)
 	if err != nil || !ok {
 		return auth.LocalAdminCredential{}, auth.ErrCurrentPasswordIncorrect
 	}
-	return credential, nil
+	return *credential, nil
 }
 
 // replacePassword requires claimMu held by the workflow; durable replacement

@@ -1,5 +1,6 @@
 import {
   fetchAuthSession as transportFetchAuthSession,
+  initialPasswordApi,
   googleOAuthApi,
   localAuthApi,
   twoFactorApi,
@@ -24,3 +25,5 @@ export const googleOAuthService = {
 
 export const fetchAuthSession: typeof transportFetchAuthSession = (...args) =>
   transportFetchAuthSession(...args);
+
+export const initialPasswordService = initialPasswordApi;

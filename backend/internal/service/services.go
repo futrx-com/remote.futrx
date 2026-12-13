@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
@@ -311,6 +313,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		projects:        projectService,
 		permissions:     permissionService,
 		subscriptions:   pushService,
+		credentials:     securityStateFunc(deps.Auth.DeleteAccountCredential),
 		twoFactor:       securityStateFunc(deps.Auth.DeleteTwoFactorRecord),
 		sessionRegistry: securityStateFunc(deps.Auth.DeleteSessionRecord),
 	})
@@ -471,6 +474,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// composition needs no adapter between the two.
 	emailService := serviceemail.Open(deps.DataDir, emailsmtp.New(email.SMTPDialTimeout))
 	mailer := serviceemail.NewMailer(emailService, serviceemail.NewUserDirectory(userService))
+	userService = userService.With(userservice.WithInvitations(authService, invitationDelivery(mailer, authService.BaseURL())))
 
 	return Services{
 		AccountAccess:       accountAccess,
@@ -659,4 +663,69 @@ func (r chatProjectResolver) WorkspaceForProject(ctx context.Context, id chat.Pr
 		return "", chat.ErrProjectNotFound
 	}
 	return cwd, err
+}
+
+// Fixed, safe descriptions of a failed delivery. The raw transport error is
+// never shown: it can carry server banners, addresses and internal paths.
+const (
+	deliveryErrorRejected    = "The SMTP server rejected the message"
+	deliveryErrorUnreachable = "Could not reach the SMTP server"
+	deliveryErrorGeneric     = "The email could not be sent"
+)
+
+// invitationDelivery connects the user's invitation flow to the configured mailer.
+func invitationDelivery(mailer *serviceemail.Mailer, baseURL string) userservice.InvitationDelivery {
+	return func(ctx context.Context, address, password string, reset bool) (userservice.Delivery, string) {
+		if !mailer.Enabled(ctx) {
+			return user.DeliveryNotConfigured, ""
+		}
+		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		subject, intro := "You've been invited to Remote",
+			"An administrator created a Remote account for you. Sign in with your email address and the temporary password below."
+		if reset {
+			subject, intro = "Your Remote password was reset",
+				"An administrator reset your Remote password. Sign in with your email address and the temporary password below."
+		}
+		err := mailer.Mail().
+			To(address).
+			Required().
+			Subject(subject).
+			Heading(subject).
+			Text(intro).
+			KeyValues([2]string{"Sign-in URL", baseURL}, [2]string{"Email", address}).
+			Code(password).
+			Button("Sign in", baseURL).
+			Note("You'll be asked to choose a new password the first time you sign in. If you didn't expect this, ignore this email.").Send(ctx)
+		if err == nil {
+			return user.DeliverySent, ""
+		}
+		if errors.Is(err, email.ErrNotConfigured) {
+			return user.DeliveryNotConfigured, ""
+		}
+		return user.DeliveryFailed, classifyDeliveryError(err)
+	}
+}
+
+// classifyDeliveryError maps a transport failure to one of three fixed
+// descriptions. The transport wraps its cause as text, so the stage is read
+// from the message; the message itself is never passed on.
+func classifyDeliveryError(err error) string {
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return deliveryErrorUnreachable
+	}
+	text := err.Error()
+	for _, stage := range []string{"smtp: dial", "smtp: set deadline", "smtp: new client", "smtp: hello", "smtp: starttls", "i/o timeout", "deadline exceeded"} {
+		if strings.Contains(text, stage) {
+			return deliveryErrorUnreachable
+		}
+	}
+	if errors.Is(err, email.ErrSendFailed) {
+		for _, stage := range []string{"smtp: mail from", "smtp: rcpt to", "smtp: data", "smtp: write body", "smtp: close data"} {
+			if strings.Contains(text, stage) {
+				return deliveryErrorRejected
+			}
+		}
+	}
+	return deliveryErrorGeneric
 }

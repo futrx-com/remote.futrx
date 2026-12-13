@@ -296,7 +296,7 @@ func (h *securityHandler) handlePasswordChange(w http.ResponseWriter, r *http.Re
 		switch {
 		case errors.Is(err, auth.ErrPasswordSignInUnavailable):
 			status, message = http.StatusConflict, auth.ErrPasswordSignInUnavailable.Error()
-		case errors.Is(err, auth.ErrLocalAdminCredentialChanged):
+		case errors.Is(err, auth.ErrLocalAdminCredentialChanged), errors.Is(err, auth.ErrAccountCredentialChanged):
 			status, message = http.StatusConflict, "password was changed elsewhere; reload and try again"
 		case errors.Is(err, auth.ErrCurrentPasswordIncorrect):
 			h.passwordChanges.Failure(key)

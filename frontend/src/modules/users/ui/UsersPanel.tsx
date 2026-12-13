@@ -1,3 +1,12 @@
+import { useIssuedCredentials } from "@/modules/users/hooks/useIssuedCredentials.ts";
+import { IssuedCredentialsCard } from "@/modules/users/ui/IssuedCredentialsCard.tsx";
+import type { UserDirectory } from "@/modules/users/hooks/useUserDirectory.ts";
+import type {
+  InviteInput,
+  InviteMethod,
+  DirectoryUser,
+} from "@/modules/users/models/user.ts";
+import { useInviteOptions } from "@/modules/users/hooks/useInviteOptions.ts";
 import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
 import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
 import { useState } from "preact/hooks";
@@ -5,7 +14,7 @@ import type {
   RbacBinding,
   RbacRole,
 } from "@/modules/permissions/models/rbac.ts";
-import type { User, UserRole } from "@/modules/users/models/user.ts";
+import type { UserRole } from "@/modules/users/models/user.ts";
 import { DEFAULT_USER_ROLE } from "@/modules/users/constants/user-roles.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AlertCircle, Check, Loader, X } from "@/core/ui/icons.tsx";
@@ -16,13 +25,16 @@ import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 interface UsersPanelProps {
   currentEmail: string;
   isAdmin: boolean;
-  users: User[] | null;
+  users: DirectoryUser[] | null;
   loading: boolean;
   error: string | null;
-  canAddUsers: boolean;
+  googleConfigured: boolean;
+  smtpConfigured: boolean;
+  localAdminEmail: string;
+  onResetPassword: UserDirectory["resetTemporaryPassword"];
   customRoles: RbacRole[];
   bindings: RbacBinding[];
-  onAdd: (email: string, role: UserRole) => Promise<void>;
+  onAdd: UserDirectory["add"];
   onRemove: (email: string) => Promise<void>;
   onSetRole: (email: string, role: UserRole) => Promise<void>;
   onBindRole: (email: string, roleId: string) => Promise<void>;
@@ -40,7 +52,10 @@ export function UsersPanel({
   users,
   loading,
   error,
-  canAddUsers,
+  googleConfigured,
+  smtpConfigured,
+  localAdminEmail,
+  onResetPassword,
   customRoles,
   bindings,
   onAdd,
@@ -50,6 +65,21 @@ export function UsersPanel({
   onUnbindRole,
 }: UsersPanelProps) {
   const confirm = useConfirm();
+  const credentials = useIssuedCredentials({
+    add: onAdd,
+    resetTemporaryPassword: onResetPassword,
+  });
+  const reset = async (email: string, sendEmail: boolean) => {
+    await confirm({
+      title: "Reset password",
+      description: "All existing sessions will be signed out.",
+      message: sendEmail
+        ? `Email a temporary password to ${email}?`
+        : `Create a temporary password for ${email} to share manually?`,
+      confirmLabel: "Reset password",
+      action: () => credentials.reset(email, sendEmail),
+    });
+  };
 
   const removeUser = async (email: string) => {
     await confirm({
@@ -90,18 +120,24 @@ export function UsersPanel({
             <div class="text-accent-red break-words">{error}</div>
           </div>
         )}
-        {canAddUsers ? (
-          <AddUserForm
-            customRoles={customRoles}
-            onAdd={onAdd}
-            onBindRole={onBindRole}
+        <AddUserForm
+          googleConfigured={googleConfigured}
+          smtpConfigured={smtpConfigured}
+          customRoles={customRoles}
+          onAdd={credentials.invite}
+          onBindRole={onBindRole}
+        />
+        {credentials.issued && (
+          <IssuedCredentialsCard
+            key={credentials.issued.serial}
+            result={credentials.issued.result}
+            onDone={credentials.dismiss}
           />
-        ) : (
-          <div class="rounded-md border border-accent-yellow/25 bg-accent-yellow/[0.08] px-3 py-2.5 text-[12.5px] text-accent-yellow">
-            Configure Google sign-in above before adding users.
-          </div>
         )}
         <UserList
+          localAdminEmail={localAdminEmail}
+          smtpConfigured={smtpConfigured}
+          onReset={reset}
           users={users ?? []}
           loading={loading && users == null}
           currentEmail={currentEmail}
@@ -118,14 +154,22 @@ export function UsersPanel({
 }
 
 function AddUserForm({
+  googleConfigured,
+  smtpConfigured,
   customRoles,
   onAdd,
   onBindRole,
 }: {
   customRoles: RbacRole[];
-  onAdd: (email: string, role: UserRole) => Promise<void>;
+  googleConfigured: boolean;
+  smtpConfigured: boolean;
+  onAdd: (input: InviteInput) => Promise<void>;
   onBindRole: (email: string, roleId: string) => Promise<void>;
 }) {
+  const { view, setMethod, setSendEmail } = useInviteOptions(
+    googleConfigured,
+    smtpConfigured,
+  );
   const [email, setEmail] = useState("");
   const [choice, setChoice] = useState<RoleChoice>({
     kind: "base",
@@ -148,7 +192,12 @@ function AddUserForm({
     setErr(null);
     setSubmitting(true);
     try {
-      await onAdd(em, choice.kind === "base" ? choice.role : DEFAULT_USER_ROLE);
+      await onAdd({
+        email: em,
+        role: choice.kind === "base" ? choice.role : DEFAULT_USER_ROLE,
+        method: view.method,
+        sendEmail: view.sendEmail,
+      });
       setEmail("");
       setChoice({ kind: "base", role: DEFAULT_USER_ROLE });
       if (choice.kind === "custom") await onBindRole(em, choice.roleId);
@@ -164,6 +213,33 @@ function AddUserForm({
       onSubmit={submit}
       class="rounded-md border border-line bg-tint p-2.5 space-y-2"
     >
+      <div class="flex flex-wrap items-center gap-3 text-xs text-ink-200">
+        <label>
+          Sign-in method{" "}
+          <select
+            class="bg-inset border border-line rounded p-1"
+            value={view.method}
+            onChange={(e) => setMethod(e.currentTarget.value as InviteMethod)}
+          >
+            {view.methods.map((method) => (
+              <option key={method} value={method}>
+                {method === "password" ? "Temporary password" : "Google"}
+              </option>
+            ))}
+          </select>
+        </label>
+        {view.showEmailOption && (
+          <label>
+            <input
+              type="checkbox"
+              checked={view.sendEmail}
+              onChange={(e) => setSendEmail(e.currentTarget.checked)}
+            />{" "}
+            Email credentials
+          </label>
+        )}
+        {view.emailHint && <span>{view.emailHint}</span>}
+      </div>
       <div class="grid gap-2 sm:grid-cols-[2fr_auto_auto] items-center">
         <input
           type="email"
@@ -195,6 +271,9 @@ function AddUserForm({
 }
 
 function UserList({
+  onReset,
+  localAdminEmail,
+  smtpConfigured,
   users,
   loading,
   currentEmail,
@@ -205,7 +284,10 @@ function UserList({
   onBindRole,
   onUnbindRole,
 }: {
-  users: User[];
+  onReset: (email: string, send: boolean) => Promise<void>;
+  localAdminEmail: string;
+  smtpConfigured: boolean;
+  users: DirectoryUser[];
   loading: boolean;
   currentEmail: string;
   customRoles: RbacRole[];
@@ -237,6 +319,12 @@ function UserList({
         <UserRow
           key={u.email}
           user={u}
+          smtpConfigured={smtpConfigured}
+          onReset={
+            u.email === localAdminEmail.toLowerCase()
+              ? undefined
+              : (send) => onReset(u.email, send)
+          }
           isSelf={u.email === currentEmail.toLowerCase()}
           customRoles={customRoles}
           boundRoles={boundCustomRoles(bindings, customRoles, u.email)}
@@ -251,6 +339,8 @@ function UserList({
 }
 
 function UserRow({
+  onReset,
+  smtpConfigured,
   user,
   isSelf,
   customRoles,
@@ -260,7 +350,9 @@ function UserRow({
   onBindRole,
   onUnbindRole,
 }: {
-  user: User;
+  user: DirectoryUser;
+  onReset?: (send: boolean) => Promise<void>;
+  smtpConfigured: boolean;
   isSelf: boolean;
   customRoles: RbacRole[];
   boundRoles: RbacRole[];
@@ -271,6 +363,7 @@ function UserRow({
 }) {
   const { appliesMemberRole } = useRoleChoice();
 
+  const [sendEmail, setSendEmail] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -310,6 +403,9 @@ function UserRow({
 
   return (
     <div class="rounded-md border border-line bg-tint px-3 py-2 space-y-1">
+      {user.passwordChangePending && (
+        <div class="text-xs text-accent-yellow">Password change pending</div>
+      )}
       <div class="flex items-center gap-2 min-w-0">
         <span class="text-[12.5px] text-ink-50 truncate" title={user.email}>
           {user.email}
@@ -376,6 +472,28 @@ function UserRow({
         </div>
       </div>
       {err && <div class="text-[11.5px] text-accent-red">{err}</div>}
+      {!isSelf && onReset && (
+        <div class="flex items-center gap-3 text-xs text-ink-300">
+          <button
+            type="button"
+            class="text-accent-blue"
+            disabled={busy}
+            onClick={() => run(() => onReset(smtpConfigured && sendEmail))}
+          >
+            Reset password
+          </button>
+          {smtpConfigured && (
+            <label>
+              <input
+                type="checkbox"
+                checked={sendEmail}
+                onChange={(e) => setSendEmail(e.currentTarget.checked)}
+              />{" "}
+              Email credentials
+            </label>
+          )}
+        </div>
+      )}
     </div>
   );
 }

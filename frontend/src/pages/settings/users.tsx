@@ -1,3 +1,4 @@
+import { useSmtpConfigured } from "@/modules/email/hooks/useSmtpConfigured.ts";
 import { PLATFORM_SCOPE } from "@/modules/users/constants/user-roles.ts";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { usePermissionAdministration } from "@/modules/permissions/hooks/usePermissionAdministration.ts";
@@ -9,6 +10,7 @@ import { GoogleOAuthSettings } from "@/modules/auth/ui/GoogleOAuthSettings.tsx";
 export function UsersSettingsPage() {
   const { auth } = useAuthContext();
   const userDirectory = useUserDirectory(auth.isAdmin);
+  const smtpConfigured = useSmtpConfigured(auth.isAdmin);
   const permissions = usePermissionAdministration(auth.isAdmin);
 
   return (
@@ -20,7 +22,10 @@ export function UsersSettingsPage() {
         users={userDirectory.users}
         loading={userDirectory.loading}
         error={userDirectory.error}
-        canAddUsers={auth.googleOAuthEnabled}
+        googleConfigured={auth.googleOAuthEnabled}
+        smtpConfigured={smtpConfigured}
+        localAdminEmail={auth.adminEmail}
+        onResetPassword={userDirectory.resetTemporaryPassword}
         onAdd={userDirectory.add}
         onRemove={userDirectory.remove}
         onSetRole={userDirectory.setRole}

@@ -99,3 +99,38 @@ const (
 	SessionsDir  = "sessions"
 	TwoFactorDir = "twofactor"
 )
+
+// PasswordChangeTTL is how long a correct temporary password may wait for the
+// new one. The change cookie lives exactly as long.
+const PasswordChangeTTL = 15 * time.Minute
+const (
+	// PasswordCredentialNone is a miss: hash is a real one to verify against
+	// anyway, so a miss costs the same as a hit.
+	PasswordCredentialNone = iota
+	PasswordCredentialLocalAdmin
+	PasswordCredentialInvited
+)
+const (
+	// SubjectLocalAdmin is the session subject of the password-only local
+	// administrator.
+	SubjectLocalAdmin = "local-admin"
+	// SubjectPassword is the session subject of an invited account signed in
+	// with its own password. Every other subject is a Google account
+	// identifier, which is numeric and so can never collide with these.
+	SubjectPassword = "password"
+)
+const (
+	// TemporaryPasswordAlphabet has 31 symbols: the digits and capitals left
+	// once the look-alikes 0, 1, I, L and O are dropped, so a password read
+	// from an email or a printout cannot be mistyped.
+	TemporaryPasswordAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+	TemporaryPasswordSymbols  = 20
+	TemporaryPasswordGroup    = 5
+	// TemporaryPasswordAcceptBelow is the largest multiple of the alphabet
+	// size that fits in a byte. Bytes at or above it are discarded, because
+	// reducing them modulo the alphabet size would favour the first symbols.
+	TemporaryPasswordAcceptBelow = 256 - 256%len(TemporaryPasswordAlphabet)
+)
+const AccountCredentialFile = "account-credentials.json"
+const PasswordChangeCookieName = "remote_password_change"
+const PasswordChangeCookiePath = "/auth/local/password"

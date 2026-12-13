@@ -23,3 +23,19 @@ const RoleAdmin = "admin"
 // RoleMember is the legacy name of the empty role. It is still accepted as
 // input and read back as the empty role.
 const RoleMember = "member"
+
+const (
+	MethodGoogle   = "google"
+	MethodPassword = "password"
+)
+const (
+	// DeliverySent: the SMTP server accepted the message.
+	DeliverySent = "sent"
+	// DeliveryFailed: an email was attempted and not delivered; the account and
+	// its password exist, so the caller must show the password.
+	DeliveryFailed = "failed"
+	// DeliveryNotConfigured: the server has no SMTP configuration.
+	DeliveryNotConfigured = "not_configured"
+	// DeliveryNotRequested: the administrator chose not to email.
+	DeliveryNotRequested = "not_requested"
+)

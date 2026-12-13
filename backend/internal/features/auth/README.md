@@ -30,7 +30,21 @@ Who is signed in, and how they got there.
   share links themselves belong to `projectshare`.
 - Sign-ins, sign-outs, claims, and Google configuration changes are audited.
 
-## Changing the local administrator password
+## Temporary passwords for invited accounts
+
+The user service requests a temporary password when an administrator invites
+someone by password or resets an invited account. Issuing one revokes earlier
+sessions. Google-only accounts keep their usual flow unless an administrator
+issues a temporary password for them.
+
+While a change is pending, password and Google sign-in both return a signed
+token in the host-only `remote_password_change` cookie. It lasts 15 minutes
+and is restricted to `/auth/local/password`. It cannot authorize a session.
+Saving a new password invalidates the token and continues to 2FA when enabled.
+Resetting the password or removing the account also invalidates the token.
+The temporary password itself has no time limit.
+
+## Changing an existing password
 
 **Settings → Security → Password** appears when `GET /api/me/security`
 returns `passwordSignIn: true`. Google-only accounts do not see the form.
@@ -63,6 +77,7 @@ All in `DATA_DIR`, mode 0600, replaced through a temporary file:
 | File | Holds |
 | --- | --- |
 | `oauth.json` | The Google OAuth client |
+| `account-credentials.json` | Invited accounts’ Argon2id hashes, credential versions and pending change flags |
 | `local-admin.json` | The local administrator's email and password hash |
 | `setup-token.json` | The hash, expiry, and use of the first-boot setup token |
 | `session.key` | The key that signs sessions, pending logins, enrollment tokens, and share passes |
@@ -81,6 +96,8 @@ Served by the handlers in `transport/`:
 | `GET` | `/auth/me` | Sign-in status |
 | `POST` | `/auth/local/claim` | Claim the server as the local administrator |
 | `POST` | `/auth/local/login` | Password sign-in |
+| `POST` | `/auth/local/password/initial` | Replace a temporary password and continue sign-in |
+| `POST` | `/auth/local/password/cancel` | Clear the pending change cookie |
 | `GET` | `/auth/google/login` | Start Google sign-in |
 | `GET` | `/auth/google/callback` | Finish Google sign-in |
 | `POST` | `/auth/2fa/verify` | Answer the second-factor challenge |

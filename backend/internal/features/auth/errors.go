@@ -52,3 +52,8 @@ var (
 	ErrPasswordNotChangedSessionsRevoked = errors.New("password not changed; other sessions were signed out")
 	ErrPasswordChangedSessionFailed      = errors.New("password changed; sign in again with your new password")
 )
+
+var ErrPasswordChangeRequired = errors.New("password change required")
+var ErrTemporaryPasswordLocalAdmin = errors.New("the local administrator cannot be given a temporary password")
+var ErrInvalidPasswordChange = errors.New("invalid or expired password change")
+var ErrAccountCredentialChanged = errors.New("account password no longer matches")

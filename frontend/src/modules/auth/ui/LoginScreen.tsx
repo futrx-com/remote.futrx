@@ -1,3 +1,4 @@
+import { InitialPasswordStep } from "@/modules/auth/ui/InitialPasswordStep.tsx";
 import { useLocalAuthController } from "@/modules/auth/hooks/useLocalAuthController.ts";
 import type { LoginMode } from "@/modules/auth/models/auth.ts";
 import { Key, Loader } from "@/core/ui/icons.tsx";
@@ -31,6 +32,7 @@ export function LoginScreen({
     setupToken,
     submit,
     submitting,
+    initialPassword,
     challenge,
   } = useLocalAuthController({ mode, adminEmail, onSuccess });
   // A first-boot claim is authorised solely by the token printed to the
@@ -52,7 +54,24 @@ export function LoginScreen({
         ? "Create a local password so Google is no longer required for administrator access."
         : !localAdminConfigured
           ? "The existing administrator must sign in with Google once, then create a local password."
-          : "Administrators use their local password. Invited users sign in with Google.";
+          : "Sign in with your email and password, or with Google if configured.";
+
+  if (initialPassword.pending) {
+    return (
+      <div class="app-shell overflow-y-auto grid place-items-center bg-app text-ink-100 p-5">
+        <InitialPasswordStep
+          newPassword={initialPassword.newPassword}
+          confirmation={initialPassword.confirmation}
+          error={initialPassword.error}
+          submitting={initialPassword.submitting}
+          onNewPasswordChange={initialPassword.setNewPassword}
+          onConfirmationChange={initialPassword.setConfirmation}
+          onSubmit={initialPassword.submit}
+          onBack={initialPassword.cancel}
+        />
+      </div>
+    );
+  }
 
   if (challenge.pending) {
     return (

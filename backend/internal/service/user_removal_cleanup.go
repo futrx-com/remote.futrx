@@ -47,6 +47,7 @@ func (f securityStateFunc) Delete(ctx context.Context, email string) error {
 // idempotent, allowing a failed removal to be retried without restoring
 // already-revoked access.
 type userRemovalCleanup struct {
+	credentials     removedUserSecurityState
 	projects        removedUserProjectAccess
 	permissions     removedUserPermissions
 	subscriptions   removedUserSubscriptions
@@ -79,6 +80,11 @@ func (c userRemovalCleanup) CleanupRemovedUser(ctx context.Context, email string
 	if c.subscriptions != nil {
 		if err := c.subscriptions.UnsubscribeAll(ctx, email); err != nil {
 			cleanupErrors = append(cleanupErrors, fmt.Errorf("remove push subscriptions: %w", err))
+		}
+	}
+	if c.credentials != nil {
+		if err := c.credentials.Delete(ctx, email); err != nil {
+			cleanupErrors = append(cleanupErrors, fmt.Errorf("remove account credential: %w", err))
 		}
 	}
 	if c.twoFactor != nil {

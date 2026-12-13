@@ -18,17 +18,19 @@ import (
 // Service is the authentication facade: local and Google sign-in, sessions,
 // two-factor authentication, setup tokens, and share passes.
 type Service struct {
-	users             UserDirectory
-	local             *LocalAdminAuthenticator
-	google            *GoogleAuthenticator
-	setupTokenIssuer  *SetupTokenIssuer
-	baseURL           string
-	cookieDomain      string
-	codec             *SessionCodec
-	twoFactor         *TwoFactorAuthenticator
-	registry          *SessionRegistry
-	pendingLoginCodec SignedPayload[PendingLogin]
-	pendingLoginTTL   time.Duration
+	accounts            *accountPasswordAuthenticator
+	passwordChangeCodec SignedPayload[pendingPasswordChange]
+	users               UserDirectory
+	local               *LocalAdminAuthenticator
+	google              *GoogleAuthenticator
+	setupTokenIssuer    *SetupTokenIssuer
+	baseURL             string
+	cookieDomain        string
+	codec               *SessionCodec
+	twoFactor           *TwoFactorAuthenticator
+	registry            *SessionRegistry
+	pendingLoginCodec   SignedPayload[PendingLogin]
+	pendingLoginTTL     time.Duration
 	// sharePasses signs the cookie a public preview link is exchanged for.
 	// It shares the session key but not the session: a share pass proves one
 	// slug and port were once granted, never who the caller is.
@@ -68,18 +70,19 @@ type PendingLogin struct {
 	Exp    int64             `json:"exp"`
 }
 
-// LoginResult is returned by the Complete*Login methods: either a login
-// completed outright (CookieValue set) or it needs a second factor
-// (PendingToken set, to be presented back to CompleteTwoFactorChallenge).
+// LoginResult carries a session, a pending second factor or a required password change.
 type LoginResult struct {
-	Completed    bool
-	CookieValue  string
-	PendingToken string
+	PasswordChangeRequired bool
+	PasswordChangeToken    string
+	Completed              bool
+	CookieValue            string
+	PendingToken           string
 }
 
 // Options are application-wide account security policies supplied by the
 // composition root. Cryptographic protocol parameters remain package-owned.
 type Options struct {
+	AccountCredentials  AccountCredentialStore
 	PendingLoginTTL     time.Duration
 	EnrollmentTTL       time.Duration
 	RecoveryCodeCount   int
@@ -138,6 +141,10 @@ func Open(
 	sessionRegistry, err := storage.NewSessionStore(dataDir)
 	if err != nil {
 		return nil, fmt.Errorf("init session registry store: %w", err)
+	}
+	options.AccountCredentials, err = storage.NewCredentialStore(dataDir)
+	if err != nil {
+		return nil, err
 	}
 	store := storage.New(dataDir)
 	sessionKey, err := store.SessionKey(ctx)
@@ -206,7 +213,15 @@ func New(
 		cookieDomain = u.Hostname()
 	}
 
+	accounts := &accountPasswordAuthenticator{cache: make(map[string]auth.AccountCredential), now: time.Now}
+	if options.AccountCredentials != nil {
+		accounts, err = newAccountPasswordAuthenticator(ctx, options.AccountCredentials)
+		if err != nil {
+			return nil, err
+		}
+	}
 	service := &Service{
+		accounts: accounts, passwordChangeCodec: SignedPayload[pendingPasswordChange]{key: sessionKey, domain: "password-change/v1"},
 		users:            users,
 		local:            local,
 		setupTokenIssuer: setupTokenIssuer,
@@ -418,7 +433,7 @@ func (s *Service) SecuritySummary(ctx context.Context, email string) (SecuritySu
 		return SecuritySummary{}, err
 	}
 	return SecuritySummary{
-		PasswordSignIn:           s.local.isLocalAdmin(email),
+		PasswordSignIn:           s.hasPasswordCredential(email),
 		TwoFactorEnabled:         s.twoFactor.Enabled(ctx, email),
 		RecoveryCodesRemaining:   s.twoFactor.RecoveryCodesRemaining(ctx, email),
 		SingleSessionEnabled:     prefs.SingleSessionEnabled,
@@ -434,15 +449,10 @@ func (s *Service) SecuritySummary(ctx context.Context, email string) (SecuritySu
 // right after a Security-tab change (enabling 2FA, single-session, etc.) so
 // the browser that just made the change is immediately recognized as the
 // account's active/tracked session, instead of waiting for its next login.
-// The SignInMethod recorded is inferred from the session's Sub (local-admin
-// implies password; anything else implies Google) since this isn't a fresh
-// credential check.
+// The auth.SignInMethod recorded is inferred from the session's Sub since this
+// isn't a fresh credential check.
 func (s *Service) ReissueTrackedSession(ctx context.Context, user User, ip, userAgent string) (string, error) {
-	var method auth.SignInMethod = auth.SignInMethodGoogle
-	if user.Sub == "local-admin" {
-		method = auth.SignInMethodPassword
-	}
-	return s.IssueSession(ctx, user, method, ip, userAgent)
+	return s.IssueSession(ctx, user, signInMethodForSubject(user.Sub), ip, userAgent)
 }
 
 // recordLogin writes one sign-in attempt. The actor is set explicitly because
@@ -573,14 +583,21 @@ func (s *Service) ClaimLocalAdmin(ctx context.Context, req ClaimRequest) (User, 
 	return user, err
 }
 
-// LoginLocal checks the local administrator's email and password. Only
-// failures are audited here; a success is recorded when IssueSession runs.
+// LoginLocal checks an email and password against the local administrator's
+// credential or an invited account's. An account that still holds a temporary
+// password proves its owner with it but may not sign in yet, so it is told to
+// change it instead. Sign-in flows use CompletePasswordLogin, which hands such
+// an account a password-change token.
 func (s *Service) LoginLocal(ctx context.Context, email, password string) (User, error) {
-	user, err := s.local.login(email, password)
+	credential, err := s.authenticatePassword(ctx, email, password)
 	if err != nil {
-		s.recordLogin(ctx, "local", email, user, err)
+		s.recordLogin(ctx, "local", email, User{}, err)
+		return User{}, err
 	}
-	return user, err
+	if credential.mustChange() {
+		return User{}, auth.ErrPasswordChangeRequired
+	}
+	return credential.user(), nil
 }
 
 // ConfigureGoogleOAuth validates, saves, and applies new Google OAuth client
@@ -646,20 +663,30 @@ func (s *Service) IssueSession(ctx context.Context, user User, method auth.SignI
 
 // CompletePasswordLogin verifies credentials and either issues a session
 // outright (2FA off for this account) or returns a pending token that must
-// be completed via CompleteTwoFactorChallenge.
+// be completed via CompleteTwoFactorChallenge. Temporary credentials require a password change first.
 func (s *Service) CompletePasswordLogin(ctx context.Context, email, password, ip, userAgent string) (LoginResult, error) {
-	user, err := s.LoginLocal(ctx, email, password)
+	credential, err := s.authenticatePassword(ctx, email, password)
 	if err != nil {
+		s.recordLogin(ctx, "local", email, User{}, err)
 		return LoginResult{}, err
+	}
+	user := credential.user()
+	if credential.mustChange() {
+		return s.passwordChangeLogin(user, auth.SignInMethodPassword, credential.account), nil
 	}
 	return s.completeLogin(ctx, user, auth.SignInMethodPassword, ip, userAgent)
 }
 
-// CompleteGoogleLogin is the Google analogue of CompletePasswordLogin.
+// CompleteGoogleLogin is the Google analogue of CompletePasswordLogin. An
+// account that still holds a temporary password is held at the set-password
+// step here too, so Google is not a way around it.
 func (s *Service) CompleteGoogleLogin(ctx context.Context, code, ip, userAgent string) (LoginResult, error) {
 	user, err := s.LoginGoogle(ctx, code)
 	if err != nil {
 		return LoginResult{}, err
+	}
+	if account, ok := s.accounts.credential(user.Email); ok && account.MustChangePassword {
+		return s.passwordChangeLogin(user, auth.SignInMethodGoogle, account), nil
 	}
 	return s.completeLogin(ctx, user, auth.SignInMethodGoogle, ip, userAgent)
 }
@@ -720,7 +747,7 @@ func (s *Service) CurrentSession(ctx context.Context, cookieValue string) (*Sess
 	// Once the local administrator exists, invalidate any older Google-backed
 	// sessions for that email. The owner account must remain password-only;
 	// invited users may continue using Google.
-	if s.IsLocalAdmin(session.Email) && session.Sub != "local-admin" {
+	if s.IsLocalAdmin(session.Email) && session.Sub != auth.SubjectLocalAdmin {
 		return nil, auth.ErrLocalAdminPasswordOnly
 	}
 	if err := s.registry.IsActive(ctx, *session); err != nil {
@@ -827,19 +854,60 @@ func (o Options) validate() error {
 	return nil
 }
 
+// lockPasswordOwner locks and verifies the credential owning user's email and
+// returns it with the func that releases the lock. Hold one lock across the
+// complete workflow: a losing concurrent request must verify against the
+// winning credential before it can revoke anything.
+func (s *Service) lockPasswordOwner(ctx context.Context, user User, current string) (passwordOwner, func(), error) {
+	if s.local.isLocalAdmin(user.Email) {
+		s.local.claimMu.Lock()
+		expected, err := s.local.verifyPassword(user.Email, current)
+		if err != nil {
+			s.local.claimMu.Unlock()
+			return passwordOwner{}, nil, err
+		}
+		return passwordOwner{
+			email: expected.Email,
+			user:  localAdminUser(expected.Email),
+			replace: func(ctx context.Context, hash string) error {
+				return s.local.replacePassword(ctx, expected, hash)
+			},
+		}, s.local.claimMu.Unlock, nil
+	}
+
+	unlock := s.accounts.lock(user.Email)
+	credential, err := s.resolvePasswordCredential(ctx, user.Email)
+	if err != nil {
+		unlock()
+		return passwordOwner{}, nil, auth.ErrPasswordNotChanged
+	}
+	if credential.kind != auth.PasswordCredentialInvited {
+		unlock()
+		return passwordOwner{}, nil, auth.ErrPasswordSignInUnavailable
+	}
+	if ok, err := VerifyPassword(credential.hash, current); err != nil || !ok {
+		unlock()
+		return passwordOwner{}, nil, auth.ErrCurrentPasswordIncorrect
+	}
+	return passwordOwner{
+		email: credential.email,
+		user:  credential.user(),
+		replace: func(ctx context.Context, hash string) error {
+			return s.accounts.replaceLocked(ctx, credential.email, credential.account.Version, hash)
+		},
+	}, unlock, nil
+}
+
 // ChangePassword proves account ownership, invalidates older sessions, then
 // replaces the credential and issues a new session for the current browser.
 func (s *Service) ChangePassword(ctx context.Context, user User, change PasswordChange, ip, userAgent string) (string, error) {
-	// Hold one lock across the complete workflow: a losing concurrent request
-	// must verify against the winning credential before it can revoke anything.
-	s.local.claimMu.Lock()
-	defer s.local.claimMu.Unlock()
-
-	expected, err := s.local.verifyPassword(user.Email, change.Current)
+	owner, unlock, err := s.lockPasswordOwner(ctx, user, change.Current)
 	if err != nil {
 		return "", err
 	}
-	record, err := s.twoFactor.Load(ctx, expected.Email)
+	defer unlock()
+
+	record, err := s.twoFactor.Load(ctx, owner.email)
 	if err != nil {
 		return "", auth.ErrPasswordNotChanged
 	}
@@ -847,7 +915,7 @@ func (s *Service) ChangePassword(ctx context.Context, user User, change Password
 		if change.Code == "" {
 			return "", auth.ErrTwoFactorCodeRequired
 		}
-		if _, err := s.twoFactor.VerifyChallenge(ctx, expected.Email, change.Code); err != nil {
+		if _, err := s.twoFactor.VerifyChallenge(ctx, owner.email, change.Code); err != nil {
 			if errors.Is(err, auth.ErrInvalidTwoFactorCode) || errors.Is(err, auth.ErrTwoFactorCodeReused) {
 				return "", err
 			}
@@ -864,20 +932,217 @@ func (s *Service) ChangePassword(ctx context.Context, user User, change Password
 		}
 		return "", auth.ErrPasswordNotChanged
 	}
-	if err := s.registry.RevokeSessionsBefore(ctx, expected.Email, time.Now()); err != nil {
+	if err := s.registry.RevokeSessionsBefore(ctx, owner.email, time.Now()); err != nil {
 		return "", auth.ErrPasswordNotChanged
 	}
-	if err := s.local.replacePassword(ctx, expected, hash); err != nil {
-		if errors.Is(err, auth.ErrLocalAdminCredentialChanged) {
-			return "", auth.ErrLocalAdminCredentialChanged
+	if err := owner.replace(ctx, hash); err != nil {
+		if errors.Is(err, auth.ErrLocalAdminCredentialChanged) || errors.Is(err, auth.ErrAccountCredentialChanged) {
+			return "", err
 		}
 		return "", auth.ErrPasswordNotChangedSessionsRevoked
 	}
-	// Use the credential's canonical account identity, rather than propagating
-	// arbitrary caller metadata into the replacement password session.
-	cookie, err := s.IssueSession(ctx, localAdminUser(expected.Email), auth.SignInMethodPassword, ip, userAgent)
+	cookie, err := s.IssueSession(ctx, owner.user, auth.SignInMethodPassword, ip, userAgent)
 	if err != nil {
 		return "", auth.ErrPasswordChangedSessionFailed
 	}
 	return cookie, nil
+}
+
+// hasPasswordCredential reports whether email has a password to sign in or
+// change with: the local administrator's, or an invited account's.
+func (s *Service) hasPasswordCredential(email string) bool {
+	if s.local.isLocalAdmin(email) {
+		return true
+	}
+	_, ok := s.accounts.credential(email)
+	return ok
+}
+
+// PasswordChangeDuration is how long a password-change token stays valid.
+func (s *Service) PasswordChangeDuration() time.Duration {
+	return auth.PasswordChangeTTL
+}
+
+// passwordChangeLogin is the outcome of a sign-in that may not become a
+// session yet: the token the browser must present to choose a new password.
+func (s *Service) passwordChangeLogin(user User, method auth.SignInMethod, account auth.AccountCredential) LoginResult {
+	token := s.passwordChangeCodec.Sign(pendingPasswordChange{
+		Email:       user.Email,
+		Sub:         user.Sub,
+		Method:      method,
+		Version:     account.Version,
+		Fingerprint: passwordHashFingerprint(account.PasswordHash),
+		Exp:         time.Now().Add(auth.PasswordChangeTTL).Unix(),
+	})
+	return LoginResult{PasswordChangeRequired: true, PasswordChangeToken: token}
+}
+
+// CompleteInitialPasswordChange lets the owner of a temporary password choose
+// a new one, then finishes the sign-in that led here with its original method,
+// so an account with two-factor enabled still gets the second-factor step
+// instead of a session.
+//
+// The account lock is held from verifying the token to saving the password: a
+// reset or another change can neither slip in between nor be overwritten. The
+// token stays valid after a rejected password (too short, the temporary one),
+// so the owner can try again; it dies with the first change that is saved.
+func (s *Service) CompleteInitialPasswordChange(ctx context.Context, token, newPassword, ip, userAgent string) (LoginResult, error) {
+	pending, err := s.passwordChangeCodec.Verify(token)
+	if err != nil {
+		return LoginResult{}, auth.ErrInvalidPasswordChange
+	}
+
+	defer s.accounts.lock(pending.Email)()
+	credential, err := s.resolvePasswordCredential(ctx, pending.Email)
+	if err != nil {
+		return LoginResult{}, auth.ErrPasswordNotChanged
+	}
+	if credential.kind != auth.PasswordCredentialInvited || !credential.mustChange() ||
+		credential.account.Version != pending.Version ||
+		passwordHashFingerprint(credential.account.PasswordHash) != pending.Fingerprint {
+		return LoginResult{}, auth.ErrInvalidPasswordChange
+	}
+
+	same, err := VerifyPassword(credential.hash, newPassword)
+	if err != nil {
+		return LoginResult{}, auth.ErrPasswordNotChanged
+	}
+	if same {
+		return LoginResult{}, auth.ErrPasswordReuse
+	}
+	hash, err := HashPassword(newPassword)
+	if err != nil {
+		if errors.Is(err, auth.ErrPasswordTooShort) || errors.Is(err, auth.ErrPasswordTooLong) {
+			return LoginResult{}, err
+		}
+		return LoginResult{}, auth.ErrPasswordNotChanged
+	}
+	if err := s.registry.RevokeSessionsBefore(ctx, credential.email, time.Now()); err != nil {
+		return LoginResult{}, auth.ErrPasswordNotChanged
+	}
+	if err := s.accounts.replaceLocked(ctx, credential.email, pending.Version, hash); err != nil {
+		if errors.Is(err, auth.ErrAccountCredentialChanged) {
+			return LoginResult{}, auth.ErrInvalidPasswordChange
+		}
+		return LoginResult{}, auth.ErrPasswordNotChangedSessionsRevoked
+	}
+	result, err := s.completeLogin(ctx, User{Email: pending.Email, Sub: pending.Sub}, pending.Method, ip, userAgent)
+	if err != nil {
+		return LoginResult{}, auth.ErrPasswordChangedSessionFailed
+	}
+	return result, nil
+}
+
+// resolvePasswordCredential is the one place that decides whose password an
+// email is checked against: the local administrator's, else an invited
+// account's if the email is still registered, else nothing. An invited
+// credential outliving its user (a reset racing a removal) is ignored, so it
+// can never sign anyone in, including after a later Google re-invite. A
+// directory failure is returned together with a verifiable miss, so the
+// caller still performs exactly one password verification.
+func (s *Service) resolvePasswordCredential(ctx context.Context, email string) (passwordCredential, error) {
+	local, hash := s.local.resolveCredential(email)
+	if local != nil {
+		return passwordCredential{kind: auth.PasswordCredentialLocalAdmin, email: local.Email, hash: hash}, nil
+	}
+	miss := passwordCredential{kind: auth.PasswordCredentialNone, hash: hash}
+	account, ok := s.accounts.credential(email)
+	if !ok || s.users == nil {
+		return miss, nil
+	}
+	registered, err := s.users.IsRegistered(ctx, email)
+	if err != nil {
+		return miss, err
+	}
+	if !registered {
+		return miss, nil
+	}
+	return passwordCredential{
+		kind:    auth.PasswordCredentialInvited,
+		email:   NormalizeEmail(email),
+		hash:    account.PasswordHash,
+		account: account,
+	}, nil
+}
+
+// authenticatePassword resolves email's credential and verifies password
+// against it with exactly one password-hash verification on every path.
+func (s *Service) authenticatePassword(ctx context.Context, email, password string) (passwordCredential, error) {
+	credential, resolveErr := s.resolvePasswordCredential(ctx, email)
+	ok, verifyErr := VerifyPassword(credential.hash, password)
+	if resolveErr != nil {
+		return passwordCredential{}, errors.Join(auth.ErrInvalidCredentials, resolveErr)
+	}
+	if verifyErr != nil || !ok || credential.kind == auth.PasswordCredentialNone {
+		return passwordCredential{}, auth.ErrInvalidCredentials
+	}
+	return credential, nil
+}
+
+// IssueTemporaryPassword gives email a new temporary password and returns its
+// plaintext, which exists nowhere else once the caller drops it. It replaces
+// any earlier password, so a reset also invalidates the old temporary one,
+// and signs out every session issued before now. Revocation comes first so
+// that a failure never leaves a new credential next to live old sessions.
+func (s *Service) IssueTemporaryPassword(ctx context.Context, email string) (string, error) {
+	email = NormalizeEmail(email)
+	if email == "" {
+		return "", errors.New("email is required")
+	}
+	if s.local.isLocalAdmin(email) {
+		return "", auth.ErrTemporaryPasswordLocalAdmin
+	}
+	if s.accounts.store == nil {
+		return "", errors.New("account credential store unavailable")
+	}
+	password, err := GenerateTemporaryPassword()
+	if err != nil {
+		return "", err
+	}
+	hash, err := HashPassword(password)
+	if err != nil {
+		return "", fmt.Errorf("hash temporary password: %w", err)
+	}
+
+	defer s.accounts.lock(email)()
+	if err := s.registry.RevokeSessionsBefore(ctx, email, time.Now()); err != nil {
+		return "", fmt.Errorf("revoke sessions: %w", err)
+	}
+	if err := s.accounts.issueLocked(ctx, email, hash); err != nil {
+		return "", err
+	}
+	return password, nil
+}
+
+// PasswordStates reports, by normalized email, every invited account that
+// holds a password and whether it still has to be changed. It is read from
+// memory; the caller joins it with the user list.
+func (s *Service) PasswordStates(context.Context) map[string]PasswordState {
+	return s.accounts.states()
+}
+
+// DeleteAccountCredential removes email's invited password credential, from
+// the store first and then from memory so a failed delete never leaves the
+// cache ahead of the disk. It is idempotent. Removing a user and re-inviting
+// them as a Google user must go through this rather than the store: a
+// credential left in memory would sign them in with the old password again.
+func (s *Service) DeleteAccountCredential(ctx context.Context, email string) error {
+	email = NormalizeEmail(email)
+	defer s.accounts.lock(email)()
+	if s.accounts.store == nil {
+		return errors.New("account credential store unavailable")
+	}
+	if err := s.accounts.store.Delete(ctx, email); err != nil {
+		return fmt.Errorf("delete account credential: %w", err)
+	}
+	s.accounts.mu.Lock()
+	delete(s.accounts.cache, email)
+	s.accounts.mu.Unlock()
+	return nil
+}
+
+// PasswordStateFor reports whether an account has a password and needs to replace it.
+func (s *Service) PasswordStateFor(email string) (bool, bool) {
+	c, ok := s.accounts.credential(email)
+	return ok || s.local.isLocalAdmin(email), ok && c.MustChangePassword
 }

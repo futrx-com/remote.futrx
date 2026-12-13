@@ -45,3 +45,33 @@ func pendingCookieValue(r *http.Request) string {
 	}
 	return cookie.Value
 }
+
+// setPasswordChangeCookie is deliberately host-only (no Domain): the browser
+// never sends it to project or application hosts, so the reverse proxy needs
+// no rule to strip it, and the Path keeps it off every other endpoint of the
+// platform itself.
+func setPasswordChangeCookie(w http.ResponseWriter, svc *service.Service, token string) {
+	http.SetCookie(w, &http.Cookie{
+		Name: auth.PasswordChangeCookieName, Value: token,
+		Path:     auth.PasswordChangeCookiePath,
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
+		MaxAge: int(svc.PasswordChangeDuration().Seconds()),
+	})
+}
+
+// clearPasswordChangeCookie expires the pending first-login cookie.
+func clearPasswordChangeCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name: auth.PasswordChangeCookieName, Path: auth.PasswordChangeCookiePath, MaxAge: -1,
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
+	})
+}
+
+// passwordChangeCookieValue reads the pending first-login token.
+func passwordChangeCookieValue(r *http.Request) string {
+	cookie, err := r.Cookie(auth.PasswordChangeCookieName)
+	if err != nil {
+		return ""
+	}
+	return cookie.Value
+}

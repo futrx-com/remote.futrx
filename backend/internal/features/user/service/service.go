@@ -7,7 +7,9 @@ package service
 
 import (
 	"context"
+	"errors"
 	"regexp"
+	"sync"
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
@@ -22,13 +24,28 @@ import (
 // admin-entered email.
 var emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
+// invitationLocks keeps slow deliveries for unrelated addresses independent.
+type invitationLocks struct {
+	mu     sync.Mutex
+	active map[string]*invitationLock
+}
+
+// invitationLock counts the current owner and callers waiting for this address.
+type invitationLock struct {
+	mu   sync.Mutex
+	refs int
+}
+
 // Service owns the directory of registered users. It refuses to leave the
 // directory without an administrator, and only administrators may change it.
 type Service struct {
-	repo    Repository
-	cleanup RemovalCleanup
-	signIn  SignIn
-	audit   coreaudit.Recorder
+	credentials    Credentials
+	deliver        InvitationDelivery
+	invitationLock *invitationLocks
+	repo           Repository
+	cleanup        RemovalCleanup
+	signIn         SignIn
+	audit          coreaudit.Recorder
 }
 
 // Repository is the storage port for the users table. Implementations must
@@ -77,7 +94,7 @@ func Open(dataDir string, options ...Option) (*Service, error) {
 
 // New returns a Service over repo.
 func New(repo Repository, options ...Option) *Service {
-	service := &Service{repo: repo, audit: coreaudit.Nop{}}
+	service := &Service{invitationLock: &invitationLocks{}, repo: repo, audit: coreaudit.Nop{}}
 	for _, option := range options {
 		option(service)
 	}
@@ -234,6 +251,7 @@ func (s *Service) Remove(ctx context.Context, caller coreaccess.Caller, email st
 	if s.isLocalAdmin(email) {
 		return user.ErrCannotRemoveLocalAdmin
 	}
+	defer s.invitationLock.lock(email)()
 	err := s.remove(ctx, email)
 	s.record(ctx, coreaudit.ActionUserRemove, email, nil, err)
 	return err
@@ -392,4 +410,138 @@ func (s *Service) countAdmins(ctx context.Context) (int, error) {
 // isLocalAdmin reports whether email is the local administrator.
 func (s *Service) isLocalAdmin(email string) bool {
 	return s != nil && s.signIn != nil && s.signIn.IsLocalAdmin(email)
+}
+
+// PasswordStateFor reports the sign-in and password-change flags shown to administrators.
+func (s *Service) PasswordStateFor(email string) (bool, bool) {
+	if s.credentials == nil {
+		return s.isLocalAdmin(email), false
+	}
+	return s.credentials.PasswordStateFor(email)
+}
+
+// InviteAccount creates a Google or temporary-password account. Directory
+// writes and delivery are serialized with removal and resets for this address.
+func (s *Service) InviteAccount(ctx context.Context, caller coreaccess.Caller, req InviteRequest) (Result, error) {
+	if err := s.AuthorizeAdmin(caller); err != nil {
+		return Result{}, err
+	}
+	switch req.Method {
+	case "", user.MethodGoogle:
+		if err := s.AuthorizeInvite(caller); err != nil {
+			return Result{}, err
+		}
+		req.Method = user.MethodGoogle
+	case user.MethodPassword:
+		if s.credentials == nil {
+			return Result{}, user.ErrCredentialIssue
+		}
+	default:
+		return Result{}, user.ErrInvalidMethod
+	}
+	defer s.invitationLock.lock(req.Email)()
+	req.InvitedBy = caller.Email
+	result, err := s.createAccount(ctx, req)
+	if err == nil && result.Method == user.MethodPassword {
+		s.deliverCredentials(ctx, &result, req.SendEmail, false)
+	}
+	return result, err
+}
+
+// createAccount rolls back the directory entry if credential setup fails.
+func (s *Service) createAccount(ctx context.Context, req InviteRequest) (Result, error) {
+	u, err := s.Add(ctx, req.Email, req.Role, req.InvitedBy)
+	if err != nil {
+		return Result{}, err
+	}
+	result := Result{User: u, Method: req.Method}
+	if req.Method == user.MethodPassword {
+		result.TemporaryPassword, err = s.credentials.IssueTemporaryPassword(ctx, u.Email)
+	} else if s.credentials != nil {
+		err = s.credentials.DeleteAccountCredential(ctx, u.Email)
+	}
+	if err != nil {
+		if rollback := s.remove(context.WithoutCancel(ctx), u.Email); rollback != nil {
+			return Result{}, errors.Join(user.ErrAccountNotRolledBack, err, rollback)
+		}
+		return Result{}, errors.Join(user.ErrAccountNotCreated, err)
+	}
+	return result, nil
+}
+
+// ResetTemporaryPassword replaces an invited user's password and revokes old sessions.
+func (s *Service) ResetTemporaryPassword(ctx context.Context, caller coreaccess.Caller, req ResetRequest) (Result, error) {
+	if err := s.AuthorizeAdmin(caller); err != nil {
+		return Result{}, err
+	}
+	email := user.NormalizeEmail(req.Email)
+	if email == user.NormalizeEmail(caller.Email) {
+		return Result{}, user.ErrResetSelf
+	}
+	if s.isLocalAdmin(email) {
+		return Result{}, user.ErrResetLocalAdmin
+	}
+	defer s.invitationLock.lock(email)()
+	result, err := s.resetCredential(ctx, email)
+	if err == nil {
+		s.deliverCredentials(ctx, &result, req.SendEmail, true)
+	}
+	return result, err
+}
+
+// resetCredential checks membership under the same lock as account removal.
+func (s *Service) resetCredential(ctx context.Context, email string) (Result, error) {
+	u, err := s.Get(ctx, email)
+	if err != nil {
+		return Result{}, err
+	}
+	if u == nil {
+		return Result{}, user.ErrNotFound
+	}
+	if s.credentials == nil {
+		return Result{}, user.ErrCredentialIssue
+	}
+	password, err := s.credentials.IssueTemporaryPassword(ctx, email)
+	if err != nil {
+		return Result{}, user.ErrCredentialIssue
+	}
+	return Result{User: *u, Method: user.MethodPassword, TemporaryPassword: password}, nil
+}
+
+// deliverCredentials keeps the one-time response available even if SMTP fails.
+func (s *Service) deliverCredentials(ctx context.Context, result *Result, requested, reset bool) {
+	switch {
+	case !requested:
+		result.Delivery = user.DeliveryNotRequested
+	case s.deliver == nil:
+		result.Delivery = user.DeliveryNotConfigured
+	default:
+		result.Delivery, result.DeliveryError = s.deliver(ctx, result.User.Email, result.TemporaryPassword, reset)
+	}
+}
+
+// lock serializes changes to one account until its credentials have been delivered.
+func (l *invitationLocks) lock(email string) func() {
+	email = user.NormalizeEmail(email)
+	l.mu.Lock()
+	if l.active == nil {
+		l.active = make(map[string]*invitationLock)
+	}
+	entry := l.active[email]
+	if entry == nil {
+		entry = &invitationLock{}
+		l.active[email] = entry
+	}
+	entry.refs++
+	l.mu.Unlock()
+	entry.mu.Lock()
+	return func() {
+		entry.mu.Unlock()
+		l.mu.Lock()
+		entry.refs--
+		if entry.refs == 0 {
+			delete(l.active, email)
+		}
+		l.mu.Unlock()
+	}
 }
