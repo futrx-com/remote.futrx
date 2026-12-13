@@ -164,8 +164,12 @@ function AgentAuthSettings({
     entry.authentication.apiKey?.credentialLabel || `${entry.label} API key`;
   const loginInteractionActive =
     loginActive || (managedAPIKey && apiKeyFormOpen);
+  // Without saved accounts, a subscription harness still runs on the host
+  // login when it has one, so only a missing login reads "Not configured".
   const statusKind =
-    accountSwitching && accounts?.length === 0
+    accountSwitching &&
+    accounts?.length === 0 &&
+    (managedAPIKey || !entry.status.authenticated)
       ? "unconfigured"
       : harnessAuthRegistryService.statusKind(entry);
   const error =
@@ -268,8 +272,7 @@ function AgentAuthSettings({
             ) : statusKind === "authenticated" ? (
               <span class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-accent-green/10 px-2 py-0.5 text-[11px] font-medium leading-4 text-accent-green">
                 <Check class="h-3.5 w-3.5" /> Signed in
-                {activeAccountCount !== undefined &&
-                  ` · ${activeAccountCount} active`}
+                {!!activeAccountCount && ` · ${activeAccountCount} active`}
               </span>
             ) : statusKind === "external" ? (
               <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-tint-strong px-2 py-0.5 text-[11px] font-medium leading-4 text-ink-300">
@@ -630,6 +633,12 @@ function AgentAccounts({
       {accounts.items.length === 0 && !formOpen && (
         <div class="rounded border border-dashed border-line px-3 py-4 text-center text-[12px] text-ink-400">
           No {providerLabel} accounts have been saved yet.
+          {authenticated && !managedAPIKey && (
+            <div class="mt-1">
+              Chats use the current {providerLabel} login. Choose Add account,
+              then Save current login, to keep it as a saved account.
+            </div>
+          )}
         </div>
       )}
 
