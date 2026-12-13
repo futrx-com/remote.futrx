@@ -118,12 +118,13 @@ project processes, and it does not fix the other host/network findings below.
 
 - **Residual gap:** apply the membership predicate per event, not only to the snapshot.
 
-### 16. Session lifetime and revocation — **Medium**
+### 16. Session token lifetime and revocation — **Medium**
 
-**Spoofing.** Signed cookies last 30 days. Changing the local password invalidates older cookies on their next authenticated request and issues a replacement to the current browser. The per-account registry stores the cutoff in Unix nanoseconds. Already connected sockets remain open. Rolling back to a version that ignores the cutoff can restore previously revoked cookies until they expire.
+**Spoofing.** Remote issues a [session token](../backend/internal/features/auth/service/session_codec.go) signed with [HMAC-SHA256](../backend/internal/features/auth/service/signed_payload.go) that expires after 30 days. The browser sends this token in the [`remote_session` cookie](../backend/internal/features/auth/transport/cookie.go). Anyone who obtains a copy can replay it until it expires or the server revokes it.
 
-- **Resolved for accounts that turn on "single active session" (Settings → Security), independently of whether TOTP 2FA is also enabled.** Once on, a `SessionRegistry` record tracks one active session id per account (`backend/internal/features/auth/service/session_registry.go`); a new login immediately supersedes the previous session, and logout revokes it. TOTP-based 2FA is a separate, independently-toggleable control (`backend/internal/features/auth/service/twofactor.go`) that adds a second factor to login itself; it does not by itself change session revocability. See `docs/known-limitations.md` for the exact opt-in scoping.
-- **Residual gap, unchanged for every account that leaves "single active session" off (the default):** no per-session revocation, no idle timeout, no rotation-on-logout. Severity rises to High if any token-leak vector exists. Turning the preference on is a user choice, not an enforced policy, so this residual gap persists fleet-wide until an account opts in.
+- **Password changes.** Changing the local administrator password records a per-account cutoff (`sessionsValidAfter`, in Unix nanoseconds) in the [session registry](../backend/internal/features/auth/service/session_registry.go). On the next authenticated request, the server rejects tokens issued before that cutoff, even when single-session mode is off. The current browser receives a fresh token in the same cookie. Existing WebSocket connections remain open. Rolling back to a version that ignores the cutoff can make revoked tokens valid again until their original expiry.
+- **Single active session.** When enabled in Settings → Security, a new login supersedes the previous session and logout revokes the active session. Two-factor authentication protects sign-in independently and does not change token revocation.
+- **Residual risk.** With single-session mode off (the default), logout clears the browser cookie but leaves copied tokens usable. There is no idle timeout or way to revoke an individual token. A token leak raises the severity to High.
 
 ### 16b. Second-factor token and code handling — **code-verified**
 
