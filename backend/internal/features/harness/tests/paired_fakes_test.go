@@ -189,7 +189,7 @@ func (pairedCredentialPort) SyncFromContainer(context.Context, string, provision
 	return nil
 }
 
-// pairedTestHost reads the host environment the way internal/config does at
+// pairedTestHost reads the host environment the way core/config does at
 // startup, so t.Setenv in a test reaches the code under test.
 func pairedTestHost() service.HostEnvironment {
 	return service.HostEnvironment{

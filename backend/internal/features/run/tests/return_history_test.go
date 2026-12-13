@@ -7,15 +7,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // unseenNativeContext hands items, a giver's native export, to recipient's
 // account on the branch of history, whose first unseen prompt is first, and
 // returns the native context the recipient is offered.
-func unseenNativeContext(t *testing.T, items json.RawMessage, history conversation.History, recipient harnessservice.ProviderID, account, first string) json.RawMessage {
+func unseenNativeContext(t *testing.T, items json.RawMessage, history harness.History, recipient harnessservice.ProviderID, account, first string) json.RawMessage {
 	t.Helper()
 	giver := &giverAgent{id: harnessservice.ProviderKimi, rows: items}
 	prepared := fromGiver(giver)
@@ -29,12 +29,12 @@ func unseenNativeContext(t *testing.T, items json.RawMessage, history conversati
 }
 
 func TestReturnHistoryElidesOnlyVerifiedReceiverPrefix(t *testing.T) {
-	old := conversation.History{BranchID: "branch", ThroughSeq: 22, Records: []conversation.Record{{Kind: "handoff_context", Provider: "codex", Data: json.RawMessage(`[{"role":"user","content":"previously delivered"}]`)}}}
+	old := harness.History{BranchID: "branch", ThroughSeq: 22, Records: []harness.HistoryRecord{{Kind: "handoff_context", Provider: "codex", Data: json.RawMessage(`[{"role":"user","content":"previously delivered"}]`)}}}
 	wrapped, _, err := harnessservice.PromptWithHistory(old, "/scheduled-tasks\n\ndelete task")
 	if err != nil {
 		t.Fatal(err)
 	}
-	after := conversation.History{BranchID: "branch", AfterSeq: 22, ThroughSeq: 35}
+	after := harness.History{BranchID: "branch", AfterSeq: 22, ThroughSeq: 35}
 	for _, row := range []any{
 		map[string]any{"message": map[string]any{"role": "user", "content": wrapped}},
 		map[string]any{"role": "user", "content": []any{map[string]string{"type": "input_text", "text": wrapped}, map[string]string{"type": "image", "url": "attachment"}}},
@@ -47,7 +47,7 @@ func TestReturnHistoryElidesOnlyVerifiedReceiverPrefix(t *testing.T) {
 		if bytes.Contains(items, []byte("image")) && !bytes.Contains(result, []byte("attachment")) {
 			t.Fatal("dropped attachment from new user input")
 		}
-		for _, history := range []conversation.History{{BranchID: "branch"}, {BranchID: "other", AfterSeq: 22}, {BranchID: "branch", AfterSeq: 21}} {
+		for _, history := range []harness.History{{BranchID: "branch"}, {BranchID: "other", AfterSeq: 22}, {BranchID: "branch", AfterSeq: 21}} {
 			if !bytes.Equal(unseenNativeContext(t, items, history, harnessservice.ProviderCodex, "", "delete task"), items) {
 				t.Fatal("unverified overlap removed")
 			}
@@ -59,14 +59,14 @@ func TestReturnHistoryElidesOnlyVerifiedReceiverPrefix(t *testing.T) {
 }
 
 func TestReturningReceiverRecognizesStagedHistory(t *testing.T) {
-	prior := conversation.History{BranchID: "branch", ThroughSeq: 22, Records: []conversation.Record{{Kind: "handoff_context", Provider: "claude", AccountID: "original", Data: json.RawMessage(`[{"role":"user","content":"old prefix"}]`)}}}
+	prior := harness.History{BranchID: "branch", ThroughSeq: 22, Records: []harness.HistoryRecord{{Kind: "handoff_context", Provider: "claude", AccountID: "original", Data: json.RawMessage(`[{"role":"user","content":"old prefix"}]`)}}}
 	envelope, _, err := harnessservice.PromptWithHistory(prior, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := harnessservice.StagedHistoryPreamble + envelope
 	textBlocks := []map[string]string{{"type": "input_text", "text": text[:len(text)/2]}, {"type": "input_text", "text": text[len(text)/2:]}}
-	after := conversation.History{BranchID: "branch", AfterSeq: 22, ThroughSeq: 40}
+	after := harness.History{BranchID: "branch", AfterSeq: 22, ThroughSeq: 40}
 	user := map[string]any{"type": "message", "role": "user", "content": []map[string]string{{"type": "input_text", "text": "actual turn"}, {"type": "input_image", "image_url": "retained-image"}}}
 	for _, content := range []any{text, textBlocks} {
 		stage := map[string]any{"type": "message", "role": "user", "content": content}
@@ -76,10 +76,10 @@ func TestReturningReceiverRecognizesStagedHistory(t *testing.T) {
 			t.Fatalf("wrong staged return: %s", got)
 		}
 		for _, mutation := range []struct {
-			history        conversation.History
+			history        harness.History
 			account, first string
 		}{
-			{after, "other", "actual turn"}, {after, "original", "different turn"}, {conversation.History{BranchID: "fork", AfterSeq: 22}, "original", "actual turn"}, {conversation.History{BranchID: "branch", AfterSeq: 23}, "original", "actual turn"},
+			{after, "other", "actual turn"}, {after, "original", "different turn"}, {harness.History{BranchID: "fork", AfterSeq: 22}, "original", "actual turn"}, {harness.History{BranchID: "branch", AfterSeq: 23}, "original", "actual turn"},
 		} {
 			if !bytes.Equal(unseenNativeContext(t, items, mutation.history, harnessservice.ProviderClaude, mutation.account, mutation.first), items) {
 				t.Fatal("stripped an unverified staged prefix")
@@ -99,7 +99,7 @@ func TestReturningReceiverRecognizesStagedHistory(t *testing.T) {
 // context Claude is offered.
 func chainHandoff(t *testing.T, bookmark int64, envelopeBranch string, envelopeAfter int64) string {
 	t.Helper()
-	prior := conversation.History{BranchID: envelopeBranch, AfterSeq: envelopeAfter, ThroughSeq: 168, Records: []conversation.Record{
+	prior := harness.History{BranchID: envelopeBranch, AfterSeq: envelopeAfter, ThroughSeq: 168, Records: []harness.HistoryRecord{
 		{Kind: "handoff_context", Provider: "antigravity", Data: json.RawMessage(`[{"role":"user","content":"ALREADY-SEEN part 2"}]`)},
 	}}
 	envelope, _, err := harnessservice.PromptWithHistory(prior, "S1 question")
@@ -113,10 +113,10 @@ func chainHandoff(t *testing.T, bookmark int64, envelopeBranch string, envelopeA
 	giver := &giverAgent{id: harnessservice.ProviderKimi, rows: items}
 	prepared := fromGiver(giver)
 	prepared.Source.NativeThroughSeq, prepared.Source.EvidenceSeq = 174, 174
-	prepared.History = conversation.History{BranchID: "branch", AfterSeq: bookmark, ThroughSeq: 174}
-	prepared.ReadRetained = func(_ context.Context, after int64) ([]conversation.Record, error) {
-		var unseen []conversation.Record
-		for _, r := range []conversation.Record{
+	prepared.History = harness.History{BranchID: "branch", AfterSeq: bookmark, ThroughSeq: 174}
+	prepared.ReadRetained = func(_ context.Context, after int64) ([]harness.HistoryRecord, error) {
+		var unseen []harness.HistoryRecord
+		for _, r := range []harness.HistoryRecord{
 			{Seq: 154, Kind: "user", Provider: "antigravity", Text: "check 10"},
 			{Seq: 159, Kind: "assistant", Provider: "antigravity", Text: "pong-agy"},
 			{Seq: 169, Kind: "user", Provider: "kimi", Text: "S1 question"},

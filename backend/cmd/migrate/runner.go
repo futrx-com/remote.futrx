@@ -10,20 +10,20 @@ import (
 	"strings"
 	"syscall"
 
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
 )
 
 type Runner struct {
-	container  command.Runner
+	container  corelxd.Runner
 	receiptDir string
 	migrations []migration
 }
 
 // New selects the migrations shipped through the requested release. The receipt
 // root lives in application data, outside all project-controlled bind mounts.
-func newRunner(container command.Runner, targetVersion, dataDir string) (*Runner, error) {
+func newRunner(container corelxd.Runner, targetVersion, dataDir string) (*Runner, error) {
 	target, ok := coreversion.ParseRelease(targetVersion)
 	if !ok {
 		return nil, fmt.Errorf("invalid migration target release %q", targetVersion)

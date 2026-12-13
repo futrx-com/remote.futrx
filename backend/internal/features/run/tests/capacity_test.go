@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 type testModelWindow int
@@ -60,9 +60,9 @@ func prepareCapacity(t *testing.T, cfg harnesscompaction.Config, window int, cou
 	}
 	receiver := &receiverAgent{
 		cfg:    cfg,
-		render: func(conversation.History, string) (string, string, error) { return input, "", nil },
+		render: func(harness.History, string) (string, string, error) { return input, "", nil },
 	}
-	prepared := chat.PreparedRun{ContextTokens: occupied, History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "earlier"}}}}
+	prepared := chat.PreparedRun{ContextTokens: occupied, History: harness.History{Records: []harness.HistoryRecord{{Kind: "user", Text: "earlier"}}}}
 	dst := harnessservice.RunRequest{Provider: harnessservice.ProviderCodex, Model: "gpt-4o", Instructions: harnessservice.ProjectInstructions{Platform: instructions}}
 	handoff := compaction.NewHandoff(nil)
 	_, _, err := handoff.Prepare(context.Background(), prepared, &dst, receiver)

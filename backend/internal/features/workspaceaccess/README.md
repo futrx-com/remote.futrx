@@ -52,7 +52,7 @@ None of its own. Other parts of the server call the service before they act:
 - `internal/core/access`: the check, scope, and definition vocabulary, the
   `SystemOnlyAuthorizer` fallback, and, through the wiring, the permission
   service that decides.
-- The wiring (`internal/service/services.go`) builds one `Service` over the
+- The wiring (`internal/app/composition.go`) builds one `Service` over the
   permission service and hands it to the access verifier, the applications
   service, and transport (`Services.WorkspaceAccess`). The project service
   builds its own from the authorizer it was given, so its browser check

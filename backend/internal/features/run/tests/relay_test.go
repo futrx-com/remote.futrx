@@ -7,16 +7,16 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 type collaborationPromptProvider struct {
 	events []harnessservice.Event
 }
 
-func (*collaborationPromptProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+func (*collaborationPromptProvider) HistoryInput(history harness.History, prompt string) (string, string, error) {
 	return harnessservice.PromptWithHistory(history, prompt)
 }
 

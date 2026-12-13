@@ -149,14 +149,16 @@ func TestImportRules(t *testing.T) {
 func TestWiringRules(t *testing.T) {
 	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
 		"internal/service/billing/billing.go": "package billing\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
-		"internal/transport/routes.go":        "package transport\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
-		"internal/transport/routes_test.go":   "package transport\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
-		"internal/app/thing.go":               "package app\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
-		"cmd/rebuild/main.go":                 "package main\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
-		"internal/app/other_extra.go":         "package app\n\nimport _ \"" + fixtureModule + "/internal/features/thing/transport\"\n",
-		"internal/core/storage/files.go":      "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing/service\"\n",
-		"internal/core/storage/names.go":      "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing\"\n",
-		"internal/core/helpers/x.go":          "package helpers\n",
+		// internal/service no longer composes: internal/app replaced it.
+		"internal/service/billing/routes.go": "package billing\n\nimport _ \"" + fixtureModule + "/internal/features/thing/transport\"\n",
+		"internal/transport/routes.go":       "package transport\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
+		"internal/transport/routes_test.go":  "package transport\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
+		"internal/app/thing.go":              "package app\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
+		"cmd/rebuild/main.go":                "package main\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
+		"internal/app/other_extra.go":        "package app\n\nimport _ \"" + fixtureModule + "/internal/features/thing/transport\"\n",
+		"internal/core/storage/files.go":     "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing/service\"\n",
+		"internal/core/storage/names.go":     "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing\"\n",
+		"internal/core/helpers/x.go":         "package helpers\n",
 		// Commands are composition roots, and a legacy test may assemble
 		// real implementations; legacy code outside the wiring may not.
 		"cmd/serve/main.go":                       "package main\n\nimport _ \"" + fixtureModule + "/internal/features/thing/integration/acme\"\n",
@@ -167,6 +169,8 @@ func TestWiringRules(t *testing.T) {
 	expect(t, got,
 		Violation{Rule: ruleLegacyFreeze, Path: "internal/service/billing/billing.go"},
 		Violation{Rule: ruleWiring, Path: "internal/service/billing/billing.go", Detail: "internal/features/thing/storage"},
+		Violation{Rule: ruleLegacyFreeze, Path: "internal/service/billing/routes.go"},
+		Violation{Rule: ruleWiring, Path: "internal/service/billing/routes.go", Detail: "internal/features/thing/transport"},
 		Violation{Rule: ruleLegacyFreeze, Path: "internal/stores/filething/store.go"},
 		Violation{Rule: ruleWiring, Path: "internal/stores/filething/store.go", Detail: "internal/features/thing/integration/acme"},
 		Violation{Rule: ruleWiring, Path: "internal/transport/routes.go", Detail: "internal/features/thing/storage"},

@@ -1,10 +1,10 @@
 package main
 
 import (
+	"github.com/futrx-com/remote.futrx.com/internal/app"
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	"github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
 // workspaceServices are the project and application services the upgrade
@@ -18,7 +18,7 @@ type workspaceServices struct {
 // only the project and application files required to rebuild its containers.
 func openWorkspaceServices(
 	dataDir, workspaceRoot string,
-	lxcClient *lxc.Client,
+	lxcClient *corelxd.Client,
 	containers projectservice.ContainerDependencies,
 ) (workspaceServices, error) {
 	projects, err := projectservice.Open(dataDir, workspaceRoot, containers)
@@ -27,7 +27,7 @@ func openWorkspaceServices(
 	}
 	// Recycling replaces the container. Restore every running project app from
 	// the same catalog as the server, including its stored application packages.
-	applications, err := service.NewWorkspaceApplications(dataDir, lxcClient)
+	applications, err := app.NewWorkspaceApplications(dataDir, lxcClient)
 	if err != nil {
 		return workspaceServices{}, err
 	}

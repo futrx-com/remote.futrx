@@ -94,11 +94,11 @@ project`.
   `core/storage`: file modes.
 - The project service: a project's workspace for new chats and uploads,
   membership, and the projects a search may narrow by.
-- The harness (`internal/service/harness`): agents, their settings, and the
+- The harness (`internal/features/harness`): agents, their settings, and the
   sessions the policy may fork.
 - The run feature drives runs through the service's ports; the wiring
   (`internal/app`) adapts its hub and service to the
-  socket's `LiveRuns`. `internal/service/services.go` builds the service.
+  socket's `LiveRuns`. `internal/app/composition.go` builds the service.
   `service.OpenDatabase` opens the database and checks its migration; the
   server and the offline usage rebuild call it. Run, usage, and push still
   read and write chats through the database handle it returns.
@@ -106,7 +106,7 @@ project`.
 
 ## Known exceptions
 
-- `internal/service/project_chat_cleanup.go`,
+- `internal/app/project_chat_cleanup.go`,
   `notifying_repositories.go`, and `user_removal_cleanup.go` stay in the
   wiring: they connect the chat feature to the project, notification, and
   user features.

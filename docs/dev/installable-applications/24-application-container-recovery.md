@@ -50,7 +50,7 @@ idempotent. See [17 — Versions and upgrades](17-versions-and-upgrades.md).
 - [backend/internal/features/applications/tests/upgrade_test.go](../../../backend/internal/features/applications/tests/upgrade_test.go)
 - [backend/internal/features/project/service/service.go](../../../backend/internal/features/project/service/service.go)
 - [backend/internal/features/project/tests/service_start_test.go](../../../backend/internal/features/project/tests/service_start_test.go)
-- [backend/internal/service/services.go](../../../backend/internal/service/services.go)
+- [backend/internal/app/composition.go](../../../backend/internal/app/composition.go)
 
 The included unit tests verify decisions and generated requests/commands.
 No live container installation, authenticated browser flow, or QA deployment

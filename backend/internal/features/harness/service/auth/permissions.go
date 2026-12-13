@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -42,4 +43,17 @@ func RequireAccountManagement(ctx context.Context, authorizer AccountAuthorizer)
 		return rbac.ErrDenied
 	}
 	return authorizer.Require(ctx, rbac.Check{Permission: PermissionAccountsManage, Scope: rbac.PlatformScope()})
+}
+
+// IsPermissionDenied reports whether err refused the caller: a permission
+// check denied them, or there was no actor to check. Transport answers 403
+// for it without importing core/access.
+func IsPermissionDenied(err error) bool {
+	return errors.Is(err, rbac.ErrDenied) || errors.Is(err, rbac.ErrActorRequired)
+}
+
+// IsAuthenticationRequired reports whether err refused a permission check
+// made without a signed-in actor. Transport answers 401 for it.
+func IsAuthenticationRequired(err error) bool {
+	return errors.Is(err, rbac.ErrActorRequired)
 }

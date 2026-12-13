@@ -111,9 +111,3 @@ from the userinfo endpoint. It implements the service's `OAuthProvider`.
 - `core/storage`: replacing files through a temporary copy.
 - The wiring passes in the user directory (`UserDirectory`, the user
   service), the Google provider factory, and the session key from storage.
-
-## Known exceptions
-
-- The harness keeps its agent API keys and accounts in
-  `internal/stores/fileauth`, separate files that used to share this store.
-  They move with the harness feature.

@@ -8,32 +8,6 @@ import (
 	"testing"
 )
 
-func TestPrepareProjectSeedsOnlyMissingWorkspaceInstructions(t *testing.T) {
-	workspace := filepath.Join(t.TempDir(), "workspace")
-	preparer := NewWorkspacePreparer(os.Getuid(), os.Getgid())
-	file := filepath.Join(workspace, workspaceInstructionsFile)
-	ensure := func(want string) {
-		t.Helper()
-		if err := preparer.PrepareProject(workspace); err != nil {
-			t.Fatal(err)
-		}
-		if actual, err := os.ReadFile(file); err != nil || string(actual) != want {
-			t.Fatalf("AGENTS.md = %q, %v; want %q", actual, err, want)
-		}
-	}
-	ensure("")
-	const rules = "# Local rules\n"
-	if err := os.WriteFile(file, []byte(rules), 0600); err != nil {
-		t.Fatal(err)
-	}
-	ensure(rules)
-	if err := os.Remove(file); err != nil {
-		t.Fatal(err)
-	}
-	ensure("")
-	ensure("")
-}
-
 func TestReadWorkspaceInstructionsIsConfinedToProject(t *testing.T) {
 	workspace := t.TempDir()
 	file := filepath.Join(workspace, workspaceInstructionsFile)
@@ -57,9 +31,6 @@ func TestReadWorkspaceInstructionsIsConfinedToProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(outside, file); err != nil {
-		t.Fatal(err)
-	}
-	if err := NewWorkspacePreparer(os.Getuid(), os.Getgid()).PrepareProject(workspace); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := ReadWorkspaceInstructions(workspace); got != "" || err == nil {

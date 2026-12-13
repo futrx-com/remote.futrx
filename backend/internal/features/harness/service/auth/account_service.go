@@ -267,7 +267,7 @@ func (s *AccountService) captureRunCredentialLocked(ctx context.Context, run Run
 	active := next.ActiveAccountID == run.AccountID
 	writeHost := active && s.hostWritableLocked() == nil
 	s.mu.Unlock()
-	next.replace(newAccountRecord(run.AccountID, current.Label, validated))
+	next.Replace(newAccountRecord(run.AccountID, current.Label, validated))
 	if err := s.commit(ctx, next, writeHost); err != nil {
 		// A failed host write leaves the saved login committed and the host
 		// marked stale.
@@ -311,7 +311,7 @@ func (s *AccountService) ImportCurrent(ctx context.Context, label string) (resul
 	if err != nil {
 		return err
 	}
-	if err := next.ensureUniqueLabel(label, ""); err != nil {
+	if err := ensureUniqueLabel(next, label, ""); err != nil {
 		return err
 	}
 	validated, err := s.validate(ctx, credential)
@@ -383,7 +383,7 @@ func (s *AccountService) beginLogin(label, accountID string) (*pendingAccountLog
 			label = record.Label
 		}
 	}
-	if err := s.accounts.ensureUniqueLabel(label, accountID); err != nil {
+	if err := ensureUniqueLabel(s.accounts, label, accountID); err != nil {
 		return nil, err
 	}
 	login, err := s.config.Login.Prepare()
@@ -470,7 +470,7 @@ func (s *AccountService) FinishLogin(exitErr error, output string) (bool, error)
 		if !s.sameAccount(saved.Credential, validated.Credential) {
 			return true, fmt.Errorf("%w: this login is not saved %s account %q; add it as a new account instead", ErrAccountIdentityMismatch, s.config.Label, saved.Label)
 		}
-		next.replace(newAccountRecord(id, pending.label, validated))
+		next.Replace(newAccountRecord(id, pending.label, validated))
 	}
 	// Reconnecting the active account keeps its identity, so its new login
 	// reaches the host even while a run holds the account.
@@ -522,7 +522,7 @@ func (s *AccountService) ActivateAccount(ctx context.Context, accountID string) 
 	s.mu.Lock()
 	next := s.accounts.Clone()
 	s.mu.Unlock()
-	next.replace(newAccountRecord(accountID, record.Label, validated))
+	next.Replace(newAccountRecord(accountID, record.Label, validated))
 	next.ActiveAccountID = accountID
 	return s.commit(ctx, next, true)
 }
@@ -545,7 +545,7 @@ func (s *AccountService) DeleteAccount(ctx context.Context, accountID string) (r
 	if active {
 		return ErrActiveAccountDelete
 	}
-	if !next.remove(accountID) {
+	if !next.Remove(accountID) {
 		return ErrAccountNotFound
 	}
 	return s.commit(ctx, next, false)
@@ -636,7 +636,7 @@ func (s *AccountService) beginRunLocked(ctx context.Context, accountID string) (
 	s.mu.Lock()
 	next := s.accounts.Clone()
 	s.mu.Unlock()
-	next.replace(newAccountRecord(accountID, record.Label, validated))
+	next.Replace(newAccountRecord(accountID, record.Label, validated))
 	next.ActiveAccountID = accountID
 	if err := s.commit(ctx, next, true); err != nil {
 		return nil, false, err
@@ -805,7 +805,7 @@ func (s *AccountService) captureLocked(ctx context.Context) error {
 	s.mu.Lock()
 	next := s.accounts.Clone()
 	s.mu.Unlock()
-	next.replace(newAccountRecord(active.ID, active.Label, validated))
+	next.Replace(newAccountRecord(active.ID, active.Label, validated))
 	return s.commit(ctx, next, !bytes.Equal(validated.Credential, current))
 }
 

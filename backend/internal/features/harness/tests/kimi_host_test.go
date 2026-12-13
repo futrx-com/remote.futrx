@@ -17,7 +17,7 @@ import (
 // session it ran in.
 const kimiResumeHint = `{"role":"meta","type":"session.resume_hint","session_id":"recorded-session"}`
 
-// kimiTestHost reads the host environment the way internal/config does at startup,
+// kimiTestHost reads the host environment the way core/config does at startup,
 // so t.Setenv in a test reaches the code under test.
 func kimiTestHost() service.HostEnvironment {
 	return service.HostEnvironment{

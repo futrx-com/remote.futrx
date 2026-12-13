@@ -25,7 +25,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // knownDivergences are checks a CLI does not meet yet, keyed by check and then
@@ -328,7 +327,7 @@ func TestEveryProviderBuildsFromItsFactory(t *testing.T) {
 // user's request last.
 func TestEveryProviderAcceptsHistory(t *testing.T) {
 	runtime := buildRuntime(t, true)
-	history := conversation.History{ThroughSeq: 2, Records: []conversation.Record{
+	history := harness.History{ThroughSeq: 2, Records: []harness.HistoryRecord{
 		{Seq: 1, Kind: "user", Text: "earlier question"},
 		{Seq: 2, Kind: "assistant", Text: "earlier answer"},
 	}}

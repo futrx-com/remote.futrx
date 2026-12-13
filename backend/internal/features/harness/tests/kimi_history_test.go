@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 func TestKimiContextRejectionAfterResumeHintDoesNotCompleteTurn(t *testing.T) {
@@ -74,7 +74,7 @@ console.log(JSON.stringify({ role: "meta", type: "session.resume_hint", session_
 	if !ok {
 		t.Fatal("Kimi takes no history")
 	}
-	input, _, err := history.HistoryInput(conversation.History{Records: []conversation.Record{{Kind: "handoff_context", Text: marker}}}, "next request")
+	input, _, err := history.HistoryInput(harness.History{Records: []harness.HistoryRecord{{Kind: "handoff_context", Text: marker}}}, "next request")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -69,7 +69,7 @@ type ContainerStates interface {
 // otherwise that project's container. SessionCookie identifies the caller for
 // project authorization, and Refresh bypasses a cached result.
 type ListQuery struct {
-	ProjectID     project.ID
+	ProjectID     string
 	SessionCookie string
 	Refresh       bool
 }
@@ -183,7 +183,7 @@ func (c *Service) List(ctx context.Context, query ListQuery) ([]service.Capabili
 		if c.projects == nil {
 			return nil, ErrProjectLookupUnavailable
 		}
-		meta, err := c.projects.Get(ctx, query.ProjectID)
+		meta, err := c.projects.Get(ctx, project.ID(query.ProjectID))
 		if err != nil {
 			if errors.Is(err, project.ErrNotFound) {
 				return nil, ErrProjectNotFound
