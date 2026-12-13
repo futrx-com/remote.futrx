@@ -299,6 +299,7 @@ export function ChatContainer({
         data-extension-open={docked}
       >
         <div
+          ref={composer.drag.dropRef}
           class="workspace-chat min-w-0 flex-1 h-full"
           data-pane-open={!!activePane}
         >

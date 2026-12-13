@@ -1,9 +1,9 @@
+import { ZoomViewport } from "@/modules/chat/ui/files/ZoomViewport.tsx";
 import type { MediaViewerItem } from "@/core/models/workspaceFiles.ts";
 import { useMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
-import { Download, ExternalLink } from "@/core/ui/icons.tsx";
+import { Download, ExternalLink, X } from "@/core/ui/icons.tsx";
 import { SafeArea } from "@/core/ui/SafeArea.tsx";
-import { CloseButton } from "@/core/ui/CloseButton.tsx";
 
 // Full-screen host for the in-app media viewer. Mounted once per chat view;
 // renders whatever mediaViewerStore currently holds. The SafeArea root keeps
@@ -18,27 +18,22 @@ export function MediaViewerOverlay() {
 
   return (
     <SafeArea
-      class="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex flex-col"
+      edges={["left", "right", "bottom"]}
+      class="media-viewer safe-top fixed inset-0 z-[70] bg-black/65 backdrop-blur-[2px] flex flex-col"
       role="dialog"
       aria-modal="true"
       aria-label={item.name}
       onClick={() => close()}
     >
       <header
-        class="flex-none flex items-center gap-2 px-3 md:px-4 py-2.5 bg-surface/90 border-b border-line"
+        class="mobile-fixed-header flex-none flex justify-end items-center gap-1.5 p-3"
         onClick={(event) => event.stopPropagation()}
       >
-        <div
-          class="min-w-0 flex-1 truncate text-[13.5px] font-medium text-ink-50"
-          title={item.name}
-        >
-          {item.name}
-        </div>
         <a
           href={item.url}
           target="_blank"
           rel="noopener noreferrer"
-          class="h-9 w-9 rounded-md bg-tint hover:bg-tint-strong border border-line text-ink-200 grid place-items-center"
+          class="size-9 rounded-full bg-neutral-800/95 hover:bg-neutral-700 text-white grid place-items-center"
           title="Open in new tab"
           aria-label="Open media in new tab"
         >
@@ -47,22 +42,24 @@ export function MediaViewerOverlay() {
         <a
           href={item.url}
           download={item.name}
-          class="h-9 w-9 rounded-md bg-tint hover:bg-tint-strong border border-line text-ink-200 grid place-items-center"
+          class="size-9 rounded-full bg-neutral-800/95 hover:bg-neutral-700 text-white grid place-items-center"
           title={`Download ${item.name}`}
           aria-label={`Download ${item.name}`}
         >
           <Download class="w-4 h-4" />
         </a>
-        <CloseButton
-          onClick={() => close()}
+        <button
+          type="button"
+          class="size-9 rounded-full bg-neutral-800/95 hover:bg-neutral-700 text-white grid place-items-center"
+          aria-label="Close media viewer"
           title="Close viewer"
-          label="Close media viewer"
-          size="lg"
-          tone="framed"
-        />
+          onClick={close}
+        >
+          <X class="size-4" />
+        </button>
       </header>
 
-      <div class="flex-1 min-h-0 grid place-items-center p-4">
+      <div class="flex-1 min-h-0 flex items-center justify-center px-3 pb-12">
         <MediaContent item={item} />
       </div>
     </SafeArea>
@@ -74,12 +71,14 @@ function MediaContent({ item }: { item: MediaViewerItem }) {
   switch (item.kind) {
     case "image":
       return (
-        <img
-          src={item.url}
-          alt={item.name}
-          class="max-w-full max-h-full object-contain rounded-md shadow-2xl"
-          onClick={stop}
-        />
+        <ZoomViewport key={item.url}>
+          <img
+            src={item.url}
+            alt={item.name}
+            class="max-w-full max-h-full object-contain rounded-2xl shadow-2xl"
+            onClick={stop}
+          />
+        </ZoomViewport>
       );
     case "video":
       return (
@@ -87,7 +86,8 @@ function MediaContent({ item }: { item: MediaViewerItem }) {
           src={item.url}
           controls
           autoPlay
-          class="max-w-full max-h-full rounded-md shadow-2xl bg-black"
+          playsInline
+          class="w-full h-full object-contain rounded-2xl shadow-2xl bg-black"
           onClick={stop}
         />
       );

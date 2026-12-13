@@ -56,7 +56,7 @@ export function Sidebar({
   updateTag,
   appUpdates,
   appUpdatesKey,
-  dismissedNotice,
+  dismissedNotices,
   onDismissNotice,
   onOpenApplications,
   onOpenUpdates,
@@ -93,8 +93,8 @@ export function Sidebar({
   appUpdates?: number;
   /** Which application versions are waiting; a new one reopens the card. */
   appUpdatesKey: string;
-  dismissedNotice: string | null;
-  onDismissNotice: (notice: string) => void;
+  dismissedNotices: { core: string | null; apps: string | null };
+  onDismissNotice: (kind: "core" | "apps", version: string) => void;
   onOpenApplications?: () => void;
   onOpenUpdates: () => void;
   accountItems: RowMenuItem[];
@@ -105,8 +105,6 @@ export function Sidebar({
     useEffectivePermissions()["projects.project.create"] === true;
   const searching = search.isSearching;
   const results = search.outcome.hits;
-  const releaseNotice = `release:${updateTag}`;
-  const appsNotice = `apps:${appUpdatesKey}`;
   // Reordering edits the project order, which only has meaning in the tree.
   const canReorderProjects = !searching && model.visibleProjects.length > 1;
   const drag = useProjectDragReorder({
@@ -141,7 +139,7 @@ export function Sidebar({
           }
         />
         <header class="sidebar-expanded flex-none px-3 pt-3">
-          <div class="flex min-h-9 items-center gap-1">
+          <div class="mobile-fixed-header flex min-h-9 items-center gap-1">
             <a
               href="/"
               aria-label="Remote chat home"
@@ -329,21 +327,21 @@ export function Sidebar({
             which the Applications row already counts. */}
         {account?.authenticated && (
           <div class="sidebar-expanded">
-            {updateTag && dismissedNotice !== releaseNotice ? (
+            {updateTag && dismissedNotices.core !== updateTag ? (
               <UpdateNotice
                 tag={updateTag}
                 onOpen={onOpenUpdates}
-                onDismiss={() => onDismissNotice(releaseNotice)}
+                onDismiss={() => onDismissNotice("core", updateTag)}
               />
             ) : (
               !!appUpdates &&
               onOpenApplications &&
-              dismissedNotice !== appsNotice && (
+              dismissedNotices.apps !== appUpdatesKey && (
                 <UpdateNotice
                   tag={String(appUpdates)}
                   applications
                   onOpen={onOpenApplications}
-                  onDismiss={() => onDismissNotice(appsNotice)}
+                  onDismiss={() => onDismissNotice("apps", appUpdatesKey)}
                 />
               )
             )}

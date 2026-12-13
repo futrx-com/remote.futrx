@@ -43,7 +43,7 @@ export function CommandPalette({
   return (
     <div
       class="fixed inset-0 z-[60] flex items-start justify-center overflow-hidden bg-black/55
-             px-4 pb-[8vh] pt-[8vh] backdrop-blur-[3px] modal-backdrop-fade sm:pt-[12vh]"
+             safe-dialog search-dialog backdrop-blur-[3px] modal-backdrop-fade"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

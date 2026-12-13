@@ -1,3 +1,5 @@
+import { API_ROUTES } from "@/core/constants/routes.ts";
+import { useFile } from "@/core/hooks/useFile.ts";
 import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
 import type { UploadCompletedEvent } from "@/core/models/extensionEvents.ts";
 import { EXTENSION_EVENTS } from "@/modules/applications/constants/extensions.ts";
@@ -18,6 +20,7 @@ export function useAttachmentUpload(
   attachmentBasePath: string,
   projectId?: string,
 ) {
+  const { fileService } = useFile();
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
 
@@ -189,7 +192,29 @@ export function useAttachmentUpload(
     });
   }, []);
 
+  function restoreAttachments(paths: string[]) {
+    clearAttachments();
+    setUploading(false);
+    setAttachments(
+      paths.map((serverPath) => {
+        const name = serverPath.split("/").pop() || serverPath;
+        const isImage = fileService.viewableMediaKind(name) === "image";
+        return {
+          id: idService.random(),
+          serverPath,
+          name,
+          isImage,
+          size: 0,
+          previewUrl: isImage
+            ? API_ROUTES.chats.mediaOpen(chatId, serverPath)
+            : undefined,
+        };
+      }),
+    );
+  }
+
   return {
+    restoreAttachments,
     attachments,
     uploading,
     doUpload,

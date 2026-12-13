@@ -86,8 +86,7 @@ export function ProjectGroup({
     (chat.id !== activeChatId &&
       (chat.lastMessageAt || 0) > (chat.lastReadAt || 0));
   const hasActivity = chats.some(needsAttention);
-  // The list grows in place instead of scrolling inside the scrolling
-  // sidebar. The open chat is always among the rows shown.
+  // Keep the open chat in the list even when it falls beyond the current page.
   const [limit, setLimit] = useState(CHATS_PER_PROJECT);
   const shown = chats.filter(
     (chat, index) =>
@@ -209,7 +208,13 @@ export function ProjectGroup({
 
       {!collapsed && (
         <div class="project-chats">
-          <div>
+          <div
+            class={
+              limit > CHATS_PER_PROJECT
+                ? "max-h-[min(40dvh,24rem)] overflow-y-auto touch-scroll scrollbar-thin"
+                : undefined
+            }
+          >
             {chats.length === 0 ? (
               <button
                 type="button"

@@ -97,15 +97,27 @@ export function RowMenu({
       items.filter((item) => item.separated).length * 9 +
       (header ? 32 : 0) +
       10;
-    const width = trigger ? Math.max(MENU_WIDTH, rect.width) : MENU_WIDTH;
-    const below = rect.bottom + 4 + height <= window.innerHeight;
+    // The document padding tracks the device safe area, but this menu
+    // is fixed to the viewport and needs its own bounds.
+    const padding = getComputedStyle(document.documentElement);
+    const top = Math.max(8, parseFloat(padding.paddingTop));
+    const left = Math.max(8, parseFloat(padding.paddingLeft));
+    const right =
+      window.innerWidth - Math.max(8, parseFloat(padding.paddingRight));
+    const bottom =
+      window.innerHeight - Math.max(8, parseFloat(padding.paddingBottom));
+    const width = Math.min(
+      right - left,
+      trigger ? Math.max(MENU_WIDTH, rect.width) : MENU_WIDTH,
+    );
+    const below = rect.bottom + 4 + height <= bottom;
     setPosition({
       ...(openAbove
         ? { bottom: window.innerHeight - rect.top + 8 }
         : {
-            top: below ? rect.bottom + 4 : Math.max(8, rect.top - height - 4),
+            top: below ? rect.bottom + 4 : Math.max(top, rect.top - height - 4),
           }),
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+      left: Math.max(left, Math.min(rect.left, right - width)),
       width,
     });
   }
@@ -147,14 +159,14 @@ export function RowMenu({
             role="menu"
             aria-label={label}
             onKeyDown={onMenuKeyDown}
-            class={`${openAbove ? "menu-pop-up" : "menu-pop"} fixed z-[60] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-xl border border-line bg-raised p-1 shadow-pop`}
+            class={`${openAbove ? "menu-pop-up" : "menu-pop"} fixed z-[60] overflow-y-auto rounded-xl border border-line bg-raised p-1 shadow-pop`}
             style={{
               top: position.top,
               bottom: position.bottom,
               maxHeight:
                 position.bottom === undefined
-                  ? undefined
-                  : window.innerHeight - position.bottom - 8,
+                  ? `calc(100dvh - ${position.top}px - max(8px, var(--safe-bottom)))`
+                  : `calc(100dvh - ${position.bottom}px - max(8px, var(--safe-top)))`,
               left: `${position.left}px`,
               width: `${position.width}px`,
             }}

@@ -1,3 +1,4 @@
+import { MediaPreview } from "@/modules/chat/ui/files/MediaPreview.tsx";
 import type { useFile } from "@/core/hooks/useFile.ts";
 import type { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.ts";
 import type { useExtractImageSyntax } from "@/modules/chat/hooks/useExtractImageSyntax.ts";
@@ -130,6 +131,14 @@ export function createInlineRenderer({
               flush();
               const key = `${keyPrefix}-${nodes.length}`;
               const labelText = text.slice(index + 1, labelEnd);
+              if (text.trim() === text.slice(index, hrefEnd + 1)) {
+                const preview = renderMediaPreview(href, labelText, key);
+                if (preview) {
+                  nodes.push(preview);
+                  index = hrefEnd + 1;
+                  continue;
+                }
+              }
               const isLtr = isLtrOnly(labelText);
               nodes.push(
                 <a
@@ -191,35 +200,8 @@ export function createInlineRenderer({
     rawSrc: string,
     key: string,
   ): ComponentChildren {
-    // Internal image paths (uploaded files, workspace images) get a clickable
-    // button that opens the in-app viewer instead of navigating away; HTTP URLs
-    // render as a plain <img> that opens in a new tab on click. The raw src is
-    // preserved as a title attribute for hover introspection.
-    const fileName =
-      rawSrc.split("/").pop()?.split(/[:#]/)[0] || alt || "image";
-    const mediaKind = fileService.viewableMediaKind(fileName);
-    if (mediaKind === "image" && isChatMediaOpenUrl(src)) {
-      return (
-        <button
-          key={key}
-          type="button"
-          onClick={(event) => {
-            event.preventDefault();
-            openMediaViewer({ url: src, name: fileName, kind: mediaKind });
-          }}
-          class="my-1 inline-flex max-w-full overflow-hidden rounded-lg border border-line bg-surface hover:ring-2 hover:ring-accent-blue/55 transition-shadow"
-          title={rawSrc}
-          aria-label={`Open ${fileName} in viewer`}
-        >
-          <img
-            src={src}
-            alt={alt || fileName}
-            loading="lazy"
-            class="block max-w-full max-h-72 object-contain bg-surface"
-          />
-        </button>
-      );
-    }
+    const preview = renderMediaPreview(src, alt, key, rawSrc, alt || "image");
+    if (preview) return preview;
     return (
       <a
         key={key}
@@ -236,6 +218,27 @@ export function createInlineRenderer({
           class="block max-w-full max-h-72 object-contain bg-surface"
         />
       </a>
+    );
+  }
+
+  function renderMediaPreview(
+    url: string,
+    alt: string,
+    key: string,
+    title?: string,
+    fallbackName?: string,
+  ) {
+    const item = mediaViewerItem(url, fallbackName);
+    if (!item || (item.kind !== "image" && item.kind !== "video")) return null;
+    return (
+      <MediaPreview
+        key={key}
+        url={item.url}
+        name={item.name}
+        kind={item.kind}
+        alt={alt}
+        title={title ?? item.name}
+      />
     );
   }
 
@@ -338,12 +341,17 @@ export function createInlineRenderer({
       event.altKey
     )
       return;
-    if (!isChatMediaOpenUrl(href)) return;
-    const name = mediaOpenFileName(href);
-    const kind = name ? fileService.viewableMediaKind(name) : null;
-    if (!name || !kind) return;
+    const item = mediaViewerItem(href);
+    if (!item) return;
     event.preventDefault();
-    openMediaViewer({ url: href, name, kind });
+    openMediaViewer(item);
+  }
+
+  function mediaViewerItem(url: string, fallbackName = "") {
+    if (!isChatMediaOpenUrl(url)) return null;
+    const name = mediaOpenFileName(url) || fallbackName;
+    const kind = name ? fileService.viewableMediaKind(name) : null;
+    return kind ? { url, name, kind } : null;
   }
 
   function mediaOpenFileName(href: string): string {
