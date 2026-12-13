@@ -554,7 +554,7 @@ func (s *Service) runPromptAs(
 
 	err = attempt.execute(ctx, prepared, emit)
 	var useFreshReceiver bool
-	for {
+	for ctx.Err() == nil {
 		missing := errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)
 		if missing && prepared.ImportedTurn != nil {
 			err = harness.ErrUnverifiedSession
@@ -607,7 +607,7 @@ func (s *Service) runPromptAs(
 		}
 		err = attempt.execute(ctx, prepared, emit)
 	}
-	if err != nil && !errors.Is(err, harness.ErrRunFailed) {
+	if err != nil && !errors.Is(err, harness.ErrRunFailed) && !errors.Is(ctx.Err(), context.Canceled) {
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: string(providerID) + " exit: " + err.Error()})
 	}
 	return err

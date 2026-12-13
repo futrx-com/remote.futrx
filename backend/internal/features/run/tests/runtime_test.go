@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -204,10 +205,12 @@ func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
 	rig := newRuntimeRig(t, chat.Meta{})
 	started := make(chan struct{})
 	rig.agent.script = func(ctx context.Context, _ int, _ harness.RunRequest, emit func(harness.Event)) error {
-		emit(harness.Event{Type: harness.EventInputAccepted})
 		close(started)
 		<-ctx.Done()
-		return ctx.Err()
+		return fmt.Errorf("start container: %w", errors.Join(
+			errors.New("required mount workspace is not active at /workspace"),
+			fmt.Errorf("detect active agent process: %w", ctx.Err()),
+		))
 	}
 	recorder := &runAuditRecorder{}
 	svc := service.New(rig.chats, nil, nil, rig.registry, service.WithAudit(recorder))
@@ -227,6 +230,11 @@ func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
 	}
 	if len(rig.chats.outcomes) != 1 || rig.chats.outcomes[0].Status != "interrupted" {
 		t.Fatalf("outcomes = %+v", rig.chats.outcomes)
+	}
+	for _, event := range rig.events() {
+		if event.Type == "error" {
+			t.Fatalf("stop reported an error: %s", event.Message)
+		}
 	}
 	var cancels []any
 	for _, entry := range recorder.snapshot() {

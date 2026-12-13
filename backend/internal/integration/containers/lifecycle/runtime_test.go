@@ -234,6 +234,16 @@ func TestClientPullDirectoryTreatsMissingProviderHomeAsEmpty(t *testing.T) {
 	}
 }
 
+func TestClientMountedPreservesCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	runner := &recordingRunner{available: true, responses: []runnerResponse{{err: errors.New("signal: killed")}}}
+	mounted, err := NewClient(runner, 0).Mounted(ctx, "project-1", "/workspace")
+	if mounted || !errors.Is(err, context.Canceled) {
+		t.Fatalf("Mounted() = %t, %v, want cancellation", mounted, err)
+	}
+}
+
 func TestClientMountedDistinguishesAnOrdinaryDirectory(t *testing.T) {
 	runner := &recordingRunner{available: true, responses: []runnerResponse{{err: errors.New("exit 1")}}}
 	mounted, err := NewClient(runner, 0).Mounted(context.Background(), "project-1", "/workspace")
