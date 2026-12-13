@@ -145,6 +145,9 @@ export function ChatThread({
             bottomRef={bottomRef}
             onScroll={onScroll}
             onAnswerQuestion={onAnswerQuestion}
+            canResume={
+              composer.canSendPrompt && composer.queuedPrompts.length === 0
+            }
             onRespondInteraction={onRespondInteraction}
             onLoadOlder={onLoadOlder}
             hasNewer={hasNewer}

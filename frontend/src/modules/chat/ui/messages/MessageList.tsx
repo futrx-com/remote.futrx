@@ -16,7 +16,7 @@ import type {
   HydratedTextPart,
 } from "@/modules/chat/models/chatMessage.ts";
 import { MessageBlock } from "@/modules/chat/ui/messages/MessageBlock.tsx";
-import { Loader } from "@/core/ui/icons.tsx";
+import { Loader, RotateCcw } from "@/core/ui/icons.tsx";
 import { TurnActivity } from "@/modules/chat/ui/messages/TurnActivity.tsx";
 
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
@@ -37,6 +37,7 @@ export function MessageList({
   bottomRef,
   onScroll,
   onAnswerQuestion,
+  canResume,
   onRespondInteraction,
   onLoadOlder,
   onRewind,
@@ -63,6 +64,7 @@ export function MessageList({
   bottomRef: RefObject<HTMLDivElement>;
   onScroll: () => void;
   onAnswerQuestion: (text: string) => boolean;
+  canResume: boolean;
   onRespondInteraction?: ChatInteractionResponder;
   onLoadOlder: () => Promise<void>;
   onRewind: (t: number, text: string) => void;
@@ -176,6 +178,15 @@ export function MessageList({
             block.type === "assistant" &&
             revealT >= block.t &&
             revealT <= (block.endedAt ?? block.t);
+          const showResume =
+            !hasNewer &&
+            status === "ready" &&
+            block === lastBlock &&
+            block.type === "assistant" &&
+            block.parts.some(
+              (part) =>
+                part.kind === "turn-status" && part.status === "stopped",
+            );
           return (
             <div
               key={`${block.type}-${block.t}-${blockIndex}`}
@@ -204,6 +215,19 @@ export function MessageList({
                 onRespondInteraction={onRespondInteraction}
                 onRewind={onRewind}
               />
+              {showResume && (
+                <button
+                  type="button"
+                  disabled={!canResume}
+                  onClick={() =>
+                    onAnswerQuestion("Continue where you left off.")
+                  }
+                  class="mt-2 inline-flex min-h-9 items-center gap-2 rounded-full bg-tint px-3 text-sm text-ink-100 transition-colors hover:bg-tint-strong disabled:opacity-50 max-md:min-h-11"
+                >
+                  <RotateCcw aria-hidden="true" class="size-4" />
+                  Resume
+                </button>
+              )}
             </div>
           );
         })}

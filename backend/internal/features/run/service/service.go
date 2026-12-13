@@ -607,7 +607,9 @@ func (s *Service) runPromptAs(
 		}
 		err = attempt.execute(ctx, prepared, emit)
 	}
-	if err != nil && !errors.Is(err, harness.ErrRunFailed) && !errors.Is(ctx.Err(), context.Canceled) {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "turn_status", Status: "stopped", Provider: providerID})
+	} else if err != nil && !errors.Is(err, harness.ErrRunFailed) {
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: string(providerID) + " exit: " + err.Error()})
 	}
 	return err

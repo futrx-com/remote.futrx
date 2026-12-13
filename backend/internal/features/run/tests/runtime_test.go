@@ -231,10 +231,20 @@ func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
 	if len(rig.chats.outcomes) != 1 || rig.chats.outcomes[0].Status != "interrupted" {
 		t.Fatalf("outcomes = %+v", rig.chats.outcomes)
 	}
+	stopped := 0
 	for _, event := range rig.events() {
 		if event.Type == "error" {
 			t.Fatalf("stop reported an error: %s", event.Message)
 		}
+		if event.Type == "turn_status" && event.Status == "stopped" {
+			stopped++
+			if event.TurnID != handle.TurnID {
+				t.Fatalf("stopped turn = %q, want %q", event.TurnID, handle.TurnID)
+			}
+		}
+	}
+	if stopped != 1 {
+		t.Fatalf("stopped events = %d, want 1", stopped)
 	}
 	var cancels []any
 	for _, entry := range recorder.snapshot() {
