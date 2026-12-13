@@ -7,6 +7,7 @@ import { WEB_SOCKET_ROUTES } from "@/core/constants/routes.ts";
 import { CHAT_STREAM_MESSAGE_TYPES } from "@/core/constants/api.ts";
 import type { ChatInteractionIntent } from "@/modules/chat/models/chatInteraction.ts";
 import { chatInteractionService } from "@/modules/chat/services/chatInteractionService.ts";
+import { promptTimeZone } from "@/modules/chat/services/promptTimeZone.ts";
 
 export function openChatStream(
   chatId: string,
@@ -48,6 +49,9 @@ class ReconnectingChatStream implements ChatStream {
       type: CHAT_STREAM_MESSAGE_TYPES.prompt,
       text,
       clientId,
+      // Read at send time: a browser can follow the operating system's zone
+      // across a session, and every prompt carries the zone it was sent in.
+      timeZone: promptTimeZone(),
     });
   }
 

@@ -42,9 +42,13 @@ type SocketConfig struct {
 // socketMessage is a message the browser sends: a prompt, a cancel, or the
 // answer to an agent's question.
 type socketMessage struct {
-	Type          string          `json:"type"`
-	Text          string          `json:"text,omitempty"`
-	ClientID      string          `json:"clientId,omitempty"`
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	ClientID string `json:"clientId,omitempty"`
+	// TimeZone is the sender's IANA timezone, read from their browser. It
+	// describes the sender, not the workspace: several people can share a
+	// project from different zones.
+	TimeZone      string          `json:"timeZone,omitempty"`
 	InteractionID string          `json:"interactionId,omitempty"`
 	Result        json.RawMessage `json:"result,omitempty"`
 	Error         json.RawMessage `json:"error,omitempty"`
@@ -140,6 +144,7 @@ func (s *Socket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, r *h
 			err := s.live.Prompt(service.PromptInput{
 				ChatID:        id,
 				Prompt:        msg.Text,
+				TimeZone:      normalizeTimeZone(msg.TimeZone),
 				Email:         email,
 				IsAdmin:       isAdmin,
 				ParentContext: runCtx,
@@ -198,4 +203,19 @@ func sinceSeq(r *http.Request) int64 {
 		return 0
 	}
 	return seq
+}
+
+// normalizeTimeZone returns the IANA name raw resolves to, or "" when it is
+// not one this host knows. A browser sends its own zone with each prompt; any
+// other value is dropped rather than carried into the agent's context.
+func normalizeTimeZone(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || len(raw) > 64 {
+		return ""
+	}
+	location, err := time.LoadLocation(raw)
+	if err != nil {
+		return ""
+	}
+	return location.String()
 }

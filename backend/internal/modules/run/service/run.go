@@ -18,9 +18,13 @@ type Actor struct {
 
 // StartInput is one request to run the chat's agent on a prompt.
 type StartInput struct {
-	ChatID                chat.ID
-	Prompt                string
-	Actor                 Actor
+	ChatID chat.ID
+	Prompt string
+	Actor  Actor
+	// TimeZone is the sender's IANA timezone, read from their browser when
+	// they sent the prompt. It is empty for a prompt no browser sent, such as
+	// a scheduled task or an application turn.
+	TimeZone              string
 	ApplicationInstanceID string
 	ApplicationID         string
 	ApplicationRequestID  string

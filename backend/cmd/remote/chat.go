@@ -67,6 +67,7 @@ func (c chatRuns) Start(input chatservice.PromptInput, transient func(chat.Event
 	_, err := c.runs.Start(runservice.StartInput{
 		ChatID:        input.ChatID,
 		Prompt:        input.Prompt,
+		TimeZone:      input.TimeZone,
 		Actor:         runservice.Actor{Email: input.Email, IsAdmin: input.IsAdmin},
 		ParentContext: input.ParentContext,
 	}, transient)

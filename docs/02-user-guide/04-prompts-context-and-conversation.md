@@ -22,6 +22,19 @@ is `/workspace`.
 The composer does not currently provide general-purpose `@` file mentions or
 slash commands. Attach files with **Attach files**, drag-and-drop, or paste.
 
+## Your timezone
+
+Every prompt carries the browser's IANA timezone, read when you send it, and
+the agent receives it with your current local time. A time you give without a
+zone ("every day at 9", "remind me tonight") therefore means your time, which
+the agent cannot otherwise know: the provider CLIs run in the project
+container on UTC.
+
+The zone travels with the message, not with the project, so several people in
+one project each send their own. A prompt no browser sent, such as a scheduled
+task or an application turn, carries no timezone and leaves the agent's
+context unchanged.
+
 ## Project instructions
 
 Edit `/workspace/AGENTS.md` to set conventions for every chat in the project.
@@ -39,6 +52,7 @@ flowchart LR
     Skills["Selected skill triggers"] --> Request
     Rules["Remote guidance and /workspace/AGENTS.md"] --> Request
     Files["Uploaded absolute paths"] --> Request
+    Zone["Sender's timezone and local time"] --> Request
     Session["Provider session ID, when valid"] --> Request
     History["Retained history needed by the selected session"] --> Request
     Request --> Agent["Claude, Codex, Kimi, or Antigravity CLI"]

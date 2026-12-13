@@ -1,13 +1,57 @@
 package service
 
 import (
+	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
 )
+
+// promptWithUserTimeZone puts the sender's timezone before the prompt. A time
+// the user gives without a zone ("every day at 9", "remind me tonight") then
+// means their local time, which the agent cannot otherwise know: the CLIs run
+// in the project container, on UTC. An empty or unresolvable zone leaves the
+// prompt untouched rather than attaching a zone the host cannot read.
+func promptWithUserTimeZone(prompt, zone string, now time.Time) string {
+	context := userTimeZoneContext(zone, now)
+	if context == "" {
+		return prompt
+	}
+	return context + prompt
+}
+
+// userTimeZoneContext describes zone and its current local time as one
+// paragraph, or returns "" when zone is not an IANA name this host resolves.
+func userTimeZoneContext(zone string, now time.Time) string {
+	zone = strings.TrimSpace(zone)
+	if zone == "" {
+		return ""
+	}
+	location, err := time.LoadLocation(zone)
+	if err != nil {
+		return ""
+	}
+	local := now.In(location)
+	_, offset := local.Zone()
+	return fmt.Sprintf(
+		"User timezone: %s (UTC%s); current local time %s. Read times the user gives without a zone in this timezone.\n\n",
+		location.String(), utcOffset(offset), local.Format("2006-01-02 15:04"),
+	)
+}
+
+// utcOffset formats a zone offset in seconds as +02:00 or -04:30.
+func utcOffset(seconds int) string {
+	sign := "+"
+	if seconds < 0 {
+		sign = "-"
+		seconds = -seconds
+	}
+	return fmt.Sprintf("%s%02d:%02d", sign, seconds/3600, seconds%3600/60)
+}
 
 // promptWithVisibleHistory puts the chat's visible transcript before the
 // prompt, for a fresh session that has no history of its own.
