@@ -222,7 +222,7 @@ layer:
 - aggregation, timeout, fallback, cache, authorization, and flight tests under
   `backend/internal/features/harness/service/capability/`;
 - HTTP query/error mapping in
-  `backend/internal/transport/http/handlers/agent_capabilities_handler_test.go`;
+  `backend/internal/features/harness/tests/transport_capabilities_test.go`;
 - page-memory coalescing and invalidation in
   `frontend/src/core/state/memory/tests/harnessCapabilityCatalogStore.test.ts`;
 - selector correction in `frontend/src/modules/chat/tests/services/agentCapabilityState.test.ts`.

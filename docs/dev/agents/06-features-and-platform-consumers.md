@@ -188,8 +188,9 @@ The normalized catalog is `GET /api/agent-auth`. Every non-`none` binding gets
 provider-ID-derived legacy status routes; an external binding has no usable
 status stream. Managed bindings additionally receive their flow-specific action
 routes and `/ws/agent-auth/<provider>`. Route construction is generic in
-[`AgentAuthHandler`](../../../backend/internal/transport/http/handlers/agent_auth_handler.go)
-and [`AgentAuthSocket`](../../../backend/internal/transport/ws/agent_auth_socket.go).
+the harness feature's
+[sign-in routes](../../../backend/internal/features/harness/transport/sign_in.go)
+and [`Socket`](../../../backend/internal/features/harness/transport/socket.go).
 
 An authenticated deployment calls `ValidateAccessGate` at service startup. At
 least one module must declare `SatisfiesAccessGate`; managed providers are

@@ -39,8 +39,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 
 	"github.com/futrx-com/remote.futrx.com/internal/app"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
@@ -131,18 +129,12 @@ func main() {
 	////////////////////////////////////////
 	// Each service opens its own files below. The conversation database is
 	// opened first and held here because run, usage, and push still read and
-	// write chats through it. The harness's credential and quota files stay
-	// in internal/stores until the harness is a feature that opens them.
+	// write chats through it.
 	chats, err := chatservice.OpenDatabase(ctx, cfg.DataDir)
 	if err != nil {
 		log.Fatalf("init stores: %v", err)
 	}
 	defer chats.Close()
-	harnessQuota, err := fileagentquota.New(cfg.DataDir)
-	if err != nil {
-		log.Fatalf("init stores: init agent quota store: %v", err)
-	}
-	harnessCredentials := fileauth.New(cfg.DataDir)
 
 	////////////////////////////////////////
 	// Application services
@@ -198,13 +190,10 @@ func main() {
 		Auth:              authService,
 		Users:             users,
 		AuditRetention:    cfg.Audit.RetentionMonths,
-		HarnessQuota:      harnessQuota,
 		AuthBaseURL:       cfg.BaseURL,
 		HarnessContainers: containerStack.HarnessDependencies(),
 		ContainerStates:   containerStack.Lifecycle,
 		HarnessModules:    harnessModules,
-		HarnessAPIKeys:    harnessCredentials,
-		HarnessAccounts:   harnessCredentials,
 		HarnessOptions: service.HarnessOptions{
 			CapabilityTimeout:          cfg.Harness.CapabilityTimeout,
 			CapabilityCacheTTL:         cfg.Harness.CapabilityCacheTTL,

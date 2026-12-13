@@ -1,4 +1,4 @@
-package fileagentquota
+package tests
 
 import (
 	"context"
@@ -7,11 +7,12 @@ import (
 	"reflect"
 	"testing"
 
-	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/storage"
 )
 
-func TestLoadFallbacks(t *testing.T) {
+func TestStorageQuotaLoadFallbacks(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		raw  string
@@ -23,16 +24,18 @@ func TestLoadFallbacks(t *testing.T) {
 		{name: "per-provider readings", raw: `{"codex":{"provider":"codex","session":{"window":"session","measuredAt":1}}}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			store, err := New(t.TempDir())
+			dir := t.TempDir()
+			store, err := storage.NewQuotaStore(dir)
 			if err != nil {
 				t.Fatal(err)
 			}
+			path := filepath.Join(dir, harness.QuotaFile)
 			switch test.name {
 			case "missing":
 			case "unreadable":
-				err = os.Mkdir(store.path(), 0o700)
+				err = os.Mkdir(path, 0o700)
 			default:
-				err = os.WriteFile(store.path(), []byte(test.raw), 0o600)
+				err = os.WriteFile(path, []byte(test.raw), 0o600)
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -45,19 +48,20 @@ func TestLoadFallbacks(t *testing.T) {
 	}
 }
 
-func TestSaveRoundTripAndPermissions(t *testing.T) {
+func TestStorageQuotaSaveRoundTripAndPermissions(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "data")
-	store, err := New(root)
+	store, err := storage.NewQuotaStore(root)
 	if err != nil {
 		t.Fatal(err)
 	}
+	path := filepath.Join(root, harness.QuotaFile)
 	zero := 0.0
-	want := []harnessquota.AccountQuota{
-		{Provider: "codex", Session: &harnessservice.Quota{
-			Window: harnessservice.QuotaWindowSession, UsedPercent: &zero, MeasuredAt: 123,
+	want := []harness.AccountQuota{
+		{Provider: "codex", Session: &service.Quota{
+			Window: service.QuotaWindowSession, UsedPercent: &zero, MeasuredAt: 123,
 		}},
-		{Provider: "codex", AccountID: "work", Weekly: &harnessservice.Quota{
-			Window: harnessservice.QuotaWindowWeekly, Status: "allowed", MeasuredAt: 456,
+		{Provider: "codex", AccountID: "work", Weekly: &service.Quota{
+			Window: service.QuotaWindowWeekly, Status: "allowed", MeasuredAt: 456,
 		}},
 	}
 	if err := store.Save(context.Background(), want); err != nil {
@@ -67,7 +71,7 @@ func TestSaveRoundTripAndPermissions(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("round trip = %#v, %v; want %#v", got, err, want)
 	}
-	for path, mode := range map[string]os.FileMode{root: 0o700, store.path(): 0o600} {
+	for path, mode := range map[string]os.FileMode{root: 0o700, path: 0o600} {
 		info, err := os.Stat(path)
 		if err != nil {
 			t.Fatal(err)
@@ -80,7 +84,7 @@ func TestSaveRoundTripAndPermissions(t *testing.T) {
 	if err := store.Save(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
-	if raw, err := os.ReadFile(store.path()); err != nil || string(raw) != "{\n  \"accounts\": []\n}\n" {
+	if raw, err := os.ReadFile(path); err != nil || string(raw) != "{\n  \"accounts\": []\n}\n" {
 		t.Fatalf("empty save = %q, %v", raw, err)
 	}
 

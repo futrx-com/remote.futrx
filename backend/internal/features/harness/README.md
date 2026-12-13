@@ -52,6 +52,8 @@ there.
 | `integration/builtin/` | `NewCatalog`, `CLIs` | The CLIs compiled into Remote, in registration order, and the catalog built from them. Only the commands under `cmd/` and tests import it |
 | `integration/runner/` | `NewFactory`, `Start`, `Session`, `NewMachine` | Runs a CLI through its adapter. `NewFactory` is the bridge to the platform: it turns an adapter into the `module.Factory` the catalog registers, with the descriptor and profile from its manifest and a provider that grants each turn a login, prepares it, and runs it through a `Session`, which drives one process with the adapter's `Protocol` and `Lifecycle`. A `Machine` lets adapters run their CLI and read its files inside its home. The bridge runs external, pasted-code, device-code, and api-key sign-in, or none: a managed login runs on the server through `service/auth`'s code or device sign-in, its files or folder are copied into project containers, and a login that runs refresh is copied back after each project run. A pasted-code or device-code login kept in files may keep saved accounts through `service/auth`'s account service, each run in its own isolated home, and a harness with plan limits has each login's read. An api-key method's keys, one or several named, reach each run in their variables. Interactions reach the chat as cards and the user's answers reach the CLI; a stopped run's turn is interrupted when the protocol can. Every built-in harness runs through it |
 | `integration/runtime/` | `Target`, `Converse`, `AccountHomeScope` | The process and container command mechanics the bridge uses |
+| `storage/` | `Store`, `QuotaStore` | The files in `DATA_DIR`: each provider's API key and saved accounts, and the last quota reading per account. See [Storage](#storage) |
+| `transport/` | `Handler` (`handler.go`), `Socket` | The HTTP routes (sign-in, capabilities, plan limits, skills, and the provider accounts a permission can be assigned on) and the sign-in status WebSocket. They read who is calling from `core/transport` and answer 401 or 403 themselves; the service decides what an account manager or account user may see. Each sign-in binding records the logins it starts, submits, or cancels in the audit log |
 | `tests/` | | Every test of the feature, through its exported API. Each package's tests carry its name (`claude_protocol_test.go`, `TestClaude…`, `claude…` helpers). Also the conformance suite every CLI passes (`conformance_test.go`, with the checks a CLI does not meet yet in `knownDivergences`), and other cross-CLI tests, such as every receiver keeping native context in a handoff. `TestMain` (`environment_test.go`) starts them with a scratch `HOME` and without the CLIs' home and API-key variables, so no test touches a login on the machine running it |
 
 ### Adapter parts and the packages that run them
@@ -81,23 +83,30 @@ nothing else imports an integration package except tests.
 
 ## Storage
 
-The harness stores are still legacy stores, wired by `internal/stores`:
+`storage/` keeps the harness's files in `DATA_DIR`, each written through a
+temporary copy with mode 0600. The types it reads and writes (`AccountSet`,
+`AccountQuota`, `Quota`) live in the feature root, and the service packages
+alias them.
 
 - `DATA_DIR/agent-api-keys.json` and `DATA_DIR/agent-accounts.json`
-  (`stores/fileauth`): saved API keys and provider accounts (mode 0600).
-- `DATA_DIR/agent-quota.json` (`stores/fileagentquota`): the last quota
-  reading per account (mode 0600).
+  (`Store`, which `auth.OpenCredentials` opens): saved API keys and provider
+  accounts.
+- `DATA_DIR/agent-quota.json` (`QuotaStore`, which `quota.Open` opens): the
+  last quota reading per account.
 
 ## Routes
 
-Still served by legacy handlers:
+Served by `transport/`, which `internal/app/harness.go` builds:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/agent-auth` | Every provider's sign-in state |
-| `GET`, `POST` | `/api/<provider>/auth-status`, `/login/*`, `/accounts/*` | One provider's sign-in, logins, and saved accounts |
+| `GET` | `/api/agent-auth` | Every provider's sign-in state, as the caller may see it |
+| `GET` | `/api/<provider>/auth-status` | One provider's raw sign-in status, for account managers |
+| `POST`, `DELETE` | `/api/<provider>/login/*`, `/api/<provider>/accounts/*` | One provider's logins, API keys, and saved accounts, for administrators |
 | `GET` | `/api/agent-capabilities` | The capability catalogs |
 | `GET` | `/api/agent-quota` | The quota readings the caller may see |
+| `GET` | `/api/skills` | The skills a chat can select |
+| `GET` | `/api/admin/permissions/accounts` | The provider accounts a permission can be assigned on |
 | WebSocket | `/ws/<provider>/auth-status`, `/ws/agent-auth/<provider>` | Live sign-in state |
 
 ## Configuration
@@ -111,8 +120,11 @@ environment.
 ## Depends on
 
 - `core/access`: who is calling and the permission policy for accounts.
-- `core/audit`: recording each use of a provider account.
-- `core/storage`: writing CLI credential files through a temporary copy.
+- `core/audit`: recording each use of a provider account and each sign-in
+  step.
+- `core/transport`: who is calling, and JSON responses.
+- `core/storage`: writing CLI credential files and the feature's own files
+  through a temporary copy.
 - `service/project` and `service/auth` (legacy services): projects and the
   signed-in user.
 - `model/conversation`: the history records handed between harnesses.

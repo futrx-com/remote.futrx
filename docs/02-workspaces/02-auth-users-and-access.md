@@ -215,7 +215,7 @@ sequenceDiagram
 - Harness module contract and runtime: [`backend/internal/features/harness/service/module/`](../../backend/internal/features/harness/service/module/)
 - Harness authentication bindings and lifecycle: [`backend/internal/features/harness/service/auth/`](../../backend/internal/features/harness/service/auth/)
 - Harness registration: [`backend/internal/features/harness/integration/builtin/builtin.go`](../../backend/internal/features/harness/integration/builtin/builtin.go)
-- Agent-auth handler: [`backend/internal/transport/http/handlers/agent_auth_handler.go`](../../backend/internal/transport/http/handlers/agent_auth_handler.go)
+- Agent-auth routes: [`backend/internal/features/harness/transport/sign_in.go`](../../backend/internal/features/harness/transport/sign_in.go)
 - Auth middleware: [`backend/internal/core/transport/middleware/auth.go`](../../backend/internal/core/transport/middleware/auth.go)
 - Auth service: [`backend/internal/features/auth/service/service.go`](../../backend/internal/features/auth/service/service.go)
 - TOTP/recovery-code sub-component: [`backend/internal/features/auth/service/twofactor.go`](../../backend/internal/features/auth/service/twofactor.go)

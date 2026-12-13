@@ -2,8 +2,8 @@
 // feature's routes and sockets from the services, mounts them on one router,
 // and wraps the router in the platform middleware. Each feature is built in
 // the file named after it, the only file that may import that feature's
-// transport/, storage/, or integration/. internal/service and
-// internal/stores still build the services and stores.
+// transport/, storage/, or integration/. internal/service still builds
+// the services.
 package app
 
 import (
@@ -15,8 +15,6 @@ import (
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	coremiddleware "github.com/futrx-com/remote.futrx.com/internal/core/transport/middleware"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
-	wstransport "github.com/futrx-com/remote.futrx.com/internal/transport/ws"
 )
 
 // Dependencies are what the server's HTTP handler is built from: the
@@ -72,7 +70,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	agentApplicationsHandler := newAgentApplicationRoutes(deps)
 	shareHandler := newShareRoutes(deps)
 	usageHandler := newUsageRoutes(deps)
-	agentQuotaHandler := httphandlers.NewAgentQuotaHandler(deps.Services.HarnessQuota, deps.Services.Auth).WithAccountAccess(deps.Services.AccountAccess)
+	harnessHandler, harnessSocket := newHarnessRoutes(deps, agentAuthBindings, auditLog)
 
 	// The launch route and application origins are served before the auth
 	// middleware, so the handler gets the caller from Identify instead.
@@ -83,36 +81,26 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	applicationsHandler := newApplicationRoutes(deps, identify)
 
 	handler := newRouter(routes{
-		Chats:        chatHandler,
-		Projects:     newProjectRoutes(deps, applicationsHandler, usageHandler, shareHandler),
-		Applications: applicationsHandler,
-		Users:        newUserRoutes(deps),
-		AgentAuth: httphandlers.NewAgentAuthHandler(
-			agentAuthBindings,
-			deps.Services.Auth,
-			deps.Services.Harnesses,
-		).WithAccountAccess(deps.Services.AccountAccess).WithAudit(auditLog),
-		HarnessCapabilities: httphandlers.NewAgentCapabilitiesHandler(deps.Services.HarnessCapabilities),
-		UserSettings:        newUserSettingsRoutes(deps),
-		Audit:               coreaudit.NewHandler(deps.Services.Audit, coreaudit.HandlerConfig{AuthenticationDisabled: deps.Services.Auth == nil}),
-		Push:                newPushRoutes(deps),
-		EmailSettings:       newEmailRoutes(deps),
-		Server:              newServerRoutes(deps),
-		Skills:              httphandlers.NewSkillHandler(deps.Services.Skills),
-		AgentApplications:   agentApplicationsHandler,
-		Permissions: routeRegistrars{
-			accesshandler.New(deps.Services.Permissions),
-			httphandlers.NewPermissionAccountsHandler(deps.Services.AccountAccess),
-		},
-		Usage:          usageHandler,
-		HarnessQuota:   agentQuotaHandler,
-		WorkspaceFiles: workspaceFiles,
-		ChatWS:         chatSocket,
-		WorkspaceWS:    newWorkspaceSocket(deps),
-		AgentAuthWS:    wstransport.NewAgentAuthSocket(agentAuthBindings).WithAccountAccess(deps.Services.AccountAccess),
-		Auth:           authRoutes,
-		Middleware:     middleware,
-		Static:         coretransport.NewStaticHandler(deps.Static),
+		Chats:             chatHandler,
+		Projects:          newProjectRoutes(deps, applicationsHandler, usageHandler, shareHandler),
+		Applications:      applicationsHandler,
+		Users:             newUserRoutes(deps),
+		Harness:           harnessHandler,
+		UserSettings:      newUserSettingsRoutes(deps),
+		Audit:             coreaudit.NewHandler(deps.Services.Audit, coreaudit.HandlerConfig{AuthenticationDisabled: deps.Services.Auth == nil}),
+		Push:              newPushRoutes(deps),
+		EmailSettings:     newEmailRoutes(deps),
+		Server:            newServerRoutes(deps),
+		AgentApplications: agentApplicationsHandler,
+		Permissions:       accesshandler.New(deps.Services.Permissions),
+		Usage:             usageHandler,
+		WorkspaceFiles:    workspaceFiles,
+		ChatWS:            chatSocket,
+		WorkspaceWS:       newWorkspaceSocket(deps),
+		HarnessWS:         harnessSocket,
+		Auth:              authRoutes,
+		Middleware:        middleware,
+		Static:            coretransport.NewStaticHandler(deps.Static),
 	})
 	baseURL := "https://" + deps.PublicHostname
 	if deps.Services.Auth != nil {

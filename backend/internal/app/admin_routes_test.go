@@ -19,6 +19,7 @@ import (
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnesstransport "github.com/futrx-com/remote.futrx.com/internal/features/harness/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
@@ -27,7 +28,6 @@ import (
 	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 )
 
 // adminGoldenFile is the recorded response of every audit and permissions
@@ -147,12 +147,12 @@ func TestAdminRoutesMatchTheGolden(t *testing.T) {
 	mux := http.NewServeMux()
 	coreaudit.NewHandler(auditLog, coreaudit.HandlerConfig{}).RegisterRoutes(mux)
 	accesshandler.New(permissions).RegisterRoutes(mux)
-	httphandlers.NewPermissionAccountsHandler(nil).RegisterRoutes(mux)
+	harnesstransport.New(harnesstransport.Services{}, harnesstransport.Config{}).RegisterRoutes(mux)
 	server := newAuthMiddleware(authService).Wrap(mux)
 	open := http.NewServeMux()
 	coreaudit.NewHandler(auditLog, coreaudit.HandlerConfig{AuthenticationDisabled: true}).RegisterRoutes(open)
 	accesshandler.New(permissions).RegisterRoutes(open)
-	httphandlers.NewPermissionAccountsHandler(nil).RegisterRoutes(open)
+	harnesstransport.New(harnesstransport.Services{}, harnesstransport.Config{AuthenticationDisabled: true}).RegisterRoutes(open)
 	unavailableMux := http.NewServeMux()
 	coreaudit.NewHandler(nil, coreaudit.HandlerConfig{}).RegisterRoutes(unavailableMux)
 	unavailable := newAuthMiddleware(authService).Wrap(unavailableMux)

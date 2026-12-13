@@ -1,4 +1,4 @@
-package fileauth
+package tests
 
 import (
 	"context"
@@ -7,13 +7,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/storage"
 )
 
-func TestAgentAPIKeysArePrivateAndReplaceable(t *testing.T) {
+func TestStorageAPIKeysArePrivateAndReplaceable(t *testing.T) {
 	dir := t.TempDir()
-	store := New(dir)
+	store := storage.New(dir)
 	ctx := context.Background()
 
 	if key, err := store.HarnessAPIKey(ctx, "minimax"); err != nil || key != "" {
@@ -29,12 +30,12 @@ func TestAgentAPIKeysArePrivateAndReplaceable(t *testing.T) {
 		t.Fatalf("stored HarnessAPIKey = %q, %v", key, err)
 	}
 
-	info, err := os.Stat(filepath.Join(dir, agentAPIKeysFile))
+	info, err := os.Stat(filepath.Join(dir, harness.APIKeysFile))
 	if err != nil {
-		t.Fatalf("stat %s: %v", agentAPIKeysFile, err)
+		t.Fatalf("stat %s: %v", harness.APIKeysFile, err)
 	}
 	if got := info.Mode().Perm(); got != 0o600 {
-		t.Fatalf("%s mode = %o, want 600", agentAPIKeysFile, got)
+		t.Fatalf("%s mode = %o, want 600", harness.APIKeysFile, got)
 	}
 
 	if err := store.DeleteHarnessAPIKey(ctx, "minimax"); err != nil {
@@ -45,27 +46,27 @@ func TestAgentAPIKeysArePrivateAndReplaceable(t *testing.T) {
 	}
 }
 
-func TestAgentAccountsArePrivateAndRoundTripOpaqueCredentials(t *testing.T) {
+func TestStorageAccountsArePrivateAndRoundTripOpaqueCredentials(t *testing.T) {
 	dir := t.TempDir()
-	store := New(dir)
-	want := harnessauth.AccountSet{
+	store := storage.New(dir)
+	want := harness.AccountSet{
 		ActiveAccountID: "account-one",
-		Accounts: []harnessauth.AccountRecord{{
+		Accounts: []harness.AccountRecord{{
 			ID: "account-one", Label: "Personal", Email: "person@example.test",
 			Credential: []byte(`{"auth_mode":"chatgpt","token":"secret"}`),
 		}},
 	}
-	if err := store.SaveHarnessAccounts(context.Background(), harnessservice.ProviderCodex, want); err != nil {
+	if err := store.SaveHarnessAccounts(context.Background(), service.ProviderCodex, want); err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Stat(filepath.Join(dir, agentAccountsFile))
+	info, err := os.Stat(filepath.Join(dir, harness.AccountsFile))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := info.Mode().Perm(); got != 0o600 {
-		t.Fatalf("%s mode = %o, want 600", agentAccountsFile, got)
+		t.Fatalf("%s mode = %o, want 600", harness.AccountsFile, got)
 	}
-	got, err := store.HarnessAccounts(context.Background(), harnessservice.ProviderCodex)
+	got, err := store.HarnessAccounts(context.Background(), service.ProviderCodex)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,5 +76,15 @@ func TestAgentAccountsArePrivateAndRoundTripOpaqueCredentials(t *testing.T) {
 	}
 	if got.ActiveAccountID != want.ActiveAccountID || len(got.Accounts) != 1 || credential["token"] != "secret" {
 		t.Fatalf("round trip = %#v", got)
+	}
+}
+
+func TestStorageAccountsRejectAnotherVersion(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, harness.AccountsFile), []byte(`{"version":2,"providers":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := storage.New(dir).HarnessAccounts(context.Background(), service.ProviderCodex); err == nil {
+		t.Fatal("HarnessAccounts read a file of another version")
 	}
 }

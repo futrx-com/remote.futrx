@@ -77,15 +77,12 @@ type Dependencies struct {
 	Auth              *authservice.Service
 	Users             *userservice.Service
 	AuditRetention    int
-	HarnessQuota      harnessquota.Repository
 	AuthBaseURL       string
 	HarnessContainers provisioning.ContainerDependencies
 	// ContainerStates reports project containers' runtime state, so model
 	// catalogs read while a container is down are not kept for long.
 	ContainerStates harnesscapability.ContainerStates
 	HarnessModules  *harnessmodule.Catalog
-	HarnessAPIKeys  harnessauth.APIKeyStore
-	HarnessAccounts harnessauth.AccountStore
 	HarnessOptions  HarnessOptions
 
 	// Installable-application capabilities. When AppRegistry is set the
@@ -262,11 +259,12 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			},
 		}),
 	)
+	harnessCredentials := harnessauth.OpenCredentials(deps.DataDir)
 	harnessRuntime, err := deps.HarnessModules.Build(harnessmodule.BuildDependencies{
 		Projects:              harnessProjectResolver{projects: projectService},
 		Containers:            deps.HarnessContainers,
-		APIKeys:               deps.HarnessAPIKeys,
-		Accounts:              harnessauth.NewAccountVault(deps.HarnessAccounts, permissionService).WithAudit(auditLog),
+		APIKeys:               harnessCredentials,
+		Accounts:              harnessauth.NewAccountVault(harnessCredentials, permissionService).WithAudit(auditLog),
 		AccountAuthorizer:     permissionService,
 		CredentialSyncTimeout: deps.HarnessOptions.CredentialSyncTimeout,
 		Launcher: harnessprocess.New(func() []string {
@@ -355,9 +353,10 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		return Services{}, fmt.Errorf("init usage: %w", err)
 	}
 	promptOptions = append(promptOptions, runservice.WithUsageRecorder(usageService))
-	// The quota service is built even without a store: readings still show for
-	// the life of the process, they just do not survive a restart.
-	harnessQuotaService := harnessquota.New(ctx, deps.HarnessQuota, harnessRuntime.PlanUsageReaders()...)
+	harnessQuotaService, err := harnessquota.Open(ctx, deps.DataDir, harnessRuntime.PlanUsageReaders()...)
+	if err != nil {
+		return Services{}, fmt.Errorf("init agent quota: %w", err)
+	}
 	promptOptions = append(promptOptions, runservice.WithQuotaRecorder(harnessQuotaService))
 	promptOptions = append(promptOptions, runservice.WithAccountAccess(accountAccess))
 	harnessCapabilities := harnesscapability.New(
