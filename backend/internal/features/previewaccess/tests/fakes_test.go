@@ -305,3 +305,7 @@ func (s *shareAuthorizerStub) Validate(
 func (s *shareAuthorizerStub) Allows(context.Context, string, int, projectshare.ID) bool {
 	return s.allows
 }
+
+func (s *authStore) ReplaceLocalAdmin(_ context.Context, expected, next auth.LocalAdminCredential) error {
+	panic("unexpected password change")
+}

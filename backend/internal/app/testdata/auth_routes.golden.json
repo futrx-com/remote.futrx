@@ -232,6 +232,7 @@
     },
     "body": {
       "historyEnabled": false,
+      "passwordSignIn": true,
       "recoveryCodeAlertEnabled": false,
       "recoveryCodesRemaining": 0,
       "sessions": null,
@@ -313,6 +314,7 @@
     ],
     "body": {
       "historyEnabled": true,
+      "passwordSignIn": true,
       "recoveryCodeAlertEnabled": true,
       "recoveryCodesRemaining": 4,
       "sessions": [
@@ -340,6 +342,7 @@
     },
     "body": {
       "historyEnabled": true,
+      "passwordSignIn": true,
       "recoveryCodeAlertEnabled": true,
       "recoveryCodesRemaining": 4,
       "sessions": [
@@ -561,6 +564,7 @@
     },
     "body": {
       "historyEnabled": true,
+      "passwordSignIn": true,
       "recoveryCodeAlertEnabled": false,
       "recoveryCodesRemaining": 0,
       "sessions": [
@@ -852,6 +856,7 @@
     },
     "body": {
       "historyEnabled": false,
+      "passwordSignIn": false,
       "recoveryCodeAlertEnabled": false,
       "recoveryCodesRemaining": 0,
       "sessions": null,

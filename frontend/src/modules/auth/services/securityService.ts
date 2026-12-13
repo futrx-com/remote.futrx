@@ -9,6 +9,7 @@ export const securityService = {
   confirmTwoFactorEnrollment:
     securityApi.confirmTwoFactorEnrollment.bind(securityApi),
   disableTwoFactor: securityApi.disableTwoFactor.bind(securityApi),
+  changePassword: securityApi.changePassword.bind(securityApi),
   fetchSettings: securityApi.fetchSettings.bind(securityApi),
   regenerateRecoveryCodes:
     securityApi.regenerateRecoveryCodes.bind(securityApi),
