@@ -6,10 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent/provisioning"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 type testDisk struct{ source, path string }
@@ -17,17 +19,21 @@ type testDisk struct{ source, path string }
 type recordingRuntime struct {
 	events    *[]string
 	available bool
-	state     serviceproject.ContainerState
+	state     projectservice.ContainerState
 	devices   map[string]testDisk
 	busy      bool
 	initErr   error
+	startErr  error
 	attachErr error
 	deleteErr error
 	mountMiss int
-	free      uint64
-	spaceErr  error
-	imageSize uint64
-	imageErr  error
+	// honorCancel makes attaching, starting, and stopping fail once their
+	// context is canceled, as the real runtime does.
+	honorCancel bool
+	free        uint64
+	spaceErr    error
+	imageSize   uint64
+	imageErr    error
 }
 
 func (r *recordingRuntime) Available() bool {
@@ -45,7 +51,7 @@ func (r *recordingRuntime) ImageSize(_ context.Context, alias string) (uint64, e
 func (r *recordingRuntime) Init(_ context.Context, image, container string) error {
 	*r.events = append(*r.events, "runtime init "+image+" "+container)
 	if r.initErr == nil {
-		r.state = serviceproject.ContainerStateStopped
+		r.state = project.ContainerStateStopped
 	}
 	return r.initErr
 }
@@ -54,7 +60,10 @@ func (r *recordingRuntime) Disk(_ context.Context, container, name string) (stri
 	disk, ok := r.devices[name]
 	return disk.source, disk.path, ok, nil
 }
-func (r *recordingRuntime) AttachDisk(_ context.Context, container, name, source, path string, _ bool) error {
+func (r *recordingRuntime) AttachDisk(ctx context.Context, container, name, source, path string, _ bool) error {
+	if r.honorCancel && ctx.Err() != nil {
+		return ctx.Err()
+	}
 	*r.events = append(*r.events, "runtime attach "+container+" "+name+" "+source+" "+path)
 	if r.attachErr == nil {
 		if r.devices == nil {
@@ -98,34 +107,48 @@ func (r *recordingRuntime) EnsureBootAutostart(_ context.Context, container stri
 	*r.events = append(*r.events, "runtime autostart "+container)
 	return nil
 }
-func (r *recordingRuntime) Start(_ context.Context, container string) error {
+func (r *recordingRuntime) Start(ctx context.Context, container string) error {
+	if r.honorCancel && ctx.Err() != nil {
+		return ctx.Err()
+	}
 	*r.events = append(*r.events, "runtime start "+container)
-	r.state = serviceproject.ContainerStateRunning
+	if r.startErr != nil {
+		return r.startErr
+	}
+	r.state = project.ContainerStateRunning
 	return nil
 }
-func (r *recordingRuntime) Stop(_ context.Context, container string) error {
+func (r *recordingRuntime) Stop(ctx context.Context, container string) error {
+	if r.honorCancel && ctx.Err() != nil {
+		return ctx.Err()
+	}
 	*r.events = append(*r.events, "runtime stop "+container)
-	r.state = serviceproject.ContainerStateStopped
+	r.state = project.ContainerStateStopped
 	return nil
 }
 func (r *recordingRuntime) Restart(_ context.Context, container string) error {
 	*r.events = append(*r.events, "runtime restart "+container)
-	r.state = serviceproject.ContainerStateRunning
+	r.state = project.ContainerStateRunning
 	return nil
 }
 func (r *recordingRuntime) Delete(_ context.Context, container string) error {
 	*r.events = append(*r.events, "runtime delete "+container)
 	if r.deleteErr == nil {
-		r.state = serviceproject.ContainerStateMissing
+		r.state = project.ContainerStateMissing
 	}
 	return r.deleteErr
 }
-func (r *recordingRuntime) State(_ context.Context, container string) (serviceproject.ContainerState, error) {
+func (r *recordingRuntime) State(_ context.Context, container string) (projectservice.ContainerState, error) {
 	*r.events = append(*r.events, "runtime state "+container)
 	return r.state, nil
 }
 
 type recordingWorkspace struct{ events *[]string }
+
+func (w recordingWorkspace) PrepareProject(path string) error {
+	*w.events = append(*w.events, "prepare project "+path)
+	return os.MkdirAll(path, 0o755)
+}
 
 func (w recordingWorkspace) Prepare(path string) error {
 	*w.events = append(*w.events, "prepare "+path)
@@ -160,9 +183,9 @@ func (testProfileSource) Snapshot() []provisioning.Profile {
 	}
 }
 
-func testProject(t *testing.T) serviceproject.Meta {
+func testProject(t *testing.T) project.Meta {
 	t.Helper()
-	return serviceproject.Meta{
+	return project.Meta{
 		Name:          "My Project",
 		Cwd:           filepath.Join(t.TempDir(), "project", "workspace"),
 		ContainerName: "project-1",
@@ -180,7 +203,7 @@ func newTestService(runtime *recordingRuntime, events *[]string) *Service {
 	)
 }
 
-func expectedDisks(project serviceproject.Meta) map[string]testDisk {
+func expectedDisks(project project.Meta) map[string]testDisk {
 	mounts, _, _ := persistentMounts(project, testProfileSource{}.Snapshot())
 	out := make(map[string]testDisk, len(mounts))
 	for _, mount := range mounts {
@@ -191,21 +214,24 @@ func expectedDisks(project serviceproject.Meta) map[string]testDisk {
 
 func TestEnsureCreatesStoppedContainerThenAttachesAndValidatesAllDurableMounts(t *testing.T) {
 	var events []string
-	runtime := &recordingRuntime{events: &events, available: true, state: serviceproject.ContainerStateMissing}
-	project := testProject(t)
+	runtime := &recordingRuntime{events: &events, available: true, state: project.ContainerStateMissing}
+	meta := testProject(t)
 
-	if err := newTestService(runtime, &events).Ensure(context.Background(), project); err != nil {
+	if err := newTestService(runtime, &events).Ensure(context.Background(), meta); err != nil {
 		t.Fatal(err)
 	}
-	if runtime.state != serviceproject.ContainerStateRunning {
+	if runtime.state != project.ContainerStateRunning {
 		t.Fatalf("state = %q, want running", runtime.state)
 	}
 	if len(runtime.devices) != 5 {
 		t.Fatalf("devices = %#v, want five durable mounts", runtime.devices)
 	}
+	if !slices.Contains(events, "prepare project "+meta.Cwd) {
+		t.Fatalf("workspace rules were not prepared: %v", events)
+	}
 	initAt := slices.Index(events, "runtime init local:remote-base project-1")
 	startAt := slices.Index(events, "runtime start project-1")
-	attachAt := slices.Index(events, "runtime attach project-1 workspace "+project.Cwd+" /workspace")
+	attachAt := slices.Index(events, "runtime attach project-1 workspace "+meta.Cwd+" /workspace")
 	if initAt < 0 || attachAt < initAt || startAt < attachAt {
 		t.Fatalf("container was not initialized, mounted, then started: %q", events)
 	}
@@ -234,6 +260,34 @@ func TestPersistentMountsIncludeFutureProfileStateWithoutLifecycleChanges(t *tes
 	}
 }
 
+func TestPersistentMountsShareAFolderDeclaredAlike(t *testing.T) {
+	project := testProject(t)
+	shared := provisioning.PersistentDirectory{Device: "family-home", HostDirectory: "family", ContainerPath: "/root/.family"}
+	profiles := append(testProfileSource{}.Snapshot(),
+		provisioning.Profile{ID: "family-one", PersistentState: []provisioning.PersistentDirectory{shared}},
+		provisioning.Profile{ID: "family-two", PersistentState: []provisioning.PersistentDirectory{shared}},
+	)
+	mounts, _, err := persistentMounts(project, profiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, mount := range mounts {
+		if mount.device == "family-home" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("the shared folder is mounted %d times: %#v", count, mounts)
+	}
+	profiles = append(profiles, provisioning.Profile{ID: "family-three", PersistentState: []provisioning.PersistentDirectory{{
+		Device: "family-home", HostDirectory: "family", ContainerPath: "/root/.elsewhere",
+	}}})
+	if _, _, err := persistentMounts(project, profiles); err == nil {
+		t.Fatal("persistentMounts accepted a device declared differently")
+	}
+}
+
 func TestPersistentMountsRejectInvalidAndOverlappingProfileState(t *testing.T) {
 	project := testProject(t)
 	for name, profiles := range map[string][]provisioning.Profile{
@@ -254,13 +308,13 @@ func TestPersistentMountsRejectInvalidAndOverlappingProfileState(t *testing.T) {
 
 func TestEnsureRunningHealthyContainerDoesNotRestart(t *testing.T) {
 	var events []string
-	project := testProject(t)
+	meta := testProject(t)
 	runtime := &recordingRuntime{
-		events: &events, available: true, state: serviceproject.ContainerStateRunning,
-		devices: expectedDisks(project),
+		events: &events, available: true, state: project.ContainerStateRunning,
+		devices: expectedDisks(meta),
 	}
 
-	if err := newTestService(runtime, &events).Ensure(context.Background(), project); err != nil {
+	if err := newTestService(runtime, &events).Ensure(context.Background(), meta); err != nil {
 		t.Fatal(err)
 	}
 	if slices.Contains(events, "runtime stop project-1") || slices.Contains(events, "runtime start project-1") {
@@ -270,13 +324,13 @@ func TestEnsureRunningHealthyContainerDoesNotRestart(t *testing.T) {
 
 func TestEnsureRestartsConfiguredButInactiveMountWhenProjectIsIdle(t *testing.T) {
 	var events []string
-	project := testProject(t)
+	meta := testProject(t)
 	runtime := &recordingRuntime{
-		events: &events, available: true, state: serviceproject.ContainerStateRunning,
-		devices: expectedDisks(project), mountMiss: 1,
+		events: &events, available: true, state: project.ContainerStateRunning,
+		devices: expectedDisks(meta), mountMiss: 1,
 	}
 
-	if err := newTestService(runtime, &events).Ensure(context.Background(), project); err != nil {
+	if err := newTestService(runtime, &events).Ensure(context.Background(), meta); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(events, "runtime restart project-1") {
@@ -286,13 +340,13 @@ func TestEnsureRestartsConfiguredButInactiveMountWhenProjectIsIdle(t *testing.T)
 
 func TestEnsureDoesNotRestartConfiguredButInactiveMountWhileAgentIsBusy(t *testing.T) {
 	var events []string
-	project := testProject(t)
+	meta := testProject(t)
 	runtime := &recordingRuntime{
-		events: &events, available: true, state: serviceproject.ContainerStateRunning,
-		devices: expectedDisks(project), mountMiss: 1, busy: true,
+		events: &events, available: true, state: project.ContainerStateRunning,
+		devices: expectedDisks(meta), mountMiss: 1, busy: true,
 	}
 
-	err := newTestService(runtime, &events).Ensure(context.Background(), project)
+	err := newTestService(runtime, &events).Ensure(context.Background(), meta)
 	if !errors.Is(err, ErrContainerBusy) {
 		t.Fatalf("error = %v, want busy", err)
 	}
@@ -303,15 +357,15 @@ func TestEnsureDoesNotRestartConfiguredButInactiveMountWhileAgentIsBusy(t *testi
 
 func TestEnsureRepairsRunningContainerWithMissingWorkspaceMount(t *testing.T) {
 	var events []string
-	project := testProject(t)
-	devices := expectedDisks(project)
+	meta := testProject(t)
+	devices := expectedDisks(meta)
 	delete(devices, "workspace")
-	runtime := &recordingRuntime{events: &events, available: true, state: serviceproject.ContainerStateRunning, devices: devices}
+	runtime := &recordingRuntime{events: &events, available: true, state: project.ContainerStateRunning, devices: devices}
 
-	if err := newTestService(runtime, &events).Ensure(context.Background(), project); err != nil {
+	if err := newTestService(runtime, &events).Ensure(context.Background(), meta); err != nil {
 		t.Fatal(err)
 	}
-	if runtime.devices["workspace"].source != project.Cwd {
+	if runtime.devices["workspace"].source != meta.Cwd {
 		t.Fatalf("workspace device = %#v", runtime.devices["workspace"])
 	}
 	if !slices.Contains(events, "runtime stop project-1") || !slices.Contains(events, "runtime start project-1") {
@@ -321,12 +375,12 @@ func TestEnsureRepairsRunningContainerWithMissingWorkspaceMount(t *testing.T) {
 
 func TestEnsureMigratesLegacyAgentHomeBeforeAttachingPersistentDisk(t *testing.T) {
 	var events []string
-	project := testProject(t)
-	devices := expectedDisks(project)
+	meta := testProject(t)
+	devices := expectedDisks(meta)
 	delete(devices, "codex-home")
-	runtime := &recordingRuntime{events: &events, available: true, state: serviceproject.ContainerStateRunning, devices: devices}
+	runtime := &recordingRuntime{events: &events, available: true, state: project.ContainerStateRunning, devices: devices}
 
-	if err := newTestService(runtime, &events).Ensure(context.Background(), project); err != nil {
+	if err := newTestService(runtime, &events).Ensure(context.Background(), meta); err != nil {
 		t.Fatal(err)
 	}
 	codexHome := runtime.devices["codex-home"].source
@@ -342,10 +396,10 @@ func TestEnsureMigratesLegacyAgentHomeBeforeAttachingPersistentDisk(t *testing.T
 
 func TestEnsureDoesNotMutateLegacyContainerWhileAgentIsBusy(t *testing.T) {
 	var events []string
-	project := testProject(t)
-	runtime := &recordingRuntime{events: &events, available: true, state: serviceproject.ContainerStateRunning, busy: true}
+	meta := testProject(t)
+	runtime := &recordingRuntime{events: &events, available: true, state: project.ContainerStateRunning, busy: true}
 
-	err := newTestService(runtime, &events).Ensure(context.Background(), project)
+	err := newTestService(runtime, &events).Ensure(context.Background(), meta)
 	if !errors.Is(err, ErrContainerBusy) {
 		t.Fatalf("error = %v, want busy", err)
 	}
@@ -358,14 +412,14 @@ func TestEnsureRollsBackNewContainerWhenAttachmentFails(t *testing.T) {
 	var events []string
 	wantErr := errors.New("attach failed")
 	runtime := &recordingRuntime{
-		events: &events, available: true, state: serviceproject.ContainerStateMissing, attachErr: wantErr,
+		events: &events, available: true, state: project.ContainerStateMissing, attachErr: wantErr,
 	}
 
 	err := newTestService(runtime, &events).Ensure(context.Background(), testProject(t))
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("error = %v, want %v", err, wantErr)
 	}
-	if runtime.state != serviceproject.ContainerStateMissing {
+	if runtime.state != project.ContainerStateMissing {
 		t.Fatalf("state = %q, want missing after rollback", runtime.state)
 	}
 }
@@ -375,12 +429,131 @@ func TestEnsureReportsProvisioningAndRollbackFailures(t *testing.T) {
 	attachErr := errors.New("attach failed")
 	deleteErr := errors.New("delete failed")
 	runtime := &recordingRuntime{
-		events: &events, available: true, state: serviceproject.ContainerStateMissing,
+		events: &events, available: true, state: project.ContainerStateMissing,
 		attachErr: attachErr, deleteErr: deleteErr,
 	}
 
 	err := newTestService(runtime, &events).Ensure(context.Background(), testProject(t))
 	if !errors.Is(err, attachErr) || !errors.Is(err, deleteErr) {
 		t.Fatalf("error = %v, want joined attachment and rollback failures", err)
+	}
+}
+
+func TestUnconfirmedStartKeepsNewInstanceForRecovery(t *testing.T) {
+	var events []string
+	meta := testProject(t)
+	runtime := &recordingRuntime{
+		events: &events, available: true, state: project.ContainerStateMissing, startErr: context.DeadlineExceeded,
+	}
+	svc := newTestService(runtime, &events)
+	if err := svc.Ensure(context.Background(), meta); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("start error = %v", err)
+	}
+	if slices.Contains(events, "runtime delete project-1") || slices.Contains(events, "provision project-1 My Project") {
+		t.Fatalf("unconfirmed start triggered deletion or provisioning: %v", events)
+	}
+	// The daemon completed the previous start. Retry from the persisted error.
+	meta.Status = project.StatusError
+	runtime.state = project.ContainerStateRunning
+	events = nil
+	if err := svc.Ensure(context.Background(), meta); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(events, "runtime mounted project-1 /workspace") || !slices.Contains(events, "provision project-1 My Project") || slices.Contains(events, "runtime start project-1") {
+		t.Fatalf("recovery did not finish setup on the existing instance: %v", events)
+	}
+}
+
+// A running container takes a new agent home without stopping: what it kept
+// at the path moves into the home first, and nothing restarts.
+func TestEnsureAttachesNewAgentHomeToRunningContainerWithoutRestart(t *testing.T) {
+	var events []string
+	meta := testProject(t)
+	devices := expectedDisks(meta)
+	delete(devices, "codex-home")
+	runtime := &recordingRuntime{events: &events, available: true, state: project.ContainerStateRunning, devices: devices}
+
+	if err := newTestService(runtime, &events).Ensure(context.Background(), meta); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := runtime.devices["codex-home"]; !ok {
+		t.Fatalf("codex-home was not attached: %q", events)
+	}
+	for _, event := range []string{"runtime stop project-1", "runtime start project-1", "runtime restart project-1"} {
+		if slices.Contains(events, event) {
+			t.Fatalf("attaching an agent home ran %q: %q", event, events)
+		}
+	}
+	pullAt := slices.Index(events, "runtime pull project-1 /root/.codex")
+	attachAt := slices.IndexFunc(events, func(event string) bool { return strings.HasPrefix(event, "runtime attach project-1 codex-home ") })
+	if pullAt < 0 || attachAt < pullAt {
+		t.Fatalf("the home's contents did not move before it was attached: %q", events)
+	}
+}
+
+// While an agent is busy, a new agent home waits for the next start: the
+// run that asked goes on, and the container is left alone.
+func TestEnsureLeavesNewAgentHomeForNextStartWhileAgentIsBusy(t *testing.T) {
+	var events []string
+	meta := testProject(t)
+	devices := expectedDisks(meta)
+	delete(devices, "codex-home")
+	runtime := &recordingRuntime{events: &events, available: true, state: project.ContainerStateRunning, devices: devices, busy: true}
+
+	if err := newTestService(runtime, &events).Ensure(context.Background(), meta); err != nil {
+		t.Fatalf("Ensure() = %v, want the run to go on", err)
+	}
+	if _, ok := runtime.devices["codex-home"]; ok {
+		t.Fatalf("codex-home was attached while an agent was busy: %q", events)
+	}
+	for _, event := range events {
+		if strings.HasPrefix(event, "runtime stop") || strings.HasPrefix(event, "runtime restart") || strings.HasPrefix(event, "runtime pull") {
+			t.Fatalf("busy container was changed: %q", events)
+		}
+	}
+}
+
+// A home that fails to attach live waits for the next start, its device
+// removed, so that start attaches it again instead of restarting.
+func TestEnsureLeavesAgentHomeThatFailsToAttachForNextStart(t *testing.T) {
+	var events []string
+	meta := testProject(t)
+	devices := expectedDisks(meta)
+	delete(devices, "codex-home")
+	runtime := &recordingRuntime{
+		events: &events, available: true, state: project.ContainerStateRunning, devices: devices, attachErr: errors.New("attach failed"),
+	}
+
+	if err := newTestService(runtime, &events).Ensure(context.Background(), meta); err != nil {
+		t.Fatalf("Ensure() = %v, want the run to go on", err)
+	}
+	if !slices.Contains(events, "runtime remove project-1 codex-home") || slices.Contains(events, "runtime restart project-1") ||
+		slices.Contains(events, "runtime stop project-1") {
+		t.Fatalf("a failed live attach was not left for the next start: %q", events)
+	}
+}
+
+// A request canceled while new mounts are attached does not leave the
+// container stopped or half-mounted: the change finishes.
+func TestEnsureFinishesMountChangesAfterTheRequestIsCanceled(t *testing.T) {
+	var events []string
+	meta := testProject(t)
+	devices := expectedDisks(meta)
+	delete(devices, "workspace")
+	delete(devices, "codex-home")
+	runtime := &recordingRuntime{events: &events, available: true, state: project.ContainerStateStopped, devices: devices, honorCancel: true}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if err := newTestService(runtime, &events).Ensure(ctx, meta); err != nil {
+		t.Fatalf("Ensure(canceled) = %v", err)
+	}
+	if runtime.state != project.ContainerStateRunning {
+		t.Fatalf("container left %v: %q", runtime.state, events)
+	}
+	for _, device := range []string{"workspace", "codex-home"} {
+		if _, ok := runtime.devices[device]; !ok {
+			t.Fatalf("%s was not attached: %q", device, events)
+		}
 	}
 }

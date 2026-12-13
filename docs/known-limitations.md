@@ -4,15 +4,15 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Scale and availability
 
-- **Single server, single process.** The backend is one systemd unit bound to `127.0.0.1:7682` on the same host as Caddy and LXD. Authoritative state lives in local files guarded by in-process mutexes; the persisted SQLite chat index is disposable derived state. A second backend instance — even on the same box — would corrupt or diverge state. There is no clustering, load balancing, failover, or multi-node support. If the server dies, everything (app, workspaces, previews, IDEs) is down. *(`infra/templates/remote.futrx.service.tmpl`, `backend/internal/stores/`)*
+- **Single server, single process.** The backend is one systemd unit bound to `127.0.0.1:7682` on the same host as Caddy and LXD. Conversations live in authoritative SQLite with an exclusive backend/importer lease; other platform stores remain local files. A second backend is unsupported and cannot acquire the conversation store lease. There is no clustering, load balancing, failover, or multi-node support. If the server dies, everything (app, workspaces, previews, IDEs) is down. *(`infra/templates/remote.futrx.service.tmpl`, `backend/internal/stores/`)*
 - **Capacity is bounded by the one host.** Projects, chats, and exposed ports all consume resources on a single box. The "unlimited projects/chats/ports" framing is a server-bound statement, not a product guarantee.
 - **No horizontal scaling of any runtime component.** The run hub, workspace hub, tus upload store, login limiter, and archive-download semaphore are all in-process. Slow WebSocket subscribers are dropped once their buffer fills.
 
 ## Data, durability, and backups
 
-- **No external database service.** Every authoritative datastore is a flat JSON file or per-chat JSONL log under `DATA_DIR` (`/opt/remote.futrx/data`). `transcript-index.sqlite` is a disposable derived index, not a source of truth. JSON and metadata writes use temp-file + rename, while chat events append directly to JSONL with `O_APPEND`. The authoritative paths use neither `fsync` nor file locking, so a crash, power loss, or stray second process can lose or corrupt state. *(`backend/internal/stores/`)*
-- **No backup or restore mechanism.** Nothing snapshots, exports, or restores `DATA_DIR`, the workspaces at `/var/lib/remote/projects`, or the containers. The only recovery-adjacent feature is the per-project Git "safety checkpoint," which protects code the agent edits — not chats, users, secrets, sessions, or container state. Disaster recovery is entirely the operator's responsibility, and a hand-rolled backup taken while the service runs can capture a torn view. **Snapshot the host or copy `DATA_DIR` yourself, ideally with the service stopped.**
-- **Chat logs and their derived index grow without bound.** Per-chat `events.jsonl` files have no rotation or compaction. The disposable SQLite offset/turn index grows with those logs and can be deleted and rebuilt, so practical scale is still bounded by host disk and one-time backfill cost.
+- **No external database service.** Conversations use `DATA_DIR/conversations.sqlite` with WAL transactions, full synchronous durability and an exclusive process lease. Other JSON stores retain their own durability behavior and do not participate in the conversation transaction. SQLite permits one writer at a time per database; large concurrent workloads need measurement. *(`backend/internal/stores/`)*
+- **Backups remain operator-managed.** Use a supported SQLite online backup for the conversation database, and separately protect other Remote state, native provider homes and workspaces. Copying only the live SQLite main file can omit WAL changes. Git safety checkpoints protect code rather than chat or harness state. See [conversation backup and recovery](dev/conversation-storage.md#backup-recovery-and-rollback).
+- **Conversation history grows without automatic retention.** Event payloads, indexes and retained branch history consume host disk. Native harness stores also retain their own data. The authoritative SQLite database must never be deleted as a cache. Large history handoffs are not silently truncated, but can exceed native input limits.
 - **No cross-store transactions.** Project metadata, membership, and secrets are three separate files that can go out of sync. Deleting a project does not cascade-delete chats that reference it; deleting a user does not sweep their project-access records.
 - **Secrets are plaintext at rest.** Project secrets, the Google OAuth client secret, and the session signing key are unencrypted files (mode 0600). Encryption at rest is not provided. See the [threat model](threat-model.md).
 
@@ -38,25 +38,24 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 - **Default per-container caps are fixed in the binary and applied best-effort.** The backend-managed LXD profile targets 4 GiB memory, 6 CPUs, and 2000 processes (added after two real host takedowns — an ffmpeg CPU peg and a Node OOM). Changing the fleet default means editing source and redeploying. Launch attempts to restore the profile, but default-convergence errors are swallowed; explicit project overrides fail launch when they cannot be applied. Heavier workloads need a per-project override. *(`backend/internal/integration/containers/resources/manager.go`)*
 - **No default disk quota, and no cap on project count.** A single workspace can fill the host disk, and any invited user can create unlimited projects/containers (each `boot.autostart=true`, so a host reboot starts them all at once). The per-container caps bound one container, not the aggregate. See the [threat model](threat-model.md) for the DoS implications.
-- **No rate limiting except on local login.** Chat/agent runs, project creation, terminal/IDE sessions, and uploads (up to 10 GiB) have no per-user request-rate or quota limit.
+- **Local sign-in and password changes limit failed attempts.** Chat/agent runs, project creation, terminal/IDE sessions, and uploads (up to 10 GiB) have no per-user request-rate or quota limit.
 - **No audit logging and no metrics endpoint.** There is no record of who created/deleted projects, read or changed secrets, ran agents, or invited users (the code has a placeholder comment where caller identity is discarded). Forensics rely on generic journald output. There is no Prometheus/OpenTelemetry instrumentation.
 
 ## Authentication and access
 
-- **One password account.** Only the first-claimed local admin uses a password; every other user must sign in through Google OAuth. Until an admin configures Google client credentials, the box is effectively single-user, and users without a Google account can never log in. *(`backend/internal/service/auth/`)*
+- **One password account.** Only the first-claimed local admin uses a password; every other user must sign in through Google OAuth. Until an admin configures Google client credentials, the box is effectively single-user, and users without a Google account can never log in. *(`backend/internal/features/auth/`)*
 - **No password reset flow.** Recovering a lost owner password requires manually deleting `local-admin.json` on the host, then running `sudo remote setup-token` to print a fresh setup link (deleting the credential alone leaves the claim gated).
-- **TOTP 2FA, single-active-session enforcement, sign-in history, and recovery-code alerting exist but are opt-in per account, off by default, and each independently toggleable** from Settings → Security. An account that leaves all four off is unaffected by any of them: no server-side session lookup, no history file, no alert field, and its sessions remain the plain 30-day stateless tokens described below. There is still no admin-facing "force disable 2FA" affordance for a member who has lost both their authenticator and all recovery codes — the local admin's only lever today is manually deleting that account's `DATA_DIR/twofactor/<hash>.json` file on the host, mirroring the existing `local-admin.json` recovery path above. Note also that TOTP codes are single-use: signing in twice inside the same 30-second step requires waiting for the authenticator to roll to the next code.
-- **Sessions remain stateless by default; single-session revocation is opt-in, not universal.** A session that never turned on "single active session" (the vast majority) still cannot be individually revoked — the only levers for it are deleting the user or rotating the global session key. Turning that preference on makes a new login on any device immediately invalidate the account's previous session.
+- **TOTP 2FA, single-active-session enforcement, sign-in history, and recovery-code alerting exist but are opt-in per account, off by default, and each independently toggleable** from Settings → Security. An account that leaves all four off is unaffected by any of them: no history or recovery-code alert. The server still checks the password-change cutoff. There is still no admin-facing "force disable 2FA" affordance for a member who has lost both their authenticator and all recovery codes — the local admin's only lever today is manually deleting that account's `DATA_DIR/twofactor/<hash>.json` file on the host, mirroring the existing `local-admin.json` recovery path above. Note also that TOTP codes are single-use: signing in twice inside the same 30-second step requires waiting for the authenticator to roll to the next code.
+- **Individual sessions cannot be revoked on demand.** Changing a local password invalidates the account’s previous sessions. Single active session enforcement is optional. Turning that preference on makes a new login on any device immediately invalidate the account's previous session.
 - **Flat admin/member roles.** There is no per-project "owner" tier. Any project member can read and change that project's secrets and edit its membership. Sharing a project shares its secrets.
-- **Application web services are still reachable across the shared LXD bridge.** Public app routes check project membership and a running installation, but project containers have no lateral network isolation. A process inside another project container can connect directly to an application's unauthenticated port while it is installed. See the [threat model](threat-model.md).
-- **Public sharing covers app previews only, and is bearer-token access.** A project member can hand out a time-boxed public link to one `<slug>--<port>.dev.<host>` preview (default 24h, max 30 days, revocable, SHA-256-hashed at rest). Everything else — application web routes, the Agent Browser on port 6080, and the main application — still requires an invited account, and there is still no way to give an outsider read-only access to chats or files. Anyone who obtains a link is the viewer: there is no per-recipient identity, no password on the link, and no audit trail of who opened it. *(`backend/internal/service/share/`)*
+- **Public sharing covers app previews only, and is bearer-token access.** A project member can hand out a time-boxed public link to one `<slug>--<port>.dev.<host>` preview (default 24h, max 30 days, revocable, SHA-256-hashed at rest). Everything else — application web routes, Chromium's DevTools port, and the main application — still requires an invited account, and there is still no way to give an outsider read-only access to chats or files. Anyone who obtains a link is the viewer: there is no per-recipient identity, no password on the link, and no audit trail of who opened it. *(`backend/internal/features/projectshare/service/`)*
 
 ## Agents
 
 - **Agent modules are compiled in, not runtime plugins.** Each provider package
   owns a validated factory combining its adapter, auth, feature policy, and
   provisioning profile. A new integration still requires an explicit reviewed
-  factory entry in `internal/config/agents.go`, followed by a rebuild and
+  factory entry in `builtin.CLIs` (`features/harness/integration/builtin`), followed by a rebuild and
   deployment.
   Remote does not load third-party provider modules from configuration or
   shared objects.
@@ -81,10 +80,14 @@ These are the constraints worth understanding before you deploy or rely on remot
   but swaps the tokens it syncs back (see
   [threat model](threat-model.md) finding 8). Kimi still retains only one host
   login.
-- **MiniMax identities are installation-wide named Token Plan subscription keys.** Each key is stored in a
+- **Keys for other providers' models are installation-wide named API keys.**
+  [Claude Code or Codex with another provider's models](02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
+  such as MiniMax (Claude) or MiniMax (Codex), use administrator-managed keys.
+  Each key is stored in a
   mode-`0600` control-plane file without application-level encryption, and only
-  the chat's selected key is injected into that MiniMax run. MiniMax uses a separate `/root/.minimax`
-  runtime home, but container root can also read the other mounted provider
+  the chat's selected key is injected into that run. Each provider uses a
+  separate runtime home under `/root/.withclaude` or `/root/.withcodex`, but
+  container root can also read the other mounted provider
   homes; that separation is not a security boundary.
 - **Codex's API-key guard inspects only the host record.** Remote rejects a
   host `auth.json` explicitly marked `apikey`, clears `OPENAI_API_KEY`, and
@@ -106,21 +109,28 @@ These are the constraints worth understanding before you deploy or rely on remot
   in that tab, but not tab closure or another tab/browser/device. A background
   chat's queue sends only after that chat is opened again. Use scheduled tasks
   for host-owned future work.
-- **Session recovery drops context.** When a provider session is missing (or you switch provider mid-chat), the chat is "recovered" by replaying at most the last ~24 KB of visible transcript as plain text into a fresh session — earlier context and all tool-call state are dropped.
+- **Portable history cannot recreate native session state.** Forks and rewinds
+  prefer native forks at saved checkpoints. Missing or unsupported checkpoints,
+  including older history without them, and missing-session recovery start
+  fresh with retained user and assistant messages, tool calls/results and
+  attachments. A harness switch delivers the giver's native context, which
+  the giver compacts on a fork when it does not fit the receiver. Antigravity
+  cannot compact as a giver, so its history is trimmed from the oldest turn
+  instead, losing early details. A receiver can reject an export that exceeds
+  its input capacity.
 - **Provider Plan modes differ.** Remote forwards provider-native Default and
   Plan modes instead of adding workflow prompts. Claude Plan is read-only;
-  Codex and MiniMax Plan use a Codex-harness collaboration-instruction preset
+  Codex Plan, also in Codex with other providers' models, uses a Codex-harness
+  collaboration-instruction preset
   rather than an OS-level read-only sandbox. Default project runs bypass provider approvals,
   and Remote has no human-confirmation gate for irreversible or external
   actions.
-- **Provider-specific gaps.** Kimi has no fork primitive (forked Kimi chats
-  silently start fresh) and reports no usage data. Its discovered per-model
+- **Provider-specific gaps.** Kimi reports no usage data. Its discovered per-model
   Thinking choice is displayed and saved but is not forwarded to the Kimi run,
   and the currently pinned Kimi CLI rejects its advertised Plan flag with the
-  prompt mode Remote requires. Antigravity forks also
-  start fresh; print mode exposes plain streamed text rather than structured
-  tool/usage events, selected skills use explicit `SKILL.md` instruction paths
-  rather than native triggers, and Browser MCP is unavailable. Model catalogs
+  prompt mode Remote requires. Antigravity print mode exposes plain streamed
+  text rather than structured tool/usage events, and Browser MCP is
+  unavailable. Model catalogs
   reflect the installed CLI, its configuration,
   the signed-in account, and current entitlements; they are not a promise that
   every provider model in existence is available to that account. Claude Fast
@@ -141,34 +151,37 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Scheduled tasks
 
-- Recurrence resumes the same provider session and consumes context and quota.
-  Use bounded `maxRuns` where appropriate.
-- The project application must be installed and running. Stop pauses delivery;
-  uninstall deletes instance tasks.
-- Missed cron occurrences are coalesced. Claims retry after host crashes, so
-  interrupted work may repeat; delivery is at least once across restarts.
-- Definitions are created through the agent. The application popup manages
-  existing tasks but has no definition editor.
-- Legacy built-in task definitions remain on disk and must be recreated through
-  the application.
+See the [Scheduled Tasks limitations](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/limitations.md).
 
-## Previews, IDE, and the Agent Browser
+## Previews, IDE, and the Browser application
 
 - **Preview ports must be 4–5 digits.** The dev-URL scheme only routes ports 1024–65535 (`<slug>--<port>.dev.<host>`). A server on port 80/443/999 inside the container cannot be exposed without rebinding higher.
 - **Loopback-bound apps can't be previewed.** Port discovery deliberately excludes `127.0.0.1` binds, because Caddy proxies to the container's bridge address. Bind to `0.0.0.0` to get a preview URL.
 - **On-demand TLS means first-hit latency and CA dependency.** Each new project/port triggers an individual Let's Encrypt certificate at first visit, with a hard dependency on the CA being reachable and exposure to per-domain rate limits as projects × ports grow. There is no DNS-challenge wildcard option.
-- **One shared browser session per project.** The user and the agent drive the same Chromium profile and window (fixed 1366×768) — there is no per-agent or per-task browser isolation. Idle reaping counts any TCP connection to the VNC port as a viewer.
-- **Launch provisioning is best-effort.** Credential seeding, skill links, and browser tooling swallow their errors, so a container can come up missing credentials or browser tooling. Project applications are installed explicitly; install errors surface through their application status.
+- [Browser limits and shared profile behavior](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md#security-and-operating-boundaries).
+- **Launch provisioning is best-effort.** Credential seeding and skill links swallow their errors, so a container can come up missing credentials. Project applications are installed explicitly; install errors surface through their application status.
 
 ## Workspace tools and files
 
-- **Directory and search limits are fixed constants.** Listings truncate at 10,000 entries per directory; search is filename-substring only (no content search), returns at most 300 results, and gives up after visiting 200,000 entries. In-browser preview is limited to an image/audio/video/PDF allowlist; other types can't be opened inline.
-- **Archive downloads are capped.** Folder-ZIP downloads are limited to 1 GiB each with at most 2 concurrent downloads box-wide; a larger workspace simply fails.
-- **Escaping symlinks are silently omitted** from listings and downloads (a safety measure, but it can hide files).
-- **Git history detection is bounded.** Repository discovery skips a fixed directory blocklist at depth ≤ 6, so deeper or oddly-placed repos are invisible to the history UI. Commit lists cap at 200, diffs truncate at 768 KiB.
-- **The dirty-tree safety-checkpoint UI is incomplete.** The backend checkout route can stage all changes, create a `remote.futrx` checkpoint commit, and switch to a detached commit, but the current History drawer does not render the form that submits the checkpoint message. Clean the tree through Terminal or IDE before using **Switch**.
+See application-owned limits for [File Manager](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/limitations.md),
+[Terminal](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/limitations.md),
+and [Git History](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#limits).
+
+- **Git History needs a project.** It runs Git only inside the project container, never on the Remote server, so chats outside a project, which have no container, have no History drawer. Its backend answers any project member; the `workspace.git.use` permission no longer restricts it.
 
 ## Frontend
+
+If your connection drops, Remote shows an offline page. Reconnect to open a
+chat or continue working with project files. The offline page also appears in
+the installed web app, which can receive push notifications.
+
+The Terminal application can reconnect to the same shell after a dropped
+connection. It closes the shell after ten minutes without a viewer. Stopping,
+restarting, or upgrading the application ends all its shells.
+
+Remote's gateway checks project membership before forwarding requests to the
+Terminal application. Inside the container network, the Terminal service
+listens without its own login, like other application web services.
 
 - **No URL routing.** The active chat, current view, and open drawers are all in-memory state — a page refresh loses your selection, and nothing is deep-linkable.
 - **The PWA is not an offline workspace.** The main app is installable and can
@@ -176,6 +189,4 @@ These are the constraints worth understanding before you deploy or rely on remot
   service worker caches only a self-contained offline status page, not the app
   shell, chats, API data, or project content. Work cannot continue without a
   connection.
-- **Terminal shells are not durable.** The Terminal application reconnects to the same shell after a dropped connection, but ends a shell that has had no viewer for 10 minutes, and ends every shell when the application is stopped, restarted, or upgraded.
-- **The Terminal application's port is not authenticated inside the container network.** Remote's gateway checks project membership, but the service itself listens on the project container's network without credentials, as other application web services do.
 - **Automated tests cover only pure state modules.** Hooks, transport, API clients, and UI components are untested by the frontend test suite.

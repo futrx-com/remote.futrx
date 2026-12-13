@@ -4,7 +4,10 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"strconv"
 	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 type Config struct {
@@ -13,9 +16,18 @@ type Config struct {
 	DataDir      string
 	InstallDir   string
 	BaseURL      string
-	Agent        AgentOptions
+	Harness      HarnessOptions
 	Auth         AuthOptions
 	Applications ApplicationOptions
+	Audit        AuditLimits
+}
+
+// AuditLimits are the audit-log housekeeping knobs.
+type AuditLimits struct {
+	// RetentionMonths is how many monthly audit files to keep, including the
+	// current one (AUDIT_RETENTION_MONTHS, default 12). A value below 1
+	// disables the janitor and keeps every file forever.
+	RetentionMonths int
 }
 
 // ApplicationOptions are application-wide settings for installable application
@@ -25,8 +37,8 @@ type ApplicationOptions struct {
 	GoTool string
 }
 
-// AgentOptions are application-wide policies for the agent subsystem.
-type AgentOptions struct {
+// HarnessOptions are application-wide policies for the harness subsystem.
+type HarnessOptions struct {
 	// CapabilityTimeout bounds one provider's complete model/capability probe
 	// (AGENT_CAPABILITY_TIMEOUT, Go duration, default 30s, "0" disables).
 	CapabilityTimeout time.Duration
@@ -38,12 +50,13 @@ type AgentOptions struct {
 	// DegradedCapabilityCacheTTL retries fallback or warning-bearing catalogs
 	// sooner than healthy catalogs.
 	DegradedCapabilityCacheTTL time.Duration
+	// TransientCapabilityCacheTTL keeps, for only a moment, catalogs read
+	// while a project's container was not running, such as during an
+	// update, or by a probe that ran out of time.
+	TransientCapabilityCacheTTL time.Duration
 	// CredentialSyncTimeout bounds the best-effort post-run copy of refreshed
 	// provider credentials from a project container back to the host.
 	CredentialSyncTimeout time.Duration
-	// BrowserIdleTTL controls how long an agent browser stack may remain idle
-	// before the project service stops it.
-	BrowserIdleTTL time.Duration
 }
 
 // AuthOptions are application-wide policies for optional account security
@@ -72,13 +85,14 @@ func Load() Config {
 		DataDir:    envDefault("DATA_DIR", "/opt/remote.futrx/data"),
 		InstallDir: envDefault("INSTALL_DIR", "/opt/remote.futrx"),
 		BaseURL:    envDefault("BASE_URL", ""),
-		Agent: AgentOptions{
+		Harness: HarnessOptions{
 			CapabilityTimeout:          envDuration("AGENT_CAPABILITY_TIMEOUT", 30*time.Second),
 			HostCLIVersionTimeout:      15 * time.Second,
 			CapabilityCacheTTL:         24 * time.Hour,
 			DegradedCapabilityCacheTTL: 2 * time.Hour,
 			CredentialSyncTimeout:      30 * time.Second,
-			BrowserIdleTTL:             20 * time.Minute,
+
+			TransientCapabilityCacheTTL: 30 * time.Second,
 		},
 		Auth: AuthOptions{
 			PendingLoginTTL:     5 * time.Minute,
@@ -89,6 +103,9 @@ func Load() Config {
 		},
 		Applications: ApplicationOptions{
 			GoTool: envDefault("REMOTE_APPLICATION_GO", ""),
+		},
+		Audit: AuditLimits{
+			RetentionMonths: envInt("AUDIT_RETENTION_MONTHS", audit.DefaultRetentionMonths),
 		},
 	}
 }
@@ -129,6 +146,18 @@ func envDuration(key string, def time.Duration) time.Duration {
 		return def
 	}
 	parsed, err := time.ParseDuration(raw)
+	if err != nil || parsed < 0 {
+		return def
+	}
+	return parsed
+}
+
+func envInt(key string, def int) int {
+	raw := os.Getenv(key)
+	if raw == "" {
+		return def
+	}
+	parsed, err := strconv.Atoi(raw)
 	if err != nil || parsed < 0 {
 		return def
 	}

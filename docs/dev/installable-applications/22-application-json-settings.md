@@ -29,18 +29,18 @@ install script and, if needed, its application backend.
 
 ## Source and verification
 
-- [backend/internal/integration/containers/applications/registry.go](../../../backend/internal/integration/containers/applications/registry.go)
-- [backend/internal/integration/containers/applications/registry_infra_test.go](../../../backend/internal/integration/containers/applications/registry_infra_test.go)
-- [backend/internal/integration/containers/applications/registry_validation.go](../../../backend/internal/integration/containers/applications/registry_validation.go)
-- [backend/internal/service/applications/environment_test.go](../../../backend/internal/service/applications/environment_test.go)
-- [backend/internal/service/applications/install.go](../../../backend/internal/service/applications/install.go)
-- [backend/internal/service/applications/model.go](../../../backend/internal/service/applications/model.go)
-- [backend/internal/service/applications/service.go](../../../backend/internal/service/applications/service.go)
-- [backend/internal/transport/http/handlers/applications_handler.go](../../../backend/internal/transport/http/handlers/applications_handler.go)
-- [frontend/src/models/application.ts](../../../frontend/src/models/application.ts)
-- [frontend/src/services/applications/prepareInstallRequest.test.ts](../../../frontend/src/services/applications/prepareInstallRequest.test.ts)
-- [frontend/src/services/applications/prepareInstallRequest.ts](../../../frontend/src/services/applications/prepareInstallRequest.ts)
-- [frontend/src/ui/applications/ApplicationCatalog.tsx](../../../frontend/src/ui/applications/ApplicationCatalog.tsx)
+- [backend/internal/features/applications/service/catalog.go](../../../backend/internal/features/applications/service/catalog.go)
+- [backend/internal/features/applications/tests/catalog_infra_test.go](../../../backend/internal/features/applications/tests/catalog_infra_test.go)
+- [backend/internal/features/applications/service/application_validation.go](../../../backend/internal/features/applications/service/application_validation.go)
+- [backend/internal/features/applications/tests/environment_test.go](../../../backend/internal/features/applications/tests/environment_test.go)
+- [backend/internal/features/applications/service/install.go](../../../backend/internal/features/applications/service/install.go)
+- [backend/internal/features/applications/service/application.go](../../../backend/internal/features/applications/service/application.go)
+- [backend/internal/features/applications/service/service.go](../../../backend/internal/features/applications/service/service.go)
+- [backend/internal/features/applications/transport/handler.go](../../../backend/internal/features/applications/transport/handler.go)
+- [frontend/src/modules/applications/models/application.ts](../../../frontend/src/modules/applications/models/application.ts)
+- [frontend/src/modules/applications/tests/services/prepareInstallRequest.test.ts](../../../frontend/src/modules/applications/tests/services/prepareInstallRequest.test.ts)
+- [frontend/src/modules/applications/services/prepareInstallRequest.ts](../../../frontend/src/modules/applications/services/prepareInstallRequest.ts)
+- [frontend/src/modules/applications/ui/ApplicationCatalog.tsx](../../../frontend/src/modules/applications/ui/ApplicationCatalog.tsx)
 
 The included unit tests verify decisions and generated requests/commands.
 No live container installation, authenticated browser flow, or QA deployment
@@ -55,6 +55,6 @@ Verify valid and invalid direct API requests and the multiline editor.
 
 ### Responsibility boundaries
 
-- [registry_environment.go](../../../backend/internal/integration/containers/applications/registry_environment.go) — Loads and validates default files before catalog validation.
-- [environment.go](../../../backend/internal/service/applications/environment.go) — Validates structured environment values without performing installation.
-- [useApplicationInstallForm.ts](../../../frontend/src/state/hooks/applications/useApplicationInstallForm.ts) — Owns form state and submission; the dialog renders fields and the request service validates the payload.
+- [application_load.go](../../../backend/internal/features/applications/service/application_load.go) — Loads and validates default files before catalog validation.
+- [environment.go](../../../backend/internal/features/applications/service/environment.go) — Validates structured environment values without performing installation.
+- [useApplicationInstallForm.ts](../../../frontend/src/modules/applications/hooks/useApplicationInstallForm.ts) — Owns form state and submission; the dialog renders fields and the request service validates the payload.

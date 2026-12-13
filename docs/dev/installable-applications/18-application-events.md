@@ -13,7 +13,7 @@ event is not acceptable.
 
 Remote keeps its core domain events strongly typed. `ApplicationPublisher`
 publishes typed catalog and installed-copy transitions inside
-`backend/internal/lifecycle`. `ApplicationEventBridge` translates those facts
+`backend/internal/core/events`. `ApplicationEventBridge` translates those facts
 into the public dynamic `applications.Event` envelope.
 
 Application backends emit and consume only the dynamic contract. Event code is
@@ -25,7 +25,7 @@ does not implement the publisher runtime:
 Application service
     -> typed ApplicationPublisher
     -> ApplicationEventBridge
-    -> bounded EventBus queue
+    -> bounded ApplicationBus queue
     -> bounded application delivery queue
     -> matching running backends
 
@@ -33,13 +33,13 @@ Application backend process
     -> backend/lifecycle business event
     -> core-owned Runtime.Events emitter
     -> manifest validation and trusted source stamping
-    -> bounded EventBus queue
+    -> bounded ApplicationBus queue
     -> bounded application delivery queue
     -> matching running backends
 ```
 
 Core code that genuinely needs the dynamic feed may subscribe directly to
-`lifecycle.EventBus`. That subscription is explicit composition-root wiring;
+`coreevents.ApplicationBus`. That subscription is explicit composition-root wiring;
 there is no package singleton, reflection, or automatic discovery. The bus
 invokes direct core callbacks asynchronously on one ordered worker. Callbacks
 must still be fast and honor shutdown cancellation because one slow callback
@@ -306,9 +306,9 @@ identify a catalog entry; instance events identify an installed copy.
 
 | Event | Kind | Emitted after |
 |---|---|---|
-| `added` | catalog | A new uploaded package is stored, validated, and in the live catalog |
-| `updated` | catalog | An uploaded package replacement is stored, validated, and live |
-| `deleted` | catalog | Cascade uninstall has completed and the uploaded package has left the catalog |
+| `added` | catalog | A marketplace release of a new application is stored, validated, and in the live catalog |
+| `updated` | catalog | A replacement release of a stored package is stored, validated, and live |
+| `deleted` | catalog | Cascade uninstall has completed and the stored package has left the catalog |
 | `installed` | instance | Provisioning, backend startup, and the final running record succeed |
 | `uninstalled` | instance | Teardown and deletion of the installed record succeed |
 | `started` | instance | A stopped copy reaches and persists running state |
@@ -342,11 +342,11 @@ For a global instance, `scope` is `global` and `projectId` is omitted. In these
 core events, `Source.ApplicationID` identifies Remote as the emitter while the
 payload's `applicationId` identifies the subject application.
 
-Built-in catalog entries loaded at startup do not emit `added`. Rejected or
+Catalog entries loaded at startup do not emit `added`. Rejected or
 failed operations emit nothing. Install emits only `installed`; start emits
 only `started`. Same-state start/stop requests and automatic upgrades do not
 invent transitions. Retry cleanup is silent, and a successful retry emits one
-`installed`. Removing an uploaded package emits committed `uninstalled` events
+`installed`. Removing a stored package emits committed `uninstalled` events
 for its copies before `deleted`.
 
 ## Delivery and overload
@@ -354,7 +354,7 @@ for its copies before `deleted`.
 The event bus is in-memory and has no persistence, replay, acknowledgement, or
 retry. It has two deliberate bounded asynchronous boundaries:
 
-- `EventBus.Publish` snapshots the current core subscribers, copies the event,
+- `ApplicationBus.Publish` snapshots the current core subscribers, copies the event,
   and nonblockingly enqueues it on a 256-event, drop-new queue;
 - one bus worker invokes each accepted snapshot in publication and registration
   order using its process-lifecycle context, not the producer's request context;
@@ -392,7 +392,7 @@ subscriber registered after an event is published receives no history. Write
 handlers so duplicate-safe behavior is easy if a producer later retries at its
 own domain level, but do not assume this facility itself retries.
 
-The application service registers its router with `EventBus` during service
+The application service registers its router with `ApplicationBus` during service
 construction and unregisters it when the service closes or its lifecycle
 context ends. Process shutdown joins that worker before stopping backend
 children, so an accepted event cannot lazily relaunch a process after the host

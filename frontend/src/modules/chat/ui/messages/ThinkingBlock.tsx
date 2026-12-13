@@ -1,0 +1,50 @@
+import { useBidi } from "@/modules/chat/hooks/useBidi.ts";
+import { useState } from "preact/hooks";
+import { Brain, ChevronRight } from "@/core/ui/icons.tsx";
+
+export function ThinkingBlock({
+  text,
+  active,
+}: {
+  text: string;
+  active: boolean;
+}) {
+  const { getTextDirection, getTextAlignClass } = useBidi();
+
+  const [open, setOpen] = useState(false);
+  const dir = getTextDirection(text);
+  const align = getTextAlignClass(text);
+
+  return (
+    <div class="min-w-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        class="turn-step group -mx-1.5 rounded-lg px-1.5 text-left transition-colors hover:text-ink-100"
+      >
+        <span class="step-icon text-ink-400" aria-hidden="true">
+          <Brain class="h-4 w-4" />
+        </span>
+        <span class={active ? "shimmer-text font-medium" : ""}>
+          {active ? "Thinking" : "Thought"}
+        </span>
+        <ChevronRight
+          class={`h-3.5 w-3.5 flex-none text-ink-400 transition-[transform,opacity] duration-200
+                  ${open ? "rotate-90" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`}
+          aria-hidden="true"
+        />
+      </button>
+      {open && (
+        <div
+          dir={dir}
+          style={{ unicodeBidi: "plaintext" }}
+          class={`turn-enter ml-[7px] mt-1 whitespace-pre-wrap border-l border-line-strong py-1 pl-4 text-[13px] leading-[1.65] text-ink-300 [overflow-wrap:anywhere] ${align}`}
+          aria-busy={active}
+        >
+          {text}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -7,26 +7,26 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
-	agentcapability "github.com/futrx-com/remote.futrx.com/internal/service/agent/capability"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
 )
 
 type stubAgentCapabilitiesService struct {
-	query agentcapability.ListQuery
+	query harnesscapability.ListQuery
 }
 
 func (s *stubAgentCapabilitiesService) List(
 	_ context.Context,
-	query agentcapability.ListQuery,
-) ([]agent.Capabilities, error) {
+	query harnesscapability.ListQuery,
+) ([]harnessservice.Capabilities, error) {
 	s.query = query
-	return []agent.Capabilities{{
-		Provider: agent.ProviderCodex,
+	return []harnessservice.Capabilities{{
+		Provider: harnessservice.ProviderCodex,
 		Label:    "Codex",
-		Source:   agent.CapabilitySourceLive,
-		Models:   []agent.ModelCapability{},
-		Modes:    []agent.CapabilityOption{},
+		Source:   harnessservice.CapabilitySourceLive,
+		Models:   []harnessservice.ModelCapability{},
+		Modes:    []harnessservice.CapabilityOption{},
 	}}, nil
 }
 
@@ -38,7 +38,7 @@ func TestAgentCapabilitiesHandlerReturnsProjectCatalog(t *testing.T) {
 		"/api/agent-capabilities?projectId=project-1&refresh=1",
 		nil,
 	)
-	request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: "session-token"})
+	request.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: "session-token"})
 	response := httptest.NewRecorder()
 
 	handler.HandleCollection(response, request)
@@ -50,12 +50,12 @@ func TestAgentCapabilitiesHandlerReturnsProjectCatalog(t *testing.T) {
 		t.Fatalf("unexpected query: %+v", service.query)
 	}
 	var body struct {
-		Providers []agent.Capabilities `json:"providers"`
+		Providers []harnessservice.Capabilities `json:"providers"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
 		t.Fatal(err)
 	}
-	if len(body.Providers) != 1 || body.Providers[0].Provider != agent.ProviderCodex {
+	if len(body.Providers) != 1 || body.Providers[0].Provider != harnessservice.ProviderCodex {
 		t.Fatalf("unexpected response: %+v", body)
 	}
 }

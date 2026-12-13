@@ -76,55 +76,8 @@ This link is mandatory, including for small changes and draft pull requests.
 **A pull request that is not connected to an issue will be rejected and closed
 without review.**
 
-## Architecture
+## Development
 
-remote.futrx has a Preact/Vite frontend, a Go backend, a catalog of installable
-applications, and infrastructure scripts for installation and updates. Keep
-changes inside the existing boundaries and follow the patterns in the code
-around them. For deeper implementation details, read the
-[development documentation](docs/dev/).
-
-## Development setup
-
-Use the commands below to build, test, and run the project locally. Before you
-start, also read [AGENTS.md](AGENTS.md) for the repository-specific development
-and QA workflow, including how to deploy and verify frontend, backend,
-installation, and update changes.
-
-### Prerequisites
-
-- Go 1.25+
-- Node.js 22.14+
-- Linux with LXD only when running the complete application; builds and most
-  tests also work without LXD
-
-### Backend
-
-Build and test the backend:
-
-```bash
-cd backend
-go build ./...
-go test ./...
-go run ./cmd/remote
-```
-
-The backend listens on port `7682` by default. From the repository root, also
-build and test the separate application-catalog module:
-
-```bash
-go build ./...
-go test ./...
-```
-
-### Frontend
-
-```bash
-cd frontend
-npm install
-npm test
-npm run dev
-```
-
-The frontend runs on port `5174` and proxies API and WebSocket requests to the
-backend on port `7682`. Run `npm run build` before submitting frontend changes.
+Setting up and running the project, the architecture rules and checks for
+each part of the code, and testing a change on a QA server are all in
+[`.development/`](.development/README.md).

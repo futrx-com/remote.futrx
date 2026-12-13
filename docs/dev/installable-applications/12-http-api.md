@@ -6,7 +6,7 @@ authorization per route. The separate `/agent-api/applications/` route uses a
 temporary bearer grant for an agent turn, as described below.
 
 Routes are registered in
-[`applications_handler.go`](../../../backend/internal/transport/http/handlers/applications_handler.go);
+[`features/applications/transport/handler.go`](../../../backend/internal/features/applications/transport/handler.go);
 project-scoped routes are delegated there by `project_handler.go` after project
 membership has been verified.
 
@@ -48,15 +48,17 @@ project UI uses the same catalog.
 This lists what *can* be installed. It grants nothing — see
 `/api/applications/ui` below.
 
-Each entry also carries `"source"`: `"builtin"` for an application compiled into the
-server, `"uploaded"` for one that came from an uploaded package. It is stamped
-by the registry, never read from `application.json`.
+Each entry also carries `"source"`: `"uploaded"` for one from the package store
+(a marketplace release), `"builtin"` for an application compiled into the
+server. It is stamped by the registry, never read from `application.json`.
 
-### Packages
+### Packages and marketplace releases
 
-`GET`, `POST` and `DELETE` on `/api/applications/packages[/{id}]` manage
-uploaded application packages. All admin-only; documented in full in
-[16 — Uploaded packages](16-uploaded-packages.md#http).
+`GET /api/applications/marketplace` and
+`POST /api/applications/marketplace/{id}/{version}` list and add marketplace
+releases; `GET` and `DELETE` on `/api/applications/packages[/{id}]` list and
+remove stored packages. There is no upload route. All admin-only; documented in
+full in [16 — Application packages](16-uploaded-packages.md#http).
 
 ### `GET /api/applications/catalog/{applicationID}/ui/{path}`
 
@@ -305,7 +307,7 @@ the provider run ends; do not persist them as application or project secrets.
 | `503` | application tools unavailable or another host/backend failure |
 
 An admitted call returns the application's own response status. Implementation:
-[`agent_applications_handler.go`](../../../backend/internal/transport/http/handlers/agent_applications_handler.go).
+[`transport/agent_handler.go`](../../../backend/internal/features/applications/transport/agent_handler.go).
 
 ## Application-to-agent controls
 

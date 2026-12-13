@@ -1,0 +1,4 @@
+{
+  "id": "retire-provider-instruction-files",
+  "description": "Removes obsolete instruction files that Remote generated in the Claude, Codex, and MiniMax home directories. Preserves files that share a hash marker if any file in the group was edited."
+}

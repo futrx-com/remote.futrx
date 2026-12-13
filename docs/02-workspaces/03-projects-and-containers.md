@@ -46,8 +46,9 @@ flowchart LR
 
     Workspace --> Mount["Bind-mounted at /workspace"]
     Homes --> Codex["Mounted at /root/.codex"]
-    Homes --> MiniMax["Mounted at /root/.minimax"]
     Homes --> Claude["Mounted at /root/.claude"]
+    Homes --> WithClaude["Mounted at /root/.withclaude"]
+    Homes --> WithCodex["Mounted at /root/.withcodex"]
     Homes --> Kimi["Mounted at /root/.kimi-code"]
     Homes --> Antigravity["Mounted at /root/.gemini/antigravity-cli"]
     Container --> RootFS["Replaceable root filesystem"]
@@ -102,23 +103,23 @@ instruction and skill targets rather than only the currently selected
 provider's target.
 
 Profiles may also publish non-secret runtime assets for the selected agent.
-MiniMax uses this path for its Codex model catalog; the selected named Token Plan
-subscription key is injected only into that run and is never written into the template.
+Codex with other providers' models (`withcodex-*`, such as MiniMax (Codex))
+uses this path for each provider's Codex model catalog; the selected named API
+key is injected only into that run and is never written into the catalog.
 
 The reusable Ubuntu 24.04 base image contains:
 
-- Node.js 22, Git, SSH client, `jq`, build tools, Python, and GitHub CLI.
-- Claude Code, Codex, Kimi Code, and Antigravity at pinned versions. MiniMax
-  reuses the pinned Codex CLI with an isolated provider configuration.
-- The Agent Browser stack and Chromium.
+- Node.js 24, Git, SSH client, `jq`, build tools, Python, and GitHub CLI.
+- Claude Code, Codex, Kimi Code, and Antigravity at pinned versions. Claude
+  Code and Codex with other providers' models, such as MiniMax (Claude) and
+  MiniMax (Codex), reuse the pinned Claude Code and Codex CLIs with an
+  isolated home per provider.
 
 Launch-time provisioning then:
 
 1. Seeds or synchronizes registered agent credentials into project credential locations, primarily the durable provider homes.
 2. Links agent skill directories into the workspace.
-3. Publishes current browser scripts and browser skill.
-4. Applies browser process limits.
-5. Installs project applications separately when requested.
+3. Installs project applications, including Browser, separately when requested.
 
 When a prompt selects **Scheduled Tasks**, Remote also publishes the
 provider-neutral `remote-schedule` CLI and skill under `/workspace` before
@@ -202,7 +203,7 @@ Fleet CPU, memory, and process defaults are reapplied best-effort: an applicatio
 
 ## Port discovery
 
-The backend runs `ss` inside a running container and returns non-loopback TCP listeners on allowed ports from 1024 through 65535. The browser drawer turns a selected listener into a `slug--port.dev` URL.
+The backend runs `ss` inside a running container and returns non-loopback TCP listeners on allowed ports from 1024 through 65535. Each listener is reachable at its `slug--port.dev` URL, and the discovered ports feed the project sharing settings.
 
 ## Deletion
 
@@ -210,7 +211,7 @@ The current backend deletion path removes the LXD container, project metadata, t
 
 ## Code map
 
-- Project policy: [`backend/internal/service/project/service.go`](../../backend/internal/service/project/service.go)
+- Project policy: [`backend/internal/features/project/service/service.go`](../../backend/internal/features/project/service/service.go)
 - Container lifecycle: [`backend/internal/service/container/lifecycle/service.go`](../../backend/internal/service/container/lifecycle/service.go)
-- Project handler: [`backend/internal/transport/http/handlers/project_handler.go`](../../backend/internal/transport/http/handlers/project_handler.go)
-- Project UI: [`frontend/src/ui/projects/ProjectContainersPage.tsx`](../../frontend/src/ui/projects/ProjectContainersPage.tsx)
+- Project handler: [`backend/internal/features/project/transport/handler.go`](../../backend/internal/features/project/transport/handler.go)
+- Project UI: [`frontend/src/pages/projects/settings`](../../frontend/src/pages/projects/settings)

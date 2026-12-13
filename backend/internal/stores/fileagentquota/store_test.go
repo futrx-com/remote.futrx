@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
-	agentquota "github.com/futrx-com/remote.futrx.com/internal/service/agent/quota"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 )
 
 func TestLoadFallbacks(t *testing.T) {
@@ -52,12 +52,12 @@ func TestSaveRoundTripAndPermissions(t *testing.T) {
 		t.Fatal(err)
 	}
 	zero := 0.0
-	want := []agentquota.AccountQuota{
-		{Provider: "codex", Session: &agent.Quota{
-			Window: agent.QuotaWindowSession, UsedPercent: &zero, MeasuredAt: 123,
+	want := []harnessquota.AccountQuota{
+		{Provider: "codex", Session: &harnessservice.Quota{
+			Window: harnessservice.QuotaWindowSession, UsedPercent: &zero, MeasuredAt: 123,
 		}},
-		{Provider: "codex", AccountID: "work", Weekly: &agent.Quota{
-			Window: agent.QuotaWindowWeekly, Status: "allowed", MeasuredAt: 456,
+		{Provider: "codex", AccountID: "work", Weekly: &harnessservice.Quota{
+			Window: harnessservice.QuotaWindowWeekly, Status: "allowed", MeasuredAt: 456,
 		}},
 	}
 	if err := store.Save(context.Background(), want); err != nil {

@@ -4,7 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 // containerLXDInspector translates LXD instance configuration and runtime
@@ -73,7 +74,7 @@ type instanceState struct {
 	} `json:"network"`
 }
 
-func (i *containerLXDInspector) inspectConfiguration(ctx context.Context, name string, out *serviceproject.ContainerInspect) {
+func (i *containerLXDInspector) inspectConfiguration(ctx context.Context, name string, out *projectservice.ContainerInspect) {
 	cfg, err := i.queryInstance(ctx, name)
 	if err != nil {
 		return
@@ -93,23 +94,23 @@ func (i *containerLXDInspector) inspectConfiguration(ctx context.Context, name s
 		disk = root["size"]
 	}
 	if cpu, memory := cfg.effectiveConfig("limits.cpu"), cfg.effectiveConfig("limits.memory"); cpu != "" || memory != "" || disk != "" {
-		out.Limits = &serviceproject.ContainerLimits{CPU: cpu, Memory: memory, Disk: disk}
+		out.Limits = &project.ContainerLimits{CPU: cpu, Memory: memory, Disk: disk}
 	}
 	if workspace, ok := cfg.Devices["workspace"]; ok {
-		out.Workspace = &serviceproject.WorkspaceInfo{
+		out.Workspace = &projectservice.WorkspaceInfo{
 			HostSource:    workspace["source"],
 			ContainerPath: workspace["path"],
 		}
 	}
 }
 
-func (i *containerLXDInspector) inspectRuntime(ctx context.Context, name string, out *serviceproject.ContainerInspect) {
+func (i *containerLXDInspector) inspectRuntime(ctx context.Context, name string, out *projectservice.ContainerInspect) {
 	state, err := i.queryInstanceState(ctx, name)
 	if err != nil {
 		return
 	}
 	out.PID = state.PID
-	out.Resources = &serviceproject.ResourceInfo{
+	out.Resources = &projectservice.ResourceInfo{
 		Processes:          state.Processes,
 		MemoryCurrentBytes: state.Memory.Usage,
 		MemoryPeakBytes:    state.Memory.UsagePeak,
@@ -128,7 +129,7 @@ func (i *containerLXDInspector) inspectRuntime(ctx context.Context, name string,
 		for _, address := range network.Addresses {
 			addresses = append(addresses, address.Address+"/"+address.Netmask)
 		}
-		out.Network = append(out.Network, serviceproject.NetworkInterface{
+		out.Network = append(out.Network, projectservice.NetworkInterface{
 			Name:          name,
 			State:         network.State,
 			Type:          network.Type,

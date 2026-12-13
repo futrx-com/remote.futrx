@@ -1,35 +1,45 @@
 package httphandlers
 
 import (
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+
 	"context"
 	"net/http"
 
-	agentquota "github.com/futrx-com/remote.futrx.com/internal/service/agent/quota"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
+	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 )
 
-// AgentQuotaService reports each provider account's plan windows, asking the
+// HarnessQuotaService reports each provider account's plan windows, asking the
 // providers again when its last answer is out of date.
 type AgentQuotaService interface {
 	Refresh(ctx context.Context)
-	View() []agentquota.AccountView
+	View() []harnessquota.AccountView
 }
 
-// AgentQuotaHandler serves the Usage tab's plan-limits section.
+// HarnessQuotaHandler serves the Usage tab's plan-limits section.
 type AgentQuotaHandler struct {
-	quota AgentQuotaService
-	auth  *serviceauth.Service
+	accountAccess *harnessaccountaccess.Service
+	quota         AgentQuotaService
+	auth          *authservice.Service
 }
 
-// agentQuotaResponse lists readings by provider account. Account IDs are the
+// harnessQuotaResponse lists readings by provider account. Account IDs are the
 // saved-account IDs from the agent-auth snapshot, which owns their labels.
 type agentQuotaResponse struct {
-	Accounts []agentquota.AccountView `json:"accounts"`
+	Accounts []harnessquota.AccountView `json:"accounts"`
 }
 
-func NewAgentQuotaHandler(quota AgentQuotaService, auth *serviceauth.Service) *AgentQuotaHandler {
+func NewAgentQuotaHandler(quota AgentQuotaService, auth *authservice.Service) *AgentQuotaHandler {
 	return &AgentQuotaHandler{quota: quota, auth: auth}
+}
+
+func (h *AgentQuotaHandler) WithAccountAccess(access *harnessaccountaccess.Service) *AgentQuotaHandler {
+	h.accountAccess = access
+	return h
 }
 
 func (h *AgentQuotaHandler) RegisterRoutes(mux *http.ServeMux) {
@@ -46,7 +56,7 @@ func (h *AgentQuotaHandler) RegisterRoutes(mux *http.ServeMux) {
 func (h *AgentQuotaHandler) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodGet {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	if h == nil || h.quota == nil {
@@ -54,19 +64,34 @@ func (h *AgentQuotaHandler) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.auth != nil {
-		email, err := httptransport.NewPrincipalResolver(h.auth).Email(r)
+		email, err := callerEmailFromRequest(r, h.auth)
 		if err != nil || email == "" {
-			httptransport.SendErr(w, http.StatusUnauthorized, "authentication required")
+			coretransport.SendErr(w, http.StatusUnauthorized, "authentication required")
 			return
 		}
 	}
 	h.quota.Refresh(r.Context())
-	sendAgentQuota(w, h.quota.View())
+	accounts := h.quota.View()
+	if h.accountAccess != nil {
+		visible := make([]harnessquota.AccountView, 0, len(accounts))
+		for _, a := range accounts {
+			allowed, err := h.accountAccess.CanViewAccount(r.Context(), harnessservice.ProviderID(a.Provider), a.AccountID)
+			if err != nil {
+				accesshandler.SendError(w, err)
+				return
+			}
+			if allowed {
+				visible = append(visible, a)
+			}
+		}
+		accounts = visible
+	}
+	sendAgentQuota(w, accounts)
 }
 
-func sendAgentQuota(w http.ResponseWriter, accounts []agentquota.AccountView) {
+func sendAgentQuota(w http.ResponseWriter, accounts []harnessquota.AccountView) {
 	if accounts == nil {
-		accounts = []agentquota.AccountView{}
+		accounts = []harnessquota.AccountView{}
 	}
-	httptransport.SendJSON(w, http.StatusOK, agentQuotaResponse{Accounts: accounts})
+	coretransport.SendJSON(w, http.StatusOK, agentQuotaResponse{Accounts: accounts})
 }

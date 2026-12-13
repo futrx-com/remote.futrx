@@ -25,18 +25,59 @@ Before writing code, answer these questions:
 Choose one stable ID matching `[a-z][a-z0-9-]*`. Provider IDs appear in chats,
 sessions, skills, settings, routes, and capability results, so changing one is
 a data migration, not a cosmetic rename. A built-in may add a named
-`agent.ProviderID` constant in
-[`model.go`](../../../backend/internal/agent/model.go), but the catalog—not the
+`harness.ProviderID` constant in
+[`model.go`](../../../backend/internal/features/harness/service/provider.go), but the catalog—not the
 constant—registers it.
+
+## Prefer the adapter contract
+
+A new harness should implement the harness adapter
+([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md))
+and register `runner.NewFactory(Adapter{}, host)` as its `NewFactory`, as
+every built-in harness does. The bridge in
+[`integration/runner`](../../../backend/internal/features/harness/integration/runner/bridge.go)
+then derives the descriptor and profile from the manifest and supplies the
+provider, its `Run`, and the sign-in binding. It runs external, pasted-code,
+device-code, and api-key sign-in, or none, with a file-based login in files
+or a folder, copied into projects before each run and, when runs refresh it,
+back after each one; an api-key method's keys, one or several named, reach
+each run in their variables. A pasted-code or device-code login kept in files
+may keep saved accounts: the adapter implements `AccountKeeper`, and the bridge runs each account in its
+own isolated home, checks permissions before and after preparation, leases
+the login, and offers a refreshed login back to its account. With
+`Platform.Quota`, the adapter's `QuotaReader` reads each login's plan
+limits. The manifest's `Compaction` section declares the harness's
+compaction rules (start from `compaction.DefaultRules`), the most its CLI
+takes in one message, and what the CLI lets Remote set about its own
+compaction; `Launch` passes `Run.Compaction`'s auto rules to the CLI. Its
+`Skills` section lists the folders the CLI reads skills from, as the CLI's
+documentation gives them, and the adapter writes the selected skills
+(`Run.Message.Skills`) into the message the way the CLI invokes them. Saved
+accounts of a login kept in a folder, and a key form other than one secret
+field, are not run yet. The rest of this page covers the decisions every
+harness makes.
+
+[`kimi/`](../../../backend/internal/features/harness/integration/kimi/) shows
+the adapter's harder parts: a device-code login kept in a folder that runs
+refresh, a prompt too large for one argument (`LaunchSpec.Program`), failures
+classified from stderr, and a context export that holds a JSON-RPC
+conversation with its CLI (`adapter.Pusher`) and reads a local server the CLI
+starts (`Machine.Fetch`).
+[`claude/`](../../../backend/internal/features/harness/integration/claude/)
+shows saved accounts (`AccountKeeper`), a login file kept beside the CLI
+home (`Home.Beside`), plan limits read over a two-way exchange, forks at a
+completed turn (`ForkAtCheckpoint`, with `Failure.Run` telling the
+checkpoint the run named from another), and a compaction run through the
+`Machine` with instructions in a private file (`Machine.WriteFile`).
 
 ## Create the provider package
 
 Use the existing packages under
-[`backend/internal/integration/agents`](../../../backend/internal/integration/agents) as examples. A
+[`backend/internal/features/harness/integration`](../../../backend/internal/features/harness/integration) as examples. A
 typical integration looks like:
 
 ```text
-backend/internal/integration/agents/acme/
+backend/internal/features/harness/integration/acme/
 ├── factory.go              complete module declaration and construction
 ├── provider.go             Provider implementation and dependencies
 ├── command.go              provider-native launch arguments and environment
@@ -55,7 +96,7 @@ catalogs, credential formats, or session extraction into shared services.
 
 ## Implement runtime and discovery
 
-Implement `agent.Provider`:
+Implement `harness.Provider`:
 
 1. `ID` returns the exact stable ID declared by the factory.
 2. `Capabilities` probes the selected host or project execution environment,
@@ -63,10 +104,21 @@ Implement `agent.Provider`:
    controls, modes, defaults, warnings, and availability. Warning and
    unavailability text is user-facing: keep it concise and do not copy raw CLI
    output or credentials into it.
-3. `Run` translates `agent.RunRequest` into the native CLI/protocol, honors
-   context cancellation, and emits normalized `agent.Event` values.
+3. `Run` translates `harness.RunRequest` into the native CLI/protocol, honors
+   context cancellation, and emits normalized `harness.Event` values.
 
-Use the injected `agent.ProjectPreparer` rather than importing project-service
+The bridge supplies `Run`: it grants access and reserves the account,
+prepares the host or project target in the account's isolated home when the
+run uses one, calls the adapter's `Preparer` and `Launch`, checks access
+again (preparation can take long), verifies a resume that must stay in the
+account's isolated home against the adapter's `SessionFiles`, runs the CLI
+through a `Session` driven by the adapter's `Protocol`, and copies a
+refreshed login back. The adapter supplies only what is native to the CLI:
+its arguments, how its output becomes events, and how its failures map to
+shared errors such as `ErrSessionNotFound` or `ErrContextLimit`. See the
+Codex adapter for a two-way protocol, and Claude's for a one-way stream.
+
+Use the injected `harness.ProjectPreparer` rather than importing project-service
 models or copying the start/provision/secret sequence. The generic module
 factory constructs it; declare only genuine differences with
 `module.WithProjectPreparation`. Its callback dependencies do not expose the
@@ -81,7 +133,7 @@ the required normalization and failure behavior.
 Add the compile-time assertion near the factory:
 
 ```go
-var _ agent.Provider = (*Provider)(nil)
+var _ harness.Provider = (*Provider)(nil)
 ```
 
 ## Declare provisioning policy
@@ -98,7 +150,7 @@ CLI also needs one so the updater can converge the host binary. Declare:
   templates as needed.
 
 Add the version to
-[`provisioning/versions.env`](../../../backend/internal/agent/provisioning/versions.env)
+[`provisioning/versions.env`](../../../backend/internal/features/harness/service/provisioning/versions.env)
 and read it through `provisioning.MustCLIVersion`; use `MustPin` for associated
 checksums. Do not duplicate literal pins in provider code, tests, or docs.
 
@@ -112,8 +164,8 @@ an upgrade. See [Provisioning and updates](05-provisioning-and-updates.md).
 Use [`internal/config`](../../../backend/internal/config) only for application
 composition and cross-provider deployment policy. The current global agent
 settings are the capability-probe deadline, host CLI version-probe deadline,
-healthy/degraded capability-cache TTLs, post-run credential-sync timeout, and
-agent-browser idle TTL. Config loads those values and injects service-owned
+healthy/degraded capability-cache TTLs, and post-run credential-sync timeout.
+Config loads those values and injects service-owned
 option values; provider packages must not import `internal/config`.
 
 Keep provider-specific policy in the provider package:
@@ -136,7 +188,7 @@ the upstream CLI—owns it.
 example is illustrative:
 
 ```go
-const providerID agent.ProviderID = "acme"
+const providerID harness.ProviderID = "acme"
 
 func NewFactory() (module.Factory, error) {
     profile := Profile()
@@ -150,14 +202,13 @@ func NewFactory() (module.Factory, error) {
         Features: module.Features{
             Sessions:       module.SessionSupport{Resume: true},
             Skills:         module.SkillsInstructions,
-            BrowserTools:   true,
             ApplicationTools: true,
         },
     }, &profile, func(
         deps module.Dependencies,
         validatedProfile *provisioning.Profile,
     ) (module.Components, error) {
-        binding := agentauth.NewDeviceBinding(providerID, NewAuth())
+        binding := harnessauth.NewDeviceBinding(providerID, NewAuth())
         return module.Components{
             Provider: newProvider(
                 deps.ProjectPreparer,
@@ -168,8 +219,7 @@ func NewFactory() (module.Factory, error) {
             Auth: &binding,
         }, nil
     }, module.WithProjectPreparation(module.ProjectPreparationPolicy{
-        BrowserAssets:     true,
-        BrowserMCPRuntime: true,
+        SkillLinksRequired: true,
     }))
 }
 
@@ -184,8 +234,6 @@ Declare only the preparation differences the adapter needs:
 | `CredentialErrorOperation` | Replaces the shared prefix for credential precheck or seeding failures. |
 | `BeforeCredentials` | Receives an isolated profile clone immediately before generic credential seeding; it runs only when the profile has credential policy. |
 | `SkillLinksRequired` | Makes workspace compatibility-link failure fatal instead of best effort. |
-| `BrowserAssets` | Re-publishes the shared browser skill and script on every prepared run; failures remain best effort. |
-| `BrowserMCPRuntime` | When a policy-gated request enables Browser, provisions MCP and starts browser core; failures are fatal and the descriptor must declare `BrowserTools`. |
 
 With no option, a project-scoped module still receives the common default
 preparer: project reconciliation, CLI readiness, profile credentials,
@@ -221,8 +269,7 @@ settings, such as the validated CLI binary. A provider callback never receives
 the credential push port; pre-run seeding belongs to shared preparation.
 
 Factory validation rejects project-preparation policy on a host-only module,
-Browser MCP runtime preparation without `BrowserTools`, and credential hooks
-or credential-error overrides when the profile has no credential policy. A nil
+and credential hooks or credential-error overrides when the profile has no credential policy. A nil
 factory option is also invalid.
 
 If the new module should be the default, remove the current default declaration
@@ -231,34 +278,52 @@ the module supports `host`, because defaults must be usable for loose chats.
 
 ## Register it
 
-Add only the factory constructor to the ordered builder list in
-[`config/agents.go`](../../../backend/internal/config/agents.go):
+Add the package folder and its factory constructor to the ordered list in
+[`builtin.CLIs`](../../../backend/internal/features/harness/integration/builtin/builtin.go):
 
 ```go
-builders := []module.FactoryBuilder{
-    claude.NewFactory,
-    codex.NewFactory,
-    minimax.NewFactory,
-    kimi.NewFactory,
-    antigravity.NewFactory,
-    acme.NewFactory,
+return []CLI{
+    {Package: "claude", NewFactory: claude.NewFactory},
+    // ...
+    {Package: "antigravity", NewFactory: antigravity.NewFactory},
+    {Package: "acme", NewFactory: acme.NewFactory},
 }
 ```
+
+The [conformance suite](../../../backend/internal/features/harness/tests/conformance_test.go)
+runs every CLI in that list, and fails while a CLI package with a `factory.go`
+is missing from it.
 
 The selected position controls presentation and fallback-default order. Do not
 add a package `init`, a global mutable registry, a hard-coded auth card, a
 separate host installer entry, or a separate base-image entry. Catalog
 descriptors and profile projections drive those generic paths.
 
-The frontend accepts provider IDs as strings and renders existing auth modes,
-models, controls, and feature metadata generically. Provider-specific frontend
-code is needed only for an intentionally new contract or bespoke product
-surface, not for ordinary registration. New providers use the generic
-provider-keyed session map; do not add another legacy `...SessionID` field.
+The frontend accepts provider IDs as strings and renders the existing auth
+modes, models, controls, and feature metadata from shared contracts. Ordinary
+provider registration uses these generic surfaces. Add provider-specific
+frontend code when a new contract or product surface requires it. New
+providers use the shared provider-keyed session map. Do not add another legacy
+`...SessionID` field.
 
 ## Test the complete module
 
-Add focused tests for every provider-owned boundary:
+Every CLI first passes the conformance suite in
+[`internal/features/harness/tests/conformance_test.go`](../../../backend/internal/features/harness/tests/conformance_test.go),
+which runs all of them through the same contract: descriptor and profile
+rules, host paths that follow the host environment, a provider built from its
+factory, history input, compaction, a fallback catalog when the CLI is
+missing, refusing a host or project run before anything starts when the caller
+may not use the account, reporting a missing CLI, and stopping when the request
+is cancelled. A check a CLI cannot meet yet goes in `knownDivergences` with the
+reason; never weaken the check. The suite fails when a listed divergence no
+longer applies, so remove the entry when you fix it.
+
+Then add focused tests for every provider-owned boundary. They live in
+`internal/features/harness/tests/` with the suite, test the provider through
+its exported API, and carry its name: `tests/<provider>_*_test.go`, with
+`Test<Provider>…` tests and `<provider>…` helpers.
+
 
 - command arguments, environment, cancellation, resume, and session behavior;
 - factory wiring for the provider's project-preparation options;
@@ -270,11 +335,10 @@ Add focused tests for every provider-owned boundary:
 - factory identity, scope, auth flow, features, and fresh component builds;
 - configuration catalog order, default, project profiles, and host profiles.
 
-Extend `internal/service/agent/execution` tests for changes to common project
-lifecycle, ordering, error, or best-effort semantics. Extend
-`internal/integration/agents/runtime` tests for changes to common
-container-command and environment precedence. Keep native arguments and
-protocol assertions in the provider package.
+Extend the `execution_*` tests for changes to common project lifecycle,
+ordering, error, or best-effort semantics, and the `runtime_*` tests for
+changes to common container-command and environment precedence. Keep native
+arguments and protocol assertions in the provider's own test files.
 
 Extend transport/frontend tests only when the shared contract changes. Add an
 infrastructure or release-classifier regression whenever a new profile path,
@@ -314,7 +378,7 @@ network powers change.
 
 When a local/project provider adds a preinstalled CLI or durable provider home,
 also update the embedded
-[`provisioning/assets/AGENTS.md`](../../../backend/internal/agent/provisioning/assets/AGENTS.md)
+[`provisioning/assets/AGENTS.md`](../../../backend/internal/features/harness/service/provisioning/assets/AGENTS.md)
 workspace instructions. That template currently enumerates the installed CLIs,
 provider-home paths, and durable-mount count; those human-facing details are not
 generated from the module catalog.
@@ -330,7 +394,8 @@ full path in QA before publishing the release. See
 
 - The provider owns its factory, runtime translation, parsers, auth adapter,
   capability discovery, and provisioning policy.
-- `config.NewAgentModules` is the only registration edit.
+- `builtin.CLIs` is the only registration edit, and the conformance suite
+  passes without a new `knownDivergences` entry.
 - Factory and catalog validation pass without weakening an invariant.
 - Host/project scopes and all feature declarations match demonstrated behavior.
 - Generic APIs and frontend surfaces show the provider without a special-case

@@ -1,6 +1,6 @@
 # Threat model
 
-This document analyzes the security posture of remote.futrx: the trust boundaries it defends, the threats against each, what the code already does about them, and the residual gaps. It is written for operators deciding how to deploy the platform and for contributors changing security-relevant code. Read the [architecture](../ARCHITECTURE.md) first — this document assumes its vocabulary (host classes, layers, container model).
+This document analyzes the security posture of remote.futrx: the trust boundaries it defends, the threats against each, what the code already does about them, and the residual gaps. It is written for operators deciding how to deploy the platform and for contributors changing security-relevant code.
 
 ## Scope and method
 
@@ -30,14 +30,14 @@ state. See [Scheduled tasks](02-workspaces/06-scheduled-tasks.md).
 | # | Threat | Boundary | STRIDE | Severity | Verified |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Loose (project-less) chat → root code execution on the host, reachable by any invited user | Agent / Web | Elevation of privilege | **Critical** | ✓ |
-| 2 | Host tmux WebSocket / `/api/sessions` → host shell as root, no admin gate | Web | Elevation of privilege | **Critical** | ✓ (direct) |
+| 2 | Host tmux routes → host shell as root, no admin gate | Web | Elevation of privilege | **Resolved — routes removed** | ✓ (direct) |
 | 3 | Operator-selected update ref executes as root without commit/tag signature verification | Supply chain | Elevation of privilege | **High** | cited |
 | 4 | Any invited user reaches another project's application web service | Web | Elevation of privilege | **Resolved at edge** | ✓ |
-| 5 | Cross-container lateral movement over the unsegmented LXD bridge | Container | Elevation of privilege | **High** | ✓ |
+| 5 | Cross-container lateral movement over the shared LXD bridge | Container | Elevation of privilege | **Resolved — port isolation** | ✓ |
 | 6 | Prompt-injected agent exfiltrates secrets over unrestricted egress | Agent | Information disclosure | **High** | cited |
 | 7 | Provider OAuth tokens copied into every container, readable/exfiltrable by an injected agent | Secrets | Information disclosure | **High** | cited |
 | 8 | Untrusted container poisons host-canonical provider tokens via post-run sync-back | Secrets | Tampering | **High** | ✓ |
-| 9 | Agent Browser skill drives the user's live authenticated web sessions | Agent | Elevation of privilege | **High** | cited |
+| 9 | Browser application skill drives the user's live authenticated web sessions | Agent | Elevation of privilege | **High** | cited |
 | 10 | Project members read plaintext secrets and can re-share the project | Secrets | Information disclosure | **High** | ✓ |
 | 11 | Google OAuth authorizes on an unverified email claim | Web | Spoofing | **High**¹ | ✓ |
 | 12 | Unpinned/unverified upstream fetches baked into host and every container as root | Supply chain | Tampering | **High** | cited |
@@ -58,12 +58,15 @@ state. See [Scheduled tasks](02-workspaces/06-scheduled-tasks.md).
 
 External users reach only Caddy, which terminates TLS and forwards to the loopback backend. The backend trusts Caddy's `X-Forwarded-*` headers because nothing else can reach it. What's well-defended here: TLS is automatic; `/internal/*` is blocked externally; the session cookie is `HttpOnly; Secure; SameSite=Lax`; the SPA has a deliberately narrow XSS surface (vnode-only markdown, href allowlist, no `innerHTML`); on-demand TLS is gated so random subdomains cannot burn ACME quota. The gaps:
 
-### 2. Host tmux WebSocket grants a root host shell to any invited user — **Critical** ✓
+### 2. Host tmux routes granted a root host shell to any invited user — resolved, routes removed
 
-**Elevation of privilege.** `/ws?session=<name>` ([`transport/ws/tmux_socket.go`](../backend/internal/transport/ws/tmux_socket.go)) attaches a PTY to a host tmux session, and `/api/sessions` + `/api/sessions/{name}/send` ([`tmux_handler.go`](../backend/internal/transport/http/handlers/tmux_handler.go)) create sessions and inject keystrokes. These run on the **host** as the backend's service user — root. The only gate is the global middleware (registered user); there is **no admin or membership check**. Any invited member can open `/ws?session=x` and get an interactive root shell on the host.
-
-- **Existing mitigations:** session names are validated (`^[a-zA-Z0-9_-]{1,32}$`); the main UI does not surface this route.
-- **Residual gap:** no authorization beyond "registered." This is a full host compromise available to any non-admin invited user. Directly verified.
+`/ws?session=<name>` attached an interactive PTY to a host tmux session, and
+`/api/sessions` + `/api/sessions/{name}/send` created sessions and injected
+keystrokes. Both ran on the **host** as the backend's service user (root) and
+were gated only by sign-in, so any invited member had a root host shell. No
+client used either route, so both were removed rather than gated. The rest of
+the tmux code, which resolved a chat's working directory from a stored
+`tmuxSession`, has since been removed as well: the backend no longer runs tmux.
 
 ### 4. Any invited user reaches another project's application web service — resolved at edge
 
@@ -71,8 +74,9 @@ Project web applications are routed through the authenticated
 `<web.subdomain>--<project-slug>.<public-host>` gateway; `/apps/<project-slug>/<application-id>/`
 is only its launch redirect. The gateway verifies project membership and a
 running installation, then selects the upstream port from the validated
-application manifest. Stopping or uninstalling an app disables its route. The
-direct LXD bridge path remains ungated; see finding 5.
+application manifest. Stopping or uninstalling an app disables its route.
+Other project containers cannot take the direct LXD bridge path either; see
+finding 5.
 
 ### 20. Project application content shares the platform browser origin — mitigated
 
@@ -96,40 +100,38 @@ project processes, and it does not fix the other host/network findings below.
 
 ### 11. Google OAuth authorizes on an unverified email — **High** (conditional) ✓ code-verified
 
-**Spoofing.** The Google userinfo response is decoded as `{id, email, name, picture}` — `verified_email` is never read ([`googleoauth/client.go`](../backend/internal/integration/googleoauth/client.go)) — and authorization is a bare normalized-email match against the invited-users list, never bound to the immutable Google `sub` or a hosted-domain (`hd`) ([`google_authenticator.go`](../backend/internal/service/auth/google_authenticator.go)). An attacker who can get Google to emit an invited user's email while unverified logs in as that user, inheriting their memberships (and admin role, if that invited user is a role-admin).
+**Spoofing.** The Google userinfo response is decoded as `{id, email, name, picture}` — `verified_email` is never read ([`googleoauth/client.go`](../backend/internal/features/auth/integration/googleoauth/client.go)) — and authorization is a bare normalized-email match against the invited-users list, never bound to the immutable Google `sub` or a hosted-domain (`hd`) ([`google_authenticator.go`](../backend/internal/features/auth/service/google_authenticator.go)). An attacker who can get Google to emit an invited user's email while unverified logs in as that user, inheriting their memberships (and admin role, if that invited user is a role-admin).
 
 - **Precondition:** Google OAuth must be admin-enabled (it is off until configured), and the target email must be on a domain where an attacker can create an account with that address unverified — realistic for custom/corporate domains, **not** for `@gmail.com` (Google won't present a gmail address unverified). The local bootstrap admin is immune (blocked from the Google path).
 - **Residual gap:** reject `verified_email == false`, bind to `sub` on first login, and/or enforce an `hd` allowlist. None of these exist.
 
 ### 14. Login rate limiter bypassed via `X-Forwarded-For` — **Medium** ✓ code-verified
 
-**Spoofing.** The 5-failures-per-5-minutes limiter on `/auth/local/login` and `/auth/local/claim` keys on the **leftmost** `X-Forwarded-For` value ([`auth_local_handler.go`](../backend/internal/transport/http/handlers/auth_local_handler.go) `localClientIP`), and Caddy is not configured with `trusted_proxies`, so it appends the real client IP rather than replacing the header. Rotating the spoofed value per request defeats the lockout entirely.
+**Spoofing.** The 5-failures-per-5-minutes limiter on `/auth/local/login` and `/auth/local/claim` keys on the **leftmost** `X-Forwarded-For` value ([`login_limiter.go`](../backend/internal/features/auth/transport/login_limiter.go) `localClientIP`), and Caddy is not configured with `trusted_proxies`, so it appends the real client IP rather than replacing the header. Rotating the spoofed value per request defeats the lockout entirely.
 
 - **Existing mitigations:** argon2id (m=19 MiB) makes each guess CPU-costly; uniform error responses resist enumeration; the admin password minimum is 12 chars.
 - **Residual gap:** key the limiter on the trusted rightmost hop / `RemoteAddr`, or configure `trusted_proxies`. There is no account-wide throttle to fall back on.
 
 ### 15. `/ws/workspace` leaks non-member project/chat metadata — **Medium** ✓ code-verified
 
-**Information disclosure.** [`workspace_socket.go`](../backend/internal/transport/ws/workspace_socket.go) filters the initial snapshot by membership for non-admins, but the live relay loop forwards **every** `project.upsert/delete` and `chat.upsert/delete` hub event to every subscriber with no per-event check. A non-admin passively harvests slugs, names, and lifecycle changes of projects they cannot access — and those slugs are exactly what finding 4 needs to target a victim.
+**Information disclosure.** [`workspacehub`](../backend/internal/features/workspacehub/README.md) filters the initial snapshot by membership for non-admins, but the live relay loop forwards **every** `project.upsert/delete` and `chat.upsert/delete` hub event to every subscriber with no per-event check. A non-admin passively harvests slugs, names, and lifecycle changes of projects they cannot access — and those slugs are exactly what finding 4 needs to target a victim.
 
 - **Residual gap:** apply the membership predicate per event, not only to the snapshot.
 
-### 16. Stateless 30-day sessions — **Medium** ✓ code-verified — revocation on password change or single-session tracking
+### 16. Session lifetime and revocation — **Medium**
 
-**Spoofing.** Sessions are stateless HMAC tokens with a hardcoded 30-day expiry ([`session_codec.go`](../backend/internal/service/auth/session_codec.go)); there is no server-side store by default. Logout clears the cookie and, for an account that has turned on "single active session" (see below), also revokes the server-side registry record. A captured token for an account that has not opted into single-session tracking is replayable for up to 30 days. For a password account, changing the password through `POST /api/me/security/password` now closes this stolen-cookie window for tokens issued before its `sessionsValidAfter` cut-off. Deleting the user (a per-request `IsRegistered` check then rejects them) and rotating `session.key` (which logs everyone out) remain other kill switches.
+**Spoofing.** Signed cookies last 30 days. Changing the local password invalidates older cookies on their next authenticated request and issues a replacement to the current browser. The per-account registry stores the cutoff in Unix nanoseconds. Already connected sockets remain open. Rolling back to a version that ignores the cutoff can restore previously revoked cookies until they expire.
 
-- **Resolved for accounts that turn on "single active session" (Settings → Security), independently of whether TOTP 2FA is also enabled.** Once on, a `SessionRegistry` record tracks one active session id per account (`backend/internal/service/auth/session_registry.go`); a new login immediately supersedes the previous session, and logout revokes it. TOTP-based 2FA is a separate, independently-toggleable control (`backend/internal/service/auth/twofactor.go`) that adds a second factor to login itself; it does not by itself change session revocability. See `docs/known-limitations.md` for the exact opt-in scoping.
-- **Password-change protection:** current-password proof plus 2FA when enabled precedes revocation and replacement. 2FA state read/write errors fail the change safely; the browser making a successful change receives a new session. Cold cache publication cannot overwrite newer revocation or enrollment state.
-- **Residual gaps:** no idle timeout or individual-session revocation when single active session is off. Passwordless accounts have no password-change kill switch. Session issue times have one-second resolution: captured cookies issued in the same second as the change can survive, regardless of how they were obtained. Registry reads retain their existing fail-open behavior on storage errors, so a revoked cookie may pass while its record cannot be read. Existing WebSocket connections are not disconnected; new upgrades are checked. Pending 2FA login proofs issued before the change are not revoked by this feature. Recovery-code use during password change consumes the code but does not raise the recovery-login alert.
-- **Rollback:** an older binary ignores `sessionsValidAfter`, so previously revoked cookies can become valid again until their original expiry.
+- **Resolved for accounts that turn on "single active session" (Settings → Security), independently of whether TOTP 2FA is also enabled.** Once on, a `SessionRegistry` record tracks one active session id per account (`backend/internal/features/auth/service/session_registry.go`); a new login immediately supersedes the previous session, and logout revokes it. TOTP-based 2FA is a separate, independently-toggleable control (`backend/internal/features/auth/service/twofactor.go`) that adds a second factor to login itself; it does not by itself change session revocability. See `docs/known-limitations.md` for the exact opt-in scoping.
+- **Residual gap, unchanged for every account that leaves "single active session" off (the default):** no per-session revocation, no idle timeout, no rotation-on-logout. Severity rises to High if any token-leak vector exists. Turning the preference on is a user choice, not an enforced policy, so this residual gap persists fleet-wide until an account opts in.
 
 ### 16b. Second-factor token and code handling — **code-verified**
 
-**Elevation of privilege.** The signed-payload envelope backing sessions, pending 2FA logins, and pending enrollments is one primitive keyed by the same `session.key` ([`signed_payload.go`](../backend/internal/service/auth/signed_payload.go)), and the three payload shapes overlap on `email`/`exp`. Each codec therefore binds a distinct domain string into the HMAC, so a token minted for one purpose cannot verify as another.
+**Elevation of privilege.** The signed-payload envelope backing sessions, pending 2FA logins, and pending enrollments is one primitive keyed by the same `session.key` ([`signed_payload.go`](../backend/internal/features/auth/service/signed_payload.go)), and the three payload shapes overlap on `email`/`exp`. Each codec therefore binds a distinct domain string into the HMAC, so a token minted for one purpose cannot verify as another.
 
 - **Why it matters:** without domain separation the half-authenticated pending-login token decodes as a fully valid `Session`. A caller who knows only the first factor could present it as `remote_session` and skip the second factor entirely. The session codec deliberately keeps the empty domain so cookies issued before this existed still verify.
 - **Replay.** A TOTP code is accepted for exactly one sign-in: `TwoFactorRecord.LastUsedTOTPCounter` records the matched time step and anything at or below it is refused (RFC 6238 §5.2). An observed code is otherwise usable for the rest of its ~90s window.
-- **Single use.** Recovery codes are consumed under a per-account lock ([`keyed_mutex.go`](../backend/internal/service/auth/keyed_mutex.go)), so two concurrent challenges cannot redeem the same code.
+- **Single use.** Recovery codes are consumed under a per-account lock ([`keyed_mutex.go`](../backend/internal/features/auth/service/keyed_mutex.go)), so two concurrent challenges cannot redeem the same code.
 - **Account binding.** Enrollment confirmation checks the token's account against the caller's session *before* persisting, so another account's enrollment token cannot install a secret.
 - **Rate limiting.** `/auth/2fa/verify` shares the per-IP limiter used by password login (5 failures / 5 minutes), bounding brute force against the 6-digit space.
 - **Residual gap:** the rate limiter is per-process and per-IP, so it neither survives a restart nor constrains a distributed attacker.
@@ -150,7 +152,7 @@ do not protect against scripts already executing on the platform's own origin.
 
 ### 19. `return_to` open redirect into preview subdomains — **Low**
 
-**Spoofing.** `isSafeReturnTo` ([`auth_redirect.go`](../backend/internal/transport/http/handlers/auth_redirect.go)) accepts any HTTPS URL on the base host **or any subdomain** — including `*.dev.<host>`, which serves untrusted container content. A crafted `?return_to=` can bounce a freshly authenticated user onto attacker-influenced content on a trusted-looking origin (e.g. a fake password prompt).
+**Spoofing.** `IsSafeReturnTo` ([`redirect.go`](../backend/internal/core/transport/redirect.go)) accepts any HTTPS URL on the base host **or any subdomain** — including `*.dev.<host>`, which serves untrusted container content. A crafted `?return_to=` can bounce a freshly authenticated user onto attacker-influenced content on a trusted-looking origin (e.g. a fake password prompt).
 
 - **Existing mitigations:** external domains are rejected (https + base-or-subdomain only, ≤2048 chars); the target subdomain is itself `forward_auth`-gated.
 - **Residual gap:** restrict post-login redirects to the main app origin.
@@ -159,27 +161,27 @@ do not protect against scripts already executing on the platform's own origin.
 
 ## Boundary 2 — Registered user → the AI agent (confused deputy)
 
-The agent runs as root with approvals disabled and ingests untrusted content — web pages via the Agent Browser, project files, chat attachments, tool output. Any of these can carry injected instructions. This is the highest-leverage boundary because the agent is powerful by design.
+The agent runs as root with approvals disabled and ingests untrusted content — web pages via the Browser application, project files, chat attachments, tool output. Any of these can carry injected instructions. This is the highest-leverage boundary because the agent is powerful by design.
 
 ### 1. Loose chat → root code execution on the host — **Critical** ✓ code-verified
 
-**Elevation of privilege.** A chat with an empty `ProjectID` runs the agent CLI **directly on the host**, not in a container ([`integration/agents/claude/command.go`](../backend/internal/integration/agents/claude/command.go), [`integration/agents/codex/command.go`](../backend/internal/integration/agents/codex/command.go): the `req.ProjectID == ""` branch execs `claude`/`codex` on the host). The backend is root, and the CLI carries `--dangerously-skip-permissions` + `IS_SANDBOX=1` (which explicitly permits uid 0). Any invited user can create a loose chat — the chat WebSocket only checks membership when `ProjectID != ""` ([`chat_socket.go`](../backend/internal/transport/ws/chat_socket.go), [`service/chat/access.go`](../backend/internal/service/chat/access.go)) — and either drive it directly or feed it injected content. Either way the result is arbitrary root code execution on the host, exposing `session.key`, `oauth.json`, the admin hash, every project's secrets, and all provider tokens.
+**Elevation of privilege.** A chat with an empty `ProjectID` runs the agent CLI **directly on the host**, not in a container ([`features/harness/integration/runner/provider.go`](../backend/internal/features/harness/integration/runner/provider.go), which runs Claude, and [`features/harness/integration/codex/command.go`](../backend/internal/features/harness/integration/codex/command.go): a request without a project execs `claude`/`codex` on the host). The backend is root, and the CLI carries `--dangerously-skip-permissions` + `IS_SANDBOX=1` (which explicitly permits uid 0). Any invited user can create a loose chat — the chat WebSocket only checks membership when `ProjectID != ""` ([`chat_socket.go`](../backend/internal/features/chat/transport/socket.go), [`chat/service/access.go`](../backend/internal/features/chat/service/access.go)) — and either drive it directly or feed it injected content. Either way the result is arbitrary root code execution on the host, exposing `session.key`, `oauth.json`, the admin hash, every project's secrets, and all provider tokens.
 
 - **Existing mitigations:** the global middleware requires a registered session; Codex strips `OPENAI_API_KEY` and pins `CODEX_HOME`.
 - **Residual gap:** there is no container boundary on loose chats, no tool allowlist, and no membership gate on creating/running them. Consider running loose chats in a throwaway container, or restricting them to admins.
 
 ### 6. Injected agent exfiltrates secrets over unrestricted egress — **High**
 
-**Information disclosure.** Project secrets are injected into the agent's environment (`lxc exec --env KEY=VALUE`) and mirrored to `/workspace/.env` ([`env_writer.go`](../backend/internal/service/project/env_writer.go)), and the bundled `AGENTS.md` tells the agent the network is fully open and even how to enumerate tokens. There is no egress filtering ([`resources/manager.go`](../backend/internal/integration/containers/resources/manager.go) adds none) and no data-loss guardrail. Injected content (web page, project file, attachment) can steer the agent to read `GITHUB_SSH_KEY`, cloud tokens, etc. and POST them to an attacker endpoint.
+**Information disclosure.** Project secrets are injected into the agent's environment (`lxc exec --env KEY=VALUE`) and mirrored to `/workspace/.env` ([`secret_store.go`](../backend/internal/features/project/storage/secret_store.go)), and the bundled `AGENTS.md` tells the agent the network is fully open and even how to enumerate tokens. There is no egress filtering ([`resources/manager.go`](../backend/internal/integration/containers/resources/manager.go) adds none) and no data-loss guardrail. Injected content (web page, project file, attachment) can steer the agent to read `GITHUB_SSH_KEY`, cloud tokens, etc. and POST them to an attacker endpoint.
 
 - **Existing mitigations:** secret files are 0600 on the host; Codex drops `OPENAI_API_KEY` from container env; multiline values are kept out of persistent LXD env.
-- **Residual gap:** no outbound allowlist, no exfiltration guardrail. The only "policy" is prose in the browser skill, and it covers browser writes only.
+- **Residual gap:** no outbound allowlist, no exfiltration guardrail. The only "policy" is prose in the `browser` skill, and it covers browser writes only.
 
-### 9. Agent Browser drives the user's authenticated web sessions — **High**
+### 9. The Browser application drives the user's authenticated web sessions — **High**
 
-**Elevation of privilege.** When the `browser` skill is enabled, `@playwright/mcp` attaches to the **same** Chromium the user logs into by hand ([`browser/mcp.go`](../backend/internal/integration/containers/browser/mcp.go), CDP `127.0.0.1:9222`). The agent inherits the user's cookies for whatever they signed into, and its perception loop reads page content — so a visited page can inject instructions to post, DM, buy, change settings, or read and exfiltrate private data on the user's behalf.
+**Elevation of privilege.** When the Browser application is installed and the `browser` skill is selected, the agent drives the **same** Chromium the user logs into by hand, through the `browser` command over CDP on `127.0.0.1:9222` ([`applications/browser`](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser/)). The agent inherits the user's cookies for whatever they signed into, and it reads page content — so a visited page can inject instructions to post, DM, buy, change settings, or read and exfiltrate private data on the user's behalf.
 
-- **Existing mitigations:** the MCP is wired only when the skill is selected; CDP and RFB are loopback-only inside the container; the skill prose asks for confirmation before writes.
+- **Existing mitigations:** the application is opt-in per project; CDP is loopback-only inside the container; Chromium runs as an unprivileged user with its sandbox on; the skill prose tells the agent never to type credentials and to ask before writes.
 - **Residual gap:** no technical enforcement of write-approval, no URL allowlist, unrestricted reads of authenticated content. Classic confused deputy over a live session.
 
 ### Related: default runs and skill instructions are approval-free
@@ -195,15 +197,33 @@ no Remote human-confirmation gate for irreversible or external actions. See
 
 ## Boundary 3 — Container → host and container → sibling container
 
-Unprivileged LXC namespaces plus the managed resource profile are the isolation boundary. The soft spots are the shared network bridge and the missing disk quota.
+Unprivileged LXC namespaces plus the managed resource profile are the isolation boundary; the profile also isolates every project container's bridge port from its siblings (finding 5). The soft spot left is the missing disk quota.
 
-### 5. Cross-container lateral movement over the LXD bridge — **High** ✓ code-verified
+### 5. Cross-container lateral movement over the LXD bridge — resolved
 
-**Elevation of privilege.** All project containers share one unsegmented `lxdbr0` with no `security.mac_filtering` and no per-container firewall; the host UFW opens only 80/443, which does not filter peer-to-peer traffic. A project application may expose an unauthenticated service socket; browser tooling may expose noVNC/websockify on `0.0.0.0:6080` (`x11vnc -nopw`). Code executing in container A can connect directly to services in container B over the bridge, bypassing the web gateway.
+**Elevation of privilege.** All project containers share one `lxdbr0`. Before
+this fix nothing separated them on it: code executing in container A could
+connect directly to any service container B listened on — a dev server bound to
+`0.0.0.0` for previews, a database, an application's unauthenticated service
+socket — bypassing the web gateway. Precondition was only code execution in one
+container, the platform's core function, so prompt-injection-to-lateral-movement
+was a first-class path.
 
-- **Existing mitigations:** CDP and raw RFB are loopback-only; Remote gates web access.
-- **Residual gap:** nothing gates the direct bridge path. Precondition is only code execution in one container — the platform's core function — so prompt-injection-to-lateral-movement is a first-class path. Fix with LXD network ACLs or per-container nftables default-deny for peer ingress on application and browser service ports, or bind those services host-only.
-- *Correction to earlier analysis:* `ipv4.firewall` **is** enabled by `lxd init --auto`, but it governs host-bridge NAT/DHCP, not inter-container isolation, so the conclusion stands.
+- **Fix:** the managed `futrx-workspace` profile defines `eth0` on `lxdbr0` with
+  `security.port_isolation=true`, replacing the `default` profile's NIC
+  ([`resources/manager.go`](../backend/internal/integration/containers/resources/manager.go)).
+  Isolated bridge ports cannot reach one another, so container-to-container
+  traffic is dropped at the bridge, while the host side stays reachable: the
+  web gateway and socket relay, LXD's DNS and DHCP, and the NAT to the internet.
+  The backend converges the profile on every launch and, at startup, across the
+  fleet; adding the device replaces running containers' NICs, and their DHCP
+  clients bring the same addresses back within seconds.
+- **Residual gaps:** isolation holds only between isolated ports, so a container
+  that does not carry the managed profile (created outside Remote) can still
+  reach project containers. Containers can still reach the host's own listeners
+  on the bridge address, which is the container → host boundary, not a sibling
+  path. There is still no `security.mac_filtering`; with sibling frames dropped
+  that only matters towards the host.
 
 ### 13. A single workspace can exhaust host disk — **High** ✓ code-verified
 
@@ -224,30 +244,30 @@ Provider tokens, project secrets, the session key, the OAuth client secret, and 
 
 ### 7. Provider tokens copied into project containers, readable by an injected agent — **High**
 
-**Information disclosure.** Provider OAuth tokens are pushed into a project container before a run and persist in its provider-home bind mount ([`integration/agents/claude/profile.go`](../backend/internal/integration/agents/claude/profile.go), [`credentials/files.go`](../backend/internal/integration/containers/credentials/files.go)). Saved Claude and Codex accounts use a private directory scoped to account, project, and chat rather than the canonical path; Kimi and legacy logins still use their canonical provider locations. The agent runs as root, so mode 600 and per-chat directories do not hide tokens from it. An injection that makes the agent read and exfiltrate a credential hands the attacker the operator's subscription token, reusable off-box until rotation. Container root can also read other provider homes and previously materialized run-account directories in that same project (findings 4/5 make them reachable cross-tenant too).
+**Information disclosure.** Provider OAuth tokens are pushed into a project container before a run and persist in its provider-home bind mount ([`features/harness/integration/claude/manifest.go`](../backend/internal/features/harness/integration/claude/manifest.go) and the bridge's [`runner/bridge.go`](../backend/internal/features/harness/integration/runner/bridge.go), [`credentials/files.go`](../backend/internal/integration/containers/credentials/files.go)). Saved Claude and Codex accounts use a private directory scoped to account, project, and chat rather than the canonical path; Kimi and legacy logins still use their canonical provider locations. The agent runs as root, so mode 600 and per-chat directories do not hide tokens from it. An injection that makes the agent read and exfiltrate a credential hands the attacker the operator's subscription token, reusable off-box until rotation. Container root can also read other provider homes and previously materialized run-account directories in that same project.
 
 - **Existing mitigations:** unprivileged containers; Codex refuses api-key mode (subscription-only); the backend never handles provider passwords.
 - **Residual gap:** credentials are selected per chat but remain installation-wide authority with no per-user ACL or short-lived project grant. An account reaches each project where it is used and remains in that project's durable provider home.
 
 ### 8. Untrusted container poisons saved provider tokens via sync-back — **High** ✓ code-verified — partially mitigated for saved Claude/Codex accounts
 
-**Tampering.** After a successful run (`err == nil`), the host **pulls** credential files the container wrote back, chmods 0600, and stamps `mtime` to now ([`provider.go`](../backend/internal/integration/agents/claude/provider.go), [`credentials/files.go`](../backend/internal/integration/containers/credentials/files.go)). The pull is unconditional. Saved Claude and Codex accounts target the run's private host directory; Kimi and a legacy Claude/Codex login with no saved default still target canonical host paths.
+**Tampering.** After a successful run (`err == nil`), the host **pulls** credential files the container wrote back, chmods 0600, and stamps `mtime` to now ([`runner/provider.go`](../backend/internal/features/harness/integration/runner/provider.go), which copies Claude's and Kimi's logins back, [`credentials/files.go`](../backend/internal/integration/containers/credentials/files.go)). The pull is unconditional. Saved Claude and Codex accounts target the run's private host directory; Kimi and a legacy Claude/Codex login with no saved default still target canonical host paths.
 
-**Saved-account vault.** For Claude and Codex, each chat receives an immutable credential snapshot in a stable private provider home. Sync-back pulls only that home, then `CaptureRunCredential` admits a changed login into `agent-accounts.json` only after provider validation and an identity match with the account snapshot that started the run ([`account_service.go`](../backend/internal/service/agent/auth/account_service.go)). A foreign or identity-less login is not saved, and the vault copy overwrites the private home before the next run. If an administrator reconnected the account meanwhile, the newer vault credential wins. The canonical host login and another chat's files are never changed by this path. MiniMax named keys never enter credential sync: the selected opaque key is resolved in memory and injected only into that run's environment.
+**Saved-account vault.** For Claude and Codex, each chat receives an immutable credential snapshot in a stable private provider home. Sync-back pulls only that home, then `CaptureRunCredential` admits a changed login into `agent-accounts.json` only after provider validation and an identity match with the account snapshot that started the run ([`account_service.go`](../backend/internal/features/harness/service/auth/account_service.go)). A foreign or identity-less login is not saved, and the vault copy overwrites the private home before the next run. If an administrator reconnected the account meanwhile, the newer vault credential wins. Another chat's files are never changed by this path. The canonical host login changes only when the captured account is the active one, and then receives the validated vault credential, the same credential activating that account writes; a login pulled from a container never reaches the host without that validation and identity match. Named API keys for Claude Code or Codex with other providers' models (`withclaude-*`, `withcodex-*`, such as MiniMax (Claude)) never enter credential sync: the selected opaque key is resolved in memory and injected only into that run's environment.
 
 - **Existing mitigations:** sync-back only fires on a clean exit; directory sync uses basenames only (no path traversal); saved-account files are scoped per chat; pulled credentials are validated and identity-checked before entering the vault; a reconnect wins over a stale concurrent run; Codex validation refreshes through OpenAI.
 - **Residual gap:** "successful run" is attacker-controlled. Claude's identity comes from the local `oauthAccount` profile and its validation (`claude auth status` plus an expiry check) never contacts Anthropic, so a container that keeps or forges the selected account's profile around foreign or unusable tokens can still poison that saved account in the installation-wide vault. Codex's server-backed refresh gives stronger identity evidence. Without a saved default, and for Kimi, the legacy canonical sync path remains: a project can poison credentials later used elsewhere. Private run-account files also persist in the project's mounted provider home until the project is removed. The vault itself is plaintext at rest (finding 18).
 
 ### 10. Members read plaintext secrets and can re-share — **High** ✓ code-verified
 
-**Information disclosure.** Any project **member** — not just admins — can `GET /api/projects/{id}/secrets` and receive plaintext values, `PUT`/`DELETE` secrets, and add other registered users to the project ([`project_handler.go`](../backend/internal/transport/http/handlers/project_handler.go)). Only `limits` and project-delete are admin-gated. Sharing a project therefore shares its secrets and the ability to re-share.
+**Information disclosure.** Any project **member** — not just admins — can `GET /api/projects/{id}/secrets` and receive plaintext values, `PUT`/`DELETE` secrets, and add other registered users to the project ([`handler.go`](../backend/internal/features/project/transport/handler.go)). Only `limits` and project-delete are admin-gated. Sharing a project therefore shares its secrets and the ability to re-share.
 
 - **Existing mitigations:** members can only add already-registered users; a non-admin cannot remove the last member; keys are validated for shell safety.
 - **Residual gap:** this is the platform's flat admin/member model (no owner tier, no per-secret ACL) rather than a bypass — but it means one curious or compromised member account exfiltrates every project secret. Secrets are also plaintext at rest and mirrored to `.env` inside the workspace.
 
 ### 18. Plaintext secrets at rest; leaked `session.key` = permanent admin forgery — **Medium**
 
-**Elevation of privilege / Information disclosure.** `session.key`, `oauth.json` (Google client secret), `local-admin.json` (argon2id hash), `smtp.json` (SMTP configuration including password), `agent-accounts.json` (every saved Claude/Codex subscription login and MiniMax key, including inactive ones that never reach containers), and all `projectsecrets/*.json` are plaintext files. There is no encryption at rest and no key rotation mechanism. Anyone who obtains `session.key` (via findings 1/2, a backup, or a disk image) can mint a valid admin session **forever**; the only remediation is manually replacing the key (which logs everyone out). Provider CLI stderr and raw provider JSON are also persisted/logged unredacted, a potential credential sink if a CLI ever echoes a token.
+**Elevation of privilege / Information disclosure.** `session.key`, `oauth.json` (Google client secret), `local-admin.json` (argon2id hash), `smtp.json` (SMTP configuration including password), `agent-accounts.json` (every saved Claude/Codex subscription login and every other provider's named API key, such as MiniMax's, including inactive ones that never reach containers), and all `projectsecrets/*.json` are plaintext files. There is no encryption at rest and no key rotation mechanism. Anyone who obtains `session.key` (via findings 1/2, a backup, or a disk image) can mint a valid admin session **forever**; the only remediation is manually replacing the key (which logs everyone out). Provider CLI stderr and raw provider JSON are also persisted/logged unredacted, a potential credential sink if a CLI ever echoes a token.
 
 - **Residual gap:** no at-rest encryption, no rotation/revocation, no secret scrubbing in logs. Treat `DATA_DIR` and root's home as crown jewels; back them up encrypted; restrict host access tightly.
 
@@ -275,7 +295,7 @@ project secret once an operator applies it.
   `go.sum`.
 - **Residual gap:** neither the installer nor updater requires signed commits
   or tags. Branch protection and release approval policy, if configured, live
-  outside the repository. GitHub Actions used for release/vendor publication
+  outside the repository. GitHub Actions used for release publication
   are pinned to mutable major tags such as `@v4`, although those workflows do
   not directly deploy production.
 
@@ -302,16 +322,15 @@ project secret once an operator applies it.
 
 Roughly in order of risk reduction per unit effort:
 
-1. **Gate the host-shell and loose-chat paths** (findings 1, 2). At minimum require admin for `/ws?session=`, `/api/sessions/*`, and loose-chat runs; better, run loose chats in a disposable container. These are any-invited-user → host-root.
+1. **Gate the loose-chat path** (finding 1). At minimum require admin for loose-chat runs; better, run loose chats in a disposable container. This is any-invited-user → host-root.
 2. **Isolate application web origins** (finding 20) — keep project-controlled scripts away from the main Remote API origin.
-3. **Segment the container bridge** (finding 5) — LXD network ACLs or per-container nftables default-deny on peer ingress to application and browser service ports.
-4. **Add a default disk quota** (finding 13) — move workspaces to a quota-capable pool or apply a project quota on the bind-mount source.
-5. **Sign the update chain** (finding 3) — require verified signed commits/tags
+3. **Add a default disk quota** (finding 13) — move workspaces to a quota-capable pool or apply a project quota on the bind-mount source.
+4. **Sign the update chain** (finding 3) — require verified signed commits/tags
    before the root updater re-executes selected code; preserve an explicit
    operator approval; SHA-pin GitHub Actions used for release publication.
-6. **Finish validating credential sync-back** (finding 8): give Claude a server-backed identity check, clean up retired private run homes, cover providers without saved accounts, and scope provider authority per user/project if feasible (findings 7, 8).
-7. **Harden auth details:** check `verified_email` + bind to `sub` (11); fix the rate-limiter IP source / set `trusted_proxies` (14); filter `/ws/workspace` events (15); add per-session revocation (16).
-8. **Constrain the confused-deputy surface:** egress allowlist and/or secret-access policy for agents (6), enforced write-approval and URL allowlist for the Agent Browser (9).
+5. **Finish validating credential sync-back** (finding 8): give Claude a server-backed identity check, clean up retired private run homes, cover providers without saved accounts, and scope provider authority per user/project if feasible (findings 7, 8).
+6. **Harden auth details:** check `verified_email` + bind to `sub` (11); fix the rate-limiter IP source / set `trusted_proxies` (14); filter `/ws/workspace` events (15); add per-session revocation (16).
+7. **Constrain the confused-deputy surface:** egress allowlist and/or secret-access policy for agents (6), enforced write-approval and URL allowlist for the Browser application (9).
 9. **Treat `DATA_DIR` + root's home as secrets at rest** — encrypted backups, tight host access, and a plan for `session.key` rotation (18).
 
 ## What this model does not cover

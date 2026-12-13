@@ -6,13 +6,25 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"
+    />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#18191e" />
     <title>remote.futrx</title>
     <style>
-      * { margin: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-      html, body { width: 100%; height: 100%; overflow: hidden; }
+      * {
+        margin: 0;
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
       body {
         display: grid;
         place-items: center;
@@ -44,7 +56,11 @@
         place-items: center;
         color: #8ab4ff;
       }
-      h1 { font-size: 1.25rem; font-weight: 600; line-height: 1.75rem; }
+      h1 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        line-height: 1.75rem;
+      }
       p {
         font-size: 0.75rem;
         line-height: 1.625;
@@ -68,12 +84,32 @@
         justify-content: center;
         gap: 0.5rem;
       }
-      button:hover { background: rgba(138, 180, 255, 0.85); }
-      button:disabled { opacity: 0.5; cursor: default; }
-      .spinner { display: none; animation: spin 1s linear infinite; }
-      button.retrying .spinner { display: block; }
-      @keyframes spin { to { transform: rotate(360deg); } }
-      svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      button:hover {
+        background: rgba(138, 180, 255, 0.85);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .spinner {
+        display: none;
+        animation: spin 1s linear infinite;
+      }
+      button.retrying .spinner {
+        display: block;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
     </style>
   </head>
   <body>
@@ -91,11 +127,22 @@
       </div>
       <div>
         <h1>You&rsquo;re offline</h1>
-        <p>remote.futrx needs a connection to reach your agents. It will reconnect on its own as soon as you&rsquo;re back online.</p>
+        <p>
+          remote.futrx needs a connection to reach your agents. It will
+          reconnect on its own as soon as you&rsquo;re back online.
+        </p>
       </div>
       <button id="retry" type="button">
-        <svg class="spinner" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+        <svg
+          class="spinner"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          aria-hidden="true"
+        >
+          <path
+            d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
+          />
         </svg>
         Try again
       </button>

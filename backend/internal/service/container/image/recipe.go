@@ -3,9 +3,10 @@ package image
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 // baseImageInstallPreamble is the provider-neutral part of the shell recipe.
@@ -16,7 +17,8 @@ apt-get update -qq
 
 # Core build / shell / network deps, plus git + ssh + jq for everyday agent
 # work. python3-pip pulls in python3 too. Skip wrangler/aws/gcloud/hcloud —
-# project-specific; agent installs them on demand and records in /workspace/setup.sh.
+# project-specific; agent installs them on demand and records in
+# /workspace/setup.sh (replayed automatically after each reprovision).
 apt-get install -y -qq \
     curl ca-certificates gnupg \
     git openssh-client \
@@ -190,7 +192,9 @@ func shellWord(value string) string {
 func description(profiles []provisioning.Profile) string {
 	labels := make([]string, 0, len(profiles))
 	for _, profile := range profiles {
-		if profile.CLI.ImageLabel != "" {
+		// Harnesses that share a CLI, such as Claude Code with another
+		// vendor's models, share its label too.
+		if profile.CLI.ImageLabel != "" && !slices.Contains(labels, profile.CLI.ImageLabel) {
 			labels = append(labels, profile.CLI.ImageLabel)
 		}
 	}

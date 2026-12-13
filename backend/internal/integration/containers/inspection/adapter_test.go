@@ -12,13 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent/provisioning"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
-
-var testAgentInstructions = provisioning.InstructionsTemplate("remote.futrx.com")
 
 func TestAdapterLXDProbesPopulateProviderNeutralSnapshot(t *testing.T) {
 	runner := &inspectionRecordingRunner{responses: map[string]inspectionResponse{
@@ -56,8 +54,8 @@ func TestAdapterLXDProbesPopulateProviderNeutralSnapshot(t *testing.T) {
 			}}
 		}`},
 	}}
-	adapter := NewAdapter(runner, serviceprofiles.NewCatalog(nil), testAgentInstructions)
-	out := serviceproject.ContainerInspect{Name: "c1"}
+	adapter := NewAdapter(runner, serviceprofiles.NewCatalog(nil))
+	out := projectservice.ContainerInspect{Name: "c1"}
 
 	adapter.InspectConfiguration(context.Background(), "c1", &out)
 	adapter.InspectRuntime(context.Background(), "c1", &out)
@@ -65,7 +63,7 @@ func TestAdapterLXDProbesPopulateProviderNeutralSnapshot(t *testing.T) {
 	if out.Architecture != "x86_64" || out.Type != "container" || !out.BootAutostart || out.Image != "futrx-base" {
 		t.Fatalf("configuration fields = %#v", out)
 	}
-	if out.Limits == nil || *out.Limits != (serviceproject.ContainerLimits{CPU: "4", Memory: "8GiB", Disk: "40GiB"}) {
+	if out.Limits == nil || *out.Limits != (project.ContainerLimits{CPU: "4", Memory: "8GiB", Disk: "40GiB"}) {
 		t.Fatalf("limits = %#v", out.Limits)
 	}
 	if out.Workspace == nil || out.Workspace.HostSource != "/host/workspace" || out.Workspace.ContainerPath != "/workspace" {
@@ -81,8 +79,8 @@ func TestAdapterLXDProbesPopulateProviderNeutralSnapshot(t *testing.T) {
 
 func TestAdapterLXDProbeFailuresLeaveExistingSnapshotUntouched(t *testing.T) {
 	runner := &inspectionRecordingRunner{fallback: inspectionResponse{err: errors.New("query failed")}}
-	adapter := NewAdapter(runner, serviceprofiles.NewCatalog(nil), testAgentInstructions)
-	want := serviceproject.ContainerInspect{Name: "c1", State: serviceproject.ContainerStateRunning}
+	adapter := NewAdapter(runner, serviceprofiles.NewCatalog(nil))
+	want := projectservice.ContainerInspect{Name: "c1", State: project.ContainerStateRunning}
 	got := want
 
 	adapter.InspectConfiguration(context.Background(), "c1", &got)
@@ -94,7 +92,6 @@ func TestAdapterLXDProbeFailuresLeaveExistingSnapshotUntouched(t *testing.T) {
 }
 
 func TestAdapterGuestAndAgentProbesTranslateCommandOutput(t *testing.T) {
-	instructionHash := assets.Hash(testAgentInstructions)
 	runner := &inspectionRecordingRunner{respond: func(args []string) inspectionResponse {
 		joined := strings.Join(args, " ")
 		switch joined {
@@ -102,10 +99,6 @@ func TestAdapterGuestAndAgentProbesTranslateCommandOutput(t *testing.T) {
 			return inspectionResponse{}
 		case "exec c1 -- claude version --short":
 			return inspectionResponse{output: "claude 1.2.3\n"}
-		case "exec c1 -- test -f /workspace/CLAUDE.md":
-			return inspectionResponse{}
-		case "exec c1 -- cat /workspace/.claude.hash":
-			return inspectionResponse{output: instructionHash + "\n"}
 		}
 		if len(args) >= 5 && args[0] == "exec" && args[3] == "sh" && args[4] == "-c" {
 			return inspectionResponse{output: `=== OS_RELEASE ===
@@ -129,17 +122,13 @@ Filesystem 1B-blocks Used Available Capacity MountedOn
 	profiles := serviceprofiles.NewCatalog([]provisioning.Profile{{
 		ID:  "claude",
 		CLI: provisioning.CLISpec{Name: "Claude Code", Binary: "claude", VersionArgs: []string{"version", "--short"}},
-		Instructions: &provisioning.InstructionTarget{
-			Path:     "/workspace/CLAUDE.md",
-			HashPath: "/workspace/.claude.hash",
-		},
 	}})
-	adapter := NewAdapter(runner, profiles, testAgentInstructions)
+	adapter := NewAdapter(runner, profiles)
 
 	osInfo, disks := adapter.InspectGuest(context.Background(), "c1")
 	agents := adapter.InspectAgents(context.Background(), "c1")
 
-	if osInfo == nil || *osInfo != (serviceproject.OSInfo{
+	if osInfo == nil || *osInfo != (projectservice.OSInfo{
 		PrettyName: "Ubuntu 24.04",
 		Kernel:     "6.8.0",
 		Hostname:   "c1",
@@ -148,7 +137,7 @@ Filesystem 1B-blocks Used Available Capacity MountedOn
 	}) {
 		t.Fatalf("OS = %#v", osInfo)
 	}
-	if want := []serviceproject.DiskUsage{{
+	if want := []projectservice.DiskUsage{{
 		MountPath:  "/",
 		Filesystem: "/dev/root",
 		TotalBytes: 1000,
@@ -157,14 +146,11 @@ Filesystem 1B-blocks Used Available Capacity MountedOn
 	}}; !reflect.DeepEqual(disks, want) {
 		t.Fatalf("disks = %#v, want %#v", disks, want)
 	}
-	if want := []serviceproject.AgentContainerStatus{{
-		ID:                    "claude",
-		Label:                 "Claude Code",
-		Installed:             true,
-		Version:               "claude 1.2.3",
-		InstructionsPath:      "/workspace/CLAUDE.md",
-		InstructionsInstalled: true,
-		InstructionsInSync:    true,
+	if want := []projectservice.AgentContainerStatus{{
+		ID:        "claude",
+		Label:     "Claude Code",
+		Installed: true,
+		Version:   "claude 1.2.3",
 	}}; !reflect.DeepEqual(agents, want) {
 		t.Fatalf("agents = %#v, want %#v", agents, want)
 	}
@@ -191,9 +177,9 @@ func TestAdapterCredentialProbeGatesGuestStatsByState(t *testing.T) {
 			}},
 		},
 	}})
-	adapter := NewAdapter(runner, profiles, testAgentInstructions)
+	adapter := NewAdapter(runner, profiles)
 
-	stopped := adapter.InspectCredentials(context.Background(), "c1", serviceproject.ContainerStateStopped)
+	stopped := adapter.InspectCredentials(context.Background(), "c1", project.ContainerStateStopped)
 	if len(runner.calls) != 0 {
 		t.Fatalf("stopped probe executed guest commands: %v", runner.calls)
 	}
@@ -201,7 +187,7 @@ func TestAdapterCredentialProbeGatesGuestStatsByState(t *testing.T) {
 		t.Fatalf("stopped credentials = %#v", stopped)
 	}
 
-	running := adapter.InspectCredentials(context.Background(), "c1", serviceproject.ContainerStateRunning)
+	running := adapter.InspectCredentials(context.Background(), "c1", project.ContainerStateRunning)
 	file := running[0].Files[0]
 	if !file.HostExists || !file.ContainerExists || file.HostMTime != 200 || file.ContainerMTime != 100 || !file.HostNewer || file.ContainerNewer {
 		t.Fatalf("running credentials = %#v", running)
@@ -235,9 +221,9 @@ func TestAdapterCredentialProbeIncludesDynamicDirectoryFiles(t *testing.T) {
 			},
 		},
 	}})
-	adapter := NewAdapter(runner, profiles, testAgentInstructions)
+	adapter := NewAdapter(runner, profiles)
 
-	running := adapter.InspectCredentials(context.Background(), "c1", serviceproject.ContainerStateRunning)
+	running := adapter.InspectCredentials(context.Background(), "c1", project.ContainerStateRunning)
 	if len(running) != 1 || len(running[0].Files) != 2 {
 		t.Fatalf("running directory credentials = %#v", running)
 	}
@@ -249,7 +235,7 @@ func TestAdapterCredentialProbeIncludesDynamicDirectoryFiles(t *testing.T) {
 	}
 
 	runner.calls = nil
-	stopped := adapter.InspectCredentials(context.Background(), "c1", serviceproject.ContainerStateStopped)
+	stopped := adapter.InspectCredentials(context.Background(), "c1", project.ContainerStateStopped)
 	if len(runner.calls) != 0 {
 		t.Fatalf("stopped directory probe executed guest commands: %v", runner.calls)
 	}
@@ -273,9 +259,9 @@ func TestAdapterCredentialProbeEncodesAnEmptyDirectoryAsAnArray(t *testing.T) {
 			},
 		},
 	}})
-	adapter := NewAdapter(runner, profiles, testAgentInstructions)
+	adapter := NewAdapter(runner, profiles)
 
-	bundles := adapter.InspectCredentials(context.Background(), "c1", serviceproject.ContainerStateRunning)
+	bundles := adapter.InspectCredentials(context.Background(), "c1", project.ContainerStateRunning)
 	if len(bundles) != 1 || bundles[0].Files == nil || len(bundles[0].Files) != 0 {
 		t.Fatalf("empty directory credentials = %#v", bundles)
 	}

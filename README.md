@@ -7,7 +7,7 @@
 <h1 align="center">Give every AI project its own computer.</h1>
 
 <p align="center">
-  Run Codex, MiniMax, Claude Code, Kimi, and Antigravity in separate, always-on Linux workspaces on your own server.
+  Run Codex, Claude Code, Kimi, and Antigravity, or Claude Code and Codex with models such as MiniMax, in separate, always-on Linux workspaces on your own server.
   Use everything from one browser: chat, terminal, files, Git, live previews, and a shared browser.
 </p>
 
@@ -30,7 +30,7 @@ Remote is an open-source, self-hosted home for AI coding agents.
 Think of every project as its own server-side computer:
 
 - It has a durable workspace, processes, ports, settings, and agent sessions.
-- Codex, MiniMax, Claude Code, Kimi, and Antigravity can work in the same project without moving files between tools.
+- Codex, Claude Code, Kimi, and Antigravity, including Claude Code and Codex with other providers' models such as MiniMax, can work in the same project without moving files between tools.
 - The work keeps running on your server when you close your laptop.
 - You can watch, review, edit, restart, or take over from any browser.
 
@@ -76,8 +76,8 @@ mark it read or unread, fork its history, or delete it.
     <td width="33%" valign="top">
       <img src="docs/assets/readme/feature-model-picker.webp" alt="Remote provider and model picker showing Codex, Claude, MiniMax, Kimi, and Antigravity">
       <br>
-      <strong>Five agent integrations</strong><br>
-      Switch among Codex, MiniMax, Claude Code, Kimi, and Antigravity. Model choices come from the provider tooling installed in the current project.
+      <strong>Agent integrations</strong><br>
+      Switch among Codex, Claude Code, Kimi, and Antigravity, or run Claude Code or Codex with other providers' models, such as MiniMax, on your own API key. Model choices come from the provider tooling installed in the current project.
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/readme/feature-skills-and-controls.webp" alt="Remote skill picker and per-run controls">
@@ -88,25 +88,18 @@ mark it read or unread, fork its history, or delete it.
   </tr>
 </table>
 
-### See the application and point the agent at details
+### See the application
 
-The live preview above is not a mockup: Remote found the demo server listening
-on port 4173 and opened its authenticated project URL beside the chat. Preview
-controls switch ports, resize or reload the pane, and open the app in a new tab.
+Every app a project serves is reachable at an authenticated project URL, and a
+project member can hand out a time-boxed public link to one preview.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/assets/readme/feature-element-inspector.webp" alt="Remote element inspector adding selected UI context to a prompt">
-      <br>
-      <strong>Visual element inspector</strong><br>
-      Select an element in the preview and Remote inserts its selector, text, HTML, bounds, parents, and computed styles directly into the composer.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/assets/readme/feature-agent-browser.webp" alt="A connected headed Chromium session in Remote Agent Browser">
+      <img src="docs/assets/readme/feature-agent-browser.webp" alt="A shared Chromium session in the Remote Browser application">
       <br>
       <strong>One browser for agents and humans</strong><br>
-      Start a headed Chromium session with a durable profile, sign in yourself when needed, watch the agent work, and take over the same page at any moment.
+      Install the Browser application for a shared Chromium session with a durable profile: sign in yourself when needed, watch the agent work, and take over the same page at any moment.
     </td>
   </tr>
 </table>
@@ -131,7 +124,7 @@ controls switch ports, resize or reload the pane, and open the app in a new tab.
       <img src="docs/assets/readme/feature-git-history.webp" alt="Remote Git history showing commits and a structured source diff">
       <br>
       <strong>Repository-aware Git history</strong><br>
-      Discover repositories, review commits and structured file diffs, refresh state, and switch a clean worktree to an earlier commit.
+      Install the Git History application to discover repositories, review commits and structured file diffs, and switch to an earlier commit, with a checkpoint commit first when the tree is dirty.
     </td>
   </tr>
 </table>
@@ -236,9 +229,9 @@ See the continuous five-step product tour at [remote.futrx.com](https://remote.f
 ## What you get
 
 - **One project computer per project** — an unprivileged LXC container with durable files and agent homes.
-- **Your choice of agent** — use Codex, MiniMax, Claude Code, Kimi, or Antigravity with provider-specific models, thinking, speed, mode, approval, and sandbox controls where supported.
+- **Your choice of agent** — use Codex, Claude Code, Kimi, or Antigravity, or Claude Code or Codex with other providers' models such as MiniMax, with provider-specific models, thinking, speed, mode, approval, and sandbox controls where supported.
 - **Durable, inspectable conversations** — stream Markdown, reasoning, tools, questions, errors, and usage; queue, cancel, rewind, fork, mark unread, or continue later.
-- **A complete development surface** — chat, files, uploads, Git history, structured diffs, reusable skills, and optional terminal and editor applications.
+- **A complete development surface** — chat, files, uploads, reusable skills, and optional terminal, Git history, and editor applications.
 - **Live applications** — Remote finds listening ports, creates project URLs, adds HTTPS, and shows the app beside the conversation.
 - **A browser agents and humans can share** — reuse authenticated sessions, let an agent browse visually, watch it work, or take over.
 - **Scheduled work** — install Scheduled Tasks and create one-time or recurring prompts that run later, even when your browser is closed.
@@ -250,7 +243,7 @@ See the continuous five-step product tour at [remote.futrx.com](https://remote.f
 flowchart LR
     A["You<br>any browser"] --> B["Remote host<br>identity, routing, lifecycle"]
     B --> C["Project computer<br>one unprivileged LXC container"]
-    C --> D["Codex · MiniMax · Claude · Kimi · Antigravity"]
+    C --> D["Codex · Claude · Kimi · Antigravity<br>MiniMax and other models via Claude Code or Codex"]
     C --> E["Terminal · Git · files · optional editors"]
     C --> F["Browser · apps · HTTPS previews"]
 ```
@@ -332,9 +325,9 @@ for cadence and counting limitations.
    this is the login you'll use to manage the server. Only someone who can
    read that link on the server (not just visit the page) can do this, so a
    stranger who finds the URL cannot claim the server before you do.
-3. Open **Settings → Agents** and connect Codex, Claude Code, or Kimi.
+3. Open **Settings → Harnesses** and connect Codex, Claude Code, or Kimi.
 4. Select **New project**.
-5. To use MiniMax, open **Settings → Agents**, add a named MiniMax account, and save its Token Plan subscription key. Pay-as-you-go MiniMax API keys are not supported.
+5. To run Claude Code or Codex with another provider's models, such as MiniMax, open **Settings → Harnesses**, find **Other models with your API key**, pick the CLI and the provider, and save a named API key. MiniMax takes a pay-as-you-go or a Token Plan key. See [Use other models with Claude Code or Codex](docs/02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex).
 6. Start a chat and describe what you want in normal language.
 7. To send email from this server, open **Settings → Email** and choose the Gmail preset
    (address plus an app password; the Google account needs 2-Step Verification
@@ -377,9 +370,11 @@ The full updater preserves project files and provider homes. Coordinate a mainte
 ## Learn more
 
 - [Documentation](https://docs.remote.futrx.com/) — operator and user guides
-- [System architecture](ARCHITECTURE.md) — components, data flow, and trust boundaries
+- [Development guidelines](.development/README.md) — where the rules and checks for each part of the code live
+- [Frontend guardrails](.development/guardrails/frontend/README.md) — architecture rules and checks for frontend changes
+- [Backend guardrails](.development/guardrails/backend/README.md) — architecture rules and checks for backend changes
 - [Project philosophy](docs/01-overview/00-philosophy.md) — why Remote treats each project as a computer
-- [Contributing](CONTRIBUTING.md) — local development and contribution workflow
+- [Contributing](CONTRIBUTING.md) — issues, pull requests, and the contribution workflow
 - [Issue tracker](https://github.com/futrx-com/remote.futrx/issues) — bugs, ideas, and roadmap
 
 ## License
