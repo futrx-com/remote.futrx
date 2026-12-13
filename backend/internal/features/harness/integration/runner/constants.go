@@ -79,6 +79,28 @@ while [ "$count" -gt 0 ]; do
 done
 exec "$@"`
 
+// linkUserHomeScript links every entry of the user home but one into a
+// run's own user home inside a container (Home.ViaHOME), skipping entries
+// it already has, then runs the command. Its arguments are the run's home,
+// the user home, the entry to skip, and the command.
+const linkUserHomeScript = `set -eu
+run_home=$1
+user_home=$2
+skip=$3
+shift 3
+mkdir -p "$run_home"
+for target in "$user_home"/* "$user_home"/.[!.]* "$user_home"/..?*; do
+  name=${target##*/}
+  if [ "$name" = "$skip" ] || { [ ! -e "$target" ] && [ ! -L "$target" ]; }; then
+    continue
+  fi
+  link="$run_home/$name"
+  if [ ! -e "$link" ] && [ ! -L "$link" ]; then
+    ln -s "$target" "$link"
+  fi
+done
+exec "$@"`
+
 // loginCheckTimeout bounds asking the adapter whether the host is signed in.
 const loginCheckTimeout = 10 * time.Second
 

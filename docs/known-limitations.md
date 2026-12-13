@@ -60,8 +60,9 @@ These are the constraints worth understanding before you deploy or rely on remot
   Remote does not load third-party provider modules from configuration or
   shared objects.
 
-- **Kimi identity and the Claude/Codex saved-account vault are host-wide.**
-  Claude and Codex can each retain several named subscription logins. A chat
+- **The saved-account vault is host-wide.**
+  Claude, Codex, Kimi, and Antigravity can each retain several named
+  subscription logins. A chat
   selects one account, and Remote materializes it in a stable private provider
   home keyed by account, project, and chat; concurrent chats may therefore use
   different accounts without switching one shared credential file. The vault
@@ -78,8 +79,14 @@ These are the constraints worth understanding before you deploy or rely on remot
   is selected. Claude's account identity also comes from the locally stored
   profile, so Remote cannot tell when a project container keeps that profile
   but swaps the tokens it syncs back (see
-  [threat model](threat-model.md) finding 8). Kimi still retains only one host
-  login.
+  [threat model](threat-model.md) finding 8). Kimi validation only checks that
+  the saved refresh token has not expired, because Kimi has no headless account
+  check; a Kimi account revoked upstream is detected on its next run.
+  Antigravity validation asks `agy models`, which needs a working Google login.
+  Kimi and Antigravity tokens name no plan, so their saved accounts show no
+  plan. An Antigravity account's runs get a `HOME` of their own that links the
+  rest of the user home, so a tool that resolves `~` sees those links rather
+  than the real folder.
 - **Keys for other providers' models are installation-wide named API keys.**
   [Claude Code or Codex with another provider's models](02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
   such as MiniMax (Claude) or MiniMax (Codex), use administrator-managed keys.

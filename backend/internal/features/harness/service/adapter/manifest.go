@@ -84,8 +84,16 @@ type Home struct {
 	// ".codex".
 	Dir string
 	// EnvVar moves the home, such as "CODEX_HOME". Saved accounts with a
-	// file-based login need it.
+	// file-based login need it, or ViaHOME.
 	EnvVar string
+	// ViaHOME says the CLI has no variable of its own that moves its home
+	// and finds it only as Dir inside HOME, as agy does. An isolated account
+	// home is then Dir inside a user home of its own: the platform runs the
+	// CLI with HOME set to that folder and links every other entry of the
+	// real user home into it, so the CLI and the tools it runs still find
+	// the user's settings, such as .gitconfig. It excludes EnvVar and
+	// Beside.
+	ViaHOME bool
 	// Shared lists entries of the default home, relative to it, that the
 	// platform links into every isolated account home, such as settings and
 	// skills.
@@ -297,10 +305,17 @@ func (s Scope) valid() bool {
 	return s == ScopeHost || s == ScopeProject
 }
 
+// Isolates reports whether the platform can run the CLI in a home other
+// than its default one: EnvVar moves the home, or ViaHOME moves the user
+// home holding it.
+func (h Home) Isolates() bool {
+	return h.EnvVar != "" || h.ViaHOME
+}
+
 // problems returns what h breaks: Dir must be a relative path, EnvVar a
-// variable name, Shared entries relative paths, Beside entries plain file
-// names, and an isolated home or files beside the home need EnvVar to move
-// them.
+// variable name that ViaHOME excludes, Shared entries relative paths,
+// Beside entries plain file names, isolated homes need EnvVar or ViaHOME to
+// move them, and files beside the home need EnvVar.
 func (h Home) problems(auth Auth) []string {
 	var problems []string
 	if !relativePath(h.Dir) {
@@ -309,13 +324,16 @@ func (h Home) problems(auth Auth) []string {
 	if h.EnvVar != "" && !environmentNamePattern.MatchString(h.EnvVar) {
 		problems = append(problems, fmt.Sprintf("Home.EnvVar %q is not a variable name", h.EnvVar))
 	}
+	if h.ViaHOME && (h.EnvVar != "" || len(h.Beside) > 0) {
+		problems = append(problems, "Home.ViaHOME excludes Home.EnvVar and Home.Beside")
+	}
 	for _, entry := range h.Shared {
 		if !relativePath(entry) {
 			problems = append(problems, fmt.Sprintf("Home.Shared entry %q must be relative to the home", entry))
 		}
 	}
-	if h.EnvVar == "" && len(h.Shared) > 0 {
-		problems = append(problems, "Home.Shared needs Home.EnvVar to isolate account homes")
+	if !h.Isolates() && len(h.Shared) > 0 {
+		problems = append(problems, "Home.Shared needs Home.EnvVar or Home.ViaHOME to isolate account homes")
 	}
 	for _, file := range h.Beside {
 		if !relativePath(file) || strings.Contains(file, "/") {
@@ -326,8 +344,8 @@ func (h Home) problems(auth Auth) []string {
 		problems = append(problems, "Home.Beside needs Home.EnvVar, which moves those files into the home")
 	}
 	for _, method := range auth.Methods {
-		if h.EnvVar == "" && method.SavedAccounts && method.fileBased() {
-			problems = append(problems, fmt.Sprintf("sign-in method %q: saved accounts with a file-based login need Home.EnvVar", method.ID))
+		if !h.Isolates() && method.SavedAccounts && method.fileBased() {
+			problems = append(problems, fmt.Sprintf("sign-in method %q: saved accounts with a file-based login need Home.EnvVar or Home.ViaHOME", method.ID))
 		}
 	}
 	return problems

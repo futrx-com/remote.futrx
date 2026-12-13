@@ -140,7 +140,8 @@ User guardrails:
 
 The frontend obtains ordered auth policy and normalized status from
 `GET /api/agent-auth`. Onboarding renders only gate-eligible module cards;
-**Settings → Harnesses** renders every compiled-in module. Managed bindings receive
+**Settings → Harnesses** renders every compiled-in module, with paired
+providers on a separate **Model providers** tab beside **Built-in**. Managed bindings receive
 live normalized status through `/ws/agent-auth/<provider>`, so the UI chooses
 authorization-code, device-code, external-instructions, or no-auth rendering
 from the descriptor rather than provider-specific components. No-auth modules
@@ -168,8 +169,8 @@ Claude uses an interactive authorization URL plus a pasted code. Codex and Kimi 
 
 [Claude Code or Codex with other providers' models](../02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
 such as MiniMax (Claude) and MiniMax (Codex), is project-only but uses a
-host-managed API-key binding for named keys. In **Settings → Harnesses →
-Other models with your API key**, an administrator picks Claude Code or
+host-managed API-key binding for named keys. On the **Model providers** tab of
+**Settings → Harnesses**, an administrator picks Claude Code or
 Codex, then a provider, and enters a write-only label and key; the form links
 to the provider's key page. MiniMax takes a pay-as-you-go or a Token Plan
 (`sk-cp-…`) key. The backend rejects an empty key or one with spaces or

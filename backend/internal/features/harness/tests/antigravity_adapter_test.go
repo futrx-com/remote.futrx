@@ -143,8 +143,9 @@ func TestAntigravityManifestIsValidAndRegistrable(t *testing.T) {
 
 // TestAntigravitySignsInFromTheBrowser checks the sign-in method: agy's
 // no-browser login, whose link pattern finds the whole Google link in what
-// agy 1.5.29 prints on a terminal, and the login file it keeps when told to
-// use one.
+// agy 1.5.29 prints on a terminal, the login file it keeps when told to use
+// one, and saved accounts, each run with a HOME of its own since agy has no
+// variable that moves its home.
 func TestAntigravitySignsInFromTheBrowser(t *testing.T) {
 	methods := antigravity.Adapter{}.Manifest().Auth.Methods
 	if len(methods) != 1 {
@@ -154,8 +155,11 @@ func TestAntigravitySignsInFromTheBrowser(t *testing.T) {
 	if method.Kind != adapter.AuthPastedCode || !slices.Equal(method.Login.Args, []string{"login", "--no-browser"}) ||
 		!slices.Equal(method.Credentials.Files, []string{"antigravity-cli/antigravity-oauth-token"}) ||
 		!slices.Equal(method.Credentials.Env, []string{"AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1"}) ||
-		method.SavedAccounts || method.Credentials.Refreshed {
+		!method.SavedAccounts || method.Credentials.Refreshed {
 		t.Fatalf("method = %+v", method)
+	}
+	if home := (antigravity.Adapter{}).Manifest().Home; home.Dir != ".gemini" || !home.ViaHOME || home.EnvVar != "" || !slices.Contains(home.Shared, "config") {
+		t.Fatalf("home = %+v", home)
 	}
 	link := regexp.MustCompile(method.Login.URLPattern).FindString(antigravityLoginOutput)
 	if !strings.HasPrefix(link, "https://accounts.google.com/o/oauth2/auth?") || !strings.HasSuffix(link, "state=Lt-e_CFYDDfvyEp7w7bvsQ") {

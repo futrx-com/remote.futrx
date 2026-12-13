@@ -14,3 +14,7 @@ var ErrNoSourceSession = errors.New("Kimi native context requires a current, com
 // ErrNoMachine means a call needed the Kimi CLI but the platform gave the
 // adapter nowhere to run it.
 var ErrNoMachine = errors.New("nowhere to run kimi")
+
+// ErrNotKimiLogin means a saved account's login is not a Kimi Code login:
+// it holds no credentials file with a Kimi token.
+var ErrNotKimiLogin = errors.New("not a Kimi Code login")

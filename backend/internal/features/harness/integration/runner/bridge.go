@@ -146,7 +146,7 @@ func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 	if len(manifest.Auth.Methods) > 0 {
 		method := manifest.Auth.Methods[0]
 		switch {
-		case method.SavedAccounts && method.Kind != adapter.AuthAPIKey && (!managedLogin(method.Kind) || method.Credentials.Directory != ""):
+		case method.SavedAccounts && method.Kind != adapter.AuthAPIKey && !managedLogin(method.Kind):
 			return module.Descriptor{}, fmt.Errorf("%w: %s keeps saved accounts of a %s login", ErrUnsupportedSignIn, manifest.ID, method.Kind)
 		case len(method.Credentials.Files) > 0 && method.Credentials.Directory != "":
 			// Containers take a login's files or its folder, not both.
