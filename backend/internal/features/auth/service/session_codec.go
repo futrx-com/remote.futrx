@@ -27,11 +27,12 @@ func NewSessionCodec(key []byte) *SessionCodec {
 func (c *SessionCodec) Sign(user User, sid string) string {
 	now := time.Now()
 	session := Session{
-		Email: user.Email,
-		Sub:   user.Sub,
-		Iat:   now.Unix(),
-		Exp:   now.Add(auth.SessionDuration).Unix(),
-		SID:   sid,
+		Email:        user.Email,
+		Sub:          user.Sub,
+		Iat:          now.Unix(),
+		IssuedAtNano: now.UnixNano(),
+		Exp:          now.Add(auth.SessionDuration).Unix(),
+		SID:          sid,
 	}
 	return c.payload.Sign(session)
 }

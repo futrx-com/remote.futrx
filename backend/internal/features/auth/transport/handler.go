@@ -28,7 +28,7 @@ func New(svc *service.Service) *Handler {
 		twoFactor:    &authTwoFactorHandler{service: svc, limiter: loginLimiter},
 		session:      &authSessionHandler{service: svc},
 		googleConfig: &googleConfigHandler{service: svc},
-		security:     &securityHandler{service: svc},
+		security:     &securityHandler{service: svc, passwordChanges: newLocalLoginLimiter()},
 	}
 }
 
