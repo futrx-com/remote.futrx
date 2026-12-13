@@ -41,6 +41,7 @@ func manifest() adapter.Manifest {
 		UnlocksOnboarding: true,
 		Install:           cliSpec(),
 		Features: adapter.Features{
+			Turns:    adapter.TurnFeatures{BackgroundJobs: true},
 			Sessions: adapter.SessionFeatures{Resume: true, BindsInstructions: true},
 			Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
 			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks},

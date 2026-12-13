@@ -23,7 +23,7 @@ import (
 //
 // Not claimed, and why:
 //   - Host chats: the host's Codex belongs to the Codex harness.
-//   - Steering and background jobs: Remote sends one turn per run.
+//   - Steering: Remote sends one turn per run.
 //   - Importing or probing incoming history: handoffs into these harnesses
 //     quote the history in the prompt.
 //   - Efforts: Remote leaves reasoning to the vendor.
@@ -35,7 +35,7 @@ func manifest(vendor vendor) adapter.Manifest {
 		Install: codex.NewCLISpec(vendor.harnessLabel(), imageLabel),
 		Features: adapter.Features{
 			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
-			Turns:    adapter.TurnFeatures{PlanMode: true, ExecutionPolicies: true, Interactions: true},
+			Turns:    adapter.TurnFeatures{BackgroundJobs: true, PlanMode: true, ExecutionPolicies: true, Interactions: true},
 			Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
 			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: vendor.Quota != nil},
 		},

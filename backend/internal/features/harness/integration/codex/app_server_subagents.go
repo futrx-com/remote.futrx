@@ -23,6 +23,8 @@ type appServerSubagentTracker struct {
 // appServerSubagentState is the accumulated view of one subagent thread: its
 // nickname, role, status, last message, and tool calls.
 type appServerSubagentState struct {
+	held          bool
+	activeTurn    bool
 	threadID      string
 	name          string
 	role          string
@@ -99,10 +101,12 @@ func (tracker *appServerSubagentTracker) ParseNotification(
 		}
 
 	case "turn/started":
+		state.activeTurn = true
 		state.status = "inProgress"
 		changed = true
 
 	case "turn/completed":
+		state.activeTurn = false
 		var params appServerTurnCompletedParams
 		if json.Unmarshal(raw, &params) == nil {
 			state.status = strings.TrimSpace(params.Turn.Status)
@@ -138,6 +142,16 @@ func (tracker *appServerSubagentTracker) ParseNotification(
 		return tracker.parser.nativeEvent(now, method, raw)
 	}
 	return []service.Event{tracker.event(now, rootThreadID, method, raw, state)}
+}
+
+// busy reports a child with explicit evidence of an unfinished turn.
+func (tracker *appServerSubagentTracker) busy() bool {
+	for _, state := range tracker.states {
+		if state.held {
+			return true
+		}
+	}
+	return false
 }
 
 // Finalize gives every subagent that has not reached a terminal status a final

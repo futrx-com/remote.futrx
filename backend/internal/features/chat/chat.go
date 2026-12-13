@@ -70,10 +70,14 @@ type HandoffCompaction struct {
 // Event is one entry in a chat's event log, as stored and as sent to the
 // browser.
 type Event struct {
-	Seq    int64  `json:"seq,omitempty"`
-	T      int64  `json:"t"`
-	Type   string `json:"type"`
-	TurnID string `json:"turnId,omitempty"`
+	// ParentToolUseID identifies the delegation that invoked a tool.
+	ParentToolUseID string `json:"parentToolUseId,omitempty"`
+	// AgentID ties a delegation result to the harness's background task.
+	AgentID string `json:"agentId,omitempty"`
+	Seq     int64  `json:"seq,omitempty"`
+	T       int64  `json:"t"`
+	Type    string `json:"type"`
+	TurnID  string `json:"turnId,omitempty"`
 	// UserEmail snapshots the authenticated Remote account that initiated the
 	// run. It stays with history even if the account is later removed.
 	UserEmail            string          `json:"userEmail,omitempty"`

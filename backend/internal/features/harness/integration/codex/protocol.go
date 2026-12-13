@@ -40,8 +40,9 @@ type protocol struct {
 	// interruptSent once turn/interrupt is sent.
 	interruptWanted bool
 	interruptSent   bool
-	// ended is set once the turn ended or the run failed, and the input
-	// closed. Only late notifications are read after it.
+	terminals       terminals
+	// ended limits traffic to job observations and late notifications.
+
 	ended bool
 	// openCollaborations are collaboration items started and not yet
 	// completed, by item ID.
@@ -96,8 +97,7 @@ func (p *protocol) Start() (adapter.Output, error) {
 
 // Decode reads one line from the server: a request for the user, a
 // notification, or the answer to one of Remote's requests. After the turn
-// ended, only notifications are read: the server may flush item
-// lifecycle notifications right after the turn completed.
+// ended, only late notifications and terminal list replies are read.
 func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 	var envelope appServerEnvelope
 	if err := json.Unmarshal(line, &envelope); err != nil {
@@ -105,6 +105,9 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 	}
 	switch {
 	case p.ended:
+		if id, ok := rpcResponseID(envelope.ID); ok && id == appServerTerminalsRequestID && envelope.Method == "" {
+			p.terminals.reconcile(p, envelope)
+		}
 		if envelope.Method != "" && len(envelope.ID) == 0 {
 			p.lateNotification(envelope)
 		}
@@ -174,15 +177,16 @@ func (p *protocol) notification(envelope appServerEnvelope) {
 	if p.threadID != "" && ids.ThreadID != "" && ids.ThreadID != p.threadID {
 		// The server multiplexes subagent threads on the same stream. Their
 		// messages, usage, and turn completions are not the parent's.
-		for _, event := range p.subagents.ParseNotification(p.threadID, envelope.Method, envelope.Params) {
-			p.content(event)
-		}
+		p.childNotification(envelope, ids.ThreadID)
 		return
 	}
 	if p.turnID == "" {
 		p.turnID = ids.TurnID
 	}
 	p.interrupt()
+	if p.terminals.observe(envelope, p) {
+		return
+	}
 	for _, event := range p.parser.ParseNotification(envelope.Method, envelope.Params) {
 		if isTerminalEvent(event.Type) {
 			p.turnEnded(event)
@@ -193,15 +197,37 @@ func (p *protocol) notification(envelope appServerEnvelope) {
 	}
 }
 
+// childNotification forwards the existing collaboration snapshot. Only an
+// explicit active child turn can keep the server open after the parent ends.
+func (p *protocol) childNotification(envelope appServerEnvelope, id string) {
+	for _, event := range p.subagents.ParseNotification(p.threadID, envelope.Method, envelope.Params) {
+		p.content(event)
+		if !p.ended || event.Type != service.EventCollaboration {
+			continue
+		}
+		state := p.subagents.states[id]
+		if state.activeTurn && state.status == "inProgress" {
+			if !state.held && envelope.Method == "turn/started" {
+				state.held = true
+				p.emit(adapter.Event{Kind: adapter.EventJobStarted, JobID: event.ItemID})
+			}
+		} else if state.held {
+			state.held = false
+			p.emit(adapter.Event{Kind: adapter.EventJobFinished, JobID: event.ItemID})
+		}
+	}
+}
+
 // lateNotification reports a notification that arrived after the turn
 // ended, except content that would show the agent working again, which
 // belongs to the ended turn and would open a new one.
 func (p *protocol) lateNotification(envelope appServerEnvelope) {
 	ids := nativeIDs(envelope.Params)
 	if p.threadID != "" && ids.ThreadID != "" && ids.ThreadID != p.threadID {
-		for _, event := range p.subagents.ParseNotification(p.threadID, envelope.Method, envelope.Params) {
-			p.content(event)
-		}
+		p.childNotification(envelope, ids.ThreadID)
+		return
+	}
+	if p.terminals.observe(envelope, p) {
 		return
 	}
 	for _, event := range p.parser.ParseNotification(envelope.Method, envelope.Params) {
@@ -213,11 +239,8 @@ func (p *protocol) lateNotification(envelope appServerEnvelope) {
 	}
 }
 
-// turnEnded finishes the run with the parent turn's end: unanswered
-// requests close, the turn completes, is interrupted, or fails, and the
-// input closes so the server exits. Subagents and collaborations still
-// open close when the output ends (Finish), with a status matching how the
-// turn ended, since the server may still complete them meanwhile.
+// turnEnded settles the parent turn. Register open jobs first so the runner
+// keeps stdin open until the last background result arrives.
 func (p *protocol) turnEnded(event service.Event) {
 	p.rootStatus, p.collaborationStatus = "completed", "turnEnded"
 	switch event.Type {
@@ -230,6 +253,17 @@ func (p *protocol) turnEnded(event service.Event) {
 	usage := parsedUsage(event.Usage)
 	switch event.Type {
 	case service.EventRunCompleted:
+		for _, c := range p.terminals.pending {
+			p.emit(c.job.Event("running"))
+			c.dirty = false
+		}
+		p.terminals.poll(p)
+		for id, state := range p.subagents.states {
+			if state.status == "inProgress" && state.activeTurn {
+				state.held = true
+				p.emit(adapter.Event{Kind: adapter.EventJobStarted, JobID: subagentEventID(id)})
+			}
+		}
 		p.emit(adapter.Event{
 			Kind: adapter.EventTurnCompleted, TurnID: p.turnID, Usage: usage,
 			ContextTokens: event.ContextTokens, Checkpoint: event.NativeCheckpoint,
@@ -244,7 +278,21 @@ func (p *protocol) turnEnded(event service.Event) {
 		}
 		p.emit(adapter.Event{Kind: adapter.EventFailed, Err: turnFailure(event), Message: message, Usage: usage})
 	}
+	if event.Type == service.EventRunCompleted {
+		p.ended = true
+		if len(p.terminals.pending) > 0 || p.subagents.busy() {
+			return
+		}
+	}
 	p.end()
+}
+
+// PollJobs refreshes background terminals while the app-server remains open.
+func (p *protocol) PollJobs() adapter.Output {
+	if p.ended {
+		p.terminals.poll(p)
+	}
+	return p.flush()
 }
 
 // Finish closes the subagents and collaborations still open once the
