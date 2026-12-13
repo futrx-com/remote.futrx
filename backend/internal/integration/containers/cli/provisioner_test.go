@@ -70,8 +70,12 @@ func TestClientTranslatesCLIOperationsToLXDArguments(t *testing.T) {
 		t.Fatalf("calls = %#v, want %#v", runner.calls, wantCalls)
 	}
 	for index, remaining := range runner.deadlines[:3] {
-		if remaining <= queryTimeout-time.Second || remaining > queryTimeout {
-			t.Fatalf("query deadline[%d] = %s, want approximately %s", index, remaining, queryTimeout)
+		want := queryTimeout
+		if index == 0 {
+			want = versionTimeout
+		}
+		if remaining <= want-time.Second || remaining > want {
+			t.Fatalf("query deadline[%d] = %s, want approximately %s", index, remaining, want)
 		}
 	}
 	for index, remaining := range runner.deadlines[3:] {

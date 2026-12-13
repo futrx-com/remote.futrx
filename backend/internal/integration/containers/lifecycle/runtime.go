@@ -10,20 +10,21 @@ import (
 	"strings"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/core/output"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 const (
-	// TODO: We will need to investigate how to hook into a callback instead of increasing the timeout
-	launchTimeout  = 10 * time.Minute
-	migrateTimeout = 5 * time.Minute
-	startTimeout   = 30 * time.Second
-	stopTimeout    = 30 * time.Second
-	restartTimeout = 60 * time.Second
-	deleteTimeout  = 5 * time.Minute
-	queryTimeout   = 10 * time.Second
+	// Image unpacking and the first boot on slow disks can take several minutes.
+	defaultLaunchTimeout = 10 * time.Minute
+	migrateTimeout       = 5 * time.Minute
+	startVerifyTimeout   = 30 * time.Second
+	stopTimeout          = 30 * time.Second
+	restartTimeout       = 60 * time.Second
+	deleteTimeout        = 5 * time.Minute
+	queryTimeout         = 10 * time.Second
 
 	// initFailureOutputBytes bounds the `lxc init` output kept in an error.
 	// That error becomes the project's status message, and a failed unpack
@@ -33,7 +34,8 @@ const (
 
 // Client translates lifecycle operations into LXD CLI calls.
 type Client struct {
-	runner command.Runner
+	runner        command.Runner
+	launchTimeout time.Duration
 }
 
 type deleteAttempt struct {
@@ -42,8 +44,11 @@ type deleteAttempt struct {
 	timedOut bool
 }
 
-func NewClient(runner command.Runner) *Client {
-	return &Client{runner: runner}
+func NewClient(runner command.Runner, launchTimeout time.Duration) *Client {
+	if launchTimeout <= 0 {
+		launchTimeout = defaultLaunchTimeout
+	}
+	return &Client{runner: runner, launchTimeout: launchTimeout}
 }
 
 func (c *Client) Available() bool {
@@ -53,9 +58,9 @@ func (c *Client) Available() bool {
 // Init creates a stopped container. Project storage is attached before Start,
 // so a container can never become RUNNING without its durable mounts.
 func (c *Client) Init(ctx context.Context, image, containerName string) error {
-	if out, err := command.RunWithTimeout(ctx, c.runner, launchTimeout, "init", image, containerName); err != nil {
+	if out, err := command.RunWithTimeout(ctx, c.runner, c.launchTimeout, "init", image, containerName); err != nil {
 		if strings.Contains(out, "No space left on device") {
-			return fmt.Errorf("%w: the LXD storage pool ran out of space while unpacking the base image", serviceproject.ErrInsufficientStorage)
+			return fmt.Errorf("%w: the LXD storage pool ran out of space while unpacking the base image", project.ErrInsufficientStorage)
 		}
 		return fmt.Errorf("lxc init: %w; output: %s", err, initFailureOutput(out))
 	}
@@ -245,13 +250,41 @@ func (c *Client) EnsureBootAutostart(ctx context.Context, containerName string) 
 }
 
 func (c *Client) Start(ctx context.Context, containerName string) error {
-	if out, err := command.RunWithTimeout(ctx, c.runner, startTimeout, "start", containerName); err != nil {
-		if strings.Contains(out, "is already running") {
+	startCtx, cancel := context.WithTimeout(ctx, c.launchTimeout)
+	out, err := c.runner.Run(startCtx, "start", containerName)
+	startErr := startCtx.Err()
+	cancel()
+	if err == nil || strings.Contains(out, "is already running") {
+		return nil
+	}
+	if startErr != nil {
+		// Killing the CLI does not cancel the daemon's start operation.
+		if ctx.Err() == nil && c.waitForRunning(ctx, containerName) {
 			return nil
 		}
-		return fmt.Errorf("lxc start: %w; output: %s", err, out)
+		err = errors.Join(startErr, err)
 	}
-	return nil
+	return fmt.Errorf("lxc start: %w; output: %s", err, out)
+}
+
+// waitForRunning gives an in-flight daemon operation time to settle.
+func (c *Client) waitForRunning(ctx context.Context, containerName string) bool {
+	ctx, cancel := context.WithTimeout(ctx, startVerifyTimeout)
+	defer cancel()
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		state, err := c.State(ctx, containerName)
+		if err == nil && state == project.ContainerStateRunning {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-ticker.C:
+		}
+	}
+	return false
 }
 
 func (c *Client) Stop(ctx context.Context, containerName string) error {
@@ -317,34 +350,34 @@ func (c *Client) missingAfterDeleteTimeout(ctx context.Context, containerName st
 	stateCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), queryTimeout)
 	defer cancel()
 	state, err := c.State(stateCtx, containerName)
-	return state == serviceproject.ContainerStateMissing, err
+	return state == project.ContainerStateMissing, err
 }
 
-func (c *Client) State(ctx context.Context, containerName string) (serviceproject.ContainerState, error) {
+func (c *Client) State(ctx context.Context, containerName string) (projectservice.ContainerState, error) {
 	if !c.runner.Available() {
-		return serviceproject.ContainerStateUnknown, nil
+		return project.ContainerStateUnknown, nil
 	}
 	out, err := command.RunWithTimeout(ctx, c.runner, queryTimeout, "info", containerName)
 	if err != nil {
 		if strings.Contains(out, "not found") || strings.Contains(out, "doesn't exist") {
-			return serviceproject.ContainerStateMissing, nil
+			return project.ContainerStateMissing, nil
 		}
-		return serviceproject.ContainerStateUnknown, fmt.Errorf("lxc info: %w; output: %s", err, out)
+		return project.ContainerStateUnknown, fmt.Errorf("lxc info: %w; output: %s", err, out)
 	}
 	for _, line := range strings.Split(out, "\n") {
 		if strings.HasPrefix(line, "Status:") {
 			status := strings.TrimSpace(strings.TrimPrefix(line, "Status:"))
 			switch strings.ToUpper(status) {
 			case "RUNNING":
-				return serviceproject.ContainerStateRunning, nil
+				return project.ContainerStateRunning, nil
 			case "STOPPED":
-				return serviceproject.ContainerStateStopped, nil
+				return project.ContainerStateStopped, nil
 			case "FROZEN":
-				return serviceproject.ContainerStateFrozen, nil
+				return project.ContainerStateFrozen, nil
 			default:
-				return serviceproject.ContainerStateUnknown, nil
+				return project.ContainerStateUnknown, nil
 			}
 		}
 	}
-	return serviceproject.ContainerStateUnknown, nil
+	return project.ContainerStateUnknown, nil
 }

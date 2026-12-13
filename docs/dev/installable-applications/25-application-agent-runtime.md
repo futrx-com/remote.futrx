@@ -136,9 +136,10 @@ not application workflow storage. The application owns its state in `DataDir`.
 ## Application tools
 
 `agentTools` lets supported providers receive a short-lived grant for eligible
-running installations plus their discovered application skills, without manual
-skill selection. Provider modules declare `Features.ApplicationTools` and
-forward the issued runtime environment through their normal launch adapter:
+running installations. Users can select the skills shipped by an application
+to include their instructions in the prompt. Provider modules declare
+`Features.ApplicationTools` and forward the issued runtime environment through
+their normal launch adapter:
 
 - `REMOTE_APPLICATION_API` is the installation's public base URL with
   `/agent-api/applications` appended, issued in the provider's turn environment.
@@ -184,10 +185,10 @@ not project secrets; application tools should never log them.
 
 ## Ownership and trust
 
-`internal/service/applications` owns execution authority, admission, receipts,
+`internal/features/applications/service` owns execution authority, admission, receipts,
 scoped tools, and background recovery. `pkg/applications` is the public contract;
-`pkg/applications/rpc` and `internal/integration/applications` bind it across child
-processes. `internal/integration/agents` continues to implement provider-specific
+`pkg/applications/rpc` and `internal/features/applications/integration/backendhost` bind it across child
+processes. `internal/features/harness/integration` continues to implement provider-specific
 launching and parsing. Application backends own workflow decisions and tool
 permissions.
 
@@ -198,4 +199,4 @@ See [13 — Security model](13-security-model.md).
 
 For the route and response codes, see [12 — HTTP API](12-http-api.md#agent-to-application-routes).
 For an implementation that owns its workflow, see
-[Scheduled Tasks](../../../applications/scheduled-tasks/README.md).
+[Scheduled Tasks](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/README.md).

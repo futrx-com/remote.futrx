@@ -1,0 +1,4 @@
+{
+  "id": "restore-marketplace-applications",
+  "description": "Remote no longer builds applications into the server. For every application someone has installed, adds the marketplace release of the exact version the server shipped, so installed copies keep running without being reinstalled. In existing workspaces, retires the core-generated Playwright wrapper and Browser skill when their contents match the original files."
+}

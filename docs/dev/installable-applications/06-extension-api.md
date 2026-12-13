@@ -2,7 +2,7 @@
 
 The `remote` object is what an application's entry module receives. It is the public
 surface a extension author writes against, defined in
-[`frontend/src/app/extensions/extensionApi.ts`](../../../frontend/src/app/extensions/extensionApi.ts).
+[`frontend/src/modules/applications/state/memory/extensionApi.ts`](../../../frontend/src/modules/applications/state/memory/extensionApi.ts).
 
 Agent execution controls live in the host backend SDK as `Runtime.AgentTurns`,
 served through `rpc.ServeWithRuntime` with the manifest opt-in. A UI extension
@@ -41,6 +41,7 @@ remote.ui.addButton(slot, button)               → dispose
 remote.ui.addIconButton(slot, button)           → dispose
 remote.ui.openPopup(options?)                   → { body, close }
 remote.ui.registerDrawer(options)               → dispose
+remote.ui.refreshVisibility()                   // re-run every `when`
 
 remote.views.load(name)        // Promise<string>
 remote.views.url(name)         // string | null
@@ -54,6 +55,8 @@ remote.backend.describe(target?)                → Promise<descriptor>
 remote.backend.url(path, target?)               // string
 
 remote.files.registerOpener(open)                → dispose
+remote.files.open({ chatId, projectId, cwd, path }) → "media" | "editor" | "blocked" | "download" | "ignored"
+remote.files.editorUrl({ chatId, projectId, cwd, path }) → string | null
 
 remote.events.on(name, handler)                 → dispose
 
@@ -118,7 +121,7 @@ const dispose = remote.ui.register(
 | `slot` | A value from `remote.slots`. An unknown name logs a warning and is dropped. |
 | `render(host, context)` | `host` is an empty `<div>` you own. Return a cleanup function, or nothing. |
 | `options.order` | Ascending; default `0`. Ties keep registration order. |
-| `options.when(context)` | Return `false` to skip this contribution for that context. |
+| `options.when(context)` | Return `false` to skip this contribution for that context. Call [`remote.ui.refreshVisibility()`](#remoteuirefreshvisibility) when something it reads changes. |
 
 Returns a disposer. Calling it removes the contribution; calling it twice is
 safe.
@@ -195,7 +198,7 @@ Use `mount` whenever the content needs wiring; use `html` for static markup.
 
 ## `remote.ui.registerDrawer(options)`
 
-Adds a pane on the right of the chat, alongside the built-in files, history
+Adds a pane on the right of the chat, alongside history
 and preview panes. Remote provides a toggle after the `chatHeaderActions`
 slot, a header with a close button, and a resize handle on the left edge.
 Your extension fills the body.
@@ -211,8 +214,11 @@ const dispose = remote.ui.registerDrawer({
   minWidth: 420,                  // optional
   when: (target) => Boolean(target.projectId),   // optional
   mount: (body, context) => {
-    // context: { chatId, projectId, cwd, setStatus }
+    // context: { chatId, projectId, cwd, setStatus, setActions }
     context.setStatus({ label: "Connected", active: true });
+    context.setActions?.([
+      { id: "refresh", label: "Refresh", icon: '<svg viewBox="0 0 24 24">…</svg>', onClick: reload },
+    ]);
     body.append(…);
     return () => { /* cleanup */ };
   },
@@ -221,11 +227,12 @@ const dispose = remote.ui.registerDrawer({
 
 | Behaviour | Detail |
 |---|---|
-| Scope | A project installation's drawer appears only in that project's chats, following the same scope rules as slots. Use `when` to limit it further; it receives `{ chatId, projectId, cwd }`. If `when` throws, the drawer is hidden. |
-| One pane at a time | Opening a drawer closes any other open workspace pane. Opening files, history, preview or another drawer closes it. On a phone, the pane covers the chat. |
+| Scope | A project installation's drawer appears only in that project's chats, following the same scope rules as slots. Use `when` to limit it further; it receives `{ chatId, projectId, cwd }`. If `when` throws, the drawer is hidden. When the answer depends on something your application learns later, call [`remote.ui.refreshVisibility()`](#remoteuirefreshvisibility). |
+| One pane at a time | Opening a drawer closes any other open workspace pane. Opening history, preview or another application drawer closes it. On a phone, the pane covers the chat. |
 | `mount` lifecycle | Runs the first time the drawer is opened for a chat. The body then **stays mounted while the pane is closed**, so a connection or an editor in it survives closing and reopening. The cleanup runs when the user switches chat, when `chatId`, `projectId` or `cwd` changes, or when the drawer is removed. |
 | Closed pane | A closed pane has zero width. Use a `ResizeObserver` to watch the body size if your content needs to pause while hidden. |
-| `setStatus` | `setStatus({ label, active })` puts a line under the title and a dot beside it, green when `active`. `setStatus(null)` removes both. |
+| `setStatus` | `setStatus({ label, active })` puts a line under the title and a dot beside it, green when `active` and grey when `false`. Omit `active` for the line without a dot. `setStatus(null)` removes both. |
+| `setActions` | `setActions([{ id, label, icon, onClick, disabled, busy }])` draws icon buttons before the close button, styled like it. `busy` swaps the icon for a spinner and disables the button. Each call replaces the previous set; `setActions(null)` removes them. Buttons with an invalid or repeated `id` are skipped. Older hosts lack this method, so call it as `context.setActions?.(…)`. |
 | Width | The user's width is remembered per browser under `remote.futrx.extensionDrawerWidth.<applicationId>-<id>`, clamped between `minWidth` and 1100 px, and always leaves 360 px for the chat. |
 | `<iframe>` bodies | Remote disables pointer events on the body while resizing so an iframe cannot interrupt the drag. |
 | Errors | If `mount` or cleanup throws, Remote logs the error and continues rendering the pane and chat. |
@@ -242,10 +249,71 @@ the method exists if your application needs to support them, as with
 if (!remote.ui.registerDrawer) return;
 ```
 
-The host backend API does not support WebSocket connections. If your drawer
-needs one, load a page from the application's
-[web route](19-project-application-web-routes.md) in an iframe. The page and
-WebSocket then share an origin. See `applications/terminal` for an example.
+The host backend API does not support WebSocket connections. A stream can
+often be carried by ordinary backend calls instead; see the
+[Terminal architecture](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/architecture.md)
+for an example. If your drawer really needs a WebSocket,
+load a page from the application's
+[web route](19-project-application-web-routes.md) in an iframe, so the page and
+WebSocket share an origin.
+
+## `remote.ui.refreshVisibility()`
+
+Asks every surface to run its `when` predicates again: slot contributions and
+drawers alike. Remote re-runs `when` when the chat, project, or installation
+changes, but it cannot see state your application keeps. Call this after that
+state changes.
+
+A predicate must stay synchronous and cheap. Do the slow part elsewhere, keep
+its answer, and let `when` read the answer:
+
+```js
+const hasRepository = new Map();   // chatId → boolean, once known
+
+async function check(target) {
+  try {
+    const { repos } = await remote.backend.call("repos", {
+      projectId: target.projectId,
+    });
+    hasRepository.set(target.chatId, repos.length > 0);
+    remote.ui.refreshVisibility();
+  } catch (error) {
+    remote.log("repository check failed", error);
+  }
+}
+
+remote.ui.registerDrawer({
+  id: "history",
+  title: "History",
+  icon: '<svg viewBox="0 0 24 24">…</svg>',
+  when: (target) => {
+    if (!hasRepository.has(target.chatId)) {
+      hasRepository.set(target.chatId, false);  // one check per chat
+      void check(target);
+    }
+    return hasRepository.get(target.chatId);
+  },
+  mount: (body, context) => { /* … */ },
+});
+
+// An agent may have just created or cloned a repository.
+remote.events.on("chat.run.finished", (event) => {
+  if (!hasRepository.get(event.chatId)) void check(event);
+});
+```
+
+| Behaviour | Detail |
+|---|---|
+| Coalesced | Calls in the same task become one re-evaluation, after the task ends. Calling it from inside `when` does not update the page mid-render. |
+| Scope | Every predicate runs again, not only your application's. Keep predicates free of side effects other than starting work they have not already started. |
+| Mounted drawers | An open or kept-alive drawer whose `when` now returns `false` is hidden and its `mount` cleanup runs, as when it is uninstalled. |
+
+Older hosts lack this method. Check that it exists if your application
+must support them:
+
+```js
+if (remote.ui.refreshVisibility) remote.ui.refreshVisibility();
+```
 
 ## `remote.views.load(name)`
 
@@ -399,6 +467,7 @@ remote.events.on("upload.completed", (event) => {
 | Event | Fires when | Payload |
 |---|---|---|
 | `upload.completed` | One chat attachment finished uploading and is on disk | `{ chatId, projectId?, fileName, directory, path, size, claim }` |
+| `chat.run.finished` | The agent run in the chat open in this tab stopped streaming | `{ chatId, projectId?, cwd? }` |
 
 `fileName` is the unique name the attachment was stored under, not the label
 shown in the composer, and `path` is the container path the prompt hands the
@@ -412,7 +481,11 @@ Three properties are worth being deliberate about:
   The one exception is `claim`, below.
 - **Events are browser-side.** `upload.completed` fires because *this tab*
   uploaded something. An agent or a terminal writing the same file emits
-  nothing, and closing the tab mid-handler ends the work.
+  nothing, and closing the tab mid-handler ends the work. `chat.run.finished`
+  fires only for the chat on screen, once per run, whichever tab started it.
+  Opening a chat, switching to another chat while a run streams, and runs in
+  chats that are not open emit nothing. The event carries no outcome: a run
+  that failed or was stopped can have changed the workspace too.
 - **Subscriptions are dropped when your application is uninstalled**, so you do not
   have to dispose on the way out — though you may.
 
@@ -564,14 +637,27 @@ its opener automatically; the returned disposer lets the extension remove it
 earlier. Do not rely on returning the disposer from `activate`: the current
 host awaits activation but does not consume its return value as a destructor.
 
-The Files drawer, Markdown links and attachment links use this API. Media
-keeps its viewer behavior and archives/unsupported media download. When no
-opener returns a URL, non-media files download.
-The generic workspace-link helper can fall back to a chat download URL when
-no supplied resolver handles the file. Markdown observes opener changes and
-active-project changes. The Files drawer currently also derives availability
-from the header-action slot; verify an extension
-that registers only an opener in that surface separately.
+Extensions call `remote.files.open(request)` to use the shared media viewer,
+project-scoped editor resolution, and download fallback. The request includes `chatId`, `projectId`, `cwd`,
+and an absolute `/workspace/...` path, plus optional `line` and `column`.
+It rejects paths outside `/workspace` and explicit traversal segments. Media
+opens in the shared viewer; source/text files use a matching project opener;
+archives, unsupported media, and files with no matching opener download.
+The destination HTTP route still enforces filesystem and membership access.
+
+An editor URL is first offered to Remote's page as a click on a link to it, so
+an editor that runs inside the page and intercepts its links, such as Scratch
+Tab, opens the file as it does for chat links. If nothing claims the click,
+Remote opens the URL in a new tab, as for Code Server.
+
+Browsers only let a page open a new tab while it is handling the user's click.
+A surface that forwards a click asynchronously can reach `open` after that moment. `open` then returns `"blocked"`, and
+the surface can show `remote.files.editorUrl(request)` as a link for the user to
+click. `editorUrl` returns the URL `open` would use, or `null` when the file
+would be viewed or downloaded instead.
+
+Markdown and attachment links continue to resolve registered openers without
+requiring File Manager. Markdown observes opener and active-project changes.
 
 Core does not provide an editor URL builder or sanitize the returned URL.
 An extension is trusted browser code; return only URLs appropriate to its

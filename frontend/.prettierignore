@@ -1,0 +1,6 @@
+# Generated output
+coverage/
+dist/
+.vite/
+*.tsbuildinfo
+package-lock.json

@@ -1,0 +1,13 @@
+--- browser-up.sh
++++ browser-up.sh
+@@ -69 +69 @@
+-    "$CHROME" \
++    /usr/bin/xvfb-run -a -s "-screen 0 1440x900x24 -nolisten tcp" "$CHROME" \
+@@ -71 +71 @@
+-    $sandbox_flag --headless --no-first-run --no-default-browser-check \
++    $sandbox_flag --no-first-run --no-default-browser-check \
+@@ -80,2 +80,2 @@
+-    --force-device-scale-factor=2 \
+-    --window-position=0,0 --window-size=400,300
++    --force-device-scale-factor=1 \
++    --window-position=0,0 --window-size=1440,900

@@ -135,7 +135,7 @@ flowchart TB
         Agent["Selected agent CLI as container root"]
         Tools["Linux, packages, Git, runtimes, skills"]
         Apps["Project processes and app ports"]
-        Browser["Shared headed Chromium and noVNC"]
+        Browser["Browser application: shared Chromium"]
         WebApp["Optional application web service"]
         Terminal["Terminal PTY"]
         Durable["Workspace and provider homes"]
@@ -149,10 +149,10 @@ flowchart TB
     API -->|"authenticated terminal WebSocket"| Terminal
     Edge -->|"authenticated project URLs"| Apps
     Go -->|"authenticated app web route"| WebApp
-    Edge -->|"forward-authenticated noVNC URL"| Browser
+    Edge -->|"forward-authenticated application route"| Browser
 ```
 
-The main UI, API, and WebSockets authenticate in the Go backend. Caddy's forward-authentication and platform-cookie stripping apply to project-facing preview and noVNC routes. The control plane is intentionally not another tool available to container root. The agent may be root **inside** the project, but it does not receive the host's LXD controls, platform session store, other project mounts, or arbitrary host filesystem access beyond the project paths explicitly mounted into its container.
+The main UI, API, and WebSockets authenticate in the Go backend. Caddy's forward-authentication and platform-cookie stripping apply to project-facing preview and application routes. The control plane is intentionally not another tool available to container root. The agent may be root **inside** the project, but it does not receive the host's LXD controls, platform session store, other project mounts, or arbitrary host filesystem access beyond the project paths explicitly mounted into its container.
 
 The separation is the core safety mechanism:
 
@@ -169,55 +169,61 @@ Maximum agency does not mean the agent controls both planes. It means the capabi
 
 ## The project home and provider homes
 
-Remote gives the agent a home in the product sense: the durable project. It is the continuity that lets an agent or human return to the same work, skills, browser identity, provider state, and host-stored history. In filesystem terms, **provider homes** are narrower: they are CLI-owned directories declared by registered module profiles and mounted under `/root`. The current built-in catalog contributes five.
+Remote gives the agent a home in the product sense: the durable project. It is the continuity that lets an agent or human return to the same work, skills, browser identity, provider state, and host-stored history. In filesystem terms, **provider homes** are narrower: they are CLI-owned directories declared by registered module profiles and mounted under `/root`. The current built-in catalog contributes six: one each
+for Codex, Claude, Kimi, and Antigravity, and one shared folder each for
+Claude Code and Codex with other providers' models, which keeps a home per
+provider, such as `/root/.withclaude/minimax`.
 
-Each converged project currently has six required writable mounts. They live on the host under the project root and are attached before a new container's first work run. A legacy migration may briefly start an existing container to recover old provider state before stopping it, attaching the missing homes, and returning it to the converged layout.
+Each converged project currently has seven required writable mounts. They live on the host under the project root and are attached before a new container's first work run. A legacy migration may briefly start an existing container to recover old provider state before stopping it, attaching the missing homes, and returning it to the converged layout.
 
 ```mermaid
 flowchart LR
     subgraph Host["Host: /var/lib/remote/projects/project-slug"]
         WorkspaceHost["workspace/"]
         CodexHost["agent-home/codex/"]
-        MiniMaxHost["agent-home/minimax/"]
         ClaudeHost["agent-home/claude/"]
         KimiHost["agent-home/kimi/"]
         AntigravityHost["agent-home/antigravity/"]
+        WithClaudeHost["agent-home/withclaude/"]
+        WithCodexHost["agent-home/withcodex/"]
     end
 
     subgraph Container["Unprivileged LXD project container"]
         Workspace["/workspace"]
         Codex["/root/.codex"]
-        MiniMax["/root/.minimax"]
         Claude["/root/.claude"]
         Kimi["/root/.kimi-code"]
         Antigravity["/root/.gemini/antigravity-cli"]
+        WithClaude["/root/.withclaude"]
+        WithCodex["/root/.withcodex"]
         RootFS["Replaceable Ubuntu root filesystem"]
     end
 
     WorkspaceHost -->|"read/write bind mount"| Workspace
     CodexHost -->|"read/write bind mount"| Codex
-    MiniMaxHost -->|"read/write bind mount"| MiniMax
     ClaudeHost -->|"read/write bind mount"| Claude
     KimiHost -->|"read/write bind mount"| Kimi
     AntigravityHost -->|"read/write bind mount"| Antigravity
+    WithClaudeHost -->|"read/write bind mount"| WithClaude
+    WithCodexHost -->|"read/write bind mount"| WithCodex
 ```
 
 | Durable layer | Container path | Purpose |
 | --- | --- | --- |
 | Project workspace | `/workspace` | Source, artifacts, uploads, project skills, generated `.env`, browser profile, and project-owned state |
 | Codex home | `/root/.codex` | Codex provider configuration, authentication, sessions, and provider-owned state |
-| MiniMax home | `/root/.minimax` | Isolated Codex-harness model configuration, MiniMax sessions, and provider-owned state; the host injects the managed Token Plan subscription key at run time |
 | Claude home | `/root/.claude` | Claude provider configuration, authentication, sessions, and provider-owned state |
 | Kimi home | `/root/.kimi-code` | Kimi provider configuration, authentication, sessions, and provider-owned state |
 | Antigravity home | `/root/.gemini/antigravity-cli` | Project-local Antigravity authentication, conversations, and provider-owned state |
+| Homes for other providers' models | `/root/.withclaude`, `/root/.withcodex` | One home per provider, such as `/root/.withclaude/minimax` or `/root/.withcodex/minimax`, with that provider's Claude Code or Codex sessions and configuration; the host injects the chat's managed API key at run time |
 | Host control-plane data | Application data directory | Project metadata, chats, event logs, scheduled tasks, access lists, settings, and the authoritative secret store |
 | Replaceable runtime | Container root filesystem outside the mounts | Base image, installed packages, temporary files, and operating-system state |
 
-The workspace is shared by all agents in the project. The five currently
+The workspace is shared by all agents in the project. The six currently
 mounted provider homes are separate because each CLI owns a different
 configuration and session format; they are **format-separated, not
 security-separated**.
-Container root can read and modify all five regardless of the selected
+Container root can read and modify all six regardless of the selected
 provider. Antigravity mounts only `/root/.gemini/antigravity-cli`, not the
 whole `.gemini` directory.
 Project skills have one canonical source at `/workspace/.agents/skills`;
@@ -238,14 +244,14 @@ The capability envelope should be complete enough that the agent can move from i
 | Working directory | `/workspace` for every project-bound agent run |
 | Filesystem | Read and write the complete project workspace and all provider homes mounted in that project container |
 | Package installation | `apt`, `npm`, `pip`, and project-local package managers may install what the work requires |
-| Core toolchain | Git, SSH client, `gh`, `jq`, build tools, Python, Node.js 22, npm, and npx |
-| Agent choice | Claude Code, Codex, MiniMax through the Codex harness, Kimi Code, and Antigravity at pinned versions, behind one provider-neutral run model |
-| Skills | Project-authored procedures under `/workspace/.agents/skills`, including skills the agent creates for future work. Claude receives slash triggers, Codex and MiniMax receive dollar mentions, and Kimi/Antigravity receive explicit `SKILL.md` instruction paths; Scheduled Tasks additionally receives a scoped capability |
+| Core toolchain | Git, SSH client, `gh`, `jq`, build tools, Python, Node.js 24, npm, and npx |
+| Agent choice | Claude Code, Codex, Kimi Code, and Antigravity at pinned versions, and Claude Code or Codex with other providers' models, such as MiniMax, behind one provider-neutral run model |
+| Skills | Project-authored procedures under `/workspace/.agents/skills`, including skills the agent creates for future work. Claude receives slash triggers, Codex receives dollar mentions (both also with other providers' models), and Kimi/Antigravity receive explicit `SKILL.md` instruction paths; Scheduled Tasks additionally receives a scoped capability |
 | Processes | Foreground and background processes; background work may continue between prompts while the container stays running |
 | Network | Outbound networking and project app listeners; the current project instructions describe network access as open |
 | Web applications | Any non-loopback TCP listener on an allowed preview port from 1024 through 65535 can be discovered and exposed through an authenticated project URL |
-| Browser automation | A headless Playwright utility plus a shared headed Chromium. Claude, Codex, and MiniMax can receive per-run MCP/CDP preparation; Kimi and Antigravity do not yet have equivalent browser enablement |
-| Human-visible desktop | noVNC lets the user view and take over the same headed browser session |
+| Browser automation | A headless Playwright utility plus a shared headed Chromium. Claude and Codex can receive per-run MCP/CDP preparation; Kimi and Antigravity do not yet have equivalent browser enablement |
+| Human-visible browser | The Browser application lets the user view and take over the same Chromium session |
 | Development surfaces | Terminal, browser IDE, files and media, uploads, Git history, app preview, element inspection, and scheduled tasks over the same workspace |
 | Project credentials | Agent runs receive project secrets as environment values; persistable single-line values also reach new container processes, and all values are mirrored to `/workspace/.env` for dotenv-aware tools |
 | Concurrency | Several chats may work concurrently; the execution lock is per chat, so agents sharing files, Git state, ports, and processes can race and must coordinate |
@@ -265,7 +271,7 @@ Broad agent authority is paired with a complete control envelope. The human shou
 | Agent selection | Choose provider, model, reasoning effort, service tier or speed, mode, and selected skills |
 | Run control | Send, queue, cancel, fork, rewind, mark read or unread, or delete conversations; create schedules through the agent, then arm, pause, edit, run, or delete them in the drawer |
 | Transparency | See provider-emitted text, reasoning, tool inputs, tool outputs, errors, sessions, and usage as normalized events |
-| Direct intervention | Project members can inspect the same work in the terminal, IDE, file manager, Git history, app preview, or Agent Browser |
+| Direct intervention | Project members can inspect the same work in the terminal, IDE, file manager, Git history, app preview, or the Browser application |
 | Change recovery | Inspect Git diffs and return a clean repository to an earlier commit while usable local history or a remote copy survives; the backend checkpoint path exists, but its dirty-tree form is not rendered in the current UI |
 | Runtime lifecycle | Project members can start, stop, and force-restart; administrators can delete a project, and host upgrades can rebuild its runtime |
 | Resource governance | Administrators set per-project CPU, memory, and optional root-disk overrides; host configuration defines fleet CPU, memory, and fixed process ceilings |
@@ -321,9 +327,10 @@ Preparation happens before every run where correctness requires it. That allows
 a missing container to be recreated, a stale CLI to be repaired, current
 shared instructions to be republished, and compatibility links to be
 converged. Selected-skill preparation follows each module's strategy: Claude
-slash commands, Codex and MiniMax dollar mentions, and canonical `SKILL.md`
+slash commands, Codex dollar mentions (both also with other providers'
+models), and canonical `SKILL.md`
 instruction paths for Kimi and Antigravity. Per-run browser MCP preparation
-currently applies to Claude, Codex, and MiniMax. Scheduled Tasks additionally
+currently applies to Claude and Codex. Scheduled Tasks additionally
 receives its provider-neutral scoped capability.
 
 ## Persistence and replaceability
@@ -334,7 +341,7 @@ Remote separates valuable state from replaceable machinery. This lets the runtim
 flowchart TB
     Intent["Human intent and conversation history"] --> ProjectState["Durable project state"]
     ProjectState --> Workspace["Workspace, skills, artifacts, browser profile"]
-    ProjectState --> AgentHomes["Codex, MiniMax, Claude, Kimi, and Antigravity homes"]
+    ProjectState --> AgentHomes["Codex, Claude, Kimi, Antigravity, and other providers' homes"]
     ProjectState --> Scheduled["Scheduled task definitions and claims"]
     ProjectState --> Metadata["Metadata, access, secrets, event logs"]
 
@@ -353,7 +360,7 @@ flowchart TB
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `/workspace` files and skills | Survive | Survive | Survive | Survive | Removed |
 | Provider homes | Survive | Survive | Survive | Survive | Removed with the project root |
-| Browser profile in the workspace | Survive | Survive | Survive | Survive | Removed |
+| Browser profile in the workspace (`/workspace/.browser/profile`) | Survive | Survive | Survive | Survive | Removed |
 | Root-filesystem packages and ad-hoc files | Survive | Survive | Survive | Lost | Removed |
 | Background processes | May continue | Stop | Stop | Stop | Stop |
 | Chat metadata and event history | Survive | Survive | Survive | Survive | Stored separately; current project deletion does not cascade chat deletion |
@@ -374,13 +381,13 @@ The intended boundary has four dimensions:
 | Filesystem and process | One project cannot read or control another project's files and processes | One unprivileged LXD namespace and project-specific mounts per project; this does not prevent access through reachable network services |
 | Host privilege | Container root is not host root | LXD user-namespace mapping to a low-privilege host UID |
 | Resource | CPU, memory, and process count remain within a project envelope; durable storage also needs an enforceable ceiling | LXD/cgroup CPU, memory, and process limits plus an optional root-filesystem disk limit; host-backed workspace and provider homes are not currently quota-bound |
-| Access | Only authorized people and projects can reach project surfaces | Platform sessions, project membership checks, forward authentication, constrained TLS, and platform-cookie stripping protect routed ingress; the shared bridge has no lateral project ACL |
+| Access | Only authorized people and projects can reach project surfaces | Platform sessions, project membership checks, forward authentication, constrained TLS, and platform-cookie stripping protect routed ingress; project containers' bridge ports are isolated from one another |
 
 The practical security claim is therefore:
 
 > Remote is designed to contain direct namespace and mount effects—and CPU, memory, and process exhaustion covered by successfully applied ceilings—from ordinary agent mistakes, destructive commands, broken dependencies, and runaway processes to one project computer, while preserving a host-side stop and repair path.
 
-That is a namespace-and-mount claim, not complete lateral isolation. It does not contain effects exercised through open network access or explicitly granted external credentials: a project can reach sibling services on the shared bridge, a compromised project application can attack reachable services, and an agent can act on provider, secret, or browser authority assigned to it. It is not accurate to equate the boundary with an air gap, a separate physical machine, or a hardened hostile multi-tenant VM. LXD containers share the host kernel. Mounted state and synchronized credentials intentionally cross the container boundary. The administrator and the host control plane remain trusted.
+That is a namespace-and-mount claim, not complete lateral isolation. It does not contain effects exercised through open network access or explicitly granted external credentials: a compromised project application can attack services it can reach, such as the host's own listeners and the internet, and an agent can act on provider, secret, or browser authority assigned to it. It is not accurate to equate the boundary with an air gap, a separate physical machine, or a hardened hostile multi-tenant VM. LXD containers share the host kernel. Mounted state and synchronized credentials intentionally cross the container boundary. The administrator and the host control plane remain trusted.
 
 ## Credentials are authority
 
@@ -389,7 +396,7 @@ Remote has four credential classes, each with a different scope:
 | Credential class | Scope | Current behavior |
 | --- | --- | --- |
 | Platform session | User and Remote control plane | Kept in secure HTTP-only cookies and stripped before requests enter project-controlled apps and IDEs |
-| Agent-provider identity | Host-wide for Claude, Codex, Kimi, and named MiniMax Token Plan subscription keys; supported project runtime for Antigravity | Claude, Codex, and Kimi are connected by an administrator and synchronized bidirectionally with project state. Write-only MiniMax subscription keys are stored as named accounts by the control plane; the chat-selected key is injected only into that MiniMax run, while Codex-harness state stays in each project's mounted MiniMax home. Remote's Antigravity UI flow authenticates inside each project and its mounted provider state survives container replacement; operator-prepared host `agy` state can still be used by loose chats outside that flow |
+| Agent-provider identity | Host-wide for Claude, Codex, Kimi, and named API keys for other providers' models, such as MiniMax; supported project runtime for Antigravity | Claude, Codex, and Kimi are connected by an administrator and synchronized bidirectionally with project state. Write-only API keys for other providers' models are stored as named accounts by the control plane; the chat-selected key is injected only into that run, while the CLI's state stays in that provider's home under each project's mounted `/root/.withclaude` or `/root/.withcodex`. Remote's Antigravity UI flow authenticates inside each project and its mounted provider state survives container replacement; operator-prepared host `agy` state can still be used by loose chats outside that flow |
 | Project secret | One project | Stored in a host file with mode `0600` but without application-level encryption; passed to agent runs, persisted as container environment when single-line, and mirrored into the managed `.env` file |
 | Browser-session identity | One project browser profile | Created through human login and persisted with the project so the agent can use the authenticated session |
 
@@ -398,11 +405,12 @@ Project secrets are **agent-readable authority**. They are not hidden capabiliti
 Host-managed provider identities cross a wider boundary. Because their provider
 homes are writable and selected credential files synchronize back to the host,
 project code can potentially mutate authentication state later used by the
-fleet and other projects. MiniMax's installation-wide named keys also cross project
-boundaries: Remote injects the chat-selected key into each MiniMax run, where that process can
+fleet and other projects. Installation-wide named API keys for other providers'
+models, such as MiniMax, also cross project boundaries: Remote injects the
+chat-selected key into each run that uses it, where that process can
 read it even though the Settings API never returns it.
 
-Likewise, a persistent authenticated browser is deliberately powerful. Web content may be hostile, prompt injection can influence the agent, and a logged-in session can perform external actions. Human confirmation rules in the browser skill are an agent policy; they are not a universal transaction gate enforced by the platform.
+Likewise, a persistent authenticated browser is deliberately powerful. Web content may be hostile, prompt injection can influence the agent, and a logged-in session can perform external actions. Human confirmation rules in the `browser` skill are an agent policy; they are not a universal transaction gate enforced by the platform.
 
 The design principle is:
 
@@ -457,7 +465,7 @@ The philosophy is also an acceptance test. The following current behaviors narro
 | Gap | Consequence |
 | --- | --- |
 | Loose chats run approval-free provider CLIs directly as the production host service user, currently root, and are visible to all registered users | A loose chat can reach platform data, provider credentials, project roots, and host controls such as `lxc`; it is outside the project-isolation promise and is the highest-priority boundary violation |
-| Project containers share the default LXD bridge without repository-defined inter-project network policy; application web sockets and noVNC listen on non-loopback interfaces without their own authentication | A sibling project can potentially bypass Caddy and reach another project's application or browser directly, crossing from network reach into files, processes, or browser identity |
+| Project containers share the default LXD bridge without repository-defined inter-project network policy; application web sockets listen on non-loopback interfaces without their own authentication | A sibling project can potentially bypass Caddy and reach another project's application or browser directly, crossing from network reach into files, processes, or browser identity |
 | Incremental workspace-hub events are broadly broadcast after the initial filtered snapshot | Metadata synchronization does not yet have uniform per-event project filtering |
 | Membership is checked when chat and terminal WebSockets open, but active sockets are not revoked when membership changes | Removing a member blocks future checked connections but may not immediately stop an already-open control channel |
 | Provider login is host-wide and the application has no logout or credential-revoke control | Removing a connected identity requires operator-side file removal or revocation at the provider |
@@ -468,11 +476,11 @@ The philosophy is also an acceptance test. The following current behaviors narro
 | The optional LXD disk limit covers only the replaceable root filesystem | Writable workspace and provider-home bind mounts have no default quota and can exhaust host storage |
 | Durable project mounts have no built-in snapshot or backup layer | Container replacement preserves state, but destructive in-project writes may be unrecoverable without external Git history or operator backups |
 | Same-project chats can execute concurrently against shared files, Git state, ports, and processes | Per-chat locking prevents duplicate runs in one chat but does not prevent cross-chat races or conflicting work |
-| Kimi lacks the selected-skill prompt triggers and per-run browser MCP preparation used by Claude, Codex, and MiniMax | Provider-neutral controls do not yet imply provider feature parity |
+| Kimi lacks the selected-skill prompt triggers and per-run browser MCP preparation used by Claude and Codex | Provider-neutral controls do not yet imply provider feature parity |
 | The durable event stream covers provider-emitted run events, not every terminal, IDE, background process, browser, network, or secret action | Remote does not yet provide a comprehensive project audit log |
 | Run ownership and cancellation state are in memory while provider children may survive a backend restart | The control plane may lose visibility and cancellation authority over a surviving process and accept a new concurrent run |
 | Upgrade busy detection does not currently match the argument order used by provider `lxc exec` commands | An active project may be recycled during an upgrade instead of being safely skipped |
-| The Agent Browser runs without its own Chromium sandbox inside the container | Its primary containment boundary is the outer LXD project container |
+| Chromium runs with its own sandbox as an unprivileged user inside the container | Its containment boundaries are the Chromium sandbox and the outer LXD project container; a host that cannot start the sandbox needs an explicit opt-in file to run without it |
 | Containers share the host kernel | This is container isolation, not a VM or physical-machine boundary |
 | Irreversible browser confirmation is instruction policy | The platform does not yet enforce a universal approval gate for every external side effect |
 
@@ -483,7 +491,7 @@ These are not reasons to weaken the philosophy. They are the roadmap it creates.
 The next hardening steps follow directly from the doctrine:
 
 1. Require a project container for every approval-free, full-tool agent run; remove unrestricted host execution from loose chats.
-2. Add per-project network policy that blocks lateral container access and protects host control-plane services while preserving intentional internet egress.
+2. Protect host control-plane services from project containers while preserving intentional internet egress. Lateral container access is already blocked by bridge port isolation.
 3. Enforce project membership consistently on IDE hosts and every realtime project event, and revoke active long-lived connections when access is removed.
 4. Choose an explicit secret contract: agent-readable project environment, or brokered capabilities the agent can invoke without reading. Document and implement one truth.
 5. Replace fleet-wide provider credential copying with project-scoped identities or a host-side credential broker where provider support allows it.
@@ -527,7 +535,7 @@ If those questions have no concrete answers, the feature is not yet compatible w
 | --- | --- |
 | Project computer | The durable project state plus its current namespaced runtime and work surfaces |
 | Project home | Product-level continuity across workspace, provider homes, browser state, and host-side project/chat records |
-| Provider home | One CLI-owned directory, including `/root/.codex`, `/root/.minimax`, `/root/.claude`, `/root/.kimi-code`, and `/root/.gemini/antigravity-cli` |
+| Provider home | One CLI-owned directory, including `/root/.codex`, `/root/.claude`, `/root/.kimi-code`, `/root/.gemini/antigravity-cli`, and the per-provider homes under `/root/.withclaude` and `/root/.withcodex` |
 | Capability plane | The contained environment where agents, tools, apps, and browsers perform work |
 | Control plane | The host-owned system for identity, access, persistence, orchestration, limits, observation, and recovery |
 | Full-tool run | An agent invocation with approval-free local execution and access to the project computer |
@@ -539,7 +547,6 @@ If those questions have no concrete answers, the feature is not yet compatible w
 
 ## Related documentation
 
-- [Architecture](https://github.com/futrx-com/remote.futrx.com/blob/main/ARCHITECTURE.md) maps the single-host topology and trust boundaries.
 - [Threat model](../threat-model.md) evaluates concrete attacks and residual security risk.
 - [Known limitations](../known-limitations.md) records operational, scaling, durability, and product constraints.
 - [System overview](01-system-overview.md) describes the complete runtime and application layers.
@@ -547,7 +554,7 @@ If those questions have no concrete answers, the feature is not yet compatible w
 - [Projects and containers](../02-workspaces/03-projects-and-containers.md) documents lifecycle, mounts, limits, secrets, and inspection.
 - [Chat and agents](../02-workspaces/04-chat-and-agents.md) explains provider-neutral execution, modes, events, skills, and conversation controls.
 - [Workspace tools](../02-workspaces/05-workspace-tools.md) covers the human control surfaces over the project.
-- [Previews and browser features](../03-platform/06-previews-and-browser.md) defines app preview, inspection, and the shared Agent Browser.
+- [Previews and browser features](../03-platform/06-previews-and-browser.md) defines app preview, inspection, and the Browser application.
 - [Data and frontend state](../03-platform/07-data-and-frontend-state.md) maps durable host and project state.
 - [API and realtime](../03-platform/08-api-and-realtime.md) maps HTTP, WebSocket, access, and event boundaries.
 - [Deployment and operations](../04-operations/09-deployment-and-operations.md) documents the host, proxy, LXD fleet, updates, and recovery.
@@ -558,10 +565,10 @@ If those questions have no concrete answers, the feature is not yet compatible w
 - Durable mount and lifecycle policy: [`backend/internal/service/container/lifecycle/service.go`](../../backend/internal/service/container/lifecycle/service.go)
 - LXD runtime adapter: [`backend/internal/integration/containers/lifecycle/runtime.go`](../../backend/internal/integration/containers/lifecycle/runtime.go)
 - Resource envelope: [`backend/internal/integration/containers/resources/manager.go`](../../backend/internal/integration/containers/resources/manager.go)
-- Agent provisioning contract: [`backend/internal/agent/provisioning/container_dependencies.go`](../../backend/internal/agent/provisioning/container_dependencies.go)
-- Shared agent instructions: [`backend/internal/agent/provisioning/assets/AGENTS.md`](https://github.com/futrx-com/remote.futrx.com/blob/main/backend/internal/agent/provisioning/assets/AGENTS.md)
-- Codex execution: [`backend/internal/integration/agents/codex/command.go`](../../backend/internal/integration/agents/codex/command.go)
-- Claude execution: [`backend/internal/integration/agents/claude/command.go`](../../backend/internal/integration/agents/claude/command.go)
-- Kimi execution: [`backend/internal/integration/agents/kimi/command.go`](../../backend/internal/integration/agents/kimi/command.go)
-- Project secrets and `.env`: [`backend/internal/service/project/env_writer.go`](../../backend/internal/service/project/env_writer.go)
+- Agent provisioning contract: [`backend/internal/features/harness/service/provisioning/container_dependencies.go`](../../backend/internal/features/harness/service/provisioning/container_dependencies.go)
+- Shared agent instructions: [`backend/internal/features/harness/service/provisioning/assets/AGENTS.md`](https://github.com/futrx-com/remote.futrx.com/blob/main/backend/internal/features/harness/service/provisioning/assets/AGENTS.md)
+- Codex execution: [`backend/internal/features/harness/integration/codex/command.go`](../../backend/internal/features/harness/integration/codex/command.go)
+- Claude execution: [`backend/internal/features/harness/integration/claude/command.go`](../../backend/internal/features/harness/integration/claude/command.go)
+- Kimi execution: [`backend/internal/features/harness/integration/kimi/command.go`](../../backend/internal/features/harness/integration/kimi/command.go)
+- Project secrets and `.env`: [`backend/internal/features/project/storage/secret_store.go`](../../backend/internal/features/project/storage/secret_store.go)
 - Reverse-proxy boundary: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)

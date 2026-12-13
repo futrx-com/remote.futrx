@@ -1,5 +1,5 @@
 // usage-rebuild regenerates DATA_DIR/usage/usage-YYYY-MM.jsonl from the
-// persisted chat event logs.
+// authoritative SQLite conversation history.
 //
 // It is the offline twin of POST /api/admin/usage/rebuild and exists for
 // installs that upgraded into the usage feature with years of chat history:
@@ -21,11 +21,13 @@ import (
 	"sort"
 	"strings"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filechat"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusage"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
+	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 )
 
 func main() {
@@ -37,32 +39,35 @@ func main() {
 	dryRun := flag.Bool("dry-run", false, "report what would be written without touching the ledger")
 	flag.Parse()
 
-	if err := run(context.Background(), *dataDir, *dryRun); err != nil {
+	if err := run(context.Background(), *dataDir, project.WorkspaceRoot, *dryRun); err != nil {
 		log.Fatalf("usage-rebuild: %v", err)
 	}
 }
 
-func run(ctx context.Context, dataDir string, dryRun bool) error {
-	chats, err := filechat.New(dataDir)
+func run(ctx context.Context, dataDir, workspaceRoot string, dryRun bool) error {
+	chats, err := chatservice.OpenDatabase(ctx, dataDir)
 	if err != nil {
-		return fmt.Errorf("open chat store: %w", err)
+		return fmt.Errorf("open conversations (stop the backend and migrate them before an offline rebuild): %w", err)
 	}
-	projects, err := fileproject.New(dataDir)
+	defer chats.Close()
+	projects, err := projectservice.Open(dataDir, workspaceRoot, projectservice.ContainerDependencies{})
 	if err != nil {
 		return fmt.Errorf("open project store: %w", err)
 	}
-	ledger, err := fileusage.New(dataDir)
+	var wrappers []usageservice.StoreWrapper
+	if dryRun {
+		wrappers = append(wrappers, func(ledger usageservice.Repository) usageservice.Repository {
+			return readOnlyRepository{Repository: ledger}
+		})
+	}
+	service, err := usageservice.Open(dataDir, projects, chats, wrappers...)
 	if err != nil {
 		return fmt.Errorf("open usage store: %w", err)
 	}
 
-	var repository serviceusage.Repository = ledger
-	if dryRun {
-		repository = readOnlyRepository{Repository: ledger}
-	}
-	service := serviceusage.New(repository, projectDirectory{store: projects}, chats)
-
-	result, err := service.Rebuild(ctx)
+	// Whoever runs this command on the host, with the backend stopped, is an
+	// administrator of it.
+	result, err := service.Rebuild(ctx, coreaccess.Caller{IsAdmin: true})
 	if err != nil {
 		return err
 	}
@@ -89,41 +94,20 @@ func formatMonths(months []string) string {
 	return " (" + strings.Join(months, ", ") + ")"
 }
 
-// projectDirectory adapts the plain project store to the ledger's directory
-// port. Offline there is no caller, so every project is visible.
-type projectDirectory struct {
-	store serviceproject.Repository
-}
-
-func (d projectDirectory) Get(
-	ctx context.Context,
-	id serviceproject.ID,
-) (serviceproject.Meta, error) {
-	return d.store.Get(ctx, id)
-}
-
-func (d projectDirectory) ListVisible(
-	ctx context.Context,
-	_ string,
-	_ bool,
-) ([]serviceproject.Meta, error) {
-	return d.store.List(ctx)
-}
-
 // readOnlyRepository makes -dry-run genuinely read-only: the rebuild still
 // computes every record, but the write back to disk is dropped.
 type readOnlyRepository struct {
-	serviceusage.Repository
+	usageservice.Repository
 }
 
 func (r readOnlyRepository) ReplaceAll(
 	_ context.Context,
-	records []serviceusage.Record,
+	records []usage.Record,
 ) ([]string, error) {
 	seen := map[string]struct{}{}
 	months := make([]string, 0, 2)
 	for _, record := range records {
-		month := serviceusage.MonthKey(record.At)
+		month := usage.MonthKey(record.At)
 		if _, ok := seen[month]; ok {
 			continue
 		}

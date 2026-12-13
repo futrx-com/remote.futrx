@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
 )
 
@@ -154,6 +154,61 @@ func TestEnsureKeepsNPMInstallSequenceAndTimeout(t *testing.T) {
 		t.Fatalf("calls = %#v, want %#v", runtime.calls, wantCalls)
 	}
 	assertApproximateTimeout(t, runtime.installTimeout, spec.InstallTimeout)
+}
+
+func TestEnsureWaitsForAnInstalledCLIToAnswer(t *testing.T) {
+	runtime := &recordingRuntime{
+		available: true,
+		versions: []runtimeResponse{
+			{out: "agent 1.2.2"},
+			{err: context.DeadlineExceeded},
+			{out: "agent 1.2.3"},
+		},
+		commandExists: map[string]bool{"npm": true},
+	}
+	spec := provisioning.CLISpec{
+		Binary: "agent", PackageName: "@vendor/agent", Version: "1.2.3",
+		CheckVersion: true, VerifyAfterInstall: true, InstallTimeout: 5 * time.Minute,
+	}
+	provisioner := NewProvisioner(runtime, serviceprofiles.NewCatalog(nil), nil)
+	provisioner.pollInterval = time.Millisecond
+
+	if err := provisioner.Ensure(context.Background(), "c1", spec); err != nil {
+		t.Fatalf("Ensure: %v", err)
+	}
+	wantCalls := []string{
+		"version c1 agent",
+		"install running c1 @vendor/agent",
+		"exists c1 npm",
+		"install npm c1 @vendor/agent@1.2.3",
+		"version c1 agent",
+		"version c1 agent",
+	}
+	if !reflect.DeepEqual(runtime.calls, wantCalls) {
+		t.Fatalf("calls = %#v, want %#v", runtime.calls, wantCalls)
+	}
+	assertApproximateTimeout(t, runtime.versionTimeout[1], failedInstallWaitTimeout)
+}
+
+func TestEnsureReportsAnInstalledCLIThatNeverAnswers(t *testing.T) {
+	runtime := &recordingRuntime{
+		available:     true,
+		versions:      []runtimeResponse{{out: "agent 1.2.2"}},
+		commandExists: map[string]bool{"npm": true},
+	}
+	spec := provisioning.CLISpec{
+		Name: "agent", Binary: "agent", PackageName: "@vendor/agent", Version: "1.2.3",
+		CheckVersion: true, VerifyAfterInstall: true, InstallTimeout: 5 * time.Minute,
+	}
+	provisioner := NewProvisioner(runtime, serviceprofiles.NewCatalog(nil), nil)
+	provisioner.installWait = 20 * time.Millisecond
+	provisioner.pollInterval = time.Millisecond
+
+	err := provisioner.Ensure(context.Background(), "c1", spec)
+	if err == nil || !strings.Contains(err.Error(), "install agent in c1 completed but the required version is unavailable") ||
+		!errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Ensure = %v", err)
+	}
 }
 
 func TestEnsureWaitsForRunningInstallBeforeStartingAnother(t *testing.T) {

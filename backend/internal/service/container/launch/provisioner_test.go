@@ -23,29 +23,11 @@ func (f failingWorkspace) EnsureSkillLinks(_ context.Context, containerName stri
 	return errors.New("workspace failed")
 }
 
-type failingBrowser struct{ recorder *callRecorder }
-
-func (f failingBrowser) EnsureScript(_ context.Context, containerName string) error {
-	f.recorder.calls = append(f.recorder.calls, "browser script "+containerName)
-	return errors.New("browser script failed")
-}
-
-func (f failingBrowser) EnsureSkill(_ context.Context, containerName string) error {
-	f.recorder.calls = append(f.recorder.calls, "browser skill "+containerName)
-	return errors.New("browser skill failed")
-}
-
-func (f failingBrowser) EnsureNesting(_ context.Context, containerName string) error {
-	f.recorder.calls = append(f.recorder.calls, "browser nesting "+containerName)
-	return errors.New("browser nesting failed")
-}
-
 func TestProvisionKeepsBestEffortCapabilityOrder(t *testing.T) {
 	recorder := &callRecorder{}
 	provisioner := NewProvisioner(
 		failingCredentials{recorder: recorder},
 		failingWorkspace{recorder: recorder},
-		failingBrowser{recorder: recorder},
 	)
 
 	provisioner.Provision(context.Background(), "project-1", "My Project")
@@ -53,9 +35,6 @@ func TestProvisionKeepsBestEffortCapabilityOrder(t *testing.T) {
 	want := []string{
 		"credentials project-1",
 		"workspace project-1",
-		"browser script project-1",
-		"browser skill project-1",
-		"browser nesting project-1",
 	}
 	if !slices.Equal(recorder.calls, want) {
 		t.Fatalf("calls: got %q, want %q", recorder.calls, want)

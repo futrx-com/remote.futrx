@@ -14,7 +14,7 @@ flowchart TD
     Agents --> Build["Build frontend and Go backend"]
     Build --> Proxy["Render, validate, and reload Caddy"]
     Proxy --> Service["Install and start systemd backend service"]
-    Service --> Health["Poll backend health for up to 30 seconds"]
+    Service --> Health["Poll backend health for up to 30 seconds plus 2 seconds per registered project"]
     Health --> Image["Build reusable LXD workspace image"]
     Image --> SSH["Disable SSH password authentication"]
     SSH --> Heal["Enable minutely LXD IPv4 repair timer"]
@@ -78,12 +78,11 @@ flowchart LR
 
 The backend embeds the compiled frontend, so Caddy only needs to proxy the main origin to the Go process.
 
-The Vite build stamps the bundle with a fingerprint of its `index.html`. That
-file names every content-hashed script and stylesheet, so the fingerprint
-changes only when the frontend itself changes. The stamp goes into the page as
-`<meta name="remote-build">` and is also served as `/build.json`, which is
-never cached. An open page compares the two and reloads itself after a deploy
-replaces its frontend. See [Frontend build after a deploy](#frontend-build-after-a-deploy).
+The Vite build fingerprints the bundle's `index.html`, which lists its
+content-hashed scripts and stylesheets. The page includes the fingerprint in
+`<meta name="remote-build">`, and the server also returns it from the
+uncached `/build.json` endpoint. An open page compares the values and reloads
+after a deploy changes the frontend. See [Frontend build after a deploy](#frontend-build-after-a-deploy).
 
 ## Host agent CLI convergence
 
@@ -103,7 +102,7 @@ and standalone-script installers target the same managed prefix. The installer
 and backend service put that directory first on `PATH`, and convergence rejects
 any state where ordinary command resolution selects a different executable.
 The global
-`config.AgentOptions.HostCLIVersionTimeout` currently caps each host version
+`config.HarnessOptions.HostCLIVersionTimeout` currently caps each host version
 command at 15 seconds. The installer
 installs stale/missing npm CLIs at the exact package pin or runs the profile's
 pinned install script, then applies the profile's post-install verification
@@ -135,7 +134,6 @@ flowchart TD
     Main --> Launch["/apps/slug/app → redirect to installation origin"]
     Caddy --> AppWeb["label--project.host → Go gateway → declared project web port"]
     Caddy --> Preview["slug--port.dev.host → slug.lxd:port"]
-    Caddy --> Inspector["preview /__remote_inspector → Go backend"]
 
     Preview --> Auth["forward_auth /auth/verify"]
     AppWeb --> Membership["project membership and running install"]
@@ -238,7 +236,6 @@ sequenceDiagram
     Builder->>LXD: Delete leftover builder if present
     Builder->>Ubuntu: Launch temporary container
     Builder->>Ubuntu: Install system tools, Node, GitHub CLI, catalog-declared project CLIs
-    Builder->>Ubuntu: Install Chromium and Agent Browser
     Builder->>Ubuntu: Stop container
     Builder->>Alias: Publish reusable image
     Builder->>LXD: Remove temporary builder
@@ -297,23 +294,89 @@ requested tag/ref, defaulting to `origin/main` when none is supplied. The
 in-app updater supplies its selected release tag. Persistent application data
 and project workspaces live outside the tracked source tree.
 
+### Versioned workspace migrations
+
+The full infrastructure updater builds `backend/cmd/migrate` and supplies it
+to `upgrade-workspaces` as a per-project command with the selected release tag. After a project container is replaced and running,
+the command applies outstanding workspace scripts in numeric release order
+before restoring its applications. Busy projects and `--skip-workspaces`
+remain eligible on a later workspace upgrade. Dry runs execute no scripts.
+Patch-only deployments do not run the workspace phase.
+
+Add a release folder to
+[`backend/cmd/migrate/releases`](../../backend/cmd/migrate/releases).
+Use the numeric release as the directory name, a `meta.json` with a stable,
+unique `id`, and a `migrate.sh` that runs under `sh -eu` inside the project
+container. A folder may carry a [host script](#host-migrations) instead of, or
+as well as, `migrate.sh`. Keep released scripts and IDs immutable. Scripts must tolerate a
+retry after interruption. Successful executions have a host-owned receipt in
+`DATA_DIR/workspace-migrations/<project-id>/<id>.done`. A failed script stops
+that project's migration sequence and makes the upgrade command report failure.
+
+Projects created by a release build skip scripts at or before their creation
+release. Older projects have no recorded baseline and apply outstanding scripts
+through the target release. Untagged development checkouts skip versioned
+scripts by default. To exercise one on a QA checkout, pass
+`--target-version=X.Y.Z` to `infra/upgrade-workspaces.sh`.
+
+### Host migrations
+
+A release folder may also carry `host.sh`: a one-time script for the server
+itself rather than for each project. Step 04 of the installer builds
+`backend/cmd/migrate` and runs `migrate --host` after the new binary is built
+and before `remote.futrx.service` restarts onto it, so the new release finds the
+state it expects on its first start, and so does the workspace phase that
+follows. The QA `deploy-app.sh` and `deploy-local.sh` wrappers run the same step
+before swapping the binary.
+
+Each script runs as root under `sh -eu` with `DATA_DIR` set, once per server:
+receipts live in `DATA_DIR/host-migrations/<id>.done`. Scripts apply in release
+order through the selected release tag. A build that is not a numeric release,
+such as a QA candidate or an untagged checkout, applies every host script it
+contains, because its binary already has every change they prepare for. A failed script stops the update before the restart and leaves the
+previous service running; rerunning the update resumes at that script, so
+scripts must be retry-safe and must do nothing on a fresh installation.
+
+`host.sh` may ship only in a `MAJOR.MINOR.0` release folder. Every minor
+release reaches a server through the infrastructure updater. Set `"offline": true`
+in the release's `meta.json` when the script needs exclusive access to conversations.
+The updater runs these scripts after the chat import while the “Updating conversations”
+page is serving. A failure keeps that page up for a retry. The application startup
+health check begins after all offline scripts succeed.
+
+**0.44.0** uses the offline phase to move legacy MiniMax data and project homes
+to MiniMax (Codex). Installations with the original startup migration receipt skip the move.
+
+**0.42.0** uses it to move installed applications out of the binary. Remote
+no longer builds in Browser, Code Server, File Manager, Hello Remote, Scheduled
+Tasks, or Terminal. For each of them that is installed anywhere on the server
+and is not already in the package store, the script verifies the signed
+marketplace index, downloads the release of the version the server last
+shipped, checks its digest, and stores it as a package. Installed copies keep
+their records, settings, and data, and see the same version and container build,
+so none is reinstalled. Administrators then update them from **Marketplace
+releases** like any other package. The update needs to reach
+`github.com/futrx-com/remote-applications` release downloads; without it the
+update stops before the restart and can be retried.
+
+**0.43.0** removes application installation records left behind by deleted
+projects. The host migration checks each project's installation file against
+`DATA_DIR/projects/<id>/meta.json`. It removes the file only when the project
+is missing and every entry belongs to that project. Global installations,
+application packages and application-owned data stay in place.
+
 ### Frontend build after a deploy
 
-Nobody has to reload after an update. Every open page checks `/build.json`
-when it loads, when it comes back into view, when the network returns, and
-once a minute while it is visible. The Updates screen also checks each time it
-polls a running update, so the administrator's page moves as soon as the
-restarted backend answers. A release that changes only the backend keeps the
-same stamp, so it does not reload anything.
+An open tab checks `/build.json` when it starts, comes back into view, or
+regains its connection. It also checks once a minute while visible. The
+Updates screen checks while it polls a running update. A backend-only change
+leaves the web build stamp the same.
 
-When the served build differs from the page's own stamp, the page reloads
-itself right away. It does not wait for anything on the page, so an attachment
-chip that has not been sent yet is dropped.
-
-Drafts and queued prompts survive the reload through `sessionStorage`. Each
-tab reloads at most once for each served build. It records that build in
-`sessionStorage`, so a cache that keeps returning an older `index.html` causes
-one extra reload, not a reload loop.
+When a tab sees a new stamp, it reloads right away. You'll get your draft and
+queued prompts back from `sessionStorage`, but you'll need to reattach any
+files you hadn't sent. The tab remembers which build prompted the reload.
+If the browser still gets an old `index.html`, the tab won't keep trying
+for the same build.
 
 ## Startup reconciliation
 
@@ -324,9 +387,8 @@ When the backend starts, it:
 3. compares project metadata with LXD state;
 4. updates stored project status;
 5. reapplies the fleet resource profile and project overrides;
-6. starts the Agent Browser idle reaper;
-7. starts the scheduled-task loop and restores persisted deadlines/claims;
-8. begins serving the embedded SPA, API, and WebSockets.
+6. starts the scheduled-task loop and restores persisted deadlines/claims;
+7. begins serving the embedded SPA, API, and WebSockets.
 
 ## Pseudonymous version telemetry
 
@@ -347,6 +409,85 @@ does not receive hostnames, users, projects, providers, chats, prompts, source
 code, or resource data. Counts represent active reporting installations, not
 all installs: old, offline, cloned, and spoofed instances can make them
 incomplete or approximate.
+
+## Restoring project tools
+
+An executable `/workspace/setup.sh` runs as root inside its own project
+container, from `/workspace`, after the platform prepares the container. The
+project's stored environment values are passed to the script, including
+multiline secrets. Missing or non-executable scripts are skipped.
+
+Keep setup idempotent; `bash -e` propagates unhandled command failures. Each run
+has a 15-minute limit. Successful setup records the script checksum at
+`/var/lib/remote/user-setup.sha256` inside the replaceable container filesystem.
+The same script is skipped on later starts; a changed script or replacement
+container runs it again. Concurrent attempts serialize inside the container.
+
+A setup failure leaves the container available to agents and marks the
+project as errored with a bounded error message. Agent preparation bypasses
+only confirmed project-script failures in a running container; infrastructure
+errors still prevent agent startup. Failed attempts never record success.
+Setup output capture retains at most 64 KiB; displayed failures retain at most
+4 KiB of output and redact supplied secret values.
+
+Full infrastructure updates replace project containers. APT packages and other
+tools installed outside the durable mounts must therefore be reinstalled by
+`setup.sh`, even after a successful update. Application-only updates do not
+replace containers. Setup instructions must include the project's own required
+packages and referenced installer files.
+
+After maintenance and active project chats finish, Remote automatically creates
+an **Automatic setup repair** chat using the most recently used eligible project
+chat's provider, account, model, and permission settings. The originating user
+must still be registered and have project access. The recovery prompt asks the
+agent to back up and repair the actual script and required dependencies. It does
+not hardcode project-specific packages or authorize placeholder installers,
+disabled signature verification, credential changes, or publishing changes.
+
+One automatic repair is allowed per failed container setup, with a 30-minute
+deadline including verification. The durable attempt survives backend restarts;
+interrupted or unsuccessful attempts do not retry indefinitely. Projects without
+an eligible chat wait for one. The repair chat remains available for follow-up,
+and project settings show its status and link. Repairs run one project at a time
+and hold exclusive prompt admission for that project while running and verifying.
+
+Remote independently reruns the executable setup script, bypassing the success
+cache, before reporting recovery. Removing or disabling the script fails this
+check. Successful verification restores installed applications and clears the
+project error without replacing its container. Explicit Start or Restart remains
+available to retry a script repaired outside the automatic workflow.
+
+During a workspace upgrade, a failed project setup script is reported separately
+from infrastructure failures. If the replacement container is still running,
+the update completes with a list of projects that reported setup failures.
+Their application restoration waits until setup is repaired, preserving which
+applications should run. This historical update summary stays unchanged;
+current recovery status appears in each project's settings and repair chat.
+Automatic recovery starts after workspace maintenance releases its lock. Other
+projects are not recycled by a repair. Container, transport,
+state-storage, and application-restoration failures still fail the update.
+
+## Container creation reliability
+
+Fresh installs and full infrastructure updates enable lingering for root's
+systemd user manager. This keeps snap-packaged LXD client commands alive when
+an SSH session logs out while a container is being created. If `loginctl` is
+unavailable or enabling linger fails, installation continues with a warning.
+Application-only deployments do not apply this host setting.
+
+`FUTRX_LAUNCH_TIMEOUT` bounds each `lxc init` and `lxc start` command. The default is
+10 minutes per command. If the start command times out, Remote checks for up to
+30 more seconds whether LXD finished starting the instance. On slow
+storage, set a positive Go duration through `systemctl edit remote.futrx.service`:
+
+```ini
+[Service]
+Environment=FUTRX_LAUNCH_TIMEOUT=20m
+```
+
+Run `systemctl daemon-reload` and `systemctl restart remote.futrx.service` to
+apply it. Unset, invalid, zero, or negative values use the 10-minute default.
+An earlier deadline or cancellation from the caller still takes precedence.
 
 ## Agent capability discovery timeout
 
@@ -398,7 +539,7 @@ uninstall. Scheduled work uses the shared application agent runtime and its
 admission limits. Each Scheduled Tasks installation keeps at most 100
 definitions. Use `maxRuns` for bounded monitoring. The retired core scheduler’s
 deployment environment settings are no longer used. See the
-[application README](../../applications/scheduled-tasks/README.md).
+[application README](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/README.md).
 
 ## Health and recovery
 
@@ -424,7 +565,7 @@ The server-info settings page reports host, CPU, memory, storage, network, and G
 - SSH password and keyboard-interactive authentication are disabled after install.
 - On-demand TLS issuance is restricted to valid, existing project hosts.
 - Project containers are unprivileged and receive host workspaces through mapped ownership.
-- Project containers currently share the LXD bridge without lateral ACLs; application web services and noVNC rely on Remote for public authentication and do not independently authenticate direct bridge traffic.
+- Project containers share the LXD bridge with port isolation from the managed `futrx-workspace` profile: they reach the host (Remote's proxy, DNS, the internet) but not one another. Application web services rely on Remote for public authentication.
 
 ## Operational commands
 

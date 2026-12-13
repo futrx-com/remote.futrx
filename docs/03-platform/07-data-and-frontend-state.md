@@ -1,15 +1,21 @@
 # Data and frontend state
 
-The application does not use an external database service. Durable metadata is stored as JSON files; chat events use append-only JSONL. A disposable embedded SQLite database indexes chat event offsets and transcript turns for bounded reads. Project source files live in a separate host workspace tree.
+The application does not use an external database service. Conversations use
+an authoritative embedded SQLite database, including metadata, ordered events,
+branches, native session bookmarks and indexed event grouping. Message search
+reads the retained events directly. Other platform metadata remains in JSON files.
+Project source files and native
+harness state live in separate persistent host trees.
 
 ## Host storage layout
 
 ```text
 /opt/remote.futrx/data/                 DATA_DIR
-├── chats/<chat-id>/
+├── conversations.sqlite                authoritative conversation database
+├── .conversations.lock                 backend/importer ownership lease
+├── chats/<chat-id>/                     legacy import sources
 │   ├── meta.json
-│   └── events.jsonl
-├── transcript-index.sqlite              derived chat event offsets and transcript turns
+│   └── events.jsonl                    retained until verified duplicate cleanup
 ├── projects/<project-id>/meta.json
 ├── projectaccess/<project-id>.json
 ├── projectsecrets/<project-id>.json
@@ -28,14 +34,15 @@ The application does not use an external database service. Durable metadata is s
 ├── workspace/                          durable project files
 │   ├── .env                             generated project secrets
 │   ├── .uploads/                        chat attachments
-│   ├── .browser-gui/                    browser launch assets and profile data
+│   ├── .browser/                        Browser application profile and log
 │   └── ...                              user source and generated files
 └── agent-home/                         durable provider-owned state
     ├── codex/                           mounted at /root/.codex
-    ├── minimax/                         mounted at /root/.minimax
     ├── claude/                          mounted at /root/.claude
     ├── kimi/                            mounted at /root/.kimi-code
-    └── antigravity/                     mounted at /root/.gemini/antigravity-cli
+    ├── antigravity/                     mounted at /root/.gemini/antigravity-cli
+    ├── withclaude/                      mounted at /root/.withclaude; a home per provider, such as minimax/
+    └── withcodex/                       mounted at /root/.withcodex; a home per provider, such as minimax/
 ```
 
 Application `DataDir` holds workflow state: Scheduled Tasks stores its own
@@ -51,8 +58,10 @@ retrying the same request can run it again. See
 The host-wide credential sources use provider-owned paths in the host user's home. Credential synchronizers seed or update project-specific credential locations, primarily the mounted provider homes. Claude also requires `/root/.claude.json` outside its mounted home; that file survives replacement through host synchronization rather than the project mount.
 When a chat selects a saved Claude or Codex account, its run uses a stable
 `run-accounts/<scope>` subdirectory inside that provider home. The scope is a
-hash of account, project, and chat identifiers, so concurrent chats do not
-share credential or session files. Shared instructions, settings, and skills
+hash of account, project, and the original native conversation identifiers.
+Independent chats have separate homes; a native fork retains the source home
+scope so its new session and later resumes can find inherited state. Shared
+instructions, settings, and skills
 remain linked from the canonical provider home.
 
 ## Entity relationships
@@ -122,39 +131,36 @@ A chat's project relationship is optional. Project membership is stored as norma
 
 ```mermaid
 flowchart LR
-    Run["Prompt run"] --> Append["Append event to events.jsonl"]
-    Append --> Seq["Assign next monotonic seq"]
-    Seq --> Meta["Update lastMessageAt for visible events"]
-    Meta --> Cache["Refresh in-memory metadata index"]
-    Append -.-> Index["Refresh derived SQLite offset/turn index"]
-    Append --> Replay["Replay live events after seq"]
-    Append --> Transcript["Project complete, compacted turn pages"]
-    Index -.-> Replay
-    Index -.-> Transcript
+    Run["Prompt run"] --> Append["SQLite transaction"]
+    Append --> Events["Ordered events, grouping fields and metadata"]
+    Events --> Replay["Replay live events after seq"]
+    Events --> Transcript["Assemble requested transcript page"]
     Replay --> Client["Chat UI"]
     Transcript --> Client
+    Client --> Search["Search request"]
+    Search --> CatchUp["Index saved events since checkpoint"]
+    Events --> CatchUp
+    CatchUp --> Index["Derived full-text index"]
+    Index --> Matches["Matching history previews"]
+    Matches --> Client
 ```
 
-Chat metadata includes title, provider, provider session IDs, working directory, project ID, read markers, model/mode controls, selected skills, and fork state. The `running` flag and cancellation handle are computed from the in-memory run hub and are not persisted. Provider child processes may survive a backend restart, so the restarted control plane cannot automatically rediscover or cancel them.
+Chat metadata includes title, provider, provider session IDs, working directory, project ID, read markers, model/mode controls, skills selected for the next message, skills already loaded in the conversation, and fork state. The `running` flag and cancellation handle are computed from the in-memory run hub and are not persisted. Provider child processes may survive a backend restart, so the restarted control plane cannot automatically rediscover or cancel them.
 
-The raw event log remains the source for live reconnects. History requests page
-a read-time transcript projection by `turnId` (or legacy `user` boundaries) and
-coalesce adjacent streaming text/reasoning deltas. The cursor is still a raw
-event sequence, so existing chat files require no migration.
+Ordered SQLite events supply live reconnects. Indexed fields on each event
+locate its turn and display item, using `turnId` or legacy `user` boundaries.
+History reads assemble the requested items on demand and coalesce adjacent
+streaming text/reasoning deltas. Cursors remain event sequences. The browser
+initially requests up to 10 turns and older history in pages of up to 20 turns;
+a byte budget can end a page within a large turn. Search catches up from saved
+events separately from the message-save transaction.
 
-`DATA_DIR/transcript-index.sqlite` is derived from the chat JSONL logs. At
-startup, a background worker backfills up to the 10 most recently active chats;
-other chats are backfilled lazily on first access. The result persists across
-backend restarts and is refreshed incrementally as bytes are appended. File
-size and modification time, incomplete-tail state, and a prefix fingerprint
-checked before untrusted growth decide when to rebuild transactionally. A
-rewind requests an immediate rebuild, while deletion removes the chat's rows.
-Indexed-read failures fall back to scanning canonical JSONL. The index can be
-deleted while the service is stopped and will rebuild automatically. The
-browser initially requests 10 complete turns and requests older history in
-20-turn pages. See the
-[durable chat transcript index developer guide](../dev/chat-transcript-index/)
-for the layer ownership and read, write, and recovery flows.
+Upgrades perform a one-time streaming migration while the old backend is
+stopped. The new database must never be deleted as a cache: it is the source
+of truth. Corruption fails closed, and no runtime path falls back to legacy
+JSONL. The old offset database is removed after validated cutover. See
+[conversation storage and migration](../dev/conversation-storage.md) for
+schema ownership, resume checkpoints, backups and rollback compatibility.
 
 Scheduled-task definitions live in each installed application’s host `DataDir`
 as `tasks.json`. The application atomically persists definitions and active run
@@ -162,13 +168,19 @@ claims before emitting due messages. Claims are retried after a backend restart;
 core acknowledges agent results. Stop/start and upgrades retain state; uninstall
 removes it.
 
-Rewind rewrites `events.jsonl` atomically with only events before the selected timestamp and best-effort rebuilds that chat's derived index rows. Chat deletion removes the chat directory and corresponding index rows.
+Rewind selects a new branch with a retained history prefix. Forks also share a
+prefix rather than copying the full event log. Their next runs prefer a native
+fork at a successful checkpoint retained in that history, then receive only
+the missing suffix. Without a usable checkpoint, they start fresh with retained
+history. Source native sessions stay intact, and workspace files are not rolled
+back. Deleting a chat removes its active database
+records; historical branches required by another fork must remain reachable.
 
 ## Agent quota snapshots
 
 Subscription windows follow a separate path from the usage ledger. Claude's
 adapter owns its stream normalization in `claude/quota.go`. Live Codex runs
-use `codexharness/app_server_quota.go` for the `account/rateLimits/updated`
+use `codex/app_server_quota.go` for the `account/rateLimits/updated`
 notifications the app server sends with every token count that carries rate
 limits. Only the Codex product's recognized five-hour and seven-day durations
 become plan windows; other products and durations are ignored, and a window
@@ -178,7 +190,7 @@ before it exits, so an unanswered read would delay the end of the turn.
 
 The Usage tab also reads plan limits on demand, the way Claude Code's `/usage`
 and Codex's `/status` do. Providers that can do this implement
-`agent.PlanUsageReader`, and `agentmodule.Runtime.PlanUsageReaders` lists them.
+`harness.PlanUsageReader`, and `harnessmodule.Runtime.PlanUsageReaders` lists them.
 Claude's reader in `claude/plan_usage.go` runs the CLI headless and sends one
 `get_usage` control request; Codex's in `codex/plan_usage.go` starts an app
 server of its own and sends `account/rateLimits/read`. Each saved account is
@@ -186,20 +198,23 @@ read in a private CLI home made from its vault credential, one account at a
 time, and a login the CLI refreshed is offered back through
 `CaptureRunCredential`. The host login is read in place, and only while the
 provider has no active saved account. No prompt or turn is sent.
-MiniMax's reader calls `/v1/token_plan/remains` once for each saved Token Plan
-key and uses the coding bucket's explicit remaining percentages. It does not
+MiniMax (Claude) and MiniMax (Codex) share one reader,
+`vendors.TokenPlanQuota` in `vendors/minimax_token_plan.go`, which calls
+`/v1/token_plan/remains` once for each saved Token Plan (`sk-cp-…`) key and
+uses the coding bucket's explicit remaining percentages; a pay-as-you-go key
+has no plan limits to read. It does not
 infer a percentage from the API's ambiguous count fields.
 
 A plan belongs to one provider account. For a saved-account run, the Claude
 and Codex adapters wrap the run's event callback with
-`agentruntime.EmitForAccount`, which stamps the saved account ID on every
+`harnessruntime.EmitForAccount`, which stamps the saved account ID on every
 event. A run on a provider's current host login, which chats without a
 pinned account use while no saved account is active, leaves `AccountID`
 empty. The prompt service's run event relay
 records `EventQuotaUpdated` through its `QuotaRecorder` contract with the
 provider and account; quota events are not chat transcript events, and a
 cancelled prompt still records readings that arrived before the cancel.
-`service/agent/quota` owns the latest session and weekly readings per
+`harness/service/quota` owns the latest session and weekly readings per
 provider account and lists them by provider and then account ID. It keys
 readings only by account ID; which saved accounts exist and what they are
 called stays with the saved-account service. Its `Refresh` asks every plan
@@ -219,31 +234,28 @@ snapshots, including files from before readings were kept per account, load
 as empty and do not prevent startup. Without a repository, readings remain
 available for the lifetime of the process.
 
-`GET /api/agent-quota` calls `Refresh` and then returns the view to signed-in
-users, or without a session when application authentication is disabled.
-Responses are not cached. In the frontend, `agentQuotaApi` validates the
-response and `models/agentQuota.ts` describes its data. The Usage section's
-`usePlanQuota` hook owns a serialized refresh every 15 seconds after the
-previous request settles, with a 45-second request timeout and cancellation
-on unmount. A failed refresh retains the last successful snapshot; a
-successful empty response clears it. Its adjacent `planQuotaState` projection
-joins readings with the agent-auth catalog from `AuthContext`. Each saved
-account that has reported a window, or whose latest read failed, is listed in
-catalog order with its label, email, plan type, active flag, and error. While
-no saved account is active, the current login's reading is listed too, under
-the provider heading when it is the only plan and as "Current login" beside
-saved accounts; once an account is active it is hidden. A removed account's
-reading is never shown.
-The projection builds display contracts in `models/planQuota.ts` from
-`config/planQuota.ts`: each provider's window labels and measure, as its CLI
-prints them (Claude's floored percentage used, Codex's and MiniMax's rounded
-percentage left), tones, and thresholds. Missing percentages stay absent, so a
-status-only window never acquires a zero-percent bar. A reported zero has zero
-bar width, and bars are capped at 100%. Reset times are absolute in the
-viewer's time zone, with the date only when the reset is not today, and an
-expired reset is marked as awaiting a new reading. A reading says how old it
-is only once it is five minutes old. Ages and reset countdowns advance every
-15 seconds even if refreshes fail.
+`GET /api/agent-quota` refreshes and returns the plan readings. The route
+requires sign-in when application authentication is enabled and sends responses
+without caching.
+
+With Usage open, `usePlanQuota` waits 15 seconds after each request finishes
+before starting the next one. Requests time out after 45 seconds and stop when
+you leave the page. A failed request leaves the previous readings in place.
+A successful empty response clears them.
+
+Usage matches readings to accounts in the auth catalog. It shows saved
+accounts with a reading or a read error, along with their name, plan, and
+active status. The provider's current login appears while no saved account is
+active. When it appears beside saved accounts, Usage labels it **Current
+login**. Removing an account also removes it from the view.
+
+Claude displays the percentage used, rounded down. Codex, MiniMax (Claude),
+and MiniMax (Codex) display the percentage left, rounded to the nearest whole number. A window with no
+percentage has no bar. A reported zero has an empty bar, and anything over
+100 fills the bar. Reset times use the viewer's time zone, with the date added
+for resets outside today. After the reset time passes, Usage waits for a new
+reading. It shows a reading's age after five minutes and updates ages and
+countdowns every 15 seconds, even after a refresh fails.
 
 ## Project persistence
 
@@ -252,9 +264,11 @@ Project metadata and workspaces are separate:
 - `data/projects/<id>/meta.json` stores identity, slug, container name, status, order, resource overrides, and timestamps.
 - `/var/lib/remote/projects/<slug>/workspace` stores durable project content.
 - `/var/lib/remote/projects/<slug>/agent-home/*` stores durable provider configuration, authentication, and session state.
-- `/var/lib/remote/projects/<slug>/agent-home/minimax` stores the isolated
-  Codex-harness catalog and MiniMax sessions; the host injects the managed key
-  only when starting MiniMax.
+- `/var/lib/remote/projects/<slug>/agent-home/withclaude` and
+  `agent-home/withcodex` store a home per provider used through Claude Code or
+  Codex, such as `withclaude/minimax`, with its sessions and, for Codex, its
+  model catalog; the host injects the chat's managed API key only when
+  starting that provider's run.
 - `/var/lib/remote/projects/<slug>/agent-home/antigravity` stores durable
   Antigravity state and is mounted at `/root/.gemini/antigravity-cli`.
 - Access and secrets use separate mode-`0600` files.
@@ -267,8 +281,8 @@ Project metadata and workspaces are separate:
 | `local-admin.json` | Local administrator email and password hash |
 | `oauth.json` | Google OAuth client ID and secret |
 | `smtp.json` | Provider-neutral SMTP configuration (host/port/TLS/auth, sender address); mode `0600` |
-| `agent-api-keys.json` | Legacy singleton provider API keys; MiniMax entries are migrated into named accounts; mode `0600` |
-| `agent-accounts.json` | Saved Claude/Codex subscription credentials and MiniMax Token Plan keys, grouped by provider with an active/default account ID; mode `0600`; credentials are never returned by the API |
+| `agent-api-keys.json` | Legacy singleton provider API keys; an API-key provider migrates its entry into a named account on first use; mode `0600` |
+| `agent-accounts.json` | Saved Claude/Codex subscription credentials and named API keys for other providers' models, such as MiniMax's, grouped by provider with an active/default account ID; mode `0600`; credentials are never returned by the API |
 | `session.key` | Random key used to sign platform sessions |
 | `users.json` | Registered emails, roles, inviter, and timestamps |
 | `user-settings/sha256-*.json` | Theme and default chat provider/model/mode/reasoning/tier |
@@ -282,30 +296,42 @@ flowchart TD
     App["App"] --> Auth["AuthContext"]
     Auth --> Settings["UserSettingsContext"]
     Settings --> Gate["AuthGate"]
-    Gate -->|"gate open"| Workspace["WorkspaceContext"]
+    Gate -->|opens router| Router["AppRouter"]
+    URL["Current URL"] --> Router
+    Router --> Workspace["Workspace route and provider"]
 
-    Workspace --> Data["Workspace WebSocket data"]
-    Workspace --> UI["View, active chat, sidebar reducer"]
-    Workspace --> Commands["Project and chat commands"]
-
-    ActiveChat["Active ChatContainer"] --> ChatHook["useChat metadata, history, stream"]
-    ActiveChat --> Composer["draft, queue, attachments"]
-    ActiveChat --> Drawers["files, history, browser, application drawers"]
+    Workspace -->|opens| Socket["Workspace WebSocket"]
+    Socket -->|updates| Store["Workspace store: project and chat summaries"]
+    Workspace --> Chat["Active chat"]
+    Chat --> Transcript["HTTP transcript and live chat events"]
+    Chat --> Composer["Composer drafts, queue, and attachments"]
+    Chat --> Drawers["Chat drawers"]
 ```
 
-| State | Lifetime |
+The browser reads authentication and user settings from the server at startup.
+Once sign-in and setup are complete, the browser opens a WebSocket for the
+workspace. Updates from that connection keep the shared project and chat
+lists current. When you create or fork a chat, the app puts it in the sidebar
+as soon as the create request returns. That way you can open it even if the
+WebSocket update is still on its way.
+
+The URL tells the app which page or chat to open. The chat view fetches its
+initial transcript over HTTP, then listens for live events and picks up where
+it left off after reconnecting. Agent sign-in starts with the
+`GET /api/agent-auth` snapshot and receives updates through one socket for
+each managed provider.
+
+| What the browser keeps | Where it lives |
 | --- | --- |
-| Authentication and user settings | Preact context; reloaded from HTTP after page reload. Host-chat and project-chat preferences each retain the last provider/account/model selection. |
-| Agent auth registry | Ordered `GET /api/agent-auth` snapshot in `AuthContext`, updated by one normalized WebSocket per managed provider |
-| Projects and chat summaries | Workspace WebSocket; server is authoritative. A chat created or forked from this client is seeded into the list on the create response so the new selection holds until its `chat.upsert` arrives |
-| Active view, selected chat, sidebar open state | In-memory reducer |
-| Chat events | Initial HTTP page plus reconnecting WebSocket updates |
-| Composer drafts and queued prompts | In-memory map mirrored to per-tab `sessionStorage`, keyed by chat ID |
-| Agent capability catalog | Last response in page memory, keyed by normalized user plus host/project scope; backend process memory owns TTL freshness |
-| Service-worker offline cache | Only the versioned, self-contained `/offline.html`; navigation and application data remain network-first |
-| Frontend build | Page's own stamp from `<meta name="remote-build">`; the served stamp from `/build.json` in `frontendBuildStore`. `useFrontendBuildSync` reloads onto a newer build (see [deployment](../04-operations/09-deployment-and-operations.md#frontend-build-after-a-deploy)). The last build this tab reloaded for is kept in per-tab `sessionStorage`. |
-| Browser drawer width | Browser `localStorage` |
-| Answered interactive question state | Browser storage used by the question renderer |
+| Drafts and queued prompts | In memory and in `sessionStorage`, per tab and chat. An unsent attachment needs to be added again after a reload. |
+| Last provider, account, and model selection | User settings keep separate preferences for host and project chats. |
+| Model catalog | In page memory by user and host or project scope. The server decides when its discovery results expire. |
+| Application drawer widths and answered-question summaries | In `localStorage`. |
+| Last build the tab reloaded for | In `sessionStorage`. See [how tabs pick up a deployment](../04-operations/09-deployment-and-operations.md#frontend-build-after-a-deploy). |
+| Offline page | In the service worker cache. Chats, project files, and the rest of the app still need the network. |
+
+See the [frontend contributor guide](../../frontend/src/README.md) for where
+to find the router, shared stores, and feature code.
 
 ## Agent capability cache ownership
 
@@ -317,16 +343,16 @@ the catalog reduces its TTL to 2 hours. Expiry is lazy, manual refresh replaces
 the entry, and a backend restart clears all entries. Overlapping requests for
 one scope share a single discovery operation.
 
-The frontend store holds the last response per normalized user and scope only
-in the current page. It leaves that response visible while requesting the
-backend and coalesces duplicate page-level requests, but it neither persists
-the catalog nor decides when backend data is fresh. A managed provider's
-authenticated flag changing, or a login reaching completed with a new start
-revision, requests refreshes for currently subscribed scopes; intermediate
-login-status changes do not. The sidebar's project **Start** action requests
-one for that project, while the Project workspaces lifecycle actions do not. A
-request already in flight remains coalesced. Terminal-driven changes such as
-Antigravity sign-in require the user to choose **Refresh models**.
+The frontend keeps the latest response for each normalized user and scope in
+the current page. It shows that response while requesting an update and
+coalesces duplicate requests. The browser does not persist the catalog or
+control its freshness. The backend refreshes subscribed scopes when a managed
+provider's `authenticated` flag changes or a login completes with a new start
+revision. Intermediate login-status changes do not trigger a refresh. The
+sidebar's project **Start** action refreshes that project; the Project
+workspaces lifecycle actions do not. Requests already in flight remain
+coalesced. After signing in through a project terminal, including Antigravity,
+choose **Refresh models**.
 
 The capability payload also exposes immutable module metadata alongside live
 CLI discovery: execution scopes, authentication mode and instructions,
@@ -364,16 +390,15 @@ The initial snapshot is filtered to permitted projects for members. Current live
 | Delete project | Does not currently cascade to separate chat records that reference it |
 | Delete secret | Authoritative secret entry; removal from generated `.env` and LXD environment is attempted best-effort, so stale copies are possible on sync failure |
 | Delete user | User-directory entry; project access records are not globally swept |
-| Stop Agent Browser | Processes stop; persistent profile remains in the workspace |
 
 ## Code map
 
-- Store composition: [`backend/internal/stores/stores.go`](../../backend/internal/stores/stores.go)
-- Chat store: [`backend/internal/stores/filechat/store.go`](../../backend/internal/stores/filechat/store.go)
-- Project store: [`backend/internal/stores/fileproject/store.go`](../../backend/internal/stores/fileproject/store.go)
-- Scheduled-task persistence and clock: [`applications/scheduled-tasks/backend/api/`](../../applications/scheduled-tasks/backend/api/)
-- Workspace context: [`frontend/src/state/context/WorkspaceContext.tsx`](../../frontend/src/state/context/WorkspaceContext.tsx)
-- Workspace data hook: [`frontend/src/state/hooks/workspace/useWorkspaceData.ts`](../../frontend/src/state/hooks/workspace/useWorkspaceData.ts)
-- Per-tab composer persistence: [`frontend/src/state/stores/chat/composerSessionStore.ts`](../../frontend/src/state/stores/chat/composerSessionStore.ts)
-- Frontend build sync: [`frontend/src/state/hooks/server/useFrontendBuildSync.ts`](../../frontend/src/state/hooks/server/useFrontendBuildSync.ts), [`frontend/src/state/hooks/server/frontendBuildReloadState.ts`](../../frontend/src/state/hooks/server/frontendBuildReloadState.ts), [`frontend/src/state/stores/server/frontendBuildStore.ts`](../../frontend/src/state/stores/server/frontendBuildStore.ts), and the stamp plugin in [`frontend/vite.config.ts`](../../frontend/vite.config.ts)
-- Scheduled-task UI: [`applications/scheduled-tasks/ui/`](../../applications/scheduled-tasks/ui/)
+- Store composition: each feature's service opens its own storage (`Open`); see [Backend guardrails](../../.development/guardrails/backend/README.md)
+- Chat store: [`backend/internal/features/chat/storage/store.go`](../../backend/internal/features/chat/storage/store.go)
+- Project store: [`backend/internal/features/project/storage/store.go`](../../backend/internal/features/project/storage/store.go)
+- Scheduled-task persistence and clock: [`applications/scheduled-tasks/backend/api/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/backend/api/)
+- Workspace context: [`frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx`](../../frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx)
+- Workspace data hook: [`frontend/src/modules/workspace/hooks/useWorkspaceData.ts`](../../frontend/src/modules/workspace/hooks/useWorkspaceData.ts)
+- Per-tab composer persistence: [`frontend/src/modules/chat/state/persistent/composerSessionStore.ts`](../../frontend/src/modules/chat/state/persistent/composerSessionStore.ts)
+- Frontend build sync: [`frontend/src/modules/server/hooks/useFrontendBuildSync.ts`](../../frontend/src/modules/server/hooks/useFrontendBuildSync.ts), [`frontend/src/modules/server/services/frontendBuildReloadState.ts`](../../frontend/src/modules/server/services/frontendBuildReloadState.ts), [`frontend/src/modules/server/state/memory/frontendBuildStore.ts`](../../frontend/src/modules/server/state/memory/frontendBuildStore.ts), and the stamp plugin in [`frontend/vite.config.ts`](../../frontend/vite.config.ts)
+- Scheduled-task UI: [`applications/scheduled-tasks/ui/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/ui/)

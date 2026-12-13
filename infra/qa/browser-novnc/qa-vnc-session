@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+pid=$(pgrep -u browser -x Xvfb | head -1)
+args=/proc/$pid/cmdline
+display=$(tr '\0' '\n' < "$args" | awk '/^:[0-9]+$/ {print; exit}')
+auth=$(tr '\0' '\n' < "$args" | awk 'found {print; exit} $0=="-auth"{found=1}')
+test -n "$display" && test -r "$auth"
+exec /usr/bin/x11vnc -inetd -display "$display" -auth "$auth" -shared -once -nopw -rfbport 0 -no6 -noxrecord -o /dev/null

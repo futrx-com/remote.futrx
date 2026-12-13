@@ -27,7 +27,8 @@ infra/qa/update.sh to exercise the full production infrastructure path.
 
 The requested ref must resolve to the clean local HEAD and to the same commit
 on origin. After the binary is replaced, restart or health-check failure
-restores the previous binary and checkout. A build failure leaves the live
+restores the previous binary and checkout only if storage-compatible. SQLite
+cutover blocks a JSONL-only rollback and leaves the service stopped. A build failure leaves the live
 binary untouched, although the QA checkout remains on the candidate commit.
 EOF
 }
@@ -106,18 +107,34 @@ app_version="$(release_build_version "$install_dir" "$candidate_sha")"
 (
     cd backend
     go build -trimpath \
-        -ldflags="-s -w -X github.com/futrx-com/remote.futrx.com/internal/version.Version=${app_version}" \
+        -ldflags="-s -w -X main.buildVersion=${app_version}" \
         -o "$stage_dir/remote" ./cmd/remote
 )
 
+echo "==> Applying host migrations"
+# shellcheck source=../lib/host-migration.sh
+. infra/lib/host-migration.sh
+remote_run_host_migrations "$install_dir" "$install_dir/data" "$app_version"
+
 rollback() {
+    if ! remote_storage_rollback_safe "$binary" "$stage_dir/previous" "$install_dir/data"; then
+        systemctl stop "$service_name" || true
+        return 1
+    fi
     echo "App deployment failed; restoring the previous application binary" >&2
     install -m 0755 "$stage_dir/previous" "$binary"
     git reset --hard "$previous_sha" >/dev/null 2>&1 || true
     systemctl restart "$service_name" || true
 }
 
+# shellcheck source=../lib/chat-migration.sh
+. infra/lib/chat-migration.sh
+remote_check_storage_compatibility "$stage_dir/remote" "$install_dir/data"
 install -m 0755 "$stage_dir/remote" "$binary"
+if ! remote_migrate_conversations "$binary" "$install_dir/data" "$service_name" "$install_dir" "$app_version"; then
+    if [ ! -d "$install_dir/data/conversation-migration" ]; then rollback; fi
+    exit 1
+fi
 if ! systemctl restart "$service_name"; then
     rollback
     exit 1
@@ -125,11 +142,12 @@ fi
 
 # shellcheck source=../lib/health-check.sh
 . infra/lib/health-check.sh
-if ! wait_for_http_health http://127.0.0.1:7682/ 30; then
+if ! wait_for_http_health http://127.0.0.1:7682/ 30 "$install_dir/data/projects"; then
     rollback
     exit 1
 fi
 
+remote_clear_upgrade_page
 deployed_sha="$(git rev-parse --verify 'HEAD^{commit}')"
 if [ "$deployed_sha" != "$candidate_sha" ]; then
     rollback

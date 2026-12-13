@@ -1,12 +1,10 @@
 package config
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/agent/provisioning"
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
-	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
 	containerbaseimage "github.com/futrx-com/remote.futrx.com/internal/integration/containers/baseimage"
-	containerbrowser "github.com/futrx-com/remote.futrx.com/internal/integration/containers/browser"
 	containercli "github.com/futrx-com/remote.futrx.com/internal/integration/containers/cli"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
 	containercredentials "github.com/futrx-com/remote.futrx.com/internal/integration/containers/credentials"
@@ -17,9 +15,9 @@ import (
 	containernetwork "github.com/futrx-com/remote.futrx.com/internal/integration/containers/network"
 	containerresources "github.com/futrx-com/remote.futrx.com/internal/integration/containers/resources"
 	containerruntimeassets "github.com/futrx-com/remote.futrx.com/internal/integration/containers/runtimeassets"
+	containerusersetup "github.com/futrx-com/remote.futrx.com/internal/integration/containers/usersetup"
 	containerworkspace "github.com/futrx-com/remote.futrx.com/internal/integration/containers/workspace"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
-	servicebrowser "github.com/futrx-com/remote.futrx.com/internal/service/container/browser"
 	servicecli "github.com/futrx-com/remote.futrx.com/internal/service/container/cli"
 	servicecredentials "github.com/futrx-com/remote.futrx.com/internal/service/container/credentials"
 	serviceimage "github.com/futrx-com/remote.futrx.com/internal/service/container/image"
@@ -27,7 +25,6 @@ import (
 	containerlaunch "github.com/futrx-com/remote.futrx.com/internal/service/container/launch"
 	servicelifecycle "github.com/futrx-com/remote.futrx.com/internal/service/container/lifecycle"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 const hostMappedUID = 1000000
@@ -40,53 +37,42 @@ type ContainerStack struct {
 	Credentials   *servicecredentials.Service
 	Environment   *containerenvironment.Client
 	CLI           *servicecli.Provisioner
-	Browser       *servicebrowser.Service
 	Listeners     *containerlisteners.Scanner
 	Network       *containernetwork.Repairer
 	Workspace     *containerworkspace.Provisioner
 	RuntimeAssets *containerruntimeassets.Adapter
 	Images        *serviceimage.Builder
-	AppInstaller  *containerapplications.Installer
-	AppPorts      *containerapplications.HostPortAllocator
+	UserSetup     *containerusersetup.Provisioner
 }
 
-// ContainerStackOptions supplies presentation and installation-specific
-// dependencies to the container composition root.
+// ContainerStackOptions supplies presentation dependencies to the container
+// composition root.
 type ContainerStackOptions struct {
-	AgentInstructions  []byte
 	ImageBuildProgress serviceimage.ProgressReporter
-	// AppRegistry is the installable-application catalog. When non-nil the stack
-	// builds the application installer/port-allocator over the same lxc runner.
-	AppRegistry *containerapplications.Registry
-	// DataDir is the server's state directory. An application that needs a host-side
-	// executable has it installed beneath this directory, never into the host's
-	// own package set.
-	DataDir string
 }
 
 // ProjectDependencies exposes only the capabilities consumed by project
 // policy. Each capability can be replaced independently in tests or by a
 // different runtime adapter.
-func (s ContainerStack) ProjectDependencies() serviceproject.ContainerDependencies {
-	return serviceproject.ContainerDependencies{
+func (s ContainerStack) ProjectDependencies() projectservice.ContainerDependencies {
+	return projectservice.ContainerDependencies{
 		Lifecycle:   s.Lifecycle,
 		Environment: s.Environment,
 		Inspector:   s.Inspection,
 		Network:     s.Network,
 		Listeners:   s.Listeners,
-		Browser:     s.Browser,
+		Setup:       s.UserSetup,
 	}
 }
 
-// AgentDependencies exposes only the capabilities used while preparing a
+// HarnessDependencies exposes only the capabilities used while preparing a
 // container for an agent provider.
-func (s ContainerStack) AgentDependencies() provisioning.ContainerDependencies {
+func (s ContainerStack) HarnessDependencies() provisioning.ContainerDependencies {
 	return provisioning.ContainerDependencies{
 		CLI:           s.CLI,
 		Credentials:   s.Credentials,
 		Workspace:     s.Workspace,
 		RuntimeAssets: s.RuntimeAssets,
-		Browser:       s.Browser,
 		Lifecycle:     s.Lifecycle,
 	}
 }
@@ -105,44 +91,31 @@ func NewContainerStack(
 	network := containernetwork.NewRepairer(runner)
 	cliRuntime := containercli.NewClient(runner)
 	cli := servicecli.NewProvisioner(cliRuntime, profiles, serviceimage.InstallScript)
-	browserAdapter := containerbrowser.NewAdapter(runner, profiles, publisher)
-	browser := servicebrowser.NewService(servicebrowser.Dependencies{
-		Provisioner: browserAdapter,
-		Runtime:     browserAdapter,
-		Tooling:     browserAdapter,
-	}, configconstants.ProjectPreviewAgentBrowserPort)
 	workspace := containerworkspace.NewProvisioner(
 		runner,
 		profiles,
 		publisher,
-		options.AgentInstructions,
 	)
 	runtimeAssets := containerruntimeassets.NewAdapter(runner, publisher)
 	images := serviceimage.NewBuilder(
 		containerbaseimage.NewClient(runner),
 		profiles,
-		containerbrowser.InstallScript(),
 		options.ImageBuildProgress,
 	)
 	launchProvisioner := containerlaunch.NewProvisioner(
 		credentials,
 		workspace,
-		browser,
 	)
 	resources := containerresources.NewManager(runner)
 	lifecycle := servicelifecycle.NewService(
-		containerlifecycle.NewClient(runner),
+		containerlifecycle.NewClient(runner, envDuration("FUTRX_LAUNCH_TIMEOUT", 0)),
 		serviceimage.Alias,
 		hostfs.NewWorkspacePreparer(hostMappedUID, hostMappedUID),
 		resources,
 		launchProvisioner,
 		profiles,
 	)
-	inspectionAdapter := containerinspection.NewAdapter(
-		runner,
-		profiles,
-		options.AgentInstructions,
-	)
+	inspectionAdapter := containerinspection.NewAdapter(runner, profiles)
 	inspection := serviceinspection.NewService(serviceinspection.Dependencies{
 		States:        lifecycle,
 		Configuration: inspectionAdapter,
@@ -152,26 +125,17 @@ func NewContainerStack(
 		Credentials:   inspectionAdapter,
 	})
 
-	var appInstaller *containerapplications.Installer
-	var appPorts *containerapplications.HostPortAllocator
-	if options.AppRegistry != nil {
-		appInstaller = containerapplications.NewInstaller(runner, options.AppRegistry, options.DataDir)
-		appPorts = containerapplications.NewHostPortAllocator()
-	}
-
 	return ContainerStack{
 		Lifecycle:     lifecycle,
 		Inspection:    inspection,
 		Credentials:   credentials,
 		Environment:   environment,
 		CLI:           cli,
-		Browser:       browser,
 		Listeners:     listeners,
 		Network:       network,
 		Workspace:     workspace,
 		RuntimeAssets: runtimeAssets,
 		Images:        images,
-		AppInstaller:  appInstaller,
-		AppPorts:      appPorts,
+		UserSetup:     containerusersetup.NewProvisioner(runner),
 	}
 }

@@ -77,15 +77,17 @@ for the browser requirements and remaining OS/network trust boundaries.
 All catalog-declared `web.port` values are excluded from public preview
 sharing, even where the app is not installed. Changes to the current catalog
 affect new and existing grants. This is a catalog-wide port reservation, not a
-firewall or a restriction on authenticated previews or the shared LXD bridge.
+firewall or a restriction on authenticated previews. Other project containers
+cannot reach the port directly: project containers' ports on the shared LXD
+bridge are isolated from one another.
 
 ## Source and verification
 
-- [web.go](../../../backend/internal/service/applications/web.go) resolves running web installations without returning secrets.
-- [application_host.go](../../../backend/internal/transport/http/application_host.go) owns installation hostname parsing.
-- [applications_web_handler.go](../../../backend/internal/transport/http/handlers/applications_web_handler.go) owns host dispatch, launch redirects and caller/project authorization.
-- [applications_web_proxy.go](../../../backend/internal/transport/http/handlers/applications_web_proxy.go) forwards to containers and filters credentials/response headers.
-- [browser.go](../../../backend/internal/transport/http/middleware/browser.go) enforces browser request origins.
+- [web.go](../../../backend/internal/features/applications/service/web.go) resolves running web installations without returning secrets.
+- [application_host.go](../../../backend/internal/core/transport/application_host.go) owns installation hostname parsing.
+- [web.go](../../../backend/internal/features/applications/transport/web.go) owns host dispatch, launch redirects and caller/project authorization.
+- [proxy.go](../../../backend/internal/features/applications/transport/proxy.go) forwards to containers and filters credentials/response headers.
+- [browser.go](../../../backend/internal/core/transport/middleware/browser.go) enforces browser request origins.
 - [Caddyfile.tmpl](../../../infra/templates/Caddyfile.tmpl) routes application hostnames to the gateway.
 
 Go tests cover launch redirects, escaped paths/queries, access denial,

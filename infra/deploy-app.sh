@@ -9,8 +9,9 @@
 # The target must resolve as a release tag after the script fetches tags from
 # the installed checkout's origin. It builds the frontend and a staged backend
 # binary, replaces the live binary, restarts remote.futrx.service, and verifies
-# the local HTTP endpoint. If the build, restart, or health check fails, it
-# restores the previous checkout and, if replaced, the previous binary.
+# the local HTTP endpoint. Failure restores the previous checkout/binary only
+# when it can read the current storage format. After SQLite cutover, rollback
+# to a JSONL-only binary is blocked and the service stays stopped for recovery.
 #
 # This script does NOT converge host dependencies, Caddy, systemd units, LXD,
 # the workspace base image, or project containers. It rejects major/minor
@@ -33,11 +34,17 @@ finish() {
     local status="$1"
     trap - EXIT
     if [ "$DEPLOYMENT_SUCCEEDED" -ne 1 ]; then
-        echo "Application deployment failed; restoring the previous release" >&2
-        git reset --hard "$PREVIOUS_SHA" >/dev/null 2>&1 || true
-        if [ "$BINARY_REPLACED" -eq 1 ]; then
-            install -m 0755 "$PREVIOUS_BINARY" "$BINARY" || true
-            systemctl restart "$SERVICE_NAME" || true
+        if [ -d "$INSTALL_DIR/data/conversation-migration" ]; then
+            echo "Chat remains paused for migration recovery; see the update log." >&2
+        elif remote_storage_rollback_safe "$BINARY" "$PREVIOUS_BINARY" "$INSTALL_DIR/data"; then
+            echo "Application deployment failed; restoring the previous release" >&2
+            git reset --hard "$PREVIOUS_SHA" >/dev/null 2>&1 || true
+            if [ "$BINARY_REPLACED" -eq 1 ]; then
+                install -m 0755 "$PREVIOUS_BINARY" "$BINARY" || true
+                systemctl restart "$SERVICE_NAME" || true
+            fi
+        else
+            systemctl stop "$SERVICE_NAME" || true
         fi
     fi
     rm -f "$PREVIOUS_BINARY" "$STAGED_BINARY"
@@ -50,6 +57,9 @@ SCRIPT_INFRA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 . "$SCRIPT_INFRA_DIR/lib/common.sh"
 # shellcheck source=lib/../config/defaults.sh
 . "$SCRIPT_INFRA_DIR/config/defaults.sh"
+# shellcheck source=lib/chat-migration.sh
+. "$SCRIPT_INFRA_DIR/lib/chat-migration.sh"
+. "$SCRIPT_INFRA_DIR/lib/host-migration.sh"
 
 DEFAULT_INSTALL_DIR="${INSTALL_DIR:-$FUTRX_DEFAULT_INSTALL_DIR}"
 INSTALL_DIR="${FUTRX_INSTALL_DIR:-$DEFAULT_INSTALL_DIR}"
@@ -157,21 +167,25 @@ APP_VERSION="$TARGET_REF"
 (
     cd backend
     go build -trimpath \
-        -ldflags="-s -w -X github.com/futrx-com/remote.futrx.com/internal/version.Version=${APP_VERSION}" \
+        -ldflags="-s -w -X main.buildVersion=${APP_VERSION}" \
         -o "$STAGED_BINARY" ./cmd/remote
 )
 
+remote_check_storage_compatibility "$STAGED_BINARY" "$INSTALL_DIR/data"
 install -m 0755 "$STAGED_BINARY" "$BINARY"
 BINARY_REPLACED=1
 }
 
 remote_verify_deployment() {
+write_update_progress "conversation-migration" "Migrating conversation storage"
+remote_migrate_conversations "$BINARY" "$INSTALL_DIR/data" "$SERVICE_NAME" "$INSTALL_DIR" "$APP_VERSION"
 write_update_progress "application-restart" "Restarting the application"
 systemctl restart "$SERVICE_NAME"
 
 # shellcheck source=lib/health-check.sh
 . "$INSTALL_DIR/infra/lib/health-check.sh"
-wait_for_http_health "http://127.0.0.1:${SERVICE_PORT}/" 30
+wait_for_http_health "http://127.0.0.1:${SERVICE_PORT}/" 30 "$INSTALL_DIR/data/projects"
+remote_clear_upgrade_page
 systemctl is-active --quiet "$SERVICE_NAME"
 write_update_progress "finishing" "Verifying the application update"
 

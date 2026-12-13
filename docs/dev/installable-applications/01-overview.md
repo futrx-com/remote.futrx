@@ -46,27 +46,31 @@ capability: custom provisioning in `infra/`, a host entry point at
 package does not create another process or capability. Remote generates one
 host module from the composition root and its imported child packages and
 excludes `backend/container/`. The former `backend/api/` executable layout is
-accepted only for compatibility with older uploaded packages. Under
+accepted only for compatibility with older stored packages. Under
 `backend/container/`, `cmd/` is optional: use a root `main.go` for one binary
 named after the application ID, or `cmd/<binary>/` for explicitly named or
 multiple binaries. Once a `cmd/*` program exists, Remote builds the discovered
 command packages rather than the root as an executable.
 
-That directory is `applications/` at the repository root. The whole tree is compiled
-into the server binary with `//go:embed applications` in
-[`catalog.go`](../../../catalog.go) — a small module of its own, because
-`go:embed` reaches only downwards, so a catalog at the root needs the directive
-at the root — and
-[`registry.go`](../../../backend/internal/integration/containers/applications/registry.go)
-validates and serves what it embedded. There is no loose runtime source
-directory, and no package is loaded without the same catalog validation.
-Built-in applications arrive by adding a directory and rebuilding;
-an administrator can also add a validated application ZIP at runtime. See
-[16 — Uploaded packages](16-uploaded-packages.md) and the
+Remote ships no applications. They are published from
+[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
+under `applications/<first letter>/<id>/`, and an administrator adds one to a
+server from **Settings → Applications → Marketplace**. Releases land
+in the package store under `$DATA_DIR`, which has the same `applications/<id>/`
+shape.
+[`catalog.go`](../../../backend/internal/features/applications/service/catalog.go)
+validates and serves that store, together with the `applications/` directory
+compiled into the binary with `//go:embed applications` in
+[`catalog.go`](../../../catalog.go). That embedded directory is intentionally
+empty; it remains because the marketplace builds and tests each application
+inside it, and because a local or QA build compiles in whatever a developer
+puts there to try before release. There is no loose runtime source directory, and no package is loaded
+without the same catalog validation. See
+[16 — Application packages](16-uploaded-packages.md) and the
 [security model](13-security-model.md).
 
-Adding an application requires **no code changes**. `NewRegistry()` walks the
-directory at startup, validates every entry, and the new app appears in the
+Adding an application to a server requires **no code changes**. The registry
+validates the release as it is stored, and the new app appears in the
 Applications tab.
 
 ## One application, composable capabilities
@@ -142,46 +146,46 @@ limits, and restart behavior.
 ```mermaid
 flowchart TB
     subgraph Frontend["frontend/src"]
-        FE_Section["ui/applications/ApplicationsSection.tsx"]
-        FE_Catalog["ui/applications/ApplicationCatalog.tsx"]
-        FE_Installed["ui/applications/InstalledApplications.tsx"]
-        FE_Packages["ui/applications/ApplicationPackages.tsx"]
-        FE_Hook["state/hooks/applications/useApplications.ts"]
-        FE_Api["api/applicationsApi.ts<br/>api/project/projectApplicationsApi.ts"]
-        FE_ExtHost["app/extensions/extensionHost.ts"]
-        FE_ExtBackend["app/extensions/extensionBackend.ts"]
+        FE_Section["modules/applications/ui/ApplicationsSection.tsx"]
+        FE_Catalog["modules/applications/ui/ApplicationCatalog.tsx"]
+        FE_Installed["modules/applications/ui/InstalledApplications.tsx"]
+        FE_Packages["modules/applications/ui/ApplicationPackages.tsx"]
+        FE_Hook["modules/applications/hooks/useApplications.ts"]
+        FE_Api["modules/applications/transport/http/applicationsApi.ts<br/>modules/applications/transport/http/projectApplicationsApi.ts"]
+        FE_ExtHost["modules/applications/state/memory/extensionHost.ts"]
+        FE_ExtBackend["modules/applications/transport/http/extensionBackend.ts"]
     end
 
     subgraph HTTP["transport/http/handlers — routes, authorization, JSON"]
-        H_Main["applications_handler.go"]
-        H_UI["applications_ui_handler.go"]
-        H_Backend["applications_backend_handler.go"]
-        H_Packages["applications_packages_handler.go"]
+        H_Main["transport/handler.go"]
+        H_UI["transport/ui.go"]
+        H_Backend["transport/backend.go"]
+        H_Packages["transport/handler.go (packages)"]
     end
 
-    subgraph Service["service/applications — policy"]
+    subgraph Service["features/applications/service — policy"]
         S_Service["service.go / install.go<br/>lifecycle.go / upgrade.go"]
         S_UIExt["ui_extensions.go"]
         S_Backend["backend.go"]
         S_Packages["packages.go"]
     end
 
-    subgraph Integration["integration/containers/applications — the catalog and lxc"]
-        I_Registry["registry.go<br/>validates the catalog, serves ui/ assets and host backend source"]
-        I_RegParts["registry_ui.go / registry_backend.go<br/>registry_packages.go / registry_skills.go"]
-        I_Payload["infra_payload.go<br/>stages infra/payload.tar.gz into the install script"]
-        I_Installer["installer.go<br/>lxc launch, infra/install.sh, systemd, proxy device"]
-        I_Allocator["allocator.go — a free host port"]
-        I_Packages["packages.go — uploaded .zip packages"]
+    subgraph Integration["features/applications — the catalog and lxc"]
+        I_Registry["service/catalog.go<br/>validates the catalog, serves ui/ assets and host backend source"]
+        I_RegParts["service/ui_assets.go / backend_source.go<br/>skills.go / manifest.go"]
+        I_Payload["service/infra_payload.go<br/>stages infra/payload.tar.gz into the install script"]
+        I_Installer["integration/containerinstall<br/>lxc launch, infra/install.sh, systemd, proxy device"]
+        I_Allocator["integration/hostports — a free host port"]
+        I_Packages["storage/package_store.go — stored release packages"]
     end
 
     subgraph Support["Supporting packages"]
-        P_ApplicationHost["integration/applications<br/>builds the backend root with child packages, runs it over go-plugin"]
-        P_FileApps["stores/fileapplications<br/>global.json, projects/{id}.json"]
-        P_HostTools["integration/containers/applications/hosttools<br/>checksum-pinned host binaries"]
+        P_ApplicationHost["integration/backendhost<br/>builds the backend root with child packages, runs it over go-plugin"]
+        P_FileApps["features/applications/storage<br/>global.json, projects/{id}.json"]
+        P_HostTools["integration/hosttools<br/>checksum-pinned host binaries"]
     end
 
-    subgraph Catalog["applications/ — embedded by go:embed"]
+    subgraph Catalog["$DATA_DIR/app-packages/applications/ — marketplace releases"]
         C_Hello["hello-remote/<br/>the worked example: infra + service/port + host tool + backend + ui + skill"]
     end
 
@@ -213,14 +217,14 @@ flowchart TB
 
     I_Registry --> I_RegParts
     I_Registry --> I_Payload
-    I_Registry -. go:embed .-> C_Hello
+    I_Registry -. package store .-> C_Hello
     I_Installer --> P_HostTools
-    I_Packages -. uploaded packages join the catalog .-> I_Registry
+    I_Packages -. stored packages join the catalog .-> I_Registry
     P_ApplicationHost -. reads backend host source, excluding container/ .-> I_Registry
 ```
 
 Every arrow out of the service layer crosses an interface it declares itself:
-`service/applications/ports.go` names `Registry`, `Installer`, `BackendHost`,
+`features/applications/service/service.go` names `Registry`, `Installer`, `BackendHost`,
 `Store` and `PortAllocator`, and the packages on the right implement them. That
 is what keeps the domain testable without LXD, a Go toolchain, or a disk.
 
@@ -228,34 +232,35 @@ is what keeps the domain testable without LXD, a Go toolchain, or a disk.
 
 | Layer | File | Responsibility |
 |---|---|---|
-| integration | `containers/applications/registry.go` | loads and validates the embedded catalog; serves `ui/` assets and the host backend tree while excluding `backend/container/` |
-| integration | `containers/applications/installer.go` | everything `lxc`-facing: containers, install scripts, proxy devices |
+| service | `features/applications/service/catalog.go` | loads and validates the embedded catalog and the stored packages; serves `ui/` assets and the host backend tree while excluding `backend/container/` |
+| integration | `features/applications/integration/containerinstall/installer.go` | everything `lxc`-facing: containers, install scripts, proxy devices |
 | integration | `applications/` | everything toolchain- and process-facing: generating a module for the backend root and its child host packages, compiling `.`, running it, and forwarding calls |
 | contract | `pkg/applications` | the types and interface a backend is written against |
-| service | `service/applications/service.go` | policy: install, lifecycle, which extensions a caller may load |
-| service | `service/applications/backend.go` | policy: who may call a backend, and when |
-| transport | `transport/http/handlers/applications_handler.go` | routes, authorization, JSON |
-| transport | `transport/http/handlers/applications_backend_handler.go` | forwarding a request to a backend and its answer back |
+| service | `features/applications/service/service.go` | policy: install, lifecycle, which extensions a caller may load |
+| service | `features/applications/service/backend.go` | policy: who may call a backend, and when |
+| transport | `features/applications/transport/handler.go` | routes, authorization, JSON |
+| transport | `features/applications/transport/backend.go` | forwarding a request to a backend and its answer back |
 
 The layering is strict: transport → service → integration. A handler never
 runs `lxc` and never launches a process; the registry never decides who may see
 what. `pkg/applications` sits outside the layering on purpose: it is the public
 contract, so it depends on nothing but the standard library.
 
-### Frontend
+### How an extension reaches the browser
 
-| File | Responsibility |
-|---|---|
-| `app/extensions/extensionHost.ts` | fetches the allowed extension list, injects CSS, imports entry modules |
-| `app/extensions/extensionApi.ts` | builds the `remote` object handed to each extension |
-| `state/stores/extensions/extensionStore.ts` | owns registered contributions and install visibility |
-| `state/hooks/extensions/extensionContributionState.ts` | decides which contributions apply to a surface |
-| `app/extensions/extensionBackend.ts` | resolves which running backend a call reaches, and calls it |
-| `config/extensions.ts` | the closed set of slot names and their icon sizing |
-| `app/extensions/extensionPopup.ts` | the modal an extension can open |
-| `ui/chat/extensions/ExtensionDrawer.tsx` | the docked pane an extension can register, with its header and resize handle |
-| `state/hooks/chat/extensionDrawerState.ts` | a drawer's pane name, stored width and width limits |
-| `ui/primitives/ExtensionSlot.tsx` | renders a slot's contributions into plain DOM nodes |
+The [extension host](../../../frontend/src/modules/applications/state/memory/extensionHost.ts)
+fetches the list of extensions available to the signed-in user, loads their
+CSS, and imports their entry modules. The
+[extension API](../../../frontend/src/modules/applications/state/memory/extensionApi.ts)
+gives each module its `remote` object, which it uses to register contributions
+and call its application's backend.
+
+The [extension store](../../../frontend/src/modules/applications/state/memory/extensionStore.ts)
+keeps track of what each extension registered. When the chat header or another
+part of the app opens a [slot](../../../frontend/src/modules/applications/ui/ExtensionSlot.tsx),
+it adds the matching buttons or other controls to the DOM.
+The [slot reference](05-slots.md) lists the available locations.
+Drawer contributions open alongside chat and remember their width.
 
 ## What installing does
 
@@ -267,10 +272,10 @@ with no container runtime at all.
 sequenceDiagram
     actor User
     participant UI as ApplicationCatalog.tsx
-    participant API as applications_handler.go
-    participant Svc as service/applications
+    participant API as transport/handler.go
+    participant Svc as features/applications/service
     participant Reg as applications.Registry
-    participant Store as stores/fileapplications
+    participant Store as features/applications/storage
     participant Host as applications
     participant Proj as project service
     participant Inst as applications.Installer
@@ -346,8 +351,8 @@ reload.
 
 An extension has to pass all three before anything of it appears:
 
-1. **It must be in the catalog.** Built-in applications are embedded in the
-   server binary; uploaded applications join the same registry from disk.
+1. **It must be in the catalog.** Marketplace releases join the registry
+   from the package store on disk.
 2. **The user must have installed it**, and the instance must be *running*.
    Being in the catalog puts nothing on anyone's screen. See
    [12 — HTTP API](12-http-api.md) for `GET /api/applications/ui`.
@@ -355,7 +360,7 @@ An extension has to pass all three before anything of it appears:
    everywhere; one installed in a project renders only inside that project.
    See [08 — Scoping and visibility](08-scoping-and-visibility.md).
 
-Gate 1 is a build decision. Gate 2 is enforced by the backend. Gate 3 is
+Gate 1 is an administrator's decision. Gate 2 is enforced by the backend. Gate 3 is
 enforced by the frontend registry, per contribution, on every render.
 
 ## Design decisions worth knowing
@@ -376,5 +381,5 @@ that one extension its own UI. Everything else keeps working.
 
 **The catalog fails loudly.** A malformed `application.json`, a `ui` block naming a
 file that does not exist, or a port without infrastructure — all of
-these fail `NewRegistry()`, which means the build and the tests fail. A broken
+these fail `NewCatalog()`, which means the build and the tests fail. A broken
 application never reaches a browser as a 404.

@@ -26,17 +26,17 @@ author/operator's responsibility. See [04 — Install scripts](04-install-script
 
 ## Source and verification
 
-- [backend/internal/integration/containers/applications/installer.go](../../../backend/internal/integration/containers/applications/installer.go)
-- [backend/internal/integration/containers/applications/installer_test.go](../../../backend/internal/integration/containers/applications/installer_test.go)
-- [backend/internal/integration/containers/applications/registry.go](../../../backend/internal/integration/containers/applications/registry.go)
-- [backend/internal/integration/containers/applications/registry_infra.go](../../../backend/internal/integration/containers/applications/registry_infra.go)
-- [backend/internal/integration/containers/applications/registry_manifest.go](../../../backend/internal/integration/containers/applications/registry_manifest.go)
-- [backend/internal/integration/containers/applications/registry_test.go](../../../backend/internal/integration/containers/applications/registry_test.go)
-- [backend/internal/integration/containers/applications/registry_validation.go](../../../backend/internal/integration/containers/applications/registry_validation.go)
-- [backend/internal/service/applications/model.go](../../../backend/internal/service/applications/model.go)
-- [frontend/src/models/application.ts](../../../frontend/src/models/application.ts)
-- [frontend/src/ui/applications/applicationPresentation.test.ts](../../../frontend/src/ui/applications/applicationPresentation.test.ts)
-- [frontend/src/ui/applications/applicationPresentation.ts](../../../frontend/src/ui/applications/applicationPresentation.ts)
+- [backend/internal/features/applications/integration/containerinstall/installer.go](../../../backend/internal/features/applications/integration/containerinstall/installer.go)
+- [backend/internal/features/applications/tests/containerinstall_test.go](../../../backend/internal/features/applications/tests/containerinstall_test.go)
+- [backend/internal/features/applications/service/catalog.go](../../../backend/internal/features/applications/service/catalog.go)
+- [backend/internal/features/applications/service/infrastructure.go](../../../backend/internal/features/applications/service/infrastructure.go)
+- [backend/internal/features/applications/service/manifest.go](../../../backend/internal/features/applications/service/manifest.go)
+- [backend/internal/features/applications/tests/catalog_test.go](../../../backend/internal/features/applications/tests/catalog_test.go)
+- [backend/internal/features/applications/service/application_validation.go](../../../backend/internal/features/applications/service/application_validation.go)
+- [backend/internal/features/applications/service/application.go](../../../backend/internal/features/applications/service/application.go)
+- [frontend/src/modules/applications/models/application.ts](../../../frontend/src/modules/applications/models/application.ts)
+- [frontend/src/modules/applications/tests/services/applicationPresentation.test.ts](../../../frontend/src/modules/applications/tests/services/applicationPresentation.test.ts)
+- [frontend/src/modules/applications/services/applicationPresentation.ts](../../../frontend/src/modules/applications/services/applicationPresentation.ts)
 
 The included unit tests verify decisions and generated requests/commands.
 No live container installation, authenticated browser flow, or QA deployment
@@ -51,4 +51,4 @@ a stopped container and Retry after partial installation.
 
 ### Responsibility boundaries
 
-- [installer_uninstall.go](../../../backend/internal/integration/containers/applications/installer_uninstall.go) — Owns uninstall ordering and execution of the application cleanup script, including missing/stopped-container handling.
+- [containerinstall/installer.go](../../../backend/internal/features/applications/integration/containerinstall/installer.go) — Owns uninstall ordering and execution of the application cleanup script, including missing/stopped-container handling.

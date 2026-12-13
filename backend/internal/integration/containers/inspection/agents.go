@@ -4,22 +4,30 @@ import (
 	"context"
 	"strings"
 
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
-// containerAgentInspector reports provider CLI and instruction readiness.
+// containerAgentInspector reports provider CLI readiness. Shared instructions
+// are passed at launch, so there is no instruction file to probe.
 type containerAgentInspector struct {
-	commands        *quickCommandRunner
-	profiles        serviceprofiles.Source
-	instructionHash string
+	commands *quickCommandRunner
+	profiles serviceprofiles.Source
 }
 
-func (i *containerAgentInspector) inspect(ctx context.Context, containerName string) []serviceproject.AgentContainerStatus {
+// inspect reports each CLI binary once, under the first profile that
+// installs it: harnesses that share a CLI, such as Claude Code with another
+// vendor's models, share its install.
+func (i *containerAgentInspector) inspect(ctx context.Context, containerName string) []projectservice.AgentContainerStatus {
 	profiles := i.profiles.Snapshot()
-	statuses := make([]serviceproject.AgentContainerStatus, 0, len(profiles))
+	statuses := make([]projectservice.AgentContainerStatus, 0, len(profiles))
+	seen := make(map[string]bool, len(profiles))
 	for _, profile := range profiles {
-		status := serviceproject.AgentContainerStatus{ID: profile.ID, Label: profile.CLI.Name}
+		if seen[profile.CLI.Binary] {
+			continue
+		}
+		seen[profile.CLI.Binary] = true
+		status := projectservice.AgentContainerStatus{ID: profile.ID, Label: profile.CLI.Name}
 		if _, err := i.commands.run(ctx, "exec", containerName, "--", "which", profile.CLI.Binary); err == nil {
 			status.Installed = true
 			versionArgs := []string{"exec", containerName, "--", profile.CLI.Binary}
@@ -29,15 +37,6 @@ func (i *containerAgentInspector) inspect(ctx context.Context, containerName str
 				if err == nil {
 					status.Version = strings.TrimSpace(version)
 				}
-			}
-		}
-		if profile.Instructions != nil {
-			status.InstructionsPath = profile.Instructions.Path
-			if _, err := i.commands.run(ctx, "exec", containerName, "--", "test", "-f", profile.Instructions.Path); err == nil {
-				status.InstructionsInstalled = true
-			}
-			if hash, err := i.commands.run(ctx, "exec", containerName, "--", "cat", profile.Instructions.HashPath); err == nil {
-				status.InstructionsInSync = strings.TrimSpace(hash) == i.instructionHash
 			}
 		}
 		statuses = append(statuses, status)

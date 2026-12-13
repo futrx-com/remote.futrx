@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 type runnerResponse struct {
@@ -56,27 +57,129 @@ func (r *recordingRunner) RunStdin(ctx context.Context, _ io.Reader, args ...str
 	return r.Run(ctx, args...)
 }
 
+type deadlineRunner struct {
+	recordingRunner
+	deadline time.Time
+	ctxErr   error
+}
+
+func (r *deadlineRunner) Run(ctx context.Context, args ...string) (string, error) {
+	r.deadline, _ = ctx.Deadline()
+	r.ctxErr = ctx.Err()
+	return r.recordingRunner.Run(ctx, args...)
+}
+
+func TestInitUsesConfiguredTimeout(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		configured time.Duration
+		want       time.Duration
+	}{
+		{name: "default", want: 10 * time.Minute},
+		{name: "negative falls back", configured: -time.Minute, want: 10 * time.Minute},
+		{name: "longer unpack", configured: 20 * time.Minute, want: 20 * time.Minute},
+		{name: "shorter unpack", configured: 30 * time.Second, want: 30 * time.Second},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			runner := &deadlineRunner{}
+			client := NewClient(runner, tt.configured)
+			before := time.Now()
+			if err := client.Init(context.Background(), "local:base", "project-1"); err != nil {
+				t.Fatal(err)
+			}
+			after := time.Now()
+			if runner.deadline.Before(before.Add(tt.want)) || runner.deadline.After(after.Add(tt.want)) {
+				t.Fatalf("init deadline = %s, want a %s timeout", runner.deadline, tt.want)
+			}
+			assertArgv(t, runner.calls, [][]string{{"init", "local:base", "project-1"}})
+		})
+	}
+}
+
+func TestStartUsesLaunchTimeout(t *testing.T) {
+	runner := &deadlineRunner{}
+	const budget = 4 * time.Minute
+	before := time.Now()
+	if err := NewClient(runner, budget).Start(context.Background(), "project-1"); err != nil {
+		t.Fatal(err)
+	}
+	if runner.deadline.Before(before.Add(budget)) || runner.deadline.After(time.Now().Add(budget)) {
+		t.Fatalf("start deadline = %s, want configured %s", runner.deadline, budget)
+	}
+}
+
+type slowStartRunner struct{ recordingRunner }
+
+func (r *slowStartRunner) Run(ctx context.Context, args ...string) (string, error) {
+	if args[0] == "start" {
+		r.calls = append(r.calls, slices.Clone(args))
+		<-ctx.Done()
+		return "", errors.New("signal: killed")
+	}
+	return r.recordingRunner.Run(ctx, args...)
+}
+
+func TestTimedOutStartWaitsForDaemonWithoutStartingTwice(t *testing.T) {
+	runner := &slowStartRunner{recordingRunner{available: true, responses: []runnerResponse{
+		{}, {out: "Status: STOPPED"}, {out: "Status: RUNNING"},
+	}}}
+	if err := NewClient(runner, time.Millisecond).Start(context.Background(), "project-1"); err != nil {
+		t.Fatal(err)
+	}
+	assertArgv(t, runner.calls, [][]string{{"start", "project-1"}, {"info", "project-1"}, {"info", "project-1"}})
+}
+
+func TestCanceledStartPreservesCallerError(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	runner := &slowStartRunner{}
+	err := NewClient(runner, 0).Start(ctx, "project-1")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("start error = %v", err)
+	}
+	assertArgv(t, runner.calls, [][]string{{"start", "project-1"}})
+}
+
+func TestInitPreservesCallerDeadlineAndCancellation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	wantDeadline, _ := ctx.Deadline()
+	runner := &deadlineRunner{}
+	client := NewClient(runner, 20*time.Minute)
+	if err := client.Init(ctx, "local:base", "project-1"); err != nil {
+		t.Fatal(err)
+	}
+	if !runner.deadline.Equal(wantDeadline) {
+		t.Fatalf("init deadline = %s, want caller deadline %s", runner.deadline, wantDeadline)
+	}
+	cancel()
+	_ = client.Init(ctx, "local:base", "project-1")
+	if !errors.Is(runner.ctxErr, context.Canceled) {
+		t.Fatalf("runner context error = %v, want context.Canceled", runner.ctxErr)
+	}
+}
+
 func TestClientStateMapsLXCOutput(t *testing.T) {
 	tests := []struct {
 		name      string
 		available bool
 		response  runnerResponse
-		want      serviceproject.ContainerState
+		want      projectservice.ContainerState
 		wantErr   string
 	}{
-		{name: "unavailable", want: serviceproject.ContainerStateUnknown},
-		{name: "running", available: true, response: runnerResponse{out: "Name: c1\nStatus: RUNNING\n"}, want: serviceproject.ContainerStateRunning},
-		{name: "stopped", available: true, response: runnerResponse{out: "Status: stopped"}, want: serviceproject.ContainerStateStopped},
-		{name: "frozen", available: true, response: runnerResponse{out: "Status: Frozen"}, want: serviceproject.ContainerStateFrozen},
-		{name: "unrecognized", available: true, response: runnerResponse{out: "Status: EVACUATED"}, want: serviceproject.ContainerStateUnknown},
-		{name: "missing status", available: true, response: runnerResponse{out: "Name: c1"}, want: serviceproject.ContainerStateUnknown},
-		{name: "not found", available: true, response: runnerResponse{out: "Error: Instance not found", err: errors.New("exit 1")}, want: serviceproject.ContainerStateMissing},
-		{name: "does not exist", available: true, response: runnerResponse{out: "Instance doesn't exist", err: errors.New("exit 1")}, want: serviceproject.ContainerStateMissing},
+		{name: "unavailable", want: project.ContainerStateUnknown},
+		{name: "running", available: true, response: runnerResponse{out: "Name: c1\nStatus: RUNNING\n"}, want: project.ContainerStateRunning},
+		{name: "stopped", available: true, response: runnerResponse{out: "Status: stopped"}, want: project.ContainerStateStopped},
+		{name: "frozen", available: true, response: runnerResponse{out: "Status: Frozen"}, want: project.ContainerStateFrozen},
+		{name: "unrecognized", available: true, response: runnerResponse{out: "Status: EVACUATED"}, want: project.ContainerStateUnknown},
+		{name: "missing status", available: true, response: runnerResponse{out: "Name: c1"}, want: project.ContainerStateUnknown},
+		{name: "not found", available: true, response: runnerResponse{out: "Error: Instance not found", err: errors.New("exit 1")}, want: project.ContainerStateMissing},
+		{name: "does not exist", available: true, response: runnerResponse{out: "Instance doesn't exist", err: errors.New("exit 1")}, want: project.ContainerStateMissing},
 		{
 			name:      "runtime error",
 			available: true,
 			response:  runnerResponse{out: "daemon unavailable", err: errors.New("exit 1")},
-			want:      serviceproject.ContainerStateUnknown,
+			want:      project.ContainerStateUnknown,
 			wantErr:   "lxc info: exit 1; output: daemon unavailable",
 		},
 	}
@@ -84,7 +187,7 @@ func TestClientStateMapsLXCOutput(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			runner := &recordingRunner{available: tt.available, responses: []runnerResponse{tt.response}}
-			got, err := NewClient(runner).State(context.Background(), "c1")
+			got, err := NewClient(runner, 0).State(context.Background(), "c1")
 
 			if got != tt.want {
 				t.Fatalf("State() state = %q, want %q", got, tt.want)
@@ -104,7 +207,7 @@ func TestClientReadsLocalDiskDeviceFromLXDQuery(t *testing.T) {
 	runner := &recordingRunner{available: true, responses: []runnerResponse{{out: `{
         "devices":{"workspace":{"type":"disk","source":"/host/project","path":"/workspace"}}
     }`}}}
-	source, path, exists, err := NewClient(runner).Disk(context.Background(), "project-1", "workspace")
+	source, path, exists, err := NewClient(runner, 0).Disk(context.Background(), "project-1", "workspace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +223,7 @@ func TestClientPullDirectoryTreatsMissingProviderHomeAsEmpty(t *testing.T) {
 			runner := &recordingRunner{available: true, responses: []runnerResponse{{
 				out: output, err: errors.New("exit 1"),
 			}}}
-			pulled, err := NewClient(runner).PullDirectory(context.Background(), "project-1", "/root/.kimi-code", "/host/staging")
+			pulled, err := NewClient(runner, 0).PullDirectory(context.Background(), "project-1", "/root/.kimi-code", "/host/staging")
 			if err != nil || pulled {
 				t.Fatalf("PullDirectory() = %t, %v", pulled, err)
 			}
@@ -133,7 +236,7 @@ func TestClientPullDirectoryTreatsMissingProviderHomeAsEmpty(t *testing.T) {
 
 func TestClientMountedDistinguishesAnOrdinaryDirectory(t *testing.T) {
 	runner := &recordingRunner{available: true, responses: []runnerResponse{{err: errors.New("exit 1")}}}
-	mounted, err := NewClient(runner).Mounted(context.Background(), "project-1", "/workspace")
+	mounted, err := NewClient(runner, 0).Mounted(context.Background(), "project-1", "/workspace")
 	if err != nil || mounted {
 		t.Fatalf("Mounted() = %t, %v", mounted, err)
 	}
@@ -368,7 +471,7 @@ func TestClientLifecycleCommandsAndErrorMappings(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			runner := &recordingRunner{available: tt.available, responses: tt.responses}
-			err := tt.invoke(NewClient(runner))
+			err := tt.invoke(NewClient(runner, 0))
 			assertError(t, err, tt.wantErr)
 			assertArgv(t, runner.calls, tt.wantCalls)
 		})
@@ -380,7 +483,7 @@ func TestClientDeleteReconcilesACompletedDeleteAfterClientTimeout(t *testing.T) 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
 	defer cancel()
 
-	if err := NewClient(runner).Delete(ctx, "project-1"); err != nil {
+	if err := NewClient(runner, 0).Delete(ctx, "project-1"); err != nil {
 		t.Fatalf("Delete() error = %v, want completed daemon delete to succeed", err)
 	}
 	assertArgv(t, runner.calls, [][]string{

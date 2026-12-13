@@ -5,17 +5,23 @@ import (
 	"errors"
 	"fmt"
 
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 type removedUserProjectAccess interface {
-	List(ctx context.Context) ([]serviceproject.Meta, error)
-	RemoveAccess(ctx context.Context, projectID serviceproject.ID, email string) error
+	List(ctx context.Context) ([]project.Meta, error)
+	RemoveAccess(ctx context.Context, projectID project.ID, email string) error
 }
 
+type removedUserPermissions interface {
+	RemoveUserPolicy(ctx context.Context, email string) error
+}
+
+// removedUserSubscriptions forgets every push device of an account. The push
+// service implements it.
 type removedUserSubscriptions interface {
-	DeleteAll(ctx context.Context, email string) error
+	UnsubscribeAll(ctx context.Context, email string) error
 }
 
 // removedUserSecurityState is per-account security state keyed by email, held
@@ -27,20 +33,13 @@ type removedUserSecurityState interface {
 	Delete(ctx context.Context, email string) error
 }
 
-// accountCredentialRemoval deletes a removed user's invited password
-// credential through the auth service, which owns the in-memory copy a plain
-// store delete would leave behind. The auth service is built after the user
-// service that holds this cleanup, so it is bound afterwards; until then, and
-// without auth, there is nothing to delete.
-type accountCredentialRemoval struct {
-	auth *serviceauth.Service
-}
+// securityStateFunc adapts one of the auth service's per-account delete
+// methods to removedUserSecurityState.
+type securityStateFunc func(ctx context.Context, email string) error
 
-func (r *accountCredentialRemoval) Delete(ctx context.Context, email string) error {
-	if r == nil || r.auth == nil {
-		return nil
-	}
-	return r.auth.DeleteAccountCredential(ctx, email)
+// Delete calls f.
+func (f securityStateFunc) Delete(ctx context.Context, email string) error {
+	return f(ctx, email)
 }
 
 // userRemovalCleanup removes identity-keyed authorization, delivery, and
@@ -48,16 +47,18 @@ func (r *accountCredentialRemoval) Delete(ctx context.Context, email string) err
 // idempotent, allowing a failed removal to be retried without restoring
 // already-revoked access.
 type userRemovalCleanup struct {
+	credentials     removedUserSecurityState
 	projects        removedUserProjectAccess
+	permissions     removedUserPermissions
 	subscriptions   removedUserSubscriptions
 	twoFactor       removedUserSecurityState
 	sessionRegistry removedUserSecurityState
-	// credentials is the invited password credential. Removing it with the
-	// user means a later re-invite starts without the old password.
-	credentials removedUserSecurityState
 }
 
 func (c userRemovalCleanup) CleanupRemovedUser(ctx context.Context, email string) error {
+	// Removing a user revokes their access whatever the removing caller may
+	// manage, so cleanup is trusted internal work.
+	ctx = servicepermission.ContextWithSystemActor(ctx)
 	var cleanupErrors []error
 	if c.projects != nil {
 		projects, err := c.projects.List(ctx)
@@ -71,9 +72,19 @@ func (c userRemovalCleanup) CleanupRemovedUser(ctx context.Context, email string
 			}
 		}
 	}
+	if c.permissions != nil {
+		if err := c.permissions.RemoveUserPolicy(ctx, email); err != nil {
+			cleanupErrors = append(cleanupErrors, fmt.Errorf("remove permission assignments: %w", err))
+		}
+	}
 	if c.subscriptions != nil {
-		if err := c.subscriptions.DeleteAll(ctx, email); err != nil {
+		if err := c.subscriptions.UnsubscribeAll(ctx, email); err != nil {
 			cleanupErrors = append(cleanupErrors, fmt.Errorf("remove push subscriptions: %w", err))
+		}
+	}
+	if c.credentials != nil {
+		if err := c.credentials.Delete(ctx, email); err != nil {
+			cleanupErrors = append(cleanupErrors, fmt.Errorf("remove account credential: %w", err))
 		}
 	}
 	if c.twoFactor != nil {
@@ -84,11 +95,6 @@ func (c userRemovalCleanup) CleanupRemovedUser(ctx context.Context, email string
 	if c.sessionRegistry != nil {
 		if err := c.sessionRegistry.Delete(ctx, email); err != nil {
 			cleanupErrors = append(cleanupErrors, fmt.Errorf("remove session registry entry: %w", err))
-		}
-	}
-	if c.credentials != nil {
-		if err := c.credentials.Delete(ctx, email); err != nil {
-			cleanupErrors = append(cleanupErrors, fmt.Errorf("remove account credential: %w", err))
 		}
 	}
 	return errors.Join(cleanupErrors...)

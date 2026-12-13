@@ -6,10 +6,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 const inspectQuickTimeout = 5 * time.Second
@@ -30,16 +29,14 @@ type Adapter struct {
 func NewAdapter(
 	runner command.Runner,
 	profileSource serviceprofiles.Source,
-	agentInstructions []byte,
 ) *Adapter {
 	commands := &quickCommandRunner{runner: runner, timeout: inspectQuickTimeout}
 	return &Adapter{
 		lxd:   containerLXDInspector{commands: commands},
 		guest: containerGuestInspector{commands: commands},
 		agents: containerAgentInspector{
-			commands:        commands,
-			profiles:        profileSource,
-			instructionHash: assets.Hash(agentInstructions),
+			commands: commands,
+			profiles: profileSource,
 		},
 		credentials: containerCredentialInspector{commands: commands, profiles: profileSource},
 	}
@@ -47,22 +44,22 @@ func NewAdapter(
 
 // InspectConfiguration adds the provider-neutral LXD instance configuration
 // fields available for a stopped or running container.
-func (a *Adapter) InspectConfiguration(ctx context.Context, containerName string, out *serviceproject.ContainerInspect) {
+func (a *Adapter) InspectConfiguration(ctx context.Context, containerName string, out *projectservice.ContainerInspect) {
 	a.lxd.inspectConfiguration(ctx, containerName, out)
 }
 
 // InspectRuntime adds live LXD state and resource fields.
-func (a *Adapter) InspectRuntime(ctx context.Context, containerName string, out *serviceproject.ContainerInspect) {
+func (a *Adapter) InspectRuntime(ctx context.Context, containerName string, out *projectservice.ContainerInspect) {
 	a.lxd.inspectRuntime(ctx, containerName, out)
 }
 
 // InspectGuest reads operating-system and disk details from a running guest.
-func (a *Adapter) InspectGuest(ctx context.Context, containerName string) (*serviceproject.OSInfo, []serviceproject.DiskUsage) {
+func (a *Adapter) InspectGuest(ctx context.Context, containerName string) (*projectservice.OSInfo, []projectservice.DiskUsage) {
 	return a.guest.inspect(ctx, containerName)
 }
 
 // InspectAgents reports configured agent CLI and instruction readiness.
-func (a *Adapter) InspectAgents(ctx context.Context, containerName string) []serviceproject.AgentContainerStatus {
+func (a *Adapter) InspectAgents(ctx context.Context, containerName string) []projectservice.AgentContainerStatus {
 	return a.agents.inspect(ctx, containerName)
 }
 
@@ -70,7 +67,7 @@ func (a *Adapter) InspectAgents(ctx context.Context, containerName string) []ser
 func (a *Adapter) InspectCredentials(
 	ctx context.Context,
 	containerName string,
-	state serviceproject.ContainerState,
-) []serviceproject.AuthBundleStatus {
+	state projectservice.ContainerState,
+) []projectservice.AuthBundleStatus {
 	return a.credentials.inspect(ctx, containerName, state)
 }

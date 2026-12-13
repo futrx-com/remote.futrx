@@ -4,7 +4,8 @@ The application separates three concerns:
 
 1. Platform identity: who may open `remote.futrx`.
 2. Agent credentials: whether a provider can run, with host-wide onboarding
-   for Claude, Codex, Kimi, and MiniMax, plus a supported project-local sign-in
+   for Claude, Codex, Kimi, and Claude Code or Codex with other providers'
+   models (such as MiniMax), plus a supported project-local sign-in
    flow for Antigravity.
 3. Project membership: which registered users may access a project.
 
@@ -50,7 +51,7 @@ have opted into TOTP 2FA (see below); every other account skips straight from
 | Invited administrator | Google OAuth, or email and an emailed or shown temporary password | Admin routes and all projects |
 | Invited member | Google OAuth, or email and an emailed or shown temporary password | Only projects where their email is a member, plus loose chats |
 
-Sessions are signed in the `remote_session` secure, HTTP-only cookie and last 30 days. Passwords use a salted, one-way hash. Google OAuth is optional: an admin can invite users by password without it.
+The secure, HTTP-only `remote_session` cookie carries a signed session token valid for 30 days. Passwords use a salted, one-way hash. Google OAuth is optional: an admin can invite users by password without it.
 
 ## First administrator flow
 
@@ -101,9 +102,9 @@ hash. The new password must have at least 12 Unicode characters and fit within
 1024 UTF-8 bytes, with no composition rules. Other sessions issued before the
 persisted `sessionsValidAfter` cut-off stop working on their next authenticated
 request; the changing browser receives a fresh session and stays signed in.
-Because issue times have one-second resolution, cookies issued during the same
-second as the change can survive. Existing WebSocket connections are not closed
-by this check; new connections must pass it.
+The server compares issue times in nanoseconds. Cookies from older versions
+expire on the first password change. Existing WebSocket connections remain
+open until disconnected. New connections must pass the session check.
 
 Incorrect password or 2FA proof returns 403 without clearing the current browser
 session. Five failed proofs per client IP/account in five minutes block further
@@ -145,7 +146,7 @@ flowchart LR
     TwoFactor -->|"Yes"| Challenge["2FA challenge, then session"]
 ```
 
-The account cannot get a session until its owner sets a new password, whether it signs in with the password or with Google. The new password must have 12 to 1024 characters and differ from the temporary one. Saving it revokes the account's earlier sessions, the same way as a password change. The step has no skip, and "Back to sign-in" abandons it.
+The account cannot get a session until its owner sets a new password, whether it signs in with the password or with Google. The new password must contain at least 12 Unicode code points, fit in 1,024 UTF-8 bytes, and differ from the temporary one. Saving it revokes the account's earlier sessions, the same way as a password change. The step has no skip, and "Back to sign-in" abandons it.
 
 `remote_password_change` is a signed token bound to the credential's `version` and a fingerprint of its stored hash, so it works once: any change, reset, or removal and re-invite of the account invalidates it. It is host-only (no `Domain`), `Path=/auth/local/password`, `HttpOnly; Secure; SameSite=Strict`, and valid for 15 minutes. The browser therefore never sends it to project or application hosts or to other endpoints. With only this cookie, the API, WebSockets and forward-auth reject the request. An expired or superseded token returns 400, not 401, so the SPA shows the message instead of treating it as signed out.
 
@@ -166,7 +167,7 @@ User guardrails:
 
 The frontend obtains ordered auth policy and normalized status from
 `GET /api/agent-auth`. Onboarding renders only gate-eligible module cards;
-**Settings → Agents** renders every compiled-in module. Managed bindings receive
+**Settings → Harnesses** renders every compiled-in module. Managed bindings receive
 live normalized status through `/ws/agent-auth/<provider>`, so the UI chooses
 authorization-code, device-code, external-instructions, or no-auth rendering
 from the descriptor rather than provider-specific components. No-auth modules
@@ -192,15 +193,18 @@ flowchart TD
 
 Claude uses an interactive authorization URL plus a pasted code. Codex and Kimi use device-code flows. Credential files are later synchronized into project containers before agent execution.
 
-MiniMax is project-only but uses a host-managed API-key binding for named Token Plan
-subscription keys only. Its global card opens write-only label and key fields, states
-that pay-as-you-go keys are unsupported, and links only to MiniMax's Token Plan
-subscription page. The backend requires the documented `sk-cp-…` prefix and
-validates each submitted key against MiniMax's non-generation Token Plan quota
-endpoint before storing it; rejected keys remain unconfigured. The status
-stream publishes account metadata but never the stored keys. Before setup, the project
-picker lists MiniMax as locked under **Sign in to use** and does not expose its
-models. MiniMax does not satisfy the initial provider gate.
+[Claude Code or Codex with other providers' models](../02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
+such as MiniMax (Claude) and MiniMax (Codex), is project-only but uses a
+host-managed API-key binding for named keys. In **Settings → Harnesses →
+Other models with your API key**, an administrator picks Claude Code or
+Codex, then a provider, and enters a write-only label and key; the form links
+to the provider's key page. MiniMax takes a pay-as-you-go or a Token Plan
+(`sk-cp-…`) key. The backend rejects an empty key or one with spaces or
+control characters, then asks the provider whether it takes the key, with a request that generates
+nothing, before storing it; rejected keys remain unconfigured. The status
+stream publishes account metadata but never the stored keys. Until a provider
+has a saved key, the project picker does not list it. These harnesses do not
+satisfy the initial provider gate.
 
 Antigravity is deliberately outside this host-wide flow. Its global card shows
 the module's provider-managed instructions but has no managed login action or
@@ -260,16 +264,17 @@ sequenceDiagram
 
 ## Code map
 
-- Frontend gate: [`frontend/src/app/containers/AuthGate.tsx`](../../frontend/src/app/containers/AuthGate.tsx)
-- Frontend agent-auth registry: [`frontend/src/state/hooks/auth/useAgentAuthRegistry.ts`](../../frontend/src/state/hooks/auth/useAgentAuthRegistry.ts)
-- Agent module contract and runtime: [`backend/internal/service/agent/module/`](../../backend/internal/service/agent/module/)
-- Agent authentication bindings and lifecycle: [`backend/internal/service/agent/auth/`](../../backend/internal/service/agent/auth/)
-- Agent composition root: [`backend/internal/config/agents.go`](../../backend/internal/config/agents.go)
+- Frontend gate: [`frontend/src/modules/auth/ui/AuthGate.tsx`](../../frontend/src/modules/auth/ui/AuthGate.tsx)
+- Frontend harness-auth registry: [`frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts`](../../frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts)
+- Harness module contract and runtime: [`backend/internal/features/harness/service/module/`](../../backend/internal/features/harness/service/module/)
+- Harness authentication bindings and lifecycle: [`backend/internal/features/harness/service/auth/`](../../backend/internal/features/harness/service/auth/)
+- Harness registration: [`backend/internal/features/harness/integration/builtin/builtin.go`](../../backend/internal/features/harness/integration/builtin/builtin.go)
 - Agent-auth handler: [`backend/internal/transport/http/handlers/agent_auth_handler.go`](../../backend/internal/transport/http/handlers/agent_auth_handler.go)
-- Auth middleware: [`backend/internal/transport/http/middleware/auth.go`](../../backend/internal/transport/http/middleware/auth.go)
-- Auth service: [`backend/internal/service/auth/service.go`](../../backend/internal/service/auth/service.go)
-- TOTP/recovery-code sub-component: [`backend/internal/service/auth/twofactor.go`](../../backend/internal/service/auth/twofactor.go)
-- Session registry (single-session, history, alert): [`backend/internal/service/auth/session_registry.go`](../../backend/internal/service/auth/session_registry.go)
-- 2FA challenge and Security-tab handlers: [`backend/internal/transport/http/handlers/auth_twofactor_handler.go`](../../backend/internal/transport/http/handlers/auth_twofactor_handler.go), [`backend/internal/transport/http/handlers/security_handler.go`](../../backend/internal/transport/http/handlers/security_handler.go)
-- User service: [`backend/internal/service/user/service.go`](../../backend/internal/service/user/service.go)
-- Access adapter: [`backend/internal/transport/transport.go`](../../backend/internal/transport/transport.go)
+- Auth middleware: [`backend/internal/core/transport/middleware/auth.go`](../../backend/internal/core/transport/middleware/auth.go)
+- Auth service: [`backend/internal/features/auth/service/service.go`](../../backend/internal/features/auth/service/service.go)
+- TOTP/recovery-code sub-component: [`backend/internal/features/auth/service/twofactor.go`](../../backend/internal/features/auth/service/twofactor.go)
+- Session registry (single-session, history, alert): [`backend/internal/features/auth/service/session_registry.go`](../../backend/internal/features/auth/service/session_registry.go)
+- 2FA challenge and Security-tab handlers: [`backend/internal/features/auth/transport/twofactor.go`](../../backend/internal/features/auth/transport/twofactor.go), [`backend/internal/features/auth/transport/security.go`](../../backend/internal/features/auth/transport/security.go)
+- User directory: [`backend/internal/features/user/`](../../backend/internal/features/user/)
+- Access adapter: [`backend/internal/app/app.go`](../../backend/internal/app/app.go)
+- Permissions (registry, evaluator, roles, delegation; see the [developer guide](../dev/permissions.md)): [`backend/internal/core/access/`](../../backend/internal/core/access/)

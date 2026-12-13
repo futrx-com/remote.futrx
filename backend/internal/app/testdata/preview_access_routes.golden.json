@@ -1,0 +1,669 @@
+[
+  {
+    "name": "base signed out",
+    "request": "host=remote.example.com uri=/x proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2Fx",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2Fx\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "base signed out without a forwarded uri",
+    "request": "host=remote.example.com uri= proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/",
+    "body": "\u003ca href=\"https://remote.example.com/\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "base signed out over http",
+    "request": "host=remote.example.com uri=/x proto=http",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/",
+    "body": "\u003ca href=\"https://remote.example.com/\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "base signed out without a forwarded proto",
+    "request": "host=remote.example.com uri=/x proto=",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2Fx",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2Fx\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "foreign host signed out",
+    "request": "host=evil.example.net uri=/ proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/",
+    "body": "\u003ca href=\"https://remote.example.com/\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "base forged session",
+    "request": "host=remote.example.com uri=/ proto=https session=forged",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "base member",
+    "request": "host=remote.example.com uri=/ proto=https session=member",
+    "status": 200
+  },
+  {
+    "name": "base admin",
+    "request": "host=remote.example.com uri=/ proto=https session=admin",
+    "status": 200
+  },
+  {
+    "name": "base unregistered",
+    "request": "host=remote.example.com uri=/ proto=https session=stranger",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "account not authorized\n"
+  },
+  {
+    "name": "unrelated subdomain member",
+    "request": "host=other.remote.example.com uri=/ proto=https session=member",
+    "status": 200
+  },
+  {
+    "name": "preview on another base domain member",
+    "request": "host=members-only--3000.dev.attacker.test uri=/ proto=https session=member",
+    "status": 200
+  },
+  {
+    "name": "preview on another base domain unregistered",
+    "request": "host=members-only--3000.dev.attacker.test uri=/ proto=https session=stranger",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "account not authorized\n"
+  },
+  {
+    "name": "preview signed out",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/dashboard?tab=1 proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2Fdashboard%3Ftab%3D1",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2Fdashboard%3Ftab%3D1\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "preview forged session",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/ proto=https session=forged",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "preview member",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 200
+  },
+  {
+    "name": "preview admin",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 200
+  },
+  {
+    "name": "preview outsider",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/ proto=https session=outsider",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "forbidden - not a member of this project\n"
+  },
+  {
+    "name": "preview unregistered",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/ proto=https session=stranger",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "forbidden - not a member of this project\n"
+  },
+  {
+    "name": "preview upper-case host member",
+    "request": "host=MEMBERS-ONLY--3000.DEV.REMOTE.EXAMPLE.COM uri=/ proto=https session=member",
+    "status": 200
+  },
+  {
+    "name": "unknown project signed out",
+    "request": "host=missing--3000.dev.remote.example.com uri=/ proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmissing--3000.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmissing--3000.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "unknown project member",
+    "request": "host=missing--3000.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 404,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "no such project\n"
+  },
+  {
+    "name": "unknown project admin",
+    "request": "host=missing--3000.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 404,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "no such project\n"
+  },
+  {
+    "name": "preview three-digit port member",
+    "request": "host=members-only--300.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 200
+  },
+  {
+    "name": "preview five-digit port member",
+    "request": "host=members-only--51730.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 200
+  },
+  {
+    "name": "share token wrong",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/?share=wrong proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F%3Fshare%3Dwrong",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F%3Fshare%3Dwrong\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token on another port",
+    "request": "host=members-only--5173.dev.remote.example.com uri=/?share=\u003cdyn2\u003e proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--5173.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--5173.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token on the browser devtools port",
+    "request": "host=members-only--9222.dev.remote.example.com uri=/?share=\u003cdyn2\u003e proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--9222.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--9222.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token on the ide port",
+    "request": "host=members-only--8842.dev.remote.example.com uri=/?share=\u003cdyn2\u003e proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8842.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8842.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token below the preview ports",
+    "request": "host=members-only--1000.dev.remote.example.com uri=/?share=\u003cdyn2\u003e proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--1000.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--1000.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token on the main application",
+    "request": "host=remote.example.com uri=/?share=\u003cdyn2\u003e proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2F%3Fshare%3D\u003cdyn2\u003e",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2F%3Fshare%3D\u003cdyn2\u003e\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token on another base domain",
+    "request": "host=members-only--3000.dev.attacker.test uri=/?share=\u003cdyn2\u003e proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/",
+    "body": "\u003ca href=\"https://remote.example.com/\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token over http",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/?share=\u003cdyn2\u003e proto=http",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/",
+    "body": "\u003ca href=\"https://remote.example.com/\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token without shares",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/?share=\u003cdyn2\u003e proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/dashboard?share=\u003cdyn2\u003e\u0026keep=1 proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://members-only--3000.dev.remote.example.com/dashboard?keep=1",
+    "cookies": [
+      "remote_share=\u003cdyn3\u003e; Path=/; Expires=\u003cdate\u003e; Max-Age=\u003cshare-ttl\u003e; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://members-only--3000.dev.remote.example.com/dashboard?keep=1\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token at the root",
+    "request": "host=members-only--3000.dev.remote.example.com uri=?share=\u003cdyn2\u003e proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%3Fshare%3D\u003cdyn2\u003e",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%3Fshare%3D\u003cdyn2\u003e\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token without a forwarded proto",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/a/b?share=\u003cdyn2\u003e proto=",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://members-only--3000.dev.remote.example.com/a/b",
+    "cookies": [
+      "remote_share=\u003cdyn4\u003e; Path=/; Expires=\u003cdate\u003e; Max-Age=\u003cshare-ttl\u003e; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://members-only--3000.dev.remote.example.com/a/b\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token upper-case host",
+    "request": "host=MEMBERS-ONLY--3000.DEV.REMOTE.EXAMPLE.COM uri=/?share=\u003cdyn2\u003e proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/",
+    "body": "\u003ca href=\"https://remote.example.com/\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token with a member session",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/?share=\u003cdyn2\u003e proto=https session=member",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://members-only--3000.dev.remote.example.com/",
+    "cookies": [
+      "remote_share=\u003cdyn5\u003e; Path=/; Expires=\u003cdate\u003e; Max-Age=\u003cshare-ttl\u003e; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://members-only--3000.dev.remote.example.com/\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token with an outsider session",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/?share=\u003cdyn2\u003e proto=https session=outsider",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://members-only--3000.dev.remote.example.com/",
+    "cookies": [
+      "remote_share=\u003cdyn6\u003e; Path=/; Expires=\u003cdate\u003e; Max-Age=\u003cshare-ttl\u003e; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://members-only--3000.dev.remote.example.com/\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share token with a bad forwarded uri",
+    "request": "host=members-only--3000.dev.remote.example.com uri=::not a uri?share=\u003cdyn2\u003e proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/",
+    "body": "\u003ca href=\"https://remote.example.com/\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share cookie",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/assets/app.js proto=https share-cookie",
+    "status": 200
+  },
+  {
+    "name": "share cookie on another port",
+    "request": "host=members-only--5173.dev.remote.example.com uri=/ proto=https share-cookie",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--5173.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--5173.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share cookie on another project",
+    "request": "host=missing--3000.dev.remote.example.com uri=/ proto=https share-cookie",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmissing--3000.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmissing--3000.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share cookie on the main application",
+    "request": "host=remote.example.com uri=/ proto=https share-cookie",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share cookie with an outsider session",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/ proto=https session=outsider share-cookie",
+    "status": 200
+  },
+  {
+    "name": "share cookie forged",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/ proto=https share-cookie",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "share cookie without shares",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/ proto=https share-cookie",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "revoked share cookie",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/ proto=https share-cookie",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "revoked share token",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/?share=\u003cdyn2\u003e proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--3000.dev.remote.example.com%2F%3Fshare%3D\u003cdyn2\u003e\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "revoked share cookie with a member session",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/ proto=https session=member share-cookie",
+    "status": 200
+  },
+  {
+    "name": "workspace 8842 ",
+    "request": "host=members-only--8842.dev.remote.example.com uri=/ proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8842.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8842.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "workspace 8842 forged",
+    "request": "host=members-only--8842.dev.remote.example.com uri=/ proto=https session=forged",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8842.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8842.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "workspace 8842 member",
+    "request": "host=members-only--8842.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 200
+  },
+  {
+    "name": "workspace 8842 admin",
+    "request": "host=members-only--8842.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 200
+  },
+  {
+    "name": "workspace 8842 outsider",
+    "request": "host=members-only--8842.dev.remote.example.com uri=/ proto=https session=outsider",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "forbidden - not a member of this project\n"
+  },
+  {
+    "name": "workspace 8842 stranger",
+    "request": "host=members-only--8842.dev.remote.example.com uri=/ proto=https session=stranger",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "forbidden - not a member of this project\n"
+  },
+  {
+    "name": "workspace 8842 unknown project",
+    "request": "host=missing--8842.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 404,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "no such project\n"
+  },
+  {
+    "name": "workspace 8842 member without workspace access",
+    "request": "host=members-only--8842.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 8842 admin without workspace access",
+    "request": "host=members-only--8842.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 8843 ",
+    "request": "host=members-only--8843.dev.remote.example.com uri=/ proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8843.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8843.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "workspace 8843 forged",
+    "request": "host=members-only--8843.dev.remote.example.com uri=/ proto=https session=forged",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8843.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8843.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "workspace 8843 member",
+    "request": "host=members-only--8843.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 200
+  },
+  {
+    "name": "workspace 8843 admin",
+    "request": "host=members-only--8843.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 200
+  },
+  {
+    "name": "workspace 8843 outsider",
+    "request": "host=members-only--8843.dev.remote.example.com uri=/ proto=https session=outsider",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "forbidden - not a member of this project\n"
+  },
+  {
+    "name": "workspace 8843 stranger",
+    "request": "host=members-only--8843.dev.remote.example.com uri=/ proto=https session=stranger",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "forbidden - not a member of this project\n"
+  },
+  {
+    "name": "workspace 8843 unknown project",
+    "request": "host=missing--8843.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 404,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "no such project\n"
+  },
+  {
+    "name": "workspace 8843 member without workspace access",
+    "request": "host=members-only--8843.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 8843 admin without workspace access",
+    "request": "host=members-only--8843.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 8844 ",
+    "request": "host=members-only--8844.dev.remote.example.com uri=/ proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8844.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8844.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "workspace 8844 forged",
+    "request": "host=members-only--8844.dev.remote.example.com uri=/ proto=https session=forged",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8844.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--8844.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "workspace 8844 member",
+    "request": "host=members-only--8844.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 200
+  },
+  {
+    "name": "workspace 8844 admin",
+    "request": "host=members-only--8844.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 200
+  },
+  {
+    "name": "workspace 8844 outsider",
+    "request": "host=members-only--8844.dev.remote.example.com uri=/ proto=https session=outsider",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "forbidden - not a member of this project\n"
+  },
+  {
+    "name": "workspace 8844 stranger",
+    "request": "host=members-only--8844.dev.remote.example.com uri=/ proto=https session=stranger",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "forbidden - not a member of this project\n"
+  },
+  {
+    "name": "workspace 8844 unknown project",
+    "request": "host=missing--8844.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 404,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "no such project\n"
+  },
+  {
+    "name": "workspace 8844 member without workspace access",
+    "request": "host=members-only--8844.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 8844 admin without workspace access",
+    "request": "host=members-only--8844.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 9222 ",
+    "request": "host=members-only--9222.dev.remote.example.com uri=/ proto=https",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--9222.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--9222.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "workspace 9222 forged",
+    "request": "host=members-only--9222.dev.remote.example.com uri=/ proto=https session=forged",
+    "status": 302,
+    "contentType": "text/html; charset=utf-8",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--9222.dev.remote.example.com%2F",
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fmembers-only--9222.dev.remote.example.com%2F\"\u003eFound\u003c/a\u003e.\n\n"
+  },
+  {
+    "name": "workspace 9222 member",
+    "request": "host=members-only--9222.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 200
+  },
+  {
+    "name": "workspace 9222 admin",
+    "request": "host=members-only--9222.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 200
+  },
+  {
+    "name": "workspace 9222 outsider",
+    "request": "host=members-only--9222.dev.remote.example.com uri=/ proto=https session=outsider",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "forbidden - not a member of this project\n"
+  },
+  {
+    "name": "workspace 9222 stranger",
+    "request": "host=members-only--9222.dev.remote.example.com uri=/ proto=https session=stranger",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "forbidden - not a member of this project\n"
+  },
+  {
+    "name": "workspace 9222 unknown project",
+    "request": "host=missing--9222.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 404,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "no such project\n"
+  },
+  {
+    "name": "workspace 9222 member without workspace access",
+    "request": "host=members-only--9222.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 9222 admin without workspace access",
+    "request": "host=members-only--9222.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 8842 member denied",
+    "request": "host=members-only--8842.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 8842 admin with the member denied",
+    "request": "host=members-only--8842.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 200
+  },
+  {
+    "name": "workspace 8843 member denied",
+    "request": "host=members-only--8843.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 8843 admin with the member denied",
+    "request": "host=members-only--8843.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 200
+  },
+  {
+    "name": "workspace 8844 member denied",
+    "request": "host=members-only--8844.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 8844 admin with the member denied",
+    "request": "host=members-only--8844.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 200
+  },
+  {
+    "name": "workspace 9222 member denied",
+    "request": "host=members-only--9222.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 403,
+    "contentType": "text/plain; charset=utf-8",
+    "body": "permission denied\n"
+  },
+  {
+    "name": "workspace 9222 admin with the member denied",
+    "request": "host=members-only--9222.dev.remote.example.com uri=/ proto=https session=admin",
+    "status": 200
+  },
+  {
+    "name": "preview member with workspace tools denied",
+    "request": "host=members-only--3000.dev.remote.example.com uri=/ proto=https session=member",
+    "status": 200
+  }
+]

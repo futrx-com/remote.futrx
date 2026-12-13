@@ -9,19 +9,20 @@ Two things this document is careful about, because getting them wrong makes the 
 
 ## What each provider actually reports
 
-The ledger can only record what a provider CLI prints. The five adapters differ substantially.
+The ledger can only record what a provider CLI prints. The adapters differ substantially.
 
 | Provider | Tokens | Cost | Duration / turns | Model |
 | --- | --- | --- | --- | --- |
 | **Claude Code** | Exact — `input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens` on the `result` message | **Exact** — `total_cost_usd` on the same message | Exact — `duration_ms`, `num_turns` | From the stream (`system`/`result` `model` field) |
 | **Codex** | Exact — `input_tokens`, `cached_input_tokens`, `output_tokens`, `reasoning_output_tokens` on `turn.completed` | **Estimated** from the price table | Not reported | From the chat's selected model |
-| **MiniMax** | Exact — normalized from the Codex app-server token-usage stream | **Unknown by default**; estimated only after an administrator adds a matching `MiniMax-M3` price row | Not reported | `MiniMax-M3` |
+| **Claude Code with another provider's models** (`withclaude-*`, such as MiniMax (Claude)) | Exact — the same `result` message as Claude Code | Whatever Claude Code reports in `total_cost_usd`, recorded as exact | Exact — `duration_ms`, `num_turns` | From the stream, the provider's model ID, such as `MiniMax-M4` |
+| **Codex with another provider's models** (`withcodex-*`, such as MiniMax (Codex)) | Exact — normalized from the Codex app-server token-usage stream | **Unknown by default** for models the seeded table does not list, such as MiniMax's; estimated only after an administrator adds a matching price row | Not reported | From the chat's selected model, one of the provider's |
 | **Kimi Code** | **Not reported.** `kimi -p --output-format stream-json` emits assistant, tool, and a trailing resume-hint line, with no usage object | **Unknown** — recorded as an unpriced run | Not reported | From the chat's selected model |
 | **Antigravity** | **Not reported.** `agy` print mode streams plain text | **Unknown** — recorded as an unpriced run | Not reported | From the chat's selected model |
 
-Kimi and Antigravity runs therefore appear in the ledger with a provider, a model, and zero tokens. They still count toward **Runs**, and their share shows up in the "unpriced runs" note. MiniMax reports tokens, but its runs remain unpriced until a matching price row exists. The Kimi parser forwards a `usage` object opportunistically if a future CLI release starts emitting one, so no change beyond a CLI upgrade would be needed to start counting those tokens.
+Kimi and Antigravity runs therefore appear in the ledger with a provider, a model, and zero tokens. They still count toward **Runs**, and their share shows up in the "unpriced runs" note. Codex with another provider's models, such as MiniMax (Codex), reports tokens, but its runs remain unpriced until a matching price row exists. The Kimi parser forwards a `usage` object opportunistically if a future CLI release starts emitting one, so no change beyond a CLI upgrade would be needed to start counting those tokens.
 
-Normalization happens in the provider adapters ([`internal/agent/usage.go`](../../backend/internal/agent/usage.go)), so the `usage` blob persisted on each `complete` chat event already carries tokens, cost, duration, turns, and model in one shared vocabulary. The input, cache-read, and cache-write buckets are disjoint: the Codex app-server harness used by Codex and MiniMax reports cache tokens as subsets of `input_tokens`, so its parser subtracts those subsets before emitting the normalized event. Each normalized payload carries a schema version, allowing rebuilds to migrate older Codex events without adding provider conditions to the live ledger. That keeps aggregation and pricing provider-neutral and makes an offline rebuild possible.
+Normalization happens in the provider adapters ([`internal/features/harness/service/usage.go`](../../backend/internal/features/harness/service/usage.go)), so the `usage` blob persisted on each `complete` chat event already carries tokens, cost, duration, turns, and model in one shared vocabulary. The input, cache-read, and cache-write buckets are disjoint: the Codex app-server harness used by Codex and the `withcodex-*` harnesses reports cache tokens as subsets of `input_tokens`, so its parser subtracts those subsets before emitting the normalized event. Each normalized payload carries a schema version, allowing rebuilds to migrate older Codex events without adding provider conditions to the live ledger. That keeps aggregation and pricing provider-neutral and makes an offline rebuild possible.
 
 ## Data model
 
@@ -42,7 +43,7 @@ Files rotate **monthly by the UTC month of the run**, so a query for a date rang
 | `chatId`, `runId` | `runId` is the turn ID for live runs and rebuilds; legacy events without it fall back to a matching ledger record or `<chatId>-<seq>` |
 | `userEmail` | The account that started the turn, or the owner captured by an application when accepting work |
 | `applicationId`, `applicationRequestId` | Application origin and its logical request ID for an application-started turn; recorded live and preserved on rebuild |
-| `provider`, `model` | `claude`, `codex`, `minimax`, `kimi`, `antigravity`, and the model id when known |
+| `provider`, `model` | `claude`, `codex`, `kimi`, `antigravity`, or a provider ID such as `withclaude-minimax` or `withcodex-minimax`, and the model id when known |
 | `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens` | Disjoint token buckets; `inputTokens` is uncached input. All are zero when the provider reports nothing |
 | `costUsd` | **Absent** when the cost is unknown |
 | `estimated` | `true` when `costUsd` came from the price table rather than the provider |
@@ -145,10 +146,11 @@ The ledger counts what this platform spent. A subscription plan is spent from ev
 | --- | --- | --- | --- |
 | **Claude** | Saved Claude subscription logins | Claude Code's `get_usage` control request, the data behind `/usage` | **Current session** and **Current week (all models)**, as a percentage used |
 | **Codex** | Saved ChatGPT logins | The app server's `account/rateLimits/read`, the data behind `/status` | **5h limit** and **Weekly limit**, as a percentage left; a plan with only a weekly limit shows only that |
-| **MiniMax** | Saved Token Plan keys | `GET /v1/token_plan/remains` with each saved key | **5h limit** and **Weekly limit**, as a percentage left when the coding bucket reports them |
+| **MiniMax (Claude)**, **MiniMax (Codex)** | Saved Token Plan keys (`sk-cp-…`); pay-as-you-go keys have no plan limits | `GET /v1/token_plan/remains` with each saved key | **5h limit** and **Weekly limit**, as a percentage left when the coding bucket reports them |
+| Other providers' models with your API key | Saved API keys | Not read | — |
 | **Kimi**, **Antigravity** | No saved accounts | Not read | — |
 
-While the Usage tab is open, the server asks each provider for every saved account's current limits, at most once a minute, and shows when each window resets. Claude and Codex use a headless CLI request that sends no prompt, so it spends none of the plan; if the CLI refreshes an expired sign-in, the refreshed login is saved back to the account by the same rules as a run. MiniMax uses its Token Plan API with the saved key. Runs keep the numbers current in between: Claude and Codex report their windows while they work.
+While the Usage tab is open, the server asks each provider for every saved account's current limits, at most once a minute, and shows when each window resets. Claude and Codex use a headless CLI request that sends no prompt, so it spends none of the plan; if the CLI refreshes an expired sign-in, the refreshed login is saved back to the account by the same rules as a run. MiniMax (Claude) and MiniMax (Codex) use MiniMax's Token Plan API with the saved key. Runs keep the numbers current in between: Claude and Codex report their windows while they work.
 
 A plan belongs to one account, not to the provider. Each saved account is listed under its label with its email, plan type, and whether it is the active account. While a provider has no active saved account, chats without a pinned account run on its current login, whose limits appear under the provider name, or as **Current login** beside saved accounts. A removed account's reading is never shown, so one account's number is never presented under another's name.
 
@@ -156,7 +158,10 @@ When an account cannot be read, for example because its sign-in has expired, it 
 
 ## Rebuilding
 
-A rebuild re-derives the entire ledger from `DATA_DIR/chats/*/events.jsonl`. Use it to backfill an install that upgraded into this feature with existing chat history, or to reprice history after editing `prices.json`.
+A rebuild re-derives the ledger from the chat repository backed by
+`DATA_DIR/conversations.sqlite`. It does not read the inactive legacy JSONL
+backup after migration. Use it to backfill an install with existing chat
+history or to reprice history after editing `prices.json`.
 
 ```bash
 # Online, as an administrator
@@ -168,11 +173,15 @@ sudo systemctl stop remote.futrx
 cd /opt/remote.futrx/backend && sudo DATA_DIR=/opt/remote.futrx/data go run ./cmd/usage-rebuild
 sudo systemctl start remote.futrx
 
-# See what a rebuild would produce, without writing
+# See what a rebuild would produce, without changing the ledger; also offline
+sudo systemctl stop remote.futrx
 cd /opt/remote.futrx/backend && go run ./cmd/usage-rebuild -data-dir /opt/remote.futrx/data -dry-run
+sudo systemctl start remote.futrx
 ```
 
 The CLI is built from [`backend/cmd/usage-rebuild`](../../backend/cmd/usage-rebuild/main.go) and reads `DATA_DIR` from the environment when `-data-dir` is omitted.
+It requires the conversation database lease even with `-dry-run`, and refuses
+an incomplete migration. Use the authenticated API for an online rebuild.
 
 **A rebuild is idempotent.** Runs are keyed by `(chatId, event timestamp)` — the same pair a live record carries — so running it twice produces identical files. New completion events preserve `userEmail`, the turn ID, and application/request identity. Rebuilds use those durable values, with matching live ledger records as a fallback for older events. Legacy scheduled attribution is retained when there is no application origin; if an older ledger incorrectly marked an application turn as scheduled, rebuilding repairs that flag from the persisted application identity.
 

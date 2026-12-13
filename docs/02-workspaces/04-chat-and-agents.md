@@ -11,10 +11,10 @@ stateDiagram-v2
     Ready --> Running: send prompt
     Running --> Ready: complete or error, then sync unlocked
     Running --> Ready: cancel
-    Ready --> Rewound: remove selected prompt and later events
-    Rewound --> Ready: next prompt starts fresh with visible transcript
-    Ready --> Forked: copy metadata and visible history
-    Forked --> Ready: next prompt materializes provider session fork
+    Ready --> Rewound: select branch before chosen prompt
+    Rewound --> Ready: native fork or retained-history fallback on next prompt
+    Ready --> Forked: create branch sharing history
+    Forked --> Ready: native fork or retained-history fallback on next prompt
     Ready --> [*]: delete chat
 ```
 
@@ -30,7 +30,7 @@ sequenceDiagram
     participant Hub as Run hub
     participant Prompt as Prompt service
     participant Provider as Agent provider
-    participant CLI as Claude, Codex/MiniMax, Kimi, or Antigravity CLI
+    participant CLI as Claude, Codex, Kimi, or Antigravity CLI
     participant Store as Chat store
 
     User->>UI: Send prompt
@@ -65,7 +65,7 @@ Only one prompt may run in a chat while the current backend process owns its in-
 ```mermaid
 flowchart LR
     Request["Provider-neutral run request"] --> Runtime["module.Runtime"]
-    Runtime --> Provider["Selected integration/agents adapter"]
+    Runtime --> Provider["Selected features/harness/integration adapter"]
     Provider -->|project chat| Prep["Factory-owned ProjectPreparer"]
     Prep -->|prepared target + secrets| Provider
     Provider -->|project chat| Cmd["runtime.BuildContainerCommand"]
@@ -84,7 +84,7 @@ browser and scheduled-tool enablement, and short-lived backend runtime
 environment.
 
 The compiled-in integrations are composed through validated provider-owned
-factories. Each `backend/internal/integration/agents/<id>/factory.go` attaches
+factories. Each `backend/internal/features/harness/integration/<id>/factory.go` attaches
 the provider's provisioning `Profile()` separately from its public descriptor
 and declares the provider-neutral extension contract: stable ID and label,
 default-provider flag, host/project execution scopes, authentication
@@ -109,7 +109,7 @@ auth binding; mutable runtime and auth state is fresh for every catalog build.
 validation rejects inconsistent IDs, auth bindings, multiple defaults, project
 modules without profiles, invalid preparation policy, fork without resume,
 external-auth gate providers, and duplicate or overlapping persistent mounts.
-Registration order is explicit in `internal/config/agents.go` and is preserved
+Registration order is explicit in `builtin.CLIs` (`features/harness/integration/builtin`) and is preserved
 in provisioning, runtime, authentication, and capability views.
 `Catalog.Build` exposes those live views through one `module.Runtime`; adding
 an integration does not depend on package `init` hooks. Every registered
@@ -123,7 +123,8 @@ policy, credential synchronization, persistent directories,
 shared instruction destination, workspace-skill compatibility links, and any
 non-secret runtime assets or browser MCP templates. The built-ins define their module and provisioning
 policy in protected provider-local `factory*.go`, `profile*.go`, `install*.go`,
-`provisioning*.go`, and `assets/` paths under `internal/integration/agents`.
+`provisioning*.go`, `constants.go`, and `assets/` paths under
+`internal/features/harness/integration`.
 Changes there require a minor/major full-infrastructure release.
 
 Execution scope is enforced at the service boundary. `host` permits loose-chat
@@ -134,11 +135,15 @@ or omit one when it calls a remote integration. Codex is the current explicit
 built-in default; if no default is declared, the catalog chooses the first
 compatible module in stable registration order.
 
-Each provider has its own command builder and parser. Claude, Codex, MiniMax,
-and Kimi produce structured streams; MiniMax shares Codex's app-server
-transport while retaining its own provider identity and isolated home.
-Antigravity print mode emits plain text, and its
-adapter recovers the conversation ID from the CLI brain directory. The shared
+Each provider has its own command builder and parser. Claude, Codex,
+and Kimi produce structured streams. Claude Code and Codex with other
+providers' models, such as MiniMax (Claude) and MiniMax (Codex), share Claude's
+stream-json and Codex's app-server transport while retaining their own
+provider identity and isolated home.
+Tracked Antigravity runs send structured input through stdin and consume
+newline-delimited JSON events. Its init event supplies the native conversation
+ID, and a completed `user_input` step acknowledges input acceptance. Legacy
+direct calls retain plain-text output and brain-directory ID discovery. The shared
 layer sees whichever normalized session, text, reasoning, tool, completion,
 usage, and error events that provider can supply.
 
@@ -146,8 +151,9 @@ usage, and error events that provider can supply.
 
 Remote does not define workflow prompts. The mode selector contains the
 provider-native modes reported by the selected provider adapter. Codex, Kimi,
-and Antigravity derive availability from CLI output; Claude and MiniMax declare
-their known native Default and Plan modes:
+and Antigravity derive availability from CLI output; Claude and Claude Code or
+Codex with other providers' models declare their known native Default and
+Plan modes:
 
 | Mode | Behavior |
 | --- | --- |
@@ -155,7 +161,8 @@ their known native Default and Plan modes:
 | Plan | Use the provider's native planning mode; shown when the adapter reports it |
 
 The selector is hidden when Default is the provider's only available mode.
-Codex and MiniMax modes are sent through app-server collaboration modes. Claude and
+Codex modes, also with other providers' models, are sent through app-server
+collaboration modes. Claude, also with other providers' models, and
 Antigravity receive their native Plan CLI flag. Kimi currently advertises Plan
 from CLI help, but the currently pinned Kimi CLI rejects `--plan` together with
 the prompt mode Remote requires; Kimi runs must use Default until that
@@ -195,7 +202,7 @@ or partially resolved labels and controls.
 | Provider | Discovery source |
 | --- | --- |
 | Codex | Every page of app-server `model/list` plus `collaborationMode/list`, with `codex debug models` as a structured fallback |
-| MiniMax | Remote's provider-owned `MiniMax-M3` catalog, consumed by the Codex app-server harness at launch |
+| Claude Code or Codex with other providers' models | A fixed model list per provider from Remote's vendor catalog, such as `MiniMax-M4`, `MiniMax-M3.1-Flash`, and `MiniMax-M3` for MiniMax; Codex also receives it as a published model catalog at launch |
 | Claude | The `/model` selection list, with each alias resolved through the CLI to a versioned label; `/effort` is queried in parallel, with `--help` as its fallback; native Default/Plan and eligible Auto/Opus Fast controls are declared by the adapter |
 | Kimi | Configured aliases, display/provider models, and effort metadata from `kimi provider list --json`; the plain listing supplies the active default and CLI help supplies the Plan-mode hint |
 | Antigravity | Display names from `agy models`; effort and mode choices from `agy --help` |
@@ -294,8 +301,9 @@ The UI groups text, reasoning, and tool events into readable assistant messages.
 
 The thread also provides Markdown and syntax-highlighted code, grouped tool calls, expandable reasoning blocks, token-usage totals, a working indicator, older-history loading, jump-to-latest behavior, and an error block. An `AskUserQuestion` tool call becomes a paged answer form whose submitted answer is sent as the next prompt.
 
-Antigravity currently contributes streamed assistant text and session/error
-state, not structured reasoning, tools, or usage.
+Tracked Antigravity runs use the CLI's stdin/stream-JSON interface and expose
+session identity, text, tool calls/results and completion/error state. Native
+quota fields are not treated as per-turn token usage.
 
 ## Skills
 
@@ -305,21 +313,24 @@ flowchart LR
     Catalog --> Selected["Selected skill refs in chat metadata"]
     Selected --> Trigger["Provider-specific prompt trigger"]
     Trigger --> Claude["Claude: /skill-name"]
-    Trigger --> Codex["Codex/MiniMax: $skill-name instruction"]
+    Trigger --> Codex["Codex: $skill-name instruction"]
     Trigger --> Other["Kimi/Antigravity: SKILL.md instruction paths"]
     Selected --> Browser{"browser selected?"}
     Browser -->|"Yes"| MCP["Enable browser MCP and activity keepalive"]
 ```
 
-The catalog reads the canonical host or project skill roots and any
-provider-declared legacy roots after checking execution scope and project
-access. Provider changes clear incompatible selected skills. The module's
-declared skill strategy determines prompt preparation: Claude receives
-slash-style skill triggers, Codex and MiniMax receive dollar mentions, and Kimi and
-Antigravity receive explicit paths to the selected `SKILL.md` files. The
+The catalog reads the skill folders the chat's agent reads, as its harness
+declares them, after checking execution scope and project access: on the
+server for a host chat, and in the project, with Remote's own skills, for a
+project chat. Provider changes clear incompatible selected skills. Each
+harness invokes the selected skills as its CLI documents: Claude starts the
+message with `/name`, Kimi names each as `/skill:name`, Antigravity starts
+the message with `/name` for each, and Codex mentions each as
+`$name`; Claude Code and Codex with other providers' models do as Claude and
+Codex do. The
 **Scheduled Tasks** skill also receives a scoped schedule capability. Browser
 MCP preparation is a separate feature flag and is currently declared only by
-Claude, Codex, and MiniMax.
+Claude and Codex.
 
 ## Conversation controls
 
@@ -329,21 +340,21 @@ Claude, Codex, and MiniMax.
 | Read/unread | Updates `lastReadAt` for sidebar indicators |
 | Cancel | Cancels the active provider context and releases the run lock |
 | Queue | Per-tab `sessionStorage` queue sends prompts one at a time after each run unlocks and removes one only after server acceptance |
-| Fork | Copies visible history and provider session IDs; next run forks without mutating the parent |
-| Rewind | Deletes the selected event and everything after it; unavailable while running |
+| Fork | Creates a branch sharing retained history; next run prefers a native fork at a retained checkpoint |
+| Rewind | Creates a branch retaining events before the selected point; unavailable while running |
 | Delete | Cancels an active run, then removes chat metadata and history |
-| Load older | Pages backward in complete prompt turns projected from the JSONL event log |
+| Load older | Assembles older SQLite events into prompt turns, subject to turn and byte budgets |
 
 Draft text and queued prompts are mirrored into per-tab `sessionStorage` by
 chat ID. They survive switching chats, navigation, and reloads in the same tab,
 but are not server-authoritative and do not cross tabs, browsers, devices, or
 users. A background chat's queue waits until that chat is active again.
 
-Live replay remains event-based and sequence-addressed. Historical reads use a
-separate turn projection: new runs carry a durable `turnId`, legacy histories
-fall back to `user` event boundaries, and adjacent assistant/reasoning deltas
-are compacted before the page is sent. Provider delta size therefore does not
-change how many conversation turns a history page contains.
+Live replay remains event-based and sequence-addressed. Historical reads use
+indexed grouping fields on the saved events: new runs carry a durable `turnId`,
+and legacy histories fall back to `user` event boundaries. Pages are assembled
+on request, with adjacent assistant/reasoning deltas coalesced before sending.
+The byte budget can end a page between display items within a large turn.
 
 ## Scheduled turns
 
@@ -353,28 +364,53 @@ envelope as a user event, resumes the chat's selected provider session, and
 broadcasts ordinary chat events.
 
 Interactive project turns receive a short-lived `manage` capability when the
-Scheduled Tasks application is installed and running, without manual skill
-selection. Scheduled turns receive a narrower `complete-self` capability tied
-to one task and run. Newly created tasks are active immediately. See
+Scheduled Tasks application is installed and running. Select the
+`scheduled-tasks` skill to include its instructions. Scheduled turns receive a
+narrower `complete-self` capability tied to one task and run. Newly created tasks
+are active immediately. See
 [Scheduled tasks](06-scheduled-tasks.md).
 
-## Rewind and fresh-session context
+## Harness switching, rewind, and native continuation
 
-Rewind clears provider session IDs. On the next run, the backend converts remaining user and assistant text into a bounded visible transcript and prepends it to the current request. This keeps the visible conversation meaningful while avoiding a resume into the discarded provider session.
+SQLite tracks history delivery for each branch, provider/account and native
+session. Returning to a synchronized session supplies the intervening history
+with the next prompt. A fresh session receives the retained branch history.
+Each harness adapter formats this as explicitly historical context, including
+available user/assistant messages and exposed tool records; it does not import
+those records as native past turns or replay old tool calls.
+
+Rewind and fork create new branches and clear current mappings. Their next run
+prefers the selected harness/account's latest successful checkpoint within the
+retained history. The adapter creates a native fork at that boundary, preserving
+the source session, and Remote supplies only the retained suffix after it.
+Claude uses an assistant UUID; Codex uses a verified completed turn. Claude
+Code and Codex with other providers' models fork the same way.
+Missing or unsupported checkpoints use a fresh session with retained history.
+Workspace files and earlier tool effects are unchanged.
+
+Failed, interrupted or unconfirmed runs leave their native mapping uncertain;
+the next attempt starts fresh. There is no silent
+24 KB history truncation. Very large histories can still exceed a harness's
+input limit, which is reported as a failure. Harnesses retain ownership of
+their compaction and native session state.
+
+Migration assumes the last selected harness already owns the imported prefix
+and records `legacy_assumed`. It does not repair earlier mixed-provider gaps.
+See [conversation storage](../dev/conversation-storage.md).
 
 ## Code map
 
 - Chat service: [`backend/internal/service/chat/service.go`](../../backend/internal/service/chat/service.go)
-- Prompt service: [`backend/internal/service/prompt/service.go`](../../backend/internal/service/prompt/service.go)
-- Run hub: [`backend/internal/service/runhub/hub.go`](../../backend/internal/service/runhub/hub.go)
-- Agent model: [`backend/internal/agent/model.go`](../../backend/internal/agent/model.go)
-- Agent module contract and runtime: [`backend/internal/service/agent/module/`](../../backend/internal/service/agent/module/)
-- Agent authentication: [`backend/internal/service/agent/auth/`](../../backend/internal/service/agent/auth/)
-- Agent composition root: [`backend/internal/config/agents.go`](../../backend/internal/config/agents.go)
-- Provider-owned adapters and factories: [`backend/internal/integration/agents/`](../../backend/internal/integration/agents/)
-- Project-run preparation: [`backend/internal/service/agent/execution/`](../../backend/internal/service/agent/execution/)
-- Capability catalog: [`backend/internal/service/agent/capability/`](../../backend/internal/service/agent/capability/)
-- Frontend chat hook: [`frontend/src/state/hooks/chat/useChat.ts`](../../frontend/src/state/hooks/chat/useChat.ts)
+- Run service: [`backend/internal/features/run/service/service.go`](../../backend/internal/features/run/service/service.go)
+- Run hub: [`backend/internal/features/run/service/hub.go`](../../backend/internal/features/run/service/hub.go)
+- Harness runtime contracts: [`backend/internal/features/harness/service/provider.go`](../../backend/internal/features/harness/service/provider.go)
+- Harness module contract and runtime: [`backend/internal/features/harness/service/module/`](../../backend/internal/features/harness/service/module/)
+- Harness authentication: [`backend/internal/features/harness/service/auth/`](../../backend/internal/features/harness/service/auth/)
+- Harness registration: [`backend/internal/features/harness/integration/builtin/builtin.go`](../../backend/internal/features/harness/integration/builtin/builtin.go)
+- Provider-owned adapters and factories: [`backend/internal/features/harness/integration/`](../../backend/internal/features/harness/integration/)
+- Project-run preparation: [`backend/internal/features/harness/service/execution/`](../../backend/internal/features/harness/service/execution/)
+- Capability catalog: [`backend/internal/features/harness/service/capability/`](../../backend/internal/features/harness/service/capability/)
+- Frontend chat hook: [`frontend/src/modules/chat/hooks/useChat.ts`](../../frontend/src/modules/chat/hooks/useChat.ts)
 
 ### Prompt authors
 
@@ -385,8 +421,8 @@ second username directory. The server takes it from the authenticated connection
 not from a client-supplied author field. Scheduled prompts record the task owner's
 stored email and retain their scheduled-task marker.
 
-Attribution stays with the event history across reloads, transcript indexing and
+Attribution stays with the event history across reloads, history reads and
 forks, even if the user is removed later. Usage-ledger rebuilds recover it from
 new completion events. Old prompts without author data show `Unknown user`;
 Remote does not guess who wrote them. Attribution follows chat-history retention:
-deleting a chat or rewinding away messages removes those messages as before.
+deleting a chat or rewinding away messages removes them from its visible history.

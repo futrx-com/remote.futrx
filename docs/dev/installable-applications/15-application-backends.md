@@ -499,7 +499,7 @@ unusual.
 | Uninstall | killed | **deleted** |
 | Server restart | restored at startup when `backend.background` is true; otherwise on the next call or event | kept |
 | Crash | recovered by the 15-second background sweep when opted in; otherwise on the next call or event | kept |
-| Uploaded-package replacement | every old process is killed; the next call, event, or eligible background recovery compiles the current package | kept |
+| Package replacement (a new marketplace release) | every old process is killed; the next call, event, or eligible background recovery compiles the current package | kept |
 
 Stop is the useful one: it is how a user turns a backend off without losing
 what it stored.

@@ -11,26 +11,12 @@ These recipes combine the individual controls into complete ways of working.
 5. In the prompt, state the outcome, constraints, and how the result should be verified.
 6. Ask the agent to start the development server on `0.0.0.0` using a port from 1024 through 65535.
 7. Watch streamed text and tool cards; expand a tool card when you need exact command or file details.
-8. Choose **Open Browser**, refresh app discovery, and select the process and port.
-9. Inspect the result in the split view.
+8. Open the app's preview URL in your browser.
+9. Inspect the result.
 10. Ask for tests and a Git commit.
-11. Open **History** or **Open in IDE** for independent verification.
+11. Open **History** (with the Git History application installed) or **Open in IDE** for independent verification.
 
 ![A completed implementation visible beside the agent conversation](/assets/docs/screenshots/live-preview.webp)
-
-## Improve a visible UI element
-
-1. Open the project chat and choose **Open Browser**.
-2. Select the running application.
-3. Choose the crosshair **Inspect element** control.
-4. Hover until the intended element is highlighted.
-5. Click the element.
-6. Confirm that the structured **Browser element** context appeared in the composer.
-7. Add the desired change in plain language.
-8. Send the prompt.
-9. Reload the preview and inspect the result again.
-
-This workflow gives the agent selector, text, HTML, bounding-box, style, and parent context without asking you to describe the element from memory.
 
 ## Run several agents in parallel
 
@@ -52,16 +38,21 @@ Concurrent chats in one project share the same files, processes, ports, browser 
 
 1. Open the existing project chat.
 2. Wait for any active run to finish or cancel it.
-3. Choose **Codex**, **MiniMax**, **Claude**, **Kimi**, or **Antigravity** in the composer.
+3. Choose **Codex**, **Claude**, **Kimi**, **Antigravity**, or a provider you
+   added for Claude Code or Codex, such as **MiniMax (Claude)**, in the composer.
 4. Recheck the model, thinking level, speed, and selected skills.
 5. State what the new provider should continue or verify.
 6. Send the prompt.
 
 ![The same durable project with provider controls available in the composer](/assets/docs/screenshots/20-agent-switching-controls-15m15s.webp)
 
-The files stay in the project. Provider-native session state does not transfer
-cleanly; when a provider session is missing, Remote supplies a bounded visible
-transcript to a fresh session. Kimi and Antigravity forks start fresh.
+The files stay in the project. Remote supplies the selected session's missing
+user and assistant messages, tool records and attachments as historical
+context. A fresh session receives the retained conversation history. Remote
+does not truncate that history, but native input limits still apply and
+provider-internal state does not transfer between providers. Forks prefer a
+native fork at a retained checkpoint; a fresh session with retained history is
+the fallback when no safe native operation is available.
 
 Antigravity must first be signed in by running `agy` in that project's
 Terminal. Exit the CLI and choose **Refresh models** in the chat picker before
@@ -70,30 +61,19 @@ provider-home mounts.
 
 ## Schedule a monitor and walk away
 
-1. Install and start **Scheduled Tasks** in the project’s Applications page.
-2. Open the chat that should own future work.
-3. Ask the agent to schedule a check with an explicit timezone, completion
-   condition and maximum run count.
-4. Wait for the active task’s ID and timing, then close the browser if desired.
-5. Return to the same chat to read its ordinary agent turns.
-
-Use the application clock action to pause, resume or delete tasks. Let the agent
-complete its current schedule after the goal is terminal. See
-[Scheduled tasks](09-scheduled-tasks.md).
+See the [Scheduled Tasks workflows](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/usage.md).
 
 ## Give an agent a signed-in website
 
-Use the Agent Browser when the task needs a real login, consent screen, anti-bot checkpoint, or visual interaction that the project preview cannot provide.
+Use the Browser application when the task needs a real login, consent screen, anti-bot checkpoint, or visual interaction that the project preview cannot provide.
 
-1. Open **Open Browser**.
-2. Toggle the key-shaped **Agent browser** control.
-3. Wait for the live browser pane.
-4. Sign in yourself.
-5. Return to the composer.
-6. Select the `browser` skill for Claude, Codex, or MiniMax.
-7. Describe the permitted website task and the stopping condition.
-8. Watch the shared browser and intervene when needed.
-9. Use the square **Stop the agent browser** control when finished.
+1. Install **Browser** from Settings → Applications, if it is not installed. If it is not listed, an administrator first adds it from **Marketplace** on the same page.
+2. Open the **Browser** drawer (globe).
+3. Sign in yourself.
+4. Return to the composer.
+5. Select the `browser` skill.
+6. Describe the permitted website task and the stopping condition.
+7. Watch the shared browser and intervene when needed.
 
 The agent and human share one browser profile and one window. Never sign in to an account whose authority you are unwilling to expose to the agent.
 
@@ -110,17 +90,17 @@ Project secrets are readable by every project member and every agent run. They a
 
 ## Make a risky change with a recovery point
 
+This uses the [Git History](08-git-history-and-restore.md) application.
+
 1. Open **History** and check whether the repository is clean.
 2. If the tree is dirty, ask the agent to make a meaningful commit or create one in **Terminal**.
 3. Fork the chat if you want to preserve the original conversational branch.
 4. Run the experiment.
 5. Inspect the diff and application result.
 6. If you need the old code, select the earlier commit and choose **Switch**.
-7. If new dirty changes block **Switch**, commit or stash them in **Terminal**, refresh **History**, and try again.
+7. If new dirty changes are present, **Switch** asks for a checkpoint message, commits every visible change as a checkpoint, and then switches. Commit or stash in **Terminal** instead when the changes should not all be committed together.
 
 Git protects tracked project files. It does not back up chats, secrets, users, browser sessions, or untracked external state.
-
-The backend supports an automatic safety-checkpoint checkout, but the current History drawer does not render the checkpoint form needed to complete that path. Use Terminal for dirty-tree recovery until the UI is finished.
 
 ## Collaborate with another person
 
@@ -152,13 +132,7 @@ Force restart is driven by the host, so it can recover a container that cannot r
 
 ## Download a deliverable
 
-1. Ask the agent to put the final artifact in `/workspace`.
-2. Choose **Files**.
-3. Expand folders or use filename search.
-4. Hover the file and choose download.
-5. For a directory, choose the folder download action to receive a ZIP.
-
-Folder archives are limited to 1 GiB and two concurrent downloads server-wide. For larger artifacts, use the terminal, Git, or an external object store.
+See the [File Manager usage](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/usage.md).
 
 ## Keep the laptop lightweight
 

@@ -1,13 +1,13 @@
 # 02 — `application.json` reference
 
-Every application directory contains exactly one `application.json`. Built-in
-entries are loaded and validated at server startup by
-`registry.go:loadApplication`; uploaded entries pass the same loader before
-the package is accepted. A malformed file is refused rather than producing a
+Every application directory contains exactly one `application.json`. Entries
+compiled into the binary are loaded and validated at server startup by
+`registry.go:loadApplication`; a marketplace release passes the same loader
+before its package is stored. A malformed file is refused rather than producing a
 broken catalog entry.
 
 The Go type behind it is `Application` in
-[`service/applications/model.go`](../../../backend/internal/service/applications/model.go).
+[`features/applications/service/application.go`](../../../backend/internal/features/applications/service/application.go).
 
 ## Complete example
 
@@ -192,7 +192,7 @@ An application with only a UI capability:
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | yes | Must equal the directory name. Loading fails otherwise. An uploaded package must state it explicitly — it has no directory to inherit from. See [16 — Uploaded packages](16-uploaded-packages.md). |
+| `id` | string | yes | Must equal the directory name. Loading fails otherwise. A package must state it explicitly — it has no directory to inherit from. See [16 — Application packages](16-uploaded-packages.md). |
 | `name` | string | yes | Display name in the catalog and on installed rows. |
 | `description` | string | no | One line; the card truncates to two lines. |
 | `category` | string | no | Free text, e.g. `database`, `cache`, `development`. |
@@ -205,6 +205,7 @@ An application with only a UI capability:
 | `env` | object[] | no | Install-time inputs. See below. |
 | `service` | object | no | Complete systemd service declaration. It is itself a container capability; Remote creates and owns the unit. See below. |
 | `connection` | object | no | Maps env vars to user/password/database. See below. |
+| `preinstall` | string | no | Optional script inside `infra/` that runs before everything else an install does, including the build of `backend/container/`. Use it to retire what an earlier version left in the container. See [04 — Preinstall scripts](04-install-scripts.md#preinstall-scripts). |
 | `install` | string | no | Override for the install-script path inside `infra/`. When omitted, `infra/install.sh` is detected automatically. |
 | `web` | object | no | Project HTTP route: `{ "port": 8400, "subdomain": "editor" }` exposes a running project service at `https://<web.subdomain>--<project-slug>.<public-host>/`; required `subdomain` selects the application label; `/apps/<project-slug>/<application-id>/` is its launch redirect. Requires `project` in `scopes` (and `global` only with `globallyInstalledInsideContainers: true`), a service, and a port between 1024 and 65535. |
 | `uninstall` | string | no | Optional cleanup script inside `infra/`, run in a project container after its service stops and before Remote removes the service files. Uninstalling a global copy deletes its dedicated container instead. |
@@ -213,7 +214,7 @@ An application with only a UI capability:
 | `backend` | object | no | Overrides the defaults for the Go backend whose executable entry point is `backend/main.go`. See below. |
 | `publishers` | object[] | no | Event families the backend may publish. Publisher names are local; Remote qualifies them as `applications.<application-id>.<publisher>`. See below. |
 | `subscriptions` | object[] | no | Canonically named event families delivered to running backend instances. See below. |
-| `source` | string | — | **Response-only.** The server sets `builtin` or `uploaded`; declaring this field in `application.json` is rejected. |
+| `source` | string | — | **Response-only.** The server sets `uploaded` for an entry from the package store (a marketplace release) or `builtin` for one compiled into the binary; declaring this field in `application.json` is rejected. |
 
 ### `port`
 
@@ -303,7 +304,7 @@ and the layout convention makes it correct. See
 what the entry module then does.
 
 Every declared path must exist and must stay inside `ui/`. A typo fails
-`NewRegistry()` at startup, not in someone's browser.
+`NewCatalog()` at startup, not in someone's browser.
 
 ### `backend`
 
@@ -313,7 +314,7 @@ the current layout, the `backend/` root is the required executable
 and `backend/lifecycle/` are ordinary importable packages in that same
 generated host module. They organize implementation ownership; they do not opt
 the application into an additional capability or process. A `package main`
-under `backend/api/` remains accepted for older uploaded packages.
+under `backend/api/` remains accepted for older stored packages.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
@@ -329,7 +330,7 @@ own job, using `Request.Caller` and Remote-stamped `Request.Agent`. See
 [15 — Application backends](15-application-backends.md).
 
 An unknown backend `access` value or a negative `timeoutMs` fails
-`NewRegistry()`.
+`NewCatalog()`.
 
 ### `publishers[]`
 
@@ -387,7 +388,7 @@ creating a second process.
 ## Validation rules
 
 Every application must declare a non-empty `version`. Loading fails without one —
-including for an uploaded package, which is refused at upload rather than
+including for a package, which is refused when it is stored rather than
 half-added.
 
 `application.json` is limited to 256 KiB. Field names are exact and
@@ -395,16 +396,16 @@ case-sensitive; unknown fields, duplicate object keys, and trailing JSON values
 are rejected. `source`, `container`, and `skills` are derived from the catalog
 layout and cannot be declared in the manifest.
 
-That strict decoder applies to built-in applications and every new or
-replacement upload. Packages already persisted by an older Remote release are
+That strict decoder applies to compiled-in applications and every new or
+replacement release. Packages already persisted by an older Remote release are
 first try the strict current schema, then fall back to a frozen pre-events
 `encoding/json` schema. That keeps an installed application from disappearing
 merely because its old manifest contained an ignored, case-aliased, or
 response-only field. It also prevents a formerly unknown field named
 `publishers` or `subscriptions` from unexpectedly activating a capability.
 All recognized legacy values still pass current validation, and Remote still
-recomputes `source`, `container`, and `skills`. Re-uploading such a package
-requires its manifest to satisfy the strict current contract.
+recomputes `source`, `container`, and `skills`. Replacing such a package with
+a new release requires its manifest to satisfy the strict current contract.
 
 Enforced in `registry_validation.go:validateApplication` and
 `registry.go:loadApplication`:

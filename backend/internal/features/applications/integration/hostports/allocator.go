@@ -1,0 +1,65 @@
+// Package hostports picks free host ports for the proxy devices that expose
+// installed applications.
+package hostports
+
+import (
+	"context"
+	"fmt"
+	"os/exec"
+	"strings"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/listeners"
+)
+
+// Allocator picks a free host TCP port for a new proxy device. It avoids ports
+// already bound on the host (discovered with `ss`) and any port in the
+// caller-supplied reserved set (ports persisted to other instances).
+type Allocator struct{}
+
+var _ service.PortAllocator = (*Allocator)(nil)
+
+// New constructs the default allocator.
+func New() *Allocator { return &Allocator{} }
+
+// Allocate returns the first free host port at or after preferred that is
+// neither in taken nor currently listening on the host.
+func (a *Allocator) Allocate(ctx context.Context, _ string, preferred int, taken map[int]bool) (int, error) {
+	if preferred < 1024 || preferred > 65535 {
+		preferred = 1024
+	}
+	bound := hostListeningPorts(ctx)
+	for p := preferred; p <= preferred+applications.HostPortScanRange && p <= 65535; p++ {
+		if taken[p] || bound[p] {
+			continue
+		}
+		return p, nil
+	}
+	return 0, fmt.Errorf("no free host port near %d", preferred)
+}
+
+// hostListeningPorts returns the set of TCP ports currently bound on the host.
+// Best-effort: if `ss` is unavailable the set is empty and the reserved set
+// alone guards conflicts.
+func hostListeningPorts(ctx context.Context) map[int]bool {
+	out := map[int]bool{}
+	cmd := exec.CommandContext(ctx, "ss", "-H", "-ltnu")
+	raw, err := cmd.Output()
+	if err != nil {
+		return out
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		fields := strings.Fields(line)
+		// ss columns: Netid State Recv-Q Send-Q Local-Address:Port Peer... ;
+		// the local address is the 5th field for -t, 4th for some layouts —
+		// scan every field for a host:port token instead of guessing. The
+		// listener scanner already knows how that token is written.
+		for _, f := range fields {
+			if _, p, ok := listeners.SplitListenerAddr(f); ok {
+				out[p] = true
+			}
+		}
+	}
+	return out
+}

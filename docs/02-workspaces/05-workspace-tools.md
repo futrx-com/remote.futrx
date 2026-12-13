@@ -1,7 +1,7 @@
 # Workspace tools
 
-The chat header opens Files, Git History, Schedules, Browser, and installed
-application actions and drawers, such as the Terminal application's. Most are views over the same project workspace; Schedules is a
+The chat header opens Browser and installed application actions and drawers,
+including File Manager, Terminal, Git History, and Scheduled Tasks. Most are views over the same project workspace; Schedules is a
 host-control-plane view whose runs return to the same chat.
 
 ## Tool map
@@ -10,8 +10,8 @@ host-control-plane view whose runs return to the same chat.
 flowchart TD
     Chat["Project chat"] --> Terminal["Terminal application drawer"]
     Chat --> Files["File manager"]
-    Chat --> History["Git history"]
-    Chat --> Browser["Browser drawer"]
+    Chat --> History["Git History application drawer"]
+    Chat --> Browser["Browser application drawer"]
     Chat --> Apps["Installed application actions"]
     Chat --> Schedules["Scheduled tasks drawer"]
     Chat --> Upload["Attachments"]
@@ -61,104 +61,22 @@ Important behavior:
 
 ## File manager
 
-```mermaid
-flowchart LR
-    Open["Open Files drawer"] --> Root["List workspace root"]
-    Root --> Expand["Lazy-load directories"]
-    Root --> Search["Recursive filename search"]
-    Expand --> Download["Download file"]
-    Expand --> Zip["Download folder as ZIP"]
-    Expand --> Media["Open supported media inline"]
-    Expand --> Editor["Open in installed application"]
-```
-
-The backend resolves all paths relative to the chat working directory and
-rejects traversal. Listings and search results can report truncation rather
-than returning unbounded data.
-
-Selecting a file routes by type:
-
-- supported image/audio/video/PDF opens in the full-screen media overlay;
-- a running project application may register a file opener for text and code;
-- when no opener is registered, those files download;
-- archives and unsupported media download.
-
-The same routing applies to validated absolute workspace links in chat. File
-openers receive optional `:line[:column]` suffixes. Inline media receives a
-restrictive content security policy.
+See the [File Manager architecture](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/architecture.md).
 
 ## Terminal
 
-The terminal is the installable [Terminal application](../../applications/terminal/README.md),
-not a core route. Its shell runs in a service inside the project container, and
-the browser reaches that service through the project
-[application web route](../dev/installable-applications/19-project-application-web-routes.md).
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant UI as Terminal drawer (iframe)
-    participant Gateway as terminal--<slug>.<host>
-    participant Service as remote-terminal service
-    participant Bash as Login shell
-
-    User->>UI: Open the drawer
-    UI->>Gateway: Load page, then WebSocket /ws?session=<chat>&cwd=<path>
-    Gateway->>Gateway: Check session, project membership, running install
-    Gateway->>Service: Proxy to <slug>.lxd:8843
-    Service->>Bash: Start bash -l, or reattach to the chat's shell
-    UI->>Bash: Input and resize messages
-    Bash-->>UI: Replayed and live PTY output
-```
-
-The drawer exists only for chats attached to a project in which the application
-is installed and running. Each chat has one interactive `bash -l`, started in
-the chat's directory under `/workspace`. On desktop the drawer is a resizable
-pane beside the chat; its width is retained in browser `localStorage`. The
-drawer and the Files, History, and Browser panes are mutually exclusive.
-
-The shell belongs to the service, not to the WebSocket. A dropped connection,
-a reload, or a restart of Remote leaves it running; the page reconnects while
-the drawer is open and the service replays the most recent 256 KiB of output.
-A shell with no viewer is ended after 10 minutes, and every shell ends when the
-service stops. The gateway does not start a stopped project or installation.
-
-The backend also retains lower-level tmux session APIs and a `/ws` tmux PTY bridge. These are not used by the current main workspace UI, but chats can still carry a `tmuxSession` and resolve their working directory from it.
+See the [Terminal architecture](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/architecture.md).
 
 ## Git history
 
-The History drawer discovers Git repositories at the workspace root and up to a bounded depth, excluding heavy or generated directories.
-
-```mermaid
-flowchart TD
-    Open["Open History drawer"] --> Discover["Discover repositories"]
-    Discover --> Select["Select repository"]
-    Select --> Log["Load commits from all refs"]
-    Log --> Diff["Inspect commit patch"]
-    Diff --> Restore["Restore selected commit"]
-    Restore --> Dirty{"Working tree dirty?"}
-    Dirty -->|"No"| Checkout["Detached checkout"]
-    Dirty -->|"Yes, no checkpoint requested"| Stop["Return conflict and dirty files"]
-    Dirty -->|"Yes, checkpoint requested"| Commit["Stage all and create checkpoint commit"]
-    Commit --> Checkout
-```
-
-Restore resolves the commit, optionally creates a safety checkpoint using the `remote.futrx` identity, and checks out the target in detached HEAD state. Git commands use an explicit safe directory and bounded timeouts.
-
-The frontend checks for repositories when a ready chat opens and after each
-run; **History** stays hidden until at least one exists. Commit patches render
-as collapsible per-file cards with line numbers, hunks, change counts, and file
-status badges, with raw-text fallback.
-
-The checkout API supports the checkpoint message, but the current History drawer does not render the dirty-tree checkpoint form even though its component state is present. In the visible UI, commit or stash dirty work through Terminal or an installed editor, refresh History, and then switch. Clean-tree switching works directly.
+See the [Git History application](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md).
+Its drawer appears in a project chat once the workspace holds a repository,
+and is checked again after each agent run through the `chat.run.finished`
+extension event and `remote.ui.refreshVisibility()`.
 
 ## Scheduled tasks
 
-Install the Scheduled Tasks project application to add its clock action to the
-chat header. Ask the agent for future work; tasks are active immediately. The
-application UI lists the current chat’s tasks and supports pause, resume, run now,
-delete and refresh. Its host backend owns the clock and wakes normal agent turns.
-See [Scheduled tasks](06-scheduled-tasks.md).
+See the [Scheduled Tasks workspace integration](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/architecture.md).
 
 ## Application web routes and workspace links
 
@@ -176,10 +94,11 @@ line and column. Without one, the file downloads.
 
 ## Code map
 
-- Upload handler: [`backend/internal/transport/http/upload_tus.go`](../../backend/internal/transport/http/upload_tus.go)
-- Workspace files: [`backend/internal/service/workspacefiles/service.go`](../../backend/internal/service/workspacefiles/service.go)
-- Terminal application: [`applications/terminal/`](../../applications/terminal/)
-- Extension drawer host: [`frontend/src/ui/chat/extensions/ExtensionDrawer.tsx`](../../frontend/src/ui/chat/extensions/ExtensionDrawer.tsx)
-- Git history: [`backend/internal/service/githistory/service.go`](../../backend/internal/service/githistory/service.go)
-- Application web routes: [`backend/internal/transport/http/handlers/applications_web_handler.go`](../../backend/internal/transport/http/handlers/applications_web_handler.go)
-- Schedules UI: [`applications/scheduled-tasks/ui/`](../../applications/scheduled-tasks/ui/)
+- Upload handler: [`backend/internal/features/workspacefiles/transport/uploads.go`](../../backend/internal/features/workspacefiles/transport/uploads.go)
+- File Manager application: [`applications/file-manager/`](https://github.com/futrx-com/remote-applications/tree/main/applications/f/file-manager/)
+- Shared chat file retrieval: [`backend/internal/features/workspacefiles/service/service.go`](../../backend/internal/features/workspacefiles/service/service.go)
+- Terminal application: [`applications/terminal/`](https://github.com/futrx-com/remote-applications/tree/main/applications/t/terminal/)
+- Extension drawer host: [`frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx`](../../frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx)
+- Git History application: [`applications/git-history/`](https://github.com/futrx-com/remote-applications/tree/main/applications/g/git-history/)
+- Application web routes: [`backend/internal/features/applications/transport/web.go`](../../backend/internal/features/applications/transport/web.go)
+- Schedules UI: [`applications/scheduled-tasks/ui/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/ui/)

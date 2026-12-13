@@ -7,7 +7,7 @@ provisioning profiles without maintaining separate provider lists.
 
 ## Contract layers
 
-The narrow runtime contract is [`agent.Provider`](../../../backend/internal/agent/model.go):
+The narrow runtime contract is [`harness.Provider`](../../../backend/internal/features/harness/service/provider.go):
 
 ```go
 type Provider interface {
@@ -26,17 +26,17 @@ The module layer wraps that runtime contract with platform policy:
 
 | Type | Responsibility |
 | --- | --- |
-| [`Descriptor`](../../../backend/internal/service/agent/module/factory.go) | Stable identity and label, default, execution scopes, auth policy, feature support, and skill metadata |
-| [`Factory`](../../../backend/internal/service/agent/module/factory.go) | Immutable descriptor, provisioning profile, project-preparation policy, and callback that constructs runtime/auth components from narrowed dependencies |
-| [`FactoryBuilder`](../../../backend/internal/service/agent/module/factory.go) | Compile-time signature for each provider package's `NewFactory` constructor |
-| [`Catalog`](../../../backend/internal/service/agent/module/catalog.go) | Ordered definition validation plus project/host profile projections |
-| [`Runtime`](../../../backend/internal/service/agent/module/catalog.go) | One encapsulated, validated view for provider lookup, auth bindings, descriptors, defaults, scopes, and features |
+| [`Descriptor`](../../../backend/internal/features/harness/service/module/factory.go) | Stable identity and label, default, execution scopes, auth policy, feature support, and skill metadata |
+| [`Factory`](../../../backend/internal/features/harness/service/module/factory.go) | Immutable descriptor, provisioning profile, project-preparation policy, and callback that constructs runtime/auth components from narrowed dependencies |
+| [`FactoryBuilder`](../../../backend/internal/features/harness/service/module/factory.go) | Compile-time signature for each provider package's `NewFactory` constructor |
+| [`Catalog`](../../../backend/internal/features/harness/service/module/catalog.go) | Ordered definition validation plus project/host profile projections |
+| [`Runtime`](../../../backend/internal/features/harness/service/module/catalog.go) | One encapsulated, validated view for provider lookup, auth bindings, descriptors, defaults, scopes, and features |
 
 A factory owns declarations and the construction boundary, not infrastructure
 mechanisms. Its profile says what the provider needs; generic host and
 container services decide how and when to apply that policy. For project
 scope, the module factory constructs
-[`service/agent/execution.Preparer`](../../../backend/internal/service/agent/execution/preparer.go)
+[`harness/service/execution.Preparer`](../../../backend/internal/features/harness/service/execution/preparer.go)
 from the exact validated profile and the adapter's
 `ProjectPreparationPolicy`.
 
@@ -48,28 +48,40 @@ handling, wire protocols, and output parsing stay inside the concrete adapter.
 
 ## Explicit registration
 
-[`config.NewAgentModules`](../../../backend/internal/config/agents.go) is the
-composition root for compiled-in integrations:
+[`builtin.CLIs`](../../../backend/internal/features/harness/integration/builtin/builtin.go)
+lists the compiled-in integrations, in order:
 
 ```go
-builders := []module.FactoryBuilder{
-    claude.NewFactory,
-    codex.NewFactory,
-    minimax.NewFactory,
-    kimi.NewFactory,
-    antigravity.NewFactory,
+clis := []CLI{
+    {Package: "claude", NewFactory: claude.NewFactory},
+    {Package: "codex", NewFactory: codex.NewFactory},
+    {Package: "kimi", NewFactory: kimi.NewFactory},
+    {Package: "antigravity", NewFactory: antigravity.NewFactory},
 }
+for _, vendor := range withclaude.Vendors() {
+    clis = append(clis, CLI{Package: "withclaude", NewFactory: withclaude.NewFactory(vendor)})
+}
+for _, vendor := range withcodex.Vendors() {
+    clis = append(clis, CLI{Package: "withcodex", NewFactory: withcodex.NewFactory(vendor)})
+}
+return clis
 ```
 
-It calls every builder in order and passes the resulting factories to
-`module.NewCatalog`. There is deliberately no automatic package discovery.
+The `withclaude` and `withcodex` loops register one paired harness per
+vendor in the shared catalog under
+[`vendors/`](../../../backend/internal/features/harness/integration/vendors/),
+such as `withclaude-minimax` ("MiniMax (Claude)") and `withcodex-minimax`
+("MiniMax (Codex)").
+
+`builtin.NewCatalog`, which `cmd/remote` calls, builds every factory in order
+and passes them to `module.NewCatalog`. There is deliberately no automatic package discovery.
 This makes the enabled set and its presentation order reviewable in one small
 file and prevents import order from changing application behavior.
 
 ```mermaid
 sequenceDiagram
     participant Main as cmd/remote
-    participant Config as config.NewAgentModules
+    participant Config as builtin.NewCatalog
     participant Provider as provider.NewFactory
     participant Catalog as module.Catalog
     participant Factory as module.Factory
@@ -96,7 +108,7 @@ Application startup begins this flow in
 [`backend/cmd/remote/main.go`](../../../backend/cmd/remote/main.go). The command
 also gives `Catalog.Profiles()` to the project container stack. During service
 composition, [`services.go`](../../../backend/internal/service/services.go)
-adapts project services to the narrow `agent.ProjectResolver`, calls
+adapts project services to the narrow `harness.ProjectResolver`, calls
 `Catalog.Build`, and distributes the resulting `Runtime` through narrow
 consumer interfaces. The provider and auth registries remain private inside
 the runtime, so callers cannot combine components built from different
@@ -127,8 +139,7 @@ contract errors:
 - unknown auth or skill modes, auth instructions inconsistent with the mode,
   external auth claiming to satisfy the access gate, or fork without resume;
 - a nil factory option, project-preparation policy on a host-only module,
-  Browser MCP preparation without `BrowserTools`, or credential hooks/error
-  overrides without a credential policy;
+  or credential hooks/error overrides without a credential policy;
 - a missing build callback.
 
 `module.NewCatalog` then checks relationships between factories: duplicate
@@ -170,12 +181,12 @@ for every descriptor field's downstream effect.
 
 ## Main source locations
 
-- [`backend/internal/agent/model.go`](../../../backend/internal/agent/model.go)
-- [`backend/internal/agent/identity.go`](../../../backend/internal/agent/identity.go)
-- [`backend/internal/agent/registry.go`](../../../backend/internal/agent/registry.go)
-- [`backend/internal/integration/agents/`](../../../backend/internal/integration/agents)
-- [`backend/internal/service/agent/module/factory.go`](../../../backend/internal/service/agent/module/factory.go)
-- [`backend/internal/service/agent/module/catalog.go`](../../../backend/internal/service/agent/module/catalog.go)
-- [`backend/internal/service/agent/execution/preparer.go`](../../../backend/internal/service/agent/execution/preparer.go)
-- [`backend/internal/config/agents.go`](../../../backend/internal/config/agents.go)
+- [`backend/internal/features/harness/service/provider.go`](../../../backend/internal/features/harness/service/provider.go)
+- [`backend/internal/features/harness/service/identity.go`](../../../backend/internal/features/harness/service/identity.go)
+- [`backend/internal/features/harness/service/registry.go`](../../../backend/internal/features/harness/service/registry.go)
+- [`backend/internal/features/harness/integration/`](../../../backend/internal/features/harness/integration)
+- [`backend/internal/features/harness/service/module/factory.go`](../../../backend/internal/features/harness/service/module/factory.go)
+- [`backend/internal/features/harness/service/module/catalog.go`](../../../backend/internal/features/harness/service/module/catalog.go)
+- [`backend/internal/features/harness/service/execution/preparer.go`](../../../backend/internal/features/harness/service/execution/preparer.go)
+- [`backend/internal/features/harness/integration/builtin/builtin.go`](../../../backend/internal/features/harness/integration/builtin/builtin.go)
 - [`backend/internal/service/services.go`](../../../backend/internal/service/services.go)

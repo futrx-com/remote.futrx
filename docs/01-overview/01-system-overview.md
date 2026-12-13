@@ -3,7 +3,8 @@
 ## What the application is
 
 `remote.futrx` is a self-hosted browser workspace for Claude Code, Codex,
-MiniMax, Kimi Code, and Antigravity. Users create project-scoped containers, run interactive
+Kimi Code, and Antigravity, and for Claude Code or Codex with other providers'
+models, such as MiniMax, through your own API key. Users create project-scoped containers, run interactive
 or scheduled agent turns against those projects, and inspect the result through
 chat, files, Git, a terminal, installed applications, or a live app preview.
 
@@ -21,18 +22,18 @@ flowchart LR
     Go --> Host["Host integrations"]
     Host --> LXD["LXD"]
     Host --> Git["Git CLI"]
-    Host --> Tmux["tmux and PTY"]
+    Host --> PTY["PTY"]
     Host --> Info["Host resource collector"]
 
     LXD --> P1["Project container A"]
     LXD --> P2["Project container B"]
     P1 --> Agent["Agent CLI"]
     P1 --> Apps["Project web apps"]
-    P1 --> Chromium["Agent Browser"]
+    P1 --> Chromium["Browser application"]
 
     Go -->|"authenticated /apps route"| Apps
     Caddy -->|"slug--port.dev host"| Apps
-    Caddy -->|"slug--6080.dev host"| Chromium
+    Caddy -->|"label--project host"| Chromium
 ```
 
 ## Application layers
@@ -42,7 +43,7 @@ flowchart LR
 | Frontend | Authentication gates, workspace navigation, chat rendering, drawers, settings, and API clients |
 | HTTP and WebSocket transport | Routes, JSON responses, upgrades, session checks, and project membership checks |
 | Services | Agent module catalog/runtime, auth, capability and execution orchestration, chat, prompt, schedule, project, user, settings, skills, Git, files, browser, and container policy |
-| Integrations | LXD, Git, tmux, host filesystem, Google OAuth, host metrics, and container commands |
+| Integrations | LXD, Git, host filesystem, Google OAuth, host metrics, and container commands |
 | Stores | File-backed auth, users, settings, chats, scheduled tasks, projects, access lists, and secrets |
 | Infrastructure | Installation, systemd, Caddy, LXD image creation, updates, and recovery timers |
 
@@ -142,13 +143,16 @@ The main shell switches between three views without browser routing:
   order and application-wide policy; the catalog builds one runtime containing
   matching provider and auth registries.
 - Each project owns its `/workspace` files and processes.
-- Each project also has durable Codex, MiniMax, Claude, Kimi, and Antigravity
+- Each project also has durable Codex, Claude, Kimi, and Antigravity
   homes mounted at their provider-native paths. Antigravity mounts only
-  `/root/.gemini/antigravity-cli`.
+  `/root/.gemini/antigravity-cli`. Claude Code and Codex with other providers'
+  models keep a home per provider under the shared `/root/.withclaude` and
+  `/root/.withcodex` mounts.
 - Claude, Codex, and Kimi credentials are host-managed and synchronized into
   project credential locations, primarily those homes; Claude also uses
-  `/root/.claude.json` outside its mounted home. Remote injects MiniMax's
-  host-managed Token Plan subscription key only into MiniMax runs.
+  `/root/.claude.json` outside its mounted home. Remote injects the
+  host-managed API key of another provider, such as MiniMax, only into runs
+  that use that provider.
 - Remote's supported Antigravity flow authenticates inside each project and
   stores its current state in the durable
   `/root/.gemini/antigravity-cli` provider mount.
@@ -160,7 +164,7 @@ The main shell switches between three views without browser routing:
 
 ## Code map
 
-- Frontend entry: [`frontend/src/app/App.tsx`](../../frontend/src/app/App.tsx)
+- Frontend entry: [`frontend/src/App.tsx`](../../frontend/src/App.tsx)
 - Backend composition root: [`backend/cmd/remote/main.go`](../../backend/cmd/remote/main.go)
 - Service composition: [`backend/internal/service/services.go`](../../backend/internal/service/services.go)
 - Container composition: [`backend/internal/config/containers.go`](../../backend/internal/config/containers.go)

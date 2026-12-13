@@ -22,6 +22,8 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config"
+	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 	serviceimage "github.com/futrx-com/remote.futrx.com/internal/service/container/image"
 )
@@ -45,13 +47,13 @@ func run(alias string, overwrite bool) error {
 	if !lxcClient.Available() {
 		return errors.New("lxc CLI not found on PATH - install LXD on the host first")
 	}
-	agentModules, err := config.NewAgentModules()
+	harnessModules, err := harnessbuiltin.NewCatalog(coreconfig.LoadHost())
 	if err != nil {
 		return fmt.Errorf("configure agent modules: %w", err)
 	}
 	containerStack := config.NewContainerStack(
 		lxcClient,
-		agentModules.Profiles(),
+		harnessModules.Profiles(),
 		config.ContainerStackOptions{
 			ImageBuildProgress: newLogBuildProgressReporter(log.Default()),
 		},

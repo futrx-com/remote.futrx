@@ -74,7 +74,7 @@ Only `/workspace` and provider homes survive container replacement. Reinstallabl
 
 ### The provider is unavailable
 
-Follow the provider's instructions under **Settings → Agents**. For a managed
+Follow the provider's instructions under **Settings → Harnesses**. For a managed
 flow, an admin can refresh its login and wait for the authenticated state. For
 an external flow such as Antigravity, authenticate in the project Terminal and
 then choose **Refresh models**. A no-auth module has no login action; verify its
@@ -125,40 +125,49 @@ open, use [Scheduled tasks](09-scheduled-tasks.md).
 
 ### The conversation lost earlier context
 
-Provider switches, rewinds, missing sessions, and some forks can start a fresh provider session. Remote then supplies only a bounded visible transcript, approximately 24 KiB. Restate crucial requirements or keep them in project files such as `README.md` or `AGENTS.md`.
+Rewinds and forks prefer a native fork at a saved checkpoint. Missing or
+unsupported checkpoints and missing sessions use a fresh provider session.
+A provider or account switch passes the previous provider's retained context
+to the receiver. Context larger than the receiver's window is compacted by the
+previous provider, or trimmed from the oldest turn when it cannot compact
+(Antigravity), so early details can be lost. Check the error for an
+unavailable giver export or a receiver input limit. Restate crucial
+requirements when needed, or keep them in project files such as `README.md`
+or `AGENTS.md`.
 
 ### A running agent vanished during a deploy or restart
 
 Runs execute under the current backend process and cannot be reattached after it restarts. Review the durable files and chat events, then start a new prompt. Verify partial changes before continuing.
 
-### Kimi behaves differently from Claude, Codex, or MiniMax
+### Kimi behaves differently from Claude or Codex
 
 Kimi currently has no usage telemetry, its fork starts fresh, and it does not
-receive the equivalent Browser MCP plumbing. Selected skills are injected as
-instructions to read their canonical `SKILL.md` paths rather than as native
-provider triggers.
+receive the equivalent Browser MCP plumbing. Selected skills are invoked
+natively with `/skill:name`.
 
-### MiniMax says its Token Plan subscription key is not configured
+### MiniMax (Claude) or MiniMax (Codex) is missing from the agent list
 
-MiniMax is available only in project chats and requires a Token Plan
-subscription. Open **Settings → Agents**, choose the MiniMax sign-in action,
-follow the Token Plan link if needed, and save a named `sk-cp-…` subscription key.
-Standard pay-as-you-go API keys are rejected. The locked MiniMax row then moves
-from **Sign in to use** to **Connected**, and its model list becomes available.
-If MiniMax rejects the subscription key, the form remains open and the existing
-saved accounts, if any, remain unchanged.
+Claude Code or Codex with another provider's models, such as MiniMax, is
+available only in project chats, and the chat's agent list shows a provider
+only once an administrator has saved an API key for it. Open **Settings →
+Harnesses**, find **Other models with your API key**, pick **Claude Code** or
+**Codex**, then the provider, and save a named key; MiniMax takes a
+pay-as-you-go or a Token Plan (`sk-cp-…`) key. See
+[Use other models with Claude Code or Codex](10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex).
+If the provider rejects the key, Remote does not save it, and any keys already
+saved for that provider remain unchanged.
 
 ### Antigravity says it is not signed in
 
-Antigravity is authenticated per project. Its **Settings → Agents** card shows
+Antigravity is authenticated per project. Its **Settings → Harnesses** card shows
 instructions but cannot perform the external login. Open the project's
 **Terminal**, run `agy`, complete the displayed URL-and-code
 flow, exit the CLI, and choose **Refresh models** in the chat picker before
 retrying the prompt. Its `/root/.gemini/antigravity-cli` state is durable
 across container replacement.
 
-Antigravity also differs from Claude, Codex, and MiniMax: it streams plain text rather
-than structured tool/usage events, the Browser skill is not wired, and a fork
+Antigravity also differs from Claude and Codex: it streams plain text rather
+than structured tool/usage events, the `browser` skill is not installed, and a fork
 starts fresh. Selected skills are injected as canonical `SKILL.md` instruction
 paths, and Scheduled Tasks also receives its scoped capability.
 
@@ -170,39 +179,11 @@ Confirm project access, free disk space, and the configured upload limit. The de
 
 ### File search finds nothing
 
-Search is filename substring search, not content search. Use at least two characters. Results cap at 300 after visiting at most 200,000 entries. Very large individual directory listings cap at 10,000 entries.
-
-### Selecting a file downloads it instead of opening it
-
-Archives and unsupported image, audio, or video formats deliberately fall back
-to download. Supported image/audio/video/PDF files open in Remote's media
-viewer; code, data, text, logs, and other non-media files open in the project
-IDE. Use the explicit download icon when you want the local file regardless of
-type.
-
-### Folder download fails
-
-Folder ZIP downloads are limited to 1 GiB and two simultaneous archives across the server. Symlinks that escape the project path are omitted. Use Git, Terminal, or external storage for a larger export.
+See the [File Manager troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/troubleshooting.md).
 
 ### The chat header has no terminal button
 
-The terminal is the **Terminal** application. It appears only in a project chat
-whose project has the application installed and running. Install it from the
-project's Applications page, or ask an administrator to install it globally so
-every project gets it. If it is installed but stopped, start it there.
-
-### Terminal shows Reconnecting
-
-The Terminal pane reconnects by itself while it is open and returns to the same
-shell with its recent output. If it stays on **Reconnecting**, check that the
-project and its Terminal application are running, and that your browser can
-reach `terminal--<project-slug>.<host>`.
-
-### Terminal came back with a new shell
-
-A shell nobody is viewing is ended after 10 minutes, and stopping, restarting,
-or upgrading the Terminal application ends every shell in the project. Run
-durable processes under a service manager inside the project.
+See the [Terminal troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/troubleshooting.md).
 
 ### An application file opener opens the wrong place
 
@@ -220,37 +201,26 @@ container may reach application sockets directly; see the
 
 ## Preview and browser
 
-### Open Browser says “No running apps”
+### The preview URL does not load
 
 1. Start the development server inside the project.
 2. Bind it to `0.0.0.0`, not `127.0.0.1`.
 3. Use a port from 1024 through 65535.
-4. Choose the refresh control in the Browser drawer.
-5. Select the discovered process and port.
 
-### The preview URL exists but does not load
+### The preview URL still does not load
 
 Check project membership, project IPv4 state, Caddy, DNS, and the process listener. The first request for a new project/port hostname may wait for on-demand TLS issuance.
 
-### Inspect mode does not select anything
-
-Reload the preview, confirm the app is loading on the expected project preview origin, then toggle the crosshair again. Agent Browser mode and app-inspection mode are mutually exclusive.
-
-### Agent Browser stays on starting
-
-1. Confirm the project is running.
-2. Wait for Chromium, CDP, and noVNC provisioning.
-3. Reload the pane.
-4. Stop the Agent Browser explicitly and start it again.
-5. Check container capacity and browser-service logs.
-
-Closing the drawer stops only the human view. The browser core can stay running until explicit stop or the idle reaper.
-
-### The website asks for consent or blocks automation
-
-Take control in the shared browser, complete the permitted human step, then let the agent continue. Some sites prohibit automation; follow the site's terms and never bypass an access-control challenge.
+See [Browser troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md#troubleshooting) for the Browser drawer and sites that need human input.
 
 ## Git history
+
+### There is no History button
+
+Git History is an optional application. Install it in the project, or ask an
+administrator to add it from **Settings → Applications → Marketplace**. Its
+button appears only in project chats, once the workspace holds a Git
+repository; it checks again after each agent run.
 
 ### History says “No git repos”
 
@@ -260,25 +230,9 @@ Confirm that a Git repository exists under `/workspace`. Discovery is bounded to
 
 Commit diffs are capped at 768 KiB. Open the repository in the IDE or Terminal for the full diff.
 
-### Switch does not complete on a dirty repository
-
-The backend supports creating a safety checkpoint before checkout, but the current History drawer does not render the checkpoint form needed to submit it. Open **Terminal**, commit or stash the dirty work, refresh **History**, and choose **Switch** again.
-
 ## Scheduled tasks
 
-### Scheduling access is unavailable
-
-Install and start **Scheduled Tasks** in this project’s Applications page. New
-project turns receive the application skill and runtime access automatically;
-no project secret or manual skill selection is needed.
-
-### A task has not fired
-
-Confirm the application is running and the task is enabled. Check its stored
-time and timezone using the clock action. A busy chat waits for its current turn
-to finish; stopped applications deliver one overdue occurrence after starting.
-Refresh the application popup for the last error. Legacy built-in task
-definitions must be recreated through the application.
+See the [Scheduled Tasks troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/troubleshooting.md).
 
 ## Secrets and sharing
 
