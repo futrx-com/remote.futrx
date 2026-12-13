@@ -1,4 +1,4 @@
-package service
+package app
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
+	pushservice "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 )
@@ -102,7 +102,7 @@ func (r *chatRepoStub) TruncateEventsBefore(
 
 type capturingSender struct {
 	mu       sync.Mutex
-	payloads []servicepush.Notification
+	payloads []pushservice.Notification
 }
 
 func (s *capturingSender) PublicKey() string { return "BTestKey" }
@@ -113,7 +113,7 @@ func (s *capturingSender) Send(
 	payload []byte,
 	_ bool,
 ) error {
-	var notification servicepush.Notification
+	var notification pushservice.Notification
 	if err := json.Unmarshal(payload, &notification); err != nil {
 		return err
 	}
@@ -123,10 +123,10 @@ func (s *capturingSender) Send(
 	return nil
 }
 
-func (s *capturingSender) captured() []servicepush.Notification {
+func (s *capturingSender) captured() []pushservice.Notification {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]servicepush.Notification(nil), s.payloads...)
+	return append([]pushservice.Notification(nil), s.payloads...)
 }
 
 type pushRepoStub struct {
@@ -175,11 +175,11 @@ func (r *pushRepoStub) DeleteAll(_ context.Context, email string) error {
 
 // newPushWithDevice builds an enabled push service with one registered
 // device for email, and the sender that records what reaches it.
-func newPushWithDevice(t *testing.T, email string) (*servicepush.Service, *capturingSender) {
+func newPushWithDevice(t *testing.T, email string) (*pushservice.Service, *capturingSender) {
 	t.Helper()
 
 	sender := &capturingSender{}
-	pushService := servicepush.New(&pushRepoStub{rows: map[string][]push.Subscription{}}, sender)
+	pushService := pushservice.New(&pushRepoStub{rows: map[string][]push.Subscription{}}, sender)
 	subscription := push.Subscription{
 		Endpoint:  "https://push.example.com/device-1",
 		P256dh:    "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU",
@@ -202,10 +202,10 @@ func newNotifyingChat(t *testing.T, meta chat.Meta) (
 
 	pushService, sender := newPushWithDevice(t, "owner@example.com")
 	chats := &chatRepoStub{meta: meta}
-	pushService.SetChatSources(servicepush.ChatSources{
+	pushService.SetChatSources(pushservice.ChatSources{
 		Chats:    chats,
 		Users:    registeredUsers{{Email: "owner@example.com", Role: user.RoleAdmin}},
-		Presence: servicepush.NewPresence(time.Now),
+		Presence: pushservice.NewPresence(time.Now),
 	})
 
 	return notifyingChatRepository{

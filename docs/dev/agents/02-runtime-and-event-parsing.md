@@ -452,7 +452,7 @@ native cursors for branch continuation. `Meta.Sessions` and its four named
 session fields
 remain compatibility metadata for older records and clients, not proof of
 successful history delivery. A new provider needs no new storage field. See
-[`chat.Meta.NormalizeSessions`](../../../backend/internal/service/chat/model.go)
+[`chat.Meta.NormalizeSessions`](../../../backend/internal/features/chat/chat.go)
 and [`sqlitechat` sessions](../../../backend/internal/stores/sqlitechat/handoffs.go).
 
 The module descriptor controls orchestration:

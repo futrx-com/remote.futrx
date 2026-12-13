@@ -1,16 +1,16 @@
-package service
+package app
 
 import (
 	"context"
 	"errors"
 	"testing"
 
-	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
+	pushservice "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 )
 
@@ -54,7 +54,7 @@ func (r *systemCallerRepository) Update(
 // lifecycle and access management with explicit assignments.
 func realAuthorizerProjects(t *testing.T) (*projectservice.Service, *systemCallerRepository) {
 	t.Helper()
-	store, err := servicepermission.NewFileStore(t.TempDir())
+	store, err := coreaccess.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,12 +65,12 @@ func realAuthorizerProjects(t *testing.T) (*projectservice.Service, *systemCalle
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []servicepermission.Key{
+	for _, key := range []coreaccess.Key{
 		project.PermissionLifecycleManage, project.PermissionAccessManage,
 	} {
-		if _, err := permissions.SetAssignment(actorContext("admin@example.com"), servicepermission.AssignmentInput{
-			UserEmail: "member@example.com", Permission: key, Effect: servicepermission.Deny,
-			Scope: servicepermission.ProjectScope(string(systemCallerProjectID)),
+		if _, err := permissions.SetAssignment(actorContext("admin@example.com"), coreaccess.AssignmentInput{
+			UserEmail: "member@example.com", Permission: key, Effect: coreaccess.Deny,
+			Scope: coreaccess.ProjectScope(string(systemCallerProjectID)),
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -111,10 +111,10 @@ func TestTrustedInternalCallersStartProjectsWithoutAnActor(t *testing.T) {
 func TestTheSameProjectRefusesAnActorlessOrDeniedDirectCaller(t *testing.T) {
 	projects, repo := realAuthorizerProjects(t)
 
-	if _, err := projects.Start(context.Background(), systemCallerProjectID); !errors.Is(err, servicepermission.ErrActorRequired) {
+	if _, err := projects.Start(context.Background(), systemCallerProjectID); !errors.Is(err, coreaccess.ErrActorRequired) {
 		t.Fatalf("Start() without an actor error = %v, want ErrActorRequired", err)
 	}
-	if _, err := projects.Start(actorContext("member@example.com"), systemCallerProjectID); !errors.Is(err, servicepermission.ErrDenied) {
+	if _, err := projects.Start(actorContext("member@example.com"), systemCallerProjectID); !errors.Is(err, coreaccess.ErrDenied) {
 		t.Fatalf("Start() by the denied member error = %v, want ErrDenied", err)
 	}
 	if repo.status != project.StatusStopped {
@@ -125,7 +125,7 @@ func TestTheSameProjectRefusesAnActorlessOrDeniedDirectCaller(t *testing.T) {
 func TestNotificationAudienceReadsMembersWithoutAnActor(t *testing.T) {
 	projects, _ := realAuthorizerProjects(t)
 	pushService, sender := newPushWithDevice(t, "member@example.com")
-	pushService.SetChatSources(servicepush.ChatSources{
+	pushService.SetChatSources(pushservice.ChatSources{
 		Chats:   &chatRepoStub{meta: chat.Meta{ID: "abcdef12", ProjectID: chat.ProjectID(systemCallerProjectID)}},
 		Members: projects,
 		Users:   registeredUsers{{Email: "member@example.com", Role: ""}},
@@ -175,9 +175,9 @@ func TestUserRemovalRevokesProjectAccessRegardlessOfTheCallersPermissions(t *tes
 // explicit system actor, like an evaluator with no matching policy.
 type denyEverythingAuthorizer struct{}
 
-func (denyEverythingAuthorizer) Require(ctx context.Context, _ servicepermission.Check) error {
-	if actor, ok := servicepermission.ActorFromContext(ctx); ok && actor.IsSystem() {
+func (denyEverythingAuthorizer) Require(ctx context.Context, _ coreaccess.Check) error {
+	if actor, ok := coreaccess.ActorFromContext(ctx); ok && actor.IsSystem() {
 		return nil
 	}
-	return servicepermission.ErrDenied
+	return coreaccess.ErrDenied
 }

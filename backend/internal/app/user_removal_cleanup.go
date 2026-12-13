@@ -1,19 +1,23 @@
-package service
+package app
 
 import (
 	"context"
 	"errors"
 	"fmt"
 
-	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
+// removedUserProjectAccess lists projects and removes a member from one. The
+// project service implements it.
 type removedUserProjectAccess interface {
 	List(ctx context.Context) ([]project.Meta, error)
 	RemoveAccess(ctx context.Context, projectID project.ID, email string) error
 }
 
+// removedUserPermissions removes every role assignment of an account. The
+// permission service implements it.
 type removedUserPermissions interface {
 	RemoveUserPolicy(ctx context.Context, email string) error
 }
@@ -37,11 +41,6 @@ type removedUserSecurityState interface {
 // methods to removedUserSecurityState.
 type securityStateFunc func(ctx context.Context, email string) error
 
-// Delete calls f.
-func (f securityStateFunc) Delete(ctx context.Context, email string) error {
-	return f(ctx, email)
-}
-
 // userRemovalCleanup removes identity-keyed authorization, delivery, and
 // security state before the user record disappears. Each operation is
 // idempotent, allowing a failed removal to be retried without restoring
@@ -54,10 +53,19 @@ type userRemovalCleanup struct {
 	sessionRegistry removedUserSecurityState
 }
 
+// Delete calls f.
+func (f securityStateFunc) Delete(ctx context.Context, email string) error {
+	return f(ctx, email)
+}
+
+// CleanupRemovedUser revokes everything keyed to email: project memberships,
+// role assignments, push devices, the two-factor enrollment, and the session
+// registry entry. It carries on past a step that fails and reports every
+// failure.
 func (c userRemovalCleanup) CleanupRemovedUser(ctx context.Context, email string) error {
 	// Removing a user revokes their access whatever the removing caller may
 	// manage, so cleanup is trusted internal work.
-	ctx = servicepermission.ContextWithSystemActor(ctx)
+	ctx = coreaccess.ContextWithSystemActor(ctx)
 	var cleanupErrors []error
 	if c.projects != nil {
 		projects, err := c.projects.List(ctx)

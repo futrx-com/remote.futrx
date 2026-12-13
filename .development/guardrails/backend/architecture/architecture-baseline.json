@@ -6,29 +6,5 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/integration/hostfs/workspace_instructions.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth_composition.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness_project_resolver.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/notifying_repositories.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project_chat_cleanup.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/services.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/user_removal_cleanup.go"
   }
 ]

@@ -5,10 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
-	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
-	wiring "github.com/futrx-com/remote.futrx.com/internal/service"
 	"slices"
 	"strings"
 	"testing"
@@ -16,10 +12,13 @@ import (
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
+	"github.com/futrx-com/remote.futrx.com/pkg/harnesstest"
 )
 
 type switchingProvider struct {
@@ -1200,14 +1199,10 @@ func codexHistoryInput(h harness.History, input string) (string, string, error) 
 }
 
 // harnessDescriptors returns the descriptor of every harness CLI compiled into
-// Remote, in the order internal/app lists them.
+// Remote, in the order the server lists them.
 func harnessDescriptors(t *testing.T) []harnessmodule.Descriptor {
 	t.Helper()
-	catalog, err := wiring.CompiledHarnesses(coreconfig.Host{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return catalog.Descriptors()
+	return harnesstest.Descriptors(t)
 }
 
 // harnessDescriptor returns one compiled-in harness CLI's descriptor.

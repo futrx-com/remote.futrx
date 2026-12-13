@@ -169,7 +169,7 @@ longer registered.
 - `core/lxd`, the shared LXD mechanics: `Runner`, `RunWithTimeout`,
   `WithOutput`, and `Publisher` for `integration/containerinstall`, and
   `SplitListenerAddr` for `integration/hostports`.
-- The wiring: `internal/service/services.go` opens the service
+- The wiring: `internal/app/composition.go` opens the service
   (`service.Open`) with the marketplace client, the project visibility, and
   the agent runtime, and `NewWorkspaceApplications` does the same for
   `cmd/upgrade-workspaces`; `cmd/remote/main.go` calls `service.OpenCatalog`,

@@ -1,11 +1,11 @@
-package service
+package app
 
 import (
 	"context"
 	"errors"
 	"testing"
 
-	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
@@ -31,25 +31,25 @@ func newTestPermissionIdentity() permissionTestIdentity {
 }
 
 func actorContext(email string) context.Context {
-	return servicepermission.ContextWithActor(context.Background(), servicepermission.UserActor(email))
+	return coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor(email))
 }
 
 // newPermissions builds a permission service the way the composition root does,
 // from the production catalog, with a membership adapter over access.
 func newPermissions(
 	ctx context.Context,
-	repo servicepermission.Repository,
-	identity servicepermission.IdentityDirectory,
+	repo coreaccess.Repository,
+	identity coreaccess.IdentityDirectory,
 	access projectservice.AccessRepository,
-) (*servicepermission.Service, error) {
-	registry, err := servicepermission.NewRegistry(
-		servicepermission.ManagementDefinitions(),
+) (*coreaccess.Service, error) {
+	registry, err := coreaccess.NewRegistry(
+		coreaccess.ManagementDefinitions(),
 		projectservice.PermissionDefinitions(),
 	)
 	if err != nil {
 		return nil, err
 	}
-	return servicepermission.NewService(ctx, registry, repo, identity, testMembership{access: access})
+	return coreaccess.NewService(ctx, registry, repo, identity, testMembership{access: access})
 }
 
 type testMembership struct {
@@ -60,14 +60,14 @@ func (m testMembership) HasAccess(ctx context.Context, projectID string, email s
 	if m.access == nil {
 		return false, nil
 	}
-	return m.access.Has(ctx, project.ID(projectID), servicepermission.NormalizeEmail(email))
+	return m.access.Has(ctx, project.ID(projectID), coreaccess.NormalizeEmail(email))
 }
 
 func TestPermissionPolicySurvivesRestartWithIdenticalDecisions(t *testing.T) {
 	dataDir := t.TempDir()
 	identity := newTestPermissionIdentity()
-	build := func() *servicepermission.Service {
-		store, err := servicepermission.NewFileStore(dataDir)
+	build := func() *coreaccess.Service {
+		store, err := coreaccess.NewFileStore(dataDir)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -77,29 +77,29 @@ func TestPermissionPolicySurvivesRestartWithIdenticalDecisions(t *testing.T) {
 		}
 		return service
 	}
-	check := servicepermission.Check{
-		Permission: servicepermission.PermissionRolesManage,
-		Scope:      servicepermission.PlatformScope(),
+	check := coreaccess.Check{
+		Permission: coreaccess.PermissionRolesManage,
+		Scope:      coreaccess.PlatformScope(),
 	}
 
 	first := build()
-	if _, err := first.SetAssignment(actorContext("admin@example.com"), servicepermission.AssignmentInput{
-		UserEmail: "member@example.com", Permission: servicepermission.PermissionRolesManage,
-		Effect: servicepermission.Allow, Scope: servicepermission.PlatformScope(),
+	if _, err := first.SetAssignment(actorContext("admin@example.com"), coreaccess.AssignmentInput{
+		UserEmail: "member@example.com", Permission: coreaccess.PermissionRolesManage,
+		Effect: coreaccess.Allow, Scope: coreaccess.PlatformScope(),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	decide := func(service *servicepermission.Service, email string) servicepermission.Decision {
+	decide := func(service *coreaccess.Service, email string) coreaccess.Decision {
 		decision, err := service.Evaluate(actorContext(email), check)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return decision
 	}
-	before := []servicepermission.Decision{decide(first, "member@example.com"), decide(first, "other@example.com")}
+	before := []coreaccess.Decision{decide(first, "member@example.com"), decide(first, "other@example.com")}
 
 	second := build()
-	after := []servicepermission.Decision{decide(second, "member@example.com"), decide(second, "other@example.com")}
+	after := []coreaccess.Decision{decide(second, "member@example.com"), decide(second, "other@example.com")}
 	if before[0] != after[0] || before[1] != after[1] {
 		t.Fatalf("decisions changed across a restart: before %+v, after %+v", before, after)
 	}
@@ -109,7 +109,7 @@ func TestPermissionPolicySurvivesRestartWithIdenticalDecisions(t *testing.T) {
 }
 
 func TestUserRemovalCleanupRemovesPermissionAssignmentsAndBindings(t *testing.T) {
-	store, err := servicepermission.NewFileStore(t.TempDir())
+	store, err := coreaccess.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,22 +119,22 @@ func TestUserRemovalCleanupRemovesPermissionAssignmentsAndBindings(t *testing.T)
 	}
 	admin := actorContext("admin@example.com")
 	for _, email := range []string{"member@example.com", "other@example.com"} {
-		if _, err := service.SetAssignment(admin, servicepermission.AssignmentInput{
-			UserEmail: email, Permission: servicepermission.PermissionRolesManage,
-			Effect: servicepermission.Allow, Scope: servicepermission.PlatformScope(),
+		if _, err := service.SetAssignment(admin, coreaccess.AssignmentInput{
+			UserEmail: email, Permission: coreaccess.PermissionRolesManage,
+			Effect: coreaccess.Allow, Scope: coreaccess.PlatformScope(),
 		}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	role, err := service.CreateRole(admin, servicepermission.RoleInput{
+	role, err := service.CreateRole(admin, coreaccess.RoleInput{
 		Name:  "Role managers",
-		Rules: []servicepermission.RoleRule{{Permission: servicepermission.PermissionRolesManage, Effect: servicepermission.Allow}},
+		Rules: []coreaccess.RoleRule{{Permission: coreaccess.PermissionRolesManage, Effect: coreaccess.Allow}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.BindRole(admin, servicepermission.BindingInput{
-		RoleID: role.ID, UserEmail: "member@example.com", Scope: servicepermission.PlatformScope(),
+	if _, err := service.BindRole(admin, coreaccess.BindingInput{
+		RoleID: role.ID, UserEmail: "member@example.com", Scope: coreaccess.PlatformScope(),
 	}); err != nil {
 		t.Fatal(err)
 	}

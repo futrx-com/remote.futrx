@@ -32,7 +32,6 @@ import (
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service"
 	"github.com/gorilla/websocket"
 )
 
@@ -174,7 +173,7 @@ func newChatRouteServices(t *testing.T, f *chatRouteFixture) {
 // chat in project Alpha (member@example.com is a member), and a chat in
 // project Beta (owner@example.com only).
 type chatRouteFixture struct {
-	services service.Services
+	services Services
 	projects *projectservice.Service
 	auth     *authservice.Service
 	alpha    string

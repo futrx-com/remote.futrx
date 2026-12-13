@@ -113,7 +113,7 @@ flowchart TD
 [`cmd/remote/main.go`](../../../backend/cmd/remote/main.go) calls the explicit
 composition root once. Project profiles configure
 [`containerstack.New`](../../../backend/cmd/internal/containerstack/stack.go),
-and [`service.New`](../../../backend/internal/service/services.go) builds one
+and [`app.NewServices`](../../../backend/internal/app/composition.go) builds one
 `module.Runtime` and injects it through each consumer's narrow interface. This
 keeps registration order, identity, auth, and metadata consistent across all
 views.
@@ -242,8 +242,8 @@ adapter can use them.
   switching back may resume it. Rewind clears current mappings; next-run
   preparation can inherit a safe checkpoint from retained branch history.
 
-See [`chat.Meta`](../../../backend/internal/service/chat/model.go),
-[`chat.Service.Fork`](../../../backend/internal/service/chat/service.go), and
+See [`chat.Meta`](../../../backend/internal/features/chat/chat.go),
+[`chat.Service.Fork`](../../../backend/internal/features/chat/service/service.go), and
 [`emitAgentEvent`](../../../backend/internal/features/run/service/relay.go).
 
 ## Skill consumers
@@ -373,7 +373,7 @@ cross several layers, but each piece still has one role:
 | --- | --- |
 | Must generic consumers know a stable provider promise before execution? | Add the smallest precise field or strategy to `module.Descriptor.Features`. |
 | Does support vary with CLI version, account, project, or environment? | Add normalized data to `harness.Capabilities` and discover it in each provider capability adapter. |
-| Does Remote own a workflow, authorization decision, state transition, or lifecycle? | Add an application service under `internal/service`; depend on a narrow provider-neutral port when native work is required. |
+| Does Remote own a workflow, authorization decision, state transition, or lifecycle? | Add it to a feature's `service/` under `internal/features`; depend on a narrow provider-neutral port when native work is required. |
 | Is this native CLI syntax, protocol, input translation, or output translation? | Keep it in `internal/features/harness/integration/<provider>`. Output parsers translate native output only. |
 | Does a run require files, packages, credentials, durable directories, or container preparation? | Extend the provisioning profile or shared preparer policy instead of copying setup into provider command code. |
 | Must the frontend list or invoke it? | Expose a normalized HTTP/WebSocket contract and implement generic frontend state/UI against that contract. |

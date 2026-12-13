@@ -1,9 +1,9 @@
-// Package app is the server's HTTP composition root: it builds every
-// feature's routes and sockets from the services, mounts them on one router,
-// and wraps the router in the platform middleware. Each feature is built in
-// the file named after it, the only file that may import that feature's
-// transport/, storage/, or integration/. internal/service still builds
-// the services.
+// Package app is the server's composition root. NewServices builds every
+// feature's service and the adapters between them; NewHTTPHandler builds
+// every feature's routes and sockets from those services, mounts them on one
+// router, and wraps the router in the platform middleware. Each feature's
+// outside systems and routes are built in the file named after it, the only
+// file that may import that feature's transport/ or integration/.
 package app
 
 import (
@@ -14,14 +14,13 @@ import (
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	coremiddleware "github.com/futrx-com/remote.futrx.com/internal/core/transport/middleware"
-	"github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
 // Dependencies are what the server's HTTP handler is built from: the
 // services, the built frontend, the data directory, the public hostname,
 // and the upload size cap.
 type Dependencies struct {
-	Services       service.Services
+	Services       Services
 	Static         fs.FS
 	DataDir        string
 	PublicHostname string

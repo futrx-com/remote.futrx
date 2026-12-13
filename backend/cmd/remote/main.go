@@ -43,7 +43,6 @@ import (
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
-	"github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
 func main() {
@@ -93,10 +92,11 @@ func main() {
 	// Application backends are compiled from the catalog's embedded Go source and
 	// run as child processes. Their binaries and per-instance data live beside
 	// the rest of the server's state so an uninstall leaves nothing behind.
-	appBackends := service.NewApplicationBackends(
+	appBackends := app.NewApplicationBackends(
 		filepath.Join(cfg.DataDir, applications.StoreDir),
 		appRegistry,
 		cfg.ApplicationGoTool,
+		os.Environ,
 		applicationEvents,
 	)
 	// Backends a previous server left running (it crashed or was killed before
@@ -123,7 +123,7 @@ func main() {
 	// Applications are installed through the same lxc runner, and an
 	// application that needs a host-side executable has it installed beneath
 	// the server's state directory, never into the host's own package set.
-	appContainers := service.NewApplicationContainers(lxcRunner, appRegistry, cfg.DataDir)
+	appContainers := app.NewApplicationContainers(lxcRunner, appRegistry, cfg.DataDir)
 
 	////////////////////////////////////////
 	// Persistence
@@ -154,10 +154,10 @@ func main() {
 	// concrete type. Auth reads users through a view without removal cleanup:
 	// cleanup needs the project service, which needs authorization, which
 	// needs auth. Only removal differs between the two views, and auth never
-	// removes users; the user service that service.New builds keeps cleanup.
+	// removes users; the user service that app.NewServices builds keeps cleanup.
 	// The project service opens its files here because the permission service
 	// reads project membership through it, and every project-scoped check in
-	// the project service then goes through the permission service: service.New
+	// the project service then goes through the permission service: app.NewServices
 	// configures a sibling over the same files with that authorizer.
 	projects, err := projectservice.Open(cfg.DataDir, project.WorkspaceRoot, containerStack.ProjectDependencies())
 	if err != nil {
@@ -181,7 +181,7 @@ func main() {
 		log.Fatalf("init permissions: %v", err)
 	}
 
-	serviceSet, err := service.New(ctx, service.Dependencies{
+	serviceSet, err := app.NewServices(ctx, app.ServiceDependencies{
 		PlatformInstructions:      string(harnessprovisioning.InstructionsTemplate(publicHostname)),
 		ReadWorkspaceInstructions: hostfs.ReadWorkspaceInstructions,
 
@@ -195,7 +195,7 @@ func main() {
 		HarnessContainers: containerStack.HarnessDependencies(),
 		ContainerStates:   containerStack.Lifecycle,
 		HarnessModules:    harnessModules,
-		HarnessOptions: service.HarnessOptions{
+		HarnessOptions: app.HarnessOptions{
 			CapabilityTimeout:          cfg.AgentCapabilityTimeout,
 			CapabilityCacheTTL:         harness.CapabilityCacheTTL,
 			DegradedCapabilityCacheTTL: harness.DegradedCapabilityCacheTTL,
@@ -216,6 +216,7 @@ func main() {
 		DataDir:              cfg.DataDir,
 		WorkspaceRoot:        project.WorkspaceRoot,
 		UpdateLifecycle:      updateLifecycle,
+		Home:                 host.Home,
 	})
 	if err != nil {
 		log.Fatalf("init services: %v", err)
@@ -302,12 +303,12 @@ const shutdownTimeout = 5 * time.Second
 // data directory and the deployment's account-security policy. It reads users through a view with no
 // removal cleanup; see the note where main calls it.
 func newAuthService(ctx context.Context, cfg coreconfig.Server, users *userservice.Service) (*authservice.Service, error) {
-	return service.NewAuth(
+	return app.NewAuth(
 		ctx,
 		cfg.DataDir,
 		users,
 		cfg.BaseURL,
-		service.AuthOptions{
+		app.AuthOptions{
 			PendingLoginTTL:     auth.PendingLoginTTL,
 			EnrollmentTTL:       auth.EnrollmentTTL,
 			RecoveryCodeCount:   auth.RecoveryCodeCount,

@@ -27,7 +27,6 @@ import (
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
 // adminGoldenFile is the recorded response of every audit and permissions
@@ -78,9 +77,9 @@ func TestAdminRoutesMatchTheGolden(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	authService, err := service.NewAuth(
+	authService, err := NewAuth(
 		ctx, t.TempDir(), userservice.New(usersStore), "https://remote.example.com",
-		service.AuthOptions{
+		AuthOptions{
 			PendingLoginTTL: 5 * time.Minute, EnrollmentTTL: 10 * time.Minute, RecoveryCodeCount: 10,
 			SessionHistoryLimit: 20, SetupTokenTTL: 30 * time.Minute,
 		},

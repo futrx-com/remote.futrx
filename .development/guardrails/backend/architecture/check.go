@@ -459,16 +459,12 @@ func (c *checker) checkImportName(f *sourceFile, spec *ast.ImportSpec, target st
 	}
 }
 
-// composes reports whether f may import a feature's transport/ or
-// integration/ (only the feature's own service/ opens its storage/): the
-// commands under cmd/ are composition roots, the legacy wiring package
-// composes until internal/app replaces it, and a legacy test may assemble
-// real implementations as the wiring does.
+// composes reports whether f, outside the features and internal/app, may
+// import a feature's transport/ or integration/ (only the feature's own
+// service/ opens its storage/): the commands under cmd/ are composition roots,
+// and a legacy test may assemble real implementations as the wiring does.
 func composes(f *sourceFile) bool {
-	if strings.HasPrefix(f.loc.dir, "cmd/") || legacyWiring[f.loc.dir] {
-		return true
-	}
-	return f.test && f.loc.zone == zoneLegacy
+	return strings.HasPrefix(f.loc.dir, "cmd/") || (f.test && f.loc.zone == zoneLegacy)
 }
 
 func featureImportProblem(layer, class, target string) string {

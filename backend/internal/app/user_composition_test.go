@@ -1,4 +1,4 @@
-package service
+package app
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
@@ -47,12 +47,12 @@ func (c *userCompositionCleanup) CleanupRemovedUser(_ context.Context, email str
 func TestNewUsersWiresAuthAuditAndRemovalCleanup(t *testing.T) {
 	ctx := context.Background()
 	authDir := t.TempDir()
-	if err := authstorage.New(authDir).CreateLocalAdmin(ctx, authfeature.LocalAdminCredential{
+	if err := authstorage.New(authDir).CreateLocalAdmin(ctx, auth.LocalAdminCredential{
 		Email: "local@example.com", PasswordHash: "unused",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	auth, err := NewAuth(ctx, authDir, nil, "https://remote.example.com", AuthOptions{
+	authService, err := NewAuth(ctx, authDir, nil, "https://remote.example.com", AuthOptions{
 		PendingLoginTTL: time.Minute, EnrollmentTTL: time.Minute, RecoveryCodeCount: 10,
 		SessionHistoryLimit: 20, SetupTokenTTL: time.Minute,
 	})
@@ -74,7 +74,7 @@ func TestNewUsersWiresAuthAuditAndRemovalCleanup(t *testing.T) {
 	}
 	audit := &userCompositionAudit{}
 	cleanup := &userCompositionCleanup{}
-	users := newUsers(directory, auth, audit, cleanup)
+	users := newUsers(directory, authService, audit, cleanup)
 	admin := coreaccess.Caller{Email: "owner@example.com", IsAdmin: true}
 
 	if _, err := users.SetRole(ctx, admin, "local@example.com", ""); !errors.Is(err, user.ErrCannotDemoteLocalAdmin) {
@@ -86,7 +86,7 @@ func TestNewUsersWiresAuthAuditAndRemovalCleanup(t *testing.T) {
 	if err := users.AuthorizeInvite(admin); !errors.Is(err, user.ErrGoogleSignInRequired) {
 		t.Fatalf("invite before Google sign-in = %v", err)
 	}
-	if err := auth.ConfigureGoogleOAuth(ctx, authfeature.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}); err != nil {
+	if err := authService.ConfigureGoogleOAuth(ctx, auth.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := users.Invite(ctx, admin, "new@example.com", ""); err != nil {

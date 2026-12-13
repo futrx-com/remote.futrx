@@ -315,7 +315,7 @@ context with the current prompt rather than inserting native historical turns.
 Reasoning, native protocol envelopes, collaboration telemetry and provider
 compaction state are not transferred. Native input limits can reject large
 transfers. See
-[`chat.ConversationRecords`](../../../../backend/internal/service/chat/handoffs.go)
+[`chat.ConversationRecords`](../../../../backend/internal/features/chat/handoffs.go)
 and the [conversation storage guide](../../conversation-storage.md#existing-native-sessions).
 
 Input composed during a run is queued as another Remote turn. Native

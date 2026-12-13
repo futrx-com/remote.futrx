@@ -1,4 +1,4 @@
-package service
+package app
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
+	pushservice "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 )
 
 type cleanupProjectRepository struct {
@@ -69,7 +69,7 @@ func TestUserRemovalCleanupRevokesProjectAccessAndPushDevices(t *testing.T) {
 		projects: projectService,
 		// Push is switched off here (no sender): removal still goes through
 		// the push service and reaches the stored devices.
-		subscriptions: servicepush.New(pushRepo, nil),
+		subscriptions: pushservice.New(pushRepo, nil),
 	}
 
 	if err := cleanup.CleanupRemovedUser(context.Background(), "member@example.com"); err != nil {

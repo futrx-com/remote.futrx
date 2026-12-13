@@ -1,4 +1,4 @@
-package service
+package app
 
 import (
 	"context"
@@ -10,12 +10,14 @@ import (
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 type stubCLIProvisioner struct{}
 
-func (stubCLIProvisioner) Ensure(context.Context, string, provisioning.CLISpec) error { return nil }
+func (stubCLIProvisioner) Ensure(context.Context, string, harnessprovisioning.CLISpec) error {
+	return nil
+}
 
 type serviceTestProvider struct {
 	id harnessservice.ProviderID
@@ -57,9 +59,9 @@ func TestNewAuthAllowsLocalAdminWithoutGoogleOAuth(t *testing.T) {
 }
 
 func TestNewRejectsPartialAgentContainerDependencies(t *testing.T) {
-	_, err := New(context.Background(), Dependencies{
+	_, err := NewServices(context.Background(), ServiceDependencies{
 		DataDir:           t.TempDir(),
-		HarnessContainers: provisioning.ContainerDependencies{CLI: stubCLIProvisioner{}},
+		HarnessContainers: harnessprovisioning.ContainerDependencies{CLI: stubCLIProvisioner{}},
 	})
 	if err == nil {
 		t.Fatal("expected partial agent container dependencies to fail")
@@ -78,7 +80,7 @@ func TestNewRejectsAuthenticatedDeploymentWithoutAgentAccessGate(t *testing.T) {
 		AuthInstructions: "Authenticate outside Remote.",
 		Features:         harnessmodule.Features{Skills: harnessmodule.SkillsNone},
 	}
-	factory, err := harnessmodule.NewFactory(descriptor, nil, func(harnessmodule.Dependencies, *provisioning.Profile) (harnessmodule.Components, error) {
+	factory, err := harnessmodule.NewFactory(descriptor, nil, func(harnessmodule.Dependencies, *harnessprovisioning.Profile) (harnessmodule.Components, error) {
 		binding := harnessauth.NewExternalBinding(descriptor.ID)
 		return harnessmodule.Components{
 			Provider: serviceTestProvider{id: descriptor.ID},
@@ -102,7 +104,7 @@ func TestNewRejectsAuthenticatedDeploymentWithoutAgentAccessGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = New(context.Background(), Dependencies{
+	_, err = NewServices(context.Background(), ServiceDependencies{
 		DataDir:        t.TempDir(),
 		Auth:           auth,
 		HarnessModules: catalog,

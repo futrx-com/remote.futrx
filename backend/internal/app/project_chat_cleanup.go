@@ -1,4 +1,4 @@
-package service
+package app
 
 import (
 	"context"
@@ -17,6 +17,8 @@ type projectChatCleanup struct {
 	cancel func(context.Context, chat.ID) error
 }
 
+// DeleteProjectChats cancels the run of and deletes every chat in the
+// project. It carries on past a chat that fails and reports every failure.
 func (cleanup projectChatCleanup) DeleteProjectChats(
 	ctx context.Context,
 	projectID project.ID,

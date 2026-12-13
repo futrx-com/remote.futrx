@@ -166,6 +166,6 @@ The main shell switches between three views without browser routing:
 
 - Frontend entry: [`frontend/src/App.tsx`](../../frontend/src/App.tsx)
 - Backend composition root: [`backend/cmd/remote/main.go`](../../backend/cmd/remote/main.go)
-- Service composition: [`backend/internal/service/services.go`](../../backend/internal/service/services.go)
+- Service composition: [`backend/internal/app/composition.go`](../../backend/internal/app/composition.go)
 - Container composition: [`backend/cmd/internal/containerstack/stack.go`](../../backend/cmd/internal/containerstack/stack.go)
 - Reverse proxy template: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)

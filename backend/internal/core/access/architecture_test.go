@@ -158,7 +158,7 @@ func TestEnforcingServicesDoNotDependOnAuthTransportOrStores(t *testing.T) {
 	enforcing := map[string]bool{}
 	sources := productionSources(t)
 	for _, source := range sources {
-		if !strings.HasPrefix(source.dir, "internal/service/") && source.dir != "internal/features/project/service" {
+		if source.dir != "internal/features/project/service" {
 			continue
 		}
 		if slices.Contains(source.imports, "core/access") {
@@ -186,9 +186,9 @@ func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 			"cmd/upgrade-workspaces/main.go",                        // root-run fleet maintenance has no user actor
 			"internal/features/push/service/audience.go",            // notification fan-out reads members
 			"internal/features/harness/integration/runner/quota.go", // internal quota sampling, outward reads are filtered
-			"internal/service/harness_project_resolver.go",          // agent runs start containers from background contexts
-			"internal/service/services.go",                          // application container readiness
-			"internal/service/user_removal_cleanup.go",              // removing a user revokes their access
+			"internal/app/harness_project_resolver.go",              // agent runs start containers from background contexts
+			"internal/app/composition.go",                           // application container readiness
+			"internal/app/user_removal_cleanup.go",                  // removing a user revokes their access
 			"internal/core/access/service.go",                       // RemoveUserPolicy cleanup
 		},
 		"SystemActor": {
