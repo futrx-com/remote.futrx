@@ -17,7 +17,10 @@ The preference is saved to your Remote user settings. Wait for the **Saved** sta
 ## Harnesses
 
 For an administrator, the **Harnesses** list is generated from the server's
-ordered harness catalog.
+ordered harness catalog. It has two tabs: **Built-in**, which opens first and
+lists the harnesses Remote ships with (Claude, Codex, Kimi, Antigravity), and
+**Model providers**, which lists the providers you have added to run Claude Code
+or Codex with other models. Each tab shows how many cards it holds.
 Each card uses the module label, authentication mode, current normalized
 status, and provider-owned instructions. Managed authorization-code and device
 flows expose the appropriate controls; external providers show their sign-in
@@ -79,8 +82,8 @@ Codex subscriptions.
 
 To add one:
 
-1. Open **Settings → Harnesses** and choose **Add provider** in the header of
-   **Other models with your API key**.
+1. Open **Settings → Harnesses**, switch to the **Model providers** tab, and
+   choose **Add provider**.
 2. Under **Run with**, pick **Claude Code** or **Codex**, then pick a provider.
    The dialog shows only the providers that CLI can use and you have not
    added yet.

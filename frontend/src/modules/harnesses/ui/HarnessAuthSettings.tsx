@@ -1,6 +1,6 @@
 import { ProviderIcon } from "@/core/ui/ProviderIcon.tsx";
 import { useHarnessAuthRegistry } from "@/core/hooks/useHarnessAuthRegistry.ts";
-import { Fragment } from "preact";
+import { Fragment, type JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   AgentAuthAccountsSnapshot,
@@ -12,6 +12,11 @@ import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { ACCOUNT_LABEL_MAX_LENGTH } from "@/modules/harnesses/constants/accounts.ts";
 import { usePairedProviderForm } from "@/modules/harnesses/hooks/usePairedProviderForm.ts";
 import { AddPairedProviderModal } from "@/modules/harnesses/ui/AddPairedProviderModal.tsx";
+import {
+  HarnessTabList,
+  harnessTabIds,
+  type HarnessTab,
+} from "@/modules/harnesses/ui/HarnessTabList.tsx";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import {
   Check,
@@ -54,12 +59,65 @@ export function HarnessAuthSettingsList({
     );
   }
 
+  const builtIn = harnessAuthRegistryService
+    .unpairedProviders(providers)
+    .map((entry) => <AgentAuthSettings key={entry.provider} entry={entry} />);
+
+  if (families.length === 0) {
+    return <div class="space-y-3">{builtIn}</div>;
+  }
+  return <HarnessSettingsTabs builtIn={builtIn} families={families} />;
+}
+
+type HarnessSettingsTab = "built-in" | "model-providers";
+
+// The harnesses Remote ships with, and the model providers an administrator
+// adds for Claude Code or Codex. Both panels stay mounted, so a half-typed
+// key or sign-in code survives a switch to the other tab.
+function HarnessSettingsTabs({
+  builtIn,
+  families,
+}: {
+  builtIn: JSX.Element[];
+  families: PairedHarnessFamily[];
+}) {
+  const { harnessAuthRegistryService } = useHarnessAuthRegistry();
+  const [tab, setTab] = useState<HarnessSettingsTab>("built-in");
+  const saved = families
+    .flatMap((item) => item.providers)
+    .filter((entry) => harnessAuthRegistryService.hasSavedLogin(entry));
+  const tabs: HarnessTab<HarnessSettingsTab>[] = [
+    { id: "built-in", label: "Built-in", count: builtIn.length },
+    { id: "model-providers", label: "Model providers", count: saved.length },
+  ];
+
   return (
     <div class="space-y-3">
-      {harnessAuthRegistryService.unpairedProviders(providers).map((entry) => (
-        <AgentAuthSettings key={entry.provider} entry={entry} />
-      ))}
-      {families.length > 0 && <PairedProvidersSettings families={families} />}
+      <HarnessTabList
+        label="Harnesses"
+        tabs={tabs}
+        selected={tab}
+        onSelect={setTab}
+      />
+      {tabs.map(({ id }) => {
+        const ids = harnessTabIds(id);
+        return (
+          <div
+            key={id}
+            id={ids.panel}
+            role="tabpanel"
+            aria-labelledby={ids.tab}
+            hidden={id !== tab}
+            class="space-y-3"
+          >
+            {id === "built-in" ? (
+              builtIn
+            ) : (
+              <PairedProvidersSettings families={families} saved={saved} />
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -70,28 +128,23 @@ export function HarnessAuthSettingsList({
 // provider.
 function PairedProvidersSettings({
   families,
+  saved,
 }: {
   families: PairedHarnessFamily[];
+  saved: AgentAuthProvider[];
 }) {
-  const { harnessAuthRegistryService } = useHarnessAuthRegistry();
   const { pairedProviderForm } = usePairedProviderForm();
   const [adding, setAdding] = useState(false);
-  const saved = families
-    .flatMap((item) => item.providers)
-    .filter((entry) => harnessAuthRegistryService.hasSavedLogin(entry));
   const allAdded = pairedProviderForm.allAdded(families);
 
   return (
-    <section class="space-y-3 rounded-md border border-line bg-tint p-3">
-      <div class="flex items-start gap-3">
+    <>
+      <div class="flex items-start gap-3 px-1">
         <div class="min-w-0 flex-1">
-          <div class="text-[14px] font-semibold leading-5 text-ink-100">
-            Other models with your API key
-          </div>
-          <div class="mt-1 text-[12px] leading-relaxed text-ink-300">
+          <div class="text-[12px] leading-relaxed text-ink-300">
             Run {families.map((item) => item.familyLabel).join(" or ")} with
-            another provider's models. Each provider you add appears in the
-            chat's agent list, such as "MiniMax (Claude)".
+            another provider's models, using your API key. Each provider you add
+            appears in the chat's agent list, such as "MiniMax (Claude)".
           </div>
           {allAdded && (
             <div
@@ -114,8 +167,10 @@ function PairedProvidersSettings({
         </button>
       </div>
       {saved.length === 0 && (
-        <div class="rounded border border-dashed border-line px-3 py-4 text-center text-[12px] text-ink-400">
-          No providers added yet.
+        <div class="rounded border border-dashed border-line px-3 py-6 text-center text-[12px] text-ink-400">
+          No providers added yet. Choose Add provider to run{" "}
+          {families.map((item) => item.familyLabel).join(" or ")} with another
+          provider's models.
         </div>
       )}
       {saved.map((entry) => (
@@ -127,7 +182,7 @@ function PairedProvidersSettings({
           onClose={() => setAdding(false)}
         />
       )}
-    </section>
+    </>
   );
 }
 
