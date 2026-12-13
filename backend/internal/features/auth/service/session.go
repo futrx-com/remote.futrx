@@ -11,10 +11,11 @@ import (
 // Session is the signed payload of a session cookie: who signed in, when it
 // was issued, and when it expires.
 type Session struct {
-	Email string `json:"email"`
-	Sub   string `json:"sub"`
-	Iat   int64  `json:"iat"`
-	Exp   int64  `json:"exp"`
+	IssuedAtNano int64  `json:"issuedAtNano,omitempty"`
+	Email        string `json:"email"`
+	Sub          string `json:"sub"`
+	Iat          int64  `json:"iat"`
+	Exp          int64  `json:"exp"`
 	// SID identifies this specific issued session. Empty for any session
 	// signed before this field existed (those still verify fine) and for
 	// accounts that have never turned on "single active session" or

@@ -90,6 +90,14 @@ type Options struct {
 // Option configures optional Service collaborators.
 type Option func(*Service)
 
+// PasswordChange carries the current password, replacement and optional 2FA
+// proof only for the lifetime of a password-change request.
+type PasswordChange struct {
+	Current string
+	New     string
+	Code    string
+}
+
 // WithAudit records sign-ins, the administrator claim, and Google OAuth
 // configuration changes to the audit log.
 func WithAudit(recorder coreaudit.Recorder) Option {
@@ -410,6 +418,7 @@ func (s *Service) SecuritySummary(ctx context.Context, email string) (SecuritySu
 		return SecuritySummary{}, err
 	}
 	return SecuritySummary{
+		PasswordSignIn:           s.local.isLocalAdmin(email),
 		TwoFactorEnabled:         s.twoFactor.Enabled(ctx, email),
 		RecoveryCodesRemaining:   s.twoFactor.RecoveryCodesRemaining(ctx, email),
 		SingleSessionEnabled:     prefs.SingleSessionEnabled,
@@ -714,11 +723,8 @@ func (s *Service) CurrentSession(ctx context.Context, cookieValue string) (*Sess
 	if s.IsLocalAdmin(session.Email) && session.Sub != "local-admin" {
 		return nil, auth.ErrLocalAdminPasswordOnly
 	}
-	// Single active session is one more account-scoped rule here, consulted
-	// only when the account has independently turned SingleSessionEnabled on
-	// (sessionRegistry.IsActive treats every session as active otherwise).
-	if !s.registry.IsActive(ctx, session.Email, session.SID) {
-		return nil, auth.ErrSessionSuperseded
+	if err := s.registry.IsActive(ctx, *session); err != nil {
+		return nil, err
 	}
 	return session, nil
 }
@@ -819,4 +825,59 @@ func (o Options) validate() error {
 		return err
 	}
 	return nil
+}
+
+// ChangePassword proves account ownership, invalidates older sessions, then
+// replaces the credential and issues a new session for the current browser.
+func (s *Service) ChangePassword(ctx context.Context, user User, change PasswordChange, ip, userAgent string) (string, error) {
+	// Hold one lock across the complete workflow: a losing concurrent request
+	// must verify against the winning credential before it can revoke anything.
+	s.local.claimMu.Lock()
+	defer s.local.claimMu.Unlock()
+
+	expected, err := s.local.verifyPassword(user.Email, change.Current)
+	if err != nil {
+		return "", err
+	}
+	record, err := s.twoFactor.Load(ctx, expected.Email)
+	if err != nil {
+		return "", auth.ErrPasswordNotChanged
+	}
+	if record != nil {
+		if change.Code == "" {
+			return "", auth.ErrTwoFactorCodeRequired
+		}
+		if _, err := s.twoFactor.VerifyChallenge(ctx, expected.Email, change.Code); err != nil {
+			if errors.Is(err, auth.ErrInvalidTwoFactorCode) || errors.Is(err, auth.ErrTwoFactorCodeReused) {
+				return "", err
+			}
+			return "", auth.ErrPasswordNotChanged
+		}
+	}
+	if change.New == change.Current {
+		return "", auth.ErrPasswordReuse
+	}
+	hash, err := HashPassword(change.New)
+	if err != nil {
+		if errors.Is(err, auth.ErrPasswordTooShort) || errors.Is(err, auth.ErrPasswordTooLong) {
+			return "", err
+		}
+		return "", auth.ErrPasswordNotChanged
+	}
+	if err := s.registry.RevokeSessionsBefore(ctx, expected.Email, time.Now()); err != nil {
+		return "", auth.ErrPasswordNotChanged
+	}
+	if err := s.local.replacePassword(ctx, expected, hash); err != nil {
+		if errors.Is(err, auth.ErrLocalAdminCredentialChanged) {
+			return "", auth.ErrLocalAdminCredentialChanged
+		}
+		return "", auth.ErrPasswordNotChangedSessionsRevoked
+	}
+	// Use the credential's canonical account identity, rather than propagating
+	// arbitrary caller metadata into the replacement password session.
+	cookie, err := s.IssueSession(ctx, localAdminUser(expected.Email), auth.SignInMethodPassword, ip, userAgent)
+	if err != nil {
+		return "", auth.ErrPasswordChangedSessionFailed
+	}
+	return cookie, nil
 }

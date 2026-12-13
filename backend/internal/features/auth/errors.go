@@ -41,3 +41,14 @@ var (
 	// cannot fire until the account has recovery codes.
 	ErrRecoveryCodeAlertRequiresTwoFactor = errors.New("enable two-factor authentication before turning on the recovery-code alert")
 )
+
+var (
+	ErrSessionRevoked                    = errors.New("session revoked by a password change")
+	ErrPasswordSignInUnavailable         = errors.New("this account does not sign in with a password")
+	ErrCurrentPasswordIncorrect          = errors.New("current password is incorrect")
+	ErrTwoFactorCodeRequired             = errors.New("two-factor code required")
+	ErrPasswordReuse                     = errors.New("new password must differ from the current password")
+	ErrPasswordNotChanged                = errors.New("password not changed")
+	ErrPasswordNotChangedSessionsRevoked = errors.New("password not changed; other sessions were signed out")
+	ErrPasswordChangedSessionFailed      = errors.New("password changed; sign in again with your new password")
+)

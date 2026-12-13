@@ -39,8 +39,10 @@ type SecurityPreferences struct {
 // persists: preferences, the currently active session id (single-session
 // enforcement), bounded history, and any pending alert.
 type SessionRegistryRecord struct {
-	Preferences     SecurityPreferences `json:"preferences"`
-	ActiveSessionID string              `json:"activeSessionId,omitempty"`
-	History         SessionHistory      `json:"history"`
-	Alert           *SecurityAlert      `json:"alert,omitempty"`
+	// Unix nanoseconds. Older cookies without a precise timestamp predate the first password change.
+	SessionsValidAfter int64               `json:"sessionsValidAfter,omitempty"`
+	Preferences        SecurityPreferences `json:"preferences"`
+	ActiveSessionID    string              `json:"activeSessionId,omitempty"`
+	History            SessionHistory      `json:"history"`
+	Alert              *SecurityAlert      `json:"alert,omitempty"`
 }

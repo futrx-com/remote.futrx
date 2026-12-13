@@ -108,7 +108,13 @@ func (a *TwoFactorAuthenticator) Load(ctx context.Context, email string) (*auth.
 	if err != nil {
 		return nil, err
 	}
-	a.SetCache(email, record)
+	// Another request may have published newer state during the store read.
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if current, ok := a.cache[email]; ok {
+		return current, nil
+	}
+	a.cache[email] = record
 	return record, nil
 }
 
