@@ -16,6 +16,22 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/updatecli"
 )
 
+func TestCheckoutTagUsesNearestReachableRelease(t *testing.T) {
+	dir := t.TempDir()
+	runGit(t, "", "init", "--quiet", dir)
+	runGit(t, dir, "config", "user.name", "Update Test")
+	runGit(t, dir, "config", "user.email", "update-test@example.invalid")
+	runGit(t, dir, "commit", "--allow-empty", "--quiet", "-m", "release")
+	runGit(t, dir, "tag", "0.43.3")
+	runGit(t, dir, "commit", "--allow-empty", "--quiet", "-m", "candidate")
+	runGit(t, dir, "tag", "nightly")
+
+	got, err := updatecli.New().CheckoutTag(context.Background(), dir)
+	if err != nil || got != "0.43.3" {
+		t.Fatalf("checkout tag = %q, error = %v", got, err)
+	}
+}
+
 func TestListRemoteTagsForCommitResolvesLightweightAndAnnotatedTags(t *testing.T) {
 	originDir := filepath.Join(t.TempDir(), "origin.git")
 	seedDir := filepath.Join(t.TempDir(), "seed")

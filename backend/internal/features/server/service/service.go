@@ -61,6 +61,7 @@ type Service struct {
 // HostClient reaches origin and starts the detached updater.
 // integration/updatecli implements it.
 type HostClient interface {
+	CheckoutTag(ctx context.Context, installDir string) (string, error)
 	ListRemoteTags(ctx context.Context, installDir string) ([]string, error)
 	ListRemoteTagsForCommit(ctx context.Context, installDir, commitPrefix string) ([]string, error)
 	ReadReleaseNotes(ctx context.Context, installDir, tag string) (string, error)
@@ -267,7 +268,7 @@ func (s *Service) Check(ctx context.Context, caller coreaccess.Caller) (Status, 
 			if resolveErr == nil {
 				result.UpdateAvailable = compareVersions(latestSegments, current) > 0
 				if result.UpdateAvailable {
-					result.UpdateKind = classifyUpdate(currentVersion, latest)
+					result.UpdateKind = s.updateKind(ctx, currentVersion, latest, tags)
 				}
 			} else {
 				result.Error = resolveErr.Error()
@@ -313,18 +314,12 @@ func (s *Service) Apply(ctx context.Context, caller coreaccess.Caller, tag strin
 		return s.currentStatus(), fmt.Errorf("%w: %s", server.ErrUnknownTag, tag)
 	}
 
-	// Resolution failures deliberately do not prevent an explicitly requested
-	// update. Passing the original version keeps classifyUpdate conservative:
-	// an untagged or ambiguous hash takes the infrastructure path.
-	currentVersion := s.currentVersion
-	if resolved, _, resolveErr := s.resolveCurrentRelease(ctx, tags); resolveErr == nil {
-		currentVersion = resolved
+	// An unresolved version can still take the full infrastructure path.
+	kind := server.UpdateKind(server.UpdateKindInfrastructure)
+	if current, _, resolveErr := s.resolveCurrentRelease(ctx, tags); resolveErr == nil {
+		kind = s.updateKind(ctx, current, tag, tags)
 	}
-	status, err = s.startUpdate(ctx, startedBy, currentVersion, tag)
-	if err != nil {
-		return status, err
-	}
-	return status, nil
+	return s.startUpdate(ctx, startedBy, tag, kind)
 }
 
 // StartLifecycleReconciler delivers terminal update events from the durable
@@ -414,18 +409,31 @@ func (s *Service) currentStatus() Status {
 	return s.statusLocked()
 }
 
+// updateKind allows an application deployment only when both the running
+// binary and its checkout are on the target release line. The deploy script
+// prunes withdrawn tags, so neither baseline can rely on a local-only tag.
+func (s *Service) updateKind(ctx context.Context, current, target string, tags []string) server.UpdateKind {
+	if !containsTag(tags, current) || classifyUpdate(current, target) != server.UpdateKindApplication {
+		return server.UpdateKindInfrastructure
+	}
+	checkout, err := s.host.CheckoutTag(ctx, s.installDir)
+	if err != nil || !containsTag(tags, checkout) {
+		return server.UpdateKindInfrastructure
+	}
+	return classifyUpdate(checkout, target)
+}
+
 // startUpdate clears the previous run, records the preparing phase, announces
 // the start, and launches the detached updater. Only one launch may be in
 // flight, and none while the previous run is still alive.
-func (s *Service) startUpdate(ctx context.Context, startedBy, currentVersion, tag string) (Status, error) {
+func (s *Service) startUpdate(ctx context.Context, startedBy, tag string, kind server.UpdateKind) (Status, error) {
 	s.mu.Lock()
 	if s.launching {
 		status := s.statusLocked()
 		s.mu.Unlock()
 		return status, server.ErrUpdateInProgress
 	}
-	// Capture the previous run BEFORE reset so we can reuse its classification
-	// on retry; reset clears run.json as part of the fresh-slate contract.
+	// Capture any unfinished infrastructure work before Reset clears run.json.
 	prevRun := s.runStatus()
 	if prevRun != nil && prevRun.State == server.RunStateRunning {
 		status := s.statusLocked()
@@ -437,14 +445,10 @@ func (s *Service) startUpdate(ctx context.Context, startedBy, currentVersion, ta
 		s.mu.Unlock()
 		return status, err
 	}
-	// A failed infrastructure update may have already replaced the binary,
-	// so classifyUpdate against currentVersion would collapse to an
-	// application-only deploy and skip the host convergence that actually
-	// failed. Fall back to the previous failed run's kind when retrying
-	// toward the same target.
-	kind := classifyUpdate(currentVersion, tag)
-	if prevRun != nil && prevRun.State == server.RunStateFailed && prevRun.Target == tag && prevRun.UpdateKind != "" {
-		kind = prevRun.UpdateKind
+	// A failed infrastructure run may already have replaced the binary.
+	// Preserve that requirement, but let an application retry escalate.
+	if prevRun != nil && prevRun.State == server.RunStateFailed && prevRun.Target == tag && prevRun.UpdateKind == server.UpdateKindInfrastructure {
+		kind = server.UpdateKindInfrastructure
 	}
 	message := "Preparing the infrastructure update"
 	if kind == server.UpdateKindApplication {

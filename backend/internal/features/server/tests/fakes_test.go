@@ -24,6 +24,7 @@ var (
 // fakeHost stands in for integration/updatecli. It records every call and
 // every updater it was asked to start.
 type fakeHost struct {
+	checkoutTag string
 	tags        []string
 	tagsErr     error
 	tagsCalls   int
@@ -41,6 +42,13 @@ type fakeHost struct {
 	alive       bool
 	startErr    error
 	beforeStart func()
+}
+
+func (f *fakeHost) CheckoutTag(context.Context, string) (string, error) {
+	if f.checkoutTag == "" {
+		return "", errors.New("no release tag found")
+	}
+	return f.checkoutTag, nil
 }
 
 func (f *fakeHost) ListRemoteTags(context.Context, string) ([]string, error) {

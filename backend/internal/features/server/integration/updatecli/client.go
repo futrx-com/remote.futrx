@@ -33,6 +33,16 @@ type remoteTagRef struct {
 // New returns a Client.
 func New() Client { return Client{} }
 
+// CheckoutTag reads the same local release as infra/deploy-app.sh without
+// fetching tags or changing the checkout.
+func (Client) CheckoutTag(ctx context.Context, installDir string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, server.RemoteTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "git", "-C", installDir, "describe", "--tags",
+		"--abbrev=0", "--match", "[0-9]*", "--match", "v[0-9]*", "HEAD").Output()
+	return strings.TrimSpace(string(out)), err
+}
+
 // ListRemoteTags returns the tag names on the checkout's origin remote,
 // reusing whatever credentials are embedded in its git config. Annotated
 // tags appear once (the "^{}" peel lines are folded into their tag).

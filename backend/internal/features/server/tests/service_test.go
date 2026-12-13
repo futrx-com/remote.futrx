@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
@@ -156,7 +157,8 @@ func TestClassifyUpdate(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			host := &fakeHost{tags: []string{c.target}, pid: 4242, alive: true}
+			base, _, _ := strings.Cut(c.current, "-")
+			host := &fakeHost{checkoutTag: base, tags: []string{base, c.target}, pid: 4242, alive: true}
 			if _, err := newTestService(c.current, "/opt/x", t.TempDir(), host).Apply(context.Background(), admin, c.target); err != nil {
 				t.Fatalf("Apply: %v", err)
 			}
@@ -207,10 +209,60 @@ func TestCheckComparesAgainstDescribeOutput(t *testing.T) {
 }
 
 func TestCheckReportsApplicationUpdateWithinReleaseLine(t *testing.T) {
-	host := &fakeHost{tags: []string{"0.3.1", "0.3.2"}}
+	host := &fakeHost{checkoutTag: "0.3.1", tags: []string{"0.3.1", "0.3.2"}}
 	status := check(t, newTestService("0.3.1", "/opt/x", t.TempDir(), host))
 	if status.LastCheck.UpdateKind != server.UpdateKindApplication {
 		t.Fatalf("last check = %+v, want application update", status.LastCheck)
+	}
+}
+
+func TestUpdateRequiresPublishedMatchingBaselines(t *testing.T) {
+	for _, tc := range []struct {
+		name, version, checkout string
+		published               bool
+	}{
+		{"withdrawn tag still local", "0.44.0", "0.44.0", false},
+		{"withdrawn candidate baseline", "qa-0.44.0-2abecdb69d27", "0.43.3", false},
+		{"candidate on another line", "qa-0.44.0-2abecdb69d27", "0.43.3", true},
+		{"unknown checkout", "0.44.0", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			host := &fakeHost{checkoutTag: tc.checkout, tags: []string{"0.43.3", "0.44.1"}, pid: 4242, alive: true}
+			if tc.published {
+				host.tags = append(host.tags, "0.44.0")
+			}
+			svc := newTestService(tc.version, "/opt/x", t.TempDir(), host)
+			last := check(t, svc).LastCheck
+			if !last.UpdateAvailable || last.UpdateKind != server.UpdateKindInfrastructure {
+				t.Fatalf("check = %+v, want infrastructure update", last)
+			}
+			if _, err := svc.Apply(context.Background(), admin, "0.44.1"); err != nil {
+				t.Fatal(err)
+			}
+			if got := host.launches[0].Kind; got != server.UpdateKindInfrastructure {
+				t.Fatalf("applied %s, want infrastructure", got)
+			}
+		})
+	}
+}
+
+func TestRetryRechecksWithdrawnApplicationBaseline(t *testing.T) {
+	host := &fakeHost{checkoutTag: "0.44.0", tags: []string{"0.44.0", "0.44.1"}, pid: 4242}
+	svc := newTestService("0.44.0", "/opt/x", t.TempDir(), host)
+	if _, err := svc.Apply(context.Background(), admin, "0.44.1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := host.launches[0].Kind; got != server.UpdateKindApplication {
+		t.Fatalf("first attempt = %s, want application", got)
+	}
+	writeDone(t, host.launches[0].DonePath, 1, 1)
+	host.tags = []string{"0.43.3", "0.44.1"}
+	host.checkoutTag = "0.43.3"
+	if _, err := svc.Apply(context.Background(), admin, "0.44.1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := host.launches[1].Kind; got != server.UpdateKindInfrastructure {
+		t.Fatalf("retry = %s, want infrastructure", got)
 	}
 }
 
@@ -242,7 +294,7 @@ func TestHashStampedReleaseUsesResolvedBaselineForCheckAndApply(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			host := &fakeHost{
-				tags: test.tags, commitTags: []string{test.baseline}, pid: 4242, alive: true,
+				checkoutTag: test.baseline, tags: test.tags, commitTags: []string{test.baseline}, pid: 4242, alive: true,
 			}
 			svc := newTestService(test.currentVersion, "/opt/x", t.TempDir(), host)
 
@@ -509,7 +561,7 @@ func TestReconcileLifecycleCheckpointsTerminalEventAcrossRestart(t *testing.T) {
 }
 
 func TestApplyStartsApplicationDeploymentWithinReleaseLine(t *testing.T) {
-	host := &fakeHost{tags: []string{"0.3.1", "0.3.2"}, pid: 4242, alive: true}
+	host := &fakeHost{checkoutTag: "0.3.1", tags: []string{"0.3.1", "0.3.2"}, pid: 4242, alive: true}
 	svc := newTestService("0.3.1", "/opt/x", t.TempDir(), host)
 	status, err := svc.Apply(context.Background(), admin, "0.3.2")
 	if err != nil {
@@ -570,6 +622,7 @@ func TestApplyRetryPreservesInfrastructureKind(t *testing.T) {
 	// step rebuilt it before failing. A naive classification would now
 	// return application; the retry must instead re-use the failed kind.
 	svc2 := newTestService("0.12.0", "/opt/x", dataDir, host)
+	host.checkoutTag = "0.12.0"
 	host.alive = true
 	if _, err := svc2.Apply(context.Background(), admin, "0.12.0"); err != nil {
 		t.Fatalf("retry Apply: %v", err)
@@ -584,7 +637,7 @@ func TestApplyRetryPreservesInfrastructureKind(t *testing.T) {
 // against the exact same target reuses the failed run's kind.
 func TestApplyRetryReclassifiesWhenTargetChanges(t *testing.T) {
 	dataDir := t.TempDir()
-	host := &fakeHost{tags: []string{"0.11.0", "0.12.0"}, pid: 4242}
+	host := &fakeHost{checkoutTag: "0.11.0", tags: []string{"0.11.0", "0.12.0"}, pid: 4242}
 	svc := newTestService("0.11.0", "/opt/x", dataDir, host)
 
 	if _, err := svc.Apply(context.Background(), admin, "0.12.0"); err != nil {
@@ -709,7 +762,7 @@ func TestCheckReportsAnUnreachableOrigin(t *testing.T) {
 // --dirty` output for an untagged checkout, which carries the commit before
 // the suffix.
 func TestCheckResolvesADirtyHashStampedBuild(t *testing.T) {
-	host := &fakeHost{tags: []string{"0.20.1", "0.20.4"}, commitTags: []string{"0.20.1"}}
+	host := &fakeHost{checkoutTag: "0.20.1", tags: []string{"0.20.1", "0.20.4"}, commitTags: []string{"0.20.1"}}
 	status := check(t, newTestService("42989fe-dirty", "/opt/x", t.TempDir(), host))
 	if host.commitQuery != "42989fe" {
 		t.Fatalf("commit lookup = %q, want 42989fe", host.commitQuery)

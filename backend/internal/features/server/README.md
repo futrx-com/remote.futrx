@@ -16,12 +16,12 @@ Updating the installed server to a newer release from its checkout's origin:
   a `qa-` candidate stamp is resolved through one origin lookup, cached while
   that tag still exists. A build that cannot be resolved never claims to be
   up to date.
-- Which deployment path a release takes: `application` (redeploy only) when
-  the running release and the target share a major and minor version, and
-  `infrastructure` (full host convergence) otherwise, including for any
-  legacy or unresolved version. Retrying a failed infrastructure update
-  toward the same target keeps the infrastructure path, even when the failed
-  run already replaced the binary.
+- An `application` update requires the running version and the checkout's
+  nearest release tag to both exist on origin and share the target's major
+  and minor version. Otherwise Remote selects the full `infrastructure`
+  update. Each application retry checks both versions again. A failed
+  infrastructure update keeps the full path on retry for the same target,
+  even if it already replaced the binary.
 - The single update run. The updater runs detached from the service unit and
   survives the backend restart it causes. Only one run may be alive at a
   time. Its state is rebuilt from disk: the done marker decides the outcome,
