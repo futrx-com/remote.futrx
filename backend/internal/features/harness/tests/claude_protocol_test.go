@@ -216,3 +216,67 @@ func TestClaudeCompletionCarriesOnlyLastMainThreadContext(t *testing.T) {
 		t.Fatalf("wrong context at completion: %+v", events)
 	}
 }
+
+// TestClaudeProtocolTaskNotificationOnResume replays the two results Claude
+// Code 2.1.346 emits when it reports an unfinished background shell on resume.
+// Only the answer to the prompt may start the runner's exit timer.
+func TestClaudeProtocolTaskNotificationOnResume(t *testing.T) {
+	decoder := claudeNewDecoder(t, service.RunRequest{ResumeID: "s1"})
+	lifecycle := adapter.NewLifecycle(claude.Adapter{}.Manifest().Features.Turns)
+	if err := lifecycle.Sent(adapter.Input{Kind: adapter.InputTurn, Message: adapter.TextMessage("check job")}); err != nil {
+		t.Fatal(err)
+	}
+	observe := func(line string) {
+		t.Helper()
+		for _, event := range decoder.decode(line) {
+			if _, err := lifecycle.Observe(event); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, line := range []string{
+		`{"type":"system","subtype":"task_notification","status":"stopped","reason":"unfinished_at_resume"}`,
+		`{"type":"system","subtype":"init","session_id":"s1"}`,
+		`{"type":"result","subtype":"success","origin":{"kind":"task-notification"},"num_turns":0,"is_error":false,"result":""}`,
+		`{"type":"system","subtype":"init","session_id":"s1"}`,
+		`{"type":"assistant","uuid":"answer","message":{"content":[{"type":"text","text":"Done."}]}}`,
+	} {
+		observe(line)
+		if lifecycle.Settled() {
+			t.Fatalf("premature completion after %s", line)
+		}
+	}
+	observe(`{"type":"result","subtype":"success","num_turns":2,"result":"Done."}`)
+	outcome := lifecycle.Exited(nil)
+	if outcome.Result != adapter.ResultCompleted || outcome.Turns != 1 || outcome.Last.Checkpoint != "answer" {
+		t.Fatalf("unexpected outcome: %+v", outcome)
+	}
+}
+
+// TestClaudeProtocolZeroTurnResults keeps local commands and failures visible.
+func TestClaudeProtocolZeroTurnResults(t *testing.T) {
+	decoder := claudeNewDecoder(t, service.RunRequest{})
+	if events := decoder.decode(`{"type":"result","subtype":"success","local_command":"model","num_turns":0,"result":"Current model: Opus"}`); len(events) != 1 || events[0].Kind != adapter.EventTurnCompleted {
+		t.Fatalf("lost local command: %+v", events)
+	}
+	if events := decoder.decode(`{"type":"result","is_error":true,"num_turns":0,"origin":{"kind":"task-notification"},"result":"failed"}`); len(events) != 1 || events[0].Kind != adapter.EventFailed {
+		t.Fatalf("lost failure: %+v", events)
+	}
+}
+
+// TestClaudeProtocolFollowUpStartsBeforeText checks that the runner sees
+// a new request even while Claude is still waiting for its first token.
+func TestClaudeProtocolFollowUpStartsBeforeText(t *testing.T) {
+	decoder := claudeNewDecoder(t, service.RunRequest{})
+	decoder.decode(`{"type":"result","subtype":"success","num_turns":1,"result":"First answer"}`)
+	decoder.decode(`{"type":"system","subtype":"task_notification","status":"completed"}`)
+	const requesting = `{"type":"system","subtype":"status","status":"requesting"}`
+	events := decoder.decode(requesting)
+	if len(events) != 2 || events[0].Kind != adapter.EventTurnStarted || events[0].Origin != adapter.OriginAgent ||
+		events[1].Kind != adapter.EventContent || events[1].Content.Type != service.EventSystem {
+		t.Fatalf("follow-up request = %+v", events)
+	}
+	if events := decoder.decode(requesting); len(events) != 1 || events[0].Kind != adapter.EventContent {
+		t.Fatalf("repeated status opened another turn: %+v", events)
+	}
+}

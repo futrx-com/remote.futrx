@@ -29,6 +29,9 @@ type protocol struct {
 	// assistantError is the error code of the last main-thread assistant
 	// message, which explains a failed result that follows it.
 	assistantError string
+	// betweenTurns marks the gap between an answer and a possible
+	// follow-up triggered by a background task in the same process.
+	betweenTurns bool
 }
 
 // streamMsg is the part of one stream-json line the protocol reads.
@@ -37,6 +40,7 @@ type streamMsg struct {
 	Type            string          `json:"type"`
 	UUID            string          `json:"uuid,omitempty"`
 	Subtype         string          `json:"subtype,omitempty"`
+	Status          string          `json:"status,omitempty"`
 	SessionID       string          `json:"session_id,omitempty"`
 	Model           string          `json:"model,omitempty"`
 	Message         json.RawMessage `json:"message,omitempty"`
@@ -58,6 +62,9 @@ type streamMsg struct {
 	TotalCostUSD *float64 `json:"total_cost_usd,omitempty"`
 	DurationMs   int64    `json:"duration_ms,omitempty"`
 	NumTurns     int64    `json:"num_turns,omitempty"`
+	Origin       struct {
+		Kind string `json:"kind"`
+	} `json:"origin,omitempty"`
 }
 
 // streamInner is the API streaming event inside a stream_event line, such as
@@ -176,6 +183,12 @@ func (d *decoding) decode() {
 			d.content(service.EventQuotaUpdated, func(e *service.Event) { e.Quota = &quota })
 		}
 	case "system":
+		// A follow-up may spend the entire exit grace waiting for a token.
+		// The first request of the original prompt is already pending.
+		if p.betweenTurns && raw.Subtype == "status" && raw.Status == "requesting" {
+			p.betweenTurns = false
+			d.events = append(d.events, adapter.Event{Kind: adapter.EventTurnStarted, Origin: adapter.OriginAgent})
+		}
 		d.content(service.EventSystem, func(e *service.Event) {
 			e.Subtype, e.Data, e.ItemKind = raw.Subtype, raw.Message, service.ItemSystem
 		})
@@ -286,8 +299,15 @@ func (d *decoding) user() {
 // type when the line or the assistant message before it names one.
 func (d *decoding) result() {
 	p, raw := d.protocol, d.raw
+	// On resume, Claude may acknowledge an unfinished background task
+	// before processing the prompt. Completing the turn here would start
+	// the runner's exit timer while the real request is still pending.
+	if !raw.IsError && raw.NumTurns == 0 && raw.Origin.Kind == "task-notification" {
+		return
+	}
 	usage := p.usage(raw)
 	if !raw.IsError {
+		p.betweenTurns = true
 		d.events = append(d.events, adapter.Event{
 			Kind: adapter.EventTurnCompleted, Usage: &usage, Checkpoint: p.checkpoint, ContextTokens: p.contextTokens,
 		})
