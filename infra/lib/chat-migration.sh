@@ -19,8 +19,15 @@ remote_check_storage_compatibility() {
     esac
 }
 
+# Caddy can serve this public HTML while systemd swaps the backend process.
+# Keep it outside DATA_DIR so Caddy needs no access to private application data.
+remote_clear_upgrade_page() {
+    rm -f -- "${FUTRX_UPGRADE_PAGE_DIR:-/run/remote-futrx-upgrade}/updating.html"
+}
+
 remote_migrate_conversations() (
-    local binary="$1" data_dir="$2" service_name="$3"
+    local binary="$1" data_dir="$2" service_name="$3" source_dir="$4" version="$5"
+    local page_dir="${FUTRX_UPGRADE_PAGE_DIR:-/run/remote-futrx-upgrade}"
     remote_check_storage_compatibility "$binary" "$data_dir" || return 1
     if [ "$(remote_storage_version "$binary" || true)" != "conversations-sqlite-v2" ]; then
         return 0
@@ -39,6 +46,9 @@ remote_migrate_conversations() (
     rm -f -- "$screen/ready" "$screen/progress" || return 1
     # Keep failures visible across restarts. A retry clears the previous status.
     trap 'if [ -d "$screen" ]; then printf failed > "$screen/progress"; fi' EXIT
+    install -d -m 0755 "$page_dir" || return 1
+    install -m 0644 "$source_dir/backend/cmd/remote/migration_screen.html" "$page_dir/updating.tmp" || return 1
+    mv -f "$page_dir/updating.tmp" "$page_dir/updating.html" || return 1
     echo "==> Starting the migration progress screen (chat writes paused)"
     systemctl restart "$service_name" || return 1
     local attempt
@@ -51,6 +61,10 @@ remote_migrate_conversations() (
         return 1
     fi
     FUTRX_MIGRATION_SCREEN=1 DATA_DIR="$data_dir" "$binary" migrate-chats || return 1
+    # Release scripts run after the chat import, while the screen still owns
+    # the HTTP port and the importer has released the conversation lock.
+    rm -f -- "$screen/progress" || return 1
+    remote_run_host_migrations "$source_dir" "$data_dir" "$version" --offline || return 1
     rm -f -- "$screen/ready" "$screen/progress" "$screen/progress.tmp" || return 1
     rmdir "$screen" || return 1
     trap - EXIT
