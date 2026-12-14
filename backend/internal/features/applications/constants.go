@@ -365,10 +365,3 @@ const (
 	// MaxPermissionKeyLength mirrors the core access key length limit.
 	MaxPermissionKeyLength = 100
 )
-
-const (
-	// ReservedUseAction gates a project installation and ReservedHostUseAction
-	// a global one. An application opts in by declaring the action.
-	ReservedUseAction     = "use"
-	ReservedHostUseAction = "host-use"
-)

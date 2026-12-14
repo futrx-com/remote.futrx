@@ -32,9 +32,9 @@ func newPermissionGate(authorizer Authorizer) *permissionGate {
 // reservedAction is the action that gates an installation of the given scope.
 func reservedAction(instance applications.Instance) (action, scope string) {
 	if instance.Scope == applications.ScopeProject {
-		return applications.ReservedUseAction, applications.PermissionScopeProject
+		return applications.ReservedActionUse, applications.PermissionScopeProject
 	}
-	return applications.ReservedHostUseAction, applications.PermissionScopePlatform
+	return applications.ReservedActionHostUse, applications.PermissionScopePlatform
 }
 
 // declares reports whether application declares action at scope.

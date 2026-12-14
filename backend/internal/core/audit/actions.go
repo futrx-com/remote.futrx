@@ -61,6 +61,7 @@ const (
 	ActionWorkspaceTerminalClose   = "workspace.terminal.close"
 
 	ActionApplicationPermissionsReplaced = "application.permissions.replaced"
+	ActionApplicationOpen                = "application.open"
 )
 
 // Target types recorded alongside an action.

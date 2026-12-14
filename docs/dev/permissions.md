@@ -279,7 +279,9 @@ assignments/bindings and affected role rules using a binary that understands
 them. Confirm that every remaining key and scope exists in the target binary.
 Do not hand-edit a live policy or weaken validation to force an old binary to
 start. Restoring an older policy snapshot also discards subsequent revocations;
-reconcile those revocations before restoration.
+reconcile those revocations before restoration. Application-declared `app.*`
+keys carry the same hazard; see Compatibility in
+[chapter 26](installable-applications/26-application-permissions.md).
 
 ## Audit contracts
 

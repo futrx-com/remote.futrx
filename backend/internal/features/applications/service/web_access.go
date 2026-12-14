@@ -59,7 +59,7 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 	if s.audit != nil && (builtin || gated) {
 		event := "workspace.application.open"
 		if gated {
-			event = "application.open"
+			event = coreaudit.ActionApplicationOpen
 		}
 		defer func() {
 			entry := coreaudit.Success(event, coreaudit.Target{Type: coreaudit.TargetProject, ID: instance.ProjectID}, coreaudit.Meta{"applicationId": instance.ApplicationID, "instanceId": instance.ID})

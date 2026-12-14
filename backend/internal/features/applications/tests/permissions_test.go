@@ -226,3 +226,88 @@ func TestPersistedStrictPackageKeepsPermissions(t *testing.T) {
 		t.Fatalf("permissions = %+v, want %+v", application.Permissions, want)
 	}
 }
+
+// TestManifestValidationMatchesCoreRegistry pins that what the manifest
+// validator accepts is always accepted by the core registry: an accepted
+// application must yield definitions that pass Definition.Validate and install
+// into a fresh registry through ReplaceApplicationDefinitions, and the manifest
+// validator may be stricter than the core, never looser.
+func TestManifestValidationMatchesCoreRegistry(t *testing.T) {
+	type permission = service.ApplicationPermission
+	one := func(action, scope, baseline string) []permission {
+		return []permission{{Action: action, Description: "Does it.", Scope: scope, Baseline: baseline}}
+	}
+	both := []applications.Scope{applications.ScopeProject, applications.ScopeGlobal}
+	projectOnly := []applications.Scope{applications.ScopeProject}
+	globalOnly := []applications.Scope{applications.ScopeGlobal}
+	// An id of length n leaves 100-n-5 characters ("app." and "." are 5) for
+	// the action.
+	idOf := func(n int) string { return strings.Repeat("a", n) }
+	actionOf := func(n int) string { return strings.Repeat("b", n) }
+
+	for _, test := range []struct {
+		name        string
+		id          string
+		scopes      []applications.Scope
+		permissions []permission
+	}{
+		{"key length 100", idOf(50), both, one(actionOf(45), "project", "")},
+		{"key length 101", idOf(50), both, one(actionOf(46), "project", "")},
+		{"single character segments", "a", both, one("b", "project", "")},
+		{"hyphenated segments", "my-app", both, one("do-it-2", "project", "")},
+		{"trailing hyphen", "my-app", both, one("do-", "project", "")},
+		{"leading hyphen", "my-app", both, one("-do", "project", "")},
+		{"double hyphen", "my-app", both, one("do--it", "project", "")},
+		{"leading digit action", "my-app", both, one("2do", "project", "")},
+		{"digit-leading id", "1app", both, one("do", "project", "")},
+		{"id with underscore", "my_app", both, one("do", "project", "")},
+		{"uppercase action", "my-app", both, one("Do", "project", "")},
+		{"empty action", "my-app", both, one("", "project", "")},
+		{"baseline none", "my-app", both, one("do", "project", "none")},
+		{"baseline admin", "my-app", both, one("do", "platform", "admin")},
+		{"baseline authenticated", "my-app", both, one("do", "platform", "authenticated")},
+		{"baseline project-member project", "my-app", both, one("do", "project", "project-member")},
+		{"baseline project-member platform", "my-app", both, one("do", "platform", "project-member")},
+		{"baseline unknown", "my-app", both, one("do", "project", "everyone")},
+		{"project scope on global-only app", "my-app", globalOnly, one("do", "project", "")},
+		{"platform scope on project-only app", "my-app", projectOnly, one("do", "platform", "")},
+		{"platform scope on global-only app", "my-app", globalOnly, one("do", "platform", "admin")},
+		{"unknown scope", "my-app", both, one("do", "provider-account", "")},
+		{"empty scope", "my-app", both, one("do", "", "")},
+		{"reserved use project", "my-app", both, one("use", "project", "project-member")},
+		{"reserved use platform", "my-app", both, one("use", "platform", "")},
+		{"reserved host-use platform", "my-app", both, one("host-use", "platform", "admin")},
+		{"reserved host-use project", "my-app", both, one("host-use", "project", "")},
+		{"two permissions", "my-app", both, append(one("a", "project", ""), one("b", "platform", "")...)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			application := permissionApp()
+			application.ID = test.id
+			application.Scopes = test.scopes
+			application.Permissions = test.permissions
+
+			accepted := catalogValidate(t, application) == nil
+			definitions := service.PermissionDefinitions([]service.Application{application})
+
+			coreOK := len(definitions) == len(test.permissions)
+			for _, definition := range definitions {
+				if definition.Validate() != nil {
+					coreOK = false
+				}
+			}
+			if coreOK {
+				registry, err := coreaccess.NewRegistry(coreaccess.ManagementDefinitions())
+				if err != nil {
+					t.Fatalf("new registry: %v", err)
+				}
+				coreOK = registry.ReplaceApplicationDefinitions(definitions) == nil
+			}
+			// The manifest adds application-level rules the core cannot know
+			// (declared app scopes, reserved actions), so it may reject what
+			// the core would take. It must never accept what the core rejects.
+			if accepted && !coreOK {
+				t.Fatalf("manifest validation accepted a declaration the core registry rejects")
+			}
+		})
+	}
+}

@@ -208,7 +208,16 @@ Notes:
   Remote release is available. Manifests have no minimum-Remote-version field.
 - **Stored legacy packages** decoded with the legacy schema never gain
   permissions.
-- **Applications without `permissions`** behave exactly as before.
+- **Applications without `permissions`** behave exactly as before, with one
+  exception: a non-built-in installation whose application is no longer in the
+  catalog now answers 404 instead of being admitted.
+- **Rollback.** An older Remote rejects unknown `app.` keys when it loads the
+  persisted policy, so once an administrator has stored any `app.*` assignment,
+  role rule, or binding, downgrading makes Remote fail to start ("init
+  permissions"). Before a rollback, back up `permissions.json` and the
+  permission audit log. With the new binary, remove every `app.*` assignment,
+  role rule, and binding, and confirm that no `app.` key remains. Only then
+  downgrade. Do not hand-edit a live policy to force an old binary to start.
 - **Built-in applications** (`code-server`, `terminal`, `file-manager`) are
   unchanged. Their `workspace.*` checks still decide access.
 
