@@ -205,3 +205,24 @@ func fstestCatalog(t *testing.T, raw string) *service.Catalog {
 	}
 	return catalog
 }
+
+func TestPersistedStrictPackageKeepsPermissions(t *testing.T) {
+	catalog := catalogPersisted(t, map[string]string{
+		"stored/application.json": `{
+			"id":"stored","name":"Stored","version":"1","scopes":["project"],
+			"backend":{},
+			"permissions":[{"action":"export","description":"Export data.","scope":"project","baseline":"admin"}]
+		}`,
+		"stored/backend/main.go": validBackendMain,
+	})
+	application, ok := catalog.Get("stored")
+	if !ok {
+		t.Fatalf("persisted package did not load: %+v", catalog.Packages())
+	}
+	want := []service.ApplicationPermission{
+		{Action: "export", Description: "Export data.", Scope: "project", Baseline: "admin"},
+	}
+	if !reflect.DeepEqual(application.Permissions, want) {
+		t.Fatalf("permissions = %+v, want %+v", application.Permissions, want)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -319,10 +320,10 @@ func validateApplicationPermissions(application Application) error {
 		return nil
 	}
 	if len(permissions) > applications.MaxApplicationPermissions {
-		return fmt.Errorf("permissions must not contain more than %d entries", applications.MaxApplicationPermissions)
+		return fmt.Errorf("permissions must not contain more than %d entries (got %d)", applications.MaxApplicationPermissions, len(permissions))
 	}
 	if !keySegmentPattern.MatchString(application.ID) {
-		return fmt.Errorf("permissions require an application id that is a valid permission key segment (lowercase letters, digits, and single hyphens, starting with a letter)")
+		return fmt.Errorf("id %q must be a valid permission key segment when permissions are declared", application.ID)
 	}
 	hasScope := func(scope applications.Scope) bool {
 		for _, declared := range application.Scopes {
@@ -364,9 +365,9 @@ func validateApplicationPermissions(application Application) error {
 		default:
 			return fmt.Errorf("%s.scope %q must be %q or %q", field, permission.Scope, applications.PermissionScopeProject, applications.PermissionScopePlatform)
 		}
-		switch permission.Baseline {
-		case "", "none", "admin", "authenticated":
-		case "project-member":
+		switch coreaccess.BaselinePolicy(permission.Baseline) {
+		case "", coreaccess.BaselineNone, coreaccess.BaselineAdmin, coreaccess.BaselineAuthenticated:
+		case coreaccess.BaselineProjectMember:
 			if permission.Scope != applications.PermissionScopeProject {
 				return fmt.Errorf("%s.baseline %q requires scope %q", field, permission.Baseline, applications.PermissionScopeProject)
 			}
@@ -378,6 +379,9 @@ func validateApplicationPermissions(application Application) error {
 		}
 		if permission.Action == applications.ReservedActionHostUse && permission.Scope != applications.PermissionScopePlatform {
 			return fmt.Errorf("%s: reserved action %q must use scope %q", field, permission.Action, applications.PermissionScopePlatform)
+		}
+		if !PermissionKey(application.ID, permission.Action).Valid() {
+			return fmt.Errorf("%s.action %q does not form a valid permission key", field, permission.Action)
 		}
 	}
 	return nil
