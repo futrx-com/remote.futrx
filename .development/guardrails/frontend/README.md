@@ -25,7 +25,7 @@ CI, formal reviews and pushes to `qa` refresh three mutually exclusive labels.
 
 Drafts and conflicting PRs cannot be marked ready. The QA scan marks PRs open longer than 21 days as `stale`, clears all three review labels and skips their conflict checks. Labels describe review status. GitHub branch rules control whether a merge is allowed.
 
-For forks, the reporting workflow runs from the default branch (`main`) with the repository token. Changes to that workflow take effect after promotion to `main`. Run the label tests with `node --test .github/scripts/pr-labels.test.cjs` from the repository root.
+For forks, the reporting workflow runs from the default branch (currently `qa`) with the repository token. Jobs that update PR labels need `pull-requests: write` even when using the issues API. Run the label tests with `node --test .github/scripts/pr-labels.test.cjs` from the repository root.
 
 ## Entry points and pages
 

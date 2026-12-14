@@ -6,8 +6,7 @@
 # reads the run's result and the report artifact as data, and uses the script
 # from the default branch.
 #
-# GitHub only starts workflow_run workflows that exist on the default branch,
-# so this takes effect once it is merged into main.
+# GitHub runs workflow_run from the default branch (currently qa).
 name: CI report
 
 on:
@@ -109,7 +108,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-      pull-requests: read
+      pull-requests: write
       issues: write
     steps:
       - uses: actions/checkout@v4
