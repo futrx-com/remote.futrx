@@ -1,4 +1,4 @@
-name: Label merge conflicts
+name: Label stale pull requests and merge conflicts
 
 on:
   push:
@@ -16,8 +16,52 @@ jobs:
       pull-requests: read
       issues: write
     steps:
-      - name: Update merge conflict labels on open pull requests
+      - name: Label pull requests open for more than 21 days as stale
+        id: stale
         uses: actions/github-script@v9
+        with:
+          script: |
+            const { pulls, issues } = github.rest;
+            const repo = context.repo;
+            const name = "stale";
+            const cutoff = Date.now() - 21 * 24 * 60 * 60 * 1000;
+
+            try {
+              await issues.getLabel({ ...repo, name });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await issues.createLabel({
+                ...repo,
+                name,
+                color: "EDEDED",
+                description: "Pull request open for more than 21 days",
+              });
+            }
+
+            const open = await github.paginate(pulls.list, { ...repo, state: "open", per_page: 100 });
+            const active = [];
+            for (const pr of open) {
+              if (pr.labels.some(label => label.name.toLowerCase() === name)) continue;
+              if (Date.parse(pr.created_at) >= cutoff) {
+                active.push(pr.number);
+                continue;
+              }
+
+              try {
+                await issues.addLabels({ ...repo, issue_number: pr.number, labels: [name] });
+                core.info(`Added "${name}" to #${pr.number}`);
+              } catch (error) {
+                core.setFailed(`Could not label #${pr.number} as stale: ${error.message}`);
+              }
+            }
+            return active;
+
+      - name: Update merge conflict labels on non-stale pull requests
+        # A failed label write should not block checks for the other PRs.
+        if: ${{ !cancelled() && steps.stale.outputs.result != '' && steps.stale.outputs.result != '[]' }}
+        uses: actions/github-script@v9
+        env:
+          ACTIVE_PRS: ${{ steps.stale.outputs.result }}
         with:
           script: |
             const { pulls, issues } = github.rest;
@@ -36,11 +80,7 @@ jobs:
               });
             }
 
-            let pending = await github.paginate(
-              pulls.list,
-              { ...repo, state: "open", per_page: 100 },
-              response => response.data.map(pr => pr.number),
-            );
+            let pending = JSON.parse(process.env.ACTIVE_PRS);
 
             // Fetching a PR starts GitHub's merge check. Retry unknown results
             // in batches so one slow check doesn't hold up the other PRs.
@@ -51,7 +91,7 @@ jobs:
               for (const number of pending) {
                 try {
                   const { data: pr } = await pulls.get({ ...repo, pull_number: number });
-                  if (pr.state !== "open") continue;
+                  if (pr.state !== "open" || pr.labels.some(label => label.name.toLowerCase() === "stale")) continue;
                   if (pr.mergeable == null) {
                     retry.push(number);
                     continue;
