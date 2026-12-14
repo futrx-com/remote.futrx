@@ -2,8 +2,8 @@
 
 > **Status: implemented.** Supported from the next Remote release. Older
 > releases reject `permissions` as an unknown field, so do not publish a
-> package that uses it until that release is out. Design and follow-ups:
-> [the implementation plan](../../plans/2026-12-14-application-permissions.md).
+> package that uses it until that release is out. Design, decisions and follow-ups:
+> [issue #531](https://github.com/futrx-com/remote.futrx/issues/531).
 
 An application can declare its own permissions in `application.json`. Remote
 reads them when the application enters the catalog. That happens at boot, and
