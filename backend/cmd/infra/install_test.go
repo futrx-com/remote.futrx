@@ -100,6 +100,7 @@ func newInstallFixture(t *testing.T) *installFixture {
 		}
 		return "", nil
 	})
+	r.On("/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq")
 	return f
 }
 
@@ -154,8 +155,9 @@ func TestInstallConvergesAFreshHost(t *testing.T) {
 
 	calls := f.runner.Calls()
 	order := []string{
-		"node -p", "ss -tln", "snap list lxd", "iptables -S FORWARD",
-		"systemctl enable --now futrx-lxd-forward.service", "lxc network set lxdbr0 raw.dnsmasq",
+		"systemctl daemon-reload", "systemctl enable --now futrx-lxd-forward.service",
+		"/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq", "dpkg-query -W",
+		"node -p", "ss -tln", "snap list lxd", "iptables -S FORWARD", "lxc network set lxdbr0 raw.dnsmasq",
 		"go run ./cmd/install-host-agents --prefix " + filepath.Join(f.install, "data", "host-clis"),
 		"npm install", "go build -trimpath -ldflags=-s -w -X main.buildVersion=0.30.0",
 		"caddy validate", "go build -o", "systemctl enable --now remote.futrx.service",
@@ -189,8 +191,9 @@ func TestInstallStopsWhenPublicDNSPointsElsewhere(t *testing.T) {
 	if !errors.As(err, &status) {
 		t.Fatalf("DNS mismatch returned %v", err)
 	}
-	if len(f.runner.Calls()) != 0 {
-		t.Fatalf("changed the host before failing the DNS check: %v", f.runner.Calls())
+	// Only the boot units are repaired before the DNS check.
+	if calls := f.runner.Calls(); len(calls) != 2 || calls[0] != "systemctl daemon-reload" || calls[1] != "systemctl enable --now futrx-lxd-forward.service" {
+		t.Fatalf("changed the host before failing the DNS check: %v", calls)
 	}
 	if !strings.Contains(text(i.console.Err), "resolves to 198.51.100.1,198.51.100.2, not 203.0.113.7") {
 		t.Fatalf("unclear DNS error: %s", i.console.Err)
@@ -277,5 +280,110 @@ func TestPortListening(t *testing.T) {
 	}
 	if !portListening(output, "443") {
 		t.Error("[::]:443 did not match port 443")
+	}
+}
+
+func TestInstallRewritesShellBootUnitsBeforeAnythingCanFail(t *testing.T) {
+	f := newInstallFixture(t)
+	units := filepath.Join(f.root, systemdUnitDir)
+	// The units a shell release left behind point at scripts the checkout no
+	// longer has.
+	writeFile(t, filepath.Join(units, forwardUnit), "[Service]\nExecStart=/opt/remote.futrx/infra/lib/container-forwarding.sh apply lxdbr0\n", 0o644)
+	writeFile(t, filepath.Join(units, "lxc-ipv4-heal.service"), "[Service]\nExecStart=/usr/local/sbin/lxc-ipv4-heal\n", 0o644)
+	// The very first convergence step fails.
+	f.runner.On("/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq").Fail(100, "E: Failed to fetch https://archive.ubuntu.com/ubuntu/dists/noble/InRelease  Connection timed out")
+
+	if err := f.installer(installOptions{checkoutRef: "0.30.0"}).Run(context.Background()); err == nil {
+		t.Fatal("install ignored a failed APT refresh")
+	}
+	for name, want := range map[string]string{
+		forwardUnit:             "ExecStart=" + f.install + "/backend/remote-infra forward-containers --bridge=lxdbr0",
+		"lxc-ipv4-heal.service": "ExecStart=" + f.install + "/backend/remote-infra heal-container-ipv4",
+	} {
+		if got := readFile(t, filepath.Join(units, name)); !strings.Contains(got, want) {
+			t.Errorf("%s was not rewritten before the failure:\n%s", name, got)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(units, "lxc-ipv4-heal.timer")); !errors.Is(err, os.ErrNotExist) {
+		t.Error("an absent heal timer was installed before LXD")
+	}
+	calls := f.runner.Calls()
+	if indexOf(calls, "systemctl enable --now futrx-lxd-forward.service") > indexOf(calls, "/usr/bin/apt-get") {
+		t.Fatalf("the forwarding unit was enabled after convergence started:\n%s", strings.Join(calls, "\n"))
+	}
+}
+
+func TestInstallBootUnitsDoNotNeedLXD(t *testing.T) {
+	f := newInstallFixture(t)
+	i := f.installer(installOptions{checkoutRef: "0.30.0"})
+	if err := i.installBootUnits(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range f.runner.Calls() {
+		if strings.HasPrefix(call, "lxc") || strings.HasPrefix(call, "snap") {
+			t.Fatalf("boot units needed LXD: %v", f.runner.Calls())
+		}
+	}
+}
+
+func TestInstallRefreshesAPTOnAConvergedHost(t *testing.T) {
+	f := newInstallFixture(t)
+	if err := f.installer(installOptions{checkoutRef: "0.30.0"}).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !f.runner.Ran("/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq") {
+		t.Fatal("package lists were not refreshed when every base package is installed")
+	}
+	if f.runner.Ran("/usr/bin/apt-get install") {
+		t.Fatal("installed packages that are already installed")
+	}
+}
+
+func TestInstallContinuesWhenSwapCannotBeEnabled(t *testing.T) {
+	f := newInstallFixture(t)
+	writeFile(t, filepath.Join(f.root, "proc", "meminfo"), "MemTotal:  1048576 kB\nSwapTotal: 0 kB\n", 0o644)
+	f.runner.On("mkswap")
+	f.runner.On("swapon /").Fail(255, "swapon: /swapfile: swapon failed: Operation not permitted")
+	i := f.installer(installOptions{checkoutRef: "0.30.0"})
+	i.swap.Disk = func(string) (int, int, error) { return 40960, 51200, nil }
+	f.runner.On("fallocate").Do(func(c host.Command) (string, error) {
+		return "", os.WriteFile(c.Args[len(c.Args)-1], nil, 0o644)
+	})
+	if err := i.Run(context.Background()); err != nil {
+		t.Fatalf("a refused swapon aborted the install: %v\n%s", err, i.console.Err)
+	}
+	if !strings.Contains(text(i.console.Out)+text(i.console.Err), "Swap provisioning failed; continuing without it") {
+		t.Fatal("the swap failure was not reported as a warning")
+	}
+}
+
+func TestInstallOpensAnActiveUFWForTheBridge(t *testing.T) {
+	f := newInstallFixture(t)
+	f.runner.Have("ufw")
+	f.runner.On("ufw status").Return("Status: active\n")
+	f.runner.On("ufw allow").Return("Skipping adding existing rule\n")
+	f.runner.On("ufw route allow")
+	if err := f.installer(installOptions{checkoutRef: "0.30.0"}).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, rule := range []string{
+		"ufw allow 80/tcp", "ufw allow 443/tcp",
+		"ufw allow in on lxdbr0", "ufw route allow in on lxdbr0", "ufw route allow out on lxdbr0",
+	} {
+		if !f.runner.Ran(rule) {
+			t.Errorf("%q did not run: %v", rule, f.runner.Calls())
+		}
+	}
+}
+
+func TestInstallLeavesAnInactiveUFWAlone(t *testing.T) {
+	f := newInstallFixture(t)
+	f.runner.Have("ufw")
+	f.runner.On("ufw status").Return("Status: inactive\n")
+	if err := f.installer(installOptions{checkoutRef: "0.30.0"}).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if f.runner.Ran("ufw allow") || f.runner.Ran("ufw route") {
+		t.Fatalf("changed an inactive UFW: %v", f.runner.Calls())
 	}
 }

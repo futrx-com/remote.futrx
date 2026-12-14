@@ -72,9 +72,16 @@ func (a APT) Get(ctx context.Context, args ...string) error {
 	return refresh{apt: a, args: args}.run(ctx)
 }
 
-// InstallMissing installs the packages dpkg does not report installed,
-// refreshing the package lists first. It does nothing, not even a refresh,
-// when every package is installed, so reruns on a converged host skip APT.
+// Refresh refreshes the package lists, strictly and with the Caddy 402
+// recovery.
+func (a APT) Refresh(ctx context.Context) error {
+	a.Console.Step("apt update")
+	return a.Get(ctx, "update", "-qq")
+}
+
+// InstallMissing installs the packages dpkg does not report installed. It
+// does not refresh the package lists; Refresh first. It runs no APT command
+// when every package is installed.
 func (a APT) InstallMissing(ctx context.Context, packages ...string) error {
 	var missing []string
 	for _, name := range packages {
@@ -86,9 +93,6 @@ func (a APT) InstallMissing(ctx context.Context, packages ...string) error {
 		return nil
 	}
 	a.Console.Step("apt install %s", strings.Join(missing, " "))
-	if err := a.Get(ctx, "update", "-qq"); err != nil {
-		return err
-	}
 	return a.Get(ctx, append([]string{"install", "-y", "-qq"}, missing...)...)
 }
 

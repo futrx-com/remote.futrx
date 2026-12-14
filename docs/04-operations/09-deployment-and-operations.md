@@ -74,7 +74,8 @@ removes from its environment before starting any child process.
 | `futrx-remote-dev-base` | Reusable Ubuntu workspace image |
 | `.lxd` DNS integration | Resolves container names through the LXD bridge |
 | Container API DNS pin | Resolves the installation's public hostname to the LXD gateway for container-to-host HTTPS |
-| `lxc-ipv4-heal.timer` | Repairs running containers that lose IPv4 |
+| `futrx-lxd-forward.service` | Re-allows `lxdbr0` through a restricted `FORWARD` chain (Docker's `DROP` policy) at boot; rewritten first on every install and update |
+| `lxc-ipv4-heal.timer` | Every minute, re-applies the container forwarding rules and repairs running containers that lose IPv4 (`journalctl -t lxc-ipv4-heal`) |
 | Main application PWA | Installable chat/control surface, Web Push, and a network-failure offline page |
 
 ## Package repository failures
@@ -89,9 +90,11 @@ retain their signature settings and must refresh successfully. It logs the
 recovery; it does not edit the host's source files or disable APT
 signature verification. Genuine Caddy signature errors do not qualify for
 this recovery. The same behavior applies to NodeSource's setup refreshes,
-which run `remote-infra apt-get` as their `apt-get`. The shell bootstrap
-refreshes APT only on a host that lacks `git`, `curl`, `ca-certificates`, or
-`jq`, which a host with Caddy installed already has.
+which run `remote-infra apt-get` as their `apt-get`. `remote-infra` refreshes
+APT on every install and update, before installing missing packages. The
+shell bootstrap refreshes APT, without the recovery, only on a host that
+lacks `git`, `curl`, `ca-certificates`, or `jq`, which a host with Caddy
+installed already has.
 
 Fresh installations download the official Caddy Debian package from its
 latest stable GitHub release, check its published SHA-512 checksum and package

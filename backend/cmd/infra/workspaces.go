@@ -106,9 +106,6 @@ func runUpgradeWorkspaces(ctx context.Context, args []string) error {
 	if err := requireRoot("upgrade-workspaces"); err != nil {
 		return err
 	}
-	// SSH and other non-login shells can omit the directory where Ubuntu
-	// installs LXD.
-	os.Setenv("PATH", os.Getenv("PATH")+":/snap/bin")
 	return upgrade.Run(ctx)
 }
 
@@ -128,8 +125,13 @@ func newWorkspaceUpgrade(r host.Runner, console host.Console, checkout, dataDir 
 	}
 }
 
-// Run rebakes the base image and replaces project containers.
+// Run rebakes the base image and replaces project containers. SSH and other
+// non-login shells can omit /snap/bin, where Ubuntu installs LXD, so it is
+// put on PATH first for the lxc lookup and every command the upgrade runs.
 func (u workspaceUpgrade) Run(ctx context.Context) error {
+	if err := os.Setenv("PATH", withSnapBin(os.Getenv("PATH"))); err != nil {
+		return err
+	}
 	if _, err := u.runner.LookPath("lxc"); err != nil {
 		u.console.Error("lxc CLI not found")
 		return exitStatus(1)
@@ -234,4 +236,15 @@ func (u workspaceUpgrade) replaceContainers(ctx context.Context) error {
 // module is the checkout's Go module.
 func (u workspaceUpgrade) module() gotool.Module {
 	return gotool.NewModule(u.runner, filepath.Join(u.checkout, "backend"))
+}
+
+// withSnapBin returns path with snapBin appended unless it is already listed.
+func withSnapBin(path string) string {
+	if path == "" {
+		return snapBin
+	}
+	if contains(filepath.SplitList(path), snapBin) {
+		return path
+	}
+	return path + string(filepath.ListSeparator) + snapBin
 }

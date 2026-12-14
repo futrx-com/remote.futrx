@@ -24,6 +24,8 @@ const (
 	other402 = "E: Failed to fetch https://custom.example/apt/dists/stable/InRelease  402 Payment Required\n"
 	// otherOutage is an unrelated repository failing during the retry.
 	otherOutage = "E: Failed to fetch https://archive.ubuntu.com/ubuntu/dists/noble/InRelease  Connection timed out\n"
+	// stderrTail is how much standard error host.Exec keeps in an ExitError.
+	stderrTail = 4096
 )
 
 // aptHost is a scripted host with sources under a temporary directory.
@@ -81,14 +83,26 @@ func (h *aptHost) aptGet(c host.Command) (string, error) {
 		h.viewDir = filepath.Dir(list)
 		h.view = readTree(h.t, h.viewDir)
 		if h.retry != "" {
-			return "", &host.ExitError{Code: 100, Stderr: h.retry}
+			return "", failAPT(c, h.retry)
 		}
 		return "", nil
 	}
 	if h.strict != "" {
-		return "", &host.ExitError{Code: 100, Stderr: h.strict}
+		return "", failAPT(c, h.strict)
 	}
 	return "Reading package lists...\n", nil
+}
+
+// failAPT fails c like host.Exec does: the command's standard error copy
+// receives all of stderr, the ExitError only its last stderrTail bytes.
+func failAPT(c host.Command, stderr string) error {
+	if c.Stderr != nil {
+		_, _ = c.Stderr.Write([]byte(stderr))
+	}
+	if len(stderr) > stderrTail {
+		stderr = stderr[len(stderr)-stderrTail:]
+	}
+	return &host.ExitError{Code: 100, Stderr: stderr}
 }
 
 // refresh runs `apt-get update -qq` and returns its output and error.
@@ -183,6 +197,18 @@ func TestRefreshRecoversFromCaddy402WithAnInstalledCaddy(t *testing.T) {
 		}
 	}
 	h.assertHostUnchanged(before)
+}
+
+func TestRefreshFinds402BeyondTheStderrTail(t *testing.T) {
+	// More warnings follow the 402 report than an ExitError keeps.
+	noise := strings.Repeat("W: https://custom.example/apt/dists/stable/InRelease: Key is stored in legacy trusted.gpg keyring\n", 64)
+	h := newAPTHost(t, caddy402+noise, "", true)
+	if out, err := h.refresh(); err != nil {
+		t.Fatalf("a 402 early in standard error was missed: %v\n%s", err, out)
+	}
+	if len(h.calls) != 2 {
+		t.Fatalf("calls = %d, want a strict retry", len(h.calls))
+	}
 }
 
 func TestRefreshFailuresThatStayFatal(t *testing.T) {

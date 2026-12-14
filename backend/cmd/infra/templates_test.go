@@ -97,6 +97,16 @@ func TestBootUnitsRunTheInfraBinary(t *testing.T) {
 	}
 }
 
+func TestIPv4HealKeepsTheShellSyslogIdentifier(t *testing.T) {
+	out, err := renderTemplate("lxc-ipv4-heal.service", testValues)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "\nSyslogIdentifier=lxc-ipv4-heal\n") {
+		t.Fatalf("journalctl -t lxc-ipv4-heal would find nothing:\n%s", out)
+	}
+}
+
 func TestUnknownTemplateValueFails(t *testing.T) {
 	if _, err := renderTemplate("missing", testValues); err == nil {
 		t.Fatal("rendering a missing template succeeded")

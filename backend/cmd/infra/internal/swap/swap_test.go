@@ -157,6 +157,25 @@ func TestEnsureFallsBackToDD(t *testing.T) {
 	}
 }
 
+func TestEnsureRemovesASwapFileThatCannotBeTurnedOn(t *testing.T) {
+	provisioner, runner, _ := testProvisioner(t, 1024, 0)
+	cfg := provisioner.Config
+	runner.On("fallocate").Do(func(host.Command) (string, error) {
+		return "", os.WriteFile(cfg.File, nil, 0o644)
+	})
+	runner.On("mkswap")
+	runner.On("swapon "+cfg.File).Fail(255, "swapon failed: Operation not permitted")
+	if err := provisioner.Ensure(context.Background()); err == nil {
+		t.Fatal("a refused swapon was reported as success")
+	}
+	if _, err := os.Stat(cfg.File); !os.IsNotExist(err) {
+		t.Fatalf("the unusable swap file was left on disk: %v", err)
+	}
+	if fstab, _ := os.ReadFile(cfg.Fstab); len(fstab) != 0 {
+		t.Fatalf("fstab names a swap file that never worked: %q", fstab)
+	}
+}
+
 func TestEnsureLeavesExistingSwap(t *testing.T) {
 	provisioner, runner, out := testProvisioner(t, 4096, 4096)
 	if err := provisioner.Ensure(context.Background()); err != nil {

@@ -26,13 +26,18 @@ func runForwardContainers(ctx context.Context, args []string) error {
 }
 
 // runHealContainerIPv4 is the lxc-ipv4-heal.service entry point, run every
-// minute by its timer. Under host load, in-container systemd-networkd can hit
-// rtnl timeouts, mark eth0 failed and never retry, leaving a RUNNING container
-// with only IPv6 link-local addresses. Reconfiguring eth0 is harmless on a
-// healthy container.
+// minute by its timer. It first re-applies the bridge's forwarding rules, as
+// futrx-lxd-forward.service does at boot, so Docker installed or restarted
+// after Remote cannot leave containers without IPv4 until the next reboot.
+// Then, because under host load in-container systemd-networkd can hit rtnl
+// timeouts, mark eth0 failed and never retry, leaving a RUNNING container
+// with only IPv6 link-local addresses, it reconfigures eth0 on such
+// containers. Reconfiguring eth0 is harmless on a healthy container.
 func runHealContainerIPv4(ctx context.Context, args []string) error {
 	if _, err := requiredValues(args, nil, nil); err != nil {
 		return err
 	}
-	return network.NewIPv4Heal(host.Exec{}, os.Stdout).Sweep(ctx)
+	heal := network.NewIPv4Heal(host.Exec{}, os.Stdout)
+	heal.Bridge = lxd.Bridge
+	return heal.Run(ctx)
 }

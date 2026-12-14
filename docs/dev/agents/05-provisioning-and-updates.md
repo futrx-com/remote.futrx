@@ -375,6 +375,21 @@ flowchart LR
     Converge --> Recycle["Recycle eligible workspaces"]
 ```
 
+Convergence (`installer.Run`, which install and update share) first rewrites
+the boot units that run `remote-infra`: `futrx-lxd-forward.service` always
+(rendered, reloaded and enabled; it needs no LXD and does nothing where
+`FORWARD` is unrestricted), and the `lxc-ipv4-heal` units when present. Hosts
+upgraded from the shell installer had units pointing at scripts the new
+checkout deleted, so this happens before any step that can fail. It then
+refreshes APT unconditionally (with the Caddy 402 recovery) before installing
+missing base packages. Swap provisioning only warns when it fails. An active
+UFW gets 80/443 plus LXD's bridge rules (`ufw allow in on lxdbr0`,
+`ufw route allow in|out on lxdbr0`). The minutely `lxc-ipv4-heal` run
+re-applies the container forwarding rules (only missing ones) before its
+sweep, so Docker installed after Remote cannot strand containers until the
+next reboot; a container it cannot reconfigure is logged, not failed. Its
+journal stays under `journalctl -t lxc-ipv4-heal`.
+
 The infrastructure update converges host dependencies and catalog-derived host
 CLIs, rebuilds/restarts the application, force-rebuilds the project base image,
 and recycles eligible workspaces onto that image. Busy workspace detection is

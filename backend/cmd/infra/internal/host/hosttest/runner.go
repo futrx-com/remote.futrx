@@ -3,6 +3,7 @@ package hosttest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -61,7 +62,9 @@ func (r *Runner) Have(names ...string) *Runner {
 }
 
 // Run records c and returns the scripted error. Scripted output is discarded,
-// as a streamed command's output goes to the console.
+// as a streamed command's output goes to the console. A Fail rule's standard
+// error is written to c.Stderr when the command asks for it; a Do handler
+// writes its own.
 func (r *Runner) Run(_ context.Context, c host.Command) error {
 	_, err := r.respond(c)
 	return err
@@ -136,6 +139,10 @@ func (r *Runner) respond(c host.Command) (string, error) {
 	}
 	if c.Stdin != nil {
 		_, _ = io.Copy(io.Discard, c.Stdin)
+	}
+	var exit *host.ExitError
+	if c.Stderr != nil && errors.As(match.err, &exit) {
+		_, _ = io.WriteString(c.Stderr, exit.Stderr)
 	}
 	return match.stdout, match.err
 }

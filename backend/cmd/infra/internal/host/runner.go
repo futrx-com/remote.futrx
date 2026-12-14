@@ -26,6 +26,9 @@ type Command struct {
 	Env []string
 	// Stdin feeds the process; nil means no input.
 	Stdin io.Reader
+	// Stderr, when set, also receives the complete standard error as it is
+	// written, for callers that must scan more than an ExitError's tail.
+	Stderr io.Writer
 }
 
 // Runner starts host commands. Exec is the real implementation and
@@ -84,7 +87,7 @@ func Exit(err error) int {
 func (e Exec) Run(ctx context.Context, c Command) error {
 	cmd := e.command(ctx, c)
 	cmd.Stdout = writerOr(e.Stdout, os.Stdout)
-	cmd.Stderr = writerOr(e.Stderr, os.Stderr)
+	cmd.Stderr = c.stderr(writerOr(e.Stderr, os.Stderr))
 	return wrap(c, cmd.Run(), "")
 }
 
@@ -93,7 +96,7 @@ func (e Exec) Output(ctx context.Context, c Command) (string, error) {
 	cmd := e.command(ctx, c)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
+	cmd.Stderr = c.stderr(&stderr)
 	err := cmd.Run()
 	return stdout.String(), wrap(c, err, tail(stderr.String()))
 }
@@ -132,9 +135,24 @@ func (c Command) WithStdin(r io.Reader) Command {
 	return c
 }
 
+// WithStderr returns c copying its complete standard error to w as well.
+func (c Command) WithStderr(w io.Writer) Command {
+	c.Stderr = w
+	return c
+}
+
 // String renders the command line for logs and fakes.
 func (c Command) String() string {
 	return strings.Join(append([]string{c.Name}, c.Args...), " ")
+}
+
+// stderr returns the writer the process's standard error goes to: own, and
+// c.Stderr too when it is set.
+func (c Command) stderr(own io.Writer) io.Writer {
+	if c.Stderr == nil {
+		return own
+	}
+	return io.MultiWriter(own, c.Stderr)
 }
 
 // Error describes the failed command and its standard error.

@@ -24,6 +24,8 @@ const (
 	hostCLIProfilePath = "/etc/profile.d/remote-futrx-host-clis.sh"
 	// launcherPath is the `remote` command for shells on the host.
 	launcherPath = "/usr/local/bin/remote"
+	// forwardUnit reapplies the container forwarding rules at boot.
+	forwardUnit = "futrx-lxd-forward.service"
 	// resolvedDropInPath forwards *.lxd lookups to the LXD bridge.
 	resolvedDropInPath = "/etc/systemd/resolved.conf.d/lxd.conf"
 	// legacyIPv4HealScript is the shell sweep earlier installers wrote; the
@@ -37,6 +39,8 @@ const (
 	// host CLI directory. /usr/local/bin holds the pinned Go and precedes the
 	// distro's; /snap/bin holds LXD on Ubuntu.
 	systemPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+	// snapBin holds the snap-installed lxc on Ubuntu.
+	snapBin = "/snap/bin"
 	// osReleasePath identifies the distribution.
 	osReleasePath = "/etc/os-release"
 

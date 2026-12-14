@@ -17,7 +17,9 @@ func newTestHardener(t *testing.T, runner *hosttest.Runner) (Hardener, *bytes.Bu
 	t.Helper()
 	var out bytes.Buffer
 	h := NewHardener(runner, host.Console{Out: &out, Err: &out})
-	h.DropIn = filepath.Join(t.TempDir(), "sshd_config.d", "10-futrx-hardening.conf")
+	dir := t.TempDir()
+	h.DropIn = filepath.Join(dir, "sshd_config.d", "10-futrx-hardening.conf")
+	h.PrivsepDir = filepath.Join(dir, "run", "sshd")
 	return h, &out
 }
 
@@ -46,6 +48,23 @@ func TestApplyWritesDropInAndReloads(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "sshd: password auth disabled (public-key only)") {
 		t.Errorf("output = %q", out.String())
+	}
+}
+
+func TestApplyCreatesThePrivilegeSeparationDirectoryBeforeValidating(t *testing.T) {
+	runner := hosttest.New(t)
+	h, _ := newTestHardener(t, runner)
+	runner.On("sshd -t").Do(func(host.Command) (string, error) {
+		info, err := os.Stat(h.PrivsepDir)
+		if err != nil || !info.IsDir() {
+			t.Errorf("sshd -t ran without %s: %v", h.PrivsepDir, err)
+		}
+		return "", nil
+	})
+	runner.On("sshd -T").Return("passwordauthentication no\n")
+	runner.On("systemctl reload ssh")
+	if err := h.Apply(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 }
 

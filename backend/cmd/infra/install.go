@@ -115,6 +115,9 @@ type oauthConfig struct {
 // checksum-pinned, when someone installs that application.
 var basePackages = []string{"git", "curl", "ca-certificates", "gnupg", "jq", "tmux", "dnsutils", "unzip", "openssl"}
 
+// ipv4HealUnits are the IPv4 heal service and the timer that runs it.
+var ipv4HealUnits = []string{"lxc-ipv4-heal.service", "lxc-ipv4-heal.timer"}
+
 // portListenerPattern matches a local address listening on a port in ss
 // output.
 var portListenerPattern = regexp.MustCompile(`[:.](\d+)$`)
@@ -243,6 +246,7 @@ func newInstaller(r host.Runner, console host.Console, options installOptions, r
 	site.LivePath = filepath.Join(root, site.LivePath)
 	hardener := sshd.NewHardener(r, console)
 	hardener.DropIn = filepath.Join(root, hardener.DropIn)
+	hardener.PrivsepDir = filepath.Join(root, hardener.PrivsepDir)
 	return &installer{
 		runner:         r,
 		console:        console,
@@ -275,6 +279,9 @@ func aptShim(installDir string) []string {
 
 // Run converges the host, then prints the summary.
 func (i *installer) Run(ctx context.Context) error {
+	if err := i.installBootUnits(ctx); err != nil {
+		return err
+	}
 	if err := i.checkDNS(ctx); err != nil {
 		return err
 	}
@@ -302,6 +309,42 @@ func (i *installer) Run(ctx context.Context) error {
 		return err
 	}
 	i.printSummary(authNote)
+	return nil
+}
+
+// installBootUnits renders the units that run remote-infra at boot before
+// anything else, so a failed convergence followed by a reboot still finds
+// them. Hosts upgraded from the shell installer have units pointing at
+// scripts the new checkout no longer has (infra/lib/container-forwarding.sh,
+// /usr/local/sbin/lxc-ipv4-heal); on a Docker host that reboots with them,
+// FORWARD stays DROP and every container loses IPv4. The forwarding unit is
+// installed unconditionally: it needs no LXD and does nothing where FORWARD is
+// unrestricted. The IPv4 heal units are only rewritten when present;
+// installIPv4Heal installs them once LXD and the base image exist.
+func (i *installer) installBootUnits(ctx context.Context) error {
+	values := i.templateValues()
+	i.console.Step("Rendering boot units")
+	if err := i.renderFile(forwardUnit, values, filepath.Join(systemdUnitDir, forwardUnit), 0o644); err != nil {
+		return i.fail(err, "Could not render %s.", forwardUnit)
+	}
+	for _, name := range ipv4HealUnits {
+		path := filepath.Join(systemdUnitDir, name)
+		if !host.Exists(i.path(path)) {
+			continue
+		}
+		if err := i.renderFile(name, values, path, 0o644); err != nil {
+			return i.fail(err, "Could not render %s.", name)
+		}
+	}
+	if err := systemd.DaemonReload(ctx, i.runner); err != nil {
+		return i.fail(err, "systemd could not reload the boot units.")
+	}
+	// Starting it also repairs this boot when the previous unit failed.
+	if err := systemd.NewUnit(i.runner, forwardUnit).Quietly().EnableNow(ctx); err != nil {
+		i.console.Warn("%s could not be enabled; container IPv4 egress may not survive a reboot.", forwardUnit)
+		return nil
+	}
+	i.console.OK("%s enabled", forwardUnit)
 	return nil
 }
 
@@ -336,19 +379,26 @@ func (i *installer) checkDNS(ctx context.Context) error {
 	return nil
 }
 
-// convergeHostDependencies installs missing base packages, provisions swap,
-// Node, Caddy, LXD and container networking, and returns the template values
-// the later steps render.
+// convergeHostDependencies refreshes the package lists, installs missing
+// base packages, provisions swap, Node, Caddy, LXD and container networking,
+// and returns the template values the later steps render.
 func (i *installer) convergeHostDependencies(ctx context.Context) (templateValues, error) {
 	values := i.templateValues()
+	// Always refresh, as the shell installer did: an installed package's
+	// lists can be stale, and the Caddy 402 recovery runs here.
+	if err := i.apt.Refresh(ctx); err != nil {
+		return values, i.fail(err, "APT package list refresh failed.")
+	}
 	if err := i.apt.InstallMissing(ctx, basePackages...); err != nil {
 		return values, i.fail(err, "Base package installation failed.")
 	}
 	// Several dev servers starting at once produce a short RSS spike a
 	// swapless box cannot survive. Provision swap before the memory-heavy
-	// builds below.
+	// builds below. Some hosts cannot have swap at all (swapon is refused
+	// inside containers; some btrfs and zfs setups reject the file), so a
+	// failure only warns.
 	if err := i.swap.Ensure(ctx); err != nil {
-		return values, i.fail(err, "Swap provisioning failed.")
+		i.console.Warn("Swap provisioning failed; continuing without it: %v", err)
 	}
 	if err := i.apt.EnsureNode(ctx, i.console, harnessprovisioning.MustPin("NODE_MAJOR"), harnessprovisioning.MustPin("NODE_MIN_VERSION")); err != nil {
 		return values, i.fail(err, "Node installation failed.")
@@ -435,38 +485,28 @@ func (i *installer) checkPorts(ctx context.Context) error {
 }
 
 // allowContainerForwarding lets the LXD bridge through a restricted FORWARD
-// chain and installs the boot unit that reapplies the rules. Docker drops
-// forwarded IPv4 by default, which strands containers on IPv6 without any
-// obvious symptom until the first IPv4-only host they need.
+// chain. Docker drops forwarded IPv4 by default, which strands containers on
+// IPv6 without any obvious symptom until the first IPv4-only host they need.
+// installBootUnits installed the unit that reapplies the rules at boot, and
+// the IPv4 heal timer reapplies them every minute.
 func (i *installer) allowContainerForwarding(ctx context.Context, values templateValues) error {
 	forwarding := network.Forwarding{Runner: i.runner}
-	if forwarding.Needed(ctx) {
-		chain := forwarding.Chain(ctx)
-		i.console.Step("FORWARD chain is restricted — allowing %s through %s", values.Bridge, chain)
-		added, err := forwarding.Ensure(ctx, values.Bridge)
-		if err != nil {
-			i.console.Error("Could not allow %s through %s.", values.Bridge, chain)
-			i.console.Errorf("  Containers would have no IPv4 egress, and the base image build would\n")
-			i.console.Errorf("  fail minutes later on the first IPv4-only host it needs.\n")
-			return exitStatus(1)
-		}
-		if len(added) > 0 {
-			i.console.OK("containers can reach IPv4 (added %s rules)", chain)
-		} else {
-			i.console.OK("containers can reach IPv4 (%s already allows %s)", chain, values.Bridge)
-		}
+	if !forwarding.Needed(ctx) {
+		return nil
 	}
-	// Installed unconditionally; the unit self-gates on every boot.
-	unit := filepath.Join(systemdUnitDir, "futrx-lxd-forward.service")
-	i.console.Step("Rendering %s", unit)
-	if err := i.renderFile("futrx-lxd-forward.service", values, unit, 0o644); err != nil {
-		return err
+	chain := forwarding.Chain(ctx)
+	i.console.Step("FORWARD chain is restricted — allowing %s through %s", values.Bridge, chain)
+	added, err := forwarding.Ensure(ctx, values.Bridge)
+	if err != nil {
+		i.console.Error("Could not allow %s through %s.", values.Bridge, chain)
+		i.console.Errorf("  Containers would have no IPv4 egress, and the base image build would\n")
+		i.console.Errorf("  fail minutes later on the first IPv4-only host it needs.\n")
+		return exitStatus(1)
 	}
-	if err := systemd.DaemonReload(ctx, i.runner); err != nil {
-		return err
-	}
-	if err := systemd.NewUnit(i.runner, "futrx-lxd-forward.service").Quietly().EnableNow(ctx); err != nil {
-		i.console.Warn("futrx-lxd-forward.service could not be enabled; container IPv4 egress may not survive a reboot.")
+	if len(added) > 0 {
+		i.console.OK("containers can reach IPv4 (added %s rules)", chain)
+	} else {
+		i.console.OK("containers can reach IPv4 (%s already allows %s)", chain, values.Bridge)
 	}
 	return nil
 }
@@ -629,15 +669,35 @@ func (i *installer) startBackend(ctx context.Context, values templateValues) err
 		return i.fail(err, "Backend is healthy, but cleanup of %s failed.", legacyServiceName)
 	}
 
-	if _, err := i.runner.LookPath("ufw"); err == nil {
-		status, _ := i.runner.Output(ctx, host.Cmd("ufw", "status"))
-		if strings.Contains(status, "Status: active") {
-			i.console.Step("Opening UFW for 80 + 443")
-			_, _ = i.runner.Output(ctx, host.Cmd("ufw", "allow", "80/tcp"))
-			_, _ = i.runner.Output(ctx, host.Cmd("ufw", "allow", "443/tcp"))
+	i.openUFW(ctx, values.Bridge)
+	return nil
+}
+
+// openUFW opens an active UFW for Caddy on 80 and 443 and, as LXD documents,
+// for the bridge: without those rules UFW drops the containers' DHCP and DNS
+// requests to the host and their forwarded traffic. ufw skips a rule it
+// already has, so reruns add nothing. A host without UFW, or with UFW
+// inactive, is left alone.
+func (i *installer) openUFW(ctx context.Context, bridge string) {
+	if _, err := i.runner.LookPath("ufw"); err != nil {
+		return
+	}
+	status, _ := i.runner.Output(ctx, host.Cmd("ufw", "status"))
+	if !strings.Contains(status, "Status: active") {
+		return
+	}
+	i.console.Step("Opening UFW for 80 + 443 and %s", bridge)
+	for _, rule := range [][]string{
+		{"allow", "80/tcp"},
+		{"allow", "443/tcp"},
+		{"allow", "in", "on", bridge},
+		{"route", "allow", "in", "on", bridge},
+		{"route", "allow", "out", "on", bridge},
+	} {
+		if _, err := i.runner.Output(ctx, host.Cmd("ufw", rule...)); err != nil {
+			i.console.Warn("ufw %s failed: %v", strings.Join(rule, " "), err)
 		}
 	}
-	return nil
 }
 
 // abortStart rolls back to the legacy service when that is storage-safe,
@@ -717,7 +777,7 @@ func (i *installer) ensureBaseImage(ctx context.Context) error {
 // installers wrote. A manual per-project repair also exists in the UI.
 func (i *installer) installIPv4Heal(ctx context.Context, values templateValues) error {
 	i.console.Step("Installing lxc-ipv4-heal (container IPv4 self-heal)")
-	for _, name := range []string{"lxc-ipv4-heal.service", "lxc-ipv4-heal.timer"} {
+	for _, name := range ipv4HealUnits {
 		if err := i.renderFile(name, values, filepath.Join(systemdUnitDir, name), 0o644); err != nil {
 			return err
 		}

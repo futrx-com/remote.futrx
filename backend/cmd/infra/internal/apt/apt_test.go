@@ -31,14 +31,25 @@ func TestInstallMissingInstallsOnlyMissingPackages(t *testing.T) {
 	runner.On("dpkg-query -W -f=${Status} git").Return("install ok installed")
 	runner.On("dpkg-query -W -f=${Status} jq").Fail(1, "no packages found matching jq")
 	runner.On("dpkg-query -W -f=${Status} tmux").Return("deinstall ok config-files")
-	runner.On("/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq")
 	runner.On("/usr/bin/apt-get install -y -qq jq tmux")
 	console, _ := testConsole()
 	if err := New(runner, console).InstallMissing(context.Background(), "git", "jq", "tmux"); err != nil {
 		t.Fatal(err)
 	}
-	if !runner.Ran("/usr/bin/apt-get install -y -qq jq tmux") {
+	if !runner.Ran("/usr/bin/apt-get install -y -qq jq tmux") || runner.Ran("/usr/bin/apt-get -o") {
 		t.Fatalf("calls = %v", runner.Calls())
+	}
+}
+
+func TestRefreshUpdatesStrictly(t *testing.T) {
+	runner := hosttest.New(t)
+	runner.On("/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq")
+	console, _ := testConsole()
+	if err := New(runner, console).Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if calls := runner.Calls(); len(calls) != 1 {
+		t.Fatalf("calls = %v", calls)
 	}
 }
 

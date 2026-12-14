@@ -24,7 +24,10 @@ require_root() {
 }
 
 # build_infra_tool CHECKOUT OUTPUT
-# Build the Go host tool (backend/cmd/infra) from CHECKOUT into OUTPUT.
+# Build the Go host tool (backend/cmd/infra) from CHECKOUT into OUTPUT. It
+# runs before remote-infra provisions swap. From a cold build cache it peaks
+# at about 235 MB in one compiler or linker process and 340 MB for the whole
+# build on six cores (less with fewer), which a 1 GB host holds without swap.
 build_infra_tool() {
     go -C "$1/backend" build -trimpath -o "$2" ./cmd/infra
 }

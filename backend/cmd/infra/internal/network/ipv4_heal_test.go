@@ -45,9 +45,11 @@ func TestIPv4HealReconfiguresOnlyStrandedContainers(t *testing.T) {
 
 	var out bytes.Buffer
 	heal := IPv4Heal{Runner: runner, Now: func() time.Time { return now }, ProcDir: proc, Grace: 90 * time.Second, Out: &out}
-	err := heal.Sweep(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "broken") {
-		t.Fatalf("Sweep error = %v; want the broken container reported", err)
+	if err := heal.Sweep(context.Background()); err != nil {
+		t.Fatalf("Sweep failed on one container's error: %v", err)
+	}
+	if !strings.Contains(out.String(), "container broken: could not reconfigure eth0: ") {
+		t.Errorf("the broken container's failure was not logged:\n%s", out.String())
 	}
 	for _, name := range []string{"stranded", "nopid", "broken"} {
 		if !runner.Ran("lxc exec " + name + " ") {
@@ -69,5 +71,54 @@ func TestIPv4HealListFailure(t *testing.T) {
 	runner.On("lxc list").Fail(1, "lxd unavailable")
 	if err := NewIPv4Heal(runner, &bytes.Buffer{}).Sweep(context.Background()); err == nil {
 		t.Fatal("expected the listing failure")
+	}
+}
+
+func TestIPv4HealRunReappliesForwardingBeforeTheSweep(t *testing.T) {
+	runner := hosttest.New(t)
+	runner.On("iptables -S FORWARD").Return("-P FORWARD DROP\n")
+	runner.On("iptables -S DOCKER-USER").Return("-N DOCKER-USER\n")
+	// The inbound rule survived; Docker's restart dropped the outbound one.
+	runner.On("iptables -C DOCKER-USER -i lxdbr0 -j ACCEPT")
+	runner.On("iptables -C DOCKER-USER -o lxdbr0 -j ACCEPT").Fail(1, "Bad rule")
+	runner.On("iptables -I DOCKER-USER -o lxdbr0 -j ACCEPT")
+	runner.On("lxc list -c ns4 --format csv").Return("healthy,RUNNING,10.8.0.5 (eth0)\n")
+
+	heal := NewIPv4Heal(runner, &bytes.Buffer{})
+	heal.Bridge = "lxdbr0"
+	if err := heal.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	calls := runner.Calls()
+	if runner.Ran("iptables -I DOCKER-USER -i") {
+		t.Errorf("duplicated an existing rule: %v", calls)
+	}
+	if !runner.Ran("iptables -I DOCKER-USER -o lxdbr0 -j ACCEPT") {
+		t.Errorf("the missing rule was not re-added: %v", calls)
+	}
+	if calls[len(calls)-1] != "lxc list -c ns4 --format csv" {
+		t.Errorf("forwarding was not re-applied before the sweep: %v", calls)
+	}
+}
+
+func TestIPv4HealRunSweepsWhenForwardingFails(t *testing.T) {
+	runner := hosttest.New(t)
+	runner.On("iptables -S FORWARD").Return("-P FORWARD DROP\n")
+	runner.On("iptables -S DOCKER-USER").Fail(1, "No chain")
+	runner.On("iptables -C FORWARD").Fail(1, "Bad rule")
+	runner.On("iptables -I FORWARD").Fail(4, "Permission denied")
+	runner.On("lxc list -c ns4 --format csv").Return("")
+
+	var out bytes.Buffer
+	heal := NewIPv4Heal(runner, &out)
+	heal.Bridge = "lxdbr0"
+	if err := heal.Run(context.Background()); err == nil {
+		t.Fatal("a forwarding failure was not reported")
+	}
+	if !runner.Ran("lxc list") {
+		t.Fatal("the sweep did not run after the forwarding failure")
+	}
+	if !strings.Contains(out.String(), "could not re-apply container forwarding for lxdbr0") {
+		t.Fatalf("forwarding failure not logged:\n%s", out.String())
 	}
 }

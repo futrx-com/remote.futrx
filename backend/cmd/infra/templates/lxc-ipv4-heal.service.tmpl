@@ -1,6 +1,9 @@
 [Unit]
-Description=Reconfigure eth0 on LXD containers that lost their IPv4 lease
+Description=Re-apply container forwarding and repair LXD containers that lost their IPv4 lease
 
 [Service]
 Type=oneshot
+# Keeps `journalctl -t lxc-ipv4-heal` working as it did for the shell sweep,
+# which logged with `logger -t lxc-ipv4-heal`.
+SyslogIdentifier=lxc-ipv4-heal
 ExecStart={{.InstallDir}}/backend/remote-infra heal-container-ipv4

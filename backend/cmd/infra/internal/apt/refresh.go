@@ -2,8 +2,8 @@ package apt
 
 import (
 	"context"
-	"errors"
 	"regexp"
+	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
 )
@@ -37,13 +37,16 @@ const (
 // run refreshes strictly and, when only Caddy's repository refused with 402
 // while a working Caddy is installed, retries without it.
 func (r refresh) run(ctx context.Context) error {
-	strict := host.Cmd(r.apt.binary(), append([]string{"-o", strictErrors}, r.args...)...).WithEnv("LC_ALL=C")
+	// The 402 report can come early in a long refresh; an ExitError keeps
+	// only the tail of standard error, so the whole of it is scanned.
+	var stderr strings.Builder
+	strict := host.Cmd(r.apt.binary(), append([]string{"-o", strictErrors}, r.args...)...).WithEnv("LC_ALL=C").WithStderr(&stderr)
 	out, err := r.apt.Runner.Output(ctx, strict)
 	if err == nil {
 		r.apt.Console.Printf("%s", out)
 		return nil
 	}
-	log := out + stderrOf(err)
+	log := out + ensureNewline(stderr.String())
 	r.apt.Console.Errorf("%s", ensureNewline(log))
 
 	// Signature errors, authentication failures, and outages of other
@@ -75,15 +78,6 @@ func (r refresh) caddyUsable(ctx context.Context) bool {
 	}
 	_, err := r.apt.Runner.Output(ctx, host.Cmd("caddy", "version"))
 	return err == nil
-}
-
-// stderrOf returns the captured standard error of a failed command.
-func stderrOf(err error) string {
-	var exit *host.ExitError
-	if errors.As(err, &exit) && exit.Stderr != "" {
-		return ensureNewline(exit.Stderr)
-	}
-	return ""
 }
 
 // ensureNewline terminates non-empty text with a newline.

@@ -30,7 +30,10 @@ type IPv4Heal struct {
 	ProcDir string
 	// Grace skips containers whose init started more recently than this.
 	Grace time.Duration
-	// Out receives one line per reconfigured container.
+	// Bridge, when set, has its container forwarding re-applied before each
+	// sweep (Run).
+	Bridge string
+	// Out receives one line per reconfigured container and per failure.
 	Out io.Writer
 }
 
@@ -44,15 +47,32 @@ func NewIPv4Heal(r host.Runner, out io.Writer) IPv4Heal {
 	return IPv4Heal{Runner: r, Now: time.Now, ProcDir: "/proc", Grace: ipv4HealGrace, Out: out}
 }
 
+// Run re-applies Bridge's container forwarding, then sweeps. The boot unit
+// applies the forwarding rules only at boot, so Docker installed or restarted
+// later would put FORWARD back to DROP and strand every container on IPv6;
+// the minutely run restores the rules within a minute. Forwarding.Apply adds
+// only missing rules. A forwarding failure is logged and reported after the
+// sweep, which still runs.
+func (h IPv4Heal) Run(ctx context.Context) error {
+	var forwardErr error
+	if h.Bridge != "" {
+		if forwardErr = (Forwarding{Runner: h.Runner}).Apply(ctx, h.Bridge); forwardErr != nil {
+			fmt.Fprintf(h.Out, "could not re-apply container forwarding for %s: %v\n", h.Bridge, forwardErr)
+		}
+	}
+	return errors.Join(forwardErr, h.Sweep(ctx))
+}
+
 // Sweep reconfigures eth0 on every RUNNING container without an IPv4
-// address. One container's failure does not stop the sweep; every failure is
-// returned together at the end.
+// address. Like the shell sweep it replaced, a container that cannot be
+// reconfigured is logged and skipped, not failed: the next run retries it,
+// and the timer's unit stays healthy. Only a failure to list containers is
+// returned.
 func (h IPv4Heal) Sweep(ctx context.Context) error {
 	listing, err := h.Runner.Output(ctx, host.Cmd("lxc", "list", "-c", "ns4", "--format", "csv"))
 	if err != nil {
 		return err
 	}
-	var failures []error
 	for _, line := range strings.Split(listing, "\n") {
 		line = strings.Replace(line, " (eth0)", "", 1)
 		parts := strings.SplitN(line, ",", 3)
@@ -68,10 +88,10 @@ func (h IPv4Heal) Sweep(ctx context.Context) error {
 		}
 		fmt.Fprintf(h.Out, "container %s RUNNING with no IPv4 — reconfiguring eth0\n", name)
 		if err := h.Runner.Run(ctx, host.Cmd("lxc", "exec", name, "--", "networkctl", "reconfigure", "eth0")); err != nil {
-			failures = append(failures, fmt.Errorf("reconfigure %s: %w", name, err))
+			fmt.Fprintf(h.Out, "container %s: could not reconfigure eth0: %v\n", name, err)
 		}
 	}
-	return errors.Join(failures...)
+	return nil
 }
 
 // booting reports whether the container's init process started within the

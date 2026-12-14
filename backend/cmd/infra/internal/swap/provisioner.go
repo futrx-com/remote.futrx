@@ -72,17 +72,10 @@ func (p Provisioner) Ensure(ctx context.Context) error {
 	}
 
 	p.Console.Step("Provisioning %d MiB swap at %s (RAM %d MiB, %d MiB free of %d MiB disk)", target, cfg.File, ramMiB, freeMiB, totalMiB)
-	if err := p.allocate(ctx, target); err != nil {
-		return err
-	}
-	if err := os.Chmod(cfg.File, 0o600); err != nil {
-		return err
-	}
-	if _, err := p.Runner.Output(ctx, host.Cmd("mkswap", cfg.File)); err != nil {
-		return err
-	}
-	if err := p.Runner.Run(ctx, host.Cmd("swapon", cfg.File)); err != nil {
-		return err
+	// A file that never became swap would only waste the disk: swapon is
+	// refused inside containers, and some btrfs and zfs setups reject it.
+	if err := p.create(ctx, target); err != nil {
+		return errors.Join(err, removeIfPresent(cfg.File))
 	}
 	if err := p.persist(ctx); err != nil {
 		return err
@@ -107,6 +100,21 @@ func (p Provisioner) active(ctx context.Context) bool {
 		}
 	}
 	return false
+}
+
+// create allocates the swap file, formats it and turns it on.
+func (p Provisioner) create(ctx context.Context, sizeMiB int) error {
+	path := p.Config.File
+	if err := p.allocate(ctx, sizeMiB); err != nil {
+		return err
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		return err
+	}
+	if _, err := p.Runner.Output(ctx, host.Cmd("mkswap", path)); err != nil {
+		return err
+	}
+	return p.Runner.Run(ctx, host.Cmd("swapon", path))
 }
 
 // allocate creates the swap file. fallocate is instant; dd is the fallback

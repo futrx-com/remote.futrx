@@ -91,6 +91,36 @@ func TestWorkspaceUpgradeUsesTheSelectedRelease(t *testing.T) {
 	}
 }
 
+func TestWorkspaceUpgradeRunsWithSnapLXCOnPath(t *testing.T) {
+	// A non-login shell's PATH, without the snap-installed lxc.
+	t.Setenv("PATH", "/usr/bin:/bin")
+	f := newWorkspaceFixture(t)
+	var upgradePath string
+	f.runner.On("go run ./cmd/upgrade-workspaces").Do(func(host.Command) (string, error) {
+		upgradePath = os.Getenv("PATH")
+		return "", nil
+	})
+	if err := f.upgrade().Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if upgradePath != "/usr/bin:/bin:/snap/bin" {
+		t.Fatalf("cmd/upgrade-workspaces ran with PATH=%q; want /snap/bin appended", upgradePath)
+	}
+}
+
+func TestWithSnapBinAddsItOnce(t *testing.T) {
+	for path, want := range map[string]string{
+		"":                        "/snap/bin",
+		"/usr/bin:/bin":           "/usr/bin:/bin:/snap/bin",
+		"/usr/bin:/snap/bin:/bin": "/usr/bin:/snap/bin:/bin",
+		systemPath:                systemPath,
+	} {
+		if got := withSnapBin(path); got != want {
+			t.Errorf("withSnapBin(%q) = %q, want %q", path, got, want)
+		}
+	}
+}
+
 func TestWorkspaceUpgradeRefusesAnOverrideOfATaggedRelease(t *testing.T) {
 	f := newWorkspaceFixture(t)
 	u := f.upgrade()

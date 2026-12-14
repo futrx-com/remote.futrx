@@ -32,11 +32,17 @@ type Hardener struct {
 	Console host.Console
 	// DropIn is the drop-in file Remote owns.
 	DropIn string
+	// PrivsepDir is sshd's privilege separation directory, which `sshd -t`
+	// requires.
+	PrivsepDir string
 }
 
 const (
 	// dropIn is the drop-in path; the 10- prefix makes its settings win.
 	dropIn = "/etc/ssh/sshd_config.d/10-futrx-hardening.conf"
+	// privsepDir is where Debian's sshd expects its privilege separation
+	// directory.
+	privsepDir = "/run/sshd"
 	// dropInBody disables the password and keyboard-interactive paths.
 	dropInBody = `# Managed by remote.futrx infra (backend/cmd/infra) — do not edit by hand.
 # Public-key authentication only. Disables the password and keyboard-
@@ -50,7 +56,7 @@ KbdInteractiveAuthentication no
 
 // NewHardener returns a Hardener for Remote's standard drop-in path.
 func NewHardener(r host.Runner, console host.Console) Hardener {
-	return Hardener{Runner: r, Console: console, DropIn: dropIn}
+	return Hardener{Runner: r, Console: console, DropIn: dropIn, PrivsepDir: privsepDir}
 }
 
 // Apply writes the drop-in, validates the whole sshd configuration, confirms
@@ -67,6 +73,12 @@ func (h Hardener) Apply(ctx context.Context) error {
 	}
 
 	// Validate the main config and every drop-in before touching the daemon.
+	// With socket-activated ssh (Ubuntu 22.10 and later) nothing creates
+	// /run/sshd until the first connection, and `sshd -t` fails with
+	// "Missing privilege separation directory" without it.
+	if err := os.MkdirAll(h.PrivsepDir, 0o755); err != nil {
+		return err
+	}
 	if _, err := h.Runner.Output(ctx, host.Cmd("sshd", "-t")); err != nil {
 		_ = os.Remove(h.DropIn)
 		out, checkErr := h.Runner.Output(ctx, host.Cmd("sshd", "-t"))
