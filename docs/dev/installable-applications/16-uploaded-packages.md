@@ -1,20 +1,65 @@
 # 16 — Application packages
 
-Remote ships no applications. Reviewed applications are published from
+Remote ships no applications. By default, reviewed applications are published from
 [futrx-com/remote-applications](https://github.com/futrx-com/remote-applications),
 and the only way one reaches a server is an administrator adding its release
 from **Settings → Applications → Marketplace**. From that moment it is
 an ordinary catalog entry. It appears under *Available applications*, it
 installs at the scopes it declares, its `ui/` loads in the browser, its
-`backend/` is compiled and run. Nothing downstream of the registry can tell it
-from an application compiled into the binary, because nothing downstream is
-told.
-
-What differs is where it lives, and that is the point.
+Go backend is compiled when needed, and its container commands are installed.
 
 > Packages an administrator uploaded as a `.zip` before uploads were removed stay
 > on disk, keep loading, and stay installable until they are removed. Nothing
 > new can be uploaded.
+
+## Testing a precompiled snapshot
+
+Use an isolated QA server with a clean application store. The staging index
+contains exactly one version per app. It has no signed release history, so
+Remote cannot infer an upgrade from an existing version. Reapplying the same
+version retries stale instances using the already stored package. A different
+archive needs a new version and an authorized upgrade path.
+
+1. Copy the approved staging export into `$DATA_DIR/marketplace-staging/`
+   outside the web root. Keep the directory writable only by the operator.
+   Place `index.json`, `index.json.sig` and the ZIP files directly inside it.
+2. Set `REMOTE_APP_SNAPSHOT_SHA256` in the server environment to the approved
+   lowercase SHA-256 digest of the index from the release review. Restart
+   Remote. A bad pin or signature fails the marketplace request. There is no
+   fallback to the public feed while the setting is present.
+3. As an administrator, add a release from **Settings → Applications →
+   Marketplace**. Install an instance, exercise its UI and backend, restart
+   Remote and verify the same instance works. Uninstall the instance and
+   remove the package before resetting the QA environment.
+4. Unset the variable and restart to browse the public feed again. Changing
+   the feed alone leaves stored packages and installed instances in place.
+
+The staging client checks the separate Ed25519 key embedded in
+`cmd/remote/staging-signing.pub` and selects Linux amd64 or arm64.
+The store verifies the archive length and SHA-256 before extraction.
+The catalog checks the declared executable set, static ELF format and CPU,
+and rejects a mixed source and binary package. A server-written
+`._remote-binaries` receipt records executable hashes for reload. Protect
+the state directory as trusted server data. Anyone able to rewrite both
+the receipt and the binaries can change the installed code.
+
+The host copies `bin/host` into its executable cache and performs the usual
+RPC handshake and API version check at launch. Container provisioning checks
+the architecture before running preinstall, installs `bin/container/<command>`
+under `/usr/local/bin`, records the build version, then runs the app installer.
+Precompiled backends run with the server's privileges. The
+[security model](13-security-model.md) still applies.
+
+To exercise an approved export without a live server, run the following
+from `backend/`. This test starts the native host executables with temporary
+data directories. It checks generated install scripts without provisioning
+a project container.
+
+```sh
+REMOTE_TEST_APP_SNAPSHOT=/absolute/path/to/export \
+REMOTE_APP_SNAPSHOT_SHA256="$approved_digest" \
+go test ./internal/modules/applications/tests -run '^TestStagedMarketplace$' -count=1 -v
+```
 
 ## Where a package lives, and why it survives an update
 

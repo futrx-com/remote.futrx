@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -163,12 +164,18 @@ func (c *Catalog) Skill(id, name string) ([]byte, bool) {
 	return readSkill(source, application, name)
 }
 
+// BackendBinary returns a copy of the validated host executable, if present.
+func (c *Catalog) BackendBinary(id string) ([]byte, bool) {
+	app, _, ok := c.source(id)
+	return bytes.Clone(app.hostBinary), ok && app.hostBinary != nil
+}
+
 // BackendSource returns the Go source the application backend host compiles,
 // rooted at backend/ and without backend/container/, for an application that
 // ships a backend.
 func (c *Catalog) BackendSource(applicationID string) (fs.FS, bool) {
 	application, source, ok := c.source(applicationID)
-	if !ok || application.Backend == nil {
+	if !ok || application.Backend == nil || application.hostBinary != nil {
 		return nil, false
 	}
 	return readBackendSource(source, applicationID)

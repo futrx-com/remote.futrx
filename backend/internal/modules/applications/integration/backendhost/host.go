@@ -42,6 +42,7 @@ type Host struct {
 	events     EventSink
 	agentTurns service.AgentTurnsFactory
 
+	builds             keyedLocks
 	launches           keyedLocks
 	applicationChanges keyedLocks
 
@@ -104,6 +105,7 @@ func New(root string, catalog Catalog, options Options) *Host {
 			Output: os.Stderr,
 		}),
 		launches:           newKeyedLocks(),
+		builds:             newKeyedLocks(),
 		applicationChanges: newKeyedLocks(),
 		running:            map[string]*backendProcess{},
 		generations:        map[string]uint64{},
@@ -119,7 +121,7 @@ func (h *Host) SetAgentTurns(factory service.AgentTurnsFactory) {
 
 var _ service.BackendHost = (*Host)(nil)
 
-// Ensure compiles the application's backend if needed, starts a process for the
+// Ensure prepares the application backend, starts a process for the
 // instance, and returns its manifest-enriched descriptor.
 func (h *Host) Ensure(ctx context.Context, instance api.Instance) (api.Descriptor, error) {
 	current, err := h.ensure(ctx, instance)
@@ -290,13 +292,9 @@ func (h *Host) ensure(ctx context.Context, instance api.Instance) (*backendProce
 			return current, nil
 		}
 
-		source, ok := h.catalog.BackendSource(applicationID)
-		if !ok {
-			return nil, fmt.Errorf("%w: %s ships no backend source", applications.ErrNoBackend, applicationID)
-		}
 		// Building stays outside the launch lock so two instances of the same
 		// application share one build instead of queueing behind each other's launches.
-		binary, err := h.builder.Build(ctx, applicationID, source)
+		binary, err := h.executable(ctx, applicationID)
 		if err != nil {
 			return nil, err
 		}
@@ -537,4 +535,31 @@ func (h *Host) kill(instanceID string) {
 // dataDir is the instance's backend data folder.
 func (h *Host) dataDir(instanceID string) string {
 	return filepath.Join(h.root, "data", instanceID)
+}
+
+// RemoveApplicationCache runs after catalog removal. Serialize the entire
+// catalog lookup and build with eviction so an older lookup cannot write
+// another executable after removal.
+func (h *Host) RemoveApplicationCache(id string) error {
+	h.InvalidateApplication(id)
+	unlock := h.builds.lock(id)
+	defer unlock()
+	return h.builder.pruneStale(id, "")
+}
+
+// executable uses a catalog-verified binary when available. Legacy and
+// development catalogs can continue supplying just Go source.
+func (h *Host) executable(ctx context.Context, id string) (string, error) {
+	unlock := h.builds.lock(id)
+	defer unlock()
+	if catalog, ok := h.catalog.(interface{ BackendBinary(string) ([]byte, bool) }); ok {
+		if data, found := catalog.BackendBinary(id); found {
+			return h.builder.materialize(id, data)
+		}
+	}
+	source, ok := h.catalog.BackendSource(id)
+	if !ok {
+		return "", fmt.Errorf("%w: %s ships no backend source", applications.ErrNoBackend, id)
+	}
+	return h.builder.Build(ctx, id, source)
 }

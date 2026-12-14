@@ -430,3 +430,5 @@ func httpCheckStatus(t *testing.T, label string, recorder *httptest.ResponseReco
 		t.Errorf("%s: status = %d, want %d: %s", label, recorder.Code, want, recorder.Body)
 	}
 }
+
+func (*httpBackendHost) RemoveApplicationCache(string) error { return nil }

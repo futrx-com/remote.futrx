@@ -71,9 +71,10 @@ type serviceDependencies struct {
 
 	// Installable-application capabilities. When AppRegistry is set the
 	// Applications service is enabled over the files in DataDir.
-	AppRegistry  applicationsservice.Registry
-	AppInstaller applicationsservice.Installer
-	AppPorts     applicationsservice.PortAllocator
+	AppRegistry       applicationsservice.Registry
+	AppSnapshotSHA256 string
+	AppInstaller      applicationsservice.Installer
+	AppPorts          applicationsservice.PortAllocator
 	// AppBackends runs the application backends applications ship in their backend/ directory.
 	// Leaving it nil keeps every other application capability working and
 	// reports backend calls as unavailable.
@@ -413,7 +414,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			applicationsservice.WithAgentToolURL(deps.AuthBaseURL),
 			applicationsservice.WithWorkspaceAccess(workspaceAccess),
 			applicationsservice.WithAudit(auditLog),
-			applicationsMarketplace(),
+			applicationsMarketplace(deps.DataDir, deps.AppSnapshotSHA256),
 		}
 		if authService != nil {
 			applicationOptions = append(applicationOptions, applicationsservice.WithProjectVisibility(authService, projectService))

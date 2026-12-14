@@ -179,6 +179,14 @@ const (
 	// built-in versions the release replaces. Archive extraction discards ._
 	// files, so only a verified release can carry it.
 	ReleaseMarkerFile = "._remote-marketplace-replaces"
+	// BinaryMarkerFile records admitted executables and their hashes for reload.
+	BinaryMarkerFile = "._remote-binaries"
+	// MaxBinaryArchiveBytes is the publisher's compressed size ceiling.
+	MaxBinaryArchiveBytes = 64 << 20
+	// MaxBinaryExpandedBytes bounds extracted snapshot contents.
+	MaxBinaryExpandedBytes = 192 << 20
+	// MaxBinaryFiles bounds the number of members in a snapshot archive.
+	MaxBinaryFiles = 8192
 	// MaxManifestBytes bounds application.json. It describes metadata and small
 	// declarative contracts, not application payloads, so an uploaded package
 	// cannot turn a catalog reload into an unexpectedly large allocation.

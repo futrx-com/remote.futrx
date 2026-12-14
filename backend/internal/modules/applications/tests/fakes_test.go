@@ -780,3 +780,5 @@ func svcEventually(t *testing.T, check func() bool) {
 	}
 	t.Fatal("condition did not become true")
 }
+
+func (*svcRecordingHost) RemoveApplicationCache(string) error { return nil }

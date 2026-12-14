@@ -135,23 +135,35 @@ func read(ctx context.Context, url string, limit int64) ([]byte, error) {
 	return data, err
 }
 
+// verifySignature authenticates the exact bytes with the selected feed's key.
+func verifySignature(data, signature, keyPEM []byte) error {
+	block, _ := pem.Decode(keyPEM)
+	if block == nil {
+		return fmt.Errorf("invalid marketplace key")
+	}
+	key, err := x509.ParsePKIXPublicKey(block.Bytes)
+	public, ok := key.(ed25519.PublicKey)
+	if err != nil || !ok {
+		return fmt.Errorf("invalid marketplace key")
+	}
+	sig, err := base64.StdEncoding.DecodeString(string(signature))
+	if err != nil || !ed25519.Verify(public, data, sig) {
+		return fmt.Errorf("marketplace index signature verification failed")
+	}
+	return nil
+}
+
 // decodeIndex verifies the index signature and decodes the index, refusing
 // an unsupported schema and an application without releases.
 func decodeIndex(data, signature []byte) (map[string]service.MarketplaceEntry, error) {
-	block, _ := pem.Decode(publicKey)
-	key, err := x509.ParsePKIXPublicKey(block.Bytes)
-	if err != nil {
+	if err := verifySignature(data, signature, publicKey); err != nil {
 		return nil, err
-	}
-	sig, err := base64.StdEncoding.DecodeString(string(signature))
-	if err != nil || !ed25519.Verify(key.(ed25519.PublicKey), data, sig) {
-		return nil, fmt.Errorf("marketplace index signature verification failed")
 	}
 	var index struct {
 		Schema       int
 		Applications map[string]service.MarketplaceEntry
 	}
-	if err = json.Unmarshal(data, &index); err != nil {
+	if err := json.Unmarshal(data, &index); err != nil {
 		return nil, err
 	}
 	if index.Schema != 1 || index.Applications == nil {

@@ -112,6 +112,7 @@ type BackendHost interface {
 	// prevents an in-flight launch from surviving a package replacement. The
 	// next call rebuilds against the registry's current source and manifest.
 	InvalidateApplication(applicationID string)
+	RemoveApplicationCache(applicationID string) error
 }
 
 // EventSource is the process-wide stream of validated application and core

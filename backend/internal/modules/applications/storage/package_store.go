@@ -124,6 +124,11 @@ func (s *PackageStore) Add(
 	if err := os.Rename(contents, stagedDir); err != nil {
 		return applications.PackageMutation{}, err
 	}
+	if upload.Binary != nil {
+		if err := recordBinaries(stagedDir, *upload.Binary); err != nil {
+			return applications.PackageMutation{}, fmt.Errorf("%w: %w", applications.ErrPackageInvalid, err)
+		}
+	}
 	// The staged tree is laid out as a catalog of one, so the package is
 	// validated by the catalog's loader itself — not by a parallel set of checks that
 	// could drift from what the server will actually accept at install time.

@@ -43,9 +43,10 @@ type MarketplaceEntry struct {
 // MarketplaceRelease is one published release of an application: its version
 // label, the SHA-256 of its archive, and where to download it.
 type MarketplaceRelease struct {
-	Version string `json:"version"`
-	SHA256  string `json:"sha256"`
-	URL     string `json:"url"`
+	Version string                      `json:"version"`
+	SHA256  string                      `json:"sha256"`
+	URL     string                      `json:"url"`
+	Binary  *applications.BinaryRelease `json:"-"`
 }
 
 // MarketplaceArchive is an opened release download.
@@ -138,7 +139,7 @@ func (m *marketplace) apply(ctx context.Context, id, version, actor string) (Pac
 	defer archive.Body.Close()
 	return m.packages.store(ctx, applications.PackageUpload{
 		Archive: archive.Body, ContentLength: archive.ContentLength, ExpectedSHA256: latest.SHA256, Filename: id + "-" + version + ".zip", Actor: actor,
-		ReleaseID: id, ReleaseVersion: version, Predecessors: entry.Predecessors(),
+		Binary: latest.Binary, ReleaseID: id, ReleaseVersion: version, Predecessors: entry.Predecessors(),
 	})
 }
 

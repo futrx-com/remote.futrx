@@ -1,7 +1,9 @@
 package main
 
 import (
+	_ "embed"
 	"net/http"
+	"path/filepath"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/backendhost"
@@ -33,8 +35,8 @@ func newAgentApplicationRoutes(deps httpDependencies) *applicationstransport.Age
 	return applicationstransport.NewAgentHandler(applications)
 }
 
-// newApplicationBackends builds the process host that compiles application
-// backends from catalog and runs them as child processes, keeping binaries and
+// newApplicationBackends builds the process host that runs catalog backends
+// as child processes, compiling source as needed and keeping binaries and
 // per-instance data under root. goTool overrides where the Go toolchain is
 // found; environ is the environment the toolchain and backends start from;
 // events receives the events backends publish, and nil refuses backends that
@@ -49,8 +51,15 @@ func newApplicationBackends(
 	return backendhost.New(root, catalog, backendhost.Options{GoTool: goTool, Environ: environ, Events: events})
 }
 
-// applicationsMarketplace is the option that lets the applications service
-// browse and download the public marketplace releases.
-func applicationsMarketplace() applicationsservice.Option {
+// stagingKey is used only for explicitly pinned, local QA snapshots.
+//
+//go:embed staging-signing.pub
+var stagingKey []byte
+
+// applicationsMarketplace keeps the public feed unless the operator pins a QA snapshot.
+func applicationsMarketplace(dataDir, pin string) applicationsservice.Option {
+	if pin != "" {
+		return applicationsservice.WithMarketplace(marketplace.NewSnapshot(filepath.Join(dataDir, "marketplace-staging"), pin, stagingKey))
+	}
 	return applicationsservice.WithMarketplace(marketplace.New(applications.MarketplaceReleasesURL))
 }

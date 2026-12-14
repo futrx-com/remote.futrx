@@ -3,6 +3,7 @@ package backendhost
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
@@ -22,8 +24,8 @@ import (
 // packages into an executable, caching the result by a fingerprint of
 // everything that went into it.
 //
-// The catalog ships source rather than binaries because it is embedded in the
-// server and has to stay portable across the architectures a server runs on.
+// Embedded source stays portable across server architectures. Signed binary
+// releases use the same cache directory without invoking the compiler.
 // Compiling once per application build and caching by fingerprint keeps the cost off
 // every install: a cold build takes seconds, a warm one is a stat.
 type Builder struct {
@@ -266,18 +268,26 @@ func runGo(ctx context.Context, goTool, dir string, env, arguments []string) (st
 // contain a dash: matching on the "<applicationID>-" prefix alone would let application
 // "s3" delete "s3-disk"'s current binary. Only the last segment is the
 // fingerprint, so the name is split there and the head compared whole.
-func (b *Builder) pruneStale(applicationID, keep string) {
+func (b *Builder) pruneStale(applicationID, keep string) error {
 	entries, err := os.ReadDir(b.binaryDir())
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
-		return
+		return err
 	}
 	for _, entry := range entries {
 		name := entry.Name()
 		if name == keep || !isBinaryOf(name, applicationID) {
 			continue
 		}
-		_ = os.Remove(filepath.Join(b.binaryDir(), name))
+		if entry.Type().IsRegular() {
+			if err := os.Remove(filepath.Join(b.binaryDir(), name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+		}
 	}
+	return nil
 }
 
 // isBinaryOf reports whether a file in the binary directory is a compiled copy
@@ -340,4 +350,21 @@ require (
 		applications.GoPluginModule, b.pins.require(applications.GoPluginModule, applications.GoPluginFallbackVersion),
 		b.pins.indirectBlock(api.ModulePath, applications.GoPluginModule),
 	)
+}
+
+// materialize replaces any stale or damaged executable atomically. The cache
+// never supplies the bytes for a new launch of a precompiled release.
+func (b *Builder) materialize(id string, data []byte) (string, error) {
+	unlock := b.locks.lock(id)
+	defer unlock()
+	if err := os.MkdirAll(b.binaryDir(), 0700); err != nil {
+		return "", err
+	}
+	name := fmt.Sprintf("%s-%x", id, sha256.Sum256(data))
+	binary := filepath.Join(b.binaryDir(), name)
+	if err := corestorage.ReplaceFile(binary, data, 0700); err != nil {
+		return "", err
+	}
+	b.pruneStale(id, name)
+	return binary, nil
 }

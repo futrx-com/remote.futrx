@@ -75,7 +75,7 @@ func loadApplicationManifest(
 	if err := resolveEnvironmentDefaults(catalog, root, application.Env); err != nil {
 		return Application{}, nil, err
 	}
-	// Container metadata is derived from backend/container/ below. A manifest
+	// Container metadata is derived from the package below. A manifest
 	// cannot claim a build identity or commands that the package does not carry.
 	application.Container = nil
 	if err := validateInfraScriptPath(application.Preinstall, "preinstall"); err != nil {
@@ -104,7 +104,12 @@ func loadApplicationManifest(
 	}
 	application.UI = ui
 
-	backend, err := loadApplicationBackend(catalog, path.Join(root, applications.BackendDir), application.Backend)
+	programs, err := loadPrograms(catalog, root)
+	if err != nil {
+		return Application{}, nil, fmt.Errorf("precompiled programs: %w", err)
+	}
+	application.hostBinary = programs.host
+	backend, err := loadApplicationBackend(catalog, path.Join(root, applications.BackendDir), application.Backend, programs.host != nil)
 	if err != nil {
 		return Application{}, nil, fmt.Errorf("backend: %w", err)
 	}
@@ -117,7 +122,7 @@ func loadApplicationManifest(
 	application.Skills = skills
 
 	infrastructure, err := loadApplicationInfrastructure(
-		catalog, root, application.ID, application.Version, application.Install, preinstall)
+		catalog, root, application.ID, application.Version, application.Install, preinstall, programs.commands)
 	if err != nil {
 		return Application{}, nil, err
 	}

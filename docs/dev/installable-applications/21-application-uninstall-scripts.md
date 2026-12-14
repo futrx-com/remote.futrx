@@ -24,6 +24,22 @@ At global scope, Remote deletes the dedicated container and does not run this
 script. Without an uninstall script, package/data cleanup remains the app
 author/operator's responsibility. See [04 — Install scripts](04-install-scripts.md).
 
+## Managed commands
+
+Remote records the device, inode and SHA-256 of each command it installs
+from source or a verified executable under `/usr/local/lib/remote/<id>.commands/`.
+Project uninstall runs the optional hook first, then removes unchanged
+commands, receipts and the build marker. Replaced files, symlinks and older
+commands without receipts are left alone. An existing stopped project needs
+to be running for this cleanup. Removing one project copy keeps the shared
+host executable. Removing a stored package evicts its host cache unless a
+built-in application still owns that ID.
+
+Scripts own additional provisioned resources. Record what you created before
+removing users, groups, packages or configuration. Leave shared dependencies
+alone and make cleanup safe to retry after partial installation. Do not remove
+commands that Remote installs for you.
+
 ## Source and verification
 
 - [backend/internal/modules/applications/integration/containerinstall/installer.go](../../../backend/internal/modules/applications/integration/containerinstall/installer.go)

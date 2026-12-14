@@ -102,8 +102,8 @@ func (s *catalogSnapshot) load(catalog fs.FS, source ApplicationSource, reserve 
 		s.sources[id] = catalog
 		s.scripts[id] = script
 		delete(s.uninstallScripts, id)
-		if application.Uninstall != "" {
-			s.uninstallScripts[id] = cleanup
+		if application.Uninstall != "" || application.Container != nil {
+			s.uninstallScripts[id] = containerCleanup(application, cleanup)
 		}
 	}
 	return skipped, nil

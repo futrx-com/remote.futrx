@@ -50,8 +50,7 @@ if [ "$(cat "$APP_BUILD_MARKER" 2>/dev/null || true)" != "$APP_BUILD_VERSION" ];
 				" -ldflags \"-s -w -X main.version=$APP_BUILD_VERSION\""+
 				" -o %s %s)\n",
 			output, shellQuote(build.target))
-		fmt.Fprintf(&out, "  install -m 0755 %s %s\n",
-			output, shellQuote("/usr/local/bin/"+build.command))
+		writeContainerCommand(&out, applicationID, build.command, output)
 	}
 	fmt.Fprintf(&out, `
   mkdir -p %s

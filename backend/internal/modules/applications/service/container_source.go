@@ -69,6 +69,12 @@ func packContainerSource(fsys fs.FS, root, applicationID string) (*containerSour
 			applicationID, applications.ContainerGoVersion))
 	}
 
+	return packContainerFiles(files, dir, false)
+}
+
+// packContainerFiles stages source or ready-to-install commands using the same
+// deterministic payload framing and size limits.
+func packContainerFiles(files map[string][]byte, dir string, precompiled bool) (*containerSource, error) {
 	names := make([]string, 0, len(files))
 	for name := range files {
 		names = append(names, name)
@@ -77,7 +83,13 @@ func packContainerSource(fsys fs.FS, root, applicationID string) (*containerSour
 
 	digest := sha256.New()
 	var archive bytes.Buffer
-	compressed, err := gzip.NewWriterLevel(&archive, gzip.BestCompression)
+	level := gzip.BestCompression
+	commands := containerCommands(names)
+	if precompiled {
+		level = gzip.BestSpeed
+		commands = names
+	}
+	compressed, err := gzip.NewWriterLevel(&archive, level)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +131,7 @@ func packContainerSource(fsys fs.FS, root, applicationID string) (*containerSour
 	return &containerSource{
 		payload:  payload,
 		digest:   hex.EncodeToString(digest.Sum(nil)),
-		commands: containerCommands(names),
+		commands: commands,
 	}, nil
 }
 

@@ -21,7 +21,9 @@ the end-to-end design is in the
   releases keep the lenient decoder they were accepted under. `Script` is the
   generated install script: an optional preinstall, the build of
   `backend/container/` with the pinned Go toolchain, and the custom
-  `infra/install.sh`, with any payload staged ahead of it.
+  `infra/install.sh`, with any payload staged ahead of it. For verified binary
+  packages, the installer copies the signed commands from `bin/container/`
+  instead of fetching a compiler.
 - Installed copies (`Instance`): one per application per scope. `Install`
   resolves the inputs (defaults, generated passwords, JSON settings),
   claims the slot, readies the project container or names a dedicated one
@@ -131,7 +133,8 @@ longer registered.
 
 - `integration/backendhost` implements `BackendHost`: it compiles a backend's
   Go source with the server's own module versions (offline first) into a
-  cache keyed by fingerprint, runs one go-plugin child process per instance,
+  cache keyed by fingerprint or writes a verified `bin/host` executable
+  atomically into that cache. It runs one go-plugin child process per instance,
   binds event publishing and agent turns, and replaces processes when a
   package is replaced or an instance's configuration changes. Processes are
   not meant to outlive the server: the service unit's `KillMode=process`
@@ -152,7 +155,10 @@ longer registered.
 - `integration/marketplace` implements `Marketplace`: it downloads the release
   index from `MarketplaceReleasesURL`, verifies its Ed25519 signature with the
   embedded key, caches it for a minute, and opens release archives with an
-  idle timeout.
+  idle timeout. With `REMOTE_APP_SNAPSHOT_SHA256` set, the wiring instead
+  selects a local snapshot under `DATA_DIR/marketplace-staging`. The QA
+  signing key and index digest both have to match. See the
+  [staging procedure](../../../../docs/dev/installable-applications/16-uploaded-packages.md#testing-a-precompiled-snapshot).
 
 ## Depends on
 

@@ -41,7 +41,7 @@ session.
 | Global app management is admin-only | `requireAdmin` | Server-wide infrastructure |
 | A project member cannot touch another project's app | `ensureProject` | Ownership re-checked per request |
 | Secrets are not echoed to the UI | `View` / `envPublic` | Secret env values are redacted outside the credentials route |
-| Only validated catalog source becomes a backend | `registry_backend.go` for compiled-in applications and stored packages | the `backend/` root must be `package main`; child host packages share Remote's generated module; host `go.mod`, `go.sum`, `go.work`, and `go.work.sum` files are refused; `backend/container/` is excluded |
+| Only validated source or verified staging executables become backends | `service/backend_source.go` for source and `service/programs.go` for precompiled packages | the `backend/` root must be `package main`; child host packages share Remote's generated module; host `go.mod`, `go.sum`, `go.work`, and `go.work.sum` files are refused; `backend/container/` is excluded |
 | A backend cannot act as its caller | `internal/modules/applications/transport/backend.go:forwardableHeaders` | `Cookie` and `Authorization` are withheld; the caller is supplied separately |
 | A backend's caller cannot be forged | `internal/modules/applications/service/service.go:CallBackend` | `Request.Caller` is overwritten with the session's identity |
 | A stopped app's backend is unreachable | `Service.backendSpec` | `409` rather than a silent start |
@@ -50,9 +50,11 @@ session.
 
 ## Application backends
 
-A backend is Go source from the catalog, compiled by the server and run as a
-**child of the server process**. That is a bigger capability than a `ui/`
-directory, and it is worth being explicit about it.
+A backend runs as a **child of the server process**. Remote normally compiles
+its Go source. A [pinned QA snapshot](16-uploaded-packages.md#testing-a-precompiled-snapshot)
+can instead supply a precompiled executable with exactly the same privileges.
+Review the source and build pipeline before approving the snapshot. A signature
+authenticates what the publisher shipped and cannot establish that it is safe.
 
 ### What a backend can do
 
@@ -233,8 +235,9 @@ further:
   verifies the release index against the Ed25519 key compiled into the binary
   and refuses an archive whose SHA-256 differs from the index.
 - **Same validator.** A release loads through the same `loadApplication` the
-  embedded catalog does. There is no path a package can take that a
-  compiled-in application cannot.
+  embedded catalog does. QA snapshots additionally require an operator-pinned
+  index digest, the staging signature, and executable checks before admission.
+  The public feed cannot authorize the precompiled package format.
 - **Same privileges, and no more.** The `ui/` runs on the main origin, the
   `backend/` runs as a child of the server, `infra/install.sh` runs as root in a
   container. Exactly as they do for a compiled-in application.

@@ -35,11 +35,21 @@ type Package struct {
 	UploadedBy string `json:"uploadedBy,omitempty"`
 }
 
+// BinaryRelease describes the executables in one architecture-specific archive.
+// Only the verified snapshot client supplies this metadata.
+type BinaryRelease struct {
+	Target   string
+	Size     int64
+	Host     bool
+	Commands []string
+}
+
 // PackageUpload is one archive submitted for installation into the catalog.
 type PackageUpload struct {
 	// Set by ApplyMarketplace from the verified release index.
 	ReleaseID, ReleaseVersion string
 	Predecessors              []string
+	Binary                    *BinaryRelease
 	// Filename is the client's name for the archive. It is recorded, never
 	// used to derive the application id: the id comes from application.json.
 	Filename       string

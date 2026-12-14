@@ -66,7 +66,10 @@ func resolveBackendSource(fsys fs.FS, root string) (string, bool) {
 // source, that it is a program rather than a library, and that it does not
 // carry its own module — because every one of those failures would otherwise
 // surface as a compiler error on a production server at install time.
-func loadApplicationBackend(fsys fs.FS, root string, declared *ApplicationBackend) (*ApplicationBackend, error) {
+func loadApplicationBackend(fsys fs.FS, root string, declared *ApplicationBackend, precompiled bool) (*ApplicationBackend, error) {
+	if precompiled {
+		return backendSettings(declared)
+	}
 	if _, err := fs.Stat(fsys, root); err != nil {
 		if declared != nil {
 			return nil, fmt.Errorf("application.json declares backend but %s does not exist", root)
@@ -81,6 +84,18 @@ func loadApplicationBackend(fsys fs.FS, root string, declared *ApplicationBacken
 		return nil, nil
 	}
 
+	backend, err := backendSettings(declared)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateBackendLayout(fsys, root, source); err != nil {
+		return nil, err
+	}
+	return backend, nil
+}
+
+// backendSettings validates the same manifest policy for both backend formats.
+func backendSettings(declared *ApplicationBackend) (*ApplicationBackend, error) {
 	backend := ApplicationBackend{}
 	if declared != nil {
 		backend = *declared
@@ -90,9 +105,6 @@ func loadApplicationBackend(fsys fs.FS, root string, declared *ApplicationBacken
 	}
 	if backend.TimeoutMS < 0 {
 		return nil, fmt.Errorf("timeoutMs must not be negative")
-	}
-	if err := validateBackendLayout(fsys, root, source); err != nil {
-		return nil, err
 	}
 	return &backend, nil
 }

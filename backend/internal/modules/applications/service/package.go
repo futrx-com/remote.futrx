@@ -182,7 +182,8 @@ func (p *packageManager) remove(ctx context.Context, req RemovePackageRequest) (
 	// are already being served by the built-in application that shadowed it, and
 	// they go on being served after its files are gone. Uninstalling them —
 	// even when asked — would destroy applications to tidy a directory.
-	if p.supersededByBuiltin(req.ID) {
+	superseded := p.supersededByBuiltin(req.ID)
+	if superseded {
 		installs = nil
 	}
 	if len(installs) > 0 && !req.UninstallInstalled {
@@ -202,6 +203,12 @@ func (p *packageManager) remove(ctx context.Context, req RemovePackageRequest) (
 	}
 	if err := p.catalog.RemovePackage(req.ID); err != nil {
 		return installs, err
+	}
+	if !superseded && p.backends.host != nil {
+		if err := p.backends.host.RemoveApplicationCache(req.ID); err != nil {
+			p.events.deleted(ctx, req.ID)
+			return installs, fmt.Errorf("package removed, clearing backend cache: %w", err)
+		}
 	}
 	p.events.deleted(ctx, req.ID)
 	return installs, nil

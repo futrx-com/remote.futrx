@@ -202,6 +202,7 @@ func main() {
 			Environ:                     host.Environ,
 		},
 		AppRegistry:          appRegistry,
+		AppSnapshotSHA256:    cfg.AppSnapshotSHA256,
 		AppInstaller:         appContainers.Installer,
 		AppPorts:             appContainers.Ports,
 		AppBackends:          appBackends,
