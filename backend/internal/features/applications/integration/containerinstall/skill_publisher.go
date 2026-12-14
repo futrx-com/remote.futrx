@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"path"
 
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
 )
 
 // skillPublisher puts an application's skills where the project's agent
@@ -15,7 +15,7 @@ import (
 type skillPublisher struct {
 	cli       containerCLI
 	catalog   Catalog
-	publisher *assets.Publisher
+	publisher *corelxd.Publisher
 }
 
 // publish puts an application's skills where the project's agent reads them.

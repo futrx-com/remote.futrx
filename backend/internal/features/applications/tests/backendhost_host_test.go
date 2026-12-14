@@ -480,6 +480,40 @@ func TestHostShutdownStopsEveryBackend(t *testing.T) {
 	}
 }
 
+// A stopping server reaches Shutdown twice: from its signal handler and from
+// main's deferred cleanup. Whichever call returns first, no backend may still
+// be running then, or the process exits and leaves it behind.
+func TestHostConcurrentShutdownsEachWaitForEveryBackend(t *testing.T) {
+	host, _ := hostNewHost(t, hostCatalogOf(map[string]fs.FS{"test-application": hostSourceFS(hostTestBackendSource)}), backendhost.Options{})
+	var pids []int
+	for _, id := range []string{"instance-a", "instance-b", "instance-c"} {
+		pids = append(pids, hostPID(t, hostCall(t, host, hostInstance("test-application", id), api.Request{Path: "pid"})))
+	}
+
+	const callers = 4
+	release := make(chan struct{})
+	survivors := make(chan []int, callers)
+	for range callers {
+		go func() {
+			<-release
+			host.Shutdown()
+			var running []int
+			for _, pid := range pids {
+				if hostProcessAlive(pid) {
+					running = append(running, pid)
+				}
+			}
+			survivors <- running
+		}()
+	}
+	close(release)
+	for range callers {
+		if running := <-survivors; len(running) > 0 {
+			t.Errorf("a Shutdown returned while backends %v were still running", running)
+		}
+	}
+}
+
 func TestHostInvalidatesOnlyProcessesFromTheReplacedApplication(t *testing.T) {
 	host, _ := hostNewHost(t, hostCatalogOf(map[string]fs.FS{
 		"test-application":  hostSourceFS(hostTestBackendSource),

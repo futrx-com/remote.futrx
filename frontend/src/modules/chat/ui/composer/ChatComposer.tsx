@@ -1,3 +1,5 @@
+import { BackgroundTasks } from "@/modules/chat/ui/composer/BackgroundTasks.tsx";
+import type { BackgroundActivity } from "@/modules/chat/models/backgroundTask.ts";
 import type { RefObject } from "preact";
 import { useMemo, useRef, useState } from "preact/hooks";
 import {
@@ -38,6 +40,8 @@ import type {
 } from "@/modules/chat/models/composerPreferences.ts";
 
 export interface ChatComposerProps {
+  chatId?: string;
+  background?: BackgroundActivity;
   projectId?: string;
   streaming: boolean;
   canSendPrompt: boolean;
@@ -64,6 +68,8 @@ export interface ChatComposerProps {
 }
 
 export function ChatComposer({
+  chatId,
+  background,
   projectId,
   streaming,
   canSendPrompt,
@@ -196,6 +202,9 @@ export function ChatComposer({
           />
         )}
 
+        {background && (
+          <BackgroundTasks chatId={chatId} tasks={background.tasks} />
+        )}
         <SelectedSkillChips
           skills={selectedSkills}
           onRemove={onRemoveSelectedSkill}
@@ -214,7 +223,7 @@ export function ChatComposer({
           ref={cardRef}
           data-narrow={narrow ? "true" : "false"}
           class="codex-composer-card mx-3 mb-3 overflow-visible"
-          data-working={streaming ? "true" : "false"}
+          data-working={streaming && !background?.waiting ? "true" : "false"}
         >
           <form
             onSubmit={(event) => {

@@ -104,11 +104,11 @@ follows a redirect.
   narrow interfaces `service.go` declares for chat alerts: `ChatReader` (a
   chat's project and read marker), `ProjectReader` (the project name),
   `MemberLister` (project members), and `UserLister` (registered users).
-- The wiring (`internal/service/services.go`) loads or mints the VAPID key
+- The wiring (`internal/app/composition.go`) loads or mints the VAPID key
   through the store, builds the Web Push client with the server's base URL as
   the VAPID subject, and turns push off if any step fails. Push is built
   before the chat repository, whose wrapper in
-  `internal/service/notifying_repositories.go` calls `ChatEvent` for every
+  `internal/app/notifying_repositories.go` calls `ChatEvent` for every
   appended event (not for history copied into a fork) and `ChatDeleted`
   after a delete. `SetChatSources` then switches chat alerts on once the
   project and user services exist; it is a setter because those services

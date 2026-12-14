@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/futrx-com/remote.futrx.com/internal/config"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	harnesshostcli "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/hostcli"
 	hostcliruntime "github.com/futrx-com/remote.futrx.com/internal/integration/hostcli"
@@ -24,14 +24,14 @@ func main() {
 	flag.Parse()
 	log.SetFlags(0)
 
-	if err := run(context.Background(), config.Load(), *plan, *managedPrefix); err != nil {
+	if err := run(context.Background(), coreconfig.LoadServer(), *plan, *managedPrefix); err != nil {
 		log.Fatal(err)
 	}
 }
 
 // run prints the catalog-derived host CLI plan (plan=true) or converges every
 // host-scoped module to it, reporting one outcome line per module.
-func run(ctx context.Context, cfg config.Config, plan bool, managedPrefix string) error {
+func run(ctx context.Context, cfg coreconfig.Server, plan bool, managedPrefix string) error {
 	catalog, err := harnessbuiltin.NewCatalog(coreconfig.LoadHost())
 	if err != nil {
 		return fmt.Errorf("configure agent modules: %w", err)
@@ -50,7 +50,7 @@ func run(ctx context.Context, cfg config.Config, plan bool, managedPrefix string
 
 	results, err := harnesshostcli.New(
 		hostcliruntime.New(),
-		cfg.Harness.HostCLIVersionTimeout,
+		harness.HostCLIVersionTimeout,
 		managedPrefix,
 	).EnsureAll(ctx, profiles)
 	if err != nil {

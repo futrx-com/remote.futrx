@@ -8,8 +8,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
 )
 
 func TestCatalogSelectsAndOrdersCrossedReleases(t *testing.T) {
@@ -32,7 +32,7 @@ func TestCatalogSelectsAndOrdersCrossedReleases(t *testing.T) {
 }
 
 type migrationContainer struct {
-	command.Runner
+	corelxd.Runner
 	fail  bool
 	calls []string
 }

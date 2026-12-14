@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // scriptedProvider emits a fixed list of events for every run.
@@ -23,7 +23,7 @@ func (p *scriptedProvider) ID() harnessservice.ProviderID { return p.id }
 func (p *scriptedProvider) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
 	return harnessservice.Capabilities{Provider: p.id}, nil
 }
-func (p *scriptedProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+func (p *scriptedProvider) HistoryInput(history harness.History, prompt string) (string, string, error) {
 	return harnessservice.PromptWithHistory(history, prompt)
 }
 func (p *scriptedProvider) Run(_ context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {

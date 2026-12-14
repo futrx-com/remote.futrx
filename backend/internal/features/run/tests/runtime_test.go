@@ -17,7 +17,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // runtimeAgent is a receiver whose every run follows script. Its call
@@ -33,7 +32,7 @@ func (p *runtimeAgent) ID() harnessservice.ProviderID { return p.id }
 func (p *runtimeAgent) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
 	return harnessservice.Capabilities{Provider: p.id}, nil
 }
-func (p *runtimeAgent) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+func (p *runtimeAgent) HistoryInput(history harness.History, prompt string) (string, string, error) {
 	return harnessservice.PromptWithHistory(history, prompt)
 }
 func (p *runtimeAgent) CompactionConfig() harnesscompaction.Config { return p.cfg }
@@ -108,7 +107,7 @@ func (r *runtimeRig) events() []chat.Event {
 
 func TestRuntimeRunRecordsAcceptanceAndOutcome(t *testing.T) {
 	rig := newRuntimeRig(t, chat.Meta{AccountID: "acct"}, chat.PreparedRun{
-		ResumeID: "native-0", NativeCheckpoint: "cp-0", NativeConversationID: "conv", History: conversation.History{ThroughSeq: 3},
+		ResumeID: "native-0", NativeCheckpoint: "cp-0", NativeConversationID: "conv", History: harness.History{ThroughSeq: 3},
 	})
 	rig.agent.script = func(_ context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 		emit(harnessservice.Event{Type: harnessservice.EventSessionUpdated, SessionID: "native-1"})
@@ -301,8 +300,8 @@ func TestRuntimeMissingSessionRetriesFromTheSameHistory(t *testing.T) {
 	for _, missing := range []error{harnessservice.ErrSessionNotFound, harnessservice.ErrNativeCheckpointUnavailable} {
 		t.Run(missing.Error(), func(t *testing.T) {
 			rig := newRuntimeRig(t, chat.Meta{CodexSessionID: "gone", ForkPending: true},
-				chat.PreparedRun{ResumeID: "gone", NativeCheckpoint: "cp", History: conversation.History{ThroughSeq: 7}},
-				chat.PreparedRun{History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "earlier"}}}},
+				chat.PreparedRun{ResumeID: "gone", NativeCheckpoint: "cp", History: harness.History{ThroughSeq: 7}},
+				chat.PreparedRun{History: harness.History{Records: []harness.HistoryRecord{{Kind: "user", Text: "earlier"}}}},
 			)
 			rig.agent.script = func(ctx context.Context, call int, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 				if call == 1 {
@@ -421,7 +420,7 @@ func TestRuntimeImportedTurnsRunOnlyOnTheirOwnersAccount(t *testing.T) {
 
 	// When the giver owns the imported session, the receiver starts fresh
 	// from the owner's retained history.
-	giver := chat.PreparedRun{ResumeID: "original", ImportedTurn: &turn, History: conversation.History{AfterSeq: 2, ThroughSeq: 9},
+	giver := chat.PreparedRun{ResumeID: "original", ImportedTurn: &turn, History: harness.History{AfterSeq: 2, ThroughSeq: 9},
 		Source: &chat.NativeSource{Provider: harnessservice.ProviderCodex, AccountID: "owner", EvidenceSeq: 5}}
 	rig := newRuntimeRig(t, chat.Meta{AccountID: "acct"}, giver, chat.PreparedRun{})
 	if _, result := rig.run(service.WithAudit(importAudit{owners: []string{"owner"}})); result.Err != nil {
@@ -436,8 +435,8 @@ func TestRuntimeNativeOverflowRestoresTheCheckpointOnce(t *testing.T) {
 	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: json.RawMessage(`[{"role":"user","content":"long giver history"}]`), compacted: json.RawMessage(`[{"type":"compaction","summary":"short"}]`)}
 	source := &chat.NativeSource{Provider: harnessservice.ProviderClaude, AccountID: "giver", SessionID: "giver-session", Model: "giver-model"}
 	rig := newRuntimeRig(t, chat.Meta{AccountID: "acct", ForkPending: true},
-		chat.PreparedRun{ResumeID: "receiver", Source: source, History: conversation.History{ThroughSeq: 6}},
-		chat.PreparedRun{ResumeID: "receiver", NativeCheckpoint: "cp", NativeConversationID: "conv", Source: source, History: conversation.History{ThroughSeq: 6}},
+		chat.PreparedRun{ResumeID: "receiver", Source: source, History: harness.History{ThroughSeq: 6}},
+		chat.PreparedRun{ResumeID: "receiver", NativeCheckpoint: "cp", NativeConversationID: "conv", Source: source, History: harness.History{ThroughSeq: 6}},
 	)
 	if err := rig.registry.Register(giver); err != nil {
 		t.Fatal(err)

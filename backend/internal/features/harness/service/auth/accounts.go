@@ -7,29 +7,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-// AccountRecord is the private persistence model for one provider credential.
-// Credential must never be serialized through an HTTP response.
-type AccountRecord struct {
-	ID          string          `json:"id"`
-	Label       string          `json:"label"`
-	Email       string          `json:"email,omitempty"`
-	PlanType    string          `json:"planType,omitempty"`
-	ValidatedAt time.Time       `json:"validatedAt"`
-	Credential  json.RawMessage `json:"credential"`
-}
+// AccountRecord is the private persistence model for one provider credential,
+// harness.AccountRecord. It lives in the feature root because storage writes
+// it.
+type AccountRecord = harness.AccountRecord
 
 // AccountSet is one provider's persisted saved accounts and which of them is
-// active. It holds credentials and is never sent to clients; Snapshot gives the
-// redacted view.
-type AccountSet struct {
-	ActiveAccountID string          `json:"activeAccountId,omitempty"`
-	Accounts        []AccountRecord `json:"accounts"`
-}
+// active, harness.AccountSet. It lives in the feature root because storage
+// writes it.
+type AccountSet = harness.AccountSet
 
 // AccountStore persists opaque provider credentials. Saved-account services
 // write through it; provider integrations interpret and validate Credential
@@ -52,27 +43,13 @@ type ValidatedAccount struct {
 // "email". Unknown identifiers are absent.
 type AccountIdentity map[string]string
 
-// Account is the redacted account metadata exposed to clients.
-type Account struct {
-	ID          string     `json:"id"`
-	Label       string     `json:"label"`
-	Email       string     `json:"email,omitempty"`
-	PlanType    string     `json:"planType,omitempty"`
-	ValidatedAt *time.Time `json:"validatedAt,omitempty"`
-	Active      bool       `json:"active"`
-}
+// Account is the redacted account metadata exposed to clients,
+// harness.Account.
+type Account = harness.Account
 
 // AccountsSnapshot is the redacted, client-facing view of a provider's saved
-// accounts and which one is active. For callers who may not manage accounts,
-// access filtering keeps only the accounts they may use and sets DefaultAllowed
-// to whether they may use the default login.
-type AccountsSnapshot struct {
-	DefaultAllowed *bool `json:"defaultAllowed,omitempty"`
-	// DefaultOnly distinguishes access metadata from saved-account support.
-	DefaultOnly     bool      `json:"defaultOnly,omitempty"`
-	ActiveAccountID string    `json:"activeAccountId,omitempty"`
-	Items           []Account `json:"items"`
-}
+// accounts and which one is active, harness.AccountsSnapshot.
+type AccountsSnapshot = harness.AccountsSnapshot
 
 // AccountController is the optional multi-account capability attached to a
 // provider auth binding. AccountService implements it; transport can expose
@@ -113,78 +90,11 @@ func (a AccountIdentity) Same(b AccountIdentity) bool {
 	return shared
 }
 
-// Clone returns a deep copy so callers can stage a mutation without sharing
-// credential bytes with the committed set.
-func (s AccountSet) Clone() AccountSet {
-	clone := AccountSet{ActiveAccountID: s.ActiveAccountID}
-	clone.Accounts = make([]AccountRecord, len(s.Accounts))
-	copy(clone.Accounts, s.Accounts)
-	for index := range clone.Accounts {
-		clone.Accounts[index].Credential = append(json.RawMessage(nil), s.Accounts[index].Credential...)
-	}
-	return clone
-}
-
-// Find returns the saved account with id.
-func (s AccountSet) Find(id string) (AccountRecord, bool) {
-	for _, record := range s.Accounts {
-		if record.ID == id {
-			return record, true
-		}
-	}
-	return AccountRecord{}, false
-}
-
-// replace swaps in record for the saved account with the same ID.
-func (s *AccountSet) replace(record AccountRecord) bool {
-	for index := range s.Accounts {
-		if s.Accounts[index].ID == record.ID {
-			s.Accounts[index] = record
-			return true
-		}
-	}
-	return false
-}
-
-// remove drops the saved account with id.
-func (s *AccountSet) remove(id string) bool {
-	for index, record := range s.Accounts {
-		if record.ID == id {
-			s.Accounts = append(s.Accounts[:index], s.Accounts[index+1:]...)
-			return true
-		}
-	}
-	return false
-}
-
-// Snapshot redacts credentials into the client-facing account list.
-func (s AccountSet) Snapshot() AccountsSnapshot {
-	snapshot := AccountsSnapshot{
-		ActiveAccountID: s.ActiveAccountID,
-		Items:           make([]Account, 0, len(s.Accounts)),
-	}
-	for _, record := range s.Accounts {
-		var validatedAt *time.Time
-		if !record.ValidatedAt.IsZero() {
-			value := record.ValidatedAt
-			validatedAt = &value
-		}
-		snapshot.Items = append(snapshot.Items, Account{
-			ID: record.ID, Label: record.Label, Email: record.Email,
-			PlanType: record.PlanType, ValidatedAt: validatedAt,
-			Active: record.ID == s.ActiveAccountID,
-		})
-	}
-	return snapshot
-}
-
 // ensureUniqueLabel rejects a case-insensitive label collision with any
-// account other than exceptID.
-func (s AccountSet) ensureUniqueLabel(label, exceptID string) error {
-	for _, record := range s.Accounts {
-		if record.ID != exceptID && strings.EqualFold(record.Label, label) {
-			return fmt.Errorf("%w: an account named %q already exists", ErrAccountLabelConflict, label)
-		}
+// account in accounts other than exceptID.
+func ensureUniqueLabel(accounts AccountSet, label, exceptID string) error {
+	if accounts.LabelTaken(label, exceptID) {
+		return fmt.Errorf("%w: an account named %q already exists", ErrAccountLabelConflict, label)
 	}
 	return nil
 }

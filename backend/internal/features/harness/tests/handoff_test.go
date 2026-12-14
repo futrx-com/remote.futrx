@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 func TestAllReceiversPreserveNativeContext(t *testing.T) {
 	items := json.RawMessage(`[{"type":"additional_tools","tools":[{"name":"inspect"}]},{"role":"developer","content":"project rules"},{"role":"user","content":[{"type":"image","data":"abc"}]},{"role":"user","content":"native summary"}]`)
-	history := conversation.History{ThroughSeq: 12, Records: []conversation.Record{{Kind: "handoff_context", Provider: "codex", Seq: 12, Data: items}}}
+	history := harness.History{ThroughSeq: 12, Records: []harness.HistoryRecord{{Kind: "handoff_context", Provider: "codex", Seq: 12, Data: items}}}
 	// Antigravity, Claude, and Kimi run through the adapter bridge, so their
 	// receivers are the providers the catalog builds.
 	runtime := buildRuntime(t, true)
@@ -45,7 +45,7 @@ func TestAllReceiversPreserveNativeContext(t *testing.T) {
 			}
 			_, rest, ok := strings.Cut(input, "BEGIN_REMOTE_HISTORY\n")
 			encoded, question, end := strings.Cut(rest, "\nEND_REMOTE_HISTORY\n\nCurrent user request:\n")
-			var got conversation.History
+			var got harness.History
 			if !ok || !end || question != "new question" || json.Unmarshal([]byte(encoded), &got) != nil || len(got.Records) != 1 {
 				t.Fatal("incorrect input boundary")
 			}

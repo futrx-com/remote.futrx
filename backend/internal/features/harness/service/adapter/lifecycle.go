@@ -202,7 +202,7 @@ func (l *Lifecycle) Observe(event Event) (Transition, error) {
 	case EventTurnStarted:
 		l.begin(event.TurnID, event.Origin)
 	case EventContent:
-		if opensTurn(event.Content) {
+		if !event.Background && opensTurn(event.Content) {
 			l.begin("", "")
 		}
 	case EventInteractionRequested:

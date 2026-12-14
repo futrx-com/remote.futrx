@@ -27,7 +27,7 @@ import (
 // default compaction rules.
 //
 // Not claimed, and why:
-//   - Steering, background jobs, and interactions: print mode takes one
+//   - Steering and interactions: print mode takes one
 //     prompt, and Remote approves every tool.
 //   - Native history import and probing incoming history: handoffs into
 //     Claude quote the history in the prompt.
@@ -44,7 +44,7 @@ func manifest() adapter.Manifest {
 		Install:           CLISpec(),
 		Features: adapter.Features{
 			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
-			Turns:    adapter.TurnFeatures{PlanMode: true},
+			Turns:    adapter.TurnFeatures{BackgroundJobs: true, PlanMode: true},
 			Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
 			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
 		},

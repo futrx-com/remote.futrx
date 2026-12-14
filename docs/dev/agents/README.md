@@ -55,8 +55,9 @@ The services layer owns the provider-neutral contracts in
 construction, authentication lifecycle, capability aggregation, and project
 preparation. `internal/features/harness/integration` contains concrete CLI, protocol,
 parser, auth, and profile adapters plus their shared process/LXC execution
-mechanics. `internal/config` owns application composition and application-wide
-harness settings. Concrete adapters depend inward on service-owned contracts.
+mechanics. `internal/core/config` reads the environment once at startup, and
+the harness's fixed settings are constants in its `constants.go`; the wiring
+passes both in. Concrete adapters depend inward on service-owned contracts.
 Services never import or switch on a concrete provider type.
 
 ## Registration and parsing are separate paths

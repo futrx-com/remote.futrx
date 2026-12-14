@@ -42,7 +42,7 @@ func newAccountReadings(ctx context.Context, store Repository) *accountReadings 
 		if reading.Provider == "" {
 			continue
 		}
-		readings.values[reading.key()] = reading.clone()
+		readings.values[keyOf(reading)] = reading.Clone()
 	}
 	return readings
 }
@@ -74,9 +74,9 @@ func (r *accountReadings) record(
 	current.AccountID = key.account
 	switch quota.Window {
 	case service.QuotaWindowSession:
-		current.Session = cloneWindow(&quota)
+		current.Session = quota.Clone()
 	case service.QuotaWindowWeekly:
-		current.Weekly = cloneWindow(&quota)
+		current.Weekly = quota.Clone()
 	}
 	r.values[key] = current
 	r.saveLocked(ctx)
@@ -109,9 +109,9 @@ func (r *accountReadings) replace(
 	for _, window := range usage.Windows {
 		switch window.Window {
 		case service.QuotaWindowSession:
-			reading.Session = cloneWindow(&window)
+			reading.Session = window.Clone()
 		case service.QuotaWindowWeekly:
-			reading.Weekly = cloneWindow(&window)
+			reading.Weekly = window.Clone()
 		}
 	}
 	if reading.Session == nil && reading.Weekly == nil {
@@ -142,7 +142,7 @@ func (r *accountReadings) view() []AccountView {
 
 	out := make([]AccountView, 0, len(r.values)+len(r.errors))
 	for key, reading := range r.values {
-		out = append(out, AccountView{AccountQuota: reading.clone(), Error: r.errors[key]})
+		out = append(out, AccountView{AccountQuota: reading.Clone(), Error: r.errors[key]})
 	}
 	for key, message := range r.errors {
 		if _, ok := r.values[key]; !ok {
@@ -161,7 +161,7 @@ func (r *accountReadings) view() []AccountView {
 func (r *accountReadings) snapshotLocked() []AccountQuota {
 	out := make([]AccountQuota, 0, len(r.values))
 	for _, reading := range r.values {
-		out = append(out, reading.clone())
+		out = append(out, reading.Clone())
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Provider != out[j].Provider {

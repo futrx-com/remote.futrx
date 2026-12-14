@@ -22,6 +22,7 @@ type protocol struct {
 	sessionID    string
 	usage        service.Usage
 	sawAssistant bool
+	jobs         printTasks
 }
 
 // wireMsg is one line of kimi's stream-json output: an assistant message
@@ -108,6 +109,7 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 		if usage.Model == "" {
 			usage.Model = p.req.Model
 		}
+		events = append(events, p.jobs.close()...)
 		events = append(events, adapter.Event{Kind: adapter.EventTurnCompleted, Usage: &usage})
 	case "assistant":
 		p.sawAssistant = true
@@ -117,6 +119,7 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 			})
 		}
 		for _, call := range raw.ToolCalls {
+			p.jobs.remember(call)
 			content(service.EventToolStarted, func(e *service.Event) {
 				e.ItemKind, e.ItemID = service.ItemToolCall, call.ID
 				e.ToolName = strings.TrimSpace(call.Function.Name)
@@ -130,6 +133,7 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 			})
 		}
 	case "tool":
+		events = append(events, p.jobs.observe(raw.ToolCallID, decodeContent(raw.Content))...)
 		content(service.EventToolCompleted, func(e *service.Event) {
 			e.ItemKind, e.ItemID, e.Output = service.ItemToolCall, raw.ToolCallID, decodeContent(raw.Content)
 		})

@@ -53,6 +53,21 @@ const (
 	ArgonKeyBytes    = 32
 )
 
+// Account-security limits the deployment applies.
+const (
+	// PendingLoginTTL is the lifetime of the token that bridges a completed
+	// first factor and the second-factor challenge.
+	PendingLoginTTL = 5 * time.Minute
+	// EnrollmentTTL is the lifetime of a pending TOTP enrollment.
+	EnrollmentTTL = 10 * time.Minute
+	// RecoveryCodeCount is how many one-time recovery codes are issued as a
+	// set at enrollment or regeneration.
+	RecoveryCodeCount = 10
+	// SessionHistoryLimit is how many sign-ins each account's history keeps,
+	// newest first.
+	SessionHistoryLimit = 20
+)
+
 // SetupTokenBytes is the entropy behind the printed setup token. At 32 bytes
 // the token is not guessable, so the rate limit in front of the claim
 // endpoint is defence in depth rather than the thing standing between an

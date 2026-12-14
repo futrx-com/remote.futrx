@@ -6,7 +6,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-// claudeTestHost reads the host environment the way internal/config does at startup,
+// claudeTestHost reads the host environment the way core/config does at startup,
 // so t.Setenv in a test reaches the code under test.
 func claudeTestHost() service.HostEnvironment {
 	return service.HostEnvironment{

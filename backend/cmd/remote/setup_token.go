@@ -7,9 +7,9 @@ import (
 	"io"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/app"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	service "github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
 // runSetupToken reissues the first-boot setup token and prints it. It is
@@ -31,7 +31,7 @@ func runSetupToken(ctx context.Context, dataDir, baseURL string, setupTokenTTL t
 	if err != nil {
 		return fmt.Errorf("open user directory: %w", err)
 	}
-	setupTokens, err := service.NewSetupTokenIssuer(
+	setupTokens, err := app.NewSetupTokenIssuer(
 		ctx,
 		dataDir,
 		users,

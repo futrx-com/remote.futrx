@@ -41,6 +41,7 @@ export function ChatContainer({
 
   const {
     meta,
+    background,
     blocks,
     hydratedTextPart,
     eventCount,
@@ -253,6 +254,8 @@ export function ChatContainer({
   }, [activePane]);
 
   const composerView: ChatComposerProps = {
+    chatId: chat.id,
+    background,
     projectId: displayMeta.projectId,
     streaming: status === "streaming",
     canSendPrompt,
@@ -312,7 +315,7 @@ export function ChatContainer({
             hydratedTextPart={hydratedTextPart}
             hasOlder={hasOlder}
             loadingOlder={loadingOlder}
-            status={status}
+            status={background.waiting ? "ready" : status}
             locallyStartedTurn={locallyStartedTurn}
             handoff={handoff}
             streamingPresentation={streamingPresentation}

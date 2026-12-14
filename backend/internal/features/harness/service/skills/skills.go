@@ -60,7 +60,7 @@ type Authorizer interface {
 // for the user signed in with SessionCookie.
 type ListQuery struct {
 	Provider      service.ProviderID
-	ProjectID     project.ID
+	ProjectID     string
 	SessionCookie string
 }
 
@@ -101,7 +101,7 @@ func (c *Catalog) allowedProject(ctx context.Context, query ListQuery) (project.
 	if c.projects == nil || c.auth == nil {
 		return project.Meta{}, ErrProjectLookupUnavailable
 	}
-	meta, err := c.projects.Get(ctx, query.ProjectID)
+	meta, err := c.projects.Get(ctx, project.ID(query.ProjectID))
 	if errors.Is(err, project.ErrNotFound) {
 		return project.Meta{}, ErrProjectNotFound
 	}

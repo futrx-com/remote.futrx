@@ -25,7 +25,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // provider is the service.Provider the bridge builds for one adapter. A
@@ -397,7 +396,7 @@ func (p *provider) SkillFolders(workspace string) []service.SkillFolder {
 
 // HistoryInput uses the adapter's HistoryImporter, or quotes the history in
 // the prompt.
-func (p *provider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+func (p *provider) HistoryInput(history harness.History, prompt string) (string, string, error) {
 	if importer, ok := p.harness.(adapter.HistoryImporter); ok {
 		return importer.HistoryInput(history, prompt)
 	}
@@ -670,6 +669,7 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 		go p.forwardAnswers(t, session)
 	}
 	outcome, runErr := session.Wait()
+	events.abandoned(outcome.AbandonedJobs)
 	if ctx.Err() != nil {
 		if outcome.Result == adapter.ResultInterrupted && outcome.Last.Interrupted {
 			// The CLI ended the stopped turn itself: report it, with what

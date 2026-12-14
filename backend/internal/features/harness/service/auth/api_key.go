@@ -378,7 +378,7 @@ func (s *APIKeyService) SetAccount(ctx context.Context, label, accountID, key st
 		if err != nil {
 			return err
 		}
-		if err := next.ensureUniqueLabel(label, ""); err != nil {
+		if err := ensureUniqueLabel(next, label, ""); err != nil {
 			return err
 		}
 		accountID, err = newAccountID()
@@ -396,10 +396,10 @@ func (s *APIKeyService) SetAccount(ctx context.Context, label, accountID, key st
 		} else if label, err = normalizeAccountLabel(label); err != nil {
 			return err
 		}
-		if err := next.ensureUniqueLabel(label, accountID); err != nil {
+		if err := ensureUniqueLabel(next, label, accountID); err != nil {
 			return err
 		}
-		next.replace(AccountRecord{ID: accountID, Label: label, Credential: credential, ValidatedAt: time.Now().UTC()})
+		next.Replace(AccountRecord{ID: accountID, Label: label, Credential: credential, ValidatedAt: time.Now().UTC()})
 	}
 	next.ActiveAccountID = accountID
 	if err := store.SaveHarnessAccounts(ctx, s.id, next); err != nil {
@@ -537,7 +537,7 @@ func (s *APIKeyService) DeleteAccount(ctx context.Context, accountID string) err
 	if accountID == next.ActiveAccountID {
 		return ErrActiveAccountDelete
 	}
-	if !next.remove(accountID) {
+	if !next.Remove(accountID) {
 		return ErrAccountNotFound
 	}
 	if err := store.SaveHarnessAccounts(ctx, s.id, next); err != nil {
