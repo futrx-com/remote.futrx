@@ -54,11 +54,13 @@ func (a access) acquire(ctx context.Context, req *service.RunRequest) (grant, er
 	if a.accounts == nil {
 		return a.defaultLogin(ctx, req)
 	}
-	saved, isolated, err := a.accounts.CredentialForRun(ctx, req.AccountID)
+	saved, release, err := a.accounts.AcquireRun(ctx, req.AccountID)
 	if err != nil {
 		return grant{}, err
 	}
+	isolated := saved.AccountID != ""
 	if req.RequireAccountHome && (!isolated || saved.AccountID != req.AccountID) {
+		release()
 		return grant{}, harness.ErrUnverifiedSession
 	}
 	if isolated {
@@ -70,12 +72,8 @@ func (a access) acquire(ctx context.Context, req *service.RunRequest) (grant, er
 			recheck: func(ctx context.Context) error {
 				return a.accounts.RequireRunAccess(ctx, saved.AccountID)
 			},
-			release: a.accounts.BeginIsolatedRun(saved.AccountID),
+			release: release,
 		}, nil
-	}
-	release, err := a.accounts.BeginRunFor(ctx, req.AccountID)
-	if err != nil {
-		return grant{}, err
 	}
 	return grant{
 		recheck: func(ctx context.Context) error { return a.accounts.RequireRunAccess(ctx, "") },

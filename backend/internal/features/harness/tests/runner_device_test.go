@@ -65,7 +65,7 @@ func (runnerDeviceAdapter) Manifest() adapter.Manifest {
 			CodePattern:  `[A-Z]{4}-[A-Z]{4}`,
 			ReadyTimeout: 5 * time.Second, Timeout: time.Minute, CodeTTL: 50 * time.Second,
 		},
-		Credentials: adapter.Credentials{Directory: "credentials", Refreshed: true},
+		Credentials: adapter.Credentials{Directory: "credentials", AuthPolicy: adapter.FileOAuth()},
 	}}
 	return manifest
 }

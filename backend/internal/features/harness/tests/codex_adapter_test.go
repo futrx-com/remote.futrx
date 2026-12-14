@@ -132,7 +132,7 @@ func TestCodexAdapterDescribesCodex(t *testing.T) {
 	profile := catalog.Profiles()[0]
 	files := profile.Credentials.Files
 	if len(files) != 1 || files[0].HostPath != filepath.Join(b.home, ".codex", "auth.json") || files[0].ContainerPath != "/root/.codex/auth.json" ||
-		!profile.Credentials.SeedOnLaunch || profile.CLI.Binary != "codex" || profile.CLI.PackageName != "@openai/codex" ||
+		profile.Credentials.SeedOnLaunch || profile.CLI.Binary != "codex" || profile.CLI.PackageName != "@openai/codex" ||
 		len(profile.PersistentState) != 1 || profile.PersistentState[0].Device != "codex-home" {
 		t.Fatalf("profile = %+v", profile)
 	}

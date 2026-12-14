@@ -101,9 +101,7 @@ type Credentials struct {
 	// Directory is a credential folder relative to the CLI home, for CLIs
 	// that keep an unknown set of files.
 	Directory string
-	// Refreshed means runs rewrite the login, so the platform copies it back
-	// to the account after each run and lets one run at a time write it.
-	Refreshed bool
+	AuthPolicy
 	// StripEnv lists variables that would override this method's login,
 	// such as "ANTHROPIC_API_KEY" for a subscription login. The platform
 	// removes them from every run, login, and probe that uses the method.
@@ -112,13 +110,6 @@ type Credentials struct {
 	// the method, such as one that makes the CLI keep its login in Files
 	// rather than the system keyring.
 	Env []string
-	// SeedOnLaunch also copies the login into every project container when
-	// it starts, not only before a run, so the CLI is signed in in the
-	// container's own terminal too.
-	SeedOnLaunch bool
-	// LegacyDevices are disk devices an earlier Remote shared the login
-	// with, removed from a container before the login is copied in.
-	LegacyDevices []string
 	// Settings are files of the CLI's own configuration, relative to the
 	// CLI home, that the login needs to be used, such as Kimi's config.toml,
 	// where `kimi login` records the provider and models it signed in to.
@@ -132,9 +123,6 @@ type Credentials struct {
 
 // signInMethodIDPattern is the shape of a sign-in method ID.
 var signInMethodIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
-
-// deviceNamePattern is the shape of a container disk device name.
-var deviceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 
 // problems returns every rule a breaks: unique method IDs, and each
 // method's own rules.
@@ -187,6 +175,7 @@ func (a Auth) environment() []string {
 func (m SignInMethod) problems() []string {
 	var problems []string
 	name := fmt.Sprintf("sign-in method %q", m.ID)
+	problems = append(problems, m.Credentials.AuthPolicy.problems(name, m)...)
 	if strings.TrimSpace(m.Label) == "" || strings.TrimSpace(m.Instructions) == "" {
 		problems = append(problems, name+" needs a Label and Instructions")
 	}
@@ -337,11 +326,6 @@ func (c Credentials) problems(name string) []string {
 	}
 	if c.SeedOnLaunch && !c.storedInHome() {
 		problems = append(problems, name+": Credentials.SeedOnLaunch needs credential files to copy")
-	}
-	for _, device := range c.LegacyDevices {
-		if !deviceNamePattern.MatchString(device) {
-			problems = append(problems, fmt.Sprintf("%s: Credentials.LegacyDevices entry %q is not a device name", name, device))
-		}
 	}
 	for _, file := range c.Settings {
 		inLogin := slices.Contains(c.Files, file) || (c.Directory != "" && (file == c.Directory || strings.HasPrefix(file, c.Directory+"/")))

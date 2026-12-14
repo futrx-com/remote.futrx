@@ -29,10 +29,6 @@ func (s *fileSynchronizer) ensure(ctx context.Context, containerName string, spe
 		return err
 	}
 
-	for _, device := range spec.LegacyDevices {
-		_, _ = corelxd.RunWithTimeout(ctx, s.runner, queryTimeout, "config", "device", "remove", containerName, device)
-	}
-
 	// Gate: every PushRequired host file must exist before we touch the
 	// container further. An unauthenticated provider should not leave
 	// half-created dirs behind.
