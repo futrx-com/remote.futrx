@@ -403,7 +403,7 @@ func (c *checker) checkImports(f *sourceFile) {
 			case t.layer == layerStorage && !f.test:
 				c.addAt(spec.Pos(), ruleWiring, f.path, target,
 					fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, t.module))
-			case t.layer != layerStorage && !composes(f):
+			case t.layer != layerStorage && !composes(f, target):
 				c.addAt(spec.Pos(), ruleWiring, f.path, target,
 					fmt.Sprintf("imports %s; call the module's service/ instead", target))
 			}
@@ -450,7 +450,15 @@ func (c *checker) checkImportName(f *sourceFile, spec *ast.ImportSpec, target st
 // import a module's transport/ or integration/ (only the module's own
 // service/ opens its storage/): the commands under cmd/ are composition roots,
 // and a legacy test may assemble real implementations as the wiring does.
-func composes(f *sourceFile) bool {
+func composes(f *sourceFile, target string) bool {
+	// The public test helpers build real catalogs without exposing integration
+	// packages to module tests. Limit each helper to its own constructor.
+	switch f.path {
+	case "pkg/applicationtest/catalog.go":
+		return target == modulesDir+"/applications/integration/backendhost"
+	case "pkg/harnesstest/catalog.go":
+		return target == modulesDir+"/harness/integration/builtin"
+	}
 	return strings.HasPrefix(f.loc.dir, "cmd/") || (f.test && f.loc.zone == zoneLegacy)
 }
 

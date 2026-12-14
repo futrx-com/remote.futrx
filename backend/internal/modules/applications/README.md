@@ -169,18 +169,15 @@ longer registered.
 - `core/lxd`, the shared LXD mechanics: `Runner`, `RunWithTimeout`,
   `WithOutput`, and `Publisher` for `integration/containerinstall`, and
   `SplitListenerAddr` for `integration/hostports`.
-- The wiring: `internal/app/composition.go` opens the service
-  (`service.Open`) with the marketplace client, the project visibility, and
-  the agent runtime, and `NewWorkspaceApplications` does the same for
-  `cmd/upgrade-workspaces`; `cmd/remote/main.go` calls `service.OpenCatalog`,
-  which opens the package store and loads the catalog;
-  `NewApplicationContainers` builds the installer and the port allocator, and
-  `NewApplicationBackends` builds the backend host for `cmd/remote/main.go`
-  and `pkg/applicationtest`; `NewWorkspaceApplications` builds the service
-  `cmd/upgrade-workspaces` restores project applications with; and
-  `internal/app` builds the handlers, gives the web routes
-  the auth middleware's `Identify`, and hands the project handler this handler
-  and the service.
+- Both `cmd/remote` and `cmd/upgrade-workspaces` open the catalog with
+  `service.OpenCatalog` and build the installer and port allocator with
+  `cmd/internal/applicationstack.New`. The upgrader opens the service it needs
+  to restore project applications in `cmd/upgrade-workspaces/services.go`.
+- The server opens the service in `internal/app/composition.go` with the
+  marketplace client, project visibility and agent runtime. It builds the
+  backend host with `NewApplicationBackends`. The handlers in
+  `internal/app` give web routes the auth middleware's `Identify` and pass
+  the application handler and service to the project handler.
 
 ## Known exceptions
 

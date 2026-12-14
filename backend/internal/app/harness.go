@@ -2,9 +2,7 @@ package app
 
 import (
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/modules/auth/service"
-	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/builtin"
 	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/process"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/skillfolders"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
@@ -39,14 +37,6 @@ func newHarnessRoutes(
 		SessionToken:           sessionToken,
 	})
 	return handler, harnesstransport.NewSocket(bindings, deps.Services.AccountAccess)
-}
-
-// CompiledHarnesses returns the catalog of the harness CLIs compiled into
-// Remote for host. cmd/remote builds the server's own; pkg/harnesstest hands
-// it to the tests of other modules, which may not import the harness
-// integrations.
-func CompiledHarnesses(host coreconfig.Host) (*harnessmodule.Catalog, error) {
-	return harnessbuiltin.NewCatalog(host)
 }
 
 // newHarnessLauncher returns the launcher that runs the providers' login

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	remote "github.com/futrx-com/remote.futrx.com"
+	"github.com/futrx-com/remote.futrx.com/cmd/internal/applicationstack"
 	"github.com/futrx-com/remote.futrx.com/cmd/internal/containerstack"
 	"github.com/futrx-com/remote.futrx.com/internal/app"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
@@ -123,7 +124,7 @@ func main() {
 	// Applications are installed through the same lxc runner, and an
 	// application that needs a host-side executable has it installed beneath
 	// the server's state directory, never into the host's own package set.
-	appContainers := app.NewApplicationContainers(lxcRunner, appRegistry, cfg.DataDir)
+	appContainers := applicationstack.New(lxcRunner, appRegistry, cfg.DataDir)
 
 	////////////////////////////////////////
 	// Persistence

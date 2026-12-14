@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/app"
+	"github.com/futrx-com/remote.futrx.com/cmd/internal/applicationstack"
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
@@ -27,7 +27,12 @@ func openWorkspaceServices(
 	}
 	// Recycling replaces the container. Restore every running project app from
 	// the same catalog as the server, including its stored application packages.
-	applications, err := app.NewWorkspaceApplications(dataDir, lxcClient)
+	catalog, err := applicationsservice.OpenCatalog(applicationsservice.EmbeddedCatalog(), dataDir)
+	if err != nil {
+		return workspaceServices{}, err
+	}
+	installation := applicationstack.New(lxcClient, catalog, dataDir)
+	applications, err := applicationsservice.Open(dataDir, catalog, installation.Installer, nil, installation.Ports)
 	if err != nil {
 		return workspaceServices{}, err
 	}

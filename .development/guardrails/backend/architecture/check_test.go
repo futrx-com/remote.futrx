@@ -671,3 +671,14 @@ func TestAppTestsMayWireSeveralModules(t *testing.T) {
 		Violation{Rule: ruleAppWiring, Path: "internal/app/other_wiring.go", Detail: "internal/modules/thing/storage"},
 	)
 }
+
+func TestCatalogHelperImports(t *testing.T) {
+	const helper = "pkg/harnesstest/catalog.go"
+	got := checkModule(t, map[string]string{
+		helper: "package harnesstest\nimport (\n_ \"" + fixtureModule + "/internal/modules/harness/integration/builtin\"\n_ \"" + fixtureModule + "/internal/modules/harness/integration/process\"\n)\n",
+	})
+	expect(t, got, Violation{Rule: ruleWiring, Path: helper, Detail: "internal/modules/harness/integration/process"})
+	if len(got) != 1 {
+		t.Errorf("unexpected catalog helper violations:\n%s", formatViolations(got))
+	}
+}
