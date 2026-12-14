@@ -192,9 +192,12 @@ export function RoleFormModal({
       {inertRules.length > 0 && (
         <section
           class="flex flex-col gap-1.5"
-          aria-label={INERT_PERMISSION_LABEL}
+          aria-labelledby="role-inert-rules-title"
         >
-          <h4 class="text-xs uppercase tracking-[0.08em] text-ink-300">
+          <h4
+            id="role-inert-rules-title"
+            class="text-xs uppercase tracking-[0.08em] text-ink-300"
+          >
             {INERT_PERMISSION_LABEL}
           </h4>
           <p class="text-[11.5px] text-ink-300">{INERT_PERMISSION_HINT}</p>

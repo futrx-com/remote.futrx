@@ -1,4 +1,5 @@
 import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
+import { useId } from "preact/hooks";
 import type { AppApplication } from "@/modules/applications/models/application.ts";
 
 /** Read-only list of the permissions an application declares; nothing when it declares none. */
@@ -10,9 +11,9 @@ export function ApplicationPermissions({
   class?: string;
 }) {
   const { describePermissions } = useApplicationPresentation();
+  const headingId = `app-permissions-${useId()}`;
   const rows = describePermissions(application);
   if (rows.length === 0) return null;
-  const headingId = `app-permissions-${application?.id}`;
   return (
     <section aria-labelledby={headingId} class={`space-y-1.5 ${className}`}>
       <h4 id={headingId} class="text-xs font-medium text-ink-300">

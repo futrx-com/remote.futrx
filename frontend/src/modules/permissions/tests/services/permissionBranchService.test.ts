@@ -195,3 +195,23 @@ test("building branches with a rule on a missing definition does not throw", () 
   assert.equal(branches.length, 1);
   assert.equal(branches[0].total, 1);
 });
+
+test("removing one inert rule keeps the other inert rules", () => {
+  const rules = [
+    { permission: "app.a.use", effect: "deny" as const },
+    { permission: "app.b.use", effect: "allow" as const },
+    { permission: "projects.files.read", effect: "allow" as const },
+  ];
+  const next = permissionBranchService.withState(rules, "app.a.use", "inherit");
+  assert.deepEqual(next.map((rule) => rule.permission).sort(), [
+    "app.b.use",
+    "projects.files.read",
+  ]);
+  assert.deepEqual(
+    permissionBranchService.inertRules(
+      [def("projects.files.read", true)],
+      next,
+    ),
+    [{ permission: "app.b.use", effect: "allow" }],
+  );
+});

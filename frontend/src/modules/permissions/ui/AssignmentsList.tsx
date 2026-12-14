@@ -6,10 +6,12 @@ import type {
   RbacDefinition,
 } from "@/modules/permissions/models/rbac.ts";
 import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
-import { INERT_PERMISSION_LABEL } from "@/modules/permissions/constants/permissions.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AddAssignmentForm } from "@/modules/permissions/ui/AddAssignmentForm.tsx";
-import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
+import {
+  INERT_PERMISSION_LABEL,
+  PERMISSIONS_EMPTY_COPY,
+} from "@/modules/permissions/constants/permissions.ts";
 import {
   EffectBadge,
   PermissionBadge,

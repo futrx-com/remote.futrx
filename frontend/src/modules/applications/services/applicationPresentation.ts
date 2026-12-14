@@ -7,6 +7,7 @@ import type {
   AppPackageInstall,
   AppScope,
 } from "@/modules/applications/models/application.ts";
+import { RESERVED_PERMISSION_ACTIONS } from "@/modules/applications/constants/permissions.ts";
 import { formatBytesShort } from "@/core/services/bytes.ts";
 
 export interface CatalogInstallationState {
@@ -273,10 +274,9 @@ export function describePermissions(
       key: `app.${application?.id}.${permission.action}`,
       description: permission.description,
       scopeLabel: permission.scope === "platform" ? "Server-wide" : "Project",
-      note:
-        permission.action === "use" || permission.action === "host-use"
-          ? RESERVED_ACTION_NOTE
-          : undefined,
+      note: RESERVED_PERMISSION_ACTIONS.includes(permission.action)
+        ? RESERVED_ACTION_NOTE
+        : undefined,
     }),
   );
 }
