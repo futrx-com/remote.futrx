@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/systemd"
 )
 
 // Hardener writes and verifies the key-only drop-in, then reloads sshd.
@@ -86,9 +87,10 @@ func (h Hardener) Apply(ctx context.Context) error {
 
 	// Reload, not restart. The service is ssh on Debian/Ubuntu; tolerate the
 	// sshd alias elsewhere.
-	if _, err := h.Runner.Output(ctx, host.Cmd("systemctl", "reload", "ssh")); err != nil {
-		if _, err := h.Runner.Output(ctx, host.Cmd("systemctl", "reload", "sshd")); err != nil {
-			if err := h.Runner.Run(ctx, host.Cmd("systemctl", "reload-or-restart", "ssh")); err != nil {
+	ssh := systemd.NewUnit(h.Runner, "ssh")
+	if err := ssh.Quietly().Reload(ctx); err != nil {
+		if err := systemd.NewUnit(h.Runner, "sshd").Quietly().Reload(ctx); err != nil {
+			if err := ssh.ReloadOrRestart(ctx); err != nil {
 				return err
 			}
 		}

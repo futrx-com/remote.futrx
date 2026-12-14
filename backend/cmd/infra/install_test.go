@@ -42,7 +42,7 @@ func newInstallFixture(t *testing.T) *installFixture {
 	if err := os.MkdirAll(filepath.Join(install, "backend"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	git(t, install, "init", "--quiet")
+	runGit(t, install, "init", "--quiet")
 	commit(t, install, "release", "0.30.0")
 	writeFile(t, filepath.Join(root, "proc", "meminfo"), "MemTotal:  4194304 kB\nSwapTotal: 4194304 kB\n", 0o644)
 	writeFile(t, filepath.Join(root, legacyIPv4HealScript), "#!/bin/bash\n", 0o755)
@@ -57,6 +57,7 @@ func newInstallFixture(t *testing.T) *installFixture {
 	}
 	r := f.runner
 	r.Have("caddy", "lxc", "loginctl")
+	r.On("dpkg-query -W").Return("install ok installed")
 	node := harnessprovisioning.MustPin("NODE_MIN_VERSION")
 	r.On("node -p process.versions.node").Return(node + "\n")
 	r.On("dpkg --compare-versions")

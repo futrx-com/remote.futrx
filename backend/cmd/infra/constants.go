@@ -2,11 +2,13 @@ package main
 
 import "time"
 
-// The defaults match infra/config/defaults.sh, which the shell entry points
-// still source.
+// The installation defaults. infra/install.sh keeps its own copy for the
+// bootstrap that runs before Go exists; change both together.
 const (
 	// defaultInstallDir is the installed checkout.
 	defaultInstallDir = "/opt/remote.futrx"
+	// defaultLegacyInstallDir is the checkout's directory before the rename.
+	defaultLegacyInstallDir = "/opt/remote.futrx.dev"
 	// defaultServiceName is the backend's systemd unit.
 	defaultServiceName = "remote.futrx.service"
 	// defaultServicePort is the backend's loopback port.
@@ -28,8 +30,15 @@ const (
 	// timer now runs remote-infra heal-container-ipv4 instead.
 	legacyIPv4HealScript = "/usr/local/sbin/lxc-ipv4-heal"
 	// infraBinary is the built infra command, relative to the checkout. The
-	// boot-time and timer units run it.
+	// boot-time and timer units run it, the backend's updater launches it, and
+	// a hand-off rebuilds it from the selected release.
 	infraBinary = "backend/remote-infra"
+	// systemPath is the PATH host convergence runs with, after the managed
+	// host CLI directory. /usr/local/bin holds the pinned Go and precedes the
+	// distro's; /snap/bin holds LXD on Ubuntu.
+	systemPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+	// osReleasePath identifies the distribution.
+	osReleasePath = "/etc/os-release"
 
 	// healthTimeout is the base backend startup deadline; registered projects
 	// extend it.

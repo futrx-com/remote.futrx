@@ -74,8 +74,8 @@ func (h *fakeHealth) Wait(context.Context, string, time.Duration, string) error 
 	return h.err
 }
 
-// git runs git in dir and returns its trimmed output.
-func git(t *testing.T, dir string, args ...string) string {
+// runGit runs git in dir and returns its trimmed output.
+func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
@@ -94,12 +94,12 @@ func commit(t *testing.T, repo, content string, tags ...string) string {
 	if err := os.WriteFile(filepath.Join(repo, "source.txt"), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	git(t, repo, "add", "source.txt")
-	git(t, repo, "commit", "--quiet", "-m", content)
+	runGit(t, repo, "add", "source.txt")
+	runGit(t, repo, "commit", "--quiet", "-m", content)
 	for _, tag := range tags {
-		git(t, repo, "tag", tag)
+		runGit(t, repo, "tag", tag)
 	}
-	return git(t, repo, "rev-parse", "HEAD")
+	return runGit(t, repo, "rev-parse", "HEAD")
 }
 
 // releaseCheckout creates an origin repository and an installed clone of it.
@@ -109,8 +109,8 @@ func releaseCheckout(t *testing.T) (origin, install string) {
 	root := t.TempDir()
 	origin = filepath.Join(root, "origin")
 	install = filepath.Join(root, "install")
-	git(t, root, "init", "--quiet", origin)
-	git(t, origin, "checkout", "--quiet", "-b", "main")
+	runGit(t, root, "init", "--quiet", origin)
+	runGit(t, origin, "checkout", "--quiet", "-b", "main")
 	return origin, install
 }
 

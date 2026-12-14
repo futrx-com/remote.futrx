@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/gotool"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/release"
 )
@@ -43,7 +44,7 @@ func (h Host) Run(ctx context.Context, sourceDir, dataDir, version string, offli
 	defer os.RemoveAll(buildDir)
 	binary := filepath.Join(buildDir, "migrate")
 	backendDir := filepath.Join(sourceDir, "backend")
-	if err := h.Runner.Run(ctx, host.Cmd("go", "build", "-o", binary, "./cmd/migrate").In(backendDir)); err != nil {
+	if err := gotool.NewModule(h.Runner, backendDir).Build(ctx, "./cmd/migrate", binary, gotool.BuildOptions{}); err != nil {
 		return err
 	}
 	return h.Runner.Run(ctx, host.Cmd(binary, args...).In(backendDir).WithEnv("DATA_DIR="+dataDir))

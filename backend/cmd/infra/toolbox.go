@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/git"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/health"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/migration"
@@ -38,7 +39,7 @@ func runBuildVersion(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	version, err := release.Git{Runner: host.Exec{}, Repo: values["checkout"]}.BuildVersion(ctx, values["ref"])
+	version, err := release.Checkout{Repo: git.Open(host.Exec{}, values["checkout"])}.BuildVersion(ctx, values["ref"])
 	if err != nil {
 		return err
 	}

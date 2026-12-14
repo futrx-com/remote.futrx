@@ -1,9 +1,12 @@
-// Package apt runs APT through infra/lib/host-apt.sh and installs the pinned
-// Node runtime from NodeSource.
+// Package apt runs APT for the host installer and installs the pinned Node
+// runtime from NodeSource.
 //
-// The APT wrapper stays a shell script because the installer needs it before
-// Go exists on a fresh host. It keeps refreshes strict except for Caddy's
-// Cloudsmith repository answering HTTP 402 while Caddy is already installed.
+// Package lists refresh strictly, except for one recovery: when Caddy's
+// Cloudsmith repository refuses downloads with HTTP 402 while a working Caddy
+// is already installed, the refresh is retried against a temporary source
+// view without only that repository (SourceView). The host's sources and
+// trust settings are never edited, and every other repository failure still
+// stops convergence.
 package apt
 
 import (
@@ -21,12 +24,20 @@ import (
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/shellquote"
 )
 
-// APT runs apt-get through the host-apt.sh wrapper.
+// APT runs apt-get with the Caddy 402 recovery.
 type APT struct {
-	// Runner starts bash, node, npm and dpkg.
+	// Runner starts apt-get, apt-config, caddy, dpkg, node, npm and bash.
 	Runner host.Runner
-	// Script is the path to infra/lib/host-apt.sh.
-	Script string
+	// Console receives a refresh's output and recovery notes.
+	Console host.Console
+	// Binary is the real apt-get. It is an absolute path because the
+	// NodeSource shim named apt-get precedes it on PATH.
+	Binary string
+	// Shim is the command that runs Get with its arguments, such as
+	// ["/opt/remote.futrx/backend/remote-infra", "apt-get"]. NodeSource's
+	// setup script calls apt-get itself; a temporary apt-get on its PATH
+	// routes those calls back through Get.
+	Shim []string
 	// Client downloads the NodeSource setup script; nil uses a client with a
 	// two-minute timeout.
 	Client *http.Client
@@ -34,23 +45,60 @@ type APT struct {
 	SetupURL string
 }
 
-// setupTimeout bounds the NodeSource setup-script download.
-const setupTimeout = 2 * time.Minute
+const (
+	// setupTimeout bounds the NodeSource setup-script download.
+	setupTimeout = 2 * time.Minute
+	// DefaultBinary is Debian's apt-get.
+	DefaultBinary = "/usr/bin/apt-get"
+)
 
-// New returns an APT that runs script, the path to infra/lib/host-apt.sh.
-func New(r host.Runner, script string) APT {
-	return APT{Runner: r, Script: script}
+// actions are the apt-get commands that end the search for "update" among
+// the arguments, as in `apt-get -o X=Y update`.
+var actions = []string{"update", "install", "remove", "upgrade", "full-upgrade", "dist-upgrade", "autoremove", "clean", "autoclean"}
+
+// New returns an APT that runs /usr/bin/apt-get and routes NodeSource's own
+// apt-get calls through shim.
+func New(r host.Runner, console host.Console, shim ...string) APT {
+	return APT{Runner: r, Console: console, Binary: DefaultBinary, Shim: shim}
 }
 
-// Get runs `bash <Script> args...`, which behaves like apt-get.
+// Get runs apt-get with args. An update refreshes strictly and recovers only
+// from Caddy's repository answering 402; anything else passes straight
+// through with its output streamed.
 func (a APT) Get(ctx context.Context, args ...string) error {
-	return a.Runner.Run(ctx, host.Cmd("bash", append([]string{a.Script}, args...)...))
+	if !updates(args) {
+		return a.Runner.Run(ctx, host.Cmd(a.binary(), args...))
+	}
+	return refresh{apt: a, args: args}.run(ctx)
+}
+
+// InstallMissing installs the packages dpkg does not report installed,
+// refreshing the package lists first. It does nothing, not even a refresh,
+// when every package is installed, so reruns on a converged host skip APT.
+func (a APT) InstallMissing(ctx context.Context, packages ...string) error {
+	var missing []string
+	for _, name := range packages {
+		if !a.installed(ctx, name) {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	a.Console.Step("apt install %s", strings.Join(missing, " "))
+	if err := a.Get(ctx, "update", "-qq"); err != nil {
+		return err
+	}
+	return a.Get(ctx, append([]string{"install", "-y", "-qq"}, missing...)...)
 }
 
 // InstallNodeSource adds the NodeSource repository for major and installs
 // nodejs from it. NodeSource's setup script refreshes APT itself; a temporary
-// apt-get on PATH routes those refreshes through the same wrapper.
+// apt-get on its PATH routes those refreshes through Get.
 func (a APT) InstallNodeSource(ctx context.Context, major string) error {
+	if len(a.Shim) == 0 {
+		return fmt.Errorf("apt: no shim command routes NodeSource's apt-get calls")
+	}
 	workDir, err := os.MkdirTemp("", "nodesource.")
 	if err != nil {
 		return err
@@ -65,7 +113,11 @@ func (a APT) InstallNodeSource(ctx context.Context, major string) error {
 	if err := os.WriteFile(setupPath, setup, 0o600); err != nil {
 		return err
 	}
-	shim := fmt.Sprintf("#!/usr/bin/env bash\nexec bash %s \"$@\"\n", shellquote.Quote(a.Script))
+	quoted := make([]string, len(a.Shim))
+	for i, word := range a.Shim {
+		quoted[i] = shellquote.Quote(word)
+	}
+	shim := fmt.Sprintf("#!/usr/bin/env bash\nexec %s \"$@\"\n", strings.Join(quoted, " "))
 	if err := os.WriteFile(filepath.Join(workDir, "apt-get"), []byte(shim), 0o755); err != nil {
 		return err
 	}
@@ -93,6 +145,12 @@ func (a APT) EnsureNode(ctx context.Context, console host.Console, major, minVer
 	return nil
 }
 
+// installed reports whether dpkg reports package name installed.
+func (a APT) installed(ctx context.Context, name string) bool {
+	status, err := a.Runner.Output(ctx, host.Cmd("dpkg-query", "-W", "-f=${Status}", name))
+	return err == nil && strings.HasSuffix(strings.TrimSpace(status), "install ok installed")
+}
+
 // nodeQualifies reports whether the installed Node is in major and at least
 // minVersion.
 func (a APT) nodeQualifies(ctx context.Context, major, minVersion string) bool {
@@ -113,6 +171,14 @@ func (a APT) trimmedOutput(ctx context.Context, c host.Command) string {
 		return ""
 	}
 	return strings.TrimRight(out, "\n")
+}
+
+// binary is the real apt-get.
+func (a APT) binary() string {
+	if a.Binary == "" {
+		return DefaultBinary
+	}
+	return a.Binary
 }
 
 // setupURL returns the NodeSource setup-script URL for major.
@@ -142,4 +208,17 @@ func (a APT) download(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("download %s: %s", url, response.Status)
 	}
 	return io.ReadAll(response.Body)
+}
+
+// updates reports whether args run `apt-get update`: "update" is the first
+// action word among them.
+func updates(args []string) bool {
+	for _, arg := range args {
+		for _, action := range actions {
+			if arg == action {
+				return action == "update"
+			}
+		}
+	}
+	return false
 }

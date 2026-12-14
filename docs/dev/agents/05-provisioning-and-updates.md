@@ -342,13 +342,64 @@ requires a minor/major release and the full infrastructure updater:
 - the factory/profile/catalog contracts or host/base-image installers;
 - infrastructure needed by a provider CLI.
 
-`infra/update.sh` first resolves the requested ref and re-executes the selected
-checkout before reading manifests. It then converges host dependencies and
-catalog-derived host CLIs, rebuilds/restarts the application, force-rebuilds
-the project base image, and recycles eligible workspaces onto that image. Busy
-workspace detection is best-effort; use a maintenance window. The
-`--skip-workspaces` option intentionally omits the image rebuild/recycle and is
-not sufficient for a profile/toolchain change.
+### Install and update flows
+
+Install and update share one hand-off: select the release, install that
+release's Go pin, build that release's `backend/remote-infra`, and exec it. The
+shell in `infra/` runs only until Go exists; everything that reads manifests or
+the agent catalog runs in the selected release's `remote-infra`
+([`backend/cmd/infra`](../../../backend/cmd/infra)), so one convergence never
+mixes policy from two commits.
+
+```mermaid
+flowchart LR
+    Install["infra/install.sh"] --> Clone["Clone main or refresh the checkout"]
+    Clone --> Pin["Install the checkout's Go pin, build remote-infra"]
+    Pin --> Cmd["remote-infra install"]
+    Cmd --> Select["Select latest release or --ref"]
+    Select -->|"checkout moved"| Handoff["Release's Go pin + remote-infra, exec with --selected"]
+    Handoff --> Converge["Converge host, host CLIs, app, base image"]
+    Select -->|"unchanged"| Converge
+```
+
+```mermaid
+flowchart LR
+    Backend["In-app updater resets to the tag"] --> Update["infra/update.sh --ref=tag"]
+    Operator["sudo bash infra/update.sh"] --> Update
+    Update --> Pin["Install the checkout's Go pin, build remote-infra"]
+    Pin --> Cmd["remote-infra update --kind=infrastructure"]
+    Cmd --> Select["Select the release"]
+    Select -->|"checkout moved"| Handoff["Release's Go pin + remote-infra, exec with --selected"]
+    Handoff --> Converge
+    Select -->|"unchanged"| Converge["Converge like install, force-rebuild base image"]
+    Converge --> Recycle["Recycle eligible workspaces"]
+```
+
+The infrastructure update converges host dependencies and catalog-derived host
+CLIs, rebuilds/restarts the application, force-rebuilds the project base image,
+and recycles eligible workspaces onto that image. Busy workspace detection is
+best-effort; use a maintenance window. The `--skip-workspaces` option
+intentionally omits the image rebuild/recycle and is not sufficient for a
+profile/toolchain change. Application updates run
+`backend/remote-infra update --kind=application` from the installed checkout.
+
+Cross-release contracts (keep them backward compatible; the tests named guard
+them):
+
+- `bash "$install_dir/infra/update.sh" "--ref=$target"`, run by older backends
+  after resetting to the tag, with `FUTRX_INSTALL_DIR`,
+  `FUTRX_LEGACY_INSTALL_DIR`, `FUTRX_UPDATE_REEXECED=1`, and
+  `FUTRX_UPDATE_PROGRESS_PATH`; the manual form
+  `update.sh [hostname] [--ref=X] [--include-busy] [--skip-workspaces] [-h]`;
+  and `FUTRX_UPDATE_SELECTED_REF` from older updaters' re-exec
+  (`infra/tests/release-entrypoints-test.sh`, `update_test.go`).
+- `remote-infra install|update --selected` accepts every flag an earlier
+  release passes when it hands over (`handoff_test.go`).
+- Older installers re-execute `infra/install.sh` with the GitHub token and
+  Google client secret NUL-separated on `FUTRX_INSTALL_REEXEC_SECRETS_FD`, and
+  with `FUTRX_INSTALL_CHECKOUT_SELECTED=1`, `FUTRX_CHECKOUT_REF`, and
+  `FORCE_REBUILD_BASE_IMAGE`, which become `--selected`, `--checkout-ref`, and
+  `--rebuild-base-image` (`release-entrypoints-test.sh`).
 
 Release classification rejects an application-only patch when changes touch
 protected infrastructure paths, including:
@@ -359,10 +410,11 @@ protected infrastructure paths, including:
 - `backend/internal/modules/harness/integration/builtin` and
   `backend/internal/modules/harness/service/module`;
 - host-agent installer/runtime and container-image services;
-- the relevant `infra/` installer/updater paths.
+- everything under `infra/` except `infra/qa` and `infra/tests`, and the host
+  tool in `backend/cmd/infra`.
 
 For QA, use a pushed immutable ref and run the full updater rather than
-`deploy-app`:
+`qa:deploy-app`:
 
 ```bash
 npm run qa:update -- <ref>

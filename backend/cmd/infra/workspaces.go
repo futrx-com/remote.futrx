@@ -8,8 +8,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/git"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/gotool"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/release"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/updatestatus"
 )
 
 // workspaceUpgrade converges every project container to the current base
@@ -32,11 +35,11 @@ type workspaceUpgrade struct {
 	checkout string
 	// dataDir is the installation's data directory.
 	dataDir string
-	// maintenanceFile is the marker the backend checks before accepting prompts.
-	maintenanceFile string
+	// maintenance is the marker the backend checks before accepting prompts.
+	maintenance updatestatus.Maintenance
 	// progressFile receives structured workspace progress; empty disables it.
 	progressFile string
-	// selectedRef is the ref update.sh selected, if any.
+	// selectedRef is the ref the update selected, if any.
 	selectedRef string
 	// dryRun shows the plan without changing anything.
 	dryRun bool
@@ -49,12 +52,13 @@ type workspaceUpgrade struct {
 }
 
 // workspacesUsage is the upgrade-workspaces help text.
-const workspacesUsage = `Usage: sudo bash /opt/remote.futrx/infra/upgrade-workspaces.sh [flags]
+const workspacesUsage = `Usage: sudo /opt/remote.futrx/backend/remote-infra upgrade-workspaces [flags]
 
 Rebakes futrx-remote-dev-base and replaces every eligible project container
 with one launched from it. Workspace files survive; anything installed in a
 container's root filesystem outside /workspace is lost, and an executable
-/workspace/setup.sh is replayed afterwards.
+/workspace/setup.sh is replayed afterwards. An infrastructure update runs this
+itself, after rebuilding the base image.
 
 Flags:
   --dry-run                show what would happen, change nothing
@@ -62,16 +66,14 @@ Flags:
   --include-busy           also replace containers with an active agent process
   --target-version=X.Y.Z   run migrations through this release on an untagged
                            QA checkout; tagged updates use their selected release
-  --checkout=DIR           checkout to run from (the shell entry point sets it)
+  --checkout=DIR           checkout to run from (default: FUTRX_INSTALL_DIR)
 `
 
 // runUpgradeWorkspaces is the upgrade-workspaces subcommand.
 func runUpgradeWorkspaces(ctx context.Context, args []string) error {
-	for _, arg := range args {
-		if arg == "-h" || arg == "--help" {
-			fmt.Print(workspacesUsage)
-			return nil
-		}
+	if helpRequested(args) {
+		fmt.Print(workspacesUsage)
+		return nil
 	}
 	console := host.Stdio()
 	parsed, err := parseArguments(args, argumentSpec{
@@ -85,22 +87,15 @@ func runUpgradeWorkspaces(ctx context.Context, args []string) error {
 		console.Error("unknown flag: %s", parsed.positional[0])
 		return exitStatus(1)
 	}
-	dataDir := envOr(filepath.Join(defaultInstallDir, "data"), "FUTRX_DATA_DIR")
-	upgrade := workspaceUpgrade{
-		runner:          host.Exec{},
-		console:         console,
-		checkout:        envOr(defaultInstallDir, "FUTRX_INSTALL_DIR"),
-		dataDir:         dataDir,
-		maintenanceFile: envOr(filepath.Join(dataDir, "self-update", "maintenance.json"), "FUTRX_MAINTENANCE_FILE"),
-		progressFile:    os.Getenv("FUTRX_UPDATE_PROGRESS_PATH"),
-		selectedRef:     os.Getenv("FUTRX_CHECKOUT_REF"),
-		dryRun:          parsed.flags["dry-run"],
-		rebake:          !parsed.flags["no-rebake"],
-		includeBusy:     parsed.flags["include-busy"],
+	checkout := envOr(defaultInstallDir, "FUTRX_INSTALL_DIR")
+	if dir, ok := parsed.values["checkout"]; ok {
+		checkout = dir
 	}
-	if checkout, ok := parsed.values["checkout"]; ok {
-		upgrade.checkout = checkout
-	}
+	upgrade := newWorkspaceUpgrade(host.Exec{}, console, checkout, envOr(filepath.Join(defaultInstallDir, "data"), "FUTRX_DATA_DIR"))
+	upgrade.selectedRef = os.Getenv("FUTRX_CHECKOUT_REF")
+	upgrade.dryRun = parsed.flags["dry-run"]
+	upgrade.rebake = !parsed.flags["no-rebake"]
+	upgrade.includeBusy = parsed.flags["include-busy"]
 	if target, ok := parsed.values["target-version"]; ok {
 		if !release.Numeric(target) {
 			console.Error("expected a numeric release in --target-version")
@@ -115,6 +110,22 @@ func runUpgradeWorkspaces(ctx context.Context, args []string) error {
 	// installs LXD.
 	os.Setenv("PATH", os.Getenv("PATH")+":/snap/bin")
 	return upgrade.Run(ctx)
+}
+
+// newWorkspaceUpgrade returns an upgrade that rebakes the image and replaces
+// every idle container of the checkout's installation, publishing progress
+// to the launcher's progress file and holding the maintenance marker in
+// dataDir (FUTRX_MAINTENANCE_FILE overrides it).
+func newWorkspaceUpgrade(r host.Runner, console host.Console, checkout, dataDir string) workspaceUpgrade {
+	return workspaceUpgrade{
+		runner:       r,
+		console:      console,
+		checkout:     checkout,
+		dataDir:      dataDir,
+		maintenance:  updatestatus.Maintenance{Path: envOr(filepath.Join(dataDir, "self-update", "maintenance.json"), "FUTRX_MAINTENANCE_FILE")},
+		progressFile: os.Getenv(updatestatus.ProgressPathVariable),
+		rebake:       true,
+	}
 }
 
 // Run rebakes the base image and replaces project containers.
@@ -133,7 +144,7 @@ func (u workspaceUpgrade) Run(ctx context.Context) error {
 }
 
 // selectMigrationTarget picks the release whose versioned workspace
-// migrations run. update.sh exports the selected ref, and a numeric tag wins
+// migrations run. An update passes the selected ref, and a numeric tag wins
 // even when several tags identify the commit; a manual run uses an exact tag
 // on HEAD. An untagged checkout skips versioned migrations unless
 // --target-version names one.
@@ -142,7 +153,7 @@ func (u *workspaceUpgrade) selectMigrationTarget(ctx context.Context) error {
 	if !release.Numeric(selected) {
 		selected = ""
 	}
-	version, err := release.Git{Runner: u.runner, Repo: u.checkout}.BuildVersion(ctx, selected)
+	version, err := release.Checkout{Repo: git.Open(u.runner, u.checkout)}.BuildVersion(ctx, selected)
 	if err != nil {
 		u.console.Error("cannot determine migration release from the selected checkout")
 		return exitStatus(1)
@@ -173,7 +184,7 @@ func (u workspaceUpgrade) rebakeBaseImage(ctx context.Context) error {
 		return nil
 	}
 	u.console.Step("Rebaking base image (60-120s)")
-	if err := u.runner.Run(ctx, host.Cmd("go", "run", "./cmd/build-base-image", "-overwrite").In(u.backendDir())); err != nil {
+	if err := u.module().Run(ctx, "./cmd/build-base-image", []string{"-overwrite"}); err != nil {
 		return err
 	}
 	u.console.OK("base image rebaked")
@@ -185,7 +196,7 @@ func (u workspaceUpgrade) rebakeBaseImage(ctx context.Context) error {
 // keeps serving update progress.
 func (u workspaceUpgrade) replaceContainers(ctx context.Context) error {
 	u.console.Step("Migrating and replacing project containers")
-	args := []string{"run", "./cmd/upgrade-workspaces"}
+	var args []string
 	if u.dryRun {
 		args = append(args, "--dry-run")
 	}
@@ -196,10 +207,10 @@ func (u workspaceUpgrade) replaceContainers(ctx context.Context) error {
 		args = append(args, "--progress-file", u.progressFile)
 	}
 	if !u.dryRun {
-		if err := writeMaintenanceMarker(u.maintenanceFile, os.Getpid(), time.Now()); err != nil {
+		if err := u.maintenance.Hold(os.Getpid(), time.Now()); err != nil {
 			return err
 		}
-		defer os.Remove(u.maintenanceFile)
+		defer u.maintenance.Release()
 	}
 	if u.targetVersion != "" && !u.dryRun {
 		buildDir, err := os.MkdirTemp("", "remote-migrate-")
@@ -208,19 +219,19 @@ func (u workspaceUpgrade) replaceContainers(ctx context.Context) error {
 		}
 		defer os.RemoveAll(buildDir)
 		migrate := filepath.Join(buildDir, "migrate")
-		if err := u.runner.Run(ctx, host.Cmd("go", "build", "-o", migrate, "./cmd/migrate").In(u.backendDir())); err != nil {
+		if err := u.module().Build(ctx, "./cmd/migrate", migrate, gotool.BuildOptions{}); err != nil {
 			return err
 		}
 		args = append(args, "--", migrate, "--target-version="+u.targetVersion)
 	}
-	if err := u.runner.Run(ctx, host.Cmd("go", args...).In(u.backendDir()).WithEnv("DATA_DIR="+u.dataDir)); err != nil {
+	if err := u.module().Run(ctx, "./cmd/upgrade-workspaces", args, "DATA_DIR="+u.dataDir); err != nil {
 		return err
 	}
 	u.console.OK("workspace lifecycle convergence complete")
 	return nil
 }
 
-// backendDir is the checkout's Go module.
-func (u workspaceUpgrade) backendDir() string {
-	return filepath.Join(u.checkout, "backend")
+// module is the checkout's Go module.
+func (u workspaceUpgrade) module() gotool.Module {
+	return gotool.NewModule(u.runner, filepath.Join(u.checkout, "backend"))
 }

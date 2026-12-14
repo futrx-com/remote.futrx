@@ -3,16 +3,11 @@ package main
 import (
 	"context"
 	"os"
-	"time"
 
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/lxd"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/network"
 )
-
-// ipv4HealGrace skips containers that started recently, so the sweep never
-// races a legitimate first DHCP lease.
-const ipv4HealGrace = 90 * time.Second
 
 // runForwardContainers is the futrx-lxd-forward.service entry point. The
 // rules do not survive a reboot and Docker reinstates its FORWARD DROP policy
@@ -39,11 +34,5 @@ func runHealContainerIPv4(ctx context.Context, args []string) error {
 	if _, err := requiredValues(args, nil, nil); err != nil {
 		return err
 	}
-	return network.IPv4Heal{
-		Runner:  host.Exec{},
-		Now:     time.Now,
-		ProcDir: "/proc",
-		Grace:   ipv4HealGrace,
-		Out:     os.Stdout,
-	}.Sweep(ctx)
+	return network.NewIPv4Heal(host.Exec{}, os.Stdout).Sweep(ctx)
 }

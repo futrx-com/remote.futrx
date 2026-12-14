@@ -18,19 +18,21 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Platform and deployment
 
-- **Ubuntu/Debian only.** The installer hard-exits on any other distro and assumes systemd, Caddy, root execution, public DNS pointing at the box, and outbound reachability to Let's Encrypt. LXD is normally installed through snap. Inside an unprivileged Proxmox LXC, the installer uses Debian's native LXD package because snap requires host SquashFS/AppArmor facilities that are not exposed by default. The outer container must still have nesting enabled and delegate UID/GID `1000000-1065535`; the installer refuses to replace Remote's unprivileged project containers with privileged ones when that range is missing. There is no air-gapped, Docker, or non-Linux deployment path. *(`infra/install.sh`, `infra/steps/01-host-deps.sh`)*
+- **Ubuntu/Debian only.** The installer hard-exits on any other distro and assumes systemd, Caddy, root execution, public DNS pointing at the box, and outbound reachability to Let's Encrypt. LXD is normally installed through snap. Inside an unprivileged Proxmox LXC, the installer uses Debian's native LXD package because snap requires host SquashFS/AppArmor facilities that are not exposed by default. The outer container must still have nesting enabled and delegate UID/GID `1000000-1065535`; the installer refuses to replace Remote's unprivileged project containers with privileged ones when that range is missing. There is no air-gapped, Docker, or non-Linux deployment path. *(`infra/install.sh`, `backend/cmd/infra/environment.go`, `backend/cmd/infra/internal/lxd`)*
 - **The backend runs as root.** With `KillMode=process`, a compromise of the app process is a compromise of the host. There is no privilege separation for the backend. *(`backend/cmd/infra/templates/remote.futrx.service.tmpl`)*
 - **The installer disables SSH password login.** Confirm your SSH key works before running it (this is called out in the README, and repeated here because it is easy to lock yourself out).
 - **Infrastructure updates hard-reset the installed checkout.** `update.sh`
-  selects the requested release tag/ref and defaults to `origin/main`, so any
-  local source changes are discarded. It converges the host, application, base
-  image, and workspaces incrementally, with no transaction-wide rollback if a
-  later step fails. Patch-only `deploy-app.sh` is narrower and does restore its
-  previous checkout/binary when build, restart, or health validation fails.
+  selects the requested release tag/ref and defaults to the latest release tag,
+  so any local source changes are discarded. It converges the host,
+  application, base image, and workspaces incrementally, with no
+  transaction-wide rollback if a later step fails. A patch-only application
+  update (`remote-infra update --kind=application`) is narrower and does
+  restore its previous checkout/binary when build, restart, or health
+  validation fails.
 
 ## Updates and workspace upgrades
 
-- **Container upgrades are lossy outside `/workspace`.** Upgrading to a new base image re-clones the container: only `/workspace` and the agent homes (bind mounts) survive. Anything installed in the rootfs — ad-hoc `apt`/`npm` installs, caches, system config — is lost on every upgrade. *(`infra/upgrade-workspaces.sh`)*
+- **Container upgrades are lossy outside `/workspace`.** Upgrading to a new base image re-clones the container: only `/workspace` and the agent homes (bind mounts) survive. Anything installed in the rootfs — ad-hoc `apt`/`npm` installs, caches, system config — is lost on every upgrade. *(`backend/cmd/infra/workspaces.go`)*
 - **The updater's active-run skip is currently unreliable, and the app goes down during recycling.** The intended default is to skip containers with a running agent, but the busy-process matcher does not match every provider command shape and can classify active work as idle. Coordinate a maintenance window or use `--skip-workspaces` while agents are active. The recycle step also stops the main backend service for its duration, so updates that recycle workspaces take the whole UI down. `--include-busy` explicitly permits disruptive recycling; it is not needed to trigger the current detector gap.
 - **A plain `install.sh` re-run can leave a stale base image.** The base-image build is skipped when the alias already exists; only `update.sh` (which forces a rebuild) or the runtime self-heal converges containers to new agent-CLI pins.
 

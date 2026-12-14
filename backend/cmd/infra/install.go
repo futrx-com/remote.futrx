@@ -14,8 +14,11 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/apt"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/caddy"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/git"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/gotool"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/health"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/installation"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/lxd"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/migration"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/network"
@@ -26,10 +29,10 @@ import (
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
 )
 
-// installer converges a host after infra/install.sh has selected the checkout
-// and installed the base packages and Go. Every step is idempotent, but a
-// re-run is not an application-only deployment: it can change host
-// configuration and restart the backend.
+// installer converges a host once its release is selected and that release's
+// Go is installed. Every step is idempotent, but a re-run is not an
+// application-only deployment: it can change host configuration and restart
+// the backend.
 type installer struct {
 	// runner runs host commands.
 	runner host.Runner
@@ -45,7 +48,7 @@ type installer struct {
 	health healthWaiter
 	// conversations migrates conversation storage.
 	conversations conversationStore
-	// apt runs APT through infra/lib/host-apt.sh.
+	// apt installs packages with the Caddy 402 refresh recovery.
 	apt apt.APT
 	// swap provisions a swap file.
 	swap swap.Provisioner
@@ -61,26 +64,33 @@ type installer struct {
 	sleep func(time.Duration)
 }
 
-// installOptions are what infra/install.sh hands over.
+// installOptions are what infra/install.sh, an update, or an older release's
+// hand-off asks the installer to converge. The flags they render
+// (selectedArgs) are a cross-release contract.
 type installOptions struct {
-	// hostname is the public hostname, already validated by the shell.
+	// hostname is the public hostname, already validated by install.sh.
 	hostname string
-	// installDir is the selected checkout.
+	// installDir is the installed checkout.
 	installDir string
 	// servicePort is the backend's loopback port.
 	servicePort string
-	// checkoutRef is the release tag or candidate SHA step 00 selected.
+	// checkoutRef is the release tag or candidate SHA to select, or, with
+	// selected, the one already selected; empty selects the latest release.
 	checkoutRef string
-	// osID is ID from /etc/os-release.
+	// osID is ID from /etc/os-release; empty reads it.
 	osID string
 	// googleClientID enables Google sign-in for invited users.
 	googleClientID string
-	// googleClientSecret pairs with googleClientID.
+	// googleClientSecret pairs with googleClientID. It arrives in the
+	// environment, never in argv.
 	googleClientSecret string
 	// skipDNSCheck skips the public DNS check.
 	skipDNSCheck bool
 	// rebuildBaseImage rebuilds the base image even when it is published.
 	rebuildBaseImage bool
+	// selected means the checkout is already at checkoutRef, so no release
+	// is selected and no hand-off happens.
+	selected bool
 }
 
 // publicResolver checks public DNS. network.PublicDNS implements it.
@@ -99,24 +109,101 @@ type oauthConfig struct {
 	GoogleClientSecret string `json:"googleClientSecret"`
 }
 
+// basePackages are the APT packages Remote itself needs on the host. Tools
+// that exist for one optional installable application are not listed: the
+// application declares its own host tool and Remote downloads it,
+// checksum-pinned, when someone installs that application.
+var basePackages = []string{"git", "curl", "ca-certificates", "gnupg", "jq", "tmux", "dnsutils", "unzip", "openssl"}
+
 // portListenerPattern matches a local address listening on a port in ss
 // output.
 var portListenerPattern = regexp.MustCompile(`[:.](\d+)$`)
 
+// installUsage is the install help text.
+const installUsage = `Usage: remote-infra install --hostname=<host> --install-dir=<dir> [options]
+
+Converges the host after infra/install.sh has bootstrapped it. Unless
+--selected is given, it first selects the release (--checkout-ref, or the
+latest release tag) and, when that moves the checkout, hands over to the
+selected release's own remote-infra.
+
+Options:
+  --service-port=<port>      backend loopback port (default 7682)
+  --checkout-ref=<ref>       release tag or 40-character candidate SHA
+  --os-id=<id>               /etc/os-release ID (read from the host when absent)
+  --google-client-id=<id>    enable Google sign-in; the secret comes from
+                             FUTRX_GOOGLE_CLIENT_SECRET
+  --skip-dns-check           skip the public DNS check
+  --rebuild-base-image       rebuild the base image even when published
+  --selected                 the checkout is already at --checkout-ref
+
+--selected is a cross-release contract: an older remote-infra execs a newer
+one with it, so these options must stay backward compatible.
+`
+
+// googleSecretVariable carries the Google client secret, which never
+// appears in argv.
+const googleSecretVariable = "FUTRX_GOOGLE_CLIENT_SECRET"
+
 // runInstall is the install subcommand.
 func runInstall(ctx context.Context, args []string) error {
+	if helpRequested(args) {
+		fmt.Print(installUsage)
+		return nil
+	}
 	// Read the secret first and drop it, so no child process inherits it.
-	secret := os.Getenv("FUTRX_GOOGLE_CLIENT_SECRET")
-	os.Unsetenv("FUTRX_GOOGLE_CLIENT_SECRET")
-	parsed, err := parseArguments(args, argumentSpec{
-		values: []string{"hostname", "install-dir", "service-port", "checkout-ref", "os-id", "google-client-id"},
-		flags:  []string{"skip-dns-check", "rebuild-base-image"},
-	}, 1)
+	secret := os.Getenv(googleSecretVariable)
+	os.Unsetenv(googleSecretVariable)
+	options, err := parseInstallOptions(args, secret)
 	if err != nil {
 		return err
 	}
-	if err := requireValues(parsed, "hostname", "install-dir", "os-id"); err != nil {
+	if (options.googleClientID == "") != (options.googleClientSecret == "") {
+		host.Stdio().Error("Google OAuth requires both a client ID and a client secret.")
+		return exitStatus(1)
+	}
+	if err := requireRoot("this installer"); err != nil {
 		return err
+	}
+	console := host.Stdio()
+	environment := newHostEnvironment(options.installDir)
+	if options.osID == "" {
+		if options.osID, err = environment.distribution(); err != nil {
+			return err
+		}
+	}
+	environment.apply()
+	runner := host.Exec{}
+	legacyDir := envOr(defaultLegacyInstallDir, "FUTRX_LEGACY_INSTALL_DIR")
+	if _, err := installation.NewMigration(options.installDir, legacyDir, os.Stdout).Run(); err != nil {
+		return err
+	}
+	if options.needsSelection() {
+		selection, err := newHandoff(runner, console, options.installDir).SelectRelease(ctx, options.checkoutRef, options)
+		if errors.Is(err, release.ErrNoRelease) {
+			console.Error("No complete numeric release tag is available for installation.")
+			return exitStatus(1)
+		}
+		if err != nil {
+			return err
+		}
+		options.checkoutRef, options.selected = selection.Ref, true
+	}
+	return newInstaller(runner, console, options, "/").Run(ctx)
+}
+
+// parseInstallOptions reads the install flags; secret is the Google client
+// secret from the environment.
+func parseInstallOptions(args []string, secret string) (installOptions, error) {
+	parsed, err := parseArguments(args, argumentSpec{
+		values: []string{"hostname", "install-dir", "service-port", "checkout-ref", "os-id", "google-client-id"},
+		flags:  []string{"skip-dns-check", "rebuild-base-image", "selected"},
+	}, 1)
+	if err != nil {
+		return installOptions{}, err
+	}
+	if err := requireValues(parsed, "hostname", "install-dir"); err != nil {
+		return installOptions{}, err
 	}
 	options := installOptions{
 		hostname:           parsed.values["hostname"],
@@ -128,26 +215,18 @@ func runInstall(ctx context.Context, args []string) error {
 		googleClientSecret: secret,
 		skipDNSCheck:       parsed.flags["skip-dns-check"],
 		rebuildBaseImage:   parsed.flags["rebuild-base-image"],
+		selected:           parsed.flags["selected"],
 	}
 	if options.servicePort == "" {
 		options.servicePort = defaultServicePort
 	}
-	if (options.googleClientID == "") != (options.googleClientSecret == "") {
-		host.Stdio().Error("Google OAuth requires both a client ID and a client secret.")
-		return exitStatus(1)
-	}
-	if err := requireRoot("this installer"); err != nil {
-		return err
-	}
-	os.Setenv("DEBIAN_FRONTEND", "noninteractive")
-	i := newInstaller(host.Exec{}, host.Stdio(), options, "/")
-	return i.Run(ctx)
+	return options, nil
 }
 
 // newInstaller wires the real convergence steps, with every system path
 // under root.
 func newInstaller(r host.Runner, console host.Console, options installOptions, root string) *installer {
-	aptGet := apt.New(r, filepath.Join(options.installDir, "infra", "lib", "host-apt.sh"))
+	aptGet := apt.New(r, console, aptShim(options.installDir)...)
 	conversations := migration.NewConversations(r, console)
 	conversations.UpgradePageDir = filepath.Join(root, envOr(migration.DefaultUpgradePageDir, "FUTRX_UPGRADE_PAGE_DIR"))
 	swapProvisioner := swap.NewProvisioner(r, console)
@@ -180,6 +259,18 @@ func newInstaller(r host.Runner, console host.Console, options installOptions, r
 		sshd:           hardener,
 		sleep:          time.Sleep,
 	}
+}
+
+// aptShim is the command NodeSource's setup script runs as apt-get: this
+// remote-infra's apt-get subcommand, so its refreshes get the same Caddy 402
+// recovery. It falls back to the checkout's built binary when the running
+// executable cannot be resolved.
+func aptShim(installDir string) []string {
+	self, err := os.Executable()
+	if err != nil {
+		self = filepath.Join(installDir, infraBinary)
+	}
+	return []string{self, "apt-get"}
 }
 
 // Run converges the host, then prints the summary.
@@ -245,10 +336,14 @@ func (i *installer) checkDNS(ctx context.Context) error {
 	return nil
 }
 
-// convergeHostDependencies provisions swap, Node, Caddy, LXD and container
-// networking, and returns the template values the later steps render.
+// convergeHostDependencies installs missing base packages, provisions swap,
+// Node, Caddy, LXD and container networking, and returns the template values
+// the later steps render.
 func (i *installer) convergeHostDependencies(ctx context.Context) (templateValues, error) {
 	values := i.templateValues()
+	if err := i.apt.InstallMissing(ctx, basePackages...); err != nil {
+		return values, i.fail(err, "Base package installation failed.")
+	}
 	// Several dev servers starting at once produce a short RSS spike a
 	// swapless box cannot survive. Provision swap before the memory-heavy
 	// builds below.
@@ -299,12 +394,13 @@ func (i *installer) convergeHostDependencies(ctx context.Context) (templateValue
 	}
 	i.console.OK("bridge DNS resolves %s only to %s", values.Hostname, values.BridgeIP)
 
-	if values.BridgeIP != "" && i.runner.Run(ctx, host.Cmd("systemctl", "is-active", "--quiet", "systemd-resolved")) == nil {
+	resolved := systemd.NewUnit(i.runner, "systemd-resolved")
+	if values.BridgeIP != "" && resolved.IsActive(ctx) {
 		i.console.Step("systemd-resolved drop-in for *.lxd → %s", values.BridgeIP)
 		if err := i.renderFile("lxd-resolved.conf", values, resolvedDropInPath, 0o644); err != nil {
 			return values, err
 		}
-		if err := i.runner.Run(ctx, host.Cmd("systemctl", "restart", "systemd-resolved")); err != nil {
+		if err := resolved.Restart(ctx); err != nil {
 			return values, err
 		}
 	}
@@ -366,10 +462,10 @@ func (i *installer) allowContainerForwarding(ctx context.Context, values templat
 	if err := i.renderFile("futrx-lxd-forward.service", values, unit, 0o644); err != nil {
 		return err
 	}
-	if err := i.runner.Run(ctx, host.Cmd("systemctl", "daemon-reload")); err != nil {
+	if err := systemd.DaemonReload(ctx, i.runner); err != nil {
 		return err
 	}
-	if _, err := i.runner.Output(ctx, host.Cmd("systemctl", "enable", "--now", "futrx-lxd-forward.service")); err != nil {
+	if err := systemd.NewUnit(i.runner, "futrx-lxd-forward.service").Quietly().EnableNow(ctx); err != nil {
 		i.console.Warn("futrx-lxd-forward.service could not be enabled; container IPv4 egress may not survive a reboot.")
 	}
 	return nil
@@ -381,7 +477,7 @@ func (i *installer) allowContainerForwarding(ctx context.Context, values templat
 func (i *installer) buildApplication(ctx context.Context) (string, error) {
 	backendDir := filepath.Join(i.options.installDir, "backend")
 	i.console.Step("Converging configured host agent CLIs")
-	if err := i.runner.Run(ctx, host.Cmd("go", "run", "./cmd/install-host-agents", "--prefix", i.hostCLIPrefix()).In(backendDir)); err != nil {
+	if err := i.module().Run(ctx, "./cmd/install-host-agents", []string{"--prefix", i.hostCLIPrefix()}); err != nil {
 		return "", i.fail(err, "Host agent CLI convergence failed.")
 	}
 	i.console.OK("configured host agent CLIs match the selected module catalog")
@@ -473,7 +569,7 @@ func (i *installer) startBackend(ctx context.Context, values templateValues) err
 	if err := i.renderFile("remote.futrx.service", values, unitPath, 0o644); err != nil {
 		return err
 	}
-	if err := i.runner.Run(ctx, host.Cmd("systemctl", "daemon-reload")); err != nil {
+	if err := systemd.DaemonReload(ctx, i.runner); err != nil {
 		return err
 	}
 
@@ -481,7 +577,7 @@ func (i *installer) startBackend(ctx context.Context, values templateValues) err
 	// its first start. Run them while the previous service is still serving,
 	// so a failure leaves it running and a rerun resumes from the last receipt.
 	i.console.Step("Applying host migrations")
-	migrationRelease, err := release.Git{Runner: i.runner, Repo: i.options.installDir}.BuildVersion(ctx, i.options.checkoutRef)
+	migrationRelease, err := i.releaseCheckout().BuildVersion(ctx, i.options.checkoutRef)
 	if err == nil {
 		err = migration.Host{Runner: i.runner}.Run(ctx, i.options.installDir, i.dataDir(), migrationRelease, false)
 	}
@@ -500,25 +596,22 @@ func (i *installer) startBackend(ctx context.Context, values templateValues) err
 		return i.fail(err, "Conversation migration failed; chat remains paused. Fix the reported source issue and rerun the upgrade to resume.")
 	}
 
-	action := "enable"
-	if i.runner.Run(ctx, host.Cmd("systemctl", "is-active", "--quiet", defaultServiceName)) == nil {
-		if err := i.runner.Run(ctx, host.Cmd("systemctl", "enable", defaultServiceName)); err != nil {
+	service := systemd.NewUnit(i.runner, defaultServiceName)
+	action, start := "enable", service.EnableNow
+	if service.IsActive(ctx) {
+		if err := service.Enable(ctx); err != nil {
 			return err
 		}
 		i.console.Step("Restarting %s", defaultServiceName)
-		action = "restart"
+		action, start = "restart", service.Restart
 	} else {
 		i.console.Step("Starting %s", defaultServiceName)
 	}
-	start := host.Cmd("systemctl", "restart", defaultServiceName)
-	if action == "enable" {
-		start = host.Cmd("systemctl", "enable", "--now", defaultServiceName)
-	}
-	if err := i.runner.Run(ctx, start); err != nil {
+	if err := start(ctx); err != nil {
 		i.console.Error("%s failed to %s.", defaultServiceName, action)
 		return i.abortStart(ctx, binary, legacy)
 	}
-	if i.runner.Run(ctx, host.Cmd("systemctl", "is-active", "--quiet", defaultServiceName)) != nil {
+	if !service.IsActive(ctx) {
 		i.console.Error("Service failed to start. Recent logs:")
 		return i.abortStart(ctx, binary, legacy)
 	}
@@ -571,7 +664,7 @@ func (i *installer) rollbackLegacyService(ctx context.Context, binary string, le
 		}
 		if status != "legacy" && status != "importing" {
 			i.console.Error("Conversation storage is SQLite or its status is uncertain; legacy service rollback is blocked. Recover with a SQLite-compatible release.")
-			_ = i.runner.Run(ctx, host.Cmd("systemctl", "stop", defaultServiceName))
+			_ = systemd.NewUnit(i.runner, defaultServiceName).Stop(ctx)
 			return errors.New("legacy rollback blocked by conversation storage")
 		}
 	}
@@ -606,13 +699,13 @@ func (i *installer) ensureBaseImage(ctx context.Context) error {
 			}
 		}
 	}
-	args := []string{"run", "./cmd/build-base-image"}
+	var args []string
 	if i.options.rebuildBaseImage {
 		i.console.Warn("Base image rebuild requested — rebuilding from scratch")
 		args = append(args, "-overwrite")
 	}
 	i.console.Step("Running cmd/build-base-image (the first build can take up to 10 minutes)")
-	if err := i.runner.Run(ctx, host.Cmd("go", args...).In(filepath.Join(i.options.installDir, "backend"))); err != nil {
+	if err := i.module().Run(ctx, "./cmd/build-base-image", args); err != nil {
 		return i.fail(err, "Base image build failed.")
 	}
 	i.console.OK("%s published", baseImageAlias)
@@ -632,10 +725,10 @@ func (i *installer) installIPv4Heal(ctx context.Context, values templateValues) 
 	if err := os.Remove(i.path(legacyIPv4HealScript)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		i.console.Warn("Could not remove the previous %s: %v", legacyIPv4HealScript, err)
 	}
-	if err := i.runner.Run(ctx, host.Cmd("systemctl", "daemon-reload")); err != nil {
+	if err := systemd.DaemonReload(ctx, i.runner); err != nil {
 		return err
 	}
-	if err := i.runner.Run(ctx, host.Cmd("systemctl", "enable", "--now", "lxc-ipv4-heal.timer")); err != nil {
+	if err := systemd.NewUnit(i.runner, "lxc-ipv4-heal.timer").EnableNow(ctx); err != nil {
 		return err
 	}
 	i.console.OK("lxc-ipv4-heal timer active")
@@ -681,7 +774,7 @@ func (i *installer) printSummary(authNote string) {
 // buildVersion is the version stamped into the backend: the selected release
 // tag, a qa- candidate version, or "dev".
 func (i *installer) buildVersion(ctx context.Context) (string, error) {
-	version, err := release.Git{Runner: i.runner, Repo: i.options.installDir}.BuildVersion(ctx, i.options.checkoutRef)
+	version, err := i.releaseCheckout().BuildVersion(ctx, i.options.checkoutRef)
 	if err != nil {
 		return "", i.fail(nil, "Selected checkout does not match its requested release or candidate ref.")
 	}
@@ -724,6 +817,16 @@ func (i *installer) templateValues() templateValues {
 // hostCLIPrefix is where Remote installs the host agent CLIs.
 func (i *installer) hostCLIPrefix() string {
 	return filepath.Join(i.options.installDir, "data", "host-clis")
+}
+
+// module is the checkout's Go module.
+func (i *installer) module() gotool.Module {
+	return gotool.NewModule(i.runner, filepath.Join(i.options.installDir, "backend"))
+}
+
+// releaseCheckout reads the release state of the installed checkout.
+func (i *installer) releaseCheckout() release.Checkout {
+	return release.Checkout{Repo: git.Open(i.runner, i.options.installDir)}
 }
 
 // dataDir is the installation's data directory.
@@ -772,4 +875,43 @@ func humanSize(size int64) string {
 		return fmt.Sprintf("%.1f%s", value, units[unit])
 	}
 	return fmt.Sprintf("%.0f%s", value, units[unit])
+}
+
+// selectedArgs renders the options for the selected release's remote-infra:
+// the install subcommand, every option, --checkout-ref=ref and --selected.
+// The secret is not among them; handoffEnv carries it.
+func (o installOptions) selectedArgs(ref string) []string {
+	args := []string{
+		"install",
+		"--hostname=" + o.hostname,
+		"--install-dir=" + o.installDir,
+		"--service-port=" + o.servicePort,
+		"--os-id=" + o.osID,
+		"--checkout-ref=" + ref,
+	}
+	if o.skipDNSCheck {
+		args = append(args, "--skip-dns-check")
+	}
+	if o.googleClientID != "" {
+		args = append(args, "--google-client-id="+o.googleClientID)
+	}
+	if o.rebuildBaseImage {
+		args = append(args, "--rebuild-base-image")
+	}
+	return append(args, "--selected")
+}
+
+// needsSelection reports whether the release must still be selected. A
+// legacy hand-off marked the checkout selected without naming a ref; that is
+// not proof an immutable release was selected.
+func (o installOptions) needsSelection() bool {
+	return !o.selected || o.checkoutRef == ""
+}
+
+// handoffEnv passes the Google client secret on in the environment.
+func (o installOptions) handoffEnv() []string {
+	if o.googleClientSecret == "" {
+		return nil
+	}
+	return []string{googleSecretVariable + "=" + o.googleClientSecret}
 }

@@ -1,17 +1,21 @@
-// infra converges a Remote host: the installer's host configuration, the
-// application-only release deployer, the workspace upgrader, and the small
-// commands systemd units and QA scripts run.
+// infra converges a Remote host: install, update (application or
+// infrastructure), the workspace upgrader, and the small commands systemd
+// units and QA scripts run.
 //
 // The shell entry points in infra/ keep only what must run before Go exists
-// on a host or what deployed releases call by path: the curl|bash bootstrap,
-// checkout selection, base APT packages and the pinned Go toolchain. They hand
-// everything else to this command:
+// on a host: install.sh clones main, installs that checkout's pinned Go and
+// execs `remote-infra install`; update.sh installs its checkout's Go pin and
+// execs `remote-infra update --kind=infrastructure`. Both commands then
+// select the release and, when that moves the checkout, hand over to the
+// selected release's own remote-infra (handoff.go):
 //
-//	install              converge the host after infra/install.sh bootstraps it
-//	deploy-app           deploy a same-major/minor release (infra/deploy-app.sh)
+//	install              select the release and converge the host
+//	update               update to a release (the backend's updater, update.sh)
+//	deploy-app           deploy a same-major/minor release (update --kind=application)
 //	upgrade-workspaces   rebake the base image and recycle project containers
 //	forward-containers   allow the LXD bridge through a restricted FORWARD chain
 //	heal-container-ipv4  reconfigure containers that lost their IPv4 lease
+//	apt-get              apt-get with the Caddy 402 recovery, for NodeSource's setup
 //
 // and, for QA scripts that drive pieces of a deployment over SSH:
 //
@@ -62,8 +66,9 @@ type argumentSpec struct {
 
 // commands are the subcommands by name.
 var commands = map[string]command{
-	"install":               {"converge the host after infra/install.sh bootstraps it", runInstall},
-	"deploy-app":            {"deploy a same-major/minor application release", runDeployApp},
+	"install":               {"select the release and converge the host (infra/install.sh)", runInstall},
+	"update":                {"update to a release (application or infrastructure; infra/update.sh)", runUpdate},
+	"deploy-app":            {"deploy a same-major/minor application release (update --kind=application)", runDeployApp},
 	"upgrade-workspaces":    {"rebake the base image and recycle project containers", runUpgradeWorkspaces},
 	"forward-containers":    {"allow the LXD bridge through a restricted FORWARD chain (boot unit)", runForwardContainers},
 	"heal-container-ipv4":   {"reconfigure containers that lost their IPv4 lease (timer unit)", runHealContainerIPv4},
@@ -74,6 +79,7 @@ var commands = map[string]command{
 	"migrate-conversations": {"migrate conversation storage with chat paused", runMigrateConversations},
 	"rollback-safe":         {"report whether restoring a previous binary is storage-safe", runRollbackSafe},
 	"clear-upgrade-page":    {"remove the public upgrade page Caddy serves during restarts", runClearUpgradePage},
+	"apt-get":               {"run apt-get with the Caddy 402 refresh recovery (NodeSource shim)", runAptGet},
 }
 
 func main() {
@@ -150,6 +156,11 @@ func requireRoot(subject string) error {
 		return exitStatus(1)
 	}
 	return nil
+}
+
+// helpRequested reports whether args ask for a subcommand's help.
+func helpRequested(args []string) bool {
+	return contains(args, "-h") || contains(args, "--help")
 }
 
 // envOr returns the first non-empty environment variable among names, or

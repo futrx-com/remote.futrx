@@ -1,21 +1,18 @@
 #!/usr/bin/env bash
 #
-# remote.futrx — fresh installer and full host-convergence entry point.
+# remote.futrx — installer bootstrap and full host-convergence entry point.
 #
 # Use this for a first installation or an intentional repair/re-convergence of
-# an existing host. Step 00 selects and re-executes the application checkout;
-# step 01 installs the base APT packages and the pinned Go toolchain. Then
-# `remote-infra install` (backend/cmd/infra), built from the selected checkout,
-# converges the rest: swap, Node, Caddy, LXD and container networking, that
-# commit's host agent catalog, the application build, Caddy and systemd
-# configuration, the LXD base image, SSH hardening, and the container-network
-# repair timer. This script keeps only what must run before Go exists.
+# an existing host. It only gets the host to where Go can take over: git, curl
+# and ca-certificates when missing, a clone of main (or a refresh of the
+# existing checkout), that checkout's pinned Go (steps/01-prerequisites.sh),
+# and its backend/remote-infra. `remote-infra install` then selects the
+# release (the latest release tag, or --ref), hands over to that release's own
+# remote-infra when the selection moves the checkout, and converges the host.
 #
-# The steps are designed to be idempotent, but a re-run is not an
-# application-only deployment: it can change host configuration and restart
-# the backend. For normal releases, prefer Settings -> Updates. Manually use
-# infra/deploy-app.sh for a same-major/minor application release or
-# infra/update.sh for a major/minor infrastructure release.
+# A re-run is not an application-only deployment: it can change host
+# configuration and restart the backend. For normal releases, prefer
+# Settings -> Updates, or infra/update.sh for a manual infrastructure update.
 #
 # Usage (from a clone):
 #   sudo bash infra/install.sh <hostname> [flags]
@@ -26,57 +23,39 @@
 #   URL, served by the marketing site's public/_redirects.)
 #
 # Flags:
-#   --skip-dns-check                            useful on cloud bootstrap where the public
-#                                               A record is set but propagation isn't done.
-#   --ref=<40-character commit SHA>             install an immutable candidate commit instead
-#                                               of the latest release (used by QA branch installs).
-#   --github-token=ghp_xxx                      private-repo PAT; prefer the
-#                                               GITHUB_TOKEN environment variable
-#                                               to avoid placing it in shell history.
-#   --google-client-id=...                      optional; can be added in Settings later.
-#   --google-client-secret=...                  optional; can be added in Settings later.
+#   --skip-dns-check                 useful on cloud bootstrap where the public
+#                                    A record is set but propagation isn't done.
+#   --ref=<40-character commit SHA>  install an immutable candidate commit instead
+#                                    of the latest release (used by QA installs).
+#   --github-token=ghp_xxx           private-repo PAT; prefer the GITHUB_TOKEN
+#                                    environment variable to keep it out of
+#                                    shell history.
+#   --google-client-id=...           optional; can be added in Settings later.
+#   --google-client-secret=...       optional; can be added in Settings later.
 #
 # Environment:
-#   GITHUB_TOKEN                                same as --github-token.
-#   FUTRX_INSTALL_DIR                           override /opt/remote.futrx (QA/tests).
+#   GITHUB_TOKEN                     same as --github-token.
+#   FUTRX_INSTALL_DIR                override /opt/remote.futrx (QA/tests).
+#   FUTRX_LEGACY_INSTALL_DIR         override /opt/remote.futrx.dev (tests).
+#
+# CROSS-RELEASE CONTRACT: an older release's installer selects a release and
+# then re-executes that release's infra/install.sh with the GitHub token and
+# Google client secret NUL-separated on FUTRX_INSTALL_REEXEC_SECRETS_FD, and
+# with FUTRX_INSTALL_CHECKOUT_SELECTED=1, FUTRX_CHECKOUT_REF and, from its
+# updater, FORCE_REBUILD_BASE_IMAGE=1. They map to `remote-infra install`'s
+# --selected, --checkout-ref and --rebuild-base-image.
 
 set -euo pipefail
 
+# remote_replace_process COMMAND...
+# Replace this process; tests override it.
 remote_replace_process() {
     exec "$@"
 }
 
-remote_exec_selected_installer() {
-    local installer_path="$1"
-    shift
-
-    # The selected checkout must receive the original installer state, but
-    # credentials must not be replayed in its command line. Move the two
-    # sensitive values through an inherited anonymous file descriptor and
-    # forward only non-sensitive arguments.
-    local github_token="${GITHUB_TOKEN:-}"
-    local google_client_secret="${GOOGLE_CLIENT_SECRET:-}"
-    local arg
-    local -a forwarded_args=()
-    for arg in "$@"; do
-        case "$arg" in
-            --github-token=*)         github_token="${arg#*=}" ;;
-            --google-client-secret=*) google_client_secret="${arg#*=}" ;;
-            *)                        forwarded_args+=("$arg") ;;
-        esac
-    done
-
-    local secrets_fd
-    exec {secrets_fd}< <(printf '%s\0%s\0' "$github_token" "$google_client_secret")
-
-    # Do not accidentally inherit environment-provided credentials alongside
-    # the descriptor. The selected installer consumes and closes the descriptor
-    # before spawning any child processes.
-    unset GITHUB_TOKEN GOOGLE_CLIENT_SECRET
-    FUTRX_INSTALL_REEXEC_SECRETS_FD="$secrets_fd" \
-        remote_replace_process bash "$installer_path" "${forwarded_args[@]}"
-}
-
+# remote_receive_reexec_secrets
+# Read the credentials an older installer passed on an inherited descriptor,
+# then close it, so neither appears in argv or the environment.
 remote_receive_reexec_secrets() {
     local secrets_fd="${FUTRX_INSTALL_REEXEC_SECRETS_FD:-}"
     FUTRX_INSTALL_REEXEC_HAS_SECRETS=0
@@ -87,7 +66,6 @@ remote_receive_reexec_secrets() {
         echo "invalid installer credential descriptor" >&2
         exit 1
     fi
-
     if ! IFS= read -r -d '' FUTRX_INSTALL_REEXEC_GITHUB_TOKEN <&"$secrets_fd" ||
        ! IFS= read -r -d '' FUTRX_INSTALL_REEXEC_GOOGLE_CLIENT_SECRET <&"$secrets_fd"; then
         echo "could not receive installer credentials from selected checkout" >&2
@@ -98,318 +76,229 @@ remote_receive_reexec_secrets() {
     FUTRX_INSTALL_REEXEC_HAS_SECRETS=1
 }
 
-remote_self_bootstrap() {
-# ───────────────── self-bootstrap (curl|bash mode) ─────────────────
-# When piped from curl, BASH_SOURCE points at /dev/stdin and there are no
-# sibling steps/ or templates/. Install git, clone the repo to the canonical
-# install dir, and re-exec from there so the rest of this script sees real
-# files on disk.
-INFRA_DIR_PROBE="$( cd "$( dirname "${BASH_SOURCE[0]:-}" 2>/dev/null || echo . )" >/dev/null 2>&1 && pwd || true )"
-if [ -z "$INFRA_DIR_PROBE" ] || [ ! -d "${INFRA_DIR_PROBE}/steps" ]; then
-    # Parse bootstrap-only values before touching either checkout. The full
-    # argument loop below parses them again after we re-exec from disk.
-    BOOTSTRAP_TOKEN="${GITHUB_TOKEN:-}"
-    BOOTSTRAP_REF=""
+# remote_load_configuration
+# Set the defaults, the older installers' hand-off state, and the received
+# credentials as unexported shell variables.
+remote_load_configuration() {
+    INSTALL_DIR="${FUTRX_INSTALL_DIR:-/opt/remote.futrx}"
+    LEGACY_INSTALL_DIR="${FUTRX_LEGACY_INSTALL_DIR:-/opt/remote.futrx.dev}"
+    SERVICE_PORT="${SERVICE_PORT:-7682}"
+    REPOSITORY_URL="https://github.com/futrx-com/remote.futrx.git"
+    MAIN_REFSPEC="+refs/heads/main:refs/remotes/origin/main"
+    HOSTNAME=""
+    SKIP_DNS_CHECK=0
+    CANDIDATE_REF=""
+    CHECKOUT_REF="${FUTRX_CHECKOUT_REF:-}"
+    CHECKOUT_SELECTED="${FUTRX_INSTALL_CHECKOUT_SELECTED:-0}"
+    REBUILD_BASE_IMAGE="${FORCE_REBUILD_BASE_IMAGE:-}"
+    # Credentials stay unexported; the hand-off state is consumed here.
+    local github_token="${GITHUB_TOKEN:-}"
+    unset GITHUB_TOKEN GOOGLE_CLIENT_SECRET FUTRX_CHECKOUT_REF FUTRX_INSTALL_CHECKOUT_SELECTED FORCE_REBUILD_BASE_IMAGE
+    GITHUB_TOKEN="$github_token"
+    GOOGLE_CLIENT_ID=""
+    GOOGLE_CLIENT_SECRET=""
+    if [ "${FUTRX_INSTALL_REEXEC_HAS_SECRETS:-0}" = "1" ]; then
+        GITHUB_TOKEN="$FUTRX_INSTALL_REEXEC_GITHUB_TOKEN"
+        GOOGLE_CLIENT_SECRET="$FUTRX_INSTALL_REEXEC_GOOGLE_CLIENT_SECRET"
+    fi
+    unset FUTRX_INSTALL_REEXEC_HAS_SECRETS
+    unset FUTRX_INSTALL_REEXEC_GITHUB_TOKEN FUTRX_INSTALL_REEXEC_GOOGLE_CLIENT_SECRET
+    PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+    export PATH
+}
+
+# remote_parse_install_arguments ARGS...
+# Parse and validate the flags and the hostname before anything needs root.
+remote_parse_install_arguments() {
+    local a
     for a in "$@"; do
         case "$a" in
-            --github-token=*) BOOTSTRAP_TOKEN="${a#*=}" ;;
-            --ref=*)          BOOTSTRAP_REF="${a#*=}" ;;
+            --skip-dns-check)         SKIP_DNS_CHECK=1 ;;
+            --ref=*)                  CANDIDATE_REF="${a#*=}" ;;
+            --google-client-id=*)     GOOGLE_CLIENT_ID="${a#*=}" ;;
+            --google-client-secret=*) GOOGLE_CLIENT_SECRET="${a#*=}" ;;
+            --github-token=*)         GITHUB_TOKEN="${a#*=}" ;;
+            --*) echo "unknown flag: $a" >&2; exit 1 ;;
+            *)   [ -n "$HOSTNAME" ] || HOSTNAME="$a" ;;
         esac
     done
-    # Validate the ref before demanding root so a malformed --ref reports the
-    # actionable error instead of a misleading root demand (and so the
-    # curl-piped contract in qa-scripts-test.sh holds for non-root runners).
-    # Inline (not via lib/common.sh): no checkout exists on disk yet here.
-    if [ -n "$BOOTSTRAP_REF" ] && ! printf '%s' "$BOOTSTRAP_REF" | grep -qE '^[0-9a-fA-F]{40}$'; then
-        echo "--ref must be a full 40-character commit SHA" >&2
+    if [ -n "$CANDIDATE_REF" ]; then
+        # Inline: in curl|bash mode no checkout exists to source helpers from.
+        if ! [[ "$CANDIDATE_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "--ref must be a full 40-character commit SHA" >&2
+            exit 1
+        fi
+        CHECKOUT_REF="$CANDIDATE_REF"
+    fi
+    if [ -z "$HOSTNAME" ] && [ -t 0 ]; then
+        read -rp "Public hostname (must already point here in DNS): " HOSTNAME || true
+    fi
+    if [ -z "$HOSTNAME" ]; then
+        echo "hostname is required (pass as first argument)" >&2
+        echo "  example: sudo bash infra/install.sh remote.example.com" >&2
         exit 1
     fi
+    # Let's Encrypt rejects IP identifiers: a Caddyfile with an IP hostname
+    # loads but never gets a certificate, taking the site down silently.
+    if [[ "$HOSTNAME" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$|^\[.*\]$ ]]; then
+        echo "hostname must be a DNS name, not an IP address (got: $HOSTNAME)" >&2
+        echo "  Let's Encrypt cannot issue certs for IPs and your site will lose TLS." >&2
+        exit 1
+    fi
+}
+
+# remote_require_supported_host
+# Require root on Ubuntu or Debian, and remember the os-release ID.
+remote_require_supported_host() {
     if [ "$EUID" -ne 0 ]; then
         echo "this installer needs root; rerun with sudo" >&2
         exit 1
     fi
-    export DEBIAN_FRONTEND=noninteractive
-    if ! command -v git >/dev/null; then
-        apt-get update -qq
-        apt-get install -y -qq git ca-certificates
-    fi
-
-    TARGET="${FUTRX_INSTALL_DIR:-/opt/remote.futrx}"
-    LEGACY_TARGET="${FUTRX_LEGACY_INSTALL_DIR:-/opt/remote.futrx.dev}"
-    MAIN_REFSPEC="+refs/heads/main:refs/remotes/origin/main"
-
-    # A pre-rename checkout can update itself in place, then the checked-out
-    # installer below performs the guarded path migration with rollback.
-    if [ -d "$LEGACY_TARGET/.git" ] && [ ! -L "$LEGACY_TARGET" ]; then
-        if [ -d "$TARGET/.git" ]; then
-            echo "both $LEGACY_TARGET and $TARGET contain installations; refusing to overwrite either" >&2
-            exit 1
-        fi
-        if [ ! -e "$TARGET" ] || { [ -d "$TARGET" ] && [ -z "$(ls -A "$TARGET" 2>/dev/null)" ]; }; then
-            echo "==> bootstrapping from legacy checkout at $LEGACY_TARGET"
-            if [ -n "$BOOTSTRAP_REF" ]; then
-                git -C "$LEGACY_TARGET" fetch --quiet --depth=1 origin "$BOOTSTRAP_REF"
-                git -C "$LEGACY_TARGET" reset --hard "$BOOTSTRAP_REF"
-            else
-                # Existing shallow clones may follow a different default branch,
-                # so fetch main explicitly instead of relying on their refspec.
-                # Persist that refspec too — otherwise remote.origin.fetch stays
-                # on the stale branch and a later plain `git fetch origin` (in
-                # update.sh, steps/00-checkout.sh, ...) silently stops refreshing
-                # origin/main.
-                git -C "$LEGACY_TARGET" config remote.origin.fetch "$MAIN_REFSPEC"
-                git -C "$LEGACY_TARGET" fetch --quiet --tags --prune --prune-tags origin
-                git -C "$LEGACY_TARGET" reset --hard origin/main
-            fi
-            if [ -n "$BOOTSTRAP_REF" ]; then
-                export FUTRX_CHECKOUT_REF="$BOOTSTRAP_REF"
-                export FUTRX_INSTALL_CHECKOUT_SELECTED=1
-            else
-                unset FUTRX_CHECKOUT_REF FUTRX_INSTALL_CHECKOUT_SELECTED
-            fi
-            remote_exec_selected_installer "$LEGACY_TARGET/infra/install.sh" "$@"
-        fi
-    fi
-
-    # Honor --github-token / GITHUB_TOKEN for the bootstrap clone of a private
-    # repo.
-    CLONE_URL="https://github.com/futrx-com/remote.futrx.git"
-    if [ -n "$BOOTSTRAP_TOKEN" ]; then
-        CLONE_URL="https://x-access-token:${BOOTSTRAP_TOKEN}@github.com/futrx-com/remote.futrx.git"
-    fi
-
-    if [ ! -d "$TARGET/.git" ]; then
-        echo "==> bootstrapping: cloning repo to $TARGET"
-        if [ -d "$TARGET" ] && [ -n "$(ls -A "$TARGET" 2>/dev/null)" ]; then
-            echo "$TARGET exists and is not empty — refusing to overwrite" >&2
-            exit 1
-        fi
-        mkdir -p "$TARGET"
-        # Bootstrap the release-selection logic from main regardless of the
-        # repository's GitHub default branch (which may temporarily point at a
-        # QA branch). Step 00 then selects the latest numeric release tag.
-        git clone --depth=1 --branch main --single-branch "$CLONE_URL" "$TARGET"
-        chmod 0600 "$TARGET/.git/config"
-        if [ -n "$BOOTSTRAP_REF" ]; then
-            echo "==> bootstrapping candidate commit $BOOTSTRAP_REF"
-            git -C "$TARGET" fetch --quiet --depth=1 origin "$BOOTSTRAP_REF"
-            git -C "$TARGET" reset --hard "$BOOTSTRAP_REF"
-        fi
-    else
-        if [ -n "$BOOTSTRAP_REF" ]; then
-            echo "==> repo already at $TARGET, selecting candidate commit $BOOTSTRAP_REF"
-            git -C "$TARGET" fetch --quiet --depth=1 origin "$BOOTSTRAP_REF"
-            git -C "$TARGET" reset --hard "$BOOTSTRAP_REF"
-        else
-            echo "==> repo already at $TARGET, pulling latest"
-            # Persist the main refspec (not just this one-off fetch) so later
-            # plain `git fetch origin` calls — update.sh, steps/00-checkout.sh —
-            # keep refreshing origin/main instead of silently going stale on a
-            # checkout whose remote.origin.fetch still points at another branch.
-            git -C "$TARGET" config remote.origin.fetch "$MAIN_REFSPEC"
-            git -C "$TARGET" fetch --quiet --tags --prune --prune-tags origin
-            git -C "$TARGET" reset --hard origin/main
-        fi
-    fi
-
-    if [ -n "$BOOTSTRAP_REF" ]; then
-        export FUTRX_CHECKOUT_REF="$BOOTSTRAP_REF"
-        export FUTRX_INSTALL_CHECKOUT_SELECTED=1
-    else
-        unset FUTRX_CHECKOUT_REF FUTRX_INSTALL_CHECKOUT_SELECTED
-    fi
-    remote_exec_selected_installer "$TARGET/infra/install.sh" "$@"
-fi
-}
-
-remote_parse_install_arguments() {
-# ───────────────── args ─────────────────
-for a in "$@"; do
-    case "$a" in
-        --skip-dns-check)         SKIP_DNS_CHECK=1 ;;
-        --ref=*)                  TARGET_REF="${a#*=}" ;;
-        --google-client-id=*)     GOOGLE_CLIENT_ID="${a#*=}" ;;
-        --google-client-secret=*) GOOGLE_CLIENT_SECRET="${a#*=}" ;;
-        --github-token=*)         GITHUB_TOKEN="${a#*=}" ;;
-        --*) echo "unknown flag: $a" >&2; exit 1 ;;
-        *)   [ -z "$HOSTNAME" ] && HOSTNAME="$a" ;;
-    esac
-done
-if [ -n "$TARGET_REF" ]; then
-    validate_full_sha "$TARGET_REF"
-fi
-if [ -z "$HOSTNAME" ]; then
-    read -rp "Public hostname (must already point here in DNS): " HOSTNAME || true
-fi
-if [ -z "$HOSTNAME" ]; then
-    echo "hostname is required (pass as first argument)" >&2
-    echo "  example: sudo bash infra/install.sh remote.example.com" >&2
-    exit 1
-fi
-# Refuse an IP literal — Let's Encrypt rejects IP identifiers, and rendering
-# the Caddyfile with an IP as the hostname produces a config Caddy still
-# loads but can't get a cert for, taking the site down silently. A short
-# regex catches both IPv4 and bracketed-IPv6 attempts.
-if printf '%s' "$HOSTNAME" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$|^\[.*\]$'; then
-    echo "hostname must be a DNS name, not an IP address (got: $HOSTNAME)" >&2
-    echo "  Let's Encrypt cannot issue certs for IPs and your site will lose TLS." >&2
-    exit 1
-fi
-}
-
-remote_load_configuration() {
-HOSTNAME=""
-SKIP_DNS_CHECK=0
-GOOGLE_CLIENT_ID=""
-GOOGLE_CLIENT_SECRET=""
-GITHUB_TOKEN="${GITHUB_TOKEN:-}"
-if [ "${FUTRX_INSTALL_REEXEC_HAS_SECRETS:-0}" = "1" ]; then
-    GITHUB_TOKEN="$FUTRX_INSTALL_REEXEC_GITHUB_TOKEN"
-    GOOGLE_CLIENT_SECRET="$FUTRX_INSTALL_REEXEC_GOOGLE_CLIENT_SECRET"
-fi
-unset FUTRX_INSTALL_REEXEC_HAS_SECRETS
-unset FUTRX_INSTALL_REEXEC_GITHUB_TOKEN FUTRX_INSTALL_REEXEC_GOOGLE_CLIENT_SECRET
-TARGET_REF=""
-# INFRA_DIR resolves before argument parsing so the shared helpers below
-# (and every validation gate) come from lib/common.sh. The curl|bash
-# bootstrap block above intentionally stays self-contained instead.
-INFRA_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
-# shellcheck source=lib/common.sh
-. "$INFRA_DIR/lib/common.sh"
-# shellcheck source=lib/../config/defaults.sh
-. "$INFRA_DIR/config/defaults.sh"
-
-# ───────────────── globals ─────────────────
-# INFRA_DIR was resolved before argument parsing (see above) so the shared
-# helpers are available to every validation gate.
-INSTALL_DIR="${FUTRX_INSTALL_DIR:-$FUTRX_DEFAULT_INSTALL_DIR}"
-LEGACY_INSTALL_DIR="${FUTRX_LEGACY_INSTALL_DIR:-$FUTRX_DEFAULT_LEGACY_INSTALL_DIR}"
-REPO_URL="$FUTRX_REPOSITORY_URL"
-SERVICE_PORT="${SERVICE_PORT:-$FUTRX_DEFAULT_SERVICE_PORT}"
-HOST_CLI_PREFIX="$INSTALL_DIR/data/host-clis"
-HOST_CLI_BIN_DIR="$HOST_CLI_PREFIX/bin"
-
-# Host agent installation and the backend must resolve the same executables.
-# Use an application-owned prefix ahead of host-global locations so legacy or
-# manually installed binaries cannot shadow Remote's pinned toolchain.
-PATH="$HOST_CLI_BIN_DIR:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
-
-export INFRA_DIR INSTALL_DIR LEGACY_INSTALL_DIR REPO_URL SERVICE_PORT
-export HOST_CLI_PREFIX HOST_CLI_BIN_DIR PATH
-
-# log/warn/ok/err come from lib/common.sh (sourced above); re-export them so
-# the sourced bootstrap steps can use them in subshells.
-export -f log warn ok err
-}
-
-remote_finalize_install_configuration() {
-if [ -n "$TARGET_REF" ]; then
-    export FUTRX_CHECKOUT_REF="$TARGET_REF"
-fi
-
-# These values depend on parsed arguments. Finalize and export them only after
-# remote_parse_install_arguments has populated HOSTNAME and TARGET_REF.
-export HOSTNAME
-}
-
-remote_migrate_legacy_install() {
-# ───────────────── pre-rename installation migration ─────────────────
-# shellcheck source=lib/install-migration.sh
-. "$INFRA_DIR/lib/install-migration.sh"
-migrate_legacy_install_dir "$INSTALL_DIR" "$LEGACY_INSTALL_DIR"
-if [ "$FUTRX_INSTALL_PATH_MIGRATED" -eq 1 ]; then
-    INFRA_DIR="$INSTALL_DIR/infra"
-    export INFRA_DIR
-fi
-}
-
-remote_select_checkout() {
-# ───────────────── select checkout and re-exec ─────────────────
-# This precedes every version/catalog consumer so direct installer reruns are
-# as commit-consistent as update.sh.
-# shellcheck source=steps/00-checkout.sh
-. "$INFRA_DIR/steps/00-checkout.sh"
-step_00_checkout "$@"
-}
-
-remote_validate_host() {
-# ───────────────── optional Google user authentication ─────────────────
-# The administrator always claims the server with a local email/password.
-# Google OAuth is only for invited users and may be configured later in the UI.
-if { [ -n "$GOOGLE_CLIENT_ID" ] && [ -z "$GOOGLE_CLIENT_SECRET" ]; } || \
-   { [ -z "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; }; then
-    err "Google OAuth requires both a client ID and a client secret."
-    exit 1
-fi
-
-# ───────────────── distro guard ─────────────────
-if [ ! -r /etc/os-release ]; then
-    echo "cannot detect distro — /etc/os-release missing" >&2
-    exit 1
-fi
-# shellcheck source=/dev/null
-. /etc/os-release
-case "${ID:-}" in
-    ubuntu|debian) ;;
-    *)
-        echo "only Ubuntu/Debian supported (detected: ${ID:-unknown})." >&2
+    if [ ! -r /etc/os-release ]; then
+        echo "cannot detect distro — /etc/os-release missing" >&2
         exit 1
-        ;;
-esac
-
-# The public DNS check runs first thing in `remote-infra install`, before any
-# host convergence.
+    fi
+    OS_ID="$(. /etc/os-release && printf '%s' "${ID:-}")"
+    case "$OS_ID" in
+        ubuntu|debian) ;;
+        *) echo "only Ubuntu/Debian supported (detected: ${OS_ID:-unknown})." >&2; exit 1 ;;
+    esac
 }
 
-remote_converge_host() {
-# ───────────────── bootstrap prerequisites ─────────────────
-# shellcheck source=steps/01-prerequisites.sh
-. "$INFRA_DIR/steps/01-prerequisites.sh"
-step_01_prerequisites
-
-# ───────────────── hand off to Go ─────────────────
-# The systemd units the tool installs run this binary, so it lives in the
-# checkout beside backend/remote rather than in a temporary directory.
-log "Building the host convergence command (backend/cmd/infra)"
-build_infra_tool "$INSTALL_DIR" "$INSTALL_DIR/backend/remote-infra"
-
-local -a converge_args=(
-    install
-    "--hostname=$HOSTNAME"
-    "--install-dir=$INSTALL_DIR"
-    "--service-port=$SERVICE_PORT"
-    "--os-id=$ID"
-)
-[ "$SKIP_DNS_CHECK" -eq 0 ] || converge_args+=(--skip-dns-check)
-[ -z "${FUTRX_CHECKOUT_REF:-}" ] || converge_args+=("--checkout-ref=$FUTRX_CHECKOUT_REF")
-[ -z "$GOOGLE_CLIENT_ID" ] || converge_args+=("--google-client-id=$GOOGLE_CLIENT_ID")
-[ -z "${FORCE_REBUILD_BASE_IMAGE:-}" ] || converge_args+=(--rebuild-base-image)
-
-# The clone is complete, so the GitHub token is no longer needed. The Google
-# client secret travels in the environment, never in argv, and the tool
-# removes it from its own environment before starting any child process.
-unset GITHUB_TOKEN
-FUTRX_GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET" \
-    remote_replace_process "$INSTALL_DIR/backend/remote-infra" "${converge_args[@]}"
+# remote_install_bootstrap_packages
+# Install git, curl and ca-certificates with plain APT, only when missing.
+remote_install_bootstrap_packages() {
+    local package
+    local -a missing=()
+    for package in git curl ca-certificates; do
+        dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed' ||
+            missing+=("$package")
+    done
+    if [ "${#missing[@]}" -gt 0 ]; then
+        echo "==> apt install ${missing[*]}"
+        DEBIAN_FRONTEND=noninteractive apt-get update -qq
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}"
+    fi
 }
 
+# remote_prepare_checkout
+# Set CHECKOUT_DIR to the checkout remote-infra is built from. An older
+# installer's selected checkout is used as it is; otherwise main is cloned,
+# or an existing checkout is moved to main (or the --ref candidate). A
+# pre-rename checkout is prepared in place; `remote-infra install` moves it.
+remote_prepare_checkout() {
+    if [ "$CHECKOUT_SELECTED" = "1" ] && [ -n "${BASH_SOURCE[0]:-}" ] &&
+       [ -f "$(dirname "${BASH_SOURCE[0]}")/../backend/go.mod" ]; then
+        CHECKOUT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+        return 0
+    fi
+    CHECKOUT_DIR="$INSTALL_DIR"
+    if [ -d "$LEGACY_INSTALL_DIR/.git" ] && [ ! -L "$LEGACY_INSTALL_DIR" ]; then
+        if [ -d "$INSTALL_DIR/.git" ]; then
+            echo "both $LEGACY_INSTALL_DIR and $INSTALL_DIR contain installations; refusing to overwrite either" >&2
+            exit 1
+        fi
+        CHECKOUT_DIR="$LEGACY_INSTALL_DIR"
+    fi
+
+    if [ ! -d "$CHECKOUT_DIR/.git" ]; then
+        if [ -d "$CHECKOUT_DIR" ] && [ -n "$(ls -A "$CHECKOUT_DIR" 2>/dev/null)" ]; then
+            echo "$CHECKOUT_DIR exists and is not empty — refusing to overwrite" >&2
+            exit 1
+        fi
+        remote_clone_main
+    elif [ -z "$CANDIDATE_REF" ]; then
+        echo "==> Moving $CHECKOUT_DIR to main"
+        # Persist the main refspec, not just this fetch, so later plain
+        # fetches keep refreshing origin/main on a checkout whose
+        # remote.origin.fetch still names another branch.
+        git -C "$CHECKOUT_DIR" config remote.origin.fetch "$MAIN_REFSPEC"
+        git -C "$CHECKOUT_DIR" fetch --quiet --tags --prune --prune-tags origin
+        git -C "$CHECKOUT_DIR" reset --hard origin/main
+    fi
+    if [ -n "$CANDIDATE_REF" ]; then
+        echo "==> Selecting candidate commit $CANDIDATE_REF"
+        git -C "$CHECKOUT_DIR" fetch --quiet --depth=1 origin "$CANDIDATE_REF"
+        git -C "$CHECKOUT_DIR" reset --hard "$CANDIDATE_REF"
+    fi
+}
+
+# remote_clone_main
+# Shallow-clone main into CHECKOUT_DIR regardless of the repository's GitHub
+# default branch (which may temporarily point at a QA branch);
+# `remote-infra install` then selects the latest release tag. The token
+# authenticates a private repository and stays in the owner-only .git/config.
+remote_clone_main() {
+    local TARGET="$CHECKOUT_DIR" CLONE_URL="$REPOSITORY_URL"
+    if [ -n "$GITHUB_TOKEN" ] && [[ "$REPOSITORY_URL" == https://* ]]; then
+        CLONE_URL="https://x-access-token:${GITHUB_TOKEN}@${REPOSITORY_URL#https://}"
+    fi
+    echo "==> Cloning main to $TARGET"
+    mkdir -p "$TARGET"
+    if ! git clone --depth=1 --branch main --single-branch "$CLONE_URL" "$TARGET"; then
+        echo "git clone failed." >&2
+        if [ -z "$GITHUB_TOKEN" ]; then
+            echo "  This repository is private. Re-run with GITHUB_TOKEN=<fine-grained PAT with Contents: Read>." >&2
+        fi
+        exit 1
+    fi
+    chmod 0600 "$TARGET/.git/config"
+    git -C "$TARGET" fetch --quiet --tags origin
+}
+
+# remote_build_infra_tool
+# Install the checkout's prerequisites and Go pin, then build its
+# remote-infra beside the backend, where the systemd units run it.
+remote_build_infra_tool() {
+    # shellcheck source=lib/common.sh
+    . "$CHECKOUT_DIR/infra/lib/common.sh"
+    # shellcheck source=lib/go-toolchain.sh
+    . "$CHECKOUT_DIR/infra/lib/go-toolchain.sh"
+    # shellcheck source=steps/01-prerequisites.sh
+    . "$CHECKOUT_DIR/infra/steps/01-prerequisites.sh"
+    step_01_prerequisites "$CHECKOUT_DIR"
+    log "Building the host convergence command (backend/cmd/infra)"
+    build_infra_tool "$CHECKOUT_DIR" "$CHECKOUT_DIR/backend/remote-infra"
+}
+
+# remote_exec_infra_tool
+# Replace this process with `remote-infra install`. Settings travel as
+# arguments; the Google client secret only in the environment; the GitHub
+# token is no longer needed and is dropped.
+remote_exec_infra_tool() {
+    local -a args=(
+        install
+        "--hostname=$HOSTNAME"
+        "--install-dir=$INSTALL_DIR"
+        "--service-port=$SERVICE_PORT"
+        "--os-id=$OS_ID"
+    )
+    [ "$SKIP_DNS_CHECK" -eq 0 ] || args+=(--skip-dns-check)
+    [ -z "$CHECKOUT_REF" ] || args+=("--checkout-ref=$CHECKOUT_REF")
+    [ -z "$GOOGLE_CLIENT_ID" ] || args+=("--google-client-id=$GOOGLE_CLIENT_ID")
+    [ -z "$REBUILD_BASE_IMAGE" ] || args+=(--rebuild-base-image)
+    [ "$CHECKOUT_SELECTED" != "1" ] || args+=(--selected)
+    unset GITHUB_TOKEN
+    FUTRX_GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET" \
+        remote_replace_process "$CHECKOUT_DIR/backend/remote-infra" "${args[@]}"
+}
+
+# main ARGS...
+# Bootstrap the host and hand over to `remote-infra install`.
 main() {
     remote_receive_reexec_secrets
-    remote_self_bootstrap "$@"
     remote_load_configuration
     remote_parse_install_arguments "$@"
-    remote_finalize_install_configuration
-    require_root "this installer"
-    remote_migrate_legacy_install
-    remote_select_checkout "$@"
-    remote_validate_host
-    remote_converge_host
+    remote_require_supported_host
+    remote_install_bootstrap_packages
+    remote_prepare_checkout
+    remote_build_infra_tool
+    remote_exec_infra_tool
 }
 
-
-# Sourced (e.g. by tests) - definitions only. Note the guard
-# defaults to *executing*: BASH_SOURCE is unset when bash reads
-# from stdin (`bash -s`), which must still run (curl|bash mode).
+# Sourced (e.g. by tests) - definitions only. Note the guard defaults to
+# *executing*: BASH_SOURCE is unset when bash reads from stdin (`bash -s`),
+# which must still run (curl|bash mode).
 if [[ -n "${BASH_SOURCE[0]:-}" ]] && [[ "${BASH_SOURCE[0]}" != "${0}" ]]; then
     return 0 2>/dev/null || exit 0
 fi

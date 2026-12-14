@@ -97,7 +97,7 @@ func installCaddy(t *testing.T, fixture *releaseFixture, debArch string) (string
 		return "", &host.ExitError{Code: 1}
 	})
 	var install string
-	runner.On("bash /infra/lib/host-apt.sh install").Do(func(c host.Command) (string, error) {
+	runner.On("/usr/bin/apt-get install").Do(func(c host.Command) (string, error) {
 		install = c.String()
 		if fixture.scenario == "install-failure" {
 			return "", &host.ExitError{Code: 100}
@@ -119,7 +119,7 @@ func installCaddy(t *testing.T, fixture *releaseFixture, debArch string) (string
 	})
 
 	var out bytes.Buffer
-	installer := NewInstaller(runner, host.Console{Out: &out, Err: &out}, apt.New(runner, "/infra/lib/host-apt.sh"))
+	installer := NewInstaller(runner, host.Console{Out: &out, Err: &out}, apt.New(runner, host.Console{Out: &out, Err: &out}))
 	installer.ReleaseAPI = server.URL + "/repos/caddyserver/caddy/releases/latest"
 	installer.DownloadBase = server.URL + "/caddyserver/caddy/releases/download"
 	installer.Retries = 0

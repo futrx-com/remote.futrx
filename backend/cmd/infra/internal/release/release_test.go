@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/git"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
 )
 
@@ -69,7 +70,7 @@ func TestBuildVersion(t *testing.T) {
 	gitRun(t, repo, "tag", "1.2.3")
 	gitRun(t, repo, "tag", "-a", "1.2.4", "-m", "1.2.4")
 	gitRun(t, repo, "tag", "9.9")
-	g := Git{Runner: host.Exec{}, Repo: repo}
+	g := Checkout{Repo: git.Open(host.Exec{}, repo)}
 
 	expectVersion(t, g, "1.2.3", "1.2.3", "selected tag was not preserved when two releases share a commit")
 	expectVersion(t, g, "1.2.4", "1.2.4", "selected annotated tag was not preserved")
@@ -106,7 +107,7 @@ func TestBuildVersionCandidateWithoutRelease(t *testing.T) {
 	repo := newRepo(t)
 	gitRun(t, repo, "commit", "--quiet", "--allow-empty", "-m", "candidate")
 	sha := gitOut(t, repo, "rev-parse", "HEAD")
-	expectVersion(t, Git{Runner: host.Exec{}, Repo: repo}, sha, "qa-"+sha[:12], "candidate without a release lost the qa-prefixed SHA fallback")
+	expectVersion(t, Checkout{Repo: git.Open(host.Exec{}, repo)}, sha, "qa-"+sha[:12], "candidate without a release lost the qa-prefixed SHA fallback")
 }
 
 func TestBuildVersionCandidateAfterMergedRelease(t *testing.T) {
@@ -127,10 +128,10 @@ func TestBuildVersionCandidateAfterMergedRelease(t *testing.T) {
 	gitRun(t, repo, "switch", "--quiet", "qa")
 	gitRun(t, repo, "commit", "--quiet", "--allow-empty", "-m", "candidate")
 	sha := gitOut(t, repo, "rev-parse", "HEAD")
-	expectVersion(t, Git{Runner: host.Exec{}, Repo: repo}, sha, "qa-2.1.0-"+sha[:12], "candidate did not inherit the release tag attached to its QA merge")
+	expectVersion(t, Checkout{Repo: git.Open(host.Exec{}, repo)}, sha, "qa-2.1.0-"+sha[:12], "candidate did not inherit the release tag attached to its QA merge")
 }
 
-func expectVersion(t *testing.T, g Git, selected, want, message string) {
+func expectVersion(t *testing.T, g Checkout, selected, want, message string) {
 	t.Helper()
 	got, err := g.BuildVersion(context.Background(), selected)
 	if err != nil || got != want {

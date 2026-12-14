@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/systemd"
 )
 
 // Site keeps the live Caddyfile equal to a rendered one. The file is
@@ -68,15 +69,16 @@ func (s Site) Apply(ctx context.Context, rendered []byte) error {
 		}
 	}
 
-	_, _ = s.Runner.Output(ctx, host.Cmd("systemctl", "enable", "caddy"))
+	service := systemd.NewUnit(s.Runner, "caddy")
+	_ = service.Quietly().Enable(ctx)
 
-	if _, err := s.Runner.Output(ctx, host.Cmd("systemctl", "is-active", "--quiet", "caddy")); err != nil {
-		if err := s.Runner.Run(ctx, host.Cmd("systemctl", "restart", "caddy")); err != nil {
+	if !service.IsActive(ctx) {
+		if err := service.Restart(ctx); err != nil {
 			return err
 		}
 		s.Console.OK("Caddy started")
 	} else if changed {
-		if err := s.Runner.Run(ctx, host.Cmd("systemctl", "reload", "caddy")); err != nil {
+		if err := service.Reload(ctx); err != nil {
 			return err
 		}
 		s.Console.OK("Caddy reloaded (config changed)")

@@ -7,16 +7,19 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/git"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/health"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/migration"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/release"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/systemd"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/updatestatus"
 )
 
 // deployer deploys an application-only release: the frontend and backend of a
 // release tag in the installed major/minor line. Host dependencies, Caddy,
 // systemd units, LXD, the base image and project containers stay unchanged;
-// infra/update.sh converges those.
+// `remote-infra update --kind=infrastructure` converges those.
 //
 // A failure restores the previous checkout and binary only when the previous
 // binary can still read the conversation store. After the SQLite cutover a
@@ -32,7 +35,7 @@ type deployer struct {
 	// health waits for the restarted backend.
 	health healthWaiter
 	// progress publishes phases for the admin status API.
-	progress progressWriter
+	progress updatestatus.Progress
 	// installDir is the installed checkout.
 	installDir string
 	// service is the backend's systemd unit.
@@ -81,26 +84,24 @@ const deployUsage = `remote.futrx — production application-only release deploy
 
 Deploys frontend/backend code when the installed and target releases have the
 same MAJOR.MINOR version (for example, 0.4.1 -> 0.4.2). The in-app updater
-selects this automatically for that case; infra/deploy-app.sh is the manual
-operator equivalent.
+selects this automatically for that case. This is an alias of
+` + "`remote-infra update --kind=application --ref=<release-tag>`" + `.
 
 The target must resolve as a release tag after fetching tags from the
 installed checkout's origin. Major/minor crossings, unknown installed versions
 and legacy two-component versions are rejected; use infra/update.sh for those.
 
 Usage:
-  sudo bash /opt/remote.futrx/infra/deploy-app.sh --ref=<release-tag>
+  sudo /opt/remote.futrx/backend/remote-infra deploy-app --ref=<release-tag>
 
 Environment: FUTRX_INSTALL_DIR, FUTRX_SERVICE_NAME, FUTRX_SERVICE_PORT.
 `
 
-// runDeployApp is the deploy-app subcommand.
+// runDeployApp is the deploy-app subcommand, the application kind of update.
 func runDeployApp(ctx context.Context, args []string) error {
-	for _, arg := range args {
-		if arg == "-h" || arg == "--help" {
-			fmt.Print(deployUsage)
-			return nil
-		}
+	if helpRequested(args) {
+		fmt.Print(deployUsage)
+		return nil
 	}
 	parsed, err := parseArguments(args, argumentSpec{values: []string{"ref"}}, 2)
 	if err != nil {
@@ -115,20 +116,28 @@ func runDeployApp(ctx context.Context, args []string) error {
 		fmt.Fprintln(os.Stderr, "--ref=<release-tag> is required")
 		return exitStatus(2)
 	}
-	runner := host.Exec{}
-	console := host.Stdio()
-	conversations := migration.NewConversations(runner, console)
+	return newDeployer(host.Exec{}, host.Stdio(), envOr(defaultInstallDir, "FUTRX_INSTALL_DIR", "INSTALL_DIR")).Run(ctx, ref)
+}
+
+// newDeployer returns the deployer for the installation at installDir, with
+// the service and port from the environment.
+func newDeployer(r host.Runner, console host.Console, installDir string) deployer {
+	conversations := migration.NewConversations(r, console)
 	conversations.UpgradePageDir = envOr(migration.DefaultUpgradePageDir, "FUTRX_UPGRADE_PAGE_DIR")
-	d := deployer{
-		runner:        runner,
+	return deployer{
+		runner:        r,
 		console:       console,
 		conversations: conversations,
 		health:        health.New(os.Stderr),
-		progress:      newProgressWriter(os.Getenv("FUTRX_UPDATE_PROGRESS_PATH")),
-		installDir:    envOr(defaultInstallDir, "FUTRX_INSTALL_DIR", "INSTALL_DIR"),
+		progress:      updatestatus.FromEnvironment(),
+		installDir:    installDir,
 		service:       envOr(defaultServiceName, "FUTRX_SERVICE_NAME"),
 		port:          envOr(defaultServicePort, "FUTRX_SERVICE_PORT", "PORT"),
 	}
+}
+
+// Run checks the installation, then deploys the release tag ref.
+func (d deployer) Run(ctx context.Context, ref string) error {
 	if err := d.validate(ctx); err != nil {
 		return err
 	}
@@ -138,17 +147,17 @@ func runDeployApp(ctx context.Context, args []string) error {
 // Deploy builds and deploys the release tag ref.
 func (d deployer) Deploy(ctx context.Context, ref string) (err error) {
 	binary := d.binary()
-	git := release.Git{Runner: d.runner, Repo: d.installDir}
+	checkout := d.checkout()
 	state := &deployment{targetRef: ref}
-	if state.previousSHA, err = git.Head(ctx); err != nil {
+	if state.previousSHA, err = checkout.Refs().Head(ctx); err != nil {
 		return err
 	}
-	if err := d.git(ctx, "fetch", "--quiet", "--tags", "--prune", "--prune-tags", "origin"); err != nil {
+	if err := checkout.Origin().FetchTags(ctx); err != nil {
 		return err
 	}
-	current := git.CurrentVersion(ctx)
-	commit, ok := git.TagCommit(ctx, ref)
-	if !ok {
+	current := release.Checkout{Repo: checkout}.CurrentVersion(ctx)
+	commit, err := checkout.Tags().Commit(ctx, ref)
+	if err != nil {
 		return fmt.Errorf("release tag is unavailable after fetching origin: %s", ref)
 	}
 	state.targetCommit = commit
@@ -173,7 +182,7 @@ func (d deployer) Deploy(ctx context.Context, ref string) (err error) {
 	d.progress.Write("application-build", "Building the application update")
 	d.console.Printf("==> Deploying application release %s (%s)\n", ref, commit)
 	d.console.Printf("    infrastructure, base image, and project containers will be unchanged\n")
-	if err := d.git(ctx, "reset", "--hard", commit); err != nil {
+	if err := checkout.ResetHard(ctx, commit); err != nil {
 		return err
 	}
 	build := builder{runner: d.runner, console: d.console}
@@ -203,7 +212,7 @@ func (d deployer) Deploy(ctx context.Context, ref string) (err error) {
 		return err
 	}
 	d.progress.Write("application-restart", "Restarting the application")
-	if err := d.runner.Run(ctx, host.Cmd("systemctl", "restart", d.service)); err != nil {
+	if err := d.unit().Restart(ctx); err != nil {
 		return err
 	}
 	url := "http://127.0.0.1:" + d.port + "/"
@@ -213,11 +222,11 @@ func (d deployer) Deploy(ctx context.Context, ref string) (err error) {
 	if err := d.conversations.ClearUpgradePage(); err != nil {
 		return err
 	}
-	if err := d.runner.Run(ctx, host.Cmd("systemctl", "is-active", "--quiet", d.service)); err != nil {
-		return err
+	if !d.unit().IsActive(ctx) {
+		return fmt.Errorf("%s is not active after the restart", d.service)
 	}
 	d.progress.Write("finishing", "Verifying the application update")
-	deployed, err := git.Head(ctx)
+	deployed, err := checkout.Refs().Head(ctx)
 	if err != nil {
 		return err
 	}
@@ -233,13 +242,13 @@ func (d deployer) Deploy(ctx context.Context, ref string) (err error) {
 // missing-checkout check runs first so a wrong path reports that instead of a
 // root demand.
 func (d deployer) validate(ctx context.Context) error {
-	if info, err := os.Stat(filepath.Join(d.installDir, ".git")); err != nil || !info.IsDir() {
+	if state, err := d.checkout().Inspect(); err != nil || state != git.Checkout {
 		return fmt.Errorf("%s is not an installed git checkout; run infra/install.sh first", d.installDir)
 	}
 	if err := requireRoot("this application deployer"); err != nil {
 		return err
 	}
-	if _, err := d.runner.Output(ctx, host.Cmd("systemctl", "cat", d.service)); err != nil {
+	if !d.unit().Exists(ctx) {
 		return fmt.Errorf("%s is not installed; run infra/install.sh first", d.service)
 	}
 	if info, err := os.Stat(d.binary()); err != nil || info.Mode().Perm()&0o111 == 0 {
@@ -274,23 +283,28 @@ func (d deployer) rollback(ctx context.Context, state *deployment) {
 	}
 	if err := d.conversations.RollbackSafe(ctx, d.binary(), d.previousBinary(state), dataDir); err != nil {
 		d.console.Errorf("%v\n", err)
-		_ = d.runner.Run(ctx, host.Cmd("systemctl", "stop", d.service))
+		_ = d.unit().Stop(ctx)
 		return
 	}
 	d.console.Errorf("Application deployment failed; restoring the previous release\n")
-	_, _ = d.runner.Output(ctx, host.Cmd("git", "-C", d.installDir, "reset", "--hard", state.previousSHA))
+	_ = d.checkout().ResetHard(ctx, state.previousSHA)
 	if !state.binaryReplaced {
 		return
 	}
 	if err := installExecutable(d.previousBinary(state), d.binary()); err != nil {
 		d.console.Errorf("%v\n", err)
 	}
-	_ = d.runner.Run(ctx, host.Cmd("systemctl", "restart", d.service))
+	_ = d.unit().Restart(ctx)
 }
 
-// git runs git in the installed checkout.
-func (d deployer) git(ctx context.Context, args ...string) error {
-	return d.runner.Run(ctx, host.Cmd("git", append([]string{"-C", d.installDir}, args...)...))
+// unit is the backend's systemd unit.
+func (d deployer) unit() systemd.Unit {
+	return systemd.NewUnit(d.runner, d.service)
+}
+
+// checkout is the installed git checkout.
+func (d deployer) checkout() git.Repository {
+	return git.Open(d.runner, d.installDir)
 }
 
 // binary is the installed backend binary.

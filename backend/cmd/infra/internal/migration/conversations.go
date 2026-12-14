@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/systemd"
 )
 
 // Conversations moves conversation storage to the release's format outside
@@ -109,7 +110,7 @@ func (c Conversations) Migrate(ctx context.Context, binary, dataDir, service, so
 		return nil
 	}
 	if screen, _ := c.query(ctx, binary, dataDir, "migration-screen-version"); screen != "1" {
-		if err := c.Runner.Run(ctx, host.Cmd("systemctl", "stop", service)); err != nil {
+		if err := systemd.NewUnit(c.Runner, service).Stop(ctx); err != nil {
 			return err
 		}
 		return c.Runner.Run(ctx, host.Cmd(binary, "migrate-chats").WithEnv("DATA_DIR="+dataDir))
@@ -143,7 +144,7 @@ func (c Conversations) Migrate(ctx context.Context, binary, dataDir, service, so
 		return err
 	}
 	c.Console.Printf("==> Starting the migration progress screen (chat writes paused)\n")
-	if err := c.Runner.Run(ctx, host.Cmd("systemctl", "restart", service)); err != nil {
+	if err := systemd.NewUnit(c.Runner, service).Restart(ctx); err != nil {
 		return err
 	}
 	if !c.awaitReady(ctx, filepath.Join(screen, "ready")) {

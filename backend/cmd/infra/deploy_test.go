@@ -31,8 +31,8 @@ func newDeployFixture(t *testing.T) *deployFixture {
 	f.installed = commit(t, origin, "installed", "0.4.0")
 	f.patchRelease = commit(t, origin, "patch", "0.4.1", "0.4.2")
 	f.nextMinor = commit(t, origin, "minor", "0.5.0")
-	git(t, filepath.Dir(install), "clone", "--quiet", origin, install)
-	git(t, install, "reset", "--quiet", "--hard", f.installed)
+	runGit(t, filepath.Dir(install), "clone", "--quiet", origin, install)
+	runGit(t, install, "reset", "--quiet", "--hard", f.installed)
 	writeFile(t, filepath.Join(install, "backend", "remote"), "previous binary", 0o755)
 
 	f.runner.On("npm install").Return("added 1 package\n")
@@ -61,7 +61,7 @@ func TestDeployInstallsTheSelectedPatchRelease(t *testing.T) {
 	if err := f.deployer().Deploy(context.Background(), "0.4.1"); err != nil {
 		t.Fatal(err)
 	}
-	if head := git(t, f.install, "rev-parse", "HEAD"); head != f.patchRelease {
+	if head := runGit(t, f.install, "rev-parse", "HEAD"); head != f.patchRelease {
 		t.Fatalf("checkout is at %s, want %s", head, f.patchRelease)
 	}
 	if got := readFile(t, filepath.Join(f.install, "backend", "remote")); got != "staged binary" {
@@ -88,7 +88,7 @@ func TestDeployRestoresThePreviousReleaseWhenHealthFails(t *testing.T) {
 	if err := f.deployer().Deploy(context.Background(), "0.4.2"); err == nil {
 		t.Fatal("deployment accepted a failed health check")
 	}
-	if head := git(t, f.install, "rev-parse", "HEAD"); head != f.installed {
+	if head := runGit(t, f.install, "rev-parse", "HEAD"); head != f.installed {
 		t.Fatalf("failed deployment left the checkout at %s", head)
 	}
 	if got := readFile(t, filepath.Join(f.install, "backend", "remote")); got != "previous binary" {
@@ -110,7 +110,7 @@ func TestDeployStopsTheServiceWhenRollbackIsNotStorageSafe(t *testing.T) {
 	if !f.runner.Ran("systemctl stop remote.futrx.service") {
 		t.Fatal("service was not stopped")
 	}
-	if head := git(t, f.install, "rev-parse", "HEAD"); head != f.patchRelease {
+	if head := runGit(t, f.install, "rev-parse", "HEAD"); head != f.patchRelease {
 		t.Fatal("an unsafe rollback reset the checkout")
 	}
 	if got := readFile(t, filepath.Join(f.install, "backend", "remote")); got != "staged binary" {
@@ -142,7 +142,7 @@ func TestDeployRefusesAMinorRelease(t *testing.T) {
 	if !errors.As(err, &status) || status != 1 {
 		t.Fatalf("cross-minor deployment returned %v", err)
 	}
-	if head := git(t, f.install, "rev-parse", "HEAD"); head != f.installed {
+	if head := runGit(t, f.install, "rev-parse", "HEAD"); head != f.installed {
 		t.Fatal("cross-minor refusal changed the installed checkout")
 	}
 	if f.runner.Ran("go build") || f.runner.Ran("systemctl") {

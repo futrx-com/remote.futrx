@@ -10,6 +10,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host/hosttest"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/updatestatus"
 )
 
 // workspaceFixture is a checkout whose HEAD carries 0.21.0 and 0.21.1, plus
@@ -26,11 +27,11 @@ type workspaceFixture struct {
 func newWorkspaceFixture(t *testing.T) *workspaceFixture {
 	t.Helper()
 	checkout := t.TempDir()
-	git(t, checkout, "init", "--quiet")
+	runGit(t, checkout, "init", "--quiet")
 	f := &workspaceFixture{checkout: checkout, runner: hosttest.New(t)}
 	f.tagged = commit(t, checkout, "release", "0.21.0", "0.21.1")
 	f.untagged = commit(t, checkout, "unreleased")
-	git(t, checkout, "reset", "--quiet", "--hard", f.tagged)
+	runGit(t, checkout, "reset", "--quiet", "--hard", f.tagged)
 	f.marker = filepath.Join(t.TempDir(), "self-update", "maintenance.json")
 	f.runner.Have("lxc")
 	f.runner.On("go build").Do(buildOutput("migrate"))
@@ -47,12 +48,12 @@ func newWorkspaceFixture(t *testing.T) *workspaceFixture {
 func (f *workspaceFixture) upgrade() workspaceUpgrade {
 	console, _, _ := testConsole()
 	return workspaceUpgrade{
-		runner:          gitRunner{f.runner},
-		console:         console,
-		checkout:        f.checkout,
-		dataDir:         filepath.Join(f.checkout, "data"),
-		maintenanceFile: f.marker,
-		rebake:          false,
+		runner:      gitRunner{f.runner},
+		console:     console,
+		checkout:    f.checkout,
+		dataDir:     filepath.Join(f.checkout, "data"),
+		maintenance: updatestatus.Maintenance{Path: f.marker},
+		rebake:      false,
 	}
 }
 
@@ -115,7 +116,7 @@ func TestWorkspaceUpgradeDefaultsToTheHighestTagOnHead(t *testing.T) {
 
 func TestWorkspaceUpgradeOfAnUntaggedCheckout(t *testing.T) {
 	f := newWorkspaceFixture(t)
-	git(t, f.checkout, "reset", "--quiet", "--hard", f.untagged)
+	runGit(t, f.checkout, "reset", "--quiet", "--hard", f.untagged)
 	u := f.upgrade()
 	u.selectedRef = "main"
 	if err := u.Run(context.Background()); err != nil {
@@ -126,7 +127,7 @@ func TestWorkspaceUpgradeOfAnUntaggedCheckout(t *testing.T) {
 	}
 
 	f = newWorkspaceFixture(t)
-	git(t, f.checkout, "reset", "--quiet", "--hard", f.untagged)
+	runGit(t, f.checkout, "reset", "--quiet", "--hard", f.untagged)
 	u = f.upgrade()
 	u.targetVersion = "0.22.0"
 	if err := u.Run(context.Background()); err != nil {
@@ -171,20 +172,5 @@ func TestWorkspaceUpgradeReleasesMaintenanceOnFailure(t *testing.T) {
 	}
 	if _, err := os.Stat(f.marker); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("maintenance marker survived a failed upgrade")
-	}
-}
-
-func TestMaintenanceMarkerMatchesTheServerContract(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "self-update", "maintenance.json")
-	if err := writeMaintenanceMarker(path, 4242, testTime); err != nil {
-		t.Fatal(err)
-	}
-	if got := readFile(t, path); got != "{\"pid\":4242,\"startedAt\":1700000000}\n" {
-		t.Fatalf("marker = %q", got)
-	}
-	info, _ := os.Stat(path)
-	dir, _ := os.Stat(filepath.Dir(path))
-	if info.Mode().Perm() != 0o600 || dir.Mode().Perm() != 0o700 {
-		t.Fatalf("marker modes %v %v", info.Mode(), dir.Mode())
 	}
 }

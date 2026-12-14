@@ -1,6 +1,6 @@
-// Package release chooses deployment paths and build stamps from numeric
-// release tags. Checkout selection runs before Go is installed and keeps its
-// own tag ordering in infra/lib/release-version.sh; the two must agree.
+// Package release chooses deployment paths, build stamps and the checkout an
+// install or update converges, from numeric release tags. It owns the policy;
+// the git package runs the commands.
 package release
 
 import (

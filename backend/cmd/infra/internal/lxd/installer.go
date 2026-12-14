@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/systemd"
 )
 
 // Installer installs LXD, initializes its storage and bridge, and pins the
@@ -131,7 +132,7 @@ func (i Installer) installNative(ctx context.Context) error {
 	if err := i.Runner.Run(ctx, host.Cmd("apt-get", "install", "-y", "-qq", "lxd", "lxd-client")); err != nil {
 		return err
 	}
-	return i.Runner.Run(ctx, host.Cmd("systemctl", "enable", "--now", "lxd.socket"))
+	return systemd.NewUnit(i.Runner, "lxd.socket").EnableNow(ctx)
 }
 
 // installSnap installs the LXD snap and puts /snap/bin first on PATH.
@@ -146,7 +147,7 @@ func (i Installer) installSnap(ctx context.Context) error {
 			if err := i.Runner.Run(ctx, host.Cmd("apt-get", "install", "-y", "-qq", "snapd")); err != nil {
 				return err
 			}
-			if err := i.Runner.Run(ctx, host.Cmd("systemctl", "enable", "--now", "snapd.socket")); err != nil {
+			if err := systemd.NewUnit(i.Runner, "snapd.socket").EnableNow(ctx); err != nil {
 				return err
 			}
 			for attempt := 0; attempt < 5; attempt++ {

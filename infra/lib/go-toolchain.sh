@@ -1,10 +1,30 @@
 #!/usr/bin/env bash
 # Install an exact Go toolchain safely on Debian/Ubuntu hosts.
 #
-# This file is sourced by infra/steps/01-prerequisites.sh and expects the caller's
-# log, warn, ok, and err helpers. Keeping the download/install logic isolated
-# also lets us exercise fresh-install and upgrade paths in disposable Linux
+# This file is sourced by infra/steps/01-prerequisites.sh and infra/update.sh
+# and expects the caller's log, warn, ok, and err helpers (lib/common.sh).
+# The Go host tool has its own port (backend/cmd/infra/internal/gotool) for
+# the hand-off between releases; this copy installs the first Go a checkout
+# needs to build that tool. Keeping the download/install logic isolated also
+# lets us exercise fresh-install and upgrade paths in disposable Linux
 # containers without running the rest of the server installer.
+
+# ensure_checkout_go_toolchain CHECKOUT
+# Install the Go release CHECKOUT/infra/versions.env pins. versions.env is a
+# symlink to the canonical manifest the backend embeds.
+ensure_checkout_go_toolchain() {
+    local versions_file="$1/infra/versions.env" version
+    if [ ! -r "$versions_file" ]; then
+        err "missing version manifest: $versions_file"
+        return 1
+    fi
+    version="$(sed -n 's/^GO_VERSION=//p' "$versions_file" | head -1 | tr -d "\"'")"
+    if [ -z "$version" ]; then
+        err "version manifest is missing GO_VERSION: $versions_file"
+        return 1
+    fi
+    ensure_go_toolchain "$version"
+}
 
 go_toolchain_arch() {
     case "$1" in

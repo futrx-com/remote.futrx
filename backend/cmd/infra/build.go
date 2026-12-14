@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/gotool"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
 )
 
@@ -40,9 +41,8 @@ func (b builder) Frontend(ctx context.Context, checkout string, buildTail int) e
 
 // Backend builds cmd/remote stamped with version into output.
 func (b builder) Backend(ctx context.Context, checkout, version, output string) error {
-	return b.runner.Run(ctx, host.Cmd("go", "build", "-trimpath",
-		"-ldflags=-s -w -X main.buildVersion="+version,
-		"-o", output, "./cmd/remote").In(filepath.Join(checkout, "backend")))
+	return gotool.NewModule(b.runner, filepath.Join(checkout, "backend")).Build(ctx, "./cmd/remote", output,
+		gotool.BuildOptions{Trimpath: true, LDFlags: "-s -w -X main.buildVersion=" + version})
 }
 
 // installExecutable replaces dst with a 0755 copy of src through a temporary

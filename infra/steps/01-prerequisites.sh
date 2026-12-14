@@ -1,54 +1,30 @@
 #!/usr/bin/env bash
-# Bootstrap prerequisites: the base APT packages and the pinned Go toolchain.
-# Everything after this runs as `remote-infra install` (backend/cmd/infra),
-# which needs Go to build, so only this step stays in shell. An update must
-# install the release's Go pin here before compiling any of its Go code.
-# Idempotent — re-runs are fast no-ops when everything's already installed.
+# Bootstrap prerequisites: the packages the Go toolchain installer needs and
+# the checkout's pinned Go toolchain. `remote-infra install`, which needs Go to
+# build, converges everything else, including the rest of the base packages
+# with the Caddy 402 APT recovery. Idempotent: a converged host runs no APT
+# command and keeps its Go.
 #
-# Expects from caller:
-#   - log / ok / warn / err helpers
-#   - $INFRA_DIR (path to infra/ in the selected checkout)
-set -euo pipefail
+# Source this file; it defines step_01_prerequisites only. Expects
+# lib/common.sh and lib/go-toolchain.sh to be sourced by the caller.
 
+# bootstrap_packages are what lib/go-toolchain.sh runs: curl downloads Go over
+# HTTPS and jq reads GitHub's fallback manifest.
+bootstrap_packages=(curl ca-certificates jq)
+
+# step_01_prerequisites CHECKOUT
+# Install the missing bootstrap packages, then CHECKOUT's Go pin.
 step_01_prerequisites() {
-export DEBIAN_FRONTEND=noninteractive
-# shellcheck source=../lib/host-apt.sh
-. "$INFRA_DIR/lib/host-apt.sh"
-
-# ───────────────── base apt deps ─────────────────
-# Only what Remote itself needs. Tools that exist for one optional installable
-# application — restic, for instance — are not listed here: the application
-# declares its own host tool and Remote downloads it, checksum-pinned, when
-# someone installs that application. A host that installs none of them keeps
-# exactly the packages below.
-log "apt update + base packages"
-host_apt_get update -qq
-apt-get install -y -qq git curl ca-certificates gnupg jq tmux dnsutils unzip openssl
-
-# ───────────────── Go (pinned, official tarball) ─────────────────
-# infra/versions.env (a symlink to the canonical manifest embedded by the
-# backend) declares the exact versions the host must run. Bump a pin and
-# re-run to upgrade. Installed to /usr/local/go with symlinks in
-# /usr/local/bin, which precedes /usr/bin on PATH — so this safely upgrades
-# older distro installs.
-VERSIONS_FILE="$INFRA_DIR/versions.env"
-if [ ! -r "$VERSIONS_FILE" ]; then
-    err "missing version manifest: $VERSIONS_FILE"
-    exit 1
-fi
-# shellcheck source=/dev/null
-. "$VERSIONS_FILE"
-if [ -z "${GO_VERSION:-}" ]; then
-    err "version manifest is missing GO_VERSION: $VERSIONS_FILE"
-    exit 1
-fi
-
-GO_TOOLCHAIN_INSTALLER="$INFRA_DIR/lib/go-toolchain.sh"
-if [ ! -r "$GO_TOOLCHAIN_INSTALLER" ]; then
-    err "missing Go toolchain installer: $GO_TOOLCHAIN_INSTALLER"
-    exit 1
-fi
-# shellcheck source=/dev/null
-. "$GO_TOOLCHAIN_INSTALLER"
-ensure_go_toolchain "$GO_VERSION"
+    local checkout="$1" package
+    local -a missing=()
+    for package in "${bootstrap_packages[@]}"; do
+        dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed' ||
+            missing+=("$package")
+    done
+    if [ "${#missing[@]}" -gt 0 ]; then
+        log "apt install ${missing[*]}"
+        DEBIAN_FRONTEND=noninteractive apt-get update -qq
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}"
+    fi
+    ensure_checkout_go_toolchain "$checkout"
 }
