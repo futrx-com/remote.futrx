@@ -16,11 +16,6 @@ var errNilDefinitions = errors.New("no definitions")
 // ReplaceApplicationDefinitions.
 const ApplicationKeyPrefix = "app."
 
-// IsApplicationKey reports whether key lies in the application namespace.
-func IsApplicationKey(key Key) bool {
-	return strings.HasPrefix(string(key), ApplicationKeyPrefix)
-}
-
 // applicationOverlay is one immutable snapshot of the application-declared
 // definitions. It is replaced whole, never edited.
 type applicationOverlay struct {
@@ -36,6 +31,11 @@ type Registry struct {
 	definitions map[Key]Definition
 	keys        []Key
 	overlay     atomic.Pointer[applicationOverlay]
+}
+
+// IsApplicationKey reports whether key lies in the application namespace.
+func IsApplicationKey(key Key) bool {
+	return strings.HasPrefix(string(key), ApplicationKeyPrefix)
 }
 
 // NewRegistry validates the definition groups and freezes them into a
