@@ -29,6 +29,7 @@ import (
 //   - Efforts: Remote leaves reasoning to the vendor.
 func manifest(vendor vendor) adapter.Manifest {
 	return adapter.Manifest{
+		Options: adapter.OptionSet{codex.WebSearchOption()},
 		ID:      vendor.providerID(),
 		Label:   vendor.harnessLabel(),
 		Scopes:  []adapter.Scope{adapter.ScopeProject},

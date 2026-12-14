@@ -33,8 +33,9 @@ import (
 // run through a Session; a login it refreshed is copied back afterwards.
 // Capabilities, history, and compaction come from the adapter.
 type provider struct {
-	harness  adapter.RemoteHarnessAdapter
-	manifest adapter.Manifest
+	harness       adapter.RemoteHarnessAdapter
+	manifest      adapter.Manifest
+	globalOptions module.GlobalOptions
 	// method is the first sign-in method, the one runs use, or none.
 	method   adapter.SignInMethod
 	host     service.HostEnvironment
@@ -94,18 +95,19 @@ var sessionIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 // saved accounts' logins, or is nil without them.
 func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, deps module.Dependencies, profile provisioning.Profile, store *accountStore, keys *auth.APIKeyService) *provider {
 	p := &provider{
-		keys:        keys,
-		harness:     harness,
-		manifest:    manifest,
-		host:        host,
-		projects:    deps.ProjectPreparer,
-		assets:      deps.RuntimeAssets,
-		access:      access{provider: manifest.ID, authorizer: deps.AccountAuthorizer},
-		store:       store,
-		binary:      profile.CLI.Binary,
-		collector:   deps.CredentialCollector,
-		credentials: profile.Credentials.Clone(),
-		syncTimeout: deps.CredentialSyncTimeout,
+		keys:          keys,
+		harness:       harness,
+		manifest:      manifest,
+		globalOptions: deps.GlobalOptions,
+		host:          host,
+		projects:      deps.ProjectPreparer,
+		assets:        deps.RuntimeAssets,
+		access:        access{provider: manifest.ID, authorizer: deps.AccountAuthorizer},
+		store:         store,
+		binary:        profile.CLI.Binary,
+		collector:     deps.CredentialCollector,
+		credentials:   profile.Credentials.Clone(),
+		syncTimeout:   deps.CredentialSyncTimeout,
 	}
 	if len(manifest.Auth.Methods) > 0 {
 		p.method = manifest.Auth.Methods[0]
@@ -455,7 +457,16 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 		// Without native forks, a forked chat starts a fresh session.
 		req.ResumeID = ""
 	}
-	options, err := p.manifest.Options.Resolve(nil)
+	// Context maintenance uses the adapter's own tool and budget policy.
+	var values adapter.OptionValues
+	if p.globalOptions != nil && len(p.manifest.Options) > 0 && !req.ExportsContext() {
+		chosen, err := p.globalOptions(ctx, p.manifest.ID)
+		if err != nil {
+			return fmt.Errorf("read %s options: %w", p.manifest.ID, err)
+		}
+		values = chosen
+	}
+	options, err := p.manifest.Options.Resolve(values)
 	if err != nil {
 		return err
 	}
