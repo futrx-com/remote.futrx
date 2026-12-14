@@ -62,7 +62,7 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 			event = coreaudit.ActionApplicationOpen
 		}
 		defer func() {
-			entry := coreaudit.Success(event, coreaudit.Target{Type: coreaudit.TargetProject, ID: instance.ProjectID}, coreaudit.Meta{"applicationId": instance.ApplicationID, "instanceId": instance.ID})
+			entry := coreaudit.Success(event, openTarget(instance), coreaudit.Meta{"applicationId": instance.ApplicationID, "instanceId": instance.ID, "scope": string(instance.Scope)})
 			entry.OK = resultErr == nil
 			if resultErr != nil {
 				entry.Error = "workspace access denied"
@@ -96,6 +96,16 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 		return s.permissions.require(ctx, declared, instance)
 	}
 	return nil
+}
+
+// openTarget is the audit target of opening an installation: the project for a
+// project installation, the application for a global one, which has no
+// project to name.
+func openTarget(instance applications.Instance) coreaudit.Target {
+	if instance.Scope == applications.ScopeProject && instance.ProjectID != "" {
+		return coreaudit.Target{Type: coreaudit.TargetProject, ID: instance.ProjectID}
+	}
+	return coreaudit.Target{Type: coreaudit.TargetApplication, ID: instance.ApplicationID}
 }
 
 // classifyAccessError marks a workspace access failure with the feature's

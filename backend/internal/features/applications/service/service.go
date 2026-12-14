@@ -413,7 +413,7 @@ func New(
 	inv := &inventory{registry: registry, store: store, now: func() int64 { return time.Now().Unix() }}
 	events := &lifecycleEvents{publisher: config.publisher}
 	gate := newPermissionGate(config.authorizer)
-	backends := &backendRunner{host: config.backendHost, inventory: inv, permissions: gate}
+	backends := &backendRunner{host: config.backendHost, inventory: inv, permissions: gate, audit: config.audit}
 	var runtime *agentRuntime
 	if config.agentDependencies != nil {
 		runtime = newAgentRuntime(config.agentContext, *config.agentDependencies, inv)

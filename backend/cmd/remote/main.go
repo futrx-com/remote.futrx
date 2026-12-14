@@ -353,7 +353,19 @@ func registerApplicationPermissions(
 	target applicationsservice.ApplicationPermissionRegistry,
 	catalog applicationsservice.Registry,
 ) error {
-	return target.ReplaceApplicationDefinitions(applicationsservice.PermissionDefinitions(catalog.List()))
+	list := catalog.List()
+	definitions := applicationsservice.PermissionDefinitions(list)
+	if err := target.ReplaceApplicationDefinitions(definitions); err != nil {
+		return err
+	}
+	declaring := 0
+	for _, application := range list {
+		if len(application.Permissions) > 0 {
+			declaring++
+		}
+	}
+	log.Printf("applications: registered %d permission keys from %d applications declaring permissions", len(definitions), declaring)
+	return nil
 }
 
 // newPermissionService builds the permission service from the code-owned

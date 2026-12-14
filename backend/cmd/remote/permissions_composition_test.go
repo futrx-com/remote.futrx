@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
@@ -123,8 +126,14 @@ func TestBootRegistersCatalogPermissionsAndKeepsStoredRules(t *testing.T) {
 		ID: "example", Name: "Example", Version: "1",
 		Permissions: []applicationsservice.ApplicationPermission{{Action: "export", Description: "Export.", Scope: "project"}},
 	}}
+	var output bytes.Buffer
+	log.SetOutput(&output)
+	defer log.SetOutput(os.Stderr)
 	if err := registerApplicationPermissions(service, catalog); err != nil {
 		t.Fatal(err)
+	}
+	if want := "registered 1 permission keys from 1 applications declaring permissions"; !strings.Contains(output.String(), want) {
+		t.Fatalf("boot log = %q, want it to contain %q", output.String(), want)
 	}
 	definitions, err := service.Definitions(rbac.ContextWithSystemActor(context.Background()))
 	if err != nil {

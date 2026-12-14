@@ -107,10 +107,29 @@ Refusals and failures:
 Audit:
 - Remote writes `application.open` for each web request to an installation
   whose application declares the matching reserved action.
-- The entry records the actor, the application and instance ids, and the
-  outcome (`application access denied` on refusal).
+- The entry records the actor, the application and instance ids, the scope, and
+  the outcome (`application access denied` on refusal). Its target is the
+  project for a project installation and the application (`application`, id =
+  application id) for a global one, which has no project. Built-in workspace
+  entries (`workspace.application.open`) use the same rule.
 - That is one entry per proxied request, as for the built-in
   `workspace.application.open`.
+- A backend describe or call, or an agent-tool call, that the gate refuses
+  writes `application.backend.denied` (a failure entry). It records the actor,
+  application id, instance id, scope, project id for a project installation,
+  and `surface` (`backend` or `agent-tool`). Allowed calls are not audited,
+  and neither is omitting an installation from the UI listing or from the
+  agent tools offered to a turn.
+
+Logging:
+- A check that fails for a reason other than a plain denial (an unregistered
+  key, an unsupported scope, an unavailable store) is still answered like a
+  denial, and is also logged, for operators:
+  `applications: permission evaluation failed: permission=app.<id>.<action> scope=<project|platform> project=<id> error=<error>`.
+  Plain denials are not logged. An identical failure is logged once a minute,
+  so a failing store does not flood the journal.
+- At startup Remote logs
+  `applications: registered <n> permission keys from <m> applications declaring permissions`.
 
 When an application declares neither, access stays as it is today:
 - a project member can use a project installation;

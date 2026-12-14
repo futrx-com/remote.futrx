@@ -3,7 +3,10 @@ package service
 import (
 	"context"
 	"errors"
+	"log"
 	"sort"
+	"sync"
+	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
@@ -22,7 +25,19 @@ type Authorizer interface {
 // about: a declared action that cannot be decided is never granted.
 type permissionGate struct {
 	authorizer Authorizer
+
+	// logged remembers when each distinct evaluation failure was last logged,
+	// so a failing store is one line per interval rather than one per request.
+	mu     sync.Mutex
+	logged map[string]time.Time
 }
+
+// evaluationLogInterval is how long an identical evaluation failure is
+// logged only once.
+const evaluationLogInterval = time.Minute
+
+// maxLoggedFailures bounds the memory of logged failures.
+const maxLoggedFailures = 256
 
 // newPermissionGate returns a gate that decides with authorizer.
 func newPermissionGate(authorizer Authorizer) *permissionGate {
@@ -92,11 +107,34 @@ func (g *permissionGate) decide(ctx context.Context, check coreaccess.Check) err
 		return nil
 	case errors.Is(err, coreaccess.ErrActorRequired):
 		return accessError{err: err, kind: applications.ErrAccessUnauthenticated}
+	case errors.Is(err, coreaccess.ErrDenied):
+		return deniedError()
 	default:
-		// Denials and evaluation failures (an unregistered key, an unsupported
-		// scope, an unavailable store) are the same answer to the caller.
+		// Evaluation failures (an unregistered key, an unsupported scope, an
+		// unavailable store) are answered like a denial but are operator
+		// problems, so they are logged. Plain denials are not.
+		g.logEvaluationFailure(check, err)
 		return deniedError()
 	}
+}
+
+// logEvaluationFailure logs one evaluation failure with the permission key
+// and scope it was for, at most once per interval for the same failure.
+func (g *permissionGate) logEvaluationFailure(check coreaccess.Check, err error) {
+	line := "applications: permission evaluation failed: permission=" + string(check.Permission) +
+		" scope=" + string(check.Scope.Kind) + " project=" + check.Scope.ID + " error=" + err.Error()
+	now := time.Now()
+	g.mu.Lock()
+	if last, ok := g.logged[line]; ok && now.Sub(last) < evaluationLogInterval {
+		g.mu.Unlock()
+		return
+	}
+	if g.logged == nil || len(g.logged) >= maxLoggedFailures {
+		g.logged = make(map[string]time.Time)
+	}
+	g.logged[line] = now
+	g.mu.Unlock()
+	log.Print(line)
 }
 
 // deniedError is the access error every refusal is answered with.

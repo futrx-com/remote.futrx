@@ -293,6 +293,13 @@ Operational audit filtering and export support actor, action, target, time and
 project. Instrumentation records identifiers and outcomes rather than prompt
 content or credential bytes; agent/account errors use fixed audit messages.
 
+Application permissions add `application.backend.denied` (a refused backend or
+agent-tool call of a gated application; allowed calls are not audited) and
+record `application.open` against the project, or against the application for a
+global installation. Evaluation failures of `app.` keys are logged, not
+audited. See
+[chapter 26](installable-applications/26-application-permissions.md).
+
 ## Known limitations
 
 - Existing WebSockets are not terminated when a grant is revoked. New requests

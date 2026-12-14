@@ -6,6 +6,7 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -20,6 +21,41 @@ type backendRunner struct {
 	// permissions enforces the use and host-use actions an application
 	// declares and computes the actions stamped on the caller.
 	permissions *permissionGate
+	// audit records the calls the permission gate refuses.
+	audit coreaudit.Recorder
+}
+
+// surfaceKey carries which entry point a backend call came through.
+type surfaceKey struct{}
+
+// withSurface marks ctx as a backend call made through surface, for the audit
+// entry of a refused call.
+func withSurface(ctx context.Context, surface string) context.Context {
+	return context.WithValue(ctx, surfaceKey{}, surface)
+}
+
+// auditDenied records a backend describe or call the reserved-action gate
+// refused. Allowed calls are not recorded.
+func (r *backendRunner) auditDenied(ctx context.Context, application Application, instance applications.Instance, err error) {
+	if r.audit == nil {
+		return
+	}
+	surface, _ := ctx.Value(surfaceKey{}).(string)
+	if surface == "" {
+		surface = "backend"
+	}
+	entry := coreaudit.Result(coreaudit.ActionApplicationBackendDenied,
+		coreaudit.Target{Type: coreaudit.TargetApplication, ID: application.ID},
+		coreaudit.Meta{"applicationId": application.ID, "instanceId": instance.ID, "scope": string(instance.Scope), "surface": surface},
+		err)
+	if instance.Scope == applications.ScopeProject {
+		entry.ProjectID = instance.ProjectID
+		entry.Meta["projectId"] = instance.ProjectID
+	}
+	if actor, ok := coreaccess.ActorFromContext(ctx); ok {
+		entry.Actor = coreaudit.Actor{Email: actor.Email}
+	}
+	r.audit.Record(ctx, entry)
 }
 
 // BackendInstance identifies one running backend an extension may address. An
@@ -119,6 +155,7 @@ func (r *backendRunner) instance(
 		return api.Instance{}, ApplicationBackend{}, nil, fmt.Errorf("%w: %s", applications.ErrBackendAccess, application.ID)
 	}
 	if err := r.permissions.require(ctx, application, instance); err != nil {
+		r.auditDenied(ctx, application, instance, err)
 		return api.Instance{}, ApplicationBackend{}, nil, err
 	}
 	return backendInstanceDetails(application, instance), *application.Backend, r.permissions.granted(ctx, application, instance), nil

@@ -164,7 +164,7 @@ func (t *applicationTools) call(ctx context.Context, token, applicationID string
 		request.Agent.Context = append([]byte(nil), grant.request.Context...)
 	}
 	// The grant authenticated the turn's user; decide on their behalf.
-	response, err := t.backends.call(actingAs(ctx, actor.Email), id, request, api.Caller{Email: actor.Email, IsAdmin: actor.IsAdmin})
+	response, err := t.backends.call(withSurface(actingAs(ctx, actor.Email), "agent-tool"), id, request, api.Caller{Email: actor.Email, IsAdmin: actor.IsAdmin})
 	if errors.Is(err, applications.ErrAccessDenied) || errors.Is(err, applications.ErrAccessUnauthenticated) {
 		return api.Response{}, api.ErrAgentAccess
 	}

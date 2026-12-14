@@ -62,6 +62,7 @@ const (
 
 	ActionApplicationPermissionsReplaced = "application.permissions.replaced"
 	ActionApplicationOpen                = "application.open"
+	ActionApplicationBackendDenied       = "application.backend.denied"
 )
 
 // Target types recorded alongside an action.
