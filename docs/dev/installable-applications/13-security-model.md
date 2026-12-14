@@ -257,8 +257,21 @@ install extensions or to accept packages from an untrusted registry:
 - **Isolation.** An iframe on a separate origin with a `postMessage` bridge,
   rather than direct DOM and `fetch` access. Slots would post render intents
   instead of receiving elements.
-- **A capability model.** Explicit, reviewable permissions per extension rather
-  than the ambient authority of the signed-in session.
+- **A complete capability model.** Part of it now exists. An application can
+  declare permissions in `application.json`. Remote registers them as
+  `app.<id>.*` keys that administrators grant or deny, gates opening the
+  application with the reserved `use` and `host-use` actions, and tells the
+  backend which of its own actions the caller holds. See
+  [26 — Application permissions](26-application-permissions.md). Still missing:
+  - consent before a marketplace download, because the signed index does not
+    carry `permissions` yet;
+  - batched evaluation, because each backend call evaluates one key per
+    declared action against freshly loaded policy;
+  - a smaller audit volume, because every proxied request to a gated
+    application writes an `application.open` entry;
+  - any limit on what an extension's code can do once it is allowed to run.
+    Permissions decide who may use an application, not what its code may
+    reach.
 - **CSP.** A policy that stops an extension reaching arbitrary third-party
   origins.
 - **Authorship.** The signed index proves a release is what the marketplace

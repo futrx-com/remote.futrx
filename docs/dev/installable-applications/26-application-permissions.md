@@ -1,8 +1,8 @@
-# 26 — Application permissions (proposed)
+# 26 — Application permissions
 
-> **Status: proposed.** Remote does not read this field yet. A manifest that
-> contains `permissions` fails today's strict manifest decoder. Do not publish
-> one until a Remote release ships the loader described in
+> **Status: implemented.** Supported from the next Remote release. Older
+> releases reject `permissions` as an unknown field, so do not publish a
+> package that uses it until that release is out. Design and follow-ups:
 > [the implementation plan](../../plans/2026-12-14-application-permissions.md).
 
 An application can declare its own permissions in `application.json`. Remote
@@ -11,7 +11,7 @@ again when a marketplace package is added, updated or removed. Remote turns
 each declaration into an ordinary RBAC definition in the namespace
 `app.<application id>.*`. From then on they behave like the code-owned keys in
 [Permissions](../permissions.md):
-- administrators see them in Settings → Permissions;
+- administrators see them in Settings → Permissions, under "Applications";
 - roles, assignments and bindings can allow or deny them;
 - the evaluator decides them.
 
@@ -44,12 +44,15 @@ needs. Remote owns the keys, the storage and the decisions.
 | Field | Required | Rule |
 |---|---|---|
 | `action` | yes | One key segment: `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. Unique within the manifest. |
-| `description` | yes | 1–200 characters, shown to administrators. Say what the holder can do. |
+| `description` | yes | 1–200 characters (surrounding space is trimmed), shown to administrators. Say what the holder can do. |
 | `scope` | yes | `project` or `platform`. `project` needs `"project"` in the app's `scopes`; `platform` needs `"global"`. `provider-account` is reserved for Remote. |
 | `baseline` | no | `none` (default), `admin`, `authenticated`, or `project-member`. This is the decision when no role or assignment matches. `project-member` requires `scope: "project"`. |
 
-An application may declare at most 16 permissions. `delegable` is not
-accepted: every application key is non-delegable in this version.
+An application may declare at most 16 permissions. Unknown fields are
+rejected, so `delegable` is not accepted: every application key is
+non-delegable in this version. Loading fails with an error that names the
+field, for example `permissions[1].scope`. For a marketplace package that
+fails the one package. For a built-in application it stops startup.
 
 ## Derived registry definition
 
@@ -79,6 +82,29 @@ Two actions have a meaning that Remote enforces for the application:
 | `use` | project | opening the project installation's web route, loading its UI extension, calling its backend, and exposing its agent tools |
 | `host-use` | platform | the same, for a global installation |
 
+`use` must have `scope: "project"` and `host-use` must have
+`scope: "platform"`. Any other scope for those two names fails validation.
+
+What a caller without the grant sees:
+
+| Surface | Result |
+|---|---|
+| Web route, launch redirect, WebSocket | `403`. `401` when there is no signed-in user. |
+| Backend call | `403` (`401` without a user). |
+| UI extension listing | The installation is left out. No error. |
+| Agent tools | The installation's tools are not offered. A tool call that is refused is answered as an agent access failure. |
+
+Every refusal is the same answer. A permission that cannot be evaluated (an
+unregistered key, an unsupported scope, an unavailable store) is a refusal,
+never a grant. A route whose installed application is no longer in the catalog
+answers `404` and is never admitted.
+
+Remote writes an audit entry named `application.open` for each web request to
+an installation whose application declares the matching reserved action. It
+records the actor, the application and instance ids, and the outcome
+(`application access denied` on refusal). That is one entry per proxied
+request, as for the built-in `workspace.application.open`.
+
 When an application declares neither, access stays as it is today:
 - a project member can use a project installation;
 - any signed-in user can use a global installation;
@@ -103,10 +129,20 @@ func (a *API) Share(ctx context.Context, req applications.Request) (applications
 }
 ```
 
-`Caller.Permissions` lists only this application's granted actions. Remote
-overwrites it on every request, so an application cannot read another
-application's keys or Remote's own keys. Administrators are always granted
-everything, as elsewhere in Remote.
+On the wire this is `caller.permissions`, a JSON array of bare action names
+such as `["share"]`, omitted when empty. `Caller.Can(action)` reports whether
+an action is in it. See
+[15 — Application backends](15-application-backends.md#caller-permissions).
+
+`Caller.Permissions` lists only this application's granted actions, and only
+those whose declared scope matches the installation: project actions for a
+project installation, platform actions for a global one. Remote overwrites it
+on every request, so an application cannot read another application's keys or
+Remote's own keys. Administrators are always granted everything, as elsewhere
+in Remote. Agent calls to the backend carry the same list, decided for the user
+the agent grant was issued to.
+
+A backend built before the field existed ignores it.
 
 ## Lifecycle
 
@@ -117,21 +153,58 @@ everything, as elsewhere in Remote.
 | Marketplace update | The application's `app.<id>.*` definitions are replaced as a set. | Unchanged |
 | Package removed, or manifest no longer valid | The application's definitions are removed. | Rules that name them stay and become **inert** |
 
-An inert rule names an `app.*` key that is not registered. Nothing grants it:
-checking an unregistered key fails closed. Its settings show "application not
-installed", and it applies again if the same key comes back. Code-owned keys
-keep today's strict behaviour, and an unknown code-owned key still stops
-startup.
+After each marketplace change Remote replaces the whole set of application
+definitions with what the catalog now declares. The replacement is atomic.
+Other applications' and code-owned definitions are untouched. It is audited as
+`application.permissions.replaced`, once for each application whose key set
+changed, with the counts added and removed. A failed replacement is logged and
+audited as a failure, and does not undo the package change.
 
-A version change is the only time Remote re-reads permissions at runtime.
+### Inert rules
+
+An inert rule names an `app.*` key that is not registered. Nothing grants or
+denies through it: checking an unregistered key fails closed. Settings →
+Permissions marks it "Application not installed" in the role editor, the role
+list and the assignments list, and it can be removed there. It applies again if
+the same key comes back. Code-owned keys keep today's strict behaviour, and an
+unknown code-owned key still stops startup.
+
+Only administrators can add or change `app.*` rules in a role. A rule already
+stored in the role may be carried unchanged through an edit by anyone allowed
+to edit it. A new inert rule cannot be added.
+
 Remote stores no second copy of the manifest's permissions: the installed
-manifest is the source of truth.
+manifest is the source of truth. Stored packages are read again under the
+strict schema after an upgrade, so a stored manifest that happens to carry
+`permissions` activates them.
+
+### Who holds an application key
+
+Roles bring keys to members only if a rule says so, and the built-in `member`
+role is seeded once, before any application is installed. It never contains
+`app.*` rules. A member therefore holds an application key only through its
+`baseline`, or through a role, assignment or binding an administrator adds. To
+take a baseline grant away from every member, an administrator adds an explicit
+deny rule to the `member` role.
 
 ## Compatibility
 
 - **Older Remote releases** reject `permissions` as an unknown field. The
   marketplace must not publish a version that uses it until the supporting
-  Remote release is available.
+  Remote release is available. Manifests have no minimum-Remote-version field.
 - **Stored legacy packages** decoded with the legacy schema never gain
   permissions.
 - **Applications without `permissions`** behave exactly as before.
+- **Built-in applications** (`code-server`, `terminal`, `file-manager`) are
+  unchanged. Their `workspace.*` checks still decide access.
+
+## Not yet there
+
+- The signed marketplace index does not carry `permissions`, so there is no
+  consent step before a package is downloaded. Administrators see the list
+  in the install dialog and on installed rows, after the package is fetched.
+- No acknowledgement is asked when an update widens permissions.
+- Removing a package does not offer to delete its rules.
+- Each check loads policy state again, and a backend call makes one check for
+  `use` plus one for each declared action of the installation's scope.
+- UI extensions do not receive the granted actions.
