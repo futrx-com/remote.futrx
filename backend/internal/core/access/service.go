@@ -383,7 +383,7 @@ func (s *Service) BindRole(ctx context.Context, in BindingInput) (RoleBinding, e
 		if role.ID == MemberRoleID {
 			return fmt.Errorf("%w: the member role applies automatically to users without another platform role and cannot be bound", ErrInvalidRole)
 		}
-		if err := m.registry.requireRulesSupportScope(role.Rules, in.Scope.Kind, role.Rules); err != nil {
+		if err := m.registry.requireRulesSupportScope(role.Rules, in.Scope.Kind, nil); err != nil {
 			return err
 		}
 		if err := m.requireDelegableRules(by, role.Rules, in.Scope); err != nil {

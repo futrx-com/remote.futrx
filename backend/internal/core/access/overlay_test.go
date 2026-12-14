@@ -342,3 +342,16 @@ func TestIsApplicationKeyMatchesTheReservedNamespaceOnly(t *testing.T) {
 		t.Fatal("IsApplicationKey prefix check wrong")
 	}
 }
+
+func TestBindRoleKeepsScopeChecksForRegisteredApplicationKeys(t *testing.T) {
+	f := newOverlayFixture(t) // app.notes.use is registered at project scope only
+	role := mustRole(t, f.service, "Notes", RoleRule{Permission: appUse, Effect: Allow})
+	_, err := f.service.BindRole(as(testAdmin), BindingInput{RoleID: role.ID, UserEmail: testBob, Scope: PlatformScope()})
+	requireError(t, err, ErrInvalidScope)
+
+	// Once the key is unregistered the rule is inert and binding succeeds.
+	if err := f.service.ReplaceApplicationDefinitions(nil); err != nil {
+		t.Fatal(err)
+	}
+	mustBind(t, f.service, as(testAdmin), role.ID, testBob, PlatformScope())
+}

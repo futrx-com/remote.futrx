@@ -176,21 +176,21 @@ func (r *Registry) resolve(check Check) (Definition, error) {
 
 // requireRulesSupportScope keeps a project role from becoming platform-wide:
 // every rule's permission must be declared for the binding's scope kind.
-// A rule in carried that names an application permission which is no longer
-// registered, or no longer supports the scope, is inert and tolerated; it
-// grants nothing because evaluation fails closed for it.
+// Two cases are inert and tolerated: an application rule whose key is no
+// longer registered, and a rule in carried (already stored, unchanged) whose
+// application key no longer supports the scope. A registered application key
+// is otherwise checked like a code-owned one.
 func (r *Registry) requireRulesSupportScope(rules []RoleRule, kind ScopeKind, carried []RoleRule) error {
 	for _, rule := range rules {
 		definition, ok := r.Lookup(rule.Permission)
-		inertOK := IsApplicationKey(rule.Permission) && slices.Contains(carried, rule)
 		if !ok {
-			if inertOK {
+			if IsApplicationKey(rule.Permission) {
 				continue
 			}
 			return fmt.Errorf("%w: %q", ErrUnknownPermission, rule.Permission)
 		}
 		if err := requireScopeSupport(definition, kind); err != nil {
-			if inertOK {
+			if IsApplicationKey(rule.Permission) && slices.Contains(carried, rule) {
 				continue
 			}
 			return err
