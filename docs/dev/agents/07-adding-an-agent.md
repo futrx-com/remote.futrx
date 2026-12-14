@@ -161,12 +161,14 @@ an upgrade. See [Provisioning and updates](05-provisioning-and-updates.md).
 
 ## Put configuration in the owning layer
 
-Use [`internal/config`](../../../backend/internal/config) only for application
-composition and cross-provider deployment policy. The current global agent
-settings are the capability-probe deadline, host CLI version-probe deadline,
-healthy/degraded capability-cache TTLs, and post-run credential-sync timeout.
-Config loads those values and injects service-owned
-option values; provider packages must not import `internal/config`.
+Only [`core/config`](../../../backend/internal/core/config) reads the
+environment; the one agent setting it reads is the capability-probe deadline
+(`AGENT_CAPABILITY_TIMEOUT`). Fixed cross-provider policy, such as the host CLI
+version-probe deadline, the healthy, degraded, and transient capability-cache
+TTLs, and the post-run credential-sync timeout, is constants in the harness
+feature's [`constants.go`](../../../backend/internal/features/harness/constants.go).
+The wiring injects both as service-owned option values; provider packages never
+read the environment.
 
 Keep provider-specific policy in the provider package:
 

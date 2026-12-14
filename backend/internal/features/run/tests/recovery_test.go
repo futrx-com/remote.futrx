@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 type recoveryProvider struct {
@@ -19,7 +19,7 @@ type recoveryProvider struct {
 	failFirst bool
 }
 
-func (*recoveryProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+func (*recoveryProvider) HistoryInput(history harness.History, prompt string) (string, string, error) {
 	return harnessservice.PromptWithHistory(history, prompt)
 }
 

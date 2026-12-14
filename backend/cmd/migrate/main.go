@@ -10,8 +10,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/futrx-com/remote.futrx.com/internal/config"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
+	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 )
 
 func main() {
@@ -28,7 +28,7 @@ func main() {
 		if *project != "" || *container != "" || *created != "" || flag.NArg() != 0 {
 			log.Fatal("usage: migrate --host [--target-version RELEASE]")
 		}
-		runner, err := newHostRunner(runHostScript, *target, config.Load().DataDir, *offline)
+		runner, err := newHostRunner(runHostScript, *target, coreconfig.LoadServer().DataDir, *offline)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -40,7 +40,7 @@ func main() {
 	if *offline || *container == "" || *project == "" || *target == "" || flag.NArg() != 0 {
 		log.Fatal("usage: migrate --target-version RELEASE --project-id ID --container NAME [--created-release RELEASE]")
 	}
-	runner, err := newRunner(lxc.New(), *target, config.Load().DataDir)
+	runner, err := newRunner(corelxd.New(), *target, coreconfig.LoadServer().DataDir)
 	if err != nil {
 		log.Fatal(err)
 	}

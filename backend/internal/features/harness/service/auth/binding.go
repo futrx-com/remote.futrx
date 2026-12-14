@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
@@ -58,6 +59,8 @@ type Binding struct {
 	setAPIKey        func(context.Context, string) error
 	setAPIKeyAccount func(context.Context, string, string, string) error
 	deleteAPIKey     func(context.Context) error
+
+	audit coreaudit.Recorder
 }
 
 // Subscription reads concrete provider status values from their original
@@ -169,6 +172,16 @@ func NewAPIKeyBinding(id service.ProviderID, svc *APIKeyService) Binding {
 // snapshot without leaking the provider's raw status shape to clients.
 func (b Binding) WithWarning(warning func() string) Binding {
 	b.warning = warning
+	return b
+}
+
+// WithAudit records every code or device login the binding starts, every
+// code submitted to it, and every code login it cancels, through recorder.
+// Provider credentials are shared by every project on the host, so who
+// connected one matters. Cancelling an in-flight login is the closest thing to
+// a disconnect and is recorded as one.
+func (b Binding) WithAudit(recorder coreaudit.Recorder) Binding {
+	b.audit = recorder
 	return b
 }
 
@@ -297,7 +310,8 @@ func (b Binding) SubscribeSnapshots() (Subscription, error) {
 // StartCode starts the authorization-code login, or resumes the running one,
 // and returns its authorization URL. It returns ErrUnsupportedFlow for a
 // binding without a code login.
-func (b Binding) StartCode(ctx context.Context) (CodeStartResult, error) {
+func (b Binding) StartCode(ctx context.Context) (result CodeStartResult, err error) {
+	defer func() { b.record(ctx, coreaudit.ActionSettingsAgentConnect, "start", err) }()
 	if b.startCode == nil {
 		return CodeStartResult{}, ErrUnsupportedFlow
 	}
@@ -307,7 +321,8 @@ func (b Binding) StartCode(ctx context.Context) (CodeStartResult, error) {
 // SubmitCode passes the authorization code the user pasted to the running code
 // login and waits for the login to finish. It returns ErrUnsupportedFlow for a
 // binding without a code login.
-func (b Binding) SubmitCode(ctx context.Context, code string) error {
+func (b Binding) SubmitCode(ctx context.Context, code string) (err error) {
+	defer func() { b.record(ctx, coreaudit.ActionSettingsAgentConnect, "code", err) }()
 	if b.submitCode == nil {
 		return ErrUnsupportedFlow
 	}
@@ -316,7 +331,8 @@ func (b Binding) SubmitCode(ctx context.Context, code string) error {
 
 // CancelCode stops the running code login, if any. It returns
 // ErrUnsupportedFlow for a binding without a code login.
-func (b Binding) CancelCode(ctx context.Context) error {
+func (b Binding) CancelCode(ctx context.Context) (err error) {
+	defer func() { b.record(ctx, coreaudit.ActionSettingsAgentDisconnect, "cancel", err) }()
 	if b.cancelCode == nil {
 		return ErrUnsupportedFlow
 	}
@@ -334,7 +350,8 @@ func (b Binding) IsCodeInputError(err error) bool {
 // and returns its state once the CLI has printed the verification URL and user
 // code or a wait limit passes. It returns ErrUnsupportedFlow for a binding
 // without a device login.
-func (b Binding) StartDevice(ctx context.Context) (DeviceState, error) {
+func (b Binding) StartDevice(ctx context.Context) (state DeviceState, err error) {
+	defer func() { b.record(ctx, coreaudit.ActionSettingsAgentConnect, "device", err) }()
 	if b.startDevice == nil {
 		return DeviceState{}, ErrUnsupportedFlow
 	}
@@ -369,6 +386,16 @@ func (b Binding) DeleteAPIKey(ctx context.Context) error {
 		return ErrUnsupportedFlow
 	}
 	return b.deleteAPIKey(ctx)
+}
+
+// record writes one provider-credential entry for step of a login when the
+// binding has an audit recorder.
+func (b Binding) record(ctx context.Context, action, step string, err error) {
+	if b.audit == nil {
+		return
+	}
+	target := coreaudit.Target{Type: coreaudit.TargetAgent, ID: string(b.id), Name: string(b.id)}
+	b.audit.Record(ctx, coreaudit.Result(action, target, coreaudit.Meta{"step": step}, err))
 }
 
 // Next blocks until the next status value arrives and returns it. It returns

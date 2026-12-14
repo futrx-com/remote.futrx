@@ -12,10 +12,9 @@ import (
 	"strings"
 	"time"
 
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
 )
 
 // Installer realizes service.Installer against the LXD CLI. It owns everything
@@ -57,7 +56,7 @@ var _ service.Installer = (*Installer)(nil)
 // skills from catalog, and installs host tools through hostTools.
 func New(runner Runner, catalog Catalog, hostTools HostTools) *Installer {
 	cli := containerCLI{runner: runner}
-	publisher := assets.NewPublisher(runner)
+	publisher := corelxd.NewPublisher(runner)
 	return &Installer{
 		cli:       cli,
 		catalog:   catalog,
@@ -256,7 +255,7 @@ func (in *Installer) runInstallScript(ctx context.Context, spec service.InstallS
 	if !ok {
 		return fmt.Errorf("no install script for application %q", spec.Application.ID)
 	}
-	out, err := in.cli.execStdin(command.WithOutput(ctx, service.InstallOutput(ctx)), spec.Instance.ContainerName, scriptEnv(spec), applications.InstallExecTimeout,
+	out, err := in.cli.execStdin(corelxd.WithOutput(ctx, service.InstallOutput(ctx)), spec.Instance.ContainerName, scriptEnv(spec), applications.InstallExecTimeout,
 		strings.NewReader(string(script)), "bash", "-s")
 	if err != nil {
 		return fmt.Errorf("install %s: %w; output: %s", spec.Application.ID, err, tail(service.RedactInstallText(ctx, out)))
@@ -280,7 +279,7 @@ func (in *Installer) runProjectUninstallScript(ctx context.Context, spec service
 	switch state {
 	case "running":
 		service.ReportInstallProgress(ctx, "cleanup", "Cleaning up the previous application attempt")
-		out, err := in.cli.execStdin(command.WithOutput(ctx, service.InstallOutput(ctx)), container, scriptEnv(spec), applications.InstallExecTimeout,
+		out, err := in.cli.execStdin(corelxd.WithOutput(ctx, service.InstallOutput(ctx)), container, scriptEnv(spec), applications.InstallExecTimeout,
 			strings.NewReader(string(script)), "bash", "-s")
 		if err != nil {
 			return fmt.Errorf("uninstall %s: %w; output: %s", spec.Application.ID, err, tail(service.RedactInstallText(ctx, out)))

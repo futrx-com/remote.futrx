@@ -4,8 +4,17 @@ import (
 	"context"
 	"strings"
 
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 )
+
+// HistoryRecord is one entry of the history a run hands to a harness. It is
+// the harness feature's type, named here so the chat's storage can build it
+// without importing another feature.
+type HistoryRecord = harness.HistoryRecord
+
+// History is the history a run hands to a harness, the harness feature's type
+// named here for the chat's storage.
+type History = harness.History
 
 // RunPreparation is captured before appending the current user message. On a
 // missing-session retry ThroughSeq keeps the same history boundary so that the
@@ -59,14 +68,14 @@ type ImportedTurn struct {
 type PreparedRun struct {
 	ContextTokens     int64
 	FirstUnseenPrompt string
-	ReadRetained      func(context.Context, int64) ([]conversation.Record, error)
+	ReadRetained      func(context.Context, int64) ([]HistoryRecord, error)
 	ImportedTurn      *ImportedTurn
 	RunReference
 	Source               *NativeSource
 	ResumeID             string
 	NativeCheckpoint     string
 	NativeConversationID string
-	History              conversation.History
+	History              History
 }
 
 // InputAcceptance is the evidence that the agent consumed a run's input.
@@ -88,8 +97,8 @@ type RunOutcome struct {
 // Adjacent text fragments with identical provenance are assembled byte-for-byte
 // into one message. This preserves words split across deltas without repeating
 // a JSON metadata wrapper for every token; it does not summarize text.
-func ConversationRecords(events []Event) []conversation.Record {
-	records := make([]conversation.Record, 0, len(events))
+func ConversationRecords(events []Event) []HistoryRecord {
+	records := make([]HistoryRecord, 0, len(events))
 	var assistantText strings.Builder
 	flushAssistant := func() {
 		if len(records) > 0 && records[len(records)-1].Kind == "assistant" {
@@ -98,7 +107,7 @@ func ConversationRecords(events []Event) []conversation.Record {
 		}
 	}
 	for _, event := range events {
-		record := conversation.Record{
+		record := HistoryRecord{
 			Seq: event.Seq, EndSeq: event.Seq, TurnID: event.TurnID, Provider: string(event.Provider),
 			Model: event.Model, MessageID: event.MessageID, AccountID: event.AccountID,
 		}

@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // usageProvider emits one turn's worth of events, ending in the completion
@@ -20,7 +20,7 @@ type usageProvider struct {
 	fail  bool
 }
 
-func (*usageProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+func (*usageProvider) HistoryInput(history harness.History, prompt string) (string, string, error) {
 	return harnessservice.PromptWithHistory(history, prompt)
 }
 

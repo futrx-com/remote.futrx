@@ -24,9 +24,11 @@ package quota
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/storage"
 )
 
 // Repository persists readings across restarts.
@@ -35,11 +37,23 @@ type Repository interface {
 	Save(ctx context.Context, readings []AccountQuota) error
 }
 
+var _ Repository = (*storage.QuotaStore)(nil)
+
 // Service composes the durable account readings with their live refresh
 // lifecycle. Each collaborator owns its own synchronization.
 type Service struct {
 	readings  *accountReadings
 	refresher *planUsageRefresher
+}
+
+// Open loads the readings saved in dataDir and returns a Service that keeps
+// them there, asking readers for live plan limits as New does.
+func Open(ctx context.Context, dataDir string, readers ...service.PlanUsageReader) (*Service, error) {
+	store, err := storage.NewQuotaStore(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("open agent quota: %w", err)
+	}
+	return New(ctx, store, readers...), nil
 }
 
 // New loads saved readings from store and asks readers for live plan limits

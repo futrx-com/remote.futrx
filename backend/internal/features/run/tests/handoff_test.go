@@ -14,7 +14,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // giverAgent is a harness whose native session can be read or compacted.
@@ -67,11 +66,11 @@ func (g *giverAgent) CompactionConfig() harnesscompaction.Config {
 // receiverAgent renders each history the receiver is offered.
 type receiverAgent struct {
 	cfg     harnesscompaction.Config
-	render  func(conversation.History, string) (string, string, error)
-	offered []conversation.History
+	render  func(harness.History, string) (string, string, error)
+	offered []harness.History
 }
 
-func (r *receiverAgent) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+func (r *receiverAgent) HistoryInput(history harness.History, prompt string) (string, string, error) {
 	r.offered = append(r.offered, history)
 	if r.render != nil {
 		return r.render(history, prompt)
@@ -81,7 +80,7 @@ func (r *receiverAgent) HistoryInput(history conversation.History, prompt string
 func (r *receiverAgent) CompactionConfig() harnesscompaction.Config { return r.cfg }
 
 // handoffData is the native context a history hands over, or nil.
-func handoffData(history conversation.History) json.RawMessage {
+func handoffData(history harness.History) json.RawMessage {
 	if len(history.Records) == 0 {
 		return nil
 	}
@@ -146,7 +145,7 @@ func newReduction(t *testing.T, rows json.RawMessage, cfg harnesscompaction.Conf
 	t.Helper()
 	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: rows, compactErr: harnessservice.ErrCompactionQuota}
 	r := &reduction{t: t, prepared: fromGiver(giver), receiver: &receiverAgent{cfg: cfg}}
-	r.receiver.render = func(history conversation.History, prompt string) (string, string, error) {
+	r.receiver.render = func(history harness.History, prompt string) (string, string, error) {
 		if !r.reducing || len(history.Records) == 0 {
 			return prompt, "", nil
 		}
@@ -212,11 +211,11 @@ func TestHandoffCompactsGiverOnceAfterNativeRejection(t *testing.T) {
 	receiver := &receiverAgent{cfg: harnesscompaction.Config{IsContextLimit: harnesscompaction.NativeLimit}}
 	prepared := fromGiver(giver)
 	prepared.History.AfterSeq, prepared.Source.EvidenceSeq, prepared.Source.NativeThroughSeq = 4, 9, 4
-	prepared.ReadRetained = func(_ context.Context, after int64) ([]conversation.Record, error) {
+	prepared.ReadRetained = func(_ context.Context, after int64) ([]harness.HistoryRecord, error) {
 		if after != 4 {
 			t.Fatalf("retained after %d", after)
 		}
-		return []conversation.Record{{Kind: "user", Text: "retained tail"}}, nil
+		return []harness.HistoryRecord{{Kind: "user", Text: "retained tail"}}, nil
 	}
 	dst := toReceiver()
 	if _, _, err := handoff.Prepare(context.Background(), prepared, &dst, receiver); err != nil {
@@ -248,7 +247,7 @@ func TestHandoffCompactsGiverOnceAfterNativeRejection(t *testing.T) {
 func TestHandoffRejectsARequestThatCannotFitAlone(t *testing.T) {
 	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: json.RawMessage(`[{"role":"user","content":"x"}]`)}
 	handoff := newGiverCompaction(t, giver, service.CompactionDependencies{}).NewHandoff(nil)
-	receiver := &receiverAgent{render: func(conversation.History, string) (string, string, error) {
+	receiver := &receiverAgent{render: func(harness.History, string) (string, string, error) {
 		return "", "", harnessservice.ErrPromptTransportLimit
 	}}
 	dst := toReceiver()
@@ -257,11 +256,11 @@ func TestHandoffRejectsARequestThatCannotFitAlone(t *testing.T) {
 		t.Fatalf("oversized request: %v", err)
 	}
 	broken := errors.New("adapter failed")
-	receiver.render = func(conversation.History, string) (string, string, error) { return "", "", broken }
+	receiver.render = func(harness.History, string) (string, string, error) { return "", "", broken }
 	if _, _, err := handoff.Prepare(context.Background(), fromGiver(giver), &dst, receiver); !errors.Is(err, broken) {
 		t.Fatalf("adapter error: %v", err)
 	}
-	receiver.render = func(history conversation.History, prompt string) (string, string, error) {
+	receiver.render = func(history harness.History, prompt string) (string, string, error) {
 		if len(history.Records) > 0 {
 			return "", "", broken
 		}
@@ -275,7 +274,7 @@ func TestHandoffRejectsARequestThatCannotFitAlone(t *testing.T) {
 func TestHandoffStagesHistoryOverTheTransportLimit(t *testing.T) {
 	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: json.RawMessage(`[{"role":"user","content":"large giver context"}]`)}
 	handoff := newGiverCompaction(t, giver, service.CompactionDependencies{}).NewHandoff(nil)
-	receiver := &receiverAgent{cfg: harnesscompaction.Config{NativeHistoryImport: true}, render: func(history conversation.History, prompt string) (string, string, error) {
+	receiver := &receiverAgent{cfg: harnesscompaction.Config{NativeHistoryImport: true}, render: func(history harness.History, prompt string) (string, string, error) {
 		if len(history.Records) > 0 {
 			return "", "", harnessservice.ErrPromptTransportLimit
 		}
@@ -291,7 +290,7 @@ func TestHandoffStagesHistoryOverTheTransportLimit(t *testing.T) {
 func TestRecoveryDeliversRetainedHistoryAsPromptContext(t *testing.T) {
 	handoff := service.NewCompaction(service.CompactionDependencies{Providers: harnessservice.NewRegistry()}).NewHandoff(nil)
 	receiver := &receiverAgent{}
-	prepared := chat.PreparedRun{History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "earlier question"}}}}
+	prepared := chat.PreparedRun{History: harness.History{Records: []harness.HistoryRecord{{Kind: "user", Text: "earlier question"}}}}
 	dst := toReceiver()
 	input, method, err := handoff.Prepare(context.Background(), prepared, &dst, receiver)
 	if err != nil || method != harnessservice.PromptContextDelivery || !strings.Contains(input, "earlier question") {
@@ -308,20 +307,20 @@ func TestRecoveryDeliversRetainedHistoryAsPromptContext(t *testing.T) {
 
 func TestRecoveryOverflowReducesTheRetainedRange(t *testing.T) {
 	handoff := service.NewCompaction(service.CompactionDependencies{Providers: harnessservice.NewRegistry()}).NewHandoff(nil)
-	records := []conversation.Record{
+	records := []harness.HistoryRecord{
 		{Kind: "user", Text: "oldest recovery message"},
 		{Kind: "tool_call", ToolCallID: "pair", Name: "read_file"},
 		{Kind: "tool_result", ToolCallID: "pair", Output: "large tool result"},
 		{Kind: "assistant", Text: "newest retained message"},
 	}
-	receiver := &receiverAgent{render: func(history conversation.History, prompt string) (string, string, error) {
+	receiver := &receiverAgent{render: func(history harness.History, prompt string) (string, string, error) {
 		text, _, err := harnessservice.PromptWithHistory(history, prompt)
 		if strings.Contains(text, "large tool result") || strings.Contains(text, "oldest recovery message") {
 			return "", "", harnessservice.ErrContextLimit
 		}
 		return text, "", err
 	}}
-	prepared := chat.PreparedRun{History: conversation.History{AfterSeq: 2, Records: records}}
+	prepared := chat.PreparedRun{History: harness.History{AfterSeq: 2, Records: records}}
 	dst := toReceiver()
 	input, method, err := handoff.Prepare(context.Background(), prepared, &dst, receiver)
 	if err != nil || method != "native_context_reduced" || !strings.Contains(input, "newest retained message") || !strings.Contains(input, "read_file") || !strings.Contains(input, "tool output omitted") {
@@ -329,7 +328,7 @@ func TestRecoveryOverflowReducesTheRetainedRange(t *testing.T) {
 	}
 	dst = toReceiver()
 	dst.RequireAccountHome = true
-	if _, _, err := handoff.Prepare(context.Background(), chat.PreparedRun{History: conversation.History{Records: records}}, &dst, &receiverAgent{}); err != nil {
+	if _, _, err := handoff.Prepare(context.Background(), chat.PreparedRun{History: harness.History{Records: records}}, &dst, &receiverAgent{}); err != nil {
 		t.Fatalf("account home recovery is delivered as is: %v", err)
 	}
 }
@@ -337,7 +336,7 @@ func TestRecoveryOverflowReducesTheRetainedRange(t *testing.T) {
 func TestHandoffRequiringTheAccountHomeNeverReduces(t *testing.T) {
 	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: json.RawMessage(`[{"role":"user","content":"too large"}]`)}
 	handoff := newGiverCompaction(t, giver, service.CompactionDependencies{}).NewHandoff(nil)
-	receiver := &receiverAgent{render: func(history conversation.History, prompt string) (string, string, error) {
+	receiver := &receiverAgent{render: func(history harness.History, prompt string) (string, string, error) {
 		if len(history.Records) > 0 {
 			return "", "", harnessservice.ErrContextLimit
 		}
@@ -371,11 +370,13 @@ func TestGiverHistoryNeedsAVerifiedSource(t *testing.T) {
 		{name: "tail without a reader", mutate: func(p *chat.PreparedRun, _ *harnessservice.RunRequest) { p.Source.EvidenceSeq = 5 }, want: "retained conversation history is unavailable"},
 		{name: "empty tail", mutate: func(p *chat.PreparedRun, _ *harnessservice.RunRequest) {
 			p.Source.EvidenceSeq = 5
-			p.ReadRetained = func(context.Context, int64) ([]conversation.Record, error) { return nil, nil }
+			p.ReadRetained = func(context.Context, int64) ([]harness.HistoryRecord, error) { return nil, nil }
 		}, want: "cannot reconstruct the retained giver turn"},
 		{name: "tail read fails", mutate: func(p *chat.PreparedRun, _ *harnessservice.RunRequest) {
 			p.Source.EvidenceSeq = 5
-			p.ReadRetained = func(context.Context, int64) ([]conversation.Record, error) { return nil, errors.New("tail unreadable") }
+			p.ReadRetained = func(context.Context, int64) ([]harness.HistoryRecord, error) {
+				return nil, errors.New("tail unreadable")
+			}
 		}, want: "tail unreadable"},
 		{name: "export fails", giver: giverAgent{readErr: errors.New("socket closed")}, want: "claude native handoff export: socket closed"},
 		{name: "invalid export", giver: giverAgent{rows: json.RawMessage(`[{}]`)}, want: "empty post-compaction item"},
@@ -420,11 +421,11 @@ func TestMissingGiverExportFallsBackToTheRetainedRange(t *testing.T) {
 			handoff := newGiverCompaction(t, &giver, service.CompactionDependencies{}).NewHandoff(nil)
 			prepared := fromGiver(&giver)
 			prepared.History.AfterSeq, prepared.Source.NativeThroughSeq, prepared.Source.EvidenceSeq = 2, 7, 9
-			prepared.ReadRetained = func(_ context.Context, after int64) ([]conversation.Record, error) {
+			prepared.ReadRetained = func(_ context.Context, after int64) ([]harness.HistoryRecord, error) {
 				if after != 2 {
 					t.Fatalf("read retained after %d, want the receiver's bookmark", after)
 				}
-				return []conversation.Record{{Kind: "user", Text: "retained giver question"}}, nil
+				return []harness.HistoryRecord{{Kind: "user", Text: "retained giver question"}}, nil
 			}
 			dst := toReceiver()
 			input, _, err := handoff.Prepare(context.Background(), prepared, &dst, &receiverAgent{})
@@ -450,7 +451,7 @@ func TestHandoffStopsWhenTheContextIsCancelled(t *testing.T) {
 func TestGiverCompactionFailureStopsTheHandoff(t *testing.T) {
 	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: json.RawMessage(`[{"role":"user","content":"too large"}]`), compactErr: errors.New("checkpoint mismatch")}
 	handoff := newGiverCompaction(t, giver, service.CompactionDependencies{}).NewHandoff(nil)
-	receiver := &receiverAgent{render: func(history conversation.History, prompt string) (string, string, error) {
+	receiver := &receiverAgent{render: func(history harness.History, prompt string) (string, string, error) {
 		if len(history.Records) > 0 {
 			return "", "", harnessservice.ErrContextLimit
 		}
@@ -471,7 +472,7 @@ func TestReceiverCompactionResumesTheCompactedTrial(t *testing.T) {
 		emit(harnessservice.Event{Type: harnessservice.EventNativeContext, SessionID: "trial", Data: json.RawMessage(`[{"type":"compaction"}]`)})
 		emit(harnessservice.Event{Type: harnessservice.EventRunCompleted})
 		return nil
-	}}, render: func(history conversation.History, prompt string) (string, string, error) {
+	}}, render: func(history harness.History, prompt string) (string, string, error) {
 		if len(history.Records) > 0 {
 			return "", "", harnessservice.ErrContextLimit
 		}
@@ -517,13 +518,13 @@ func TestRecoveryCompactsOnTheReceiver(t *testing.T) {
 		emit(harnessservice.Event{Type: harnessservice.EventNativeContext, SessionID: "recovered", Data: json.RawMessage(`[{"type":"compaction"}]`)})
 		emit(harnessservice.Event{Type: harnessservice.EventRunCompleted})
 		return nil
-	}}, render: func(history conversation.History, prompt string) (string, string, error) {
+	}}, render: func(history harness.History, prompt string) (string, string, error) {
 		if len(history.Records) > 0 {
 			return "", "", harnessservice.ErrContextLimit
 		}
 		return prompt, "", nil
 	}}
-	prepared := chat.PreparedRun{ContextTokens: 10, History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "retained"}}}}
+	prepared := chat.PreparedRun{ContextTokens: 10, History: harness.History{Records: []harness.HistoryRecord{{Kind: "user", Text: "retained"}}}}
 	dst := toReceiver()
 	if _, method, err := handoff.Prepare(context.Background(), prepared, &dst, receiver); err != nil || method != harnessservice.StagedContextDelivery || dst.ResumeID != "recovered" {
 		t.Fatalf("recovery compaction: %q %v", method, err)
@@ -546,7 +547,7 @@ func TestReceiverWindowIsMeasuredInItsProjectContainer(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			windows.containers = nil
 			handoff := newGiverCompaction(t, giver, service.CompactionDependencies{Windows: windows, Projects: tc.projects}).NewHandoff(nil)
-			receiver := &receiverAgent{cfg: cfg, render: func(history conversation.History, prompt string) (string, string, error) {
+			receiver := &receiverAgent{cfg: cfg, render: func(history harness.History, prompt string) (string, string, error) {
 				var words []string
 				for _, record := range history.Records {
 					words = append(words, string(record.Data))
@@ -652,8 +653,8 @@ func TestLimitDiagnosticMatchesOnlyProviderDiagnostics(t *testing.T) {
 }
 
 func TestGiverWithoutANativeSessionHandsOverItsRetainedTurns(t *testing.T) {
-	retained := func(context.Context, int64) ([]conversation.Record, error) {
-		return []conversation.Record{{Kind: "user", Text: "retained giver question"}}, nil
+	retained := func(context.Context, int64) ([]harness.HistoryRecord, error) {
+		return []harness.HistoryRecord{{Kind: "user", Text: "retained giver question"}}, nil
 	}
 	plain := &scriptedProvider{id: harnessservice.ProviderKimi}
 	registry := harnessservice.NewRegistry()

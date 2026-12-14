@@ -256,7 +256,7 @@ already exists.
 
 Claude, Codex, and Kimi attempt a bounded pull after a **successful** project
 run; for Claude and Kimi the adapter bridge does it, one run at a time. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
-to 30 seconds. `service.New` passes it through application-facing
+to 30 seconds. `app.NewServices` passes it through application-facing
 `module.BuildDependencies`; each module factory then projects the collector and
 timeout through provider-facing `module.Dependencies`. Providers that support
 pull-back retain those narrow dependencies. The
@@ -284,7 +284,7 @@ See [Versioned workspace migrations](../../04-operations/09-deployment-and-opera
 A one-time change to server state instead uses `host.sh`; see
 [Host migrations](../../04-operations/09-deployment-and-operations.md#host-migrations).
 
-The [`runtimeassets.Adapter`](../../../backend/internal/integration/containers/runtimeassets/adapter.go)
+The [`runtimeassets.Adapter`](../../../backend/internal/features/container/integration/runtimeassets/adapter.go)
 publishes the selected profile's `RuntimeAssets` and any provider-native
 instruction file for the project run. Keeping that adapter out of the shared workspace
 provisioner prevents provider-specific runtime configuration from being
@@ -396,7 +396,7 @@ public descriptor shape changes, every `infra/tests/*-test.sh`, and
 A project container can be recreated while the host's installed-application
 records survive. After the missing-container start path recreates it and syncs
 secrets, `features/project/service.Service` invokes the application restorer wired in
-`service/services.go`. `cmd/upgrade-workspaces` also invokes it after a
+`app/composition.go`. `cmd/upgrade-workspaces` also invokes it after a
 successful workspace upgrade, using both embedded catalog entries and stored packages.
 
 The restorer reinstalls only running applications with container capabilities.
