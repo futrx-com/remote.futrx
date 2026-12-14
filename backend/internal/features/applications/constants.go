@@ -342,3 +342,26 @@ const ContainerGoVersion = "1.24.7"
 // backend/container/ installation idempotent, without each application
 // binary implementing its own version command.
 const ContainerBuildMarkerDir = "/usr/local/lib/remote"
+
+// Application-declared permissions.
+const (
+	// PermissionScopeProject and PermissionScopePlatform are the scopes an
+	// application permission can declare.
+	PermissionScopeProject  = "project"
+	PermissionScopePlatform = "platform"
+
+	// ReservedActionUse gates a project installation as a whole;
+	// ReservedActionHostUse gates a global installation.
+	ReservedActionUse     = "use"
+	ReservedActionHostUse = "host-use"
+
+	// MaxApplicationPermissions bounds the permissions one application declares.
+	MaxApplicationPermissions = 16
+	// MaxPermissionDescriptionRunes bounds one permission's description.
+	MaxPermissionDescriptionRunes = 200
+
+	// PermissionKeyPrefix is the registry namespace owned by applications.
+	PermissionKeyPrefix = "app"
+	// MaxPermissionKeyLength mirrors the core access key length limit.
+	MaxPermissionKeyLength = 100
+)

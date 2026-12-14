@@ -45,6 +45,7 @@ type applicationManifestSchema struct {
 	Backend       *ApplicationBackend        `json:"backend,omitempty"`
 	Publishers    []api.PublisherDeclaration `json:"publishers,omitempty"`
 	Subscriptions []api.Subscription         `json:"subscriptions,omitempty"`
+	Permissions   []ApplicationPermission    `json:"permissions,omitempty"`
 }
 
 // legacyApplicationManifestSchema freezes the manifest-visible shape from

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
@@ -14,6 +15,9 @@ var (
 	environmentPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	identityPattern    = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
 	eventNamePattern   = regexp.MustCompile(`^[a-z0-9]+(?:[.-][a-z0-9]+)*$`)
+	// keySegmentPattern is one segment of a permission key, matching the core
+	// access vocabulary.
+	keySegmentPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 )
 
 // validateApplication enforces the rules a loaded application must meet
@@ -80,6 +84,9 @@ func validateApplication(application Application) error {
 		}
 	}
 	if err := validateApplicationEvents(application); err != nil {
+		return err
+	}
+	if err := validateApplicationPermissions(application); err != nil {
 		return err
 	}
 	if !application.NeedsContainer() {
@@ -299,6 +306,78 @@ func validateService(application Application) error {
 		}
 		if variable.Encoding != "base64" {
 			return fmt.Errorf("service.environment %q must use base64 encoding", variable.Key)
+		}
+	}
+	return nil
+}
+
+// validateApplicationPermissions checks the permissions an application
+// declares. Errors name the offending field path.
+func validateApplicationPermissions(application Application) error {
+	permissions := application.Permissions
+	if len(permissions) == 0 {
+		return nil
+	}
+	if len(permissions) > applications.MaxApplicationPermissions {
+		return fmt.Errorf("permissions must not contain more than %d entries", applications.MaxApplicationPermissions)
+	}
+	if !keySegmentPattern.MatchString(application.ID) {
+		return fmt.Errorf("permissions require an application id that is a valid permission key segment (lowercase letters, digits, and single hyphens, starting with a letter)")
+	}
+	hasScope := func(scope applications.Scope) bool {
+		for _, declared := range application.Scopes {
+			if declared == scope {
+				return true
+			}
+		}
+		return false
+	}
+	seen := make(map[string]bool, len(permissions))
+	for i, permission := range permissions {
+		field := fmt.Sprintf("permissions[%d]", i)
+		if !keySegmentPattern.MatchString(permission.Action) {
+			return fmt.Errorf("%s.action %q must be lowercase letters, digits, and single hyphens, starting with a letter", field, permission.Action)
+		}
+		if seen[permission.Action] {
+			return fmt.Errorf("%s.action %q is duplicated", field, permission.Action)
+		}
+		seen[permission.Action] = true
+		if len(string(PermissionKey(application.ID, permission.Action))) > applications.MaxPermissionKeyLength {
+			return fmt.Errorf("%s.action %q makes the permission key longer than %d characters", field, permission.Action, applications.MaxPermissionKeyLength)
+		}
+		description := strings.TrimSpace(permission.Description)
+		if description == "" {
+			return fmt.Errorf("%s.description is required", field)
+		}
+		if utf8.RuneCountInString(description) > applications.MaxPermissionDescriptionRunes {
+			return fmt.Errorf("%s.description must not exceed %d characters", field, applications.MaxPermissionDescriptionRunes)
+		}
+		switch permission.Scope {
+		case applications.PermissionScopeProject:
+			if !hasScope(applications.ScopeProject) {
+				return fmt.Errorf("%s.scope %q requires the application to declare the project scope", field, permission.Scope)
+			}
+		case applications.PermissionScopePlatform:
+			if !hasScope(applications.ScopeGlobal) {
+				return fmt.Errorf("%s.scope %q requires the application to declare the global scope", field, permission.Scope)
+			}
+		default:
+			return fmt.Errorf("%s.scope %q must be %q or %q", field, permission.Scope, applications.PermissionScopeProject, applications.PermissionScopePlatform)
+		}
+		switch permission.Baseline {
+		case "", "none", "admin", "authenticated":
+		case "project-member":
+			if permission.Scope != applications.PermissionScopeProject {
+				return fmt.Errorf("%s.baseline %q requires scope %q", field, permission.Baseline, applications.PermissionScopeProject)
+			}
+		default:
+			return fmt.Errorf("%s.baseline %q must be none, admin, authenticated, or project-member", field, permission.Baseline)
+		}
+		if permission.Action == applications.ReservedActionUse && permission.Scope != applications.PermissionScopeProject {
+			return fmt.Errorf("%s: reserved action %q must use scope %q", field, permission.Action, applications.PermissionScopeProject)
+		}
+		if permission.Action == applications.ReservedActionHostUse && permission.Scope != applications.PermissionScopePlatform {
+			return fmt.Errorf("%s: reserved action %q must use scope %q", field, permission.Action, applications.PermissionScopePlatform)
 		}
 	}
 	return nil
