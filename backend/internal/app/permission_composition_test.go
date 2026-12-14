@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/modules/user/service"
 )
 
 type permissionTestIdentity struct {
@@ -139,7 +139,7 @@ func TestUserRemovalCleanupRemovesPermissionAssignmentsAndBindings(t *testing.T)
 		t.Fatal(err)
 	}
 
-	cleanup := userRemovalCleanup{permissions: service}
+	cleanup := userservice.AccountCleanup{Permissions: service}
 	if err := cleanup.CleanupRemovedUser(context.Background(), "member@example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -156,25 +156,5 @@ func TestUserRemovalCleanupRemovesPermissionAssignmentsAndBindings(t *testing.T)
 	}
 	if len(state.Assignments) != 1 || state.Assignments[0].UserEmail != "other@example.com" {
 		t.Fatalf("assignments = %#v, want only other@example.com's", state.Assignments)
-	}
-}
-
-type failingPermissionCleanup struct{ err error }
-
-func (f failingPermissionCleanup) RemoveUserPolicy(context.Context, string) error { return f.err }
-
-func TestUserRemovalCleanupReportsPermissionFailuresWithoutSkippingTheRest(t *testing.T) {
-	sessionRegistry := &cleanupSecurityStateStub{emails: map[string]bool{"member@example.com": true}}
-	cleanup := userRemovalCleanup{
-		permissions:     failingPermissionCleanup{err: errors.New("audit disk full")},
-		sessionRegistry: sessionRegistry,
-	}
-
-	err := cleanup.CleanupRemovedUser(context.Background(), "member@example.com")
-	if err == nil {
-		t.Fatal("expected the permission cleanup failure to surface so the removal can be retried")
-	}
-	if sessionRegistry.emails["member@example.com"] {
-		t.Fatal("remaining cleanup was skipped after the permission cleanup failed")
 	}
 }

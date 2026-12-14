@@ -1,4 +1,4 @@
-package app
+package service
 
 import (
 	"context"
@@ -6,24 +6,28 @@ import (
 	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
-// projectChatCleanup adapts the chat service's persistence and run controls to
-// the narrow cleanup contract owned by the project service.
-type projectChatCleanup struct {
-	chats  chatservice.Repository
-	cancel func(context.Context, chat.ID) error
+// ProjectChats lists conversations and removes them by ID.
+type ProjectChats interface {
+	List(context.Context) ([]chat.Meta, error)
+	Delete(context.Context, chat.ID) error
+}
+
+// ChatDeletion cancels active runs before removing a project's chats.
+type ChatDeletion struct {
+	Chats  ProjectChats
+	Cancel func(context.Context, chat.ID) error
 }
 
 // DeleteProjectChats cancels the run of and deletes every chat in the
 // project. It carries on past a chat that fails and reports every failure.
-func (cleanup projectChatCleanup) DeleteProjectChats(
+func (cleanup ChatDeletion) DeleteProjectChats(
 	ctx context.Context,
 	projectID project.ID,
 ) error {
-	chats, err := cleanup.chats.List(ctx)
+	chats, err := cleanup.Chats.List(ctx)
 	if err != nil {
 		return fmt.Errorf("list chats: %w", err)
 	}
@@ -33,15 +37,15 @@ func (cleanup projectChatCleanup) DeleteProjectChats(
 		if meta.ProjectID != chat.ProjectID(projectID) {
 			continue
 		}
-		if cleanup.cancel == nil {
+		if cleanup.Cancel == nil {
 			failures = append(failures, fmt.Errorf("cancel chat %s: cancellation unavailable", meta.ID))
 			continue
 		}
-		if err := cleanup.cancel(ctx, meta.ID); err != nil {
+		if err := cleanup.Cancel(ctx, meta.ID); err != nil {
 			failures = append(failures, fmt.Errorf("cancel chat %s: %w", meta.ID, err))
 			continue
 		}
-		if err := cleanup.chats.Delete(ctx, meta.ID); err != nil {
+		if err := cleanup.Chats.Delete(ctx, meta.ID); err != nil {
 			failures = append(failures, fmt.Errorf("delete chat %s: %w", meta.ID, err))
 		}
 	}

@@ -1,6 +1,6 @@
 # Project management
 
-The project service owns project identity and metadata, visibility and membership, environment variables, and project lifecycle operations. It coordinates container capabilities supplied at startup and calls chat cleanup before deleting a project. Permission definitions and audit records cover protected operations. Lifecycle changes and setup repairs are serialized per project.
+The project service owns project identity and metadata, visibility and membership, environment variables, and project lifecycle operations. It coordinates container capabilities supplied at startup and uses [ChatDeletion](service/chat_deletion.go) to cancel runs and delete chats before deleting a project. Permission definitions and audit records cover protected operations. Lifecycle changes and setup repairs are serialized per project.
 
 Storage reads and writes the existing `projects/<id>/meta.json`, `projectaccess/<id>.json`, and `projectsecrets/<id>.json` files under the server data directory. Project workspaces have a separate root. Secret changes refresh the private workspace `.env` and propagate to the container environment. `service.Open` opens all three stores and returns a Service over them; the server, the offline workspace upgrade, and the usage rebuild call it. The record types (`ID`, `Meta`, `Secret`, ...) live in the module root so storage needs nothing from the service.
 

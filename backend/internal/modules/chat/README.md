@@ -106,9 +106,8 @@ project`.
 
 ## Known exceptions
 
-- `internal/app/project_chat_cleanup.go`,
-  `notifying_repositories.go`, and `user_removal_cleanup.go` stay in the
-  wiring: they connect the chat module to the project, notification, and
-  user modules.
+- `internal/app/notifying_repositories.go` connects chat writes to workspace
+  updates and push notifications. The project service owns
+  [chat cleanup during project deletion](../project/service/chat_deletion.go).
 - `storage.WithAvailableDiskSpace` exists so tests can make the space
   reclaim defer for lack of disk space.

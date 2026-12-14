@@ -188,7 +188,7 @@ func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 			"internal/modules/harness/integration/runner/quota.go", // internal quota sampling, outward reads are filtered
 			"internal/app/harness_project_resolver.go",             // agent runs start containers from background contexts
 			"internal/app/composition.go",                          // application container readiness
-			"internal/app/user_removal_cleanup.go",                 // removing a user revokes their access
+			"internal/modules/user/service/account_cleanup.go",     // removing a user revokes their access
 			"internal/core/access/service.go",                      // RemoveUserPolicy cleanup
 		},
 		"SystemActor": {

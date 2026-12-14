@@ -1,4 +1,4 @@
-package app
+package tests
 
 import (
 	"context"
@@ -7,12 +7,11 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 )
 
 type cleanupChatRepository struct {
-	chatservice.Repository
 	chats      []chat.Meta
 	listErr    error
 	deleteErr  map[chat.ID]error
@@ -43,9 +42,9 @@ func TestProjectChatCleanupCancelsThenDeletesOnlyMatchingChats(t *testing.T) {
 		{ID: "cccccccc", ProjectID: "deadbeef"},
 	}, operations: &operations}
 	var cancelled []chat.ID
-	cleanup := projectChatCleanup{
-		chats: repository,
-		cancel: func(_ context.Context, id chat.ID) error {
+	cleanup := service.ChatDeletion{
+		Chats: repository,
+		Cancel: func(_ context.Context, id chat.ID) error {
 			cancelled = append(cancelled, id)
 			operations = append(operations, "cancel:"+string(id))
 			return nil
@@ -83,9 +82,9 @@ func TestProjectChatCleanupReportsFailuresAndContinues(t *testing.T) {
 		},
 		deleteErr: map[chat.ID]error{"aaaaaaaa": wantDeleteErr},
 	}
-	cleanup := projectChatCleanup{
-		chats: repository,
-		cancel: func(_ context.Context, id chat.ID) error {
+	cleanup := service.ChatDeletion{
+		Chats: repository,
+		Cancel: func(_ context.Context, id chat.ID) error {
 			if id == "bbbbbbbb" {
 				return wantCancelErr
 			}
@@ -106,7 +105,7 @@ func TestProjectChatCleanupDoesNotDeleteWithoutCancellation(t *testing.T) {
 	repository := &cleanupChatRepository{chats: []chat.Meta{
 		{ID: "aaaaaaaa", ProjectID: "deadbeef"},
 	}}
-	cleanup := projectChatCleanup{chats: repository}
+	cleanup := service.ChatDeletion{Chats: repository}
 
 	err := cleanup.DeleteProjectChats(context.Background(), "deadbeef")
 	if err == nil {
@@ -119,7 +118,7 @@ func TestProjectChatCleanupDoesNotDeleteWithoutCancellation(t *testing.T) {
 
 func TestProjectChatCleanupStopsWhenChatsCannotBeListed(t *testing.T) {
 	wantErr := errors.New("read failed")
-	cleanup := projectChatCleanup{chats: &cleanupChatRepository{listErr: wantErr}}
+	cleanup := service.ChatDeletion{Chats: &cleanupChatRepository{listErr: wantErr}}
 
 	err := cleanup.DeleteProjectChats(context.Background(), "deadbeef")
 	if !errors.Is(err, wantErr) {

@@ -63,6 +63,6 @@ body is read).
 - `core/audit`: recording directory changes.
 - `core/storage`: replacing `users.json` through a temporary file.
 - The wiring passes in the sign-in service (`SignIn`, the auth service) and
-  the removal cleanup (`internal/app/user_removal_cleanup.go`), which
+  the removal cleanup ([AccountCleanup](service/account_cleanup.go)), which
   revokes project access, permission roles, push devices, two-factor
   enrollment, and the session registry entry.

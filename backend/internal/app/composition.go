@@ -246,9 +246,9 @@ func NewServices(ctx context.Context, deps ServiceDependencies) (Services, error
 		projectservice.WithAuthorizer(permissionService),
 		projectservice.WithAudit(auditLog),
 		projectservice.WithBuildVersion(deps.CurrentVersion),
-		projectservice.WithChatCleanup(projectChatCleanup{
-			chats: chats,
-			cancel: func(ctx context.Context, id chat.ID) error {
+		projectservice.WithChatCleanup(projectservice.ChatDeletion{
+			Chats: chats,
+			Cancel: func(ctx context.Context, id chat.ID) error {
 				if runs == nil {
 					return errors.New("run controller is unavailable")
 				}
@@ -300,12 +300,12 @@ func NewServices(ctx context.Context, deps ServiceDependencies) (Services, error
 		chatservice.WithBranchRewinder(notifyingBranchRewinder{source: source, chats: chats, runs: runs})(chatService)
 	}
 	chatAccessService := chatservice.NewAccessService(chatService, projectService)
-	userService := newUsers(deps.Users, deps.Auth, auditLog, userRemovalCleanup{
-		projects:        projectService,
-		permissions:     permissionService,
-		subscriptions:   pushService,
-		twoFactor:       securityStateFunc(deps.Auth.DeleteTwoFactorRecord),
-		sessionRegistry: securityStateFunc(deps.Auth.DeleteSessionRecord),
+	userService := newUsers(deps.Users, deps.Auth, auditLog, userservice.AccountCleanup{
+		Projects:        projectService,
+		Permissions:     permissionService,
+		Subscriptions:   pushService,
+		DeleteTwoFactor: deps.Auth.DeleteTwoFactorRecord,
+		DeleteSession:   deps.Auth.DeleteSessionRecord,
 	})
 	// Chat alerts reach project members and registered users. The project
 	// service is built on `chats`, which feeds push, and the user service on

@@ -12,6 +12,7 @@ import (
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 	pushservice "github.com/futrx-com/remote.futrx.com/internal/modules/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/user"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/modules/user/service"
 )
 
 const systemCallerProjectID = project.ID("beefcafe")
@@ -161,7 +162,7 @@ func TestUserRemovalRevokesProjectAccessRegardlessOfTheCallersPermissions(t *tes
 	} {
 		t.Run(name, func(t *testing.T) {
 			access.members[systemCallerProjectID] = []string{"member@example.com", "other@example.com"}
-			if err := (userRemovalCleanup{projects: projects}).CleanupRemovedUser(ctx, "member@example.com"); err != nil {
+			if err := (userservice.AccountCleanup{Projects: projects}).CleanupRemovedUser(ctx, "member@example.com"); err != nil {
 				t.Fatalf("CleanupRemovedUser() error = %v", err)
 			}
 			if got := access.members[systemCallerProjectID]; len(got) != 1 || got[0] != "other@example.com" {
