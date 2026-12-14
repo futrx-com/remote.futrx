@@ -347,9 +347,6 @@ func permissionDefinitions() [][]rbac.Definition {
 	}
 }
 
-// newPermissionService builds the permission service from the code-owned
-// registry, the persisted policy, and the identity and membership ports. It
-// fails on a policy that is unreadable or names an unregistered permission.
 // registerApplicationPermissions registers the permissions every application
 // in the catalog declares.
 func registerApplicationPermissions(
@@ -359,6 +356,9 @@ func registerApplicationPermissions(
 	return target.ReplaceApplicationDefinitions(applicationsservice.PermissionDefinitions(catalog.List()))
 }
 
+// newPermissionService builds the permission service from the code-owned
+// registry, the persisted policy, and the identity and membership ports. It
+// fails on a policy that is unreadable or names an unregistered permission.
 func newPermissionService(
 	ctx context.Context,
 	dataDir string,

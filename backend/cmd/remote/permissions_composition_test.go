@@ -7,9 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )

@@ -132,10 +132,12 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 		return PackageView{}, fmt.Errorf("%w: the archive is empty", applications.ErrPackageInvalid)
 	}
 	stored, err := p.catalog.AddPackage(upload)
+	// AddPackage reloads the catalog before it can report a failure, so the
+	// catalog may have changed even when it returns an error.
+	p.permissions.sync(ctx, upload.ReleaseID)
 	if err != nil {
 		return PackageView{}, err
 	}
-	p.permissions.sync(ctx, stored.ID)
 	if stored.Replaced {
 		// AddPackage has already atomically swapped the registry view. Retire
 		// every old process before upgrading: a later call must use the new
@@ -204,10 +206,12 @@ func (p *packageManager) remove(ctx context.Context, req RemovePackageRequest) (
 				"%w: could not uninstall %s: %s", applications.ErrPackageInUse, describeInstall(installs[i]), err)
 		}
 	}
-	if err := p.catalog.RemovePackage(req.ID); err != nil {
+	err = p.catalog.RemovePackage(req.ID)
+	// The files may be gone and the reload may still have failed.
+	p.permissions.sync(ctx, req.ID)
+	if err != nil {
 		return installs, err
 	}
-	p.permissions.sync(ctx, req.ID)
 	p.events.deleted(ctx, req.ID)
 	return installs, nil
 }

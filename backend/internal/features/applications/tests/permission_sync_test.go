@@ -62,6 +62,8 @@ type syncCatalog struct {
 	registry  *syncRegistry
 	next      service.Application
 	removeErr error
+	// addErr is returned after the catalog already changed, as a reload failure is.
+	addErr error
 }
 
 func (c *syncCatalog) Packages() []service.PackageView { return nil }
@@ -72,6 +74,9 @@ func (c *syncCatalog) AddPackage(upload applications.PackageUpload) (application
 		next = syncApp(upload.ReleaseID, "go")
 	}
 	c.registry.put(next)
+	if c.addErr != nil {
+		return applications.PackageMutation{}, c.addErr
+	}
 	return applications.PackageMutation{Package: applications.Package{ID: next.ID}}, nil
 }
 
@@ -276,17 +281,21 @@ func TestRegistrationFailureIsAuditedAndKeepsThePackage(t *testing.T) {
 	}
 }
 
-func TestFailedRemovalDoesNotReplacePermissions(t *testing.T) {
+func TestFailedRemovalKeepsTheOverlayEqualToTheCatalog(t *testing.T) {
 	registry := &syncRegistry{}
-	catalog := &syncCatalog{registry: registry, next: syncApp("uploaded-app", "export"), removeErr: errors.New("disk")}
+	registry.put(syncApp("uploaded-app", "export"))
+	catalog := &syncCatalog{registry: registry, removeErr: errors.New("disk")}
 	sink := &permissionSink{}
-	s := syncService(registry, catalog, sink, nil)
-	before := sink.calls
+	audit := &auditLog{}
+	s := syncService(registry, catalog, sink, audit)
 	if _, err := s.RemovePackage(context.Background(), service.RemovePackageRequest{ID: "uploaded-app"}); err == nil {
 		t.Fatal("removal succeeded")
 	}
-	if sink.calls != before {
-		t.Fatalf("registry replaced %d times after a failed removal", sink.calls-before)
+	if want := []string{"app.uploaded-app.export"}; !reflect.DeepEqual(sink.keys(), want) {
+		t.Fatalf("overlay = %v, want %v", sink.keys(), want)
+	}
+	if len(audit.entries) != 0 {
+		t.Fatalf("audit = %+v, want none", audit.entries)
 	}
 }
 
@@ -324,5 +333,21 @@ func TestConcurrentCatalogChangesLeaveTheFinalOverlay(t *testing.T) {
 	}
 	if got := sink.keys(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("overlay = %v, want %v", got, want)
+	}
+}
+
+// AddPackage reloads the catalog before it can report a failure, so a failed
+// store may already have changed what the catalog declares.
+func TestFailedStoreStillBringsTheOverlayInStepWithTheCatalog(t *testing.T) {
+	registry := &syncRegistry{}
+	registry.put(syncApp("uploaded-app", "old"))
+	catalog := &syncCatalog{registry: registry, next: syncApp("uploaded-app", "fresh"), addErr: errors.New("invalid package")}
+	sink := &permissionSink{}
+	s := syncService(registry, catalog, sink, nil)
+	if _, err := svcApply(t, s, "uploaded-app", "3"); err == nil {
+		t.Fatal("store succeeded")
+	}
+	if want := []string{"app.uploaded-app.fresh"}; !reflect.DeepEqual(sink.keys(), want) {
+		t.Fatalf("overlay = %v, want %v", sink.keys(), want)
 	}
 }

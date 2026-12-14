@@ -28,6 +28,8 @@ type permissionSync struct {
 
 	// mu makes "list the catalog, map, replace" one step, so two concurrent
 	// catalog changes cannot leave the older listing registered.
+	// packageManager.writes already serializes package changes and is the
+	// primary guarantee; this mutex is defence in depth for any other caller.
 	mu sync.Mutex
 	// keys is the set of keys last registered, per application id.
 	keys map[string][]string
