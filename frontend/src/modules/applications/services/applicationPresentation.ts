@@ -1,6 +1,7 @@
 import { textFormatService } from "@/core/services/textFormatService.ts";
 import type {
   AppApplication,
+  AppApplicationPermission,
   AppInstance,
   AppPackage,
   AppPackageInstall,
@@ -250,4 +251,32 @@ export function packageSummary(pkg: AppPackage): string {
   if (pkg.uploadedBy) parts.push(`by ${pkg.uploadedBy}`);
   if (pkg.size) parts.push(formatBytesShort(pkg.size));
   return parts.join(" · ");
+}
+
+export interface ApplicationPermissionRow {
+  key: string;
+  description: string;
+  scopeLabel: "Project" | "Server-wide";
+  /** Set for the reserved actions that gate opening the application. */
+  note?: string;
+}
+
+const RESERVED_ACTION_NOTE = "Required to open this application";
+
+// Read-only summary of what the application asks the server to register as
+// permissions. Empty when it declares none, so callers render nothing.
+export function describePermissions(
+  application: AppApplication | undefined,
+): ApplicationPermissionRow[] {
+  return (application?.permissions ?? []).map(
+    (permission: AppApplicationPermission) => ({
+      key: `app.${application?.id}.${permission.action}`,
+      description: permission.description,
+      scopeLabel: permission.scope === "platform" ? "Server-wide" : "Project",
+      note:
+        permission.action === "use" || permission.action === "host-use"
+          ? RESERVED_ACTION_NOTE
+          : undefined,
+    }),
+  );
 }

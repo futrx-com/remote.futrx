@@ -3,6 +3,7 @@ import { test } from "vitest";
 import type {
   RbacDefinition,
   RbacRole,
+  RbacRoleRule,
 } from "@/modules/permissions/models/rbac.ts";
 import { permissionFormService } from "@/modules/permissions/services/permissionFormService.ts";
 
@@ -352,3 +353,95 @@ for (const provider of ["minimax", "kimi", "antigravity"]) {
     }
   });
 }
+
+test("a saved inert rule is kept on save and can be removed, but not newly added", () => {
+  const defs: RbacDefinition[] = [
+    {
+      key: "projects.files.read",
+      description: "d",
+      scopes: ["platform" as const],
+      baseline: "none",
+      delegable: true,
+    },
+  ];
+  const inert: RbacRoleRule = { permission: "app.gone.use", effect: "deny" };
+  const live: RbacRoleRule = {
+    permission: "projects.files.read",
+    effect: "allow",
+  };
+  const role = {
+    id: "r1",
+    name: "Ops",
+    description: "",
+    rules: [live, inert],
+    createdBy: "",
+    createdAt: 0,
+    updatedAt: 0,
+  } as RbacRole;
+  const draft = (rules: RbacRoleRule[]) => ({
+    name: "Ops",
+    description: "",
+    rules,
+  });
+
+  const kept = permissionFormService.validateRole(
+    draft([live, inert]),
+    [role],
+    defs,
+    "r1",
+    true,
+  );
+  assert.equal(kept.ok, true);
+
+  const removed = permissionFormService.validateRole(
+    draft([live]),
+    [role],
+    defs,
+    "r1",
+    true,
+  );
+  assert.equal(removed.ok, true);
+
+  const added = permissionFormService.validateRole(
+    draft([live, { permission: "app.other.use", effect: "allow" }]),
+    [role],
+    defs,
+    "r1",
+    true,
+  );
+  assert.equal(added.ok, false);
+
+  const flipped = permissionFormService.validateRole(
+    draft([live, { ...inert, effect: "allow" }]),
+    [role],
+    defs,
+    "r1",
+    true,
+  );
+  assert.equal(flipped.ok, false);
+});
+
+test("inert rules do not narrow the scope kinds of a role", () => {
+  const defs: RbacDefinition[] = [
+    {
+      key: "projects.files.read",
+      description: "d",
+      scopes: ["platform" as const, "project" as const],
+      baseline: "none",
+      delegable: true,
+    },
+  ];
+  const role = {
+    id: "r1",
+    name: "Ops",
+    description: "",
+    rules: [
+      { permission: "projects.files.read", effect: "allow" },
+      { permission: "app.gone.use", effect: "deny" },
+    ],
+  } as RbacRole;
+  assert.deepEqual(permissionFormService.scopeKindsForRole(defs, role), [
+    "platform",
+    "project",
+  ]);
+});

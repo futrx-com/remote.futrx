@@ -6,7 +6,11 @@ import type {
   RbacRole,
   RbacRoleInput,
 } from "@/modules/permissions/models/rbac.ts";
-import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
+import {
+  INERT_PERMISSION_LABEL,
+  PERMISSIONS_EMPTY_COPY,
+} from "@/modules/permissions/constants/permissions.ts";
 import { DeleteRoleModal } from "@/modules/permissions/ui/DeleteRoleModal.tsx";
 import {
   PermissionBadge,
@@ -43,6 +47,7 @@ export function RolesList({
   onDelete: (id: string, unbind: boolean) => Promise<void>;
 }) {
   const { plural } = useTextFormat();
+  const { branches } = usePermissionEditor();
 
   const [modal, setModal] = useState<RoleModal | null>(null);
   const close = () => setModal(null);
@@ -79,6 +84,11 @@ export function RolesList({
             <PermissionBadge tone="neutral">
               {`${role.rules.length} ${plural(role.rules.length, "rule")}`}
             </PermissionBadge>
+            {branches.inertRules(definitions, role.rules).length > 0 && (
+              <PermissionBadge tone="neutral">
+                {INERT_PERMISSION_LABEL}
+              </PermissionBadge>
+            )}
             <div class="ml-auto flex items-center gap-1">
               <button
                 type="button"

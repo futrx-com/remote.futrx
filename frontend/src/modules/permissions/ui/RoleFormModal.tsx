@@ -10,6 +10,12 @@ import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEd
 import { Loader } from "@/core/ui/icons.tsx";
 import { BranchConfigurator } from "@/modules/permissions/ui/BranchConfigurator.tsx";
 import { BranchOverviewCard } from "@/modules/permissions/ui/BranchOverviewCard.tsx";
+import {
+  INERT_PERMISSION_HINT,
+  INERT_PERMISSION_LABEL,
+} from "@/modules/permissions/constants/permissions.ts";
+import { PermissionBadge } from "@/modules/permissions/ui/PermissionsPrimitives.tsx";
+import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 import { Modal } from "@/core/ui/Modal.tsx";
 
 const FIELD_CLASS =
@@ -48,6 +54,7 @@ export function RoleFormModal({
     role?.rules ?? [],
     grantAll,
   );
+  const inertRules = permissionBranches.inertRules(definitions, rules);
   const openBranch = branches.find((branch) => branch.id === openBranchId);
 
   const submit = async () => {
@@ -181,6 +188,54 @@ export function RoleFormModal({
           </div>
         )}
       </div>
+
+      {inertRules.length > 0 && (
+        <section
+          class="flex flex-col gap-1.5"
+          aria-label={INERT_PERMISSION_LABEL}
+        >
+          <h4 class="text-xs uppercase tracking-[0.08em] text-ink-300">
+            {INERT_PERMISSION_LABEL}
+          </h4>
+          <p class="text-[11.5px] text-ink-300">{INERT_PERMISSION_HINT}</p>
+          <ul class="flex flex-col gap-1.5">
+            {inertRules.map((rule) => (
+              <li
+                key={rule.permission}
+                class="flex items-center gap-2 rounded-md border border-line bg-tint px-3 py-2"
+              >
+                <span
+                  class="min-w-0 truncate font-mono text-[12px] text-ink-300"
+                  title={rule.permission}
+                >
+                  {rule.permission}
+                </span>
+                <PermissionBadge tone={rule.effect}>
+                  {rule.effect}
+                </PermissionBadge>
+                <PermissionBadge tone="neutral">
+                  {INERT_PERMISSION_LABEL}
+                </PermissionBadge>
+                <div class="ml-auto">
+                  <RemoveButton
+                    onClick={() =>
+                      setRules((current) =>
+                        permissionBranches.withState(
+                          current,
+                          rule.permission,
+                          "inherit",
+                        ),
+                      )
+                    }
+                    label={`Remove ${rule.permission}`}
+                    title="Remove"
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {err && <div class="text-xs text-accent-red">{err}</div>}
     </Modal>
