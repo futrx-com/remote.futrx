@@ -76,6 +76,77 @@ This link is mandatory, including for small changes and draft pull requests.
 **A pull request that is not connected to an issue will be rejected and closed
 without review.**
 
+## Write the pull request description
+
+Start with the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Use the
+five-column review table from [PR #430](https://github.com/futrx-com/remote.futrx/pull/430)
+and the clickable diagrams from [PR #523](https://github.com/futrx-com/remote.futrx/pull/523).
+
+### What
+
+Give each issue or outcome its own numbered item. Put a concrete example
+on the **Why** line directly under the change it explains. Keep the closing
+issue reference on its own line after the list.
+
+```markdown
+1. **Keep background commands running after the reply.**\
+   **Why:** A 40-second check could be cut off when the session closed after 30 seconds.
+2. **Show the command each subagent ran.**\
+   **Why:** Two entries labeled “Bash · completed” left reviewers guessing which agent ran the tests.
+
+Closes #526
+```
+
+### How
+
+Summarize the implementation decisions in a short numbered list. Explain
+constraints or trade-offs that affect the outcome. For example, a launch
+receipt confirms that a job started. The UI needs a separate completion
+event before it can show success.
+
+### Layers touched
+
+Group rows by responsibility. Under **Location**, use the full path from
+the repository root as the link text. Give each file its own link, even
+when several files share a directory. Include tests and docs. Under
+**Change**, use Added, Modified, Removed or Renamed. Explain the behavior
+and the reason for changing that layer separately.
+
+These two rows link to the changes in PR #523.
+
+| Layer | Location | Change | What changed | Why |
+| --- | --- | --- | --- | --- |
+| Saved login | [`backend/internal/features/harness/integration/runner/logins.go`](https://github.com/futrx-com/remote.futrx/pull/523/files#diff-d0657a5248e348ddaf50845ae80abefbd16cbac57a89bf6a49c7262350d1461f) | Modified | Saves and restores a directory of login files. | Kimi stores credentials across several files. |
+| Account home | [`backend/internal/features/harness/integration/runner/accounts.go`](https://github.com/futrx-com/remote.futrx/pull/523/files#diff-02e25ce1b412704c797932f05fab0a6dedb2e2a100d141491704989731a48ec0) | Modified | Gives each account its own home directory. | Antigravity reads the login from HOME. |
+
+### Link files and diagram components to the PR
+
+1. Once the PR has a number, open **Files changed**. Select each file in
+   the file tree and copy its full URL, including `/pull/<number>/files#diff-<hash>`.
+   A link to a specific changed line can also include a line suffix.
+2. Use that URL in the table. Check that it opens the right file inside this
+   PR. A commit, branch or source-file URL loses the PR review context.
+3. For a change spanning components, name the diagram after the behavior.
+   Give each node an ID and a short label. Add a `click` line for each ID
+   using the same URL as its table entry. If a component spans files, link
+   the node to its main change and keep the other links in the table.
+4. Preview the description. Click each component and check its destination.
+   Replace all example numbers, paths and hashes before requesting review.
+
+For example, both components below open their changes in PR #523.
+
+```mermaid
+flowchart LR
+    Login["Saved login"] -->|restored into| Home["Account home"]
+    click Login href "https://github.com/futrx-com/remote.futrx/pull/523/files#diff-d0657a5248e348ddaf50845ae80abefbd16cbac57a89bf6a49c7262350d1461f"
+    click Home href "https://github.com/futrx-com/remote.futrx/pull/523/files#diff-02e25ce1b412704c797932f05fab0a6dedb2e2a100d141491704989731a48ec0"
+```
+
+### UI changes
+
+For UI changes, include a screenshot or recording with sensitive information
+removed. Skip this section for changes that do not affect the UI.
+
 ## Development
 
 Setting up and running the project, the architecture rules and checks for

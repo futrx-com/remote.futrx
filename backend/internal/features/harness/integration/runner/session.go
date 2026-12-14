@@ -138,6 +138,9 @@ func Start(ctx context.Context, cmd *exec.Cmd, harness adapter.RemoteHarnessAdap
 	s.mu.Unlock()
 
 	go s.read(stdout)
+	if poller, ok := s.protocol.(adapter.JobPoller); ok {
+		go s.pollJobs(poller)
+	}
 	go func() {
 		select {
 		case <-ctx.Done():
@@ -289,6 +292,30 @@ func (s *Session) decode(line []byte) {
 		return
 	}
 	s.apply(output)
+	s.settle()
+}
+
+// pollJobs serializes read-only membership checks with Decode and Send.
+func (s *Session) pollJobs(poller adapter.JobPoller) {
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-s.done:
+			return
+		case <-ticker.C:
+			s.mu.Lock()
+			if !s.inputClosed && s.lifecycle.State() == adapter.StateBackground {
+				s.apply(poller.PollJobs())
+				s.settle()
+			}
+			s.mu.Unlock()
+		}
+	}
+}
+
+// settle closes a session once all foreground and background work has ended.
+func (s *Session) settle() {
 	if s.lifecycle.Settled() && !s.inputClosed {
 		s.inputClosed = true
 		s.input.push(nil, true)

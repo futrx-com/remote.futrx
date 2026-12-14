@@ -584,6 +584,7 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 		go p.forwardAnswers(t, session)
 	}
 	outcome, runErr := session.Wait()
+	events.abandoned(outcome.AbandonedJobs)
 	if ctx.Err() != nil {
 		if outcome.Result == adapter.ResultInterrupted && outcome.Last.Interrupted {
 			// The CLI ended the stopped turn itself: report it, with what
