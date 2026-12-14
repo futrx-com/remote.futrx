@@ -28,7 +28,7 @@ func promptWithUserTimeZone(prompt, zone string, now time.Time) string {
 // paragraph, or returns "" when zone is not an IANA name this host resolves.
 func userTimeZoneContext(zone string, now time.Time) string {
 	zone = strings.TrimSpace(zone)
-	if zone == "" {
+	if zone == "" || len(zone) > 64 {
 		return ""
 	}
 	location, err := time.LoadLocation(zone)

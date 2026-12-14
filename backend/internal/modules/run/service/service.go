@@ -475,9 +475,17 @@ func (s *Service) runPromptAs(
 	if s.harnessPolicy != nil && !descriptor.Features.Sessions.Fork {
 		forkSession = false
 	}
-	// The sender's timezone travels with the prompt, not the stored message: it
-	// describes the request, and a run that retries re-reads it the same way.
-	effectivePrompt := promptWithUserTimeZone(prompt, input.TimeZone, time.Now())
+	// announceZone puts the sender's timezone ahead of the prompt of a run that
+	// starts a fresh native session. A session that continues already carries
+	// the line from the message that opened it, so announcing it again on every
+	// message would only spend tokens.
+	announceZone := func(text string, freshSession bool) string {
+		if !freshSession {
+			return text
+		}
+		return promptWithUserTimeZone(text, input.TimeZone, time.Now())
+	}
+	effectivePrompt := announceZone(prompt, resumeID == "")
 	// The skills picked for this message become the chat's loaded skills,
 	// cleared from the composer; a run that fails gives them back.
 	picked, loaded := s.takeSelectedSkills(ctx, id, &meta, providerID, descriptor.Features.Skills)
@@ -600,7 +608,7 @@ func (s *Service) runPromptAs(
 		if missing {
 			emit(ChatEvent{T: time.Now().UnixMilli(), Type: "system", Subtype: "session_recovered"})
 		}
-		freshPrompt := promptWithUserTimeZone(prompt, input.TimeZone, time.Now())
+		freshPrompt := announceZone(prompt, prepared.ResumeID == "")
 		if s.conversationRuntime != nil {
 			// Once the imported session is known to belong to the giver, an
 			// overflow retry must not restore that session for the receiver.
@@ -614,6 +622,9 @@ func (s *Service) runPromptAs(
 			if err != nil {
 				return err
 			}
+			// The retried run may have found a usable session after all, which
+			// already carries the zone from its first message.
+			freshPrompt = announceZone(prompt, prepared.ResumeID == "")
 		} else {
 			freshPrompt = promptWithVisibleHistory(priorEvents, freshPrompt)
 		}

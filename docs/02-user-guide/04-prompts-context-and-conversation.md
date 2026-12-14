@@ -24,16 +24,18 @@ slash commands. Attach files with **Attach files**, drag-and-drop, or paste.
 
 ## Your timezone
 
-Every prompt carries the browser's IANA timezone, read when you send it, and
-the agent receives it with your current local time. A time you give without a
-zone ("every day at 9", "remind me tonight") therefore means your time, which
-the agent cannot otherwise know: the provider CLIs run in the project
-container on UTC.
+Every prompt carries the browser's IANA timezone, read when you send it. The
+agent is told that zone with your current local time when a session starts, and
+again whenever the provider starts a fresh one, so a long chat does not repeat
+it on every message. A time you give without a zone ("every day at 9", "remind
+me tonight") therefore means your time, which the agent cannot otherwise know:
+the provider CLIs run in the project container on UTC.
 
 The zone travels with the message, not with the project, so several people in
 one project each send their own. A prompt no browser sent, such as a scheduled
 task or an application turn, carries no timezone and leaves the agent's
-context unchanged.
+context unchanged. A session that is already running keeps the zone it was
+given when it started.
 
 ## Project instructions
 
