@@ -59,17 +59,20 @@ const (
 	ActionWorkspaceIDEOpen         = "workspace.ide.open"
 	ActionWorkspaceTerminalOpen    = "workspace.terminal.open"
 	ActionWorkspaceTerminalClose   = "workspace.terminal.close"
+
+	ActionApplicationPermissionsReplaced = "application.permissions.replaced"
 )
 
 // Target types recorded alongside an action.
 const (
-	TargetProject  = "project"
-	TargetUser     = "user"
-	TargetSecret   = "secret"
-	TargetChat     = "chat"
-	TargetSchedule = "schedule"
-	TargetAgent    = "agent"
-	TargetFile     = "file"
-	TargetSession  = "session"
-	TargetServer   = "server"
+	TargetProject     = "project"
+	TargetUser        = "user"
+	TargetSecret      = "secret"
+	TargetChat        = "chat"
+	TargetSchedule    = "schedule"
+	TargetAgent       = "agent"
+	TargetFile        = "file"
+	TargetSession     = "session"
+	TargetServer      = "server"
+	TargetApplication = "application"
 )

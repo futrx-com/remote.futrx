@@ -187,6 +187,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("init permissions: %v", err)
 	}
+	// The catalog's declared permissions are registered before anything serves
+	// a request; later catalog changes keep them current through the
+	// applications service.
+	if err := registerApplicationPermissions(permissionService, appRegistry); err != nil {
+		log.Fatalf("register application permissions: %v", err)
+	}
 
 	serviceSet, err := service.New(ctx, service.Dependencies{
 		PlatformInstructions:      string(harnessprovisioning.InstructionsTemplate(publicHostname)),
@@ -214,18 +220,19 @@ func main() {
 			TransientCapabilityCacheTTL: cfg.Harness.TransientCapabilityCacheTTL,
 			Environ:                     host.Environ,
 		},
-		AppRegistry:          appRegistry,
-		AppInstaller:         appContainers.Installer,
-		AppPorts:             appContainers.Ports,
-		AppBackends:          appBackends,
-		AppPackages:          appRegistry,
-		ApplicationLifecycle: applicationLifecycle,
-		ApplicationEvents:    applicationEvents,
-		CurrentVersion:       buildVersion,
-		InstallDir:           cfg.InstallDir,
-		DataDir:              cfg.DataDir,
-		WorkspaceRoot:        project.WorkspaceRoot,
-		UpdateLifecycle:      updateLifecycle,
+		AppRegistry:            appRegistry,
+		AppInstaller:           appContainers.Installer,
+		AppPorts:               appContainers.Ports,
+		AppBackends:            appBackends,
+		AppPackages:            appRegistry,
+		ApplicationPermissions: permissionService,
+		ApplicationLifecycle:   applicationLifecycle,
+		ApplicationEvents:      applicationEvents,
+		CurrentVersion:         buildVersion,
+		InstallDir:             cfg.InstallDir,
+		DataDir:                cfg.DataDir,
+		WorkspaceRoot:          project.WorkspaceRoot,
+		UpdateLifecycle:        updateLifecycle,
 	})
 	if err != nil {
 		log.Fatalf("init services: %v", err)
@@ -343,6 +350,15 @@ func permissionDefinitions() [][]rbac.Definition {
 // newPermissionService builds the permission service from the code-owned
 // registry, the persisted policy, and the identity and membership ports. It
 // fails on a policy that is unreadable or names an unregistered permission.
+// registerApplicationPermissions registers the permissions every application
+// in the catalog declares.
+func registerApplicationPermissions(
+	target applicationsservice.ApplicationPermissionRegistry,
+	catalog applicationsservice.Registry,
+) error {
+	return target.ReplaceApplicationDefinitions(applicationsservice.PermissionDefinitions(catalog.List()))
+}
+
 func newPermissionService(
 	ctx context.Context,
 	dataDir string,

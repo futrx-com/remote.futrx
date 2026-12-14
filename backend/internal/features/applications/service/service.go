@@ -238,6 +238,7 @@ type settings struct {
 	audit              coreaudit.Recorder
 	accounts           Accounts
 	projectDirectory   ProjectDirectory
+	permissions        ApplicationPermissionRegistry
 }
 
 // WithBackendHost enables applications that ship a host backend. Without it,
@@ -344,6 +345,18 @@ func WithProjectVisibility(accounts Accounts, projects ProjectDirectory) Option 
 	}
 }
 
+// WithPermissionRegistry registers the permissions installed applications
+// declare. After every catalog change the service replaces the registry's
+// application definitions with the full set the catalog now declares. Without
+// it catalog changes register nothing.
+func WithPermissionRegistry(registry ApplicationPermissionRegistry) Option {
+	return func(s *settings) {
+		if registry != nil {
+			s.permissions = registry
+		}
+	}
+}
+
 var (
 	_ Store               = (*storage.Store)(nil)
 	_ AgentTurnRepository = (*storage.TurnStore)(nil)
@@ -407,6 +420,7 @@ func New(
 	packages := &packageManager{
 		catalog: config.packageCatalog, inventory: inv, backends: backends,
 		lifecycle: lifecycle, upgrades: upgrades, events: events,
+		permissions: newPermissionSync(config.permissions, registry, config.audit),
 	}
 	s := &Service{
 		inventory:    inv,

@@ -19,6 +19,9 @@ type packageManager struct {
 	lifecycle *lifecycle
 	upgrades  *upgrader
 	events    *lifecycleEvents
+	// permissions registers the permissions the catalog declares after each
+	// catalog change; nil registers nothing.
+	permissions *permissionSync
 	// writes serializes every change to the stored packages.
 	writes sync.Mutex
 }
@@ -132,6 +135,7 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 	if err != nil {
 		return PackageView{}, err
 	}
+	p.permissions.sync(ctx, stored.ID)
 	if stored.Replaced {
 		// AddPackage has already atomically swapped the registry view. Retire
 		// every old process before upgrading: a later call must use the new
@@ -203,6 +207,7 @@ func (p *packageManager) remove(ctx context.Context, req RemovePackageRequest) (
 	if err := p.catalog.RemovePackage(req.ID); err != nil {
 		return installs, err
 	}
+	p.permissions.sync(ctx, req.ID)
 	p.events.deleted(ctx, req.ID)
 	return installs, nil
 }
