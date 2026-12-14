@@ -65,8 +65,7 @@ func manifest() adapter.Manifest {
 				AuthPolicy: adapter.ManagedOAuth(),
 				// The CLI keeps a login's tokens under
 				// CLAUDE_SECURESTORAGE_CONFIG_DIR when set, outside the home.
-				StripEnv:      []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
-				LegacyDevices: []string{"claude-auth"},
+				StripEnv: []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
 			},
 			SavedAccounts: true,
 		}}},

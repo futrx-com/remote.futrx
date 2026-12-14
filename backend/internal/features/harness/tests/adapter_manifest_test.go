@@ -206,7 +206,6 @@ func TestAdapterManifestValidateReportsEveryProblem(t *testing.T) {
 			*m = adapterKeyManifest()
 			adapterFirst(m).Credentials.SeedOnLaunch = true
 		}, "SeedOnLaunch needs credential files"},
-		"bad legacy device": {func(m *adapter.Manifest) { adapterFirst(m).Credentials.LegacyDevices = []string{"-x y"} }, `LegacyDevices entry "-x y" is not a device name`},
 
 		"text as an input kind": {func(m *adapter.Manifest) { m.Input.Parts = []adapter.PartKind{adapter.PartText} }, "unknown, repeated, or text kind"},
 		"bad media type": {func(m *adapter.Manifest) {

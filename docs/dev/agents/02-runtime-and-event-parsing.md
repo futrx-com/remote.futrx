@@ -161,7 +161,7 @@ Factories express only real policy differences:
 
 | Provider | Credentials | Skill-link failure | Browser assets | Browser MCP/core |
 | --- | --- | --- | --- | --- |
-| Claude | Seed `.credentials.json` and `.claude.json` from the host, at run time only, newer copy winning, after removing the old `claude-auth` device; a saved account's isolated home instead (built by the adapter bridge from `Credentials.Files`, `SeedOnLaunch`, and `LegacyDevices`) | Best effort | Not used | Not used |
+| Claude | Supply `.credentials.json` and `.claude.json` at run time. Saved accounts use an isolated home. | Best effort | Not used | Not used |
 | Codex | Reject host API-key auth, then seed | Fatal | Best effort | Required when Browser is enabled |
 | Claude Code or Codex with another vendor's models (`withclaude-*`, `withcodex-*`) | No login files; the chat's saved API key reaches the run in a variable (`ANTHROPIC_AUTH_TOKEN` for `withclaude-*`, the vendor's key variable for `withcodex-*`) | Fatal for `withclaude-*`; best effort for `withcodex-*` | Not used | Not used |
 | Kimi | Seed/synchronize its login folder, newer copy winning (built by the adapter bridge from `Credentials.Directory`) | Best effort | Best effort | Not used |

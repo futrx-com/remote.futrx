@@ -117,8 +117,7 @@ can keep several logins (`SavedAccounts`). The bridge runs a pasted-code or
 device-code login on the server and copies its files (`Credentials.Files`)
 or folder (`Credentials.Directory`) into each project container before
 every run, and also when the container starts with
-`Credentials.SeedOnLaunch`, after removing the disk devices an earlier
-Remote shared the login with (`Credentials.LegacyDevices`). A login no run
+`Credentials.SeedOnLaunch`. A login no run
 refreshes replaces the container's own. One that runs refresh
 (`Credentials.Refreshed`) is copied in only when the server's copy is
 newer, and copied back to the server after each successful project run, one

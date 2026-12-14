@@ -248,8 +248,7 @@ func TestRunnerRemovesTempFilesOfARefusedRun(t *testing.T) {
 // beside the CLI home is copied from and to: beside the host's default
 // home, or inside it when the server moved it with the home variable, and
 // beside the container's default home, whose variable a project run then
-// leaves unset. The login is also copied in when a container starts, and
-// earlier shared login devices are removed.
+// leaves unset. The login is also copied in when a container starts.
 func TestRunnerLoginFilesBesideTheHome(t *testing.T) {
 	profile := func(host service.HostEnvironment) provisioning.Profile {
 		t.Helper()
@@ -270,7 +269,7 @@ func TestRunnerLoginFilesBesideTheHome(t *testing.T) {
 	}
 	if len(credentials.Files) != 2 || credentials.Files[0] != want[0] || credentials.Files[1] != want[1] ||
 		credentials.HostDir != "/home/ana/.acme" || credentials.ContainerDir != "/root/.acme" ||
-		!credentials.SeedOnLaunch || len(credentials.LegacyDevices) != 1 || credentials.LegacyDevices[0] != "acme-auth" {
+		!credentials.SeedOnLaunch {
 		t.Fatalf("credentials = %+v", credentials)
 	}
 	moved := profile(service.HostEnvironment{Home: "/home/ana", Environ: func() []string { return []string{"ACME_HOME=/srv/acme"} }}).Credentials
@@ -323,7 +322,7 @@ func (runnerBesideAdapter) Manifest() adapter.Manifest {
 		ID: "account", Label: "Acme account", Kind: adapter.AuthPastedCode, Instructions: "Sign in.",
 		Login: adapter.LoginCommand{Args: []string{"login"}, URLPattern: `https://acme\.example/auth`},
 		Credentials: adapter.Credentials{
-			Files: []string{"auth.json", ".acme.json"}, AuthPolicy: adapter.AuthPolicy{Refreshed: true, SeedOnLaunch: true}, StripEnv: []string{"ACME_API_KEY"}, LegacyDevices: []string{"acme-auth"},
+			Files: []string{"auth.json", ".acme.json"}, AuthPolicy: adapter.AuthPolicy{Refreshed: true, SeedOnLaunch: true}, StripEnv: []string{"ACME_API_KEY"},
 		},
 	}}
 	manifest.Home = adapter.Home{Dir: ".acme", EnvVar: "ACME_HOME", Beside: []string{".acme.json"}}

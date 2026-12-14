@@ -218,8 +218,7 @@ func profileOf(manifest adapter.Manifest, host service.HostEnvironment) provisio
 // project run with no login on the host or in the container fails before
 // the CLI starts, telling the user to sign in.
 //
-// SeedOnLaunch also copies the login into every container when it starts,
-// and LegacyDevices are removed from a container before a copy.
+// SeedOnLaunch also copies the login into every container when it starts.
 func credentialsOf(manifest adapter.Manifest, host service.HostEnvironment) provisioning.CredentialSpec {
 	spec := provisioning.CredentialSpec{Name: string(manifest.ID)}
 	if len(manifest.Auth.Methods) == 0 {
@@ -258,7 +257,6 @@ func credentialsOf(manifest adapter.Manifest, host service.HostEnvironment) prov
 	}
 	if !spec.Empty() {
 		spec.SeedOnLaunch = method.Credentials.SeedOnLaunch
-		spec.LegacyDevices = slices.Clone(method.Credentials.LegacyDevices)
 	}
 	return spec
 }

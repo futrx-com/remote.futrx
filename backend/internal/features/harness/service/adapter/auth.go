@@ -110,9 +110,6 @@ type Credentials struct {
 	// the method, such as one that makes the CLI keep its login in Files
 	// rather than the system keyring.
 	Env []string
-	// LegacyDevices are disk devices an earlier Remote shared the login
-	// with, removed from a container before the login is copied in.
-	LegacyDevices []string
 	// Settings are files of the CLI's own configuration, relative to the
 	// CLI home, that the login needs to be used, such as Kimi's config.toml,
 	// where `kimi login` records the provider and models it signed in to.
@@ -126,9 +123,6 @@ type Credentials struct {
 
 // signInMethodIDPattern is the shape of a sign-in method ID.
 var signInMethodIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
-
-// deviceNamePattern is the shape of a container disk device name.
-var deviceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 
 // problems returns every rule a breaks: unique method IDs, and each
 // method's own rules.
@@ -332,11 +326,6 @@ func (c Credentials) problems(name string) []string {
 	}
 	if c.SeedOnLaunch && !c.storedInHome() {
 		problems = append(problems, name+": Credentials.SeedOnLaunch needs credential files to copy")
-	}
-	for _, device := range c.LegacyDevices {
-		if !deviceNamePattern.MatchString(device) {
-			problems = append(problems, fmt.Sprintf("%s: Credentials.LegacyDevices entry %q is not a device name", name, device))
-		}
 	}
 	for _, file := range c.Settings {
 		inLogin := slices.Contains(c.Files, file) || (c.Directory != "" && (file == c.Directory || strings.HasPrefix(file, c.Directory+"/")))
