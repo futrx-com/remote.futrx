@@ -13,105 +13,64 @@ jobs:
   label:
     runs-on: ubuntu-latest
     permissions:
+      contents: read
+      actions: read
       pull-requests: read
       issues: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
       - name: Label pull requests open for more than 21 days as stale
         id: stale
         uses: actions/github-script@v9
         with:
           script: |
-            const { pulls, issues } = github.rest;
-            const repo = context.repo;
-            const name = "stale";
+            const { syncLabels, isStale, clear } = require("./.github/scripts/pr-labels.cjs");
             const cutoff = Date.now() - 21 * 24 * 60 * 60 * 1000;
-
-            try {
-              await issues.getLabel({ ...repo, name });
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              await issues.createLabel({
-                ...repo,
-                name,
-                color: "EDEDED",
-                description: "Pull request open for more than 21 days",
-              });
-            }
-
-            const open = await github.paginate(pulls.list, { ...repo, state: "open", per_page: 100 });
+            const open = await github.paginate(github.rest.pulls.list, {
+              ...context.repo, state: "open", per_page: 100,
+            });
             const active = [];
             for (const pr of open) {
-              if (pr.labels.some(label => label.name.toLowerCase() === name)) continue;
-              if (Date.parse(pr.created_at) >= cutoff) {
+              if (!isStale(pr) && Date.parse(pr.created_at) >= cutoff) {
                 active.push(pr.number);
                 continue;
               }
-
               try {
-                await issues.addLabels({ ...repo, issue_number: pr.number, labels: [name] });
-                core.info(`Added "${name}" to #${pr.number}`);
+                await syncLabels(github, core, context.repo, pr, { ...clear, stale: true });
               } catch (error) {
-                core.setFailed(`Could not label #${pr.number} as stale: ${error.message}`);
+                core.setFailed(`Could not update #${pr.number}: ${error.message}`);
               }
             }
             return active;
 
-      - name: Update merge conflict labels on non-stale pull requests
-        # A failed label write should not block checks for the other PRs.
+      - name: Refresh merge conflicts and review status on non-stale pull requests
         if: ${{ !cancelled() && steps.stale.outputs.result != '' && steps.stale.outputs.result != '[]' }}
         uses: actions/github-script@v9
         env:
           ACTIVE_PRS: ${{ steps.stale.outputs.result }}
         with:
           script: |
-            const { pulls, issues } = github.rest;
-            const repo = context.repo;
-            const name = "merge conflict";
-
-            try {
-              await issues.getLabel({ ...repo, name });
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              await issues.createLabel({
-                ...repo,
-                name,
-                color: "D93F0B",
-                description: "Conflicts with the pull request's base branch",
-              });
-            }
-
+            const { refreshReadiness } = require("./.github/scripts/pr-labels.cjs");
             let pending = JSON.parse(process.env.ACTIVE_PRS);
-
-            // Fetching a PR starts GitHub's merge check. Retry unknown results
-            // in batches so one slow check doesn't hold up the other PRs.
+            // Give GitHub time to calculate mergeability for the whole batch.
             for (const delay of [0, 2000, 5000, 10000, 20000]) {
               if (!pending.length) break;
               if (delay) await new Promise(resolve => setTimeout(resolve, delay));
               const retry = [];
               for (const number of pending) {
                 try {
-                  const { data: pr } = await pulls.get({ ...repo, pull_number: number });
-                  if (pr.state !== "open" || pr.labels.some(label => label.name.toLowerCase() === "stale")) continue;
-                  if (pr.mergeable == null) {
+                  const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: number });
+                  if (pr.mergeable == null && delay < 20000) {
                     retry.push(number);
                     continue;
                   }
-
-                  const labeled = pr.labels.some(label => label.name === name);
-                  const issue = { ...repo, issue_number: number };
-                  if (!pr.mergeable && !labeled) {
-                    await issues.addLabels({ ...issue, labels: [name] });
-                    core.info(`Added "${name}" to #${number}`);
-                  } else if (pr.mergeable && labeled) {
-                    await issues.removeLabel({ ...issue, name });
-                    core.info(`Removed "${name}" from #${number}`);
-                  }
+                  await refreshReadiness({ github, core, context, pr });
                 } catch (error) {
                   core.setFailed(`Could not update #${number}: ${error.message}`);
                 }
               }
               pending = retry;
-            }
-            for (const number of pending) {
-              core.warning(`Mergeability still unknown for #${number}. Labels unchanged.`);
             }

@@ -35,6 +35,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
         run: npm ci
+      - name: Test PR label transitions
+        run: node --test ../.github/scripts/pr-labels.test.cjs
       - name: Check frontend formatting with Prettier
         run: npm run format:check
       - name: Run frontend tests
@@ -125,11 +127,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # `ready to merge` must not stay on a commit that has not been checked, so
-  # it comes off as soon as CI starts; the report job puts it back if this
-  # commit passes. Forks: ci-report.yml does this when the run is requested.
+  # Positive readiness labels belong to the checked commit only.
   clear-ready:
-    name: clear ready to merge
+    name: clear readiness labels
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -143,7 +143,7 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
-      - name: Remove ready to merge until this commit passes
+      - name: Remove readiness labels until this commit passes
         uses: actions/github-script@v9
         with:
           script: |
@@ -153,13 +153,10 @@ jobs:
               context,
               core,
               prNumber: context.payload.pull_request.number,
+              headSha: context.payload.pull_request.head.sha,
             });
 
-  # Labels the pull request (`rejected` while any job fails, `architecture
-  # violation` while either architecture report lists problems, `ready to
-  # merge` when neither) and comments on the line of each problem. Pull
-  # requests from forks get a read-only token, so this job skips them and
-  # ci-report.yml reports for them after CI finishes.
+  # Forks get a read-only token. ci-report.yml reports for them instead.
   report:
     name: label and comment on the PR
     needs: [frontend, frontend-architecture, backend-architecture, clear-ready]
@@ -189,7 +186,7 @@ jobs:
         uses: actions/github-script@v9
         env:
           REPORT_DIR: ${{ runner.temp }}/architecture
-          REJECTED: ${{ needs.frontend.result == 'failure' || needs.frontend-architecture.result == 'failure' || needs.backend-architecture.result == 'failure' }}
+          REJECTED: ${{ contains(needs.*.result, 'failure') }}
         with:
           script: |
             const { reportCiResult } = require("./.github/scripts/ci-report.cjs");
