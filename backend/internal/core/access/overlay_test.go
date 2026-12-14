@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -354,4 +355,65 @@ func TestBindRoleKeepsScopeChecksForRegisteredApplicationKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustBind(t, f.service, as(testAdmin), role.ID, testBob, PlatformScope())
+}
+
+func TestSkipStaleApplicationKeyOnlyForApplicationKeys(t *testing.T) {
+	stale := fmt.Errorf("x: %w", ErrUnknownPermission)
+	if !skipStaleApplicationKey(appUse, stale) || !skipStaleApplicationKey(appUse, ErrInvalidScope) {
+		t.Fatal("stale application key should be skipped")
+	}
+	if skipStaleApplicationKey(permDocs, stale) || skipStaleApplicationKey(appUse, ErrDenied) {
+		t.Fatal("only unknown/scope errors on application keys may be skipped")
+	}
+}
+
+func TestEffectiveSurvivesConcurrentOverlayReplacement(t *testing.T) {
+	f := newOverlayFixture(t)
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			var defs []Definition
+			if i%2 == 0 {
+				defs = []Definition{appDefinition(appUse)}
+			}
+			_ = f.service.ReplaceApplicationDefinitions(defs)
+		}
+	}()
+	for range 300 {
+		if _, err := f.service.Effective(as(testAdmin), ProjectScope(projectA)); err != nil {
+			close(stop)
+			<-done
+			t.Fatalf("Effective during replace = %v", err)
+		}
+	}
+	close(stop)
+	<-done
+}
+
+func TestApplicationRulesInRolesRequireAdministrator(t *testing.T) {
+	f := newOverlayFixture(t)
+	mustSet(t, f.service, as(testAdmin), testManager, PermissionRolesManage, Allow, PlatformScope())
+	_, err := f.service.CreateRole(as(testManager), RoleInput{Name: "Apps", Rules: []RoleRule{{Permission: appUse, Effect: Allow}}})
+	requireError(t, err, ErrDenied)
+
+	role := mustRole(t, f.service, "Plain", RoleRule{Permission: permDocs, Effect: Allow})
+	grow := []RoleRule{{Permission: permDocs, Effect: Allow}, {Permission: appUse, Effect: Allow}}
+	_, err = f.service.UpdateRole(as(testManager), role.ID, RoleInput{Name: "Plain", Rules: grow})
+	requireError(t, err, ErrDenied)
+	if _, err := f.service.UpdateRole(as(testAdmin), role.ID, RoleInput{Name: "Plain", Rules: grow}); err != nil {
+		t.Fatalf("admin UpdateRole = %v", err)
+	}
+	// A manager may still edit around an app rule that is carried unchanged...
+	// only when delegation allows it; app keys are non-delegable, so a bound
+	// role is refused, but an unbound one is editable.
+	if _, err := f.service.UpdateRole(as(testManager), role.ID, RoleInput{Name: "Plain2", Rules: grow}); err != nil {
+		t.Fatalf("manager renaming with carried app rule = %v", err)
+	}
 }

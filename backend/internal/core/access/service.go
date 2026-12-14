@@ -251,11 +251,21 @@ func (s *Service) Effective(ctx context.Context, scope Scope) (map[Key]bool, err
 		}
 		decision, err := s.evaluator.evaluate(ctx, state, actor, true, Check{Permission: definition.Key, Scope: scope})
 		if err != nil {
+			if skipStaleApplicationKey(definition.Key, err) {
+				// The overlay changed after the definitions were listed.
+				continue
+			}
 			return nil, err
 		}
 		result[definition.Key] = decision.Allowed
 	}
 	return result, nil
+}
+
+// skipStaleApplicationKey reports whether err only means that an application
+// permission left the overlay (or lost the scope) while it was being listed.
+func skipStaleApplicationKey(key Key, err error) bool {
+	return IsApplicationKey(key) && (errors.Is(err, ErrUnknownPermission) || errors.Is(err, ErrInvalidScope))
 }
 
 // SetAssignment creates or replaces the direct assignment for the input's
@@ -544,6 +554,9 @@ func (s *Service) CreateRole(ctx context.Context, in RoleInput) (Role, error) {
 		if err := m.requireRoleContentHeld(by, valid.Rules); err != nil {
 			return err
 		}
+		if err := requireApplicationRulesRoot(by, valid.Rules, nil); err != nil {
+			return err
+		}
 		id, err := m.newID()
 		if err != nil {
 			return err
@@ -589,6 +602,9 @@ func (s *Service) UpdateRole(ctx context.Context, id string, in RoleInput) (Role
 			return err
 		}
 		if err := m.requireRoleContentHeld(by, valid.Rules); err != nil {
+			return err
+		}
+		if err := requireApplicationRulesRoot(by, valid.Rules, existing.Rules); err != nil {
 			return err
 		}
 		for _, binding := range m.state.Bindings {

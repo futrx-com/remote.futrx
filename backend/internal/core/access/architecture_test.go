@@ -298,3 +298,38 @@ func TestNoRuntimeOperationCreatesPermissionDefinitions(t *testing.T) {
 		}
 	}
 }
+
+// The overlay pointer is swapped in exactly one place, so no other code can
+// publish application definitions that skipped validation.
+func TestApplicationOverlayIsStoredOnlyByReplaceApplicationDefinitions(t *testing.T) {
+	stores := 0
+	for _, source := range productionSources(t) {
+		for _, decl := range source.file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			ast.Inspect(fn.Body, func(node ast.Node) bool {
+				call, ok := node.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				sel, ok := call.Fun.(*ast.SelectorExpr)
+				if !ok || sel.Sel.Name != "Store" {
+					return true
+				}
+				if inner, ok := sel.X.(*ast.SelectorExpr); !ok || inner.Sel.Name != "overlay" {
+					return true
+				}
+				stores++
+				if fn.Name.Name != "ReplaceApplicationDefinitions" || !strings.HasPrefix(source.path, "internal/core/access/") {
+					t.Errorf("%s stores the application overlay in %s; only Registry.ReplaceApplicationDefinitions may", source.path, fn.Name.Name)
+				}
+				return true
+			})
+		}
+	}
+	if stores != 1 {
+		t.Errorf("overlay.Store called %d times, want exactly 1", stores)
+	}
+}
