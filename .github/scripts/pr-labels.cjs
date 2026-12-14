@@ -6,7 +6,7 @@ const LABELS = {
   },
   architecture: {
     name: "architecture violation",
-    color: "d93f0b",
+    color: "b60205",
     description:
       "The frontend or backend architecture check failed. See the bot comments for where.",
   },
@@ -22,7 +22,7 @@ const LABELS = {
   },
   conflict: {
     name: "merge conflict",
-    color: "d93f0b",
+    color: "b60205",
     description: "Conflicts with the pull request's base branch",
   },
   stale: {

@@ -61,13 +61,11 @@ func manifest() adapter.Manifest {
 				Timeout:      loginTimeout,
 			},
 			Credentials: adapter.Credentials{
-				Files:     []string{credentialsFile, globalConfigFile},
-				Refreshed: true,
+				Files:      []string{credentialsFile, globalConfigFile},
+				AuthPolicy: adapter.ManagedOAuth(),
 				// The CLI keeps a login's tokens under
 				// CLAUDE_SECURESTORAGE_CONFIG_DIR when set, outside the home.
-				StripEnv:      []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
-				SeedOnLaunch:  true,
-				LegacyDevices: []string{"claude-auth"},
+				StripEnv: []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
 			},
 			SavedAccounts: true,
 		}}},

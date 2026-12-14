@@ -45,7 +45,7 @@ func adapterBuiltinManifests() map[string]adapter.Manifest {
 					CodePattern:  `[A-Z0-9]{4}-[A-Z0-9]{5}`,
 					ReadyTimeout: 8 * time.Second, Timeout: 16 * time.Minute, CodeTTL: 15 * time.Minute,
 				},
-				Credentials:   adapter.Credentials{Files: []string{"auth.json"}, Refreshed: true, StripEnv: []string{"OPENAI_API_KEY"}},
+				Credentials:   adapter.Credentials{Files: []string{"auth.json"}, AuthPolicy: adapter.ManagedOAuth(), StripEnv: []string{"OPENAI_API_KEY"}},
 				SavedAccounts: true,
 			}}},
 			// turn/start takes localImage (a path), skill, and mention items,

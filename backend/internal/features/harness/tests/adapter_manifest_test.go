@@ -41,7 +41,7 @@ func adapterDeviceCodeManifest() adapter.Manifest {
 				Timeout:     16 * time.Minute,
 				CodeTTL:     15 * time.Minute,
 			},
-			Credentials:   adapter.Credentials{Files: []string{"auth.json"}, Refreshed: true, StripEnv: []string{"ACME_API_KEY"}},
+			Credentials:   adapter.Credentials{Files: []string{"auth.json"}, AuthPolicy: adapter.FileOAuth(), StripEnv: []string{"ACME_API_KEY"}},
 			SavedAccounts: true,
 		}}},
 		Home:  adapter.Home{Dir: ".acme", EnvVar: "ACME_HOME", Shared: []string{"config.toml", "skills"}},
@@ -206,7 +206,6 @@ func TestAdapterManifestValidateReportsEveryProblem(t *testing.T) {
 			*m = adapterKeyManifest()
 			adapterFirst(m).Credentials.SeedOnLaunch = true
 		}, "SeedOnLaunch needs credential files"},
-		"bad legacy device": {func(m *adapter.Manifest) { adapterFirst(m).Credentials.LegacyDevices = []string{"-x y"} }, `LegacyDevices entry "-x y" is not a device name`},
 
 		"text as an input kind": {func(m *adapter.Manifest) { m.Input.Parts = []adapter.PartKind{adapter.PartText} }, "unknown, repeated, or text kind"},
 		"bad media type": {func(m *adapter.Manifest) {

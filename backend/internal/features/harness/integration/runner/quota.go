@@ -3,7 +3,6 @@ package runner
 import (
 	"context"
 	"fmt"
-	"log"
 	"os"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
@@ -115,37 +114,15 @@ func (r planUsage) readKeys(ctx context.Context) []service.AccountPlanUsage {
 // the CLI left there back to the account, by the same rules as a run's.
 func (r planUsage) readAccount(ctx context.Context, accountID string) service.AccountPlanUsage {
 	usage := service.AccountPlanUsage{AccountID: accountID}
-	saved, _, err := r.store.accounts.CredentialForRun(rbac.ContextWithSystemActor(ctx), accountID)
-	if err != nil {
-		usage.Err = err
-		return usage
-	}
-	root, home, err := r.store.privateHome("usage")
-	if err != nil {
-		usage.Err = fmt.Errorf("prepare the %s usage read: %w", r.provider.manifest.Label, err)
-		return usage
-	}
-	defer os.RemoveAll(root)
-	files := homeLoginFiles(r.provider.method, home)
-	if err := r.store.writeLogin(files, saved.Credential); err != nil {
-		usage.Err = err
-		return usage
-	}
-	usage.Windows, usage.Err = r.readQuota(ctx, adapter.Login{
-		Method: r.provider.method.ID, AccountID: accountID, Machine: r.store.machine(home, os.TempDir()),
-	})
-	if usage.Err == nil && len(usage.Windows) == 0 {
-		usage.Err = fmt.Errorf("%w: %s did not report plan limits for this account", ErrNoPlanLimits, r.provider.manifest.Label)
-	}
-	refreshed, err := r.store.readLogin(files)
-	if err != nil {
-		return usage
-	}
-	r.provider.withTimeout(func(ctx context.Context) {
-		if err := r.store.accounts.CaptureRunCredential(ctx, saved, refreshed); err != nil {
-			log.Printf("%s plan usage: keep the refreshed login of account %s: %v", r.provider.manifest.ID, accountID, err)
+	err := r.provider.probeAccount(rbac.ContextWithSystemActor(ctx), accountID, "usage", func(login adapter.Login) {
+		usage.Windows, usage.Err = r.readQuota(ctx, login)
+		if usage.Err == nil && len(usage.Windows) == 0 {
+			usage.Err = fmt.Errorf("%w: %s did not report plan limits for this account", ErrNoPlanLimits, r.provider.manifest.Label)
 		}
 	})
+	if err != nil {
+		usage.Err = err
+	}
 	return usage
 }
 

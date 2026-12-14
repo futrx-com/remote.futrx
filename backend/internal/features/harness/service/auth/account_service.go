@@ -60,7 +60,10 @@ type AccountLogin interface {
 
 // AccountConfig describes one provider's saved accounts.
 type AccountConfig struct {
-	Provider service.ProviderID
+	// ExclusiveRotation reserves one account for the CLI's entire lifetime
+	// when it can spend a single-use refresh token at any point.
+	ExclusiveRotation bool
+	Provider          service.ProviderID
 	// Label names the provider in user-facing errors, such as "Codex".
 	Label       string
 	Credentials AccountCredentials
@@ -110,16 +113,12 @@ type AccountService struct {
 	mutationMu sync.Mutex
 	// mu guards the fields below. It is held only briefly so snapshots stay
 	// responsive during validation.
-	mu         sync.Mutex
-	accounts   AccountSet
-	login      *pendingAccountLogin
-	activeRuns int
-	hostStale  bool
-	// isolatedRuns counts, per saved account, runs in progress in a private
-	// home.
-	isolatedRuns map[string]int
-	usageReads   map[string]bool
-	usageIdle    *sync.Cond
+	mu          sync.Mutex
+	accounts    AccountSet
+	login       *pendingAccountLogin
+	activeRuns  int
+	hostStale   bool
+	credentials credentialManager
 }
 
 // pendingAccountLogin is an account login in progress: the saved account it
@@ -495,6 +494,15 @@ func (s *AccountService) ActivateAccount(ctx context.Context, accountID string) 
 
 	s.mu.Lock()
 	err := s.hostWritableLocked()
+	// Validation can itself renew the target credential. Exclude runs and
+	// probes through commit, without waiting while holding mutationMu.
+	if err == nil && s.config.ExclusiveRotation {
+		if s.credentials.busy(accountID) {
+			err = ErrAccountInUse
+		} else {
+			defer s.credentials.probe(&s.mu, accountID)()
+		}
+	}
 	_, ok := s.accounts.Find(accountID)
 	s.mu.Unlock()
 	if err != nil {
@@ -662,58 +670,63 @@ func (s *AccountService) leaseRunLocked() func() {
 	}
 }
 
-// BeginIsolatedRun records a run of accountID in a private home until the
-// returned release is called. Plan-usage reads leave such an account alone:
-// refreshing its login could spend the refresh token the running chat still
-// holds.
-func (s *AccountService) BeginIsolatedRun(accountID string) func() {
-	s.mu.Lock()
-	if s.usageIdle == nil {
-		s.usageIdle = sync.NewCond(&s.mu)
+// AcquireRun reserves the requested or active login before taking a snapshot.
+// A probe or previous turn may replace its credentials while this run waits.
+// The caller must release after capturing any rotation, even on failure.
+func (s *AccountService) AcquireRun(ctx context.Context, id string) (RunCredential, func(), error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		s.mu.Lock()
+		id = s.accounts.ActiveAccountID
+		s.mu.Unlock()
 	}
-	for s.usageReads[accountID] {
-		s.usageIdle.Wait()
+	release, err := s.credentials.reserve(ctx, &s.mu, id, s.config.ExclusiveRotation)
+	if err != nil {
+		return RunCredential{}, nil, err
 	}
-	if s.isolatedRuns == nil {
-		s.isolatedRuns = make(map[string]int)
+	if id == "" {
+		// A host lease prevents an account switch until the turn ends. If a
+		// saved login became active while waiting, resolve it again in isolation.
+		end, err := s.BeginRunFor(ctx, "")
+		if err != nil {
+			release()
+			return RunCredential{}, nil, err
+		}
+		s.mu.Lock()
+		active := s.accounts.ActiveAccountID
+		s.mu.Unlock()
+		if active != "" {
+			end()
+			release()
+			return s.AcquireRun(ctx, active)
+		}
+		return RunCredential{}, func() { end(); release() }, nil
 	}
-	s.isolatedRuns[accountID]++
-	s.mu.Unlock()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			s.mu.Lock()
-			s.isolatedRuns[accountID]--
-			if s.isolatedRuns[accountID] <= 0 {
-				delete(s.isolatedRuns, accountID)
-			}
-			s.mu.Unlock()
-		})
+	saved, _, err := s.CredentialForRun(ctx, id)
+	if err != nil {
+		release()
+		return RunCredential{}, nil, err
 	}
+	return saved, release, nil
 }
 
-// WithIdleIsolatedAccount reads one saved account only while no run uses its
-// credential. A run starting during the read waits until read has offered any
-// refreshed login back to the vault.
+// BeginIsolatedRun shares an independent login with other isolated runs.
+func (s *AccountService) BeginIsolatedRun(accountID string) func() {
+	release, _ := s.credentials.reserve(context.Background(), &s.mu, accountID, s.config.ExclusiveRotation)
+	return release
+}
+
+// WithIdleIsolatedAccount skips busy accounts and excludes runs and other
+// probes until read has reconciled the login.
 func (s *AccountService) WithIdleIsolatedAccount(accountID string, read func()) bool {
 	s.mu.Lock()
-	if s.isolatedRuns[accountID] > 0 || s.usageReads[accountID] {
+	if s.credentials.busy(accountID) {
 		s.mu.Unlock()
 		return false
 	}
-	if s.usageReads == nil {
-		s.usageReads = make(map[string]bool)
-	}
-	s.usageReads[accountID] = true
+	release := s.credentials.probe(&s.mu, accountID)
 	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		delete(s.usageReads, accountID)
-		if s.usageIdle != nil {
-			s.usageIdle.Broadcast()
-		}
-		s.mu.Unlock()
-	}()
+	defer release()
 	read()
 	return true
 }
@@ -728,25 +741,12 @@ func (s *AccountService) WithIdleHostLogin(expectedActiveAccountID string, read 
 	s.mu.Lock()
 	busy := s.activeRuns > 0 || (s.config.LoginMayWriteHost && s.login != nil) ||
 		s.accounts.ActiveAccountID != expectedActiveAccountID ||
-		(expectedActiveAccountID != "" && (s.isolatedRuns[expectedActiveAccountID] > 0 || s.usageReads[expectedActiveAccountID]))
+		s.credentials.busy(expectedActiveAccountID)
 	if busy {
 		s.mu.Unlock()
 		return false
 	}
-	if expectedActiveAccountID != "" {
-		if s.usageReads == nil {
-			s.usageReads = make(map[string]bool)
-		}
-		s.usageReads[expectedActiveAccountID] = true
-		defer func() {
-			s.mu.Lock()
-			delete(s.usageReads, expectedActiveAccountID)
-			if s.usageIdle != nil {
-				s.usageIdle.Broadcast()
-			}
-			s.mu.Unlock()
-		}()
-	}
+	defer s.credentials.probe(&s.mu, expectedActiveAccountID)()
 	s.mu.Unlock()
 	read()
 	return true

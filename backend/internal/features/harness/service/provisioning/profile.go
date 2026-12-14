@@ -69,13 +69,12 @@ type CredentialDirectory struct {
 // integration performs the file transfer without knowing which provider owns
 // the paths.
 type CredentialSpec struct {
-	Name          string
-	HostDir       string
-	ContainerDir  string
-	Files         []CredentialFile
-	LegacyDevices []string
-	Directory     *CredentialDirectory
-	SeedOnLaunch  bool
+	Name         string
+	HostDir      string
+	ContainerDir string
+	Files        []CredentialFile
+	Directory    *CredentialDirectory
+	SeedOnLaunch bool
 }
 
 // WorkspaceSkills tells workspace provisioning where a provider looks for
@@ -136,7 +135,6 @@ func (s CLISpec) NPMPackage() string {
 // changed without affecting s.
 func (s CredentialSpec) Clone() CredentialSpec {
 	s.Files = append([]CredentialFile(nil), s.Files...)
-	s.LegacyDevices = append([]string(nil), s.LegacyDevices...)
 	if s.Directory != nil {
 		directory := *s.Directory
 		directory.ContainerDirs = append([]string(nil), directory.ContainerDirs...)

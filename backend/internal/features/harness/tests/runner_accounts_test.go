@@ -137,7 +137,7 @@ func (a runnerAccountsAdapter) Manifest() adapter.Manifest {
 			URLPattern: `https://acme\.example/auth\?[^[:space:][:cntrl:]]+`,
 		},
 		Credentials: adapter.Credentials{
-			Files: []string{"auth.json", a.file()}, Refreshed: true,
+			Files: []string{"auth.json", a.file()}, AuthPolicy: adapter.FileOAuth(),
 			Env: []string{"ACME_FILE_LOGIN=1"}, StripEnv: []string{"ACME_API_KEY"},
 		},
 		SavedAccounts: true,
