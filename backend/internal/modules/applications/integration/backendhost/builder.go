@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -295,11 +296,18 @@ func (b *Builder) pruneStale(applicationID, keep string) error {
 // compile can leave behind, which belongs to the same application and is equally
 // stale.
 func isBinaryOf(name, applicationID string) bool {
-	dash := strings.LastIndex(strings.TrimSuffix(name, ".tmp"), "-")
-	if dash < 0 {
+	stem := strings.TrimSuffix(name, ".tmp")
+	dash := strings.LastIndexByte(stem, '-')
+	if dash < 0 || stem[:dash] != applicationID {
 		return false
 	}
-	return name[:dash] == applicationID
+	// Legacy builds use 16 hex characters. Signed releases use full SHA-256.
+	suffix := stem[dash+1:]
+	if len(suffix) != 16 && len(suffix) != 2*sha256.Size {
+		return false
+	}
+	_, err := hex.DecodeString(suffix)
+	return err == nil
 }
 
 // backendModuleFile is the go.mod compiled for an application's backend. Its

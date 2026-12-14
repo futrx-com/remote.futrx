@@ -607,11 +607,11 @@ func TestUninstallProjectScopeKeepsTheProjectContainer(t *testing.T) {
 	if !runner.hasPrefix("config device remove my-project app-abc123") {
 		t.Error("want the proxy device removed")
 	}
-	if !runner.contains("systemctl disable --now fixture") {
+	if !runner.contains("disable-service /etc/systemd/system/fixture.service fixture") {
 		t.Error("want the systemd unit disabled")
 	}
 	if !runner.contains("rm -f /etc/systemd/system/fixture.service /etc/remote/workspace-idle.d/fixture") ||
-		!runner.contains("rm -rf /etc/remote/applications/fixture") {
+		runner.contains("rm -rf /etc/remote/applications/fixture") || !runner.contains("/etc/remote/applications/fixture/environment") {
 		t.Error("want Remote-owned service files removed")
 	}
 }
@@ -636,7 +636,7 @@ func TestUninstallProjectRunsDeclaredCleanupBeforeRemovingServiceFiles(t *testin
 		t.Fatalf("cleanup script sent to container: %q", runner.stdinBodies)
 	}
 	commands := strings.Join(runner.commands(), "\n")
-	if strings.Index(commands, "systemctl disable --now fixture") > strings.Index(commands, "bash -s") ||
+	if strings.Index(commands, "disable-service /etc/systemd/system/fixture.service fixture") > strings.Index(commands, "bash -s") ||
 		strings.Index(commands, "bash -s") > strings.Index(commands, "rm -f /etc/systemd/system/fixture.service") {
 		t.Fatalf("wrong teardown order:\n%s", commands)
 	}

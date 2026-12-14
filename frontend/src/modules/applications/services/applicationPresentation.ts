@@ -133,21 +133,21 @@ export function uninstallConsequence(
   if (!hasContainer(application)) {
     return `“${instance.name}” stops contributing to the interface, and any backend it runs is stopped and its data deleted. Nothing is removed from any container.`;
   }
-  // Infrastructure without a port has no host port to release; saying otherwise
-  // would promise the user something the uninstall does not do.
+  const managed = application?.container
+    ? " Remote removes unchanged commands it installed and their build marker."
+    : "";
+  const cleanup = application?.uninstall
+    ? " Its cleanup script removes application-owned packages and files."
+    : managed
+      ? ""
+      : " Installed packages and data stay in the project container.";
   if (application && !hasPortBinding(application)) {
-    if (application.uninstall) {
-      return `“${instance.name}” is stopped and disabled in the project container, then its cleanup script removes application-owned packages and files.`;
-    }
-    return `“${instance.name}” is stopped and disabled in the project container. Installed packages and any data it wrote stay there.`;
+    return `“${instance.name}” is stopped and disabled in the project container.${managed}${cleanup}`;
   }
   if (instance.scope === "global") {
     return `“${instance.name}” runs in its own container, which is deleted along with its data. The host port ${instance.bindAddress}:${instance.externalPort} is released.`;
   }
-  const cleanup = application?.uninstall
-    ? "Its cleanup script removes application-owned packages and files."
-    : "Installed packages and data stay in the project container.";
-  return `“${instance.name}” is stopped and disabled, and the host port ${instance.bindAddress}:${instance.externalPort} is released. ${cleanup}`;
+  return `“${instance.name}” is stopped and disabled, and the host port ${instance.bindAddress}:${instance.externalPort} is released.${managed}${cleanup}`;
 }
 
 /**

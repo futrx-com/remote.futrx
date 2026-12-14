@@ -112,6 +112,7 @@ type BackendHost interface {
 	// prevents an in-flight launch from surviving a package replacement. The
 	// next call rebuilds against the registry's current source and manifest.
 	InvalidateApplication(applicationID string)
+	// RemoveApplicationCache stops stale processes and evicts shared binaries after package deletion.
 	RemoveApplicationCache(applicationID string) error
 }
 

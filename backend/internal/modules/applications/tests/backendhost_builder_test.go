@@ -347,7 +347,8 @@ func TestPruneStaleLeavesAnotherApplicationAlone(t *testing.T) {
 		"s3-bbbbbbbbbbbbbbbb.tmp",      // this application, a failed compile
 		"s3-disk-cccccccccccccccc",     // a different application entirely
 		"s3-disk-dddddddddddddddd.tmp", // and its failed compile
-		"notes",                        // nobody's binary
+		"s3-notes",
+		"notes", // nobody's binary
 	}
 	for _, name := range planted {
 		if err := os.WriteFile(filepath.Join(binaries, name), nil, 0o755); err != nil {
@@ -366,6 +367,7 @@ func TestPruneStaleLeavesAnotherApplicationAlone(t *testing.T) {
 		"s3-bbbbbbbbbbbbbbbb.tmp":      false,
 		"s3-disk-cccccccccccccccc":     true,
 		"s3-disk-dddddddddddddddd.tmp": true,
+		"s3-notes":                     true,
 		"notes":                        true,
 	} {
 		_, err := os.Stat(filepath.Join(binaries, name))

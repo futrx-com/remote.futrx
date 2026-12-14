@@ -234,7 +234,7 @@ func TestInstallPublishesAndUninstallRemovesSkills(t *testing.T) {
 	if err := installer.Uninstall(context.Background(), spec(applications.ScopeProject)); err != nil {
 		t.Fatalf("uninstall: %v", err)
 	}
-	if !runner.contains("rm -rf /workspace/.agents/skills/mount-bucket") {
+	if runner.contains("rm -rf /workspace/.agents/skills/mount-bucket") || !runner.contains("remove-skill /workspace/.agents/skills/mount-bucket") {
 		t.Errorf("skill not removed:\n%s", strings.Join(runner.commands(), "\n"))
 	}
 
@@ -275,5 +275,17 @@ func TestInstallReportsMissingScriptsAndHostToolInstaller(t *testing.T) {
 	err = containerinstall.New(newFakeRunner("project"), catalog, nil).Install(context.Background(), hostTools)
 	if err == nil || !strings.Contains(err.Error(), "host tool installer unavailable") {
 		t.Fatalf("install = %v, want the missing host tool installer reported", err)
+	}
+}
+
+func TestCleanupFailureIsRetryable(t *testing.T) {
+	for _, step := range []string{"disable-service", "rm -f /etc/systemd/system", "daemon-reload", "remove-skill"} {
+		spec := serviceSpec(applications.ScopeProject, "my-project")
+		spec.Application.Skills = []string{"example"}
+		runner := newScriptedRunner("Status: RUNNING", map[string]string{step: "permission denied"})
+		installer := newTestInstaller(t, runner, testRegistry(t), nil)
+		if err := installer.Uninstall(t.Context(), spec); err == nil {
+			t.Errorf("%s failure ignored", step)
+		}
 	}
 }

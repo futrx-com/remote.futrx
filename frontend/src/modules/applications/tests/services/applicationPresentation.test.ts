@@ -140,6 +140,15 @@ describe("application presentation", () => {
     );
   });
 
+  it("explains managed cleanup even without a custom script", () => {
+    const app = application({ container: true });
+    app.container = { buildVersion: "1" };
+    assert.match(
+      uninstallConsequence(instance(), app),
+      /removes unchanged commands/,
+    );
+  });
+
   it("still reports the released port for a service", () => {
     const message = uninstallConsequence(
       instance(),

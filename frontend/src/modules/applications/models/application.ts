@@ -162,6 +162,7 @@ export interface AppApplication {
    * Capabilities inferred by the server from infra/, backend/, and ui/.
    */
   needsContainer?: boolean;
+  container?: { commands?: string[]; buildVersion: string };
   needsPort?: boolean;
   scopes: AppScope[];
   port: AppPort;
