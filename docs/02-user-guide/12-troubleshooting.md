@@ -150,8 +150,8 @@ natively with `/skill:name`.
 Claude Code or Codex with another provider's models, such as MiniMax, is
 available only in project chats, and the chat's agent list shows a provider
 only once an administrator has saved an API key for it. Open **Settings →
-Harnesses**, find **Other models with your API key**, pick **Claude Code** or
-**Codex**, then the provider, and save a named key; MiniMax takes a
+Harnesses**, switch to the **Model providers** tab, choose **Add provider**,
+pick **Claude Code** or **Codex**, then the provider, and save a named key; MiniMax takes a
 pay-as-you-go or a Token Plan (`sk-cp-…`) key. See
 [Use other models with Claude Code or Codex](10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex).
 If the provider rejects the key, Remote does not save it, and any keys already

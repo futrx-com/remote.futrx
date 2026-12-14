@@ -43,6 +43,9 @@ func chatEventFromAgentEvent(ev harnessservice.Event) (ChatEvent, bool) {
 	case harnessservice.EventSystem:
 		out.Type = "system"
 		out.Subtype = ev.Subtype
+		if ev.Subtype == "background_task" {
+			out.ID = ev.ItemID
+		}
 		out.Data = ev.Data
 	case harnessservice.EventAssistantTextDelta:
 		out.Type = "assistant_text"
@@ -54,11 +57,13 @@ func chatEventFromAgentEvent(ev harnessservice.Event) (ChatEvent, bool) {
 		out.MessageID = agentEventMessageID(ev)
 	case harnessservice.EventToolStarted:
 		out.Type = "tool_use_start"
+		out.ParentToolUseID = ev.ParentToolUseID
 		out.ID = ev.ItemID
 		out.Name = ev.ToolName
 		out.Input = ev.Input
 	case harnessservice.EventToolCompleted:
 		out.Type = "tool_use_end"
+		out.AgentID = ev.AgentID
 		out.ID = ev.ItemID
 		out.Output = ev.Output
 		out.IsError = ev.IsError

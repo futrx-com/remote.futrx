@@ -17,7 +17,17 @@ type transcriptItemMode uint8
 // shows it.
 func transcriptItemIdentity(event chat.Event, ordinal int64) (string, transcriptItemMode, bool) {
 	switch event.Type {
-	case "provider_event", "usage_update", "session", "sync", "system", "permission_request":
+	case "system":
+		switch event.Subtype {
+		case "background_task":
+			if event.ID != "" {
+				return "background:" + event.ID, chat.TranscriptItemReplace, true
+			}
+		case "background_wait":
+			return "background-wait", chat.TranscriptItemSingle, true
+		}
+		return "", chat.TranscriptItemSingle, false
+	case "provider_event", "usage_update", "session", "sync", "permission_request":
 		return "", chat.TranscriptItemSingle, false
 	case "collaboration":
 		if event.Name == "wait" {

@@ -12,7 +12,6 @@ import (
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
 func TestIntegratedCompositionPreservesRoutesAndRemovesHostShell(t *testing.T) {
@@ -88,7 +87,7 @@ const sharesPublicHostname = "remote.example.test"
 func sharesRouter(t *testing.T, projects *projectservice.Service, shares *projectshareservice.Service) http.Handler {
 	t.Helper()
 	h, err := NewHTTPHandler(Dependencies{
-		Services:       service.Services{Projects: projects, Shares: shares},
+		Services:       Services{Projects: projects, Shares: shares},
 		Static:         fstest.MapFS{},
 		DataDir:        t.TempDir(),
 		PublicHostname: sharesPublicHostname,

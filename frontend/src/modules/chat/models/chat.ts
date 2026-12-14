@@ -83,12 +83,14 @@ export type ChatEvent = ChatEventBase &
     | { type: "thinking"; text: string; messageId?: string }
     | {
         type: "tool_use_start";
+        parentToolUseId?: string;
         id: string;
         name: string;
         input: Record<string, unknown>;
       }
     | {
         type: "tool_use_end";
+        agentId?: string;
         id: string;
         output?: string;
         outputRef?: string;

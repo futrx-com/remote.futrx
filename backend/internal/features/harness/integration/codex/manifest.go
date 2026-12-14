@@ -25,7 +25,7 @@ import (
 // mention (https://developers.openai.com/codex/skills).
 //
 // Not claimed, and why:
-//   - Steering and background jobs: Remote sends one turn per run.
+//   - Steering: Remote sends one turn per run.
 //   - Input beyond text and skills, MCP servers, extensions, and options:
 //     Remote sends Codex text and skills alone, and its preferences
 //     (effort, service tier, approval and sandbox policies) arrive with the
@@ -41,7 +41,7 @@ func manifest() adapter.Manifest {
 		Install:           NewCLISpec(label, string(service.ProviderCodex)),
 		Features: adapter.Features{
 			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
-			Turns:    adapter.TurnFeatures{PlanMode: true, ExecutionPolicies: true, Interactions: true},
+			Turns:    adapter.TurnFeatures{BackgroundJobs: true, PlanMode: true, ExecutionPolicies: true, Interactions: true},
 			Handoff:  adapter.HandoffFeatures{NativeCompaction: true, NativeHistoryImport: true, ProbeIncoming: true},
 			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
 		},

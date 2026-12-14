@@ -106,6 +106,10 @@ type RunRequest struct {
 // Event is the normalized backend event shape emitted by headless harness
 // providers. Transport-specific chat events are derived from this at the edge.
 type Event struct {
+	// ParentToolUseID identifies the delegation that invoked a tool.
+	ParentToolUseID string `json:"parentToolUseId,omitempty"`
+	// AgentID ties a delegation result to the harness's background task.
+	AgentID        string          `json:"agentId,omitempty"`
 	T              int64           `json:"t"`
 	Type           EventType       `json:"type"`
 	Provider       ProviderID      `json:"provider,omitempty"`

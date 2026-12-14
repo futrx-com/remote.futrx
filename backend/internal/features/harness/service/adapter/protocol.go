@@ -25,6 +25,11 @@ type Protocol interface {
 	Send(input Input) (Output, error)
 }
 
+// JobPoller refreshes open jobs between lines after the foreground turn ends.
+type JobPoller interface {
+	PollJobs() Output
+}
+
 // Finisher is a Protocol that holds events until the CLI's output ends,
 // such as items the CLI may still complete after its turn did. The platform
 // calls Finish once, after the last stdout line and before it records how

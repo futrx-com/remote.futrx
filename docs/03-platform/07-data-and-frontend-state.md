@@ -224,7 +224,7 @@ bounded by `PlanUsageReadTimeout`, after a caller stops waiting. A live answer
 replaces the account's windows. A failed read keeps them and records why; that
 error is kept in memory only and returned beside the account.
 
-`stores/fileagentquota` persists `{"accounts": [...]}` to
+The harness's `storage.QuotaStore` persists `{"accounts": [...]}` to
 `DATA_DIR/agent-quota.json` using a mode-`0600` temporary file and rename.
 Updates and their synchronous, best-effort writes are serialized so an older
 save cannot overwrite a newer snapshot. Reads use a separate lock and do not

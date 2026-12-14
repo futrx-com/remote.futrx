@@ -593,7 +593,21 @@ func (s *Service) ListContainerApps(ctx context.Context, id project.ID) ([]Conta
 	if s.containerListeners == nil || m.ContainerName == "" {
 		return nil, nil
 	}
-	return s.containerListeners.List(ctx, m.ContainerName)
+	apps, err := s.containerListeners.List(ctx, m.ContainerName)
+	if err == nil {
+		return apps, nil
+	}
+	// Discovery runs `ss` inside the container, so it fails while the
+	// container is stopped, starting, or force-restarting. Such a container
+	// has no listeners; only a failure in a running one is an error.
+	if s.containerLifecycle != nil {
+		state, stateErr := s.containerLifecycle.State(ctx, m.ContainerName)
+		if stateErr == nil && state != project.ContainerStateRunning {
+			return nil, nil
+		}
+	}
+	log.Printf("projects: list listeners in %s: %v", m.ContainerName, err)
+	return nil, err
 }
 
 // HasAccess returns true if email is in the project's membership list.

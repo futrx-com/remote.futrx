@@ -126,6 +126,8 @@ type appServerSandboxPolicy struct {
 // message, plan, command execution, file change, tool calls, web search, and
 // collaboration-agent calls); Raw keeps the item's original JSON.
 type appServerItem struct {
+	ProcessID         string                         `json:"processId,omitempty"`
+	Source            string                         `json:"source,omitempty"`
 	ID                string                         `json:"id,omitempty"`
 	Type              string                         `json:"type,omitempty"`
 	Text              string                         `json:"text,omitempty"`

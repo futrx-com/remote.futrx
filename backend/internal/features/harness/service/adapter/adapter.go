@@ -20,8 +20,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // RemoteHarnessAdapter is everything a new harness integration must provide.
@@ -128,7 +128,10 @@ type ExtensionManager interface {
 // refreshed one back; the adapter says which part of the credential files
 // is one account's login, whose it is, and whether the CLI accepts it. It
 // does no I/O: files are given and returned as contents, by their name in
-// Credentials.Files.
+// Credentials.Files, and each file directly inside Credentials.Directory by
+// its path relative to the CLI home, such as "credentials/token.json". A
+// login in a folder is the whole folder: a file of the folder that
+// WriteLogin leaves out of what it returns is removed.
 type AccountKeeper interface {
 	// ReadLogin returns the one account's login that files hold, leaving
 	// out what belongs to the home rather than the account, such as
@@ -167,7 +170,7 @@ type ImageViewer interface {
 // history into its own input. Without it the platform uses
 // service.PromptWithHistory.
 type HistoryImporter interface {
-	HistoryInput(history conversation.History, prompt string) (string, string, error)
+	HistoryInput(history harness.History, prompt string) (string, string, error)
 }
 
 // ContextExport is what a context export produced: the JSON array of native

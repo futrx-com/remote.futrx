@@ -136,10 +136,10 @@ in the user directory. Idempotent mutations write and audit nothing.
 
 ## Composition and persistence
 
-`main.go` builds auth, the adapters, then RBAC, then calls `service.New` with
+`main.go` builds auth, the adapters, then RBAC, then calls `app.NewServices` with
 both injected. Auth reads users through a view without removal cleanup (cleanup
 needs the project service, which needs authorization, which needs auth);
-`service.New` builds the user service that keeps cleanup.
+`app.NewServices` builds the user service that keeps cleanup.
 
 `DATA_DIR/permissions.json` (schema-versioned, atomic writes) holds the policy;
 `permission-audit.jsonl` records every mutation before it is published. At

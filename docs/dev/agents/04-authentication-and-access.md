@@ -130,9 +130,9 @@ WebSocket implementation, frontend card, or route constant.
 | --- | --- | --- | --- |
 | Claude | `managed-code` | Runs `claude auth login --claudeai` in a PTY with `CLAUDE_CODE_FULL_SIGN_IN_LINK=1` (the adapter bridge's code sign-in, from Claude's manifest), reads the Anthropic URL, and accepts the pasted authorization code. Each login is a [saved-account](#saved-accounts) login in a private `CLAUDE_CONFIG_DIR`. A credential file under the CLI home (`.credentials.json`, or the older `credentials.json`) holding a subscription login with a refresh token or an unexpired access token marks it authenticated (the adapter's `CredentialChecker`). `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, and `CLAUDE_SECURESTORAGE_CONFIG_DIR` are removed from every login, run, and probe. | A saved account is materialized into a stable `CLAUDE_CONFIG_DIR` for the native session's original chat. Only that private credential bundle is seeded and pulled for the run; refreshed credentials enter the matching vault record only after validation and an identity match. Without a saved account, the host's `.credentials.json` and `.claude.json` are copied in when newer, also when the container starts, and back after each run. |
 | Codex | `managed-device` | Runs `codex login --device-auth` with `OPENAI_API_KEY` removed. Each login is a [saved-account](#saved-accounts) login in an isolated `CODEX_HOME`. A non-empty auth mode other than `apikey` is considered authenticated; a missing, malformed, or mode-less `auth.json` is not. API-key auth produces a warning and is not considered authenticated. | A saved account is materialized into a stable `CODEX_HOME` for the native session's original chat, with API-key environment variables cleared. Only that private `auth.json` is seeded and pulled; refreshed credentials enter the matching vault record only after validation and an identity match. |
-| Claude Code or Codex with another vendor's models (`withclaude-*`, `withcodex-*`) | `managed-api-key` | An admin saves one or more named, write-only API keys per vendor in Settings → Harnesses → **Other models with your API key**. Remote rejects an empty key or one with spaces or control characters, then asks the vendor whether it takes the key before saving it (for MiniMax, a `GET /v1/models` with the key; MiniMax pay-as-you-go and Token Plan keys are both accepted). | Project-only. The account selected on the chat resolves to one key, which is injected as an environment variable into that run (`ANTHROPIC_AUTH_TOKEN` for `withclaude-*`, the vendor's key variable for `withcodex-*`), never on its command line. |
-| Kimi | `managed-device` | Runs `kimi login` (the adapter bridge's device sign-in, from Kimi's manifest), in `$KIMI_CODE_HOME` when the server sets it and `~/.kimi-code` otherwise; any regular file under its `credentials` folder marks it authenticated. No saved accounts. Every Kimi command, sign-in and runs on the host and in containers, gets `KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai` and `KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1` (the manifest's `Credentials.Env`), so Kimi uses its global region: sign-in on kimi.ai and the API at api.kimi.ai. Without them a server falls back to the mainland-China region (kimi.com), which asks for a Chinese phone number. | The persistent project home can retain project-only credentials. Before each run the host login's files are copied in when newer than the container's; after each successful project run the container's are copied back, one run at a time, while the host has a login. With no login on the host or in the container, the run fails before kimi starts. |
-| Antigravity | `managed-code` | Runs `agy login --no-browser` in a PTY with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, reads the Google sign-in link, and accepts the code Google's Antigravity page shows (or the whole return address). The login file `~/.gemini/antigravity-cli/antigravity-oauth-token` marks it authenticated. No saved accounts. | The host login file is copied into the project's persistent Antigravity directory before every run, replacing any login made in the project terminal. Without a host login, a login made with `agy` in the project terminal keeps working. Nothing is copied back. |
+| Claude Code or Codex with another vendor's models (`withclaude-*`, `withcodex-*`) | `managed-api-key` | An admin saves one or more named, write-only API keys per vendor in Settings → Harnesses → **Model providers**. Remote rejects an empty key or one with spaces or control characters, then asks the vendor whether it takes the key before saving it (for MiniMax, a `GET /v1/models` with the key; MiniMax pay-as-you-go and Token Plan keys are both accepted). | Project-only. The account selected on the chat resolves to one key, which is injected as an environment variable into that run (`ANTHROPIC_AUTH_TOKEN` for `withclaude-*`, the vendor's key variable for `withcodex-*`), never on its command line. |
+| Kimi | `managed-device` | Runs `kimi login` (the adapter bridge's device sign-in, from Kimi's manifest), in `$KIMI_CODE_HOME` when the server sets it and `~/.kimi-code` otherwise; any regular file under its `credentials` folder marks it authenticated. Saved accounts keep the whole `credentials` folder, each run in its own `KIMI_CODE_HOME` with the user's `skills` linked in and the host's `config.toml` copied in. Every Kimi command, sign-in and runs on the host and in containers, gets `KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai` and `KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1` (the manifest's `Credentials.Env`), so Kimi uses its global region: sign-in on kimi.ai and the API at api.kimi.ai. Without them a server falls back to the mainland-China region (kimi.com), which asks for a Chinese phone number. | The persistent project home can retain project-only credentials. Before each run the host login's files are copied in when newer than the container's; after each successful project run the container's are copied back, one run at a time, while the host has a login. With no login on the host or in the container, the run fails before kimi starts. |
+| Antigravity | `managed-code` | Runs `agy login --no-browser` in a PTY with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, reads the Google sign-in link, and accepts the code Google's Antigravity page shows (or the whole return address). The login file `~/.gemini/antigravity-cli/antigravity-oauth-token` marks it authenticated. Saved accounts keep that file; agy has no variable that moves its home, so each saved account runs with a `HOME` of its own holding its `.gemini`, with the default home's `config`, skills, settings, and instructions and the rest of the user home linked in. | The host login file is copied into the project's persistent Antigravity directory before every run, replacing any login made in the project terminal. Without a host login, a login made with `agy` in the project terminal keeps working. Nothing is copied back. |
 
 Claude, Codex, Kimi, and `withclaude-*`/`withcodex-*` identities are not per
 Remote user. Claude, Codex, and the `withclaude-*`/`withcodex-*` harnesses can
@@ -147,15 +147,16 @@ Refresh tokens rotate, so a host copy left behind would be signed out by the
 host CLI's next refresh. The `withclaude-*` and `withcodex-*` harnesses
 resolve the selected key directly and likewise support concurrent account use. Inactive
 credentials stay in `agent-accounts.json` and are never
-returned by the API. Kimi and Antigravity each have one managed host login.
+returned by the API. Kimi and Antigravity keep saved accounts like Claude and
+Codex, and run on the host login while no account is active.
 Antigravity's host login is copied into every project, where anyone with the
 project's terminal can read it; a login made in a project terminal stays
 project-local and is shared with everyone who can access that project.
 
 ## Saved accounts
 
-Claude, Codex, and the `withclaude-*` and `withcodex-*` harnesses keep named
-credentials in a saved-account vault.
+Claude, Codex, Kimi, Antigravity, and the `withclaude-*` and `withcodex-*`
+harnesses keep named credentials in a saved-account vault.
 The composer stores an optional `accountId` on the chat, and the provider
 adapter resolves it at run time. The account lifecycle
 belongs to the service layer; the provider packages supply only the
@@ -164,7 +165,7 @@ credential mechanics:
 | Owner | Responsibility |
 | --- | --- |
 | `AccountVault` and `AccountService` in [`harness/service/auth`](../../../backend/internal/features/harness/service/auth/account_service.go) | The account set and default account, label and activation rules, account logins, isolated run snapshots and capture, legacy run leases, startup reconciliation, and every write to the store |
-| `AccountStore` in [`stores/fileauth`](../../../backend/internal/stores/fileauth/store.go) | `agent-accounts.json` in `DATA_DIR`: one account set per provider, mode `0600` |
+| `AccountStore` in [`harness/storage`](../../../backend/internal/features/harness/storage/store.go) | `agent-accounts.json` in `DATA_DIR`: one account set per provider, mode `0600` |
 | Provider `AccountCredentials` | Reading and writing the host login, provider validation, and the stable account identity a credential records |
 | Provider `AccountLoginFlow` and `AccountLogin` | Running the CLI login in an isolated location and collecting what it wrote |
 
@@ -181,6 +182,8 @@ resolve the selected opaque key directly instead of materializing a file.
 | --- | --- | --- | --- |
 | Claude | The subscription entries of `.credentials.json` and the `oauthAccount` profile from the CLI's global config; other entries, such as MCP server tokens, stay on the host. Identity is the profile's `accountUuid`; its email, which can change, stands in only for a profile without one. The adapter's `AccountKeeper` says this; the `runner` bridge reads and writes the files. | `claude auth status` in a private `CLAUDE_CONFIG_DIR`, plus an expiry check. Local only; Anthropic is not asked. | A new account login replaces a pending one, because an abandoned code login never finishes on its own. |
 | Codex | `auth.json`. Identity is the ChatGPT account (`tokens.account_id`, else the ID token's `chatgpt_account_id` claim) and user (`chatgpt_user_id`, else `user_id`); the email claim stands in only for a token without a user ID. | The Codex app server refreshes and reads the account through OpenAI. | While an account login is pending, canonical-host imports, activations, and legacy runs are refused, because some builds, such as the Snap package, ignore the isolated `CODEX_HOME` and write the host `auth.json`, which the login then restores (`LoginMayWriteHost`). Saved-account runs use their private home and do not depend on the canonical file. |
+| Kimi | Every file of the `credentials` folder, which Kimi names after the region it signed in to. Identity is the tokens' `user_id` claim, else their subject. | The saved refresh token must not have expired; Kimi has no headless account check, so a revoked login shows on its next run. | An account login runs `kimi login` in a private `KIMI_CODE_HOME`. The `config.toml` it writes is copied to the host home when the host has none, so account runs find their provider and models. |
+| Antigravity | `antigravity-cli/antigravity-oauth-token`, agy's whole login file. Identity is its `id_token_email`. | `agy models` in a private `HOME`, which agy answers only with a working Google login. | An account login runs `agy login --no-browser` with a private `HOME`, since agy has no variable that moves its home. |
 | `withclaude-*`, `withcodex-*` | One opaque vendor API key per record; only its label and validation timestamp are exposed. | The vendor's key check from [`vendors/`](../../../backend/internal/features/harness/integration/vendors/), which generates nothing. | The API-key form creates a named account or reconnects an existing one. No credential file or provider login subprocess is involved. |
 
 Two identities name the same account when they share at least one identifier
@@ -404,7 +407,7 @@ Relevant code:
 - saved-account lifecycle and model:
   `backend/internal/features/harness/service/auth/{account_service,accounts}.go`;
 - saved-account persistence (`agent-accounts.json`):
-  `backend/internal/stores/fileauth/store.go`;
+  `backend/internal/features/harness/storage/store.go`;
 - provider configurations: `backend/internal/features/harness/integration/<provider>/auth.go`,
   with Codex's account credentials and isolated logins in the same package;
   for harnesses on the adapter contract, the sign-in methods in their
@@ -412,10 +415,10 @@ Relevant code:
   `backend/internal/features/harness/integration/runner/{signin,accounts,logins,access}.go`,
   with Claude's account logins in `integration/claude/{accounts,account_validation}.go`;
 - host-authoritative credential push:
-  `backend/internal/integration/containers/credentials/files.go`;
+  `backend/internal/features/container/integration/credentials/files.go`;
 - HTTP catalog/actions:
-  `backend/internal/transport/http/handlers/agent_auth_handler.go`;
-- status WebSockets: `backend/internal/transport/ws/agent_auth_socket.go`;
+  `backend/internal/features/harness/transport/sign_in.go`;
+- status WebSockets: `backend/internal/features/harness/transport/socket.go`;
 - frontend orchestration:
   `frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts` and
   `frontend/src/modules/harnesses/ui/HarnessAuthSettings.tsx`.

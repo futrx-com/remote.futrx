@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
 )
 
 // containerCLI is the installer's view of LXD: commands run inside a
@@ -20,7 +20,7 @@ type containerCLI struct {
 
 // run invokes one lxc command bounded by timeout.
 func (c containerCLI) run(ctx context.Context, timeout time.Duration, args ...string) (string, error) {
-	return command.RunWithTimeout(ctx, c.runner, timeout, args...)
+	return corelxd.RunWithTimeout(ctx, c.runner, timeout, args...)
 }
 
 // exec runs cmd inside container with env applied.

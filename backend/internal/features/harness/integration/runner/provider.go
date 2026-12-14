@@ -25,7 +25,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // provider is the service.Provider the bridge builds for one adapter. A
@@ -194,12 +193,13 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 
 // settingsAssets returns the sign-in method's Settings files, read from the
 // host's CLI home, as assets for the CLI home home in a project container,
-// while the host holds the login, and nil otherwise. The assets publish the
-// host's copy into the container, where a project cannot change what the
-// host or other projects use. A setting the host lacks is skipped.
-func (p *provider) settingsAssets(home string) ([]provisioning.RuntimeAsset, error) {
+// while the host holds the login or the run uses a saved account (account),
+// and nil otherwise. The assets publish the host's copy into the container,
+// where a project cannot change what the host or other projects use. A
+// setting the host lacks is skipped.
+func (p *provider) settingsAssets(home string, account bool) ([]provisioning.RuntimeAsset, error) {
 	settings := p.method.Credentials.Settings
-	if len(settings) == 0 || !loginPresent(p.manifest, p.method, p.host) {
+	if len(settings) == 0 || (!account && !loginPresent(p.manifest, p.method, p.host)) {
 		return nil, nil
 	}
 	hostHome := hostCLIHome(p.manifest, p.host)
@@ -311,7 +311,7 @@ func (p *provider) SkillFolders(workspace string) []service.SkillFolder {
 
 // HistoryInput uses the adapter's HistoryImporter, or quotes the history in
 // the prompt.
-func (p *provider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+func (p *provider) HistoryInput(history harness.History, prompt string) (string, string, error) {
 	if importer, ok := p.harness.(adapter.HistoryImporter); ok {
 		return importer.HistoryInput(history, prompt)
 	}
@@ -423,7 +423,7 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 	}
 	assets = append(assets, spec.Assets...)
 	if t.target.Container != nil {
-		settings, err := p.settingsAssets(at.Home)
+		settings, err := p.settingsAssets(at.Home, t.home != nil)
 		if err != nil {
 			return err
 		}
@@ -501,10 +501,16 @@ func (p *provider) prepareProject(ctx context.Context, t *turn, at *adapter.Laun
 		ExcludedSecrets:    reservedVariables(p.manifest, p.method),
 		RuntimeEnvironment: t.req.RuntimeEnv,
 	}}
-	if t.home != nil && len(p.manifest.Home.Shared) > 0 {
+	if t.home != nil && (len(p.manifest.Home.Shared) > 0 || p.manifest.Home.ViaHOME) {
 		accountHome, sharedHome, shared := t.home.container, containerHome(p.manifest), p.manifest.Home.Shared
 		t.target.Wrap = func(name string, args []string) (string, []string) {
-			return linkSharedInContainer(p.manifest.ID, accountHome, sharedHome, shared, name, args)
+			if len(shared) > 0 {
+				name, args = linkSharedInContainer(p.manifest.ID, accountHome, sharedHome, shared, name, args)
+			}
+			if p.manifest.Home.ViaHOME {
+				name, args = linkUserHomeInContainer(p.manifest.ID, userHomeOf(p.manifest, accountHome, path.Dir), containerUserHome, topFolder(p.manifest.Home.Dir), name, args)
+			}
+			return name, args
 		}
 	}
 	t.binary = p.binary
@@ -578,6 +584,7 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 		go p.forwardAnswers(t, session)
 	}
 	outcome, runErr := session.Wait()
+	events.abandoned(outcome.AbandonedJobs)
 	if ctx.Err() != nil {
 		if outcome.Result == adapter.ResultInterrupted && outcome.Last.Interrupted {
 			// The CLI ended the stopped turn itself: report it, with what
@@ -734,11 +741,15 @@ func (p *provider) machine(target harnessruntime.Target, binary, home, workDir s
 }
 
 // containerPrefix returns the variables every container command in the CLI
-// home home starts with: HOME; the home variable, unless the CLI keeps
-// files beside its home and home is the default one; and the sign-in
-// method's credential variables.
+// home home starts with: HOME, which is the user home holding an isolated
+// home of a CLI found through HOME (Home.ViaHOME); the home variable,
+// unless the CLI keeps files beside its home and home is the default one;
+// and the sign-in method's credential variables.
 func (p *provider) containerPrefix(home string, isolated bool) []string {
 	prefix := []string{"HOME=" + containerUserHome}
+	if p.manifest.Home.ViaHOME && isolated {
+		prefix = []string{"HOME=" + userHomeOf(p.manifest, home, path.Dir)}
+	}
 	if p.manifest.Home.EnvVar != "" && (isolated || len(p.manifest.Home.Beside) == 0) {
 		prefix = append(prefix, p.manifest.Home.EnvVar+"="+home)
 	}

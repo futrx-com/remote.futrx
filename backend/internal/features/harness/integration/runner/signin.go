@@ -353,10 +353,15 @@ func cliEnvironment(base []string, manifest adapter.Manifest, method adapter.Sig
 
 // homeEnvironment returns base for any command of the CLI on the host that
 // uses method in the CLI home home, such as an isolated account home: the
-// stripped variables removed, the home variable set to home, and the
+// stripped variables removed, the home variable set to home, or HOME to the
+// user home holding it for a CLI found through HOME (Home.ViaHOME), and the
 // method's credential variables set.
 func homeEnvironment(base []string, manifest adapter.Manifest, method adapter.SignInMethod, home string) []string {
-	environment := setVariable(withoutVariables(base, method.Credentials.StripEnv), manifest.Home.EnvVar+"="+home)
+	variable := manifest.Home.EnvVar + "=" + home
+	if manifest.Home.ViaHOME {
+		variable = "HOME=" + userHomeOf(manifest, home, filepath.Dir)
+	}
+	environment := setVariable(withoutVariables(base, method.Credentials.StripEnv), variable)
 	for _, entry := range method.Credentials.Env {
 		environment = setVariable(environment, entry)
 	}

@@ -9,29 +9,26 @@ import (
 
 // routes are the handlers the router mounts. A nil one is skipped.
 type routes struct {
-	Chats               routeRegistrar
-	Projects            routeRegistrar
-	Applications        routeRegistrar
-	Users               routeRegistrar
-	AgentAuth           routeRegistrar
-	HarnessCapabilities routeRegistrar
-	UserSettings        routeRegistrar
-	Push                routeRegistrar
-	EmailSettings       routeRegistrar
-	Server              routeRegistrar
-	Skills              routeRegistrar
-	AgentApplications   routeRegistrar
-	WorkspaceFiles      routeRegistrar
-	ChatWS              socketRegistrar
-	WorkspaceWS         socketRegistrar
-	AgentAuthWS         socketRegistrar
-	Auth                routeRegistrar
-	Middleware          wrapper
-	Static              http.Handler
-	Usage               routeRegistrar
-	HarnessQuota        routeRegistrar
-	Permissions         routeRegistrar
-	Audit               routeRegistrar
+	Chats             routeRegistrar
+	Projects          routeRegistrar
+	Applications      routeRegistrar
+	Users             routeRegistrar
+	Harness           routeRegistrar
+	UserSettings      routeRegistrar
+	Push              routeRegistrar
+	EmailSettings     routeRegistrar
+	Server            routeRegistrar
+	AgentApplications routeRegistrar
+	WorkspaceFiles    routeRegistrar
+	ChatWS            socketRegistrar
+	WorkspaceWS       socketRegistrar
+	HarnessWS         socketRegistrar
+	Auth              routeRegistrar
+	Middleware        wrapper
+	Static            http.Handler
+	Usage             routeRegistrar
+	Permissions       routeRegistrar
+	Audit             routeRegistrar
 }
 
 // routeRegistrar mounts HTTP routes: every feature's transport Handler.
@@ -67,16 +64,13 @@ func newRouter(handlers routes) http.Handler {
 	register(handlers.Projects)
 	register(handlers.Applications)
 	register(handlers.Users)
-	register(handlers.AgentAuth)
-	register(handlers.HarnessCapabilities)
+	register(handlers.Harness)
 	register(handlers.UserSettings)
 	register(handlers.Push)
 	register(handlers.EmailSettings)
 	register(handlers.Server)
-	register(handlers.Skills)
 	register(handlers.AgentApplications)
 	register(handlers.Usage)
-	register(handlers.HarnessQuota)
 	register(handlers.Permissions)
 	register(handlers.Audit)
 	register(handlers.WorkspaceFiles)
@@ -88,8 +82,8 @@ func newRouter(handlers routes) http.Handler {
 	if handlers.WorkspaceWS != nil {
 		handlers.WorkspaceWS.RegisterRoutes(mux, upgrader)
 	}
-	if handlers.AgentAuthWS != nil {
-		handlers.AgentAuthWS.RegisterRoutes(mux, upgrader)
+	if handlers.HarnessWS != nil {
+		handlers.HarnessWS.RegisterRoutes(mux, upgrader)
 	}
 	if handlers.Auth != nil {
 		handlers.Auth.RegisterRoutes(mux)

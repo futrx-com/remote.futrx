@@ -10,7 +10,8 @@ import (
 // manifest describes agy to the platform: it runs on the host and in
 // project containers; resumes conversations (it has no headless fork); has a
 // plan mode; signs in with a Google account through Remote, which runs
-// `agy login --no-browser` and copies the login into projects; reads skills
+// `agy login --no-browser` and copies the login into projects; lets users
+// keep several saved accounts, each run with a HOME of its own; reads skills
 // from the workspace's .agents/skills and its own folders, invoking selected
 // ones as /<name> (https://antigravity.google/docs/skills); manages plugins;
 // offers its sandbox, a named agent, and extra workspace folders as
@@ -44,10 +45,14 @@ func manifest() adapter.Manifest {
 			Instructions: signInInstructions,
 			// agy prints a Google link and reads the code the user pastes,
 			// or the whole return address.
-			Login:       adapter.LoginCommand{Args: []string{"login", "--no-browser"}, URLPattern: loginURLPattern},
-			Credentials: adapter.Credentials{Files: []string{loginFile}, Env: []string{fileLoginStorage}},
+			Login:         adapter.LoginCommand{Args: []string{"login", "--no-browser"}, URLPattern: loginURLPattern},
+			Credentials:   adapter.Credentials{Files: []string{loginFile}, Env: []string{fileLoginStorage}},
+			SavedAccounts: true,
 		}}},
-		Home:  adapter.Home{Dir: homeDir},
+		// agy finds its home only in HOME, so each saved account runs with a
+		// HOME of its own, sharing the user's settings, rules, plugins, and
+		// skills.
+		Home:  adapter.Home{Dir: homeDir, ViaHOME: true, Shared: sharedHomeEntries()},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{
 			{Root: adapter.SkillRootWorkspace, Path: adapter.ProjectSkillsFolder},
@@ -79,4 +84,11 @@ func manifest() adapter.Manifest {
 			ContainerPath: "/root/" + stateDirUnderHome,
 		}},
 	}
+}
+
+// sharedHomeEntries are the entries of agy's default home that every saved
+// account's home links to: its configuration (rules, plugins, MCP servers,
+// and skills), settings, skills, and global instructions.
+func sharedHomeEntries() []string {
+	return []string{"config", skillsDir, "antigravity-cli/" + skillsDir, "antigravity-cli/settings.json", "GEMINI.md", "AGENTS.md"}
 }

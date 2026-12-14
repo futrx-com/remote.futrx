@@ -59,3 +59,8 @@ var ErrUnusableSetting = errors.New("the setting file cannot be published")
 // ErrNoAPIKey means a run of an api-key harness found no key the caller may
 // use.
 var ErrNoAPIKey = errors.New("no API key")
+
+// ErrForeignLoginFile means an adapter's AccountKeeper wrote a login file
+// that is neither a credential file nor a file directly inside the
+// credential folder.
+var ErrForeignLoginFile = errors.New("the login names a file outside the credentials")

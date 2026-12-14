@@ -225,6 +225,23 @@ A loose chat probes any Antigravity state configured on the Remote host, but
 Remote provides no host `agy` sign-in UI and loose chats have no usable project
 Terminal. Use a project chat for the supported Antigravity sign-in flow.
 
+## Background tasks
+
+Open **Agent activity** above the composer to see foreground and background
+subagents. Select **View** beside an agent, then expand a command to read
+the full command and its recorded output. Other tools show their inputs and
+results. The harness decides which agents to use and what to run. The panel
+is read-only and can only show calls the harness reports.
+
+Subagents stay visible after they finish and when you send another prompt.
+Load older messages to see delegations from earlier turns. The panel also
+shows background jobs from the latest prompt. If there are no subagents,
+the panel is called **Background tasks**.
+
+A reply can arrive while a task is still running. You can queue your next
+prompt while the session finishes. **Unknown** means Remote cannot verify the
+outcome. Check the result before repeating work that could have side effects.
+
 ## Running-state rules
 
 - A chat permits one active prompt run at a time.

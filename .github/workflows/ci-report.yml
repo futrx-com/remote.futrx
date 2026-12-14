@@ -6,14 +6,13 @@
 # reads the run's result and the report artifact as data, and uses the script
 # from the default branch.
 #
-# GitHub only starts workflow_run workflows that exist on the default branch,
-# so this takes effect once it is merged into main.
+# GitHub runs workflow_run from the default branch (currently qa).
 name: CI report
 
 on:
   workflow_run:
-    workflows: [CI]
-    # requested: CI started on a new commit, so `ready to merge` comes off.
+    workflows: [CI, PR review]
+    # requested: CI started on a new commit, so positive readiness labels come off.
     # completed: label and comment on the result.
     types: [requested, completed]
 
@@ -21,8 +20,9 @@ permissions: {}
 
 jobs:
   clear-ready:
-    name: clear ready to merge (forks)
+    name: clear readiness labels (forks)
     if: >-
+      github.event.workflow_run.name == 'CI' &&
       github.event.action == 'requested' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name != github.repository
@@ -36,7 +36,7 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
-      - name: Remove ready to merge until this commit passes
+      - name: Remove readiness labels until this commit passes
         uses: actions/github-script@v9
         with:
           script: |
@@ -53,6 +53,7 @@ jobs:
   report:
     name: label and comment on the PR (forks)
     if: >-
+      github.event.workflow_run.name == 'CI' &&
       github.event.action == 'completed' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name != github.repository &&
@@ -95,3 +96,31 @@ jobs:
               headRepo: run.head_repository.full_name,
               rejected: run.conclusion === "failure",
             });
+
+  review:
+    name: refresh review status (forks)
+    if: >-
+      github.event.workflow_run.name == 'PR review' &&
+      github.event.action == 'completed' &&
+      github.event.workflow_run.head_repository.full_name != github.repository &&
+      contains(fromJSON('["pull_request", "pull_request_review"]'), github.event.workflow_run.event)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const { refreshReadiness } = require("./.github/scripts/pr-labels.cjs");
+            const { findPullRequest } = require("./.github/scripts/ci-report.cjs");
+            const run = context.payload.workflow_run;
+            const { owner, repo } = context.repo;
+            const number = await findPullRequest(github, owner, repo, run.head_sha, run.head_repository.full_name);
+            if (number) await refreshReadiness({ github, core, context, number, headSha: run.head_sha });

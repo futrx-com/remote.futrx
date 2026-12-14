@@ -22,7 +22,7 @@ import (
 //
 // Not claimed, and why:
 //   - Host chats: the host's Claude Code belongs to the Claude harness.
-//   - Steering, background jobs, and interactions: print mode takes one
+//   - Steering and interactions: print mode takes one
 //     prompt, and Remote approves every tool.
 //   - Importing or probing incoming history: handoffs into Claude Code
 //     quote the history in the prompt.
@@ -37,7 +37,7 @@ func manifest(vendor vendor) adapter.Manifest {
 		Install: install,
 		Features: adapter.Features{
 			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
-			Turns:    adapter.TurnFeatures{PlanMode: true},
+			Turns:    adapter.TurnFeatures{BackgroundJobs: true, PlanMode: true},
 			Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
 			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: vendor.Quota != nil},
 		},

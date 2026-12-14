@@ -16,6 +16,8 @@ type Event struct {
 	// Content is the chat event of EventContent: text, reasoning, tool
 	// calls, usage, quota, or native context.
 	Content *service.Event
+	// Background identifies a late tool result that belongs to a completed turn.
+	Background bool
 	// SessionID is the native session of EventSessionIdentified, used to
 	// resume or fork it.
 	SessionID string

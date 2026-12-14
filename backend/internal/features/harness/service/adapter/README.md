@@ -19,11 +19,11 @@ for options, MCP servers, extensions, and input are `service/options/`,
 `module.Factory` the platform registers; it runs harnesses that sign in
 externally, with a pasted code, with a device code, with an API key, or not at
 all, with the login in files or in a folder, refreshed by runs or not; saved
-accounts of a pasted-code or device-code login kept in files, each run in its
-own isolated home, and named API keys; with every login's plan limits read for
-a harness that has them. It refuses saved accounts of a login kept in a
-folder, a login kept in both files and a folder, and a key form other than
-one secret field (`ErrUnsupportedSignIn`).
+accounts of a pasted-code or device-code login kept in files or a folder,
+each run in its own isolated home, and named API keys; with every login's plan
+limits read for a harness that has them. It refuses a login kept in both files
+and a folder, and a key form other than one secret field
+(`ErrUnsupportedSignIn`).
 
 ## Required
 
@@ -137,10 +137,18 @@ login file next to its default home rather than in it, such as Claude's
 server's home to beside the container's. A run uses one method, named in
 `LaunchContext.Method` and `Login.Method`.
 
-With `SavedAccounts` on a pasted-code login kept in files, the platform
+With `SavedAccounts` on a pasted-code or device-code login, the platform
 keeps each account's login in its account store and runs it in an isolated
 copy of the CLI home, one per account, project, and native conversation,
-with the default home's `Home.Shared` entries linked in. The caller must be
+with the default home's `Home.Shared` entries linked in and the server's
+`Credentials.Settings` files copied in (published as assets in a project).
+A login kept in a folder (`Credentials.Directory`) is the whole folder: the
+account's home holds exactly its files. The home is moved with
+`Home.EnvVar`; a CLI that has no such variable and finds its home only in
+`HOME`, such as agy, sets `Home.ViaHOME`, and each isolated home is then
+`Home.Dir` inside a user home of its own, which runs get as `HOME`, with
+every other entry of the real user home linked in so tools still find the
+user's settings. The caller must be
 allowed to use the account before and again after the run is prepared; a
 run on the default login, while no account is active, holds it so accounts
 cannot change under it. Logins, imports, activations, and validations go

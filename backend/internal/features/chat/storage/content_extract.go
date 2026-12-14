@@ -18,17 +18,28 @@ type contentReader struct{ *Store }
 func (s contentReader) readDisplayEvent(ctx context.Context, branch string, seq int64) (chat.Event, error) {
 	var event chat.Event
 	var base []byte
+	// Older Claude events kept delegation IDs only in the native message.
+	// Read just the two IDs without materializing the raw tool payload.
+	var parentID, agentID string
 	var input, output string
 	var inputBytes, outputBytes int64
 	err := s.db.QueryRowContext(ctx, `SELECT json_remove(payload_json,'$.raw','$.native','$.input','$.output','$.data'),
  coalesce(substr(payload_json -> '$.input',1,?),''),coalesce(length(CAST(payload_json -> '$.input' AS BLOB)),0),
- coalesce(substr(json_extract(payload_json,'$.output'),1,?),''),coalesce(length(CAST(json_extract(payload_json,'$.output') AS BLOB)),0)
- FROM events WHERE branch_id=? AND seq=?`, chat.TranscriptInlineFieldBytes, chat.TranscriptInlineFieldBytes, branch, seq).Scan(&base, &input, &inputBytes, &output, &outputBytes)
+ coalesce(substr(json_extract(payload_json,'$.output'),1,?),''),coalesce(length(CAST(json_extract(payload_json,'$.output') AS BLOB)),0),
+ CASE WHEN event_type='tool_use_start' THEN coalesce(substr(json_extract(payload_json,'$.raw.parent_tool_use_id'),1,256),'') ELSE '' END,
+ CASE WHEN event_type='tool_use_end' THEN coalesce(substr(json_extract(payload_json,'$.raw.tool_use_result.agentId'),1,256),'') ELSE '' END
+ FROM events WHERE branch_id=? AND seq=?`, chat.TranscriptInlineFieldBytes, chat.TranscriptInlineFieldBytes, branch, seq).Scan(&base, &input, &inputBytes, &output, &outputBytes, &parentID, &agentID)
 	if err != nil {
 		return event, err
 	}
 	if err = json.Unmarshal(base, &event); err != nil {
 		return event, err
+	}
+	if event.ParentToolUseID == "" {
+		event.ParentToolUseID = parentID
+	}
+	if event.AgentID == "" {
+		event.AgentID = agentID
 	}
 	if inputBytes > chat.TranscriptInlineFieldBytes {
 		event.Input, _ = json.Marshal(map[string]any{"preview": utf8Prefix(input, chat.TranscriptInlineFieldBytes), "truncated": true, "contentRef": contentReference(branch, seq, "tool_input", "")})

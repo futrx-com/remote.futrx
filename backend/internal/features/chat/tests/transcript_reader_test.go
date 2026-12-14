@@ -87,3 +87,50 @@ func TestAppendItemPreservesCurrentAndPreviousNativePayloads(t *testing.T) {
 		})
 	}
 }
+
+func TestBackgroundTaskReplaysLatestObservation(t *testing.T) {
+	store := testStore(t)
+	makeChat(t, store, "abcd")
+	for _, ev := range []chat.Event{
+		{T: 1, Type: "user", Text: "run checks"},
+		{T: 2, Type: "system", Subtype: "init"},
+		{T: 3, Type: "system", Subtype: "background_task", ID: "test", Status: "running"},
+		{T: 4, Type: "system", Subtype: "background_wait"},
+		{T: 5, Type: "system", Subtype: "background_task", ID: "test", Status: "failed", Data: json.RawMessage(`{"id":"test","output":"failed"}`)},
+	} {
+		if _, err := store.AppendEvent(testContext, "abcd", ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page, err := store.ReadTranscriptPage(testContext, "abcd", chat.TranscriptPageQuery{})
+	if err != nil || len(page.Turns) != 1 {
+		t.Fatalf("page %+v error %v", page, err)
+	}
+	events := page.Turns[0].Events
+	if len(events) != 3 || events[1].Status != "failed" || events[2].Subtype != "background_wait" || len(events[1].Data) == 0 {
+		t.Fatal(events)
+	}
+}
+
+func TestTranscriptProjectsLegacyClaudeDelegationIDs(t *testing.T) {
+	store := testStore(t)
+	makeChat(t, store, "abcd")
+	for _, ev := range []chat.Event{
+		{T: 1, Type: "user", Text: "check"},
+		{T: 2, Type: "tool_use_start", ID: "agent", Name: "Agent"},
+		{T: 3, Type: "tool_use_start", ID: "bash", Name: "Bash", Input: json.RawMessage(`{"command":"pwd"}`), Raw: json.RawMessage(`{"parent_tool_use_id":"agent"}`)},
+		{T: 4, Type: "tool_use_end", ID: "agent", Raw: json.RawMessage(`{"tool_use_result":{"agentId":"worker"}}`)},
+	} {
+		if _, err := store.AppendEvent(testContext, "abcd", ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page, err := store.ReadTranscriptPage(testContext, "abcd", chat.TranscriptPageQuery{})
+	if err != nil || len(page.Turns) != 1 {
+		t.Fatalf("page %+v error %v", page, err)
+	}
+	events := page.Turns[0].Events
+	if len(events) != 4 || events[2].ParentToolUseID != "agent" || events[3].AgentID != "worker" || events[2].Raw != nil || events[3].Raw != nil {
+		t.Fatalf("projected events %+v", events)
+	}
+}

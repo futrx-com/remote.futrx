@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // runStore is the Store's conversation runtime: preparing a run's native
@@ -99,7 +98,7 @@ func (s runStore) PrepareRun(ctx context.Context, input chat.RunPreparation) (ch
 	if src := prepared.Source; src != nil {
 		h, through := prepared.History, src.EvidenceSeq
 		// Read the captured branch only when a native export leaves a gap.
-		prepared.ReadRetained = func(ctx context.Context, after int64) ([]conversation.Record, error) {
+		prepared.ReadRetained = func(ctx context.Context, after int64) ([]chat.HistoryRecord, error) {
 			after = max(after, h.AfterSeq)
 			if after >= through {
 				return nil, nil
@@ -281,7 +280,7 @@ func (s runStore) prepareRunLocked(ctx context.Context, input chat.RunPreparatio
 		ContextTokens:        session.ContextTokens,
 		NativeCheckpoint:     checkpoint,
 		NativeConversationID: session.NativeConversationID,
-		History:              conversation.History{BranchID: branch, AfterSeq: session.HistoryThroughSeq, ThroughSeq: tail},
+		History:              chat.History{BranchID: branch, AfterSeq: session.HistoryThroughSeq, ThroughSeq: tail},
 	}
 	prepared.Source, err = handoffSource(ctx, tx, prepared, sessions)
 	if err != nil {

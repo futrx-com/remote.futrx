@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { backgroundActivity } from "@/modules/chat/services/backgroundActivity.ts";
+import type { BackgroundActivity } from "@/modules/chat/models/backgroundTask.ts";
+import {
+  useMemo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "preact/hooks";
 import { chatService } from "@/modules/chat/services/chatService.ts";
 import { CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT } from "@/core/constants/api.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
@@ -23,6 +31,7 @@ import { chatComposerSessionStore } from "@/modules/chat/state/persistent/compos
 import { useChatTranscriptWindow } from "@/modules/chat/hooks/useChatTranscriptWindow.ts";
 
 interface UseChatResult {
+  background: BackgroundActivity;
   meta: ChatMeta | null;
   blocks: ChatMessageBlock[];
   hydratedTextPart: HydratedTextPart | null;
@@ -433,6 +442,14 @@ export function useChat(chatId: string): UseChatResult {
   return {
     meta,
     blocks: renderState.blocks,
+    background: useMemo(
+      () =>
+        backgroundActivity(
+          renderState.events,
+          !hasNewer && wsReady && synced && status === "streaming",
+        ),
+      [hasNewer, renderState.events, wsReady, synced, status],
+    ),
     hydratedTextPart: hydratedTextPartRef.current,
     eventCount: renderState.eventCount,
     hasOlder: renderState.hasOlder,

@@ -22,7 +22,6 @@ import (
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 	usertransport "github.com/futrx-com/remote.futrx.com/internal/features/user/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
 // usersAuditLog records the user directory's audit entries.
@@ -74,9 +73,9 @@ func TestAdminUsersRoutes(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	authService, err := service.NewAuth(
+	authService, err := NewAuth(
 		ctx, authDir, userservice.New(usersStore), "https://remote.example.com",
-		service.AuthOptions{
+		AuthOptions{
 			PendingLoginTTL: 5 * time.Minute, EnrollmentTTL: 10 * time.Minute, RecoveryCodeCount: 10,
 			SessionHistoryLimit: 20, SetupTokenTTL: 30 * time.Minute,
 		},

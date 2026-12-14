@@ -53,6 +53,7 @@ const (
 	appServerArchiveRequestID
 	appServerInjectRequestID
 	appServerUnarchiveRequestID
+	appServerTerminalsRequestID
 )
 
 // An Exchange's handshake has the first request ID, and its calls the

@@ -28,9 +28,7 @@ Every signed-in user reads and changes only their own settings.
 ## Depends on
 
 - `features/harness/service` and `harness/service/module`: provider IDs, execution
-  scopes, and preference validation.
-- `config/constants`: the default approval and sandbox policies. These move to
-  `harness` when it migrates.
+  scopes, preference validation, and the default approval and sandbox policies.
 - The harness provider catalog, passed to `New`: which providers are installed,
   where they can run, and each scope's default provider.
 - `core/transport`: the signed-in caller the auth middleware attached, whose

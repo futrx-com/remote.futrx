@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 type applicationPromptProvider struct {
@@ -26,7 +26,7 @@ type applicationPromptProvider struct {
 	output   []string
 }
 
-func (*applicationPromptProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+func (*applicationPromptProvider) HistoryInput(history harness.History, prompt string) (string, string, error) {
 	return harnessservice.PromptWithHistory(history, prompt)
 }
 
