@@ -214,7 +214,7 @@ An application with only a UI capability:
 | `backend` | object | no | Overrides the defaults for the Go backend whose executable entry point is `backend/main.go`. See below. |
 | `publishers` | object[] | no | Event families the backend may publish. Publisher names are local; Remote qualifies them as `applications.<application-id>.<publisher>`. See below. |
 | `subscriptions` | object[] | no | Canonically named event families delivered to running backend instances. See below. |
-| `permissions` | object[] | no | Up to 16 permissions that administrators can grant, registered as `app.<id>.<action>`. Each has `action`, `description`, `scope` and optional `baseline`. See [26 — Application permissions](26-application-permissions.md). Supported from the next Remote release; older releases reject the field. |
+| `permissions` | object[] | no | Up to 16 permissions that administrators can grant, registered as `app.<id>.<action>`. Each has `action`, `description`, `scope` and optional `baseline`. See [26 — Application permissions](26-application-permissions.md). See chapter 26 for availability. |
 | `source` | string | — | **Response-only.** The server sets `uploaded` for an entry from the package store (a marketplace release) or `builtin` for one compiled into the binary; declaring this field in `application.json` is rejected. |
 
 ### `port`

@@ -1,6 +1,6 @@
 # 26 — Application permissions
 
-> **Status: implemented.** Supported from the next Remote release. Older
+> **Status: implemented.** Available from the next Remote release. Older
 > releases reject `permissions` as an unknown field, so do not publish a
 > package that uses it until that release is out. Design, decisions and follow-ups:
 > [issue #531](https://github.com/futrx-com/remote.futrx/issues/531).
@@ -48,6 +48,9 @@ needs. Remote owns the keys, the storage and the decisions.
 | `scope` | yes | `project` or `platform`. `project` needs `"project"` in the app's `scopes`; `platform` needs `"global"`. `provider-account` is reserved for Remote. |
 | `baseline` | no | `none` (default), `admin`, `authenticated`, or `project-member`. This is the decision when no role or assignment matches. `project-member` requires `scope: "project"`. |
 
+`platform` is shown as "Server-wide" in the UI and applies to global
+installations.
+
 An application may declare at most 16 permissions. Unknown fields are
 rejected, so `delegable` is not accepted: every application key is
 non-delegable in this version. Loading fails with an error that names the
@@ -94,16 +97,20 @@ What a caller without the grant sees:
 | UI extension listing | The installation is left out. No error. |
 | Agent tools | The installation's tools are not offered. A tool call that is refused is answered as an agent access failure. |
 
-Every refusal is the same answer. A permission that cannot be evaluated (an
-unregistered key, an unsupported scope, an unavailable store) is a refusal,
-never a grant. A route whose installed application is no longer in the catalog
-answers `404` and is never admitted.
+Refusals and failures:
+- Every refusal is the same answer.
+- A permission that cannot be evaluated (an unregistered key, an unsupported
+  scope, an unavailable store) is a refusal, never a grant.
+- A route whose installed application is no longer in the catalog answers
+  `404` and is never admitted.
 
-Remote writes an audit entry named `application.open` for each web request to
-an installation whose application declares the matching reserved action. It
-records the actor, the application and instance ids, and the outcome
-(`application access denied` on refusal). That is one entry per proxied
-request, as for the built-in `workspace.application.open`.
+Audit:
+- Remote writes `application.open` for each web request to an installation
+  whose application declares the matching reserved action.
+- The entry records the actor, the application and instance ids, and the
+  outcome (`application access denied` on refusal).
+- That is one entry per proxied request, as for the built-in
+  `workspace.application.open`.
 
 When an application declares neither, access stays as it is today:
 - a project member can use a project installation;
@@ -117,32 +124,12 @@ declared keys needs a policy migration and is a separate decision.
 ## Checking other actions in the backend
 
 Every other action is checked by the application itself. Remote evaluates
-every key in the application's own namespace for the signed-in user, at the
-installation's scope. It then stamps the granted actions on the caller:
-
-```go
-func (a *API) Share(ctx context.Context, req applications.Request) (applications.Response, error) {
-	if !req.Caller.Can("share") { // app.<id>.share granted at this installation's scope
-		return applications.Response{Status: 403}, nil
-	}
-	// ...
-}
-```
-
-On the wire this is `caller.permissions`, a JSON array of bare action names
-such as `["share"]`, omitted when empty. `Caller.Can(action)` reports whether
-an action is in it. See
+the application's own keys for the signed-in user at the installation's scope,
+and stamps the granted actions on `Request.Caller` (`Permissions`, `Can`).
+Only this application's actions are listed, and administrators hold all of
+them. Browser and agent calls get the same list. The code sample and wire
+format are in
 [15 — Application backends](15-application-backends.md#caller-permissions).
-
-`Caller.Permissions` lists only this application's granted actions, and only
-those whose declared scope matches the installation: project actions for a
-project installation, platform actions for a global one. Remote overwrites it
-on every request, so an application cannot read another application's keys or
-Remote's own keys. Administrators are always granted everything, as elsewhere
-in Remote. Agent calls to the backend carry the same list, decided for the user
-the agent grant was issued to.
-
-A backend built before the field existed ignores it.
 
 ## Lifecycle
 
@@ -169,14 +156,17 @@ list and the assignments list, and it can be removed there. It applies again if
 the same key comes back. Code-owned keys keep today's strict behaviour, and an
 unknown code-owned key still stops startup.
 
-Only administrators can add or change `app.*` rules in a role. A rule already
-stored in the role may be carried unchanged through an edit by anyone allowed
-to edit it. A new inert rule cannot be added.
+Editing rules:
+- Only administrators can add or change `app.*` rules in a role.
+- A rule already stored in the role may be carried unchanged through an edit
+  by anyone allowed to edit it.
+- A new inert rule cannot be added.
 
-Remote stores no second copy of the manifest's permissions: the installed
-manifest is the source of truth. Stored packages are read again under the
-strict schema after an upgrade, so a stored manifest that happens to carry
-`permissions` activates them.
+Source of truth:
+- Remote stores no second copy of the manifest's permissions. The installed
+  manifest is the source of truth.
+- Stored packages are read again under the strict schema after an upgrade, so
+  a stored manifest that happens to carry `permissions` activates them.
 
 ### Who holds an application key
 
@@ -186,6 +176,30 @@ role is seeded once, before any application is installed. It never contains
 `baseline`, or through a role, assignment or binding an administrator adds. To
 take a baseline grant away from every member, an administrator adds an explicit
 deny rule to the `member` role.
+
+## Administering an application
+
+For administrators. Everything is in Settings → Permissions. Application keys
+are listed under "Applications".
+
+| Task | Steps |
+|---|---|
+| Deny an application to all members | Roles → edit the `member` role → under Applications set `app.<id>.<action>` to **Deny** → save. This covers every non-administrator who has no other platform role. A user with another platform role skips the `member` role, so add a **Deny** assignment for that user. |
+| Let only some users in | Leave the key at its baseline `none` (or set the `member` role to **Deny**). Create a role with the key set to **Allow**, then bind it to each user at the installation's scope (Role bindings → Bind role). Or add an **Allow** assignment per user and scope (Assignments). A user's own **Allow** overrides a **Deny** on the `member` role. |
+| Reinstall or update an application | Rules are kept while it is gone and show "Application not installed". They apply again when the same key is registered again. An update that drops an action does the same for that action. |
+| Remove a stale rule | Roles → edit the role → "Application not installed" → Remove. For an assignment: Assignments → Remove. |
+
+Notes:
+- Only administrators can add or change `app.*` rules in roles.
+- Among a user's own assignments and bound roles, a deny beats an allow. A user's own allow still overrides a deny on the `member` role.
+- Administrators are never denied.
+
+## For application authors: changing actions
+
+- Never rename an action. A rename orphans every rule administrators wrote.
+- Add the new action and keep the old one for at least one release.
+- Describe the effect on existing rules in the upgrade notes.
+- Remove the old action in a later release. Its rules become inert.
 
 ## Compatibility
 
@@ -205,6 +219,4 @@ deny rule to the `member` role.
   in the install dialog and on installed rows, after the package is fetched.
 - No acknowledgement is asked when an update widens permissions.
 - Removing a package does not offer to delete its rules.
-- Each check loads policy state again, and a backend call makes one check for
-  `use` plus one for each declared action of the installation's scope.
 - UI extensions do not receive the granted actions.
