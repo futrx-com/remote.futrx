@@ -4,12 +4,12 @@ import (
 	"os"
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	"github.com/futrx-com/remote.futrx.com/internal/server"
-	"github.com/futrx-com/remote.futrx.com/internal/server/integration/hostinfo"
-	"github.com/futrx-com/remote.futrx.com/internal/server/integration/updatecli"
-	"github.com/futrx-com/remote.futrx.com/internal/server/integration/versiontelemetry"
-	serverservice "github.com/futrx-com/remote.futrx.com/internal/server/service"
-	servertransport "github.com/futrx-com/remote.futrx.com/internal/server/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/server"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/server/integration/hostinfo"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/server/integration/updatecli"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/server/integration/versiontelemetry"
+	serverservice "github.com/futrx-com/remote.futrx.com/internal/modules/server/service"
+	servertransport "github.com/futrx-com/remote.futrx.com/internal/modules/server/transport"
 )
 
 // newServerRoutes returns the server routes: version, updates, and telemetry.

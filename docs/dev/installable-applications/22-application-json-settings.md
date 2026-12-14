@@ -29,14 +29,14 @@ install script and, if needed, its application backend.
 
 ## Source and verification
 
-- [backend/internal/applications/service/catalog.go](../../../backend/internal/applications/service/catalog.go)
-- [backend/internal/applications/tests/catalog_infra_test.go](../../../backend/internal/applications/tests/catalog_infra_test.go)
-- [backend/internal/applications/service/application_validation.go](../../../backend/internal/applications/service/application_validation.go)
-- [backend/internal/applications/tests/environment_test.go](../../../backend/internal/applications/tests/environment_test.go)
-- [backend/internal/applications/service/install.go](../../../backend/internal/applications/service/install.go)
-- [backend/internal/applications/service/application.go](../../../backend/internal/applications/service/application.go)
-- [backend/internal/applications/service/service.go](../../../backend/internal/applications/service/service.go)
-- [backend/internal/applications/transport/handler.go](../../../backend/internal/applications/transport/handler.go)
+- [backend/internal/modules/applications/service/catalog.go](../../../backend/internal/modules/applications/service/catalog.go)
+- [backend/internal/modules/applications/tests/catalog_infra_test.go](../../../backend/internal/modules/applications/tests/catalog_infra_test.go)
+- [backend/internal/modules/applications/service/application_validation.go](../../../backend/internal/modules/applications/service/application_validation.go)
+- [backend/internal/modules/applications/tests/environment_test.go](../../../backend/internal/modules/applications/tests/environment_test.go)
+- [backend/internal/modules/applications/service/install.go](../../../backend/internal/modules/applications/service/install.go)
+- [backend/internal/modules/applications/service/application.go](../../../backend/internal/modules/applications/service/application.go)
+- [backend/internal/modules/applications/service/service.go](../../../backend/internal/modules/applications/service/service.go)
+- [backend/internal/modules/applications/transport/handler.go](../../../backend/internal/modules/applications/transport/handler.go)
 - [frontend/src/modules/applications/models/application.ts](../../../frontend/src/modules/applications/models/application.ts)
 - [frontend/src/modules/applications/tests/services/prepareInstallRequest.test.ts](../../../frontend/src/modules/applications/tests/services/prepareInstallRequest.test.ts)
 - [frontend/src/modules/applications/services/prepareInstallRequest.ts](../../../frontend/src/modules/applications/services/prepareInstallRequest.ts)
@@ -55,6 +55,6 @@ Verify valid and invalid direct API requests and the multiline editor.
 
 ### Responsibility boundaries
 
-- [application_load.go](../../../backend/internal/applications/service/application_load.go) — Loads and validates default files before catalog validation.
-- [environment.go](../../../backend/internal/applications/service/environment.go) — Validates structured environment values without performing installation.
+- [application_load.go](../../../backend/internal/modules/applications/service/application_load.go) — Loads and validates default files before catalog validation.
+- [environment.go](../../../backend/internal/modules/applications/service/environment.go) — Validates structured environment values without performing installation.
 - [useApplicationInstallForm.ts](../../../frontend/src/modules/applications/hooks/useApplicationInstallForm.ts) — Owns form state and submission; the dialog renders fields and the request service validates the payload.

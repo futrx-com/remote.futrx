@@ -18,8 +18,8 @@ import (
 	"time"
 
 	remoteapp "github.com/futrx-com/remote.futrx.com/internal/app"
-	"github.com/futrx-com/remote.futrx.com/internal/applications"
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 

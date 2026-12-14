@@ -9,17 +9,17 @@ import (
 	"testing"
 	"time"
 
-	auth "github.com/futrx-com/remote.futrx.com/internal/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/harness/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
-	projectstorage "github.com/futrx-com/remote.futrx.com/internal/project/storage"
-	projecttransport "github.com/futrx-com/remote.futrx.com/internal/project/transport"
-	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/workspaceaccess/service"
+	auth "github.com/futrx-com/remote.futrx.com/internal/modules/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/modules/auth/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
+	projectstorage "github.com/futrx-com/remote.futrx.com/internal/modules/project/storage"
+	projecttransport "github.com/futrx-com/remote.futrx.com/internal/modules/project/transport"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/modules/workspaceaccess/service"
 )
 
 // TestProjectCreateIsAudited is the end-to-end check on the whole path the

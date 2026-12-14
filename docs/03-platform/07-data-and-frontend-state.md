@@ -394,8 +394,8 @@ The initial snapshot is filtered to permitted projects for members. Current live
 ## Code map
 
 - Store composition: each feature's service opens its own storage (`Open`); see [Backend guardrails](../../.development/guardrails/backend/README.md)
-- Chat store: [`backend/internal/chat/storage/store.go`](../../backend/internal/chat/storage/store.go)
-- Project store: [`backend/internal/project/storage/store.go`](../../backend/internal/project/storage/store.go)
+- Chat store: [`backend/internal/modules/chat/storage/store.go`](../../backend/internal/modules/chat/storage/store.go)
+- Project store: [`backend/internal/modules/project/storage/store.go`](../../backend/internal/modules/project/storage/store.go)
 - Scheduled-task persistence and clock: [`applications/scheduled-tasks/backend/api/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/backend/api/)
 - Workspace context: [`frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx`](../../frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx)
 - Workspace data hook: [`frontend/src/modules/workspace/hooks/useWorkspaceData.ts`](../../frontend/src/modules/workspace/hooks/useWorkspaceData.ts)

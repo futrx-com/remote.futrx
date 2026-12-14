@@ -2,8 +2,8 @@ package app
 
 import (
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	workspacefilesservice "github.com/futrx-com/remote.futrx.com/internal/workspacefiles/service"
-	workspacefilestransport "github.com/futrx-com/remote.futrx.com/internal/workspacefiles/transport"
+	workspacefilesservice "github.com/futrx-com/remote.futrx.com/internal/modules/workspacefiles/service"
+	workspacefilestransport "github.com/futrx-com/remote.futrx.com/internal/modules/workspacefiles/transport"
 )
 
 // newWorkspaceFiles builds the workspace files module, which opens its host

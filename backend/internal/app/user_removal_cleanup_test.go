@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/push"
-	pushservice "github.com/futrx-com/remote.futrx.com/internal/push/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/push"
+	pushservice "github.com/futrx-com/remote.futrx.com/internal/modules/push/service"
 )
 
 type cleanupProjectRepository struct {

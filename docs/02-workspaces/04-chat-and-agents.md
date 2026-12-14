@@ -65,7 +65,7 @@ Only one prompt may run in a chat while the current backend process owns its in-
 ```mermaid
 flowchart LR
     Request["Provider-neutral run request"] --> Runtime["module.Runtime"]
-    Runtime --> Provider["Selected internal/harness/integration adapter"]
+    Runtime --> Provider["Selected internal/modules/harness/integration adapter"]
     Provider -->|project chat| Prep["Factory-owned ProjectPreparer"]
     Prep -->|prepared target + secrets| Provider
     Provider -->|project chat| Cmd["runtime.BuildContainerCommand"]
@@ -84,7 +84,7 @@ browser and scheduled-tool enablement, and short-lived backend runtime
 environment.
 
 The compiled-in integrations are composed through validated provider-owned
-factories. Each `backend/internal/harness/integration/<id>/factory.go` attaches
+factories. Each `backend/internal/modules/harness/integration/<id>/factory.go` attaches
 the provider's provisioning `Profile()` separately from its public descriptor
 and declares the provider-neutral extension contract: stable ID and label,
 default-provider flag, host/project execution scopes, authentication
@@ -109,7 +109,7 @@ auth binding; mutable runtime and auth state is fresh for every catalog build.
 validation rejects inconsistent IDs, auth bindings, multiple defaults, project
 modules without profiles, invalid preparation policy, fork without resume,
 external-auth gate providers, and duplicate or overlapping persistent mounts.
-Registration order is explicit in `builtin.CLIs` (`internal/harness/integration/builtin`) and is preserved
+Registration order is explicit in `builtin.CLIs` (`internal/modules/harness/integration/builtin`) and is preserved
 in provisioning, runtime, authentication, and capability views.
 `Catalog.Build` exposes those live views through one `module.Runtime`; adding
 an integration does not depend on package `init` hooks. Every registered
@@ -124,7 +124,7 @@ shared instruction destination, workspace-skill compatibility links, and any
 non-secret runtime assets or browser MCP templates. The built-ins define their module and provisioning
 policy in protected provider-local `factory*.go`, `profile*.go`, `install*.go`,
 `provisioning*.go`, `constants.go`, and `assets/` paths under
-`internal/harness/integration`.
+`internal/modules/harness/integration`.
 Changes there require a minor/major full-infrastructure release.
 
 Execution scope is enforced at the service boundary. `host` permits loose-chat
@@ -400,16 +400,16 @@ See [conversation storage](../dev/conversation-storage.md).
 
 ## Code map
 
-- Chat service: [`backend/internal/chat/service/service.go`](../../backend/internal/chat/service/service.go)
-- Run service: [`backend/internal/run/service/service.go`](../../backend/internal/run/service/service.go)
-- Run hub: [`backend/internal/run/service/hub.go`](../../backend/internal/run/service/hub.go)
-- Harness runtime contracts: [`backend/internal/harness/service/provider.go`](../../backend/internal/harness/service/provider.go)
-- Harness module contract and runtime: [`backend/internal/harness/service/module/`](../../backend/internal/harness/service/module/)
-- Harness authentication: [`backend/internal/harness/service/auth/`](../../backend/internal/harness/service/auth/)
-- Harness registration: [`backend/internal/harness/integration/builtin/builtin.go`](../../backend/internal/harness/integration/builtin/builtin.go)
-- Provider-owned adapters and factories: [`backend/internal/harness/integration/`](../../backend/internal/harness/integration/)
-- Project-run preparation: [`backend/internal/harness/service/execution/`](../../backend/internal/harness/service/execution/)
-- Capability catalog: [`backend/internal/harness/service/capability/`](../../backend/internal/harness/service/capability/)
+- Chat service: [`backend/internal/modules/chat/service/service.go`](../../backend/internal/modules/chat/service/service.go)
+- Run service: [`backend/internal/modules/run/service/service.go`](../../backend/internal/modules/run/service/service.go)
+- Run hub: [`backend/internal/modules/run/service/hub.go`](../../backend/internal/modules/run/service/hub.go)
+- Harness runtime contracts: [`backend/internal/modules/harness/service/provider.go`](../../backend/internal/modules/harness/service/provider.go)
+- Harness module contract and runtime: [`backend/internal/modules/harness/service/module/`](../../backend/internal/modules/harness/service/module/)
+- Harness authentication: [`backend/internal/modules/harness/service/auth/`](../../backend/internal/modules/harness/service/auth/)
+- Harness registration: [`backend/internal/modules/harness/integration/builtin/builtin.go`](../../backend/internal/modules/harness/integration/builtin/builtin.go)
+- Provider-owned adapters and factories: [`backend/internal/modules/harness/integration/`](../../backend/internal/modules/harness/integration/)
+- Project-run preparation: [`backend/internal/modules/harness/service/execution/`](../../backend/internal/modules/harness/service/execution/)
+- Capability catalog: [`backend/internal/modules/harness/service/capability/`](../../backend/internal/modules/harness/service/capability/)
 - Frontend chat hook: [`frontend/src/modules/chat/hooks/useChat.ts`](../../frontend/src/modules/chat/hooks/useChat.ts)
 
 ### Prompt authors

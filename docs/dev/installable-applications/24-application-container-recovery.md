@@ -43,13 +43,13 @@ idempotent. See [17 — Versions and upgrades](17-versions-and-upgrades.md).
 ## Source and verification
 
 - [backend/cmd/upgrade-workspaces/main.go](../../../backend/cmd/upgrade-workspaces/main.go)
-- [backend/internal/applications/integration/containerinstall/installer.go](../../../backend/internal/applications/integration/containerinstall/installer.go)
-- [backend/internal/applications/tests/containerinstall_test.go](../../../backend/internal/applications/tests/containerinstall_test.go)
-- [backend/internal/applications/service/instance_lock.go](../../../backend/internal/applications/service/instance_lock.go)
-- [backend/internal/applications/service/upgrade.go](../../../backend/internal/applications/service/upgrade.go)
-- [backend/internal/applications/tests/upgrade_test.go](../../../backend/internal/applications/tests/upgrade_test.go)
-- [backend/internal/project/service/service.go](../../../backend/internal/project/service/service.go)
-- [backend/internal/project/tests/service_start_test.go](../../../backend/internal/project/tests/service_start_test.go)
+- [backend/internal/modules/applications/integration/containerinstall/installer.go](../../../backend/internal/modules/applications/integration/containerinstall/installer.go)
+- [backend/internal/modules/applications/tests/containerinstall_test.go](../../../backend/internal/modules/applications/tests/containerinstall_test.go)
+- [backend/internal/modules/applications/service/instance_lock.go](../../../backend/internal/modules/applications/service/instance_lock.go)
+- [backend/internal/modules/applications/service/upgrade.go](../../../backend/internal/modules/applications/service/upgrade.go)
+- [backend/internal/modules/applications/tests/upgrade_test.go](../../../backend/internal/modules/applications/tests/upgrade_test.go)
+- [backend/internal/modules/project/service/service.go](../../../backend/internal/modules/project/service/service.go)
+- [backend/internal/modules/project/tests/service_start_test.go](../../../backend/internal/modules/project/tests/service_start_test.go)
 - [backend/internal/app/composition.go](../../../backend/internal/app/composition.go)
 
 The included unit tests verify decisions and generated requests/commands.
@@ -65,4 +65,4 @@ running/stopped apps, then check restoration and explicit stopped-app Start.
 
 ### Responsibility boundaries
 
-- [restore.go](../../../backend/internal/applications/service/restore.go) — Owns project restoration and the per-instance lock; upgrade.go continues to own package-version upgrades.
+- [restore.go](../../../backend/internal/modules/applications/service/restore.go) — Owns project restoration and the per-instance lock; upgrade.go continues to own package-version upgrades.

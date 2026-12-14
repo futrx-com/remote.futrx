@@ -7,17 +7,17 @@ normalizes those answers, and exposes one catalog to every client.
 
 The main contracts are:
 
-- [`harness.CapabilityProvider`](../../../backend/internal/harness/service/provider.go) and the
+- [`harness.CapabilityProvider`](../../../backend/internal/modules/harness/service/provider.go) and the
   normalized models in
-  [`capability_model.go`](../../../backend/internal/harness/service/capability_model.go);
+  [`capability_model.go`](../../../backend/internal/modules/harness/service/capability_model.go);
 - the host/container command boundary in
-  [`internal/harness/integration/runtime/capability_command.go`](../../../backend/internal/harness/integration/runtime/capability_command.go);
+  [`internal/modules/harness/integration/runtime/capability_command.go`](../../../backend/internal/modules/harness/integration/runtime/capability_command.go);
 - aggregation, authorization, deadlines, and descriptor decoration in
-  [`harness/service/capability/service.go`](../../../backend/internal/harness/service/capability/service.go);
+  [`harness/service/capability/service.go`](../../../backend/internal/modules/harness/service/capability/service.go);
 - completed-result caching in
-  [`cache.go`](../../../backend/internal/harness/service/capability/cache.go) and
+  [`cache.go`](../../../backend/internal/modules/harness/service/capability/cache.go) and
   in-flight request coalescing in
-  [`flight.go`](../../../backend/internal/harness/service/capability/flight.go).
+  [`flight.go`](../../../backend/internal/modules/harness/service/capability/flight.go).
 
 ## Request and discovery flow
 
@@ -66,7 +66,7 @@ Capability discovery deliberately bypasses `harness.ProjectPreparer` and
 `runtime.BuildContainerCommand`: it does not reconcile lifecycle, provision
 CLIs or credentials, publish workspace assets, or load project secrets.
 Provider probes use
-[`runtime.NewCapabilityCommand`](../../../backend/internal/harness/integration/runtime/capability_command.go)
+[`runtime.NewCapabilityCommand`](../../../backend/internal/modules/harness/integration/runtime/capability_command.go)
 to run directly on the host or in the already-running selected container.
 
 The cache key is `host` or
@@ -100,7 +100,7 @@ never parses a provider protocol.
 | --- | --- | --- |
 | Claude | Runs local `/model` through the adapter's `Machine`, parses its available selection aliases, and resolves each alias to a versioned display label with up to four workers. It runs `/effort` in parallel. | `--help` can supply effort choices. Failure to read `/model` uses the conservative built-in selection catalog; unresolved aliases keep fallback labels and a warning. Fast mode is exposed only on eligible Auto/Opus choices. |
 | Codex | Starts `codex app-server`, initializes the experimental API, reads every paginated `model/list` page, and requests `collaborationMode/list`. Model records retain per-model efforts, service tiers, and defaults. | `codex debug models` is the structured model fallback when app-server discovery fails. It cannot supply collaboration modes, so the result carries a warning. Total failure returns an Auto-only fallback. Capability probes explicitly clear `OPENAI_API_KEY`. |
-| Claude Code or Codex with another vendor's models (`withclaude-*`, `withcodex-*`) | Returns the vendor's fixed model list from the catalog in [`vendors/`](../../../backend/internal/harness/integration/vendors/) (for MiniMax: `MiniMax-M4`, `MiniMax-M3.1-Flash`, `MiniMax-M3`), the first as default, with Default/Plan modes and no efforts. It is project-scoped and performs no discovery probe. | Without a saved key the same list is returned as a fallback with a warning to add a key in Settings → Harnesses; chats do not list the harness until it has one. |
+| Claude Code or Codex with another vendor's models (`withclaude-*`, `withcodex-*`) | Returns the vendor's fixed model list from the catalog in [`vendors/`](../../../backend/internal/modules/harness/integration/vendors/) (for MiniMax: `MiniMax-M4`, `MiniMax-M3.1-Flash`, `MiniMax-M3`), the first as default, with Default/Plan modes and no efforts. It is project-scoped and performs no discovery probe. | Without a saved key the same list is returned as a fallback with a warning to add a key in Settings → Harnesses; chats do not list the harness until it has one. |
 | Kimi | Reads `kimi provider list --json` through the adapter's `Machine`; the plain `provider list` supplies the configured default. Aliases and their overrides are normalized into model records. Only Default mode is offered: kimi refuses `--plan` with `--prompt`. | Failure of the JSON catalog returns an Auto-only fallback. Failure of only the plain command preserves models and adds a warning. |
 | Antigravity | Parses `agy models` (1.5.29 prints `id<TAB>label` per model on stdout, and "Fetching available models..." on stderr: the ID is what `--model` takes, the label is shown; a line without a tab is both) and effort/mode choices from `agy --help`. | When the model command fails, the adapter returns fallback controls plus an `unavailableReason` pointing to sign-in in Remote's harness settings. |
 
@@ -219,11 +219,11 @@ the probe sees the container's new state.
 When changing discovery or cache behavior, keep tests close to the owning
 layer:
 
-- provider probe/parser tests under `backend/internal/harness/integration/<provider>/`;
+- provider probe/parser tests under `backend/internal/modules/harness/integration/<provider>/`;
 - aggregation, timeout, fallback, cache, authorization, and flight tests under
-  `backend/internal/harness/service/capability/`;
+  `backend/internal/modules/harness/service/capability/`;
 - HTTP query/error mapping in
-  `backend/internal/harness/tests/transport_capabilities_test.go`;
+  `backend/internal/modules/harness/tests/transport_capabilities_test.go`;
 - page-memory coalescing and invalidation in
   `frontend/src/core/state/memory/tests/harnessCapabilityCatalogStore.test.ts`;
 - selector correction in `frontend/src/modules/chat/tests/services/agentCapabilityState.test.ts`.

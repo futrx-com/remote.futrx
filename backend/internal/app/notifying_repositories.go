@@ -3,13 +3,13 @@ package app
 import (
 	"context"
 
-	"github.com/futrx-com/remote.futrx.com/internal/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
-	"github.com/futrx-com/remote.futrx.com/internal/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
-	pushservice "github.com/futrx-com/remote.futrx.com/internal/push/service"
-	runservice "github.com/futrx-com/remote.futrx.com/internal/run/service"
-	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/workspacehub/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
+	pushservice "github.com/futrx-com/remote.futrx.com/internal/modules/push/service"
+	runservice "github.com/futrx-com/remote.futrx.com/internal/modules/run/service"
+	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/modules/workspacehub/service"
 )
 
 // notifyingChatRepository is the chat repository every service writes through.

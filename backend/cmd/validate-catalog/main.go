@@ -18,7 +18,7 @@ import (
 	"os"
 	"path/filepath"
 
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/applications/service"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
 func main() {

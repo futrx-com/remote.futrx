@@ -96,13 +96,13 @@ var rules = map[string]rule{
 	},
 	ruleModuleTests: {
 		"module has no tests",
-		"Add tests in internal/<name>/tests/ (package tests).",
+		"Add tests in internal/modules/<name>/tests/ (package tests).",
 		"Tests and coverage",
 		"A module's tests live in `tests/` and test it through its exported API.",
 	},
 	ruleTestPlacement: {
 		"test file outside tests/",
-		"A module's tests live in internal/<name>/tests/, and that folder holds only _test.go files.",
+		"A module's tests live in internal/modules/<name>/tests/, and that folder holds only _test.go files.",
 		"Modules",
 		"Every test for the module, as package `tests`. Only `_test.go` files.",
 	},
@@ -198,7 +198,7 @@ var rules = map[string]rule{
 	},
 	ruleLegacyFreeze: {
 		"Go file in a legacy folder",
-		"Put new backend code in internal/<name>/ or internal/core/. The legacy internal/integration/ directory is frozen.",
+		"Put new backend code in internal/modules/<name>/ or internal/core/. The legacy internal/integration/ directory is frozen.",
 		"Where code goes",
 		"The legacy `internal/integration/` directory is frozen. Do not add Go files there.",
 	},

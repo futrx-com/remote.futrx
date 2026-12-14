@@ -10,8 +10,8 @@ files, or the harness's compaction state.
 ## Ownership and schema
 
 `internal/stores/sqlitechat` implements the chat repository and run persistence
-ports. `internal/harness/service` owns common runtime contracts;
-`internal/harness/integration/<provider>` owns native protocol translation.
+ports. `internal/modules/harness/service` owns common runtime contracts;
+`internal/modules/harness/integration/<provider>` owns native protocol translation.
 The prompt service coordinates history delivery, without putting SQL inside
 harness adapters.
 
@@ -48,7 +48,7 @@ missing authoritative table fails closed instead of recreating history.
 ## Transcript reads and search
 
 The chat service's
-[`TranscriptReader`](../../backend/internal/chat/service/service.go) port reads
+[`TranscriptReader`](../../backend/internal/modules/chat/service/service.go) port reads
 pages and expanded content. Its SQLite implementation in
 [`transcript_reader.go`](../../backend/internal/stores/sqlitechat/transcript_reader.go)
 locates the requested items through event indexes and assembles them on demand;
@@ -176,7 +176,7 @@ Handoffs read the prepared event fields directly.
 ## Existing native sessions
 
 For a short list of the supported handoff cases, with diagrams, see
-[Handoff scenarios](../../backend/internal/harness/service/compaction/README.md).
+[Handoff scenarios](../../backend/internal/modules/harness/service/compaction/README.md).
 
 The migration keeps the native session of the chat's last selected provider
 and marks its bookmark at the imported history tail as `legacy_assumed`.
@@ -214,7 +214,7 @@ covers that turn. A completed session on the active branch can also supply
 its current head. A failed destination attempt cannot become the giver
 merely by appending a user message.
 
-The `Compaction` service in `backend/internal/run/service` owns handoff policy; each harness declares how it takes part through the contract in `backend/internal/harness/service/compaction`.
+The `Compaction` service in `backend/internal/modules/run/service` owns handoff policy; each harness declares how it takes part through the contract in `backend/internal/modules/harness/service/compaction`.
 It creates a child compactor bound to the giver's account, session and checkpoint.
 Each harness declares its `NewCompactor` factory, optional model `Tokenizer` and
 `IsContextLimit` error recognizer in its integration's `compaction.go`.
@@ -230,7 +230,7 @@ already holds, in a handoff the giver received from a third harness
 records of the turns after the receiver's bookmark. A fresh receiver
 receives the full readable snapshot. Each harness declares its
 compaction rules in its adapter manifest (`Compaction`, defined once as
-`compaction.Rules` in `backend/internal/harness/service/compaction`),
+`compaction.Rules` in `backend/internal/modules/harness/service/compaction`),
 and Remote applies the receiver's rules to every handoff:
 
 - The input must fit the receiver's handoff budget, a share of its model's

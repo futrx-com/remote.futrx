@@ -19,9 +19,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/applications/service"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 
-	"github.com/futrx-com/remote.futrx.com/internal/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
 // marketplace is a signed release index served from disk, in the layout of

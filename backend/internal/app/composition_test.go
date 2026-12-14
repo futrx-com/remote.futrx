@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	harnessservice "github.com/futrx-com/remote.futrx.com/internal/harness/service"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/harness/service/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/harness/service/module"
-	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/harness/service/provisioning"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
+	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
 )
 
 type stubCLIProvisioner struct{}

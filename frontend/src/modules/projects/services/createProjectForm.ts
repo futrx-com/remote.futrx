@@ -5,7 +5,7 @@ import type {
 } from "@/modules/projects/models/project.ts";
 
 class CreateProjectFormLogic {
-  // Mirrors backend Slugify (internal/project/slug.go), except the empty
+  // Mirrors backend Slugify (internal/modules/project/slug.go), except the empty
   // result stays empty here so validation can reject symbol-only names
   // instead of silently previewing the server's "project" fallback.
   slugify(name: string): string {

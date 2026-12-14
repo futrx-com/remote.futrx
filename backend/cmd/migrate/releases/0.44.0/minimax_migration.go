@@ -25,7 +25,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/futrx-com/remote.futrx.com/internal/project"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
 // The retired harness's provider ID, the ID of the harness that replaced

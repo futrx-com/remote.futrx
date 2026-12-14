@@ -16,7 +16,7 @@ import (
 	"strings"
 )
 
-const internalDir = "internal"
+const modulesDir = "internal/modules"
 
 // Violation is one broken rule. Rule, Path, and Detail identify it in the
 // baseline, so none of them may contain line numbers. Line is where it is,
@@ -35,11 +35,12 @@ func (v Violation) key() string { return v.Rule + "\x00" + v.Path + "\x00" + v.D
 type zone int
 
 const (
-	zoneOther  zone = iota // cmd/, pkg/, and the module root
-	zoneLegacy             // internal/integration/ only
-	zoneModule             // internal/<name>/...
-	zoneCore               // internal/core/<area>/...
-	zoneApp                // internal/app/
+	zoneOther     zone = iota // cmd/, pkg/, and the module root
+	zoneMisplaced             // Go files outside the allowed internal/ directories
+	zoneLegacy                // internal/integration/ only
+	zoneModule                // internal/modules/<name>/...
+	zoneCore                  // internal/core/<area>/...
+	zoneApp                   // internal/app/
 )
 
 const (
@@ -65,7 +66,11 @@ type location struct {
 func locate(dir string) location {
 	loc := location{dir: dir}
 	parts := strings.Split(dir, "/")
-	if len(parts) < 2 || parts[0] != internalDir {
+	if parts[0] != "internal" {
+		return loc
+	}
+	loc.zone = zoneMisplaced
+	if len(parts) < 2 {
 		return loc
 	}
 	switch parts[1] {
@@ -78,12 +83,15 @@ func locate(dir string) location {
 		loc.zone = zoneApp
 	case "integration":
 		loc.zone = zoneLegacy
-	default:
+	case "modules":
+		if len(parts) < 3 {
+			return loc
+		}
 		loc.zone = zoneModule
-		loc.module = parts[1]
-		loc.layer = moduleLayer(parts[2:])
-		if loc.layer == layerService && len(parts) == 4 {
-			loc.sub = parts[3]
+		loc.module = parts[2]
+		loc.layer = moduleLayer(parts[3:])
+		if loc.layer == layerService && len(parts) == 5 {
+			loc.sub = parts[4]
 		}
 	}
 	return loc
@@ -120,7 +128,7 @@ type checker struct {
 	files      []*sourceFile
 	paths      map[string]bool // every file, relative to the root
 	goDirs     map[string]bool // every directory holding Go files
-	modules    map[string]bool // folder names under internal
+	modules    map[string]bool // folder names under internal/modules
 	split      map[string]bool // modules whose service/ has subpackages
 	violations map[string]Violation
 
@@ -208,7 +216,7 @@ func (c *checker) load() error {
 				strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
 				return filepath.SkipDir
 			}
-			if path.Dir(rel) == internalDir && locate(rel).zone == zoneModule {
+			if path.Dir(rel) == modulesDir {
 				c.modules[name] = true
 			}
 			return nil
@@ -250,12 +258,10 @@ func (c *checker) addAt(pos token.Pos, ruleID, filePath, detail, message string)
 }
 
 func (c *checker) checkFile(f *sourceFile) {
-	if f.loc.dir == internalDir {
-		c.add(ruleModuleLayout, f.path, "", "Place Go files in a directory under internal/.")
-		return
-	}
 	c.checkImports(f)
 	switch f.loc.zone {
+	case zoneMisplaced:
+		c.add(ruleModuleLayout, f.path, "", "Place module code under internal/modules/<name>/.")
 	case zoneLegacy:
 		if !f.test {
 			c.add(ruleLegacyFreeze, f.path, "", "")
@@ -867,7 +873,7 @@ func hasDoc(doc *ast.CommentGroup) bool {
 
 func (c *checker) checkModules() {
 	for _, name := range sortedKeys(c.modules) {
-		dir := internalDir + "/" + name
+		dir := modulesDir + "/" + name
 		if !moduleNameRE.MatchString(name) {
 			c.add(ruleModuleName, dir, name, "")
 		}
@@ -959,7 +965,7 @@ func (c *checker) checkDirs() {
 			case layerUnknown:
 				c.add(ruleModuleLayout, dir, "", "")
 			}
-			for _, segment := range strings.Split(strings.TrimPrefix(dir, internalDir+"/"), "/")[1:] {
+			for _, segment := range strings.Split(strings.TrimPrefix(dir, modulesDir+"/"), "/")[1:] {
 				if bannedNames[segment] {
 					c.add(ruleBannedName, dir, segment, "")
 				}

@@ -121,7 +121,7 @@ func report(w io.Writer, fresh, known, stale []Violation, missingQuotes []string
 		listed := known
 		if module != "" {
 			listed = nil
-			prefix := internalDir + "/" + module + "/"
+			prefix := modulesDir + "/" + module + "/"
 			for _, v := range known {
 				if strings.HasPrefix(v.Path, prefix) {
 					listed = append(listed, v)

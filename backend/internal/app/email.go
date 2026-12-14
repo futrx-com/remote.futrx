@@ -1,10 +1,10 @@
 package app
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/email"
-	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/email/integration/smtp"
-	emailservice "github.com/futrx-com/remote.futrx.com/internal/email/service"
-	emailtransport "github.com/futrx-com/remote.futrx.com/internal/email/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/email"
+	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/modules/email/integration/smtp"
+	emailservice "github.com/futrx-com/remote.futrx.com/internal/modules/email/service"
+	emailtransport "github.com/futrx-com/remote.futrx.com/internal/modules/email/transport"
 )
 
 // newEmailRoutes returns the email settings routes.

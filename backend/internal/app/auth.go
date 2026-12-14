@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/auth/integration/googleoauth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
-	authtransport "github.com/futrx-com/remote.futrx.com/internal/auth/transport"
 	coremiddleware "github.com/futrx-com/remote.futrx.com/internal/core/transport/middleware"
-	"github.com/futrx-com/remote.futrx.com/internal/user"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/user/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/auth/integration/googleoauth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/modules/auth/service"
+	authtransport "github.com/futrx-com/remote.futrx.com/internal/modules/auth/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/user"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/modules/user/service"
 )
 
 // userDirectoryAdapter wraps *userservice.Service to satisfy auth.UserDirectory.

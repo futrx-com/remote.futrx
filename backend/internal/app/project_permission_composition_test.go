@@ -5,13 +5,13 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/chat"
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	harnessservice "github.com/futrx-com/remote.futrx.com/internal/harness/service"
-	"github.com/futrx-com/remote.futrx.com/internal/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
-	pushservice "github.com/futrx-com/remote.futrx.com/internal/push/service"
-	"github.com/futrx-com/remote.futrx.com/internal/user"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
+	pushservice "github.com/futrx-com/remote.futrx.com/internal/modules/push/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/user"
 )
 
 const systemCallerProjectID = project.ID("beefcafe")

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/futrx-com/remote.futrx.com/internal/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
-	"github.com/futrx-com/remote.futrx.com/internal/project"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
 // projectChatCleanup adapts the chat service's persistence and run controls to

@@ -9,7 +9,7 @@ import (
 
 	remoteapp "github.com/futrx-com/remote.futrx.com/internal/app"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/harness/service/module"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
 )
 
 // Descriptors returns the descriptor of every harness CLI compiled into

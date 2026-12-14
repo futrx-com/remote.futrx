@@ -18,9 +18,9 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
-	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/harness/integration/builtin"
-	"github.com/futrx-com/remote.futrx.com/internal/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/builtin"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 )
 
 func main() {

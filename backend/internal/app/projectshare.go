@@ -1,6 +1,6 @@
 package app
 
-import projectsharetransport "github.com/futrx-com/remote.futrx.com/internal/projectshare/transport"
+import projectsharetransport "github.com/futrx-com/remote.futrx.com/internal/modules/projectshare/transport"
 
 // newShareRoutes returns the project share link routes.
 func newShareRoutes(deps Dependencies) *projectsharetransport.Handler {

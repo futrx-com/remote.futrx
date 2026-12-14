@@ -8,7 +8,7 @@ declare their small policy differences and still construct native host/project
 CLI arguments, prompt transport, and run/probe protocols.
 
 The contract is defined in
-[`provisioning/profile.go`](../../../backend/internal/harness/service/provisioning/profile.go).
+[`provisioning/profile.go`](../../../backend/internal/modules/harness/service/provisioning/profile.go).
 Each provider passes its profile separately from its public descriptor to
 `module.NewFactory` in `factory.go`. The factory validates and retains a
 defensive snapshot; consumers that only need metadata never receive
@@ -81,7 +81,7 @@ parallel provider list in infrastructure shell.
 ## Version pins and host convergence
 
 All external pins live in
-[`backend/internal/harness/service/provisioning/versions.env`](../../../backend/internal/harness/service/provisioning/versions.env).
+[`backend/internal/modules/harness/service/provisioning/versions.env`](../../../backend/internal/modules/harness/service/provisioning/versions.env).
 `infra/versions.env` is a symlink to it, while the backend embeds the same file
 through `versions.go`. `MustCLIVersion` fails fast on a missing or malformed
 strict semver pin.
@@ -141,7 +141,7 @@ provider state are added through project-specific mounts and provisioning.
 
 The base image is an optimization, not the only readiness check. Before a
 project run, each provider delegates to
-[`harness/service/execution.Preparer`](../../../backend/internal/harness/service/execution/preparer.go),
+[`harness/service/execution.Preparer`](../../../backend/internal/modules/harness/service/execution/preparer.go),
 constructed by the generic module factory with the validated profile and its
 declared `ProjectPreparationPolicy`. Provider callbacks receive the resulting
 `ProjectPreparer`; they do not receive `ProjectResolver` or full container
@@ -284,7 +284,7 @@ See [Versioned workspace migrations](../../04-operations/09-deployment-and-opera
 A one-time change to server state instead uses `host.sh`; see
 [Host migrations](../../04-operations/09-deployment-and-operations.md#host-migrations).
 
-The [`runtimeassets.Adapter`](../../../backend/internal/container/integration/runtimeassets/adapter.go)
+The [`runtimeassets.Adapter`](../../../backend/internal/modules/container/integration/runtimeassets/adapter.go)
 publishes the selected profile's `RuntimeAssets` and any provider-native
 instruction file for the project run. Keeping that adapter out of the shared workspace
 provisioner prevents provider-specific runtime configuration from being
@@ -353,11 +353,11 @@ not sufficient for a profile/toolchain change.
 Release classification rejects an application-only patch when changes touch
 protected infrastructure paths, including:
 
-- `backend/internal/harness/service/provisioning`;
+- `backend/internal/modules/harness/service/provisioning`;
 - provider `assets/`, `factory*.go`, `profile*.go`, `install*.go`, and
-  `provisioning*.go` under `backend/internal/harness/integration`;
-- `backend/internal/harness/integration/builtin` and
-  `backend/internal/harness/service/module`;
+  `provisioning*.go` under `backend/internal/modules/harness/integration`;
+- `backend/internal/modules/harness/integration/builtin` and
+  `backend/internal/modules/harness/service/module`;
 - host-agent installer/runtime and container-image services;
 - the relevant `infra/` installer/updater paths.
 
@@ -395,7 +395,7 @@ public descriptor shape changes, every `infra/tests/*-test.sh`, and
 
 A project container can be recreated while the host's installed-application
 records survive. After the missing-container start path recreates it and syncs
-secrets, `internal/project/service.Service` invokes the application restorer wired in
+secrets, `internal/modules/project/service.Service` invokes the application restorer wired in
 `app/composition.go`. `cmd/upgrade-workspaces` also invokes it after a
 successful workspace upgrade, using both embedded catalog entries and stored packages.
 

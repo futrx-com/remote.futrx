@@ -1,8 +1,8 @@
 package app
 
 import (
-	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/previewaccess/service"
-	previewaccesstransport "github.com/futrx-com/remote.futrx.com/internal/previewaccess/transport"
+	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/modules/previewaccess/service"
+	previewaccesstransport "github.com/futrx-com/remote.futrx.com/internal/modules/previewaccess/transport"
 )
 
 // newPreviewAccessRoutes returns /auth/verify, which reads the browser

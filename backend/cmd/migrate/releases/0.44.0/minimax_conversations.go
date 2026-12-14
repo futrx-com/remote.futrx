@@ -14,8 +14,8 @@ import (
 	"golang.org/x/sys/unix"
 	_ "modernc.org/sqlite"
 
-	"github.com/futrx-com/remote.futrx.com/internal/chat"
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 )
 
 // miniMaxConversationsLock is the file the chat store locks while the backend

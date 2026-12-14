@@ -587,4 +587,4 @@ sudo bash /opt/remote.futrx/infra/upgrade-workspaces.sh --dry-run
 - Updater: [`infra/update.sh`](../../infra/update.sh)
 - Workspace upgrade: [`infra/upgrade-workspaces.sh`](../../infra/upgrade-workspaces.sh)
 - Systemd template: [`infra/templates/remote.futrx.service.tmpl`](../../infra/templates/remote.futrx.service.tmpl)
-- Base-image builder: [`backend/internal/container/service/image/builder.go`](../../backend/internal/container/service/image/builder.go)
+- Base-image builder: [`backend/internal/modules/container/service/image/builder.go`](../../backend/internal/modules/container/service/image/builder.go)

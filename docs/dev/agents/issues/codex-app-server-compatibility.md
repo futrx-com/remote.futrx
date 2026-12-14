@@ -22,7 +22,7 @@ The governing constraint for every item in this document is:
 The protocol reference is the
 [official Codex App Server documentation](https://developers.openai.com/codex/app-server/).
 The exact compatibility baseline is the version pinned in
-[`versions.env`](../../../../backend/internal/harness/service/provisioning/versions.env).
+[`versions.env`](../../../../backend/internal/modules/harness/service/provisioning/versions.env).
 At the time of the audit, the pinned `0.149.1` schema was also compared with
 the then-current `0.152.0` schema to identify forward-compatibility risks.
 
@@ -69,7 +69,7 @@ policy decision.
 Codex server requests such as `item/tool/requestUserInput` carry a JSON-RPC
 request ID. Remote must keep that request pending and answer the same ID after
 the user responds. Instead,
-[`app_server_requests.go`](../../../../backend/internal/harness/integration/codex/app_server_requests.go)
+[`app_server_requests.go`](../../../../backend/internal/modules/harness/integration/codex/app_server_requests.go)
 emits an `AskUserQuestion` tool card and immediately sends an answer containing
 empty arrays for every question.
 
@@ -101,7 +101,7 @@ Required UI-only behavior:
 
 ## CUI-002: approvals and elicitation are policy-decided by Remote
 
-[`app_server_requests.go`](../../../../backend/internal/harness/integration/codex/app_server_requests.go)
+[`app_server_requests.go`](../../../../backend/internal/modules/harness/integration/codex/app_server_requests.go)
 currently accepts command and file approvals in Default mode, declines them in
 Plan mode, and always cancels MCP elicitation. Older approval methods are also
 answered locally. Unknown request methods receive JSON-RPC `-32601`, including
@@ -110,12 +110,12 @@ implement.
 
 The adapter also sends `approvalPolicy: "never"` and unrestricted sandbox
 settings when building both thread and turn requests in
-[`app_server_protocol.go`](../../../../backend/internal/harness/integration/codex/app_server_protocol.go).
+[`app_server_protocol.go`](../../../../backend/internal/modules/harness/integration/codex/app_server_protocol.go).
 Plan mode is a collaboration preset, not an authorization boundary, so it must
 not silently stand in for a user approval policy.
 
 Frontend models mention permission messages, but the chat WebSocket in
-[`chat_socket.go`](../../../../backend/internal/chat/transport/socket.go)
+[`chat_socket.go`](../../../../backend/internal/modules/chat/transport/socket.go)
 accepts only prompt and cancel operations, and
 [`chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/chatStream.ts) has no
 approval-response operation.
@@ -133,13 +133,13 @@ Required UI-only behavior:
 ## CUI-003: the event bridge is a lossy whitelist
 
 The neutral event model in
-[`backend/internal/harness/service/provider.go`](../../../../backend/internal/harness/service/provider.go)
+[`backend/internal/modules/harness/service/provider.go`](../../../../backend/internal/modules/harness/service/provider.go)
 supports session, text, reasoning, basic tool, usage, completion, and error
 events. The Codex parser in
-[`app_server_events.go`](../../../../backend/internal/harness/integration/codex/app_server_events.go)
+[`app_server_events.go`](../../../../backend/internal/modules/harness/integration/codex/app_server_events.go)
 recognizes only a subset of notification methods and item types. Raw envelopes
 are temporarily retained on `harness.Event`, then discarded by
-[`agent_event.go`](../../../../backend/internal/run/service/agent_event.go)
+[`agent_event.go`](../../../../backend/internal/modules/run/service/agent_event.go)
 when events become persisted chat events. The frontend message model in
 [`chatMessage.ts`](../../../../frontend/src/modules/chat/models/chatMessage.ts) consequently
 has no way to render the omitted structures.
@@ -169,9 +169,9 @@ Required UI-only behavior:
 
 The pinned App Server error notification contains a nested `error` object and
 retry metadata such as `willRetry`. Remote's `appServerErrorParams` in
-[`app_server_protocol.go`](../../../../backend/internal/harness/integration/codex/app_server_protocol.go)
+[`app_server_protocol.go`](../../../../backend/internal/modules/harness/integration/codex/app_server_protocol.go)
 expects a top-level `message`. The `error` branch in
-[`app_server_events.go`](../../../../backend/internal/harness/integration/codex/app_server_events.go)
+[`app_server_events.go`](../../../../backend/internal/modules/harness/integration/codex/app_server_events.go)
 therefore drops normal Codex error notifications.
 
 This is not cosmetic: authentication, quota, network, model, and transient
@@ -191,17 +191,17 @@ Required UI-only behavior:
 
 Every terminal status other than literal `failed` is currently projected as a
 successful completion in
-[`app_server_events.go`](../../../../backend/internal/harness/integration/codex/app_server_events.go).
+[`app_server_events.go`](../../../../backend/internal/modules/harness/integration/codex/app_server_events.go).
 That includes `interrupted` and any future non-success terminal state.
 
 Cancel flows through the generic run hub in
-[`hub.go`](../../../../backend/internal/run/service/hub.go) and cancels the
+[`hub.go`](../../../../backend/internal/modules/run/service/hub.go) and cancels the
 process context. Because Codex is launched with `exec.CommandContext` in
 `command.go` (since replaced by the adapter bridge, which now interrupts the turn),
 Remote kills the App Server rather than sending native `turn/interrupt` and
 waiting for its terminal notification. Cancellation is then treated as a clean
 return by
-[`protocol.go`](../../../../backend/internal/harness/integration/codex/protocol.go).
+[`protocol.go`](../../../../backend/internal/modules/harness/integration/codex/protocol.go).
 
 Codex states such as `waitingOnApproval` and `waitingOnUserInput` are ignored.
 The visible running state is Remote's process-local run lock rather than the
@@ -221,11 +221,11 @@ Required UI-only behavior:
 
 Both `item/plan/delta` and agent-message deltas become
 `assistant.delta` in
-[`app_server_events.go`](../../../../backend/internal/harness/integration/codex/app_server_events.go).
+[`app_server_events.go`](../../../../backend/internal/modules/harness/integration/codex/app_server_events.go).
 Completed plan items follow the same path, while structured
 `turn/plan/updated` notifications and step statuses are ignored. The current
 App Server run test in
-[`codexharness_app_server_run_test.go`](../../../../backend/internal/harness/tests/codexharness_app_server_run_test.go)
+[`codexharness_app_server_run_test.go`](../../../../backend/internal/modules/harness/tests/codexharness_app_server_run_test.go)
 explicitly asserts the flattened assistant-text behavior.
 
 The user can read plan prose, but cannot see stable steps, pending/in-progress/
@@ -251,7 +251,7 @@ also truncates the displayed final output to 6,000 characters.
 
 The pinned `dynamicToolCall` completion shape uses `contentItems` and
 `success`, while `appServerItem` currently expects `result` and `error`.
-[`appServerToolOutput`](../../../../backend/internal/harness/integration/codex/app_server_events.go)
+[`appServerToolOutput`](../../../../backend/internal/modules/harness/integration/codex/app_server_events.go)
 therefore commonly collapses rich text, image, or audio output to a status
 string. The generic renderer in
 [`GenericCall.tsx`](../../../../frontend/src/modules/chat/ui/tool-calls/renderers/GenericCall.tsx)
@@ -272,11 +272,11 @@ Required UI-only behavior:
 Uploads are converted to an `Attached files:` prose fragment in
 [`chatAttachmentService.ts`](../../../../frontend/src/modules/chat/services/chatAttachmentService.ts).
 Every turn built by
-[`app_server_protocol.go`](../../../../backend/internal/harness/integration/codex/app_server_protocol.go)
+[`app_server_protocol.go`](../../../../backend/internal/modules/harness/integration/codex/app_server_protocol.go)
 contains exactly one text input even though the pinned protocol supports native
 image, local-image, audio, skill, and mention inputs. Selected skills are also
 injected into prompt text by
-[`run/service/service.go`](../../../../backend/internal/run/service/service.go)
+[`run/service/service.go`](../../../../backend/internal/modules/run/service/service.go)
 instead of being sent as Codex skill inputs.
 
 On output, image-view and image-generation items are ignored, and the frontend
@@ -305,7 +305,7 @@ verifies the fork's latest completed turn before sending input. The source
 thread remains intact; only the retained suffix is supplied as portable context.
 Missing or unsupported checkpoints and missing-thread recovery follow the
 fresh-session path coordinated by
-[`run/service/service.go`](../../../../backend/internal/run/service/service.go).
+[`run/service/service.go`](../../../../backend/internal/modules/run/service/service.go).
 
 The portable history includes user and assistant messages, tool calls/results
 and attachments, with original provider, account, turn and message attribution.
@@ -315,7 +315,7 @@ context with the current prompt rather than inserting native historical turns.
 Reasoning, native protocol envelopes, collaboration telemetry and provider
 compaction state are not transferred. Native input limits can reject large
 transfers. See
-[`chat.ConversationRecords`](../../../../backend/internal/chat/handoffs.go)
+[`chat.ConversationRecords`](../../../../backend/internal/modules/chat/handoffs.go)
 and the [conversation storage guide](../../conversation-storage.md#existing-native-sessions).
 
 Input composed during a run is queued as another Remote turn. Native
@@ -335,8 +335,8 @@ Required UI-only behavior:
 
 The adapter initializes App Server, pages through `model/list`, and queries
 `collaborationMode/list` in
-[`capability_app_server.go`](../../../../backend/internal/harness/integration/codex/capability_app_server.go).
-[`capabilities.go`](../../../../backend/internal/harness/integration/codex/capabilities.go)
+[`capability_app_server.go`](../../../../backend/internal/modules/harness/integration/codex/capability_app_server.go).
+[`capabilities.go`](../../../../backend/internal/modules/harness/integration/codex/capabilities.go)
 then exposes live models, supported reasoning efforts, service tiers, and Plan
 availability. Composer options are driven from that catalog. This is the most
 complete part of the integration.
@@ -368,7 +368,7 @@ Required UI-only behavior:
 
 Remote provides a functional host-managed `codex login --device-auth` flow,
 declared in Codex's
-[`manifest.go`](../../../../backend/internal/harness/integration/codex/manifest.go)
+[`manifest.go`](../../../../backend/internal/modules/harness/integration/codex/manifest.go)
 and run by the adapter bridge, and intentionally rejects host API-key
 authentication so runs use ChatGPT subscription limits. The manifest strips
 `OPENAI_API_KEY` from every run.
@@ -396,7 +396,7 @@ modify the Codex harness.
 ## CUI-012: protocol lifecycle and schema assumptions are brittle
 
 Normal runs correctly send `initialized`, but thread response handling in
-[`protocol.go`](../../../../backend/internal/harness/integration/codex/protocol.go)
+[`protocol.go`](../../../../backend/internal/modules/harness/integration/codex/protocol.go)
 requires both `thread.id` and a top-level `model`. The documented thread
 response contract is thread-centric; treating the extra top-level model as
 mandatory can reject a valid response. Resolved model data should be read from
@@ -405,7 +405,7 @@ requested/discovered model as a safe UI fallback.
 
 The adapter also assumes numeric response IDs from a small fixed set and uses a
 closed parser switch. The legacy `codex exec --json` parser in
-[`parser.go`](../../../../backend/internal/harness/integration/codex/parser.go)
+[`parser.go`](../../../../backend/internal/modules/harness/integration/codex/parser.go)
 is still tested but is not the production App Server path, which can give a
 misleading impression of coverage.
 
@@ -485,11 +485,11 @@ the only persisted representation when doing so destroys Codex semantics.
 
 ## Primary source locations
 
-- [`backend/internal/harness/integration/codex/`](../../../../backend/internal/harness/integration/codex)
-- [`backend/internal/harness/service/provider.go`](../../../../backend/internal/harness/service/provider.go)
-- [`backend/internal/run/`](../../../../backend/internal/run)
-- [`backend/internal/run/service/hub.go`](../../../../backend/internal/run/service/hub.go)
-- [`backend/internal/chat/transport/socket.go`](../../../../backend/internal/chat/transport/socket.go)
+- [`backend/internal/modules/harness/integration/codex/`](../../../../backend/internal/modules/harness/integration/codex)
+- [`backend/internal/modules/harness/service/provider.go`](../../../../backend/internal/modules/harness/service/provider.go)
+- [`backend/internal/modules/run/`](../../../../backend/internal/modules/run)
+- [`backend/internal/modules/run/service/hub.go`](../../../../backend/internal/modules/run/service/hub.go)
+- [`backend/internal/modules/chat/transport/socket.go`](../../../../backend/internal/modules/chat/transport/socket.go)
 - [`frontend/src/modules/chat/models/chat.ts`](../../../../frontend/src/modules/chat/models/chat.ts)
 - [`frontend/src/modules/chat/models/chatMessage.ts`](../../../../frontend/src/modules/chat/models/chatMessage.ts)
 - [`frontend/src/modules/chat/transport/socket/chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/chatStream.ts)

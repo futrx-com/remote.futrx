@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/auth"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/auth/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/auth"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/modules/auth/storage"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	"github.com/futrx-com/remote.futrx.com/internal/user"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/user/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/user"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/modules/user/service"
 )
 
 // userCompositionAudit records the actions the user directory audits.

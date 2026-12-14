@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	projecttransport "github.com/futrx-com/remote.futrx.com/internal/project/transport"
+	projecttransport "github.com/futrx-com/remote.futrx.com/internal/modules/project/transport"
 )
 
 // newProjectRoutes returns the project routes, which also serve the

@@ -3,15 +3,15 @@ package app
 import (
 	"net/http"
 
-	"github.com/futrx-com/remote.futrx.com/internal/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/applications/integration/backendhost"
-	"github.com/futrx-com/remote.futrx.com/internal/applications/integration/containerinstall"
-	"github.com/futrx-com/remote.futrx.com/internal/applications/integration/hostports"
-	"github.com/futrx-com/remote.futrx.com/internal/applications/integration/hosttools"
-	"github.com/futrx-com/remote.futrx.com/internal/applications/integration/marketplace"
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/backendhost"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/containerinstall"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/hostports"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/hosttools"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/marketplace"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 
-	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/applications/transport"
+	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/modules/applications/transport"
 )
 
 // ApplicationContainers is the container side of the applications module:

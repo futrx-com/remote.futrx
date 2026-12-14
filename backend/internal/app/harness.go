@@ -1,17 +1,17 @@
 package app
 
 import (
-	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
-	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/harness/integration/builtin"
-	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/harness/integration/process"
-	"github.com/futrx-com/remote.futrx.com/internal/harness/integration/skillfolders"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/harness/service/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/harness/service/module"
-	harnessskills "github.com/futrx-com/remote.futrx.com/internal/harness/service/skills"
-	harnesstransport "github.com/futrx-com/remote.futrx.com/internal/harness/transport"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/modules/auth/service"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/builtin"
+	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/process"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/skillfolders"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
+	harnessskills "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/skills"
+	harnesstransport "github.com/futrx-com/remote.futrx.com/internal/modules/harness/transport"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 )
 
 // newHarnessRoutes builds the harness routes and the sign-in status socket

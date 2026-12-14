@@ -4,13 +4,13 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/futrx-com/remote.futrx.com/internal/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
-	chattransport "github.com/futrx-com/remote.futrx.com/internal/chat/transport"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	harnessservice "github.com/futrx-com/remote.futrx.com/internal/harness/service"
-	runservice "github.com/futrx-com/remote.futrx.com/internal/run/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
+	chattransport "github.com/futrx-com/remote.futrx.com/internal/modules/chat/transport"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
+	runservice "github.com/futrx-com/remote.futrx.com/internal/modules/run/service"
 )
 
 // chatRuns adapts the run module's hub and service to the chat socket's

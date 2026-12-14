@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/chat"
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/push"
-	pushservice "github.com/futrx-com/remote.futrx.com/internal/push/service"
-	"github.com/futrx-com/remote.futrx.com/internal/user"
-	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/workspacehub/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/push"
+	pushservice "github.com/futrx-com/remote.futrx.com/internal/modules/push/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/user"
+	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/modules/workspacehub/service"
 )
 
-// The chat alert policy itself is tested in internal/push/tests. These tests
+// The chat alert policy itself is tested in internal/modules/push/tests. These tests
 // cover the wiring: which notifyingChatRepository paths hand events to push.
 
 // chatRepoStub is the minimum of servicechat.Repository the append path

@@ -1,0 +1,70 @@
+// Package inspection implements the LXD, guest, profile, and host-file probes
+// used to assemble container diagnostic snapshots.
+package inspection
+
+import (
+	"context"
+
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/container/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/container/service/profiles"
+)
+
+// Adapter owns the independent best-effort probes backed by LXD, the guest
+// operating system, configured agent profiles, and host credential files.
+// Snapshot sequencing and lifecycle-state policy live in the application
+// service.
+type Adapter struct {
+	lxd         containerLXDInspector
+	guest       containerGuestInspector
+	agents      containerAgentInspector
+	credentials containerCredentialInspector
+}
+
+// NewAdapter returns independent diagnostic probes backed by the shared
+// runtime and agent profiles.
+func NewAdapter(
+	runner corelxd.Runner,
+	profileSource profiles.Source,
+) *Adapter {
+	commands := &quickCommandRunner{runner: runner, timeout: inspectQuickTimeout}
+	return &Adapter{
+		lxd:   containerLXDInspector{commands: commands},
+		guest: containerGuestInspector{commands: commands},
+		agents: containerAgentInspector{
+			commands: commands,
+			profiles: profileSource,
+		},
+		credentials: containerCredentialInspector{commands: commands, profiles: profileSource},
+	}
+}
+
+// InspectConfiguration adds the provider-neutral LXD instance configuration
+// fields available for a stopped or running container.
+func (a *Adapter) InspectConfiguration(ctx context.Context, containerName string, out *service.ContainerInspect) {
+	a.lxd.inspectConfiguration(ctx, containerName, out)
+}
+
+// InspectRuntime adds live LXD state and resource fields.
+func (a *Adapter) InspectRuntime(ctx context.Context, containerName string, out *service.ContainerInspect) {
+	a.lxd.inspectRuntime(ctx, containerName, out)
+}
+
+// InspectGuest reads operating-system and disk details from a running guest.
+func (a *Adapter) InspectGuest(ctx context.Context, containerName string) (*service.OSInfo, []service.DiskUsage) {
+	return a.guest.inspect(ctx, containerName)
+}
+
+// InspectAgents reports configured agent CLI and instruction readiness.
+func (a *Adapter) InspectAgents(ctx context.Context, containerName string) []service.AgentContainerStatus {
+	return a.agents.inspect(ctx, containerName)
+}
+
+// InspectCredentials compares host and guest credential file timestamps.
+func (a *Adapter) InspectCredentials(
+	ctx context.Context,
+	containerName string,
+	state service.ContainerState,
+) []service.AuthBundleStatus {
+	return a.credentials.inspect(ctx, containerName, state)
+}

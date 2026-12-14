@@ -10,10 +10,10 @@ import (
 	"log"
 
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
-	"github.com/futrx-com/remote.futrx.com/internal/harness"
-	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/harness/integration/builtin"
-	harnesshostcli "github.com/futrx-com/remote.futrx.com/internal/harness/service/hostcli"
 	hostcliruntime "github.com/futrx-com/remote.futrx.com/internal/integration/hostcli"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/builtin"
+	harnesshostcli "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/hostcli"
 )
 
 const defaultManagedPrefix = "/opt/remote.futrx/data/host-clis"

@@ -1,7 +1,7 @@
 # Updating pinned versions
 
 Remote pins the agent CLIs it runs, Node, and Go in one file,
-[`versions.env`](../../backend/internal/harness/service/provisioning/versions.env).
+[`versions.env`](../../backend/internal/modules/harness/service/provisioning/versions.env).
 Follow this guide whenever you change a pin. [Provisioning and
 updates](../../docs/dev/agents/05-provisioning-and-updates.md) explains how a
 pin reaches the host, the base image, and project containers.
@@ -60,7 +60,7 @@ each CLI, and those can change without a note. Check them directly:
 3. **Run the tests.** `go test ./...` in `backend/`. The adapter tests replay
    output recorded from earlier releases, so they catch a change in Remote,
    not in the CLI; comments and fixtures that name a version (`grep -rn
-"<old version>" backend/internal/harness`) mark output to record
+"<old version>" backend/internal/modules/harness`) mark output to record
    again when the CLI changed it.
 
 4. **Try it on QA** (below). Only a real run shows a changed event stream,

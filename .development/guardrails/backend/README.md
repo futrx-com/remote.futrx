@@ -2,7 +2,7 @@
 
 ## Run the architecture check
 
-1. Before editing backend code, find the module that owns the change and read its README in `internal/<name>/`.
+1. Before editing backend code, find the module that owns the change and read its README in `internal/modules/<name>/`.
 2. After editing, run the architecture check from `backend/`.
 
    ```sh
@@ -22,10 +22,11 @@ internal/
   app/          wiring: builds each module and connects them
   core/         shared mechanisms such as access, audit, storage and transport
   integration/  legacy host integrations (frozen)
-  <name>/       one directory per module, such as chat/ or project/
+  modules/
+    <name>/     one directory per module, such as chat/ or project/
 ```
 
-The checker treats every direct child of `internal/` as a module except `app/`, `core/` and `integration/`. No registration is needed. The legacy `internal/integration/` directory is frozen. Do not add Go files there. The `legacy-freeze` baseline tracks the remaining files.
+The checker treats each directory directly under `internal/modules/` as a module. No registration is needed. The legacy `internal/integration/` directory is frozen. Do not add Go files there. The `legacy-freeze` baseline tracks the remaining files.
 
 `internal/app` is the server's composition root: `app/composition.go` builds the services and the adapters between them, and the HTTP side is each module's routes, sockets, and outside systems, in the file named after the module (`app/chat.go`), the router, and the middleware around it. `cmd/remote/main.go` opens the services others are built from (projects, users, auth, permissions) and the conversation database. The commands under `cmd/` are composition roots of their own: `cmd/remote` builds the harness CLIs with the harness module's `integration/builtin`, and `cmd/usage-rebuild`, the offline ledger rebuild, builds its own usage service. `cmd/internal/containerstack` builds the container module's services and its LXD adapters, which `cmd/remote`, `cmd/build-base-image`, and `cmd/upgrade-workspaces` share. Tests outside the modules may also assemble a module's real implementations.
 
@@ -49,7 +50,7 @@ A module's handler gets who is calling with `coretransport.RequireCaller(w, r)`,
 
 ## Modules
 
-`internal/<name>/` owns one module end to end. Each layer is its own folder, and requests flow `transport/ → service/ → storage/ or integration/`. The module folder itself holds only these folders, the README, `constants.go`, `errors.go`, and the files declaring the data types its layers share.
+`internal/modules/<name>/` owns one module end to end. Each layer is its own folder, and requests flow `transport/ → service/ → storage/ or integration/`. The module folder itself holds only these folders, the README, `constants.go`, `errors.go`, and the files declaring the data types its layers share.
 
 | Part                    | What belongs there                                                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -72,8 +73,8 @@ A module's handler gets who is calling with `coretransport.RequireCaller(w, r)`,
 
   ```go
   import (
-      "github.com/futrx-com/remote.futrx.com/internal/usersettings"
-      "github.com/futrx-com/remote.futrx.com/internal/usersettings/service"
+      "github.com/futrx-com/remote.futrx.com/internal/modules/usersettings"
+      "github.com/futrx-com/remote.futrx.com/internal/modules/usersettings/service"
   )
 
   settings, err := h.settings.Get(ctx, key) // h.settings is a *service.Service
@@ -135,9 +136,9 @@ Imports point inward, toward `service/` and the module root. Every layer of a mo
 
 ## Tests and coverage
 
-A module's tests live in `tests/` and test it through its exported API. They use fakes for the interfaces the service declares, such as an in-memory `Repository`, and temporary directories for storage. Run them with `go test ./internal/<name>/...`.
+A module's tests live in `tests/` and test it through its exported API. They use fakes for the interfaces the service declares, such as an in-memory `Repository`, and temporary directories for storage. Run them with `go test ./internal/modules/<name>/...`.
 
-Because `tests/` is its own package, measure a module's coverage with `go test -coverpkg=./internal/<name>/... ./internal/<name>/tests`, so the module's code is credited.
+Because `tests/` is its own package, measure a module's coverage with `go test -coverpkg=./internal/modules/<name>/... ./internal/modules/<name>/tests`, so the module's code is credited.
 
 ## Rules
 

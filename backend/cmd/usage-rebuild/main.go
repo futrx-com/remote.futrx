@@ -21,13 +21,13 @@ import (
 	"sort"
 	"strings"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/usage"
-	usageservice "github.com/futrx-com/remote.futrx.com/internal/usage/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/usage"
+	usageservice "github.com/futrx-com/remote.futrx.com/internal/modules/usage/service"
 )
 
 func main() {
