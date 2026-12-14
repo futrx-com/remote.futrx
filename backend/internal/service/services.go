@@ -435,6 +435,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			serviceapplications.WithWorkspaceAccess(workspaceAccess),
 			serviceapplications.WithAudit(auditLog),
 			serviceapplications.WithPermissionRegistry(deps.ApplicationPermissions),
+			serviceapplications.WithAuthorizer(permissionService),
 			serviceapplications.WithMarketplace(marketplace.New(applications.MarketplaceReleasesURL)),
 		}
 		if authService != nil {

@@ -30,6 +30,8 @@ func TestSendAppErrorMapsServiceErrorsToStatuses(t *testing.T) {
 		applications.ErrNoBackend:              http.StatusNotFound,
 		applications.ErrPackageNotFound:        http.StatusNotFound,
 		applications.ErrAdminRequired:          http.StatusForbidden,
+		applications.ErrAccessDenied:           http.StatusForbidden,
+		applications.ErrAccessUnauthenticated:  http.StatusUnauthorized,
 		applications.ErrInvalidState:           http.StatusConflict,
 		applications.ErrNotRunning:             http.StatusConflict,
 		applications.ErrPackageInUse:           http.StatusConflict,

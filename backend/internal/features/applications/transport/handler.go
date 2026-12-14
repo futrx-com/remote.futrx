@@ -545,13 +545,15 @@ func parseApplicationResource(resource string) (id, action string) {
 // sendAppError answers a service error with its status and message.
 func sendAppError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, applications.ErrAccessUnauthenticated):
+		coretransport.SendErr(w, http.StatusUnauthorized, "authentication required")
 	case errors.Is(err, applications.ErrNotFound):
 		coretransport.SendErr(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, applications.ErrNoBackend):
 		coretransport.SendErr(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, applications.ErrPackageNotFound):
 		coretransport.SendErr(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, applications.ErrBackendAccess), errors.Is(err, applications.ErrAdminRequired):
+	case errors.Is(err, applications.ErrBackendAccess), errors.Is(err, applications.ErrAdminRequired), errors.Is(err, applications.ErrAccessDenied):
 		coretransport.SendErr(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, applications.ErrAlreadyInstalled),
 		errors.Is(err, applications.ErrInstallInProgress),

@@ -18,8 +18,10 @@ import (
 // reached its route. Each decision on a workspace application is audited.
 type webAccess struct {
 	store           Store
+	registry        Registry
 	audit           coreaudit.Recorder
 	workspaceAccess *workspaceaccessservice.Service
+	permissions     *permissionGate
 }
 
 // accessError is a permission failure marked with the feature error the
@@ -39,9 +41,21 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 	if !ok {
 		return applications.ErrNotFound
 	}
-	if s.audit != nil && (instance.ApplicationID == "code-server" || instance.ApplicationID == "terminal" || instance.ApplicationID == "file-manager") {
+	builtin := instance.ApplicationID == "code-server" || instance.ApplicationID == "terminal" || instance.ApplicationID == "file-manager"
+	var declared Application
+	gated := false
+	if !builtin && s.registry != nil {
+		if application, found := s.registry.Get(instance.ApplicationID); found {
+			declared, gated = application, s.permissions.gates(application, instance)
+		}
+	}
+	if s.audit != nil && (builtin || gated) {
+		event := "workspace.application.open"
+		if gated {
+			event = "application.open"
+		}
 		defer func() {
-			entry := coreaudit.Success("workspace.application.open", coreaudit.Target{Type: coreaudit.TargetProject, ID: instance.ProjectID}, coreaudit.Meta{"applicationId": instance.ApplicationID, "instanceId": instance.ID})
+			entry := coreaudit.Success(event, coreaudit.Target{Type: coreaudit.TargetProject, ID: instance.ProjectID}, coreaudit.Meta{"applicationId": instance.ApplicationID, "instanceId": instance.ID})
 			entry.OK = resultErr == nil
 			if resultErr != nil {
 				entry.Error = "workspace access denied"
@@ -67,6 +81,9 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 		// A project copy needs the project's files permission; an instance
 		// outside any project falls back to the host files permission.
 		return s.workspaceAccess.RequireTool(ctx, workspaceaccess.Files, instance.ProjectID)
+	}
+	if gated {
+		return s.permissions.require(ctx, declared, instance)
 	}
 	return nil
 }

@@ -17,6 +17,9 @@ import (
 type backendRunner struct {
 	host      BackendHost
 	inventory *inventory
+	// permissions enforces the use and host-use actions an application
+	// declares and computes the actions stamped on the caller.
+	permissions *permissionGate
 }
 
 // BackendInstance identifies one running backend an extension may address. An
@@ -44,7 +47,7 @@ func (r *backendRunner) describe(ctx context.Context, id string, caller api.Call
 	unlock := r.inventory.locks.rlock(id)
 	defer unlock()
 
-	instance, application, err := r.instance(ctx, id, caller)
+	instance, application, _, err := r.instance(ctx, id, caller)
 	if err != nil {
 		return BackendDescriptor{}, err
 	}
@@ -69,10 +72,12 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 	unlock := r.inventory.locks.rlock(id)
 	defer unlock()
 
-	instance, application, err := r.instance(ctx, id, caller)
+	instance, application, granted, err := r.instance(ctx, id, caller)
 	if err != nil {
 		return api.Response{}, err
 	}
+	// The grants are decided here and overwrite whatever the request carried.
+	caller.Permissions = granted
 	request.Caller = caller
 
 	ctx, cancel := backendDeadline(ctx, application)
@@ -90,29 +95,33 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 
 // instance resolves an instance to a runnable backend, enforcing every
 // precondition a call has: the application ships one, the app is running, and the
-// caller is allowed to reach it.
+// caller is allowed to reach it. It also returns the declared actions the
+// caller holds on the installation.
 func (r *backendRunner) instance(
 	ctx context.Context,
 	id string,
 	caller api.Caller,
-) (api.Instance, ApplicationBackend, error) {
+) (api.Instance, ApplicationBackend, []string, error) {
 	if r.host == nil {
-		return api.Instance{}, ApplicationBackend{}, applications.ErrUnavailable
+		return api.Instance{}, ApplicationBackend{}, nil, applications.ErrUnavailable
 	}
 	instance, application, err := r.inventory.load(ctx, id)
 	if err != nil {
-		return api.Instance{}, ApplicationBackend{}, err
+		return api.Instance{}, ApplicationBackend{}, nil, err
 	}
 	if application.Backend == nil {
-		return api.Instance{}, ApplicationBackend{}, fmt.Errorf("%w: %s", applications.ErrNoBackend, application.ID)
+		return api.Instance{}, ApplicationBackend{}, nil, fmt.Errorf("%w: %s", applications.ErrNoBackend, application.ID)
 	}
 	if instance.Status != applications.StatusRunning {
-		return api.Instance{}, ApplicationBackend{}, fmt.Errorf("%w: %s", applications.ErrNotRunning, instance.ID)
+		return api.Instance{}, ApplicationBackend{}, nil, fmt.Errorf("%w: %s", applications.ErrNotRunning, instance.ID)
 	}
 	if application.Backend.Audience() == applications.BackendAccessAdmin && !caller.IsAdmin {
-		return api.Instance{}, ApplicationBackend{}, fmt.Errorf("%w: %s", applications.ErrBackendAccess, application.ID)
+		return api.Instance{}, ApplicationBackend{}, nil, fmt.Errorf("%w: %s", applications.ErrBackendAccess, application.ID)
 	}
-	return backendInstanceDetails(application, instance), *application.Backend, nil
+	if err := r.permissions.require(ctx, application, instance); err != nil {
+		return api.Instance{}, ApplicationBackend{}, nil, err
+	}
+	return backendInstanceDetails(application, instance), *application.Backend, r.permissions.granted(ctx, application, instance), nil
 }
 
 // start brings up an instance's backend, if it has one. An application with no

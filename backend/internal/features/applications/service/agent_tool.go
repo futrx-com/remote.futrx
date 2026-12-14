@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"strings"
 	"sync"
 	"time"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
@@ -31,13 +33,15 @@ type applicationTools struct {
 	inventory *inventory
 	runtime   *agentRuntime
 	backends  *backendRunner
+	// permissions gates installations that declare use or host-use.
+	permissions *permissionGate
 }
 
 // newApplicationTools returns tools whose agent API is served under baseURL.
-func newApplicationTools(baseURL string, inv *inventory, runtime *agentRuntime, backends *backendRunner) *applicationTools {
+func newApplicationTools(baseURL string, inv *inventory, runtime *agentRuntime, backends *backendRunner, permissions *permissionGate) *applicationTools {
 	return &applicationTools{
 		apiURL: strings.TrimRight(baseURL, "/") + applications.AgentAPIPath, grants: map[string]applicationGrant{}, now: time.Now,
-		inventory: inv, runtime: runtime, backends: backends,
+		inventory: inv, runtime: runtime, backends: backends, permissions: permissions,
 	}
 }
 
@@ -88,6 +92,9 @@ func (t *applicationTools) issue(ctx context.Context, request runservice.Applica
 			continue
 		}
 		if app.Backend.Audience() == applications.BackendAccessAdmin && !actor.IsAdmin {
+			continue
+		}
+		if !t.permissions.allowed(actingAs(ctx, actor.Email), app, i) {
 			continue
 		}
 		if existing, ok := grant.instances[app.ID]; ok {
@@ -156,5 +163,17 @@ func (t *applicationTools) call(ctx context.Context, token, applicationID string
 		request.Agent.RequestID = grant.request.ApplicationRequestID
 		request.Agent.Context = append([]byte(nil), grant.request.Context...)
 	}
-	return t.backends.call(ctx, id, request, api.Caller{Email: actor.Email, IsAdmin: actor.IsAdmin})
+	// The grant authenticated the turn's user; decide on their behalf.
+	response, err := t.backends.call(actingAs(ctx, actor.Email), id, request, api.Caller{Email: actor.Email, IsAdmin: actor.IsAdmin})
+	if errors.Is(err, applications.ErrAccessDenied) || errors.Is(err, applications.ErrAccessUnauthenticated) {
+		return api.Response{}, api.ErrAgentAccess
+	}
+	return response, err
+}
+
+// actingAs carries the user an agent grant was issued to, already
+// authenticated and checked by agentRuntime.authorize, so permission checks
+// decide for them rather than for the anonymous agent API request.
+func actingAs(ctx context.Context, email string) context.Context {
+	return coreaccess.ContextWithActor(ctx, coreaccess.UserActor(email))
 }
