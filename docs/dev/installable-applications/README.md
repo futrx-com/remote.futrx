@@ -41,6 +41,7 @@ ordinary agent execution and checks the captured owner's current access.
 | Look up an extension API method | [06 — Extension API reference](06-extension-api.md) |
 | Look up the application backend contract | [15 — Application backends](15-application-backends.md) |
 | Start/read agent turns or expose application tools | [25 — Application agent runtime](25-application-agent-runtime.md) |
+| Declare permissions for administrators to grant (proposed) | [26 — Application permissions](26-application-permissions.md) |
 | Publish or consume backend events | [18 — Backend event lifecycle](18-application-events.md) |
 | Know where you are allowed to render | [05 — Slots](05-slots.md) |
 | Know who sees your extension | [08 — Scoping and visibility](08-scoping-and-visibility.md) |
@@ -81,6 +82,7 @@ Additional capability guides:
 - [23 — File openers](23-application-file-openers.md)
 - [24 — Container recovery](24-application-container-recovery.md)
 - [25 — Application agent runtime](25-application-agent-runtime.md) — start/read/forget controls, scoped application tools, and background recovery.
+- [26 — Application permissions](26-application-permissions.md) — proposed: manifest-declared `app.<id>.*` keys in the RBAC registry.
 
 ## Conventions in these documents
 
