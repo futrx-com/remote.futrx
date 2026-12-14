@@ -45,7 +45,7 @@ func goodModule(name string) map[string]string {
 			"// serve answers a request.\nfunc (h *Handler) serve(http.ResponseWriter, *http.Request) {}\n",
 		dir + "tests/service_test.go": "package tests\n\nimport (\n\t\"testing\"\n\n\t" + service +
 			"\n)\n\nconst want = 3\n\nfunc TestNew(t *testing.T) { _ = service.New(); _ = want }\n",
-		"internal/app/" + name + ".go": "package app\n\nimport (\n\t_ \"" + fixtureModule + "/internal/modules/" + name +
+		"cmd/remote/" + name + ".go": "package main\n\nimport (\n\t_ \"" + fixtureModule + "/internal/modules/" + name +
 			"/service\"\n\t_ \"" + fixtureModule + "/internal/modules/" + name + "/transport\"\n)\n",
 	}
 }
@@ -124,7 +124,7 @@ func TestModuleDiscovery(t *testing.T) {
 		"internal/flat/service/service.go":     "package service\n",
 		"internal/stray.go":                    "package internal\n",
 		"internal/modules/payments/README.md":  goodReadme,
-		"internal/app/README.md":               goodReadme,
+		"cmd/remote/README.md":                 goodReadme,
 		"internal/core/README.md":              goodReadme,
 		"internal/integration/hostcli/host.go": "package hostcli\n",
 	})
@@ -177,9 +177,9 @@ func TestWiringRules(t *testing.T) {
 		"internal/integration/billing/routes.go":        "package billing\n\nimport _ \"" + fixtureModule + "/internal/modules/thing/transport\"\n",
 		"internal/integration/transport/routes.go":      "package transport\n\nimport _ \"" + fixtureModule + "/internal/modules/thing/storage\"\n",
 		"internal/integration/transport/routes_test.go": "package transport\n\nimport _ \"" + fixtureModule + "/internal/modules/thing/storage\"\n",
-		"internal/app/thing.go":                         "package app\n\nimport _ \"" + fixtureModule + "/internal/modules/thing/storage\"\n",
+		"cmd/remote/thing.go":                           "package main\n\nimport _ \"" + fixtureModule + "/internal/modules/thing/storage\"\n",
 		"cmd/rebuild/main.go":                           "package main\n\nimport _ \"" + fixtureModule + "/internal/modules/thing/storage\"\n",
-		"internal/app/other_extra.go":                   "package app\n\nimport _ \"" + fixtureModule + "/internal/modules/thing/transport\"\n",
+		"cmd/remote/other_extra.go":                     "package main\n\nimport _ \"" + fixtureModule + "/internal/modules/thing/transport\"\n",
 		"internal/core/storage/files.go":                "package storage\n\nimport _ \"" + fixtureModule + "/internal/modules/thing/service\"\n",
 		"internal/core/storage/names.go":                "package storage\n\nimport _ \"" + fixtureModule + "/internal/modules/thing\"\n",
 		"internal/core/helpers/x.go":                    "package helpers\n",
@@ -198,9 +198,9 @@ func TestWiringRules(t *testing.T) {
 		Violation{Rule: ruleLegacyFreeze, Path: "internal/integration/filething/store.go"},
 		Violation{Rule: ruleWiring, Path: "internal/integration/filething/store.go", Detail: "internal/modules/thing/integration/acme"},
 		Violation{Rule: ruleWiring, Path: "internal/integration/transport/routes.go", Detail: "internal/modules/thing/storage"},
-		Violation{Rule: ruleWiring, Path: "internal/app/thing.go", Detail: "internal/modules/thing/storage"},
+		Violation{Rule: ruleWiring, Path: "cmd/remote/thing.go", Detail: "internal/modules/thing/storage"},
 		Violation{Rule: ruleWiring, Path: "cmd/rebuild/main.go", Detail: "internal/modules/thing/storage"},
-		Violation{Rule: ruleAppWiring, Path: "internal/app/other_extra.go", Detail: "internal/modules/thing/transport"},
+		Violation{Rule: ruleRemoteWiring, Path: "cmd/remote/other_extra.go", Detail: "internal/modules/thing/transport"},
 		Violation{Rule: ruleImports, Path: "internal/core/storage/files.go", Detail: "internal/modules/thing/service"},
 		Violation{Rule: ruleImports, Path: "internal/core/storage/names.go", Detail: "internal/modules/thing"},
 		Violation{Rule: ruleCoreLayout, Path: "internal/core/helpers", Detail: "helpers"},
@@ -657,18 +657,18 @@ func TestCoreVersionIsSharedWithServices(t *testing.T) {
 	}
 }
 
-func TestAppTestsMayWireSeveralModules(t *testing.T) {
+func TestRemoteTestsMayWireSeveralModules(t *testing.T) {
 	importOne := func(path string) string {
-		return "package app\n\nimport _ \"" + fixtureModule + path + "\"\n"
+		return "package main\n\nimport _ \"" + fixtureModule + path + "\"\n"
 	}
 	files := merge(goodModule("thing"), goodModule("other"), map[string]string{
-		"internal/app/thing.go":        importOne("/internal/modules/thing/transport"),
-		"internal/app/other_wiring.go": importOne("/internal/modules/thing/storage"),
-		"internal/app/routes_test.go": "package app\n\nimport (\n\t_ \"" + fixtureModule + "/internal/modules/thing/transport\"\n\t_ \"" +
+		"cmd/remote/thing.go":        importOne("/internal/modules/thing/transport"),
+		"cmd/remote/other_wiring.go": importOne("/internal/modules/thing/storage"),
+		"cmd/remote/routes_test.go": "package main\n\nimport (\n\t_ \"" + fixtureModule + "/internal/modules/thing/transport\"\n\t_ \"" +
 			fixtureModule + "/internal/modules/other/storage\"\n)\n",
 	})
 	expect(t, checkModule(t, files),
-		Violation{Rule: ruleAppWiring, Path: "internal/app/other_wiring.go", Detail: "internal/modules/thing/storage"},
+		Violation{Rule: ruleRemoteWiring, Path: "cmd/remote/other_wiring.go", Detail: "internal/modules/thing/storage"},
 	)
 }
 
@@ -680,5 +680,32 @@ func TestCatalogHelperImports(t *testing.T) {
 	expect(t, got, Violation{Rule: ruleWiring, Path: helper, Detail: "internal/modules/harness/integration/process"})
 	if len(got) != 1 {
 		t.Errorf("unexpected catalog helper violations:\n%s", formatViolations(got))
+	}
+}
+
+func TestServerCompositionBoundary(t *testing.T) {
+	const command = `package main
+import (
+ "log"
+ "os"
+)
+
+// run reads configuration and terminates the process.
+func run() { log.Fatal(os.Getenv("X")) }
+`
+	got := checkModule(t, map[string]string{
+		"cmd/remote/main.go":     command,
+		"cmd/remote/http.go":     command,
+		"cmd/remote/other.go":    "package remote\n",
+		"internal/app/wiring.go": "package app\n",
+	})
+	expect(t, got,
+		Violation{Rule: ruleEnvAccess, Path: "cmd/remote/http.go", Detail: "os.Getenv"},
+		Violation{Rule: ruleProcessExit, Path: "cmd/remote/http.go", Detail: "log.Fatal"},
+		Violation{Rule: rulePackageName, Path: "cmd/remote/other.go", Detail: "remote"},
+		Violation{Rule: ruleModuleLayout, Path: "internal/app/wiring.go"},
+	)
+	if len(got) != 4 {
+		t.Errorf("unexpected server wiring violations:\n%s", formatViolations(got))
 	}
 }

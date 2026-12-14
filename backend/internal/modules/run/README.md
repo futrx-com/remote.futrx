@@ -81,7 +81,7 @@ part in native handoffs implements the harness module's
   through the interfaces `service.go`, `compaction.go`, and `repairer.go`
   declare.
 - `core/access`: the actor an account check is made for.
-- The wiring (`internal/app/composition.go`) builds the `Hub` over the
+- The wiring (`cmd/remote/composition.go`) builds the `Hub` over the
   notifying chat repository, `Compaction` with the model windows from the
   capability service, the `Service` with the self-update module's
   maintenance window (`Blocked`) as its `StartGate`, the platform rules, and the host's home folder,

@@ -173,10 +173,10 @@ longer registered.
   `service.OpenCatalog` and build the installer and port allocator with
   `cmd/internal/applicationstack.New`. The upgrader opens the service it needs
   to restore project applications in `cmd/upgrade-workspaces/services.go`.
-- The server opens the service in `internal/app/composition.go` with the
+- The server opens the service in `cmd/remote/composition.go` with the
   marketplace client, project visibility and agent runtime. It builds the
-  backend host with `NewApplicationBackends`. The handlers in
-  `internal/app` give web routes the auth middleware's `Identify` and pass
+  backend host with `newApplicationBackends`. The handlers in
+  `cmd/remote` give web routes the auth middleware's `Identify` and pass
   the application handler and service to the project handler.
 
 ## Known exceptions
@@ -199,7 +199,7 @@ installer runs the artifacts it installs, so its fixtures are shell scripts.
 One group of tests needs what `tests/` may not import, so it lives next to the
 wiring:
 
-- `internal/app/applications_web_test.go` and
+- `cmd/remote/applications_web_test.go` and
   `applications_web_browser_test.go` run the web routes as the wiring builds
   them, with real sessions, the auth middleware's `Identify`, the browser
   protection, and the project handler's certificate check. The browser test

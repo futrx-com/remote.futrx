@@ -49,7 +49,7 @@ core/access/evaluator    pure Decide(definition, policy, facts, check); imports 
 core/access              registry, ports, orchestration, mutations, audit; facade in vocabulary.go;
                          FileStore: permissions.json + audit log, imports only its subpackages and core/storage
 core/access/handler      the /api/admin/permissions routes (accounts stay with the harness)
-cmd/remote/main.go       the only place that knows every concrete type
+cmd/remote/permissions.go  permission registry, service wiring and project membership adapter
 ```
 
 `Decide` does no I/O. `core/access` resolves the facts first (actor, administrator,
@@ -85,7 +85,7 @@ The structured `Decision` is for logs and tests.
    ([example](../../backend/internal/modules/project/service/permissions.go)). Default to
    `BaselineNone`; mark `Delegable` only if a holder may hand it on.
 2. Add the group to `permissionDefinitions()` in
-   [`cmd/remote/main.go`](../../backend/cmd/remote/main.go).
+   [`cmd/remote/permissions.go`](../../backend/cmd/remote/permissions.go).
 3. Enforce it. The service takes the narrow `Authorizer` port and binds the
    permission once in its constructor, after options are applied:
 
@@ -136,10 +136,10 @@ in the user directory. Idempotent mutations write and audit nothing.
 
 ## Composition and persistence
 
-`main.go` builds auth, the adapters, then RBAC, then calls `app.NewServices` with
+`main.go` builds auth, the adapters, then RBAC, then calls `newServices` with
 both injected. Auth reads users through a view without removal cleanup (cleanup
 needs the project service, which needs authorization, which needs auth);
-`app.NewServices` builds the user service that keeps cleanup.
+`newServices` builds the user service that keeps cleanup.
 
 `DATA_DIR/permissions.json` (schema-versioned, atomic writes) holds the policy;
 `permission-audit.jsonl` records every mutation before it is published. At

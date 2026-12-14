@@ -51,13 +51,13 @@ write `WriteTimeout`, and closes the socket on a browser message larger than
 - `core/access` and `core/transport`: the signed-in caller.
 - The chat and project services, through the `ChatLister` and
   `ProjectReader` the service declares: the snapshot lists, and project
-  membership. The wiring (`internal/app/composition.go`) passes in the
+  membership. The wiring (`cmd/remote/composition.go`) passes in the
   services themselves, so the snapshot marks running chats as the chat API
   does.
-- The publishers: `internal/app/notifying_repositories.go` wraps the chat
+- The publishers: `cmd/remote/notifying_repositories.go` wraps the chat
   and project repositories and publishes to the `Hub` after each stored
   change, and the run hub republishes a chat when it starts or stops running.
   `composition.go` builds the `Hub` before those repositories, and the `Service`
   once the chat and project services exist.
-- `internal/app` mounts the handler, and the server passes
+- `cmd/remote` mounts the handler, and the server passes
   it the shared WebSocket upgrader.

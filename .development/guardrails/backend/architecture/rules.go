@@ -7,7 +7,7 @@ const (
 	ruleImports        = "imports"
 	ruleWiring         = "wiring"
 	ruleImportName     = "import-name"
-	ruleAppWiring      = "app-wiring"
+	ruleRemoteWiring   = "app-wiring"
 	ruleModuleLayout   = "module-layout"
 	ruleModuleName     = "module-name"
 	ruleModuleReadme   = "module-readme"
@@ -42,7 +42,7 @@ type rule struct {
 
 // ruleOrder is the order rules appear in reports and in the backend guardrails README.
 var ruleOrder = []string{
-	ruleImports, ruleWiring, ruleAppWiring, ruleImportName,
+	ruleImports, ruleWiring, ruleRemoteWiring, ruleImportName,
 	ruleModuleLayout, ruleModuleName, ruleModuleReadme,
 	ruleModuleTests, ruleTestPlacement,
 	ruleServiceIO, ruleEnvAccess, ruleProcessExit, ruleInitFunc, rulePackageState,
@@ -60,7 +60,7 @@ var rules = map[string]rule{
 	},
 	ruleWiring: {
 		"a module's subfolder is imported outside its service or the wiring",
-		"Only the module's own service/ (and tests) imports its storage/: the service opens its stores, so the wiring calls the service's Open. Only the composition roots may import transport/ or integration/: the commands under cmd/ and internal/app, plus tests outside the modules. Call the module's service/ instead.",
+		"Only the module's own service/ (and tests) imports its storage/: the service opens its stores, so the wiring calls the service's Open. Only the composition roots may import transport/ or integration/: commands under cmd/ and the catalog test helpers listed in the guardrails. Call the module's service/ instead.",
 		"Imports",
 		"Only the module's own `service/` imports its `storage/`, and only the wiring imports its `transport/` or `integration/`; everyone else calls its `service/`.",
 	},
@@ -70,11 +70,11 @@ var rules = map[string]rule{
 		"Modules",
 		"`constants.go` and `errors.go` are package `<name>`, and every layer imports it under that name.",
 	},
-	ruleAppWiring: {
-		"an app file wires another module",
-		"internal/app/<module>.go imports only that module's subfolders. Pass other modules in as their *Service. Test files in internal/app, which test the wiring end to end, may import any module's subfolders.",
+	ruleRemoteWiring: {
+		"a server file wires another module",
+		"cmd/remote/<module>.go imports only that module's subfolders. Pass other modules in as their *Service. Test files in cmd/remote, which test the wiring end to end, may import any module's subfolders.",
 		"Imports",
-		"`app/<module>.go` imports only that module's subfolders.",
+		"`cmd/remote/<module>.go` imports only that module's subfolders.",
 	},
 	ruleModuleLayout: {
 		"unexpected folder or Go file in a module",
@@ -113,14 +113,14 @@ var rules = map[string]rule{
 		"Keep disk access out of `service/`; it goes in `storage/`.",
 	},
 	ruleEnvAccess: {
-		"environment read outside core/config",
+		"environment read outside configuration or command startup",
 		"Read environment variables in core/config and pass values in through the module's Config.",
 		"Modules",
 		"Keep modules free of mutable package-level variables, `init()`, environment reads, and `os.Exit` or `log.Fatal`.",
 	},
 	ruleProcessExit: {
 		"process exit outside cmd/",
-		"Return an error; only cmd/ may exit the process.",
+		"Return errors to the command entry point. In cmd/remote only main.go and cli.go may exit the process.",
 		"Modules",
 		"Keep modules free of mutable package-level variables, `init()`, environment reads, and `os.Exit` or `log.Fatal`.",
 	},
@@ -186,7 +186,7 @@ var rules = map[string]rule{
 	},
 	rulePackageName: {
 		"package name does not match its folder",
-		"Use the folder name as the package name. A module's tests/ folder is package tests.",
+		"Use package main in cmd/remote, package tests in a module's tests/ folder, and the folder name elsewhere.",
 		"Modules",
 		"A package is named after its folder; a module's `tests/` folder is package `tests`.",
 	},

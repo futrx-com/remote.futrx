@@ -40,7 +40,7 @@ the rest of Remote still starts normally.
 
 - [`backend/internal/modules/push/`](../../../backend/internal/modules/push/README.md): registrations, delivery, presence, chat alerts, the push API, and their storage
 - [`backend/internal/modules/push/service/chat_alert.go`](../../../backend/internal/modules/push/service/chat_alert.go): which chat events notify, and unread limiting
-- [`backend/internal/app/notifying_repositories.go`](../../../backend/internal/app/notifying_repositories.go): hands every stored chat event to push
+- [`backend/cmd/remote/notifying_repositories.go`](../../../backend/cmd/remote/notifying_repositories.go): hands every stored chat event to push
 - [`backend/internal/modules/push/integration/webpush/`](../../../backend/internal/modules/push/integration/webpush/)
 - [`frontend/src/modules/notifications/transport/pushSubscriptionApi.ts`](../../../frontend/src/modules/notifications/transport/pushSubscriptionApi.ts)
 - [`frontend/src/modules/notifications/transport/pushDeviceRegistration.ts`](../../../frontend/src/modules/notifications/transport/pushDeviceRegistration.ts)

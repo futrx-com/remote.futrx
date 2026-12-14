@@ -86,7 +86,7 @@ sequenceDiagram
     participant Catalog as module.Catalog
     participant Factory as module.Factory
     participant Prep as execution.Preparer
-    participant Services as app.NewServices
+    participant Services as newServices
 
     Main->>Config: Build compiled-in catalog
     Config->>Provider: Call each NewFactory in order
@@ -107,7 +107,7 @@ sequenceDiagram
 Application startup begins this flow in
 [`backend/cmd/remote/main.go`](../../../backend/cmd/remote/main.go). The command
 also gives `Catalog.Profiles()` to the project container stack. During service
-composition, [`composition.go`](../../../backend/internal/app/composition.go)
+composition, [`composition.go`](../../../backend/cmd/remote/composition.go)
 adapts project services to the narrow `harness.ProjectResolver`, calls
 `Catalog.Build`, and distributes the resulting `Runtime` through narrow
 consumer interfaces. The provider and auth registries remain private inside
@@ -189,4 +189,4 @@ for every descriptor field's downstream effect.
 - [`backend/internal/modules/harness/service/module/catalog.go`](../../../backend/internal/modules/harness/service/module/catalog.go)
 - [`backend/internal/modules/harness/service/execution/preparer.go`](../../../backend/internal/modules/harness/service/execution/preparer.go)
 - [`backend/internal/modules/harness/integration/builtin/builtin.go`](../../../backend/internal/modules/harness/integration/builtin/builtin.go)
-- [`backend/internal/app/composition.go`](../../../backend/internal/app/composition.go)
+- [`backend/cmd/remote/composition.go`](../../../backend/cmd/remote/composition.go)

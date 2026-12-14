@@ -18,8 +18,8 @@ CI runs the same check on every pull request, next to the frontend check, and re
 ## Where code goes
 
 ```
+cmd/remote/     server startup and module wiring (package main)
 internal/
-  app/          wiring: builds each module and connects them
   core/         shared mechanisms such as access, audit, storage and transport
   integration/  legacy host integrations (frozen)
   modules/
@@ -28,7 +28,14 @@ internal/
 
 The checker treats each directory directly under `internal/modules/` as a module. No registration is needed. The legacy `internal/integration/` directory is frozen. Do not add Go files there. The `legacy-freeze` baseline tracks the remaining files.
 
-`internal/app` is the server's composition root: `app/composition.go` builds the services and the adapters between them, and the HTTP side is each module's routes, sockets, and outside systems, in the file named after the module (`app/chat.go`), the router, and the middleware around it. `cmd/remote/main.go` opens the services others are built from (projects, users, auth, permissions) and the conversation database. The commands under `cmd/` are composition roots of their own: `cmd/remote` builds the harness CLIs with the harness module's `integration/builtin`, and `cmd/usage-rebuild`, the offline ledger rebuild, builds its own usage service. `cmd/internal/containerstack` builds the container module's services and its LXD adapters, which `cmd/remote`, `cmd/build-base-image`, and `cmd/upgrade-workspaces` share. The commands share the application installer and port allocator through `cmd/internal/applicationstack`. For catalog tests, `pkg/applicationtest/catalog.go` can construct the application backend host and `pkg/harnesstest/catalog.go` can construct the built-in harness catalog.
+The server's composition root is `cmd/remote` (package `main`). Keep the wiring in separate files in that package.
+
+- `main.go` opens the database and foundational services, starts workers and runs the HTTP server. `permissions.go` assembles the permission registry and membership adapter.
+- `composition.go` connects the services. `http.go` and `router.go` assemble routes, sockets and middleware. Each module's integrations and transport belong in its matching file, such as `chat.go` or `harness.go`.
+- Pass configuration into the wiring. In this command only `main.go` and `chat_migration.go` read the environment directly, and only `main.go` and `cli.go` may exit the process.
+- Put business workflows in the owning service. For example, the user service revokes access during removal and the project service cancels runs before deleting chats.
+
+Other commands build the services they need. The server and workspace upgrader share `cmd/internal/applicationstack` for the installer and port allocator. They share `cmd/internal/containerstack` with `cmd/build-base-image` for container services and LXD adapters. For catalog tests, `pkg/applicationtest/catalog.go` can construct the application backend host and `pkg/harnesstest/catalog.go` can construct the built-in harness catalog.
 
 ## Core
 
@@ -129,8 +136,8 @@ Imports point inward, toward `service/` and the module root. Every layer of a mo
 | `transport/`    | Its own `service/`, `core/transport`, shared packages                                                                                                                            | Other modules, `core/access`, `database/sql`, `os/exec`                          |
 | `integration/x` | Its own `service/` and other `integration/` packages, core, legacy integrations, shared packages                                                                                 | Other modules, its own `storage/` or `transport/`                                |
 | `tests/`        | Anything of its own module, other modules' root and `service/`, core, shared packages                                                                                            | Other modules' subfolders, legacy integrations                                   |
-| `core/`         | Core, shared packages                                                                                                                                                            | Modules, app wiring and legacy integrations                                      |
-| `app/`          | Everything but `storage/`; `app/<module>.go` imports only that module's subfolders. Its tests, which test the wiring end to end, may import any module's                         | A module's `storage/`, outside tests                                             |
+| `core/`         | Core, shared packages                                                                                                                                                            | Modules, server wiring and legacy integrations                                   |
+| `cmd/remote/`   | Everything but `storage/`; `cmd/remote/<module>.go` imports only that module's subfolders. Its tests, which test the wiring end to end, may import any module's                  | A module's `storage/`, outside tests                                             |
 
 "Shared packages" are the standard library, third-party modules, and `pkg/`.
 

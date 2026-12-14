@@ -151,11 +151,11 @@ It implements the service's `TelemetryReporter`.
 - `core/version`: ordering release versions.
 - The wiring builds it like any other module: `service.Open` creates the
   run store and the telemetry store, and
-  `internal/app/server.go` calls it with the service's integrations
+  `cmd/remote/server.go` calls it with the service's integrations
   from the running version, the install directory, the data directory, the
   workspace root, and the lifecycle publisher (`coreevents.UpdatePublisher`)
   that `cmd/remote/main.go` passes in. `composition.go` builds it before the
   run service and hands it to the run module's `Service` and `Repairer` as
-  their `runservice.StartGate`. `internal/app` mounts its
+  their `runservice.StartGate`. `cmd/remote` mounts its
   handler. `cmd/remote/main.go` starts the reconciler and the version
   telemetry before the server accepts requests.

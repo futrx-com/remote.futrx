@@ -250,5 +250,5 @@ sequenceDiagram
 - Session registry (single-session, history, alert): [`backend/internal/modules/auth/service/session_registry.go`](../../backend/internal/modules/auth/service/session_registry.go)
 - 2FA challenge and Security-tab handlers: [`backend/internal/modules/auth/transport/twofactor.go`](../../backend/internal/modules/auth/transport/twofactor.go), [`backend/internal/modules/auth/transport/security.go`](../../backend/internal/modules/auth/transport/security.go)
 - User directory: [`backend/internal/modules/user/`](../../backend/internal/modules/user/)
-- Access adapter: [`backend/internal/app/app.go`](../../backend/internal/app/app.go)
+- Access adapter: [`backend/cmd/remote/http.go`](../../backend/cmd/remote/http.go)
 - Permissions (registry, evaluator, roles, delegation; see the [developer guide](../dev/permissions.md)): [`backend/internal/core/access/`](../../backend/internal/core/access/)

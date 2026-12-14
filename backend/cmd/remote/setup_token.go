@@ -7,7 +7,6 @@ import (
 	"io"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/modules/auth/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/modules/user/service"
 )
@@ -31,7 +30,7 @@ func runSetupToken(ctx context.Context, dataDir, baseURL string, setupTokenTTL t
 	if err != nil {
 		return fmt.Errorf("open user directory: %w", err)
 	}
-	setupTokens, err := app.NewSetupTokenIssuer(
+	setupTokens, err := newSetupTokenIssuer(
 		ctx,
 		dataDir,
 		users,

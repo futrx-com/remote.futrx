@@ -186,8 +186,8 @@ func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 			"cmd/upgrade-workspaces/main.go",                       // root-run fleet maintenance has no user actor
 			"internal/modules/push/service/audience.go",            // notification fan-out reads members
 			"internal/modules/harness/integration/runner/quota.go", // internal quota sampling, outward reads are filtered
-			"internal/app/harness_project_resolver.go",             // agent runs start containers from background contexts
-			"internal/app/composition.go",                          // application container readiness
+			"cmd/remote/harness_project_resolver.go",               // agent runs start containers from background contexts
+			"cmd/remote/composition.go",                            // application container readiness
 			"internal/modules/user/service/account_cleanup.go",     // removing a user revokes their access
 			"internal/core/access/service.go",                      // RemoveUserPolicy cleanup
 		},

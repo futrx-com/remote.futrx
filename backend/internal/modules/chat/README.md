@@ -97,8 +97,8 @@ project`.
 - The harness (`internal/modules/harness`): agents, their settings, and the
   sessions the policy may fork.
 - The run module drives runs through the service's ports; the wiring
-  (`internal/app`) adapts its hub and service to the
-  socket's `LiveRuns`. `internal/app/composition.go` builds the service.
+  (`cmd/remote`) adapts its hub and service to the
+  socket's `LiveRuns`. `cmd/remote/composition.go` builds the service.
   `service.OpenDatabase` opens the database and checks its migration; the
   server and the offline usage rebuild call it. Run, usage, and push still
   read and write chats through the database handle it returns.
@@ -106,7 +106,7 @@ project`.
 
 ## Known exceptions
 
-- `internal/app/notifying_repositories.go` connects chat writes to workspace
+- `cmd/remote/notifying_repositories.go` connects chat writes to workspace
   updates and push notifications. The project service owns
   [chat cleanup during project deletion](../project/service/chat_deletion.go).
 - `storage.WithAvailableDiskSpace` exists so tests can make the space

@@ -256,7 +256,7 @@ already exists.
 Claude, Codex and Kimi attempt a bounded pull after project execution.
 A rotating saved account also reconciles failed and canceled turns. A legacy
 login without a saved default only syncs after success. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
-to 30 seconds. `app.NewServices` passes it through application-facing
+to 30 seconds. `newServices` passes it through application-facing
 `module.BuildDependencies`; each module factory then projects the collector and
 timeout through provider-facing `module.Dependencies`. Providers that support
 pull-back retain those narrow dependencies. The
@@ -396,7 +396,7 @@ public descriptor shape changes, every `infra/tests/*-test.sh`, and
 A project container can be recreated while the host's installed-application
 records survive. After the missing-container start path recreates it and syncs
 secrets, `internal/modules/project/service.Service` invokes the application restorer wired in
-`app/composition.go`. `cmd/upgrade-workspaces` also invokes it after a
+`cmd/remote/composition.go`. `cmd/upgrade-workspaces` also invokes it after a
 successful workspace upgrade, using both embedded catalog entries and stored packages.
 
 The restorer reinstalls only running applications with container capabilities.

@@ -110,10 +110,10 @@ flowchart TD
     Caps --> Frontend
 ```
 
-[`cmd/remote/main.go`](../../../backend/cmd/remote/main.go) calls the explicit
-composition root once. Project profiles configure
+[`cmd/remote/main.go`](../../../backend/cmd/remote/main.go) calls
+[`newHarnessCatalog`](../../../backend/cmd/remote/harness.go) once. Project profiles configure
 [`containerstack.New`](../../../backend/cmd/internal/containerstack/stack.go),
-and [`app.NewServices`](../../../backend/internal/app/composition.go) builds one
+and [`newServices`](../../../backend/cmd/remote/composition.go) builds one
 `module.Runtime` and injects it through each consumer's narrow interface. This
 keeps registration order, identity, auth, and metadata consistent across all
 views.

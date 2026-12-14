@@ -98,7 +98,7 @@ alias them.
 
 ## Routes
 
-Served by `transport/`, which `internal/app/harness.go` builds:
+Served by `transport/`, which `cmd/remote/harness.go` builds:
 
 | Method | Path | Purpose |
 | --- | --- | --- |

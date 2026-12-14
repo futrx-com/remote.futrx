@@ -483,8 +483,8 @@ reconciler, background worker, request handler, or startup hook can publish:
 
 ```go
 updateLifecycle := coreevents.NewUpdatePublisher()
-// app.NewServices builds the self-update service with this publisher.
-serviceSet, err := app.NewServices(ctx, app.ServiceDependencies{
+// newServices builds the self-update service with this publisher.
+serviceSet, err := newServices(ctx, serviceDependencies{
     // ...
     SelfUpdate:      storeSet.SelfUpdate,
     UpdateLifecycle: updateLifecycle,

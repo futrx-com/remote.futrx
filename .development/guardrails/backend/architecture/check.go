@@ -40,7 +40,7 @@ const (
 	zoneLegacy                // internal/integration/ only
 	zoneModule                // internal/modules/<name>/...
 	zoneCore                  // internal/core/<area>/...
-	zoneApp                   // internal/app/
+	zoneRemote                // cmd/remote/
 )
 
 const (
@@ -65,6 +65,10 @@ type location struct {
 
 func locate(dir string) location {
 	loc := location{dir: dir}
+	if dir == "cmd/remote" {
+		loc.zone = zoneRemote
+		return loc
+	}
 	parts := strings.Split(dir, "/")
 	if parts[0] != "internal" {
 		return loc
@@ -79,8 +83,6 @@ func locate(dir string) location {
 		if len(parts) > 2 {
 			loc.area = parts[2]
 		}
-	case "app":
-		loc.zone = zoneApp
 	case "integration":
 		loc.zone = zoneLegacy
 	case "modules":
@@ -266,7 +268,7 @@ func (c *checker) checkFile(f *sourceFile) {
 		if !f.test {
 			c.add(ruleLegacyFreeze, f.path, "", "")
 		}
-	case zoneModule, zoneCore, zoneApp:
+	case zoneModule, zoneCore, zoneRemote:
 		c.checkNames(f)
 		if f.loc.zone == zoneModule {
 			c.checkTestPlacement(f)
@@ -287,7 +289,7 @@ const (
 	classOtherRoot         = "other-root"
 	classOtherService      = "other-service"
 	classOtherSub          = "other-sub"
-	classApp               = "app"
+	classRemote            = "remote"
 	classLegacyIntegration = "legacy-integration"
 )
 
@@ -316,8 +318,8 @@ func (c *checker) classify(src location, importPath string) (class, target strin
 		return classOtherSub, target
 	case zoneCore:
 		return "core:" + t.area, target
-	case zoneApp:
-		return classApp, target
+	case zoneRemote:
+		return classRemote, target
 	case zoneLegacy:
 		return classLegacyIntegration, target
 	}
@@ -347,10 +349,10 @@ var importRules = map[string]string{
 }
 
 // testsForbidden is what a module's tests/ may not import.
-var testsForbidden = set(classOtherSub, classApp, classLegacyIntegration)
+var testsForbidden = set(classOtherSub, classRemote, classLegacyIntegration)
 
 // coreForbidden is what core may not import.
-var coreForbidden = set(classOtherRoot, classOtherService, classOtherSub, classApp, classLegacyIntegration)
+var coreForbidden = set(classOtherRoot, classOtherService, classOtherSub, classRemote, classLegacyIntegration)
 
 // forbiddenPackages are standard-library and third-party packages a layer
 // may not import. A prefix also forbids its subpackages.
@@ -380,7 +382,7 @@ func (c *checker) checkImports(f *sourceFile) {
 				c.addAt(spec.Pos(), ruleImports, f.path, target,
 					fmt.Sprintf("core may not import %s (%s)", target, describe(class)))
 			}
-		case zoneApp:
+		case zoneRemote:
 			// A test of the wiring builds several modules end to end, so
 			// only production files are held to one module per file.
 			if class == classOtherSub && !f.test {
@@ -390,8 +392,8 @@ func (c *checker) checkImports(f *sourceFile) {
 						fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, owner))
 				}
 				if f.name != owner+".go" && f.name != owner+"_test.go" {
-					c.addAt(spec.Pos(), ruleAppWiring, f.path, target,
-						fmt.Sprintf("only internal/app/%s.go may import %s", owner, target))
+					c.addAt(spec.Pos(), ruleRemoteWiring, f.path, target,
+						fmt.Sprintf("only cmd/remote/%s.go may import %s", owner, target))
 				}
 			}
 		default:
@@ -446,7 +448,7 @@ func (c *checker) checkImportName(f *sourceFile, spec *ast.ImportSpec, target st
 	}
 }
 
-// composes reports whether f, outside the modules and internal/app, may
+// composes reports whether f, outside the modules and cmd/remote, may
 // import a module's transport/ or integration/ (only the module's own
 // service/ opens its storage/): the commands under cmd/ are composition roots,
 // and a legacy test may assemble real implementations as the wiring does.
@@ -507,8 +509,8 @@ func describe(class string) string {
 		return "another module's service/"
 	case classOtherSub:
 		return "another module's subfolder"
-	case classApp:
-		return "the app wiring"
+	case classRemote:
+		return "the server wiring"
 	case classLegacyIntegration:
 		return "a legacy integration in internal/integration"
 	}
@@ -533,6 +535,9 @@ func (c *checker) checkNames(f *sourceFile) {
 
 	got := f.ast.Name.Name
 	base := path.Base(f.loc.dir)
+	if f.loc.zone == zoneRemote {
+		base = "main"
+	}
 	switch {
 	case f.loc.zone == zoneModule && f.loc.layer == layerTests:
 		if got != "tests" {
@@ -565,7 +570,9 @@ var (
 func (c *checker) checkCalls(f *sourceFile) {
 	names := importNames(f.ast)
 	ioLayer := f.loc.zone == zoneModule && (f.loc.layer == layerService || f.loc.layer == layerInternal)
-	envAllowed := f.loc.zone == zoneCore && f.loc.area == "config"
+	envAllowed := f.loc.zone == zoneCore && f.loc.area == "config" ||
+		f.path == "cmd/remote/main.go" || f.path == "cmd/remote/chat_migration.go"
+	exitAllowed := f.path == "cmd/remote/main.go" || f.path == "cmd/remote/cli.go"
 
 	ast.Inspect(f.ast, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
@@ -576,7 +583,7 @@ func (c *checker) checkCalls(f *sourceFile) {
 		switch {
 		case pkg == "os" && envFuncs[fn] && !envAllowed:
 			c.addAt(call.Pos(), ruleEnvAccess, f.path, "os."+fn, "")
-		case (pkg == "os" && fn == "Exit") || (pkg == "log" && strings.HasPrefix(fn, "Fatal")):
+		case !exitAllowed && (pkg == "os" && fn == "Exit" || pkg == "log" && strings.HasPrefix(fn, "Fatal")):
 			c.addAt(call.Pos(), ruleProcessExit, f.path, pkg+"."+fn, "")
 		case pkg == "os" && fileFuncs[fn] && ioLayer:
 			c.addAt(call.Pos(), ruleServiceIO, f.path, "os."+fn, "")

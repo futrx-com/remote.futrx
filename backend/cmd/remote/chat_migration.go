@@ -11,11 +11,11 @@ import (
 	"strconv"
 	"time"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
-
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 )
 
+// runChatMigration migrates conversations and optionally reports progress to the maintenance page.
 func runChatMigration(ctx context.Context, root string, out io.Writer) error {
 	var lastChat string
 	var lastReport time.Time

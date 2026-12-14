@@ -99,7 +99,7 @@ or membership lookup is 500 with its message. tus answers the rest, including
 - The chat service (`Chats`: `Get` and `UploadTarget`; `ChatAccess`: the
   caller's view of a chat), the project service (`Projects`: membership), and
   the workspace access module (`WorkspaceAccess`: the files tool). The wiring
-  (`internal/app`) builds the module from the services and
+  (`cmd/remote`) builds the module from the services and
   reads `UPLOAD_MAX_BYTES`.
 - `github.com/tus/tusd/v2`: the tus protocol and its chunk file store.
 
