@@ -56,6 +56,7 @@ if [ -n "$previous" ] && [ "${previous%.*}" = "$current_train" ]; then
         infra/steps \
         infra/lib \
         infra/templates \
+        backend/cmd/infra \
         infra/launcher \
 		infra/versions.env \
 		backend/internal/modules/harness/service/provisioning \

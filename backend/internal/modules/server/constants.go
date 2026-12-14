@@ -51,7 +51,7 @@ const (
 
 // MaintenanceFile in StateDir is the marker an infrastructure job writes
 // while it owns the maintenance window, as {"pid":...,"startedAt":...}.
-// infra/upgrade-workspaces.sh writes it at this path.
+// the workspace upgrader (backend/cmd/infra) writes it at this path.
 const MaintenanceFile = "maintenance.json"
 
 // MaintenanceMaxAge is how long a maintenance marker may hold the window. An

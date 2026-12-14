@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Central shared defaults for the infra entry points
-# (install.sh, update.sh, deploy-app.sh, upgrade-workspaces.sh).
+# Central shared defaults for the shell entry points (install.sh, update.sh).
+# The Go host tool (backend/cmd/infra) keeps the same values in its
+# constants.go; change both together.
 #
 # Source this file — it defines readonly constants only and executes
 # nothing. Environment overrides keep working: every entry point applies
@@ -19,7 +20,5 @@ __FUTRX_DEFAULTS_SOURCED=1
 
 readonly FUTRX_DEFAULT_INSTALL_DIR="/opt/remote.futrx"
 readonly FUTRX_DEFAULT_LEGACY_INSTALL_DIR="/opt/remote.futrx.dev"
-readonly FUTRX_DEFAULT_SERVICE_NAME="remote.futrx.service"
 readonly FUTRX_DEFAULT_SERVICE_PORT="7682"
-readonly FUTRX_DEFAULT_BASE_IMAGE="futrx-remote-dev-base"
 readonly FUTRX_REPOSITORY_URL="https://github.com/futrx-com/remote.futrx.git"

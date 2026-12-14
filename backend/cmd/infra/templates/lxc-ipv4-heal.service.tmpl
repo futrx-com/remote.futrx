@@ -1,0 +1,6 @@
+[Unit]
+Description=Reconfigure eth0 on LXD containers that lost their IPv4 lease
+
+[Service]
+Type=oneshot
+ExecStart={{.InstallDir}}/backend/remote-infra heal-container-ipv4

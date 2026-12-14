@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Pre-rename installation helpers that run before the Go host tool is built:
+# install.sh and update.sh move the checkout first, and update.sh reads the
+# hostname from the installed unit. The legacy service hand-off during the
+# restart lives in Go (backend/cmd/infra/internal/systemd).
 
 # Moves the pre-rename checkout to its canonical path without copying or
 # overwriting data. A compatibility symlink keeps the legacy systemd unit
@@ -61,97 +65,4 @@ installed_hostname_from_units() {
         fi
     done
     return 1
-}
-
-prepare_legacy_service_migration() {
-    local legacy_service="$1" legacy_unit_path="$2"
-
-    FUTRX_LEGACY_SERVICE_PRESENT=0
-    FUTRX_LEGACY_SERVICE_WAS_ACTIVE=0
-    FUTRX_LEGACY_SERVICE_WAS_ENABLED=0
-
-    if systemctl is-active --quiet "$legacy_service"; then
-        FUTRX_LEGACY_SERVICE_PRESENT=1
-        FUTRX_LEGACY_SERVICE_WAS_ACTIVE=1
-    fi
-    if systemctl is-enabled --quiet "$legacy_service"; then
-        FUTRX_LEGACY_SERVICE_PRESENT=1
-        FUTRX_LEGACY_SERVICE_WAS_ENABLED=1
-    fi
-    if [ -e "$legacy_unit_path" ] || [ -L "$legacy_unit_path" ]; then
-        FUTRX_LEGACY_SERVICE_PRESENT=1
-    fi
-    [ "$FUTRX_LEGACY_SERVICE_PRESENT" -eq 1 ] || return 0
-
-    echo "==> Pausing legacy service $legacy_service"
-    if [ "$FUTRX_LEGACY_SERVICE_WAS_ACTIVE" -eq 1 ]; then
-        if ! systemctl stop "$legacy_service"; then
-            echo "could not stop legacy service $legacy_service" >&2
-            return 1
-        fi
-    fi
-    if [ "$FUTRX_LEGACY_SERVICE_WAS_ENABLED" -eq 1 ]; then
-        if ! systemctl disable "$legacy_service"; then
-            echo "could not disable legacy service $legacy_service; restoring its prior state" >&2
-            if ! systemctl enable "$legacy_service"; then
-                echo "could not re-enable legacy service $legacy_service" >&2
-            fi
-            if [ "$FUTRX_LEGACY_SERVICE_WAS_ACTIVE" -eq 1 ]; then
-                if ! systemctl start "$legacy_service"; then
-                    echo "could not restart legacy service $legacy_service" >&2
-                fi
-            fi
-            return 1
-        fi
-    fi
-}
-
-rollback_legacy_service_migration() {
-    local canonical_service="$1" legacy_service="$2"
-    local failed=0
-
-    [ "${FUTRX_LEGACY_SERVICE_PRESENT:-0}" -eq 1 ] || return 0
-    echo "==> Restoring legacy service $legacy_service" >&2
-    if ! systemctl disable --now "$canonical_service" >/dev/null 2>&1; then
-        echo "could not stop and disable replacement service $canonical_service" >&2
-        failed=1
-    fi
-    if ! systemctl daemon-reload; then
-        echo "could not reload systemd before restoring $legacy_service" >&2
-        failed=1
-    fi
-    if [ "${FUTRX_LEGACY_SERVICE_WAS_ENABLED:-0}" -eq 1 ]; then
-        if ! systemctl enable "$legacy_service"; then
-            echo "could not re-enable legacy service $legacy_service" >&2
-            failed=1
-        fi
-    fi
-    if [ "${FUTRX_LEGACY_SERVICE_WAS_ACTIVE:-0}" -eq 1 ]; then
-        if ! systemctl start "$legacy_service"; then
-            echo "could not restart legacy service $legacy_service" >&2
-            failed=1
-        fi
-    fi
-    [ "$failed" -eq 0 ]
-}
-
-complete_legacy_service_migration() {
-    local legacy_service="$1" legacy_unit_path="$2"
-
-    [ "${FUTRX_LEGACY_SERVICE_PRESENT:-0}" -eq 1 ] || return 0
-    if ! systemctl disable --now "$legacy_service" >/dev/null 2>&1; then
-        echo "could not stop and disable legacy service $legacy_service" >&2
-        return 1
-    fi
-    if [ -e "$legacy_unit_path" ] || [ -L "$legacy_unit_path" ]; then
-        if ! rm -f -- "$legacy_unit_path"; then
-            echo "could not remove legacy unit $legacy_unit_path" >&2
-            return 1
-        fi
-    fi
-    if ! systemctl daemon-reload; then
-        echo "could not reload systemd after removing $legacy_service" >&2
-        return 1
-    fi
-    echo "==> Removed legacy service $legacy_service"
 }

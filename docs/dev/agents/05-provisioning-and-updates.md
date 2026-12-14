@@ -385,10 +385,12 @@ Provisioning changes should normally cover:
 - credential shape and transfer behavior;
 - persistent mount migration and lifecycle behavior;
 - instructions, runtime assets, skill links, Browser templates, and launch order;
-- infrastructure host-install, updater, and release-classification shell tests.
+- infrastructure host-install, updater, and release-classification tests
+  (`backend/cmd/infra` and the shell tests in `infra/tests/`).
 
 Run backend build/tests/vet, focused race tests, frontend tests/build when the
-public descriptor shape changes, every `infra/tests/*-test.sh`, and
+public descriptor shape changes, `go test ./cmd/infra/...`, every
+`infra/tests/*-test.sh`, and
 `.github/scripts/classify-release-test.sh` before release.
 
 ## Restoring installed project applications

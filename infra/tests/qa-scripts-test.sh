@@ -8,7 +8,6 @@ DEPLOY_APP_SCRIPT="$TESTS_DIR/../qa/deploy-app.sh"
 DEPLOY_LOCAL_SCRIPT="$TESTS_DIR/../qa/deploy-local.sh"
 COMMON_SCRIPT="$TESTS_DIR/../qa/common.sh"
 CORE_INSTALL_SCRIPT="$TESTS_DIR/../install.sh"
-HOST_DEPS_SCRIPT="$TESTS_DIR/../steps/01-host-deps.sh"
 ROOT_PACKAGE_JSON="$TESTS_DIR/../../package.json"
 TEST_DIR="$(mktemp -d)"
 trap 'rm -rf -- "$TEST_DIR"' EXIT
@@ -113,23 +112,21 @@ fi
 if grep -Eq 'apt-get|git clone' "$INSTALL_SCRIPT"; then
     fail "install.sh bootstraps dependencies or clones the repository itself"
 fi
-grep -Fq 'apt-get install -y -qq lxd lxd-client' "$HOST_DEPS_SCRIPT" || \
-    fail "host dependencies do not use native Debian LXD inside nested LXC"
-grep -Fq 'lxc profile set default security.idmap.base "$LXD_IDMAP_BASE"' "$HOST_DEPS_SCRIPT" || \
-    fail "nested LXD does not preserve Remote's expected unprivileged idmap"
+# Nested-LXC LXD packages and the idmap pin are covered by the Go lxd package
+# tests (backend/cmd/infra/internal/lxd).
 if grep -Eq 'infra/tests|npm --prefix|go (test|vet)' "$COMMON_SCRIPT"; then
     fail "QA install/update scripts run local project tests"
 fi
-for required_contract in 'npm run build' 'go build -trimpath' 'systemctl restart' 'wait_for_http_health' 'QA_DEPLOYED_SHA'; do
+for required_contract in 'npm run build' 'go build -trimpath' 'systemctl restart' 'wait-healthy' 'QA_DEPLOYED_SHA'; do
     grep -Fq "$required_contract" "$DEPLOY_APP_SCRIPT" || \
         fail "deploy-app.sh is missing contract: $required_contract"
 done
-grep -Fq 'app_version="$(release_build_version "$install_dir" "$candidate_sha")"' "$DEPLOY_APP_SCRIPT" || \
+grep -Fq 'app_version="$("$infra" build-version "--checkout=$install_dir" "--ref=$candidate_sha")"' "$DEPLOY_APP_SCRIPT" || \
     fail "deploy-app.sh does not use the shared candidate version policy"
 if grep -Eq 'infra/(install|update|upgrade-workspaces)[.]sh|FORCE_REBUILD_BASE_IMAGE|apt-get' "$DEPLOY_APP_SCRIPT"; then
     fail "deploy-app.sh invokes host or workspace convergence"
 fi
-for required_contract in 'git ls-files' 'scp -q' 'npm run build' 'go build -trimpath' 'systemctl restart' 'wait_for_http_health' 'QA_DEPLOYED_VERSION'; do
+for required_contract in 'git ls-files' 'scp -q' 'npm run build' 'go build -trimpath' 'systemctl restart' 'wait-healthy' 'QA_DEPLOYED_VERSION'; do
     grep -Fq "$required_contract" "$DEPLOY_LOCAL_SCRIPT" || \
         fail "deploy-local.sh is missing contract: $required_contract"
 done
@@ -146,7 +143,14 @@ for package_contract in \
         fail "root package is missing QA command: $package_contract"
 done
 
+# Deployment steps run through the candidate's Go host tool; the shell
+# libraries they replaced no longer exist.
+for qa_script in "$TESTS_DIR"/../qa/*.sh; do
+    if grep -E '^[[:space:]]*\. .*infra/lib/' "$qa_script" | grep -Fvq 'infra/lib/common.sh'; then
+        fail "$(basename "$qa_script") sources a shell library other than common.sh"
+    fi
+done
+
 bash "$TESTS_DIR/qa-resolve-test.sh"
-bash "$TESTS_DIR/lxd-host-test.sh"
 
 echo "QA install/update/app-deploy/local-deploy script tests passed"

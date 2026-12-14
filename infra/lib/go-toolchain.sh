@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install an exact Go toolchain safely on Debian/Ubuntu hosts.
 #
-# This file is sourced by infra/steps/01-host-deps.sh and expects the caller's
+# This file is sourced by infra/steps/01-prerequisites.sh and expects the caller's
 # log, warn, ok, and err helpers. Keeping the download/install logic isolated
 # also lets us exercise fresh-install and upgrade paths in disposable Linux
 # containers without running the rest of the server installer.

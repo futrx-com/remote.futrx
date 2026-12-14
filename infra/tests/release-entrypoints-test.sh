@@ -104,65 +104,14 @@ mapfile -t update_state < "$TEST_DIR/update-selected-state"
 [ "${update_state[2]}" = "0.21.1" ] ||
     fail "no-ref infrastructure update lost its selected release during re-exec"
 
-# The updater can start in a non-login shell. Test the PATH inherited by the
-# workspace upgrader's child processes, including on hosts with native LXD.
+# The workspace upgrader's PATH handling and migration-target selection are
+# Go tests now (backend/cmd/infra/workspaces_test.go). Sourcing the shell
+# entry point must stay inert: it once ran a real upgrade here.
 (
     . "$TESTS_DIR/../upgrade-workspaces.sh"
-    remote_load_configuration
-    mkdir -p "$TEST_DIR/native/bin"
-    touch "$TEST_DIR/native/bin/lxc"
-    chmod +x "$TEST_DIR/native/bin/lxc"
-    export PATH="$TEST_DIR/native/bin"
-    remote_validate_host
-    [ "$("$BASH" -c 'command -v lxc')" = "$TEST_DIR/native/bin/lxc" ] || fail "lost native lxc"
-    if [ -x /snap/bin/lxc ]; then
-        export PATH="$TEST_DIR"
-        remote_validate_host
-        [ "$("$BASH" -c 'command -v lxc')" = /snap/bin/lxc ] || fail "lost snap lxc"
-    fi
-)
-
-# Exercise the actual upgrade-workspaces -> Go argument boundary, using the
-# same checkout and ref exported by update.sh without running LXD.
-(
-    . "$TESTS_DIR/../upgrade-workspaces.sh"
-    remote_load_configuration
-    INFRA_DIR="$SELECTED_INSTALL/infra"
-    mkdir -p "$INFRA_DIR" "$SELECTED_INSTALL/backend"
-    begin_maintenance() { :; }
-    end_maintenance() { :; }
-    go() { printf '%s\n' "$@" > "$TEST_DIR/upgrade-go-args"; }
-    assert_migration_target() {
-        local expected="$1"
-        shift
-        remote_parse_workspace_arguments --no-rebake "$@"
-        remote_select_migration_target
-        remote_migrate_containers
-        if [ -n "$expected" ]; then
-            grep -Eq '^/.*/migrate$' "$TEST_DIR/upgrade-go-args" || fail "missing migration command"
-            grep -Fxq -- "--target-version=$expected" "$TEST_DIR/upgrade-go-args" ||
-                fail "expected Go workspace migration target $expected"
-        elif grep -q -- '--target-version' "$TEST_DIR/upgrade-go-args"; then
-            fail "untagged checkout forwarded an implicit migration version"
-        fi
-    }
-
-    export FUTRX_CHECKOUT_REF=0.21.0
-    assert_migration_target 0.21.0
-    if (remote_parse_workspace_arguments --target-version=0.22.0 && remote_select_migration_target); then
-        fail "allowed an override for a tagged release"
-    fi
-    unset FUTRX_CHECKOUT_REF
-    assert_migration_target 0.21.1
-
-    git -C "$SELECTED_INSTALL" reset --quiet --hard origin/main
-    export FUTRX_CHECKOUT_REF=main
-    assert_migration_target ""
-    assert_migration_target 0.22.0 --target-version=v0.22.0
-    if remote_parse_workspace_arguments --target-version=next; then
-        fail "allowed a non-numeric migration target"
-    fi
-) > "$TEST_DIR/workspace-versions.log"
+    declare -F main >/dev/null || fail "upgrade-workspaces.sh does not define main"
+) > "$TEST_DIR/workspace-source.log" 2>&1
+[ ! -s "$TEST_DIR/workspace-source.log" ] || fail "sourcing upgrade-workspaces.sh produced output"
 
 # A retracted release must not remain eligible merely because an installed
 # checkout fetched it previously. Production selection follows the current
@@ -288,10 +237,9 @@ grep -q 'full infrastructure update' "$TEST_DIR/update-launcher.out" || \
 )
 
 # install.sh must derive and export argument-dependent values after parsing.
-# Caddy consumes HOSTNAME and HOSTNAME_RE through envsubst; checkout selection
-# consumes FUTRX_CHECKOUT_REF during the next phase.
+# Checkout selection consumes FUTRX_CHECKOUT_REF during the next phase.
 (
-    unset __FUTRX_DEFAULTS_SOURCED HOSTNAME HOSTNAME_RE FUTRX_CHECKOUT_REF
+    unset __FUTRX_DEFAULTS_SOURCED HOSTNAME FUTRX_CHECKOUT_REF
     unset GITHUB_TOKEN GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
     # shellcheck source=../install.sh
     . "$INSTALL_SCRIPT"
@@ -306,18 +254,53 @@ grep -q 'full infrastructure update' "$TEST_DIR/update-launcher.out" || \
     remote_finalize_install_configuration
 
     [ "$HOSTNAME" = "remote.example.com" ] || fail "installer lost parsed hostname"
-    [ "$HOSTNAME_RE" = 'remote\.example\.com' ] || \
-        fail "installer derived incorrect hostname regex: $HOSTNAME_RE"
     [ "$FUTRX_CHECKOUT_REF" = "$target_ref" ] || \
         fail "installer did not select parsed immutable ref"
     [ "$(printenv HOSTNAME)" = "$HOSTNAME" ] || fail "HOSTNAME is not exported"
-    [ "$(printenv HOSTNAME_RE)" = "$HOSTNAME_RE" ] || fail "HOSTNAME_RE is not exported"
     [ "$(printenv FUTRX_CHECKOUT_REF)" = "$target_ref" ] || fail "checkout ref is not exported"
     [ "$GOOGLE_CLIENT_ID" = "test-client" ] || fail "installer lost Google client ID"
     [ "$GOOGLE_CLIENT_SECRET" = "test-secret" ] || fail "installer lost Google client secret"
     [ "$GITHUB_TOKEN" = "test-token" ] || fail "installer lost GitHub token"
     if printenv GOOGLE_CLIENT_SECRET >/dev/null || printenv GITHUB_TOKEN >/dev/null; then
         fail "installer exported argument-provided secrets to child processes"
+    fi
+)
+
+# After the bootstrap prerequisites, install.sh hands convergence to the Go
+# host tool. Non-secret settings travel as arguments; the Google client secret
+# travels only in the environment, and the GitHub token is dropped.
+(
+    unset __FUTRX_DEFAULTS_SOURCED FORCE_REBUILD_BASE_IMAGE
+    # shellcheck source=../install.sh
+    . "$INSTALL_SCRIPT"
+    remote_load_configuration
+    remote_parse_install_arguments remote.example.com --skip-dns-check \
+        --google-client-id=test-client --google-client-secret=test-secret \
+        --github-token=test-token
+    remote_finalize_install_configuration
+    export FUTRX_CHECKOUT_REF="0.21.1" FORCE_REBUILD_BASE_IMAGE=1
+    ID=debian
+    INFRA_DIR="$TEST_DIR/handoff-infra"
+    mkdir -p "$INFRA_DIR/steps"
+    printf 'step_01_prerequisites() { echo prerequisites >> "%s"; }\n' \
+        "$TEST_DIR/handoff.log" > "$INFRA_DIR/steps/01-prerequisites.sh"
+    build_infra_tool() { printf 'build %s %s\n' "$1" "$2" >> "$TEST_DIR/handoff.log"; }
+    remote_replace_process() {
+        printf '%s\n' "$@" > "$TEST_DIR/handoff-args"
+        printf '%s|%s\n' "${FUTRX_GOOGLE_CLIENT_SECRET:-}" "${GITHUB_TOKEN:-}" > "$TEST_DIR/handoff-env"
+    }
+    remote_converge_host
+    printf '%s\n' prerequisites "build $INSTALL_DIR $INSTALL_DIR/backend/remote-infra" |
+        cmp - "$TEST_DIR/handoff.log" || fail "installer did not install prerequisites before building the Go tool"
+    printf '%s\n' "$INSTALL_DIR/backend/remote-infra" install \
+        --hostname=remote.example.com "--install-dir=$INSTALL_DIR" --service-port=7682 \
+        --os-id=debian --skip-dns-check --checkout-ref=0.21.1 \
+        --google-client-id=test-client --rebuild-base-image |
+        cmp - "$TEST_DIR/handoff-args" || fail "installer handed incorrect arguments to the Go tool"
+    [ "$(cat "$TEST_DIR/handoff-env")" = "test-secret|" ] ||
+        fail "installer leaked the GitHub token or lost the Google secret in the hand-off"
+    if grep -Fq test-secret "$TEST_DIR/handoff-args"; then
+        fail "installer exposed the Google client secret in argv"
     fi
 )
 

@@ -2,9 +2,7 @@
 set -euo pipefail
 
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
-UPGRADE_SCRIPT="$TESTS_DIR/../upgrade-workspaces.sh"
 UPDATE_SCRIPT="$TESTS_DIR/../update.sh"
-DEPLOY_SCRIPT="$TESTS_DIR/../deploy-app.sh"
 TEST_DIR="$(mktemp -d)"
 trap 'rm -rf -- "$TEST_DIR"' EXIT
 
@@ -19,14 +17,9 @@ grep -Fq '"phase":"workspace-migration"' "$FUTRX_UPDATE_PROGRESS_PATH"
 grep -Fq '"message":"Recycling \"important\" workspaces"' "$FUTRX_UPDATE_PROGRESS_PATH"
 grep -Eq '"updatedAt":[0-9]+' "$FUTRX_UPDATE_PROGRESS_PATH"
 
-grep -Fq 'maintenance.json' "$UPGRADE_SCRIPT"
-grep -Fq -- '--progress-file' "$UPGRADE_SCRIPT"
-if grep -Eq 'systemctl[[:space:]]+stop' "$UPGRADE_SCRIPT"; then
-    echo "workspace upgrader still stops the control plane" >&2
-    exit 1
-fi
+# deploy-app and upgrade-workspaces publish progress and hold the maintenance
+# marker in Go (backend/cmd/infra: progress_test.go, workspaces_test.go).
 grep -Fq 'lib/update-progress.sh' "$UPDATE_SCRIPT"
-grep -Fq 'lib/update-progress.sh' "$DEPLOY_SCRIPT"
 
 # A successful full update must retain the structured workspace warnings
 # instead of overwriting them with the generic finishing phase.

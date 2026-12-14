@@ -7,7 +7,7 @@
 # install.sh intentionally stays self-contained and must not source this file
 # (no checkout exists on disk yet at that point).
 
-# Colored status output. Steps (infra/steps/*.sh) rely on these via
+# Colored status output. Bootstrap steps (infra/steps/*.sh) rely on these via
 # `export -f` from the entry point that sources them.
 log()  { printf "\n\033[1;36m==> %s\033[0m\n" "$*"; }
 warn() { printf "\n\033[1;33m!! %s\033[0m\n" "$*"; }
@@ -47,4 +47,34 @@ validate_full_sha() {
 # level so BASH_SOURCE[1] is the caller's file.
 script_dir() {
     ( cd "$(dirname "${BASH_SOURCE[1]}")" >/dev/null 2>&1 && pwd )
+}
+
+# build_infra_tool CHECKOUT OUTPUT
+# Build the Go host tool (backend/cmd/infra) from CHECKOUT into OUTPUT. Most
+# host convergence lives there; the shell keeps only what must run before Go
+# is installed or what deployed releases call by path.
+build_infra_tool() {
+    go -C "$1/backend" build -trimpath -o "$2" ./cmd/infra
+}
+
+# run_infra_tool CHECKOUT ARGS...
+# Build the Go host tool from CHECKOUT into a temporary directory, run it with
+# ARGS, remove it, and return its exit status. The tool runs from the checkout
+# that invoked it, as the shell it replaces did, even if it resets that
+# checkout to another release while running.
+run_infra_tool() {
+    local checkout="$1" build_dir status=0
+    shift
+    if ! command -v go >/dev/null 2>&1; then
+        printf 'missing required command: go\nrun infra/update.sh to converge host dependencies\n' >&2
+        return 1
+    fi
+    build_dir="$(mktemp -d)" || return 1
+    if ! build_infra_tool "$checkout" "$build_dir/remote-infra"; then
+        rm -rf -- "$build_dir"
+        return 1
+    fi
+    "$build_dir/remote-infra" "$@" || status=$?
+    rm -rf -- "$build_dir"
+    return "$status"
 }

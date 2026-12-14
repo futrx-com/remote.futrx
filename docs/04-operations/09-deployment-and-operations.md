@@ -8,8 +8,11 @@ The supported deployment is a root-managed Ubuntu or Debian server with DNS poin
 flowchart TD
     Start["Run infra/install.sh with hostname"] --> Root["Validate root and options"]
     Root --> Checkout["Select target checkout and re-execute its installer"]
-    Checkout --> Validate["Validate distro and DNS"]
-    Validate --> Deps["Install pinned host dependencies"]
+    Checkout --> Validate["Validate distro"]
+    Validate --> Bootstrap["Install base packages and pinned Go"]
+    Bootstrap --> Tool["Build and run remote-infra install"]
+    Tool --> DNS["Check public DNS"]
+    DNS --> Deps["Install pinned host dependencies"]
     Deps --> Agents["Converge catalog-declared host agent CLIs"]
     Agents --> Build["Build frontend and Go backend"]
     Build --> Proxy["Render, validate, and reload Caddy"]
@@ -26,11 +29,20 @@ re-executes the checked-out installer. Direct repair runs follow the same
 select-and-re-execute rule before reading version pins or the agent catalog, so
 one convergence cannot mix policy from two commits.
 
+The shell installer does only what must happen before Go exists: checkout
+selection, the base APT packages, and the pinned Go toolchain (an update must
+install a release's Go pin before compiling any of its code). It then builds
+`backend/remote-infra` from [`backend/cmd/infra`](../../backend/cmd/infra) and
+hands over. The Go command converges everything else, and also implements
+`deploy-app.sh` and `upgrade-workspaces.sh`, which remain as entry points
+because deployed releases call them by path. The boot-time forwarding unit and
+the IPv4 repair timer run the same binary.
+
 ## Installed components
 
 | Component | Purpose |
 | --- | --- |
-| `/opt/remote.futrx` | Application checkout, built binary, frontend assets, infrastructure scripts, and data |
+| `/opt/remote.futrx` | Application checkout, built binaries (`backend/remote`, `backend/remote-infra`), frontend assets, infrastructure scripts, and data |
 | `remote.futrx.service` | Go backend on loopback port `7682` by default |
 | Caddy | Public HTTPS, compression, authentication, and proxy routing |
 | LXD | Project-container runtime and base-image store |
@@ -60,7 +72,7 @@ metadata, then install it through APT. They do not add a Cloudsmith source.
 Existing Caddy binaries and administrator-managed package sources are kept.
 
 Regression tests: `bash infra/tests/host-apt-test.sh` and
-`bash infra/tests/caddy-package-test.sh`. Validate the full updater on QA with
+`go test ./cmd/infra/internal/caddy` in `backend/`. Validate the full updater on QA with
 the failing repository still configured; manually disabling it does not test
 the production recovery path.
 
@@ -149,10 +161,11 @@ Application tools in project containers call the public installation origin at
 hostname to `127.0.1.1`, the bridge's dnsmasq can expose the loopback answer to
 containers. A container then connects to itself instead of the host API.
 
-During host dependency convergence, `infra/steps/01-host-deps.sh` installs
-`dnsutils` for `dig`, detects the `lxdbr0` IPv4 gateway, and invokes
-`infra/lib/container-api-dns.sh`. The helper preserves custom `raw.dnsmasq`
-settings outside its marked block and writes:
+The installer's bootstrap step installs `dnsutils` for `dig`. During host
+dependency convergence, `remote-infra install` detects the `lxdbr0` IPv4
+gateway and applies the container API DNS pin
+([`backend/cmd/infra/internal/network`](../../backend/cmd/infra/internal/network)).
+It preserves custom `raw.dnsmasq` settings outside its marked block and writes:
 
 ```text
 # BEGIN remote.futrx container API DNS
@@ -218,11 +231,11 @@ host's original hosts file after testing. Test both fresh installation and
 full update paths separately; copying and invoking the helper alone does not
 verify installer integration.
 
-The hermetic regression suite is `bash infra/tests/container-api-dns-test.sh`,
-also run by CI. It covers configuration preservation, repeat runs, replacing
-an old pin, invalid input, configuration errors, wrong DNS answers, rollback,
-and both updater modes. Its LXD and DNS commands are simulated; a real host
-test is still required to verify network reloads and container HTTPS.
+The hermetic regression suite is `go test ./cmd/infra/internal/network` in
+`backend/`. It covers configuration preservation, repeat runs, replacing an old
+pin, invalid input, configuration errors, wrong DNS answers, and rollback. Its
+LXD and DNS commands are simulated; a real host test is still required to
+verify network reloads and container HTTPS.
 
 ## Base-image build
 
@@ -581,10 +594,10 @@ sudo bash /opt/remote.futrx/infra/upgrade-workspaces.sh --dry-run
 ## Code map
 
 - Installer: [`infra/install.sh`](../../infra/install.sh)
-- Container API DNS: [`infra/lib/container-api-dns.sh`](../../infra/lib/container-api-dns.sh)
-- Container API DNS tests: [`infra/tests/container-api-dns-test.sh`](../../infra/tests/container-api-dns-test.sh)
+- Host convergence command: [`backend/cmd/infra`](../../backend/cmd/infra)
+- Container API DNS: [`backend/cmd/infra/internal/network/bridge_dns.go`](../../backend/cmd/infra/internal/network/bridge_dns.go)
 - Application deployer: [`infra/deploy-app.sh`](../../infra/deploy-app.sh)
 - Updater: [`infra/update.sh`](../../infra/update.sh)
 - Workspace upgrade: [`infra/upgrade-workspaces.sh`](../../infra/upgrade-workspaces.sh)
-- Systemd template: [`infra/templates/remote.futrx.service.tmpl`](../../infra/templates/remote.futrx.service.tmpl)
+- Systemd template: [`backend/cmd/infra/templates/remote.futrx.service.tmpl`](../../backend/cmd/infra/templates/remote.futrx.service.tmpl)
 - Base-image builder: [`backend/internal/modules/container/service/image/builder.go`](../../backend/internal/modules/container/service/image/builder.go)

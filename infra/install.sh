@@ -4,10 +4,12 @@
 #
 # Use this for a first installation or an intentional repair/re-convergence of
 # an existing host. Step 00 selects and re-executes the application checkout;
-# the remaining infra/steps/*.sh converge host packages and pinned toolchains,
-# apply that commit's host agent catalog, build the application, render
-# Caddy and systemd configuration, ensure the LXD base image exists, harden
-# SSH, and install the container-network repair timer.
+# step 01 installs the base APT packages and the pinned Go toolchain. Then
+# `remote-infra install` (backend/cmd/infra), built from the selected checkout,
+# converges the rest: swap, Node, Caddy, LXD and container networking, that
+# commit's host agent catalog, the application build, Caddy and systemd
+# configuration, the LXD base image, SSH hardening, and the container-network
+# repair timer. This script keeps only what must run before Go exists.
 #
 # The steps are designed to be idempotent, but a re-run is not an
 # application-only deployment: it can change host configuration and restart
@@ -295,21 +297,9 @@ PATH="$HOST_CLI_BIN_DIR:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:
 export INFRA_DIR INSTALL_DIR LEGACY_INSTALL_DIR REPO_URL SERVICE_PORT
 export HOST_CLI_PREFIX HOST_CLI_BIN_DIR PATH
 
-# ───────────────── helpers (sourced by steps) ─────────────────
 # log/warn/ok/err come from lib/common.sh (sourced above); re-export them so
-# the sourced convergence steps can use them in subshells.
+# the sourced bootstrap steps can use them in subshells.
 export -f log warn ok err
-
-# render_template TEMPLATE_PATH DEST_PATH
-# Whitelisted envsubst — only the variables we name get substituted, so
-# stray $-prefixed strings in the template (e.g. Caddy's `{re.host.1}`,
-# regex `\$` anchors) survive untouched.
-render_template() {
-    local tmpl="$1" dest="$2"
-    envsubst '$HOSTNAME $HOSTNAME_RE $INSTALL_DIR $SERVICE_PORT $LXD_BRIDGE_IP $LXD_BRIDGE $HOST_CLI_BIN_DIR' \
-        < "$tmpl" > "$dest"
-}
-export -f render_template
 }
 
 remote_finalize_install_configuration() {
@@ -319,11 +309,7 @@ fi
 
 # These values depend on parsed arguments. Finalize and export them only after
 # remote_parse_install_arguments has populated HOSTNAME and TARGET_REF.
-# Escape dots in HOSTNAME for Caddy regex (dots match any char in regex; we
-# want literal matches).
-HOSTNAME_RE="$(printf '%s' "$HOSTNAME" | sed 's/\./\\./g')"
-
-export HOSTNAME HOSTNAME_RE
+export HOSTNAME
 }
 
 remote_migrate_legacy_install() {
@@ -371,100 +357,40 @@ case "${ID:-}" in
         ;;
 esac
 
-# ───────────────── DNS sanity check ─────────────────
-# Best-effort verification that the hostname resolves to this server.
-# Caddy's ACME challenge fails without correct DNS; we'd rather fail here
-# than after spending 30s building.
-
-# shellcheck source=lib/dns-resolve.sh
-. "$INFRA_DIR/lib/dns-resolve.sh"
-
-if [ "$SKIP_DNS_CHECK" -eq 0 ]; then
-    log "Checking DNS: $HOSTNAME"
-    SERVER_IP=""
-    for endpoint in https://api.ipify.org https://ifconfig.me https://ipv4.icanhazip.com; do
-        SERVER_IP=$(curl -4 -fsSL --max-time 5 "$endpoint" 2>/dev/null | tr -d '[:space:]' || true)
-        [ -n "$SERVER_IP" ] && break
-    done
-    if [ -z "$SERVER_IP" ]; then
-        warn "Could not detect this server's public IPv4 — skipping DNS check."
-    else
-        HOSTNAME_IPS=$(resolve_public_a "$HOSTNAME" || true)
-        if [ -z "$HOSTNAME_IPS" ]; then
-            err "$HOSTNAME does not resolve in public DNS."
-            echo "  Server's public IPv4: $SERVER_IP" >&2
-            echo "  Add an A record for $HOSTNAME → $SERVER_IP and wait for propagation." >&2
-            echo "  Or re-run with --skip-dns-check (Cloudflare proxy / tunnels / etc)." >&2
-            exit 1
-        elif ! echo "$HOSTNAME_IPS" | grep -qx "$SERVER_IP"; then
-            err "$HOSTNAME resolves to $(echo "$HOSTNAME_IPS" | paste -sd, -), not $SERVER_IP."
-            echo "  Update the A record or re-run with --skip-dns-check." >&2
-            exit 1
-        fi
-        ok "$HOSTNAME → $SERVER_IP (matches this server)"
-    fi
-fi
+# The public DNS check runs first thing in `remote-infra install`, before any
+# host convergence.
 }
 
 remote_converge_host() {
-# ───────────────── run the convergence steps ─────────────────
-# shellcheck source=steps/01-host-deps.sh
-. "$INFRA_DIR/steps/01-host-deps.sh"
-step_01_host_deps
-# shellcheck source=steps/02-app.sh
-. "$INFRA_DIR/steps/02-app.sh"
-step_02_app
-# shellcheck source=steps/03-caddy.sh
-. "$INFRA_DIR/steps/03-caddy.sh"
-step_03_caddy
-# shellcheck source=steps/04-backend-svc.sh
-. "$INFRA_DIR/steps/04-backend-svc.sh"
-step_04_backend_svc
-# shellcheck source=steps/05-base-image.sh
-. "$INFRA_DIR/steps/05-base-image.sh"
-step_05_base_image
-# shellcheck source=steps/06-ssh-hardening.sh
-. "$INFRA_DIR/steps/06-ssh-hardening.sh"
-step_06_ssh_hardening
-# shellcheck source=steps/07-lxc-ipv4-heal.sh
-. "$INFRA_DIR/steps/07-lxc-ipv4-heal.sh"
-step_07_lxc_ipv4_heal
-}
+# ───────────────── bootstrap prerequisites ─────────────────
+# shellcheck source=steps/01-prerequisites.sh
+. "$INFRA_DIR/steps/01-prerequisites.sh"
+step_01_prerequisites
 
-remote_print_install_summary() {
-# ───────────────── summary ─────────────────
-cat <<EOF
+# ───────────────── hand off to Go ─────────────────
+# The systemd units the tool installs run this binary, so it lives in the
+# checkout beside backend/remote rather than in a temporary directory.
+log "Building the host convergence command (backend/cmd/infra)"
+build_infra_tool "$INSTALL_DIR" "$INSTALL_DIR/backend/remote-infra"
 
-═══════════════════════════════════════════════════════════════
- ✓ Installed at:  $INSTALL_DIR
- ✓ Main UI:       https://$HOSTNAME
- ✓ Web apps:      https://<app-subdomain>--<project-slug>.$HOSTNAME/
- ✓ Dev URLs:      https://<slug>--<port>.dev.$HOSTNAME
- ✓ DB viewers:    lazy per project at https://<slug>--18080.dev.$HOSTNAME
- ✓ Base image:    futrx-remote-dev-base (project containers launch from this)
+local -a converge_args=(
+    install
+    "--hostname=$HOSTNAME"
+    "--install-dir=$INSTALL_DIR"
+    "--service-port=$SERVICE_PORT"
+    "--os-id=$ID"
+)
+[ "$SKIP_DNS_CHECK" -eq 0 ] || converge_args+=(--skip-dns-check)
+[ -z "${FUTRX_CHECKOUT_REF:-}" ] || converge_args+=("--checkout-ref=$FUTRX_CHECKOUT_REF")
+[ -z "$GOOGLE_CLIENT_ID" ] || converge_args+=("--google-client-id=$GOOGLE_CLIENT_ID")
+[ -z "${FORCE_REBUILD_BASE_IMAGE:-}" ] || converge_args+=(--rebuild-base-image)
 
- $AUTH_NOTE
-
- Next:
-   1. Open https://$HOSTNAME (Caddy fetches the cert on first hit, ~10s)
-   2. Create the administrator email and password
-   3. Finish setup for at least one access-gate coding agent
-   4. Before inviting users, configure Google sign-in in Settings → Users
-
- If you're on a cloud VPS with its own firewall, open 80/443 in the
- provider's console as well as UFW.
-
- Manage:
-   systemctl status   remote.futrx
-   systemctl status   caddy
-   journalctl -u      remote.futrx -f
-
- For future releases, use Settings → Updates so Remote selects the safe
- application or infrastructure path. Re-run this installer only for an
- intentional full host repair/re-convergence.
-═══════════════════════════════════════════════════════════════
-
-EOF
+# The clone is complete, so the GitHub token is no longer needed. The Google
+# client secret travels in the environment, never in argv, and the tool
+# removes it from its own environment before starting any child process.
+unset GITHUB_TOKEN
+FUTRX_GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET" \
+    remote_replace_process "$INSTALL_DIR/backend/remote-infra" "${converge_args[@]}"
 }
 
 main() {
@@ -478,7 +404,6 @@ main() {
     remote_select_checkout "$@"
     remote_validate_host
     remote_converge_host
-    remote_print_install_summary
 }
 
 
