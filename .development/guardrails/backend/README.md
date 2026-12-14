@@ -13,7 +13,7 @@
 
 The baseline lists the violations that predate each rule, and the check fails on a new violation or on a baseline entry that is already fixed. `--prune` only removes entries; never add one by hand.
 
-CI runs the same check on every pull request, next to the frontend check, and reports problems the same way: a comment on the line of each problem saying what is wrong, how to fix it, and the guideline on this page that it breaks, and the `architecture violation`, `rejected`, and `ready to merge` labels. The [frontend guardrails](../frontend/README.md#run-the-architecture-check) describe how those comments and labels behave. Some sentences on this page are quoted in those comments. If you reword one, the check fails and names the quote to update.
+CI runs the same check on every pull request, next to the frontend check, and reports problems the same way: a comment on the line of each problem saying what is wrong, how to fix it, and the guideline on this page that it breaks, and the `architecture violation`, `rejected` and review status labels. The [frontend guardrails](../frontend/README.md#run-the-architecture-check) describe how those comments and labels behave. Some sentences on this page are quoted in those comments. If you reword one, the check fails and names the quote to update.
 
 ## Where code goes
 
