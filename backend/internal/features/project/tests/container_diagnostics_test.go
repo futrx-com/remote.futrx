@@ -14,6 +14,7 @@ type diagnostics struct {
 	inspected, repaired, scanned string
 	addresses                    []string
 	inspectErr, repairErr        error
+	listErr                      error
 }
 
 func (d *diagnostics) Inspect(_ context.Context, name string) (service.ContainerInspect, error) {
@@ -28,6 +29,9 @@ func (d *diagnostics) Repair(_ context.Context, name string) error {
 
 func (d *diagnostics) List(_ context.Context, name string) ([]service.ContainerApp, error) {
 	d.scanned = name
+	if d.listErr != nil {
+		return nil, d.listErr
+	}
 	return []service.ContainerApp{{Port: 3000}}, nil
 }
 
@@ -68,6 +72,33 @@ func TestContainerDiagnosticsUseProjectContainerAndLimits(t *testing.T) {
 	d.inspected = ""
 	if _, err := svc.RepairNetwork(ctx, meta.ID); !errors.Is(err, d.repairErr) || d.inspected != "" {
 		t.Fatalf("repair error = %v, inspected %q", err, d.inspected)
+	}
+}
+
+func TestListContainerAppsReportsNoListenersWhileTheContainerIsDown(t *testing.T) {
+	scanErr := errors.New("ss in container: Instance is not running")
+	for _, tc := range []struct {
+		state   service.ContainerState
+		wantErr error
+	}{
+		{project.ContainerStateStopped, nil},
+		{project.ContainerStateMissing, nil},
+		{project.ContainerStateRunning, scanErr},
+	} {
+		t.Run(string(tc.state), func(t *testing.T) {
+			meta := project.Meta{ID: "abcd", ContainerName: "container"}
+			d := &diagnostics{listErr: scanErr}
+			svc := service.New(
+				&startTestRepository{meta: meta},
+				service.ContainerDependencies{Lifecycle: &startTestLifecycle{state: tc.state}, Listeners: d},
+				nil, nil,
+				service.WithAuthorizer(allowAllAuthorizer{}),
+			)
+			apps, err := svc.ListContainerApps(context.Background(), meta.ID)
+			if len(apps) != 0 || !errors.Is(err, tc.wantErr) || d.scanned != meta.ContainerName {
+				t.Fatalf("apps = %+v, %v; want none and %v", apps, err, tc.wantErr)
+			}
+		})
 	}
 }
 
