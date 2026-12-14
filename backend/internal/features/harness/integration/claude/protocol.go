@@ -32,10 +32,12 @@ type protocol struct {
 	// betweenTurns marks the gap between an answer and a possible
 	// follow-up triggered by a background task in the same process.
 	betweenTurns bool
+	jobs         taskList
 }
 
 // streamMsg is the part of one stream-json line the protocol reads.
 type streamMsg struct {
+	ToolResult      json.RawMessage `json:"tool_use_result"`
 	TerminalReason  string          `json:"terminal_reason,omitempty"`
 	Type            string          `json:"type"`
 	UUID            string          `json:"uuid,omitempty"`
@@ -183,6 +185,9 @@ func (d *decoding) decode() {
 			d.content(service.EventQuotaUpdated, func(e *service.Event) { e.Quota = &quota })
 		}
 	case "system":
+		for _, event := range p.jobs.observe(raw.Subtype, d.line) {
+			d.events = append(d.events, event)
+		}
 		// A follow-up may spend the entire exit grace waiting for a token.
 		// The first request of the original prompt is already pending.
 		if p.betweenTurns && raw.Subtype == "status" && raw.Status == "requesting" {
@@ -263,6 +268,7 @@ func (d *decoding) assistant() {
 		switch block.Type {
 		case "tool_use":
 			d.content(service.EventToolStarted, func(e *service.Event) {
+				e.ParentToolUseID = raw.ParentToolUseID
 				e.ItemKind, e.ItemID, e.ToolName, e.Input = service.ItemToolCall, block.ID, block.Name, block.Input
 			})
 		case "thinking":
@@ -288,6 +294,12 @@ func (d *decoding) user() {
 	for _, block := range msg.Content {
 		if block.Type == "tool_result" {
 			d.content(service.EventToolCompleted, func(e *service.Event) {
+				var result struct {
+					AgentID string `json:"agentId"`
+				}
+				if json.Unmarshal(d.raw.ToolResult, &result) == nil {
+					e.AgentID = result.AgentID
+				}
 				e.ItemKind, e.ItemID, e.Output, e.IsError = service.ItemToolCall, block.ToolUseID, toolResultText(block.Content), block.IsError
 			})
 		}

@@ -8,9 +8,9 @@ import (
 	"os/exec"
 	"strings"
 
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/listeners"
 )
 
 // Allocator picks a free host TCP port for a new proxy device. It avoids ports
@@ -56,7 +56,7 @@ func hostListeningPorts(ctx context.Context) map[int]bool {
 		// scan every field for a host:port token instead of guessing. The
 		// listener scanner already knows how that token is written.
 		for _, f := range fields {
-			if _, p, ok := listeners.SplitListenerAddr(f); ok {
+			if _, p, ok := corelxd.SplitListenerAddr(f); ok {
 				out[p] = true
 			}
 		}

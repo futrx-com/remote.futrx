@@ -54,6 +54,9 @@ type Host struct {
 	// late request nor the background restorer can start a backend that
 	// would outlive the server.
 	closed bool
+	// shutdown runs Shutdown's work once and holds every other caller until
+	// that work is done.
+	shutdown sync.Once
 }
 
 // Catalog supplies the Go source of an application's backend. It is the registry,
@@ -218,7 +221,17 @@ func (h *Host) InvalidateApplication(applicationID string) {
 // The server calls it when it is told to stop, so backend processes do not
 // outlive it. Backends stop in parallel: each may take go-plugin's grace
 // period to exit, and the server has to be gone within its stop timeout.
+//
+// A stopping server calls it from its signal handler and again from main's
+// deferred cleanup. Every call returns only once the backends are stopped; a
+// call that returned early would let main return and the process exit while
+// the first call was still stopping them.
 func (h *Host) Shutdown() {
+	h.shutdown.Do(h.stopAll)
+}
+
+// stopAll closes the host and stops every backend it is running.
+func (h *Host) stopAll() {
 	h.mu.Lock()
 	h.closed = true
 	ids := make([]string, 0, len(h.running))

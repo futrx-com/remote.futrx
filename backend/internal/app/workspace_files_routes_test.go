@@ -24,7 +24,6 @@ import (
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
 // These tests pin the workspace file routes (media-open, files/download, the
@@ -199,7 +198,7 @@ func newFilesFixtureWithUploadLimit(t *testing.T, uploadMaxBytes string) *filesF
 	}
 	chats := chatservice.New(store, filesProjects{workspace: f.projectWS}, nil)
 	handler, err := NewHTTPHandler(Dependencies{
-		Services: service.Services{
+		Services: Services{
 			Chats:           chats,
 			ChatAccess:      chatservice.NewAccessService(chats, nil),
 			WorkspaceAccess: workspaceaccessservice.New(f.policy),
@@ -677,7 +676,7 @@ func TestWorkspaceFilesRoutesWithAuthentication(t *testing.T) {
 	}
 	chats := chatservice.New(store, filesProjects{workspace: f.projectWS}, nil)
 	files, err := newWorkspaceFiles(Dependencies{
-		Services: service.Services{
+		Services: Services{
 			Auth:            authService,
 			Chats:           chats,
 			ChatAccess:      chatservice.NewAccessService(chats, filesMembers{}),

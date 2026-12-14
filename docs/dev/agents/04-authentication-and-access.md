@@ -165,7 +165,7 @@ credential mechanics:
 | Owner | Responsibility |
 | --- | --- |
 | `AccountVault` and `AccountService` in [`harness/service/auth`](../../../backend/internal/features/harness/service/auth/account_service.go) | The account set and default account, label and activation rules, account logins, isolated run snapshots and capture, legacy run leases, startup reconciliation, and every write to the store |
-| `AccountStore` in [`stores/fileauth`](../../../backend/internal/stores/fileauth/store.go) | `agent-accounts.json` in `DATA_DIR`: one account set per provider, mode `0600` |
+| `AccountStore` in [`harness/storage`](../../../backend/internal/features/harness/storage/store.go) | `agent-accounts.json` in `DATA_DIR`: one account set per provider, mode `0600` |
 | Provider `AccountCredentials` | Reading and writing the host login, provider validation, and the stable account identity a credential records |
 | Provider `AccountLoginFlow` and `AccountLogin` | Running the CLI login in an isolated location and collecting what it wrote |
 
@@ -407,7 +407,7 @@ Relevant code:
 - saved-account lifecycle and model:
   `backend/internal/features/harness/service/auth/{account_service,accounts}.go`;
 - saved-account persistence (`agent-accounts.json`):
-  `backend/internal/stores/fileauth/store.go`;
+  `backend/internal/features/harness/storage/store.go`;
 - provider configurations: `backend/internal/features/harness/integration/<provider>/auth.go`,
   with Codex's account credentials and isolated logins in the same package;
   for harnesses on the adapter contract, the sign-in methods in their
@@ -415,10 +415,10 @@ Relevant code:
   `backend/internal/features/harness/integration/runner/{signin,accounts,logins,access}.go`,
   with Claude's account logins in `integration/claude/{accounts,account_validation}.go`;
 - host-authoritative credential push:
-  `backend/internal/integration/containers/credentials/files.go`;
+  `backend/internal/features/container/integration/credentials/files.go`;
 - HTTP catalog/actions:
-  `backend/internal/transport/http/handlers/agent_auth_handler.go`;
-- status WebSockets: `backend/internal/transport/ws/agent_auth_socket.go`;
+  `backend/internal/features/harness/transport/sign_in.go`;
+- status WebSockets: `backend/internal/features/harness/transport/socket.go`;
 - frontend orchestration:
   `frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts` and
   `frontend/src/modules/harnesses/ui/HarnessAuthSettings.tsx`.

@@ -400,7 +400,7 @@ See [conversation storage](../dev/conversation-storage.md).
 
 ## Code map
 
-- Chat service: [`backend/internal/service/chat/service.go`](../../backend/internal/service/chat/service.go)
+- Chat service: [`backend/internal/features/chat/service/service.go`](../../backend/internal/features/chat/service/service.go)
 - Run service: [`backend/internal/features/run/service/service.go`](../../backend/internal/features/run/service/service.go)
 - Run hub: [`backend/internal/features/run/service/hub.go`](../../backend/internal/features/run/service/hub.go)
 - Harness runtime contracts: [`backend/internal/features/harness/service/provider.go`](../../backend/internal/features/harness/service/provider.go)

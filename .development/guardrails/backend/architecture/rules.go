@@ -60,7 +60,7 @@ var rules = map[string]rule{
 	},
 	ruleWiring: {
 		"a feature's subfolder is imported outside its service or the wiring",
-		"Only the feature's own service/ (and tests) imports its storage/: the service opens its stores, so the wiring calls the service's Open. Only the composition roots may import transport/ or integration/: the commands under cmd/, internal/app, and internal/service, which still builds the services, plus tests outside the features. Call the feature's service/ instead.",
+		"Only the feature's own service/ (and tests) imports its storage/: the service opens its stores, so the wiring calls the service's Open. Only the composition roots may import transport/ or integration/: the commands under cmd/ and internal/app, plus tests outside the features. Call the feature's service/ instead.",
 		"Imports",
 		"Only the feature's own `service/` imports its `storage/`, and only the wiring imports its `transport/` or `integration/`; everyone else calls its `service/`.",
 	},
@@ -192,7 +192,7 @@ var rules = map[string]rule{
 	},
 	ruleCoreLayout: {
 		"unknown core area",
-		"core/ contains only access/, audit/, config/, events/, storage/, transport/, and version/.",
+		"core/ contains only access/, audit/, config/, events/, lxd/, output/, storage/, transport/, and version/.",
 		"Core",
 		"`internal/core/` holds the mechanisms features share and the event streams they publish to each other, never a feature's rules.",
 	},
@@ -204,17 +204,10 @@ var rules = map[string]rule{
 	},
 }
 
-var coreAreas = map[string]bool{"access": true, "audit": true, "config": true, "events": true, "output": true, "storage": true, "transport": true, "version": true}
+var coreAreas = map[string]bool{"access": true, "audit": true, "config": true, "events": true, "lxd": true, "output": true, "storage": true, "transport": true, "version": true}
 
 var bannedNames = map[string]bool{
 	"util": true, "utils": true, "helper": true, "helpers": true, "common": true,
 	"misc": true, "shared": true, "base": true, "model": true, "models": true,
 	"port": true, "ports": true, "services": true,
-}
-
-// legacyWiring are the composition packages that predate internal/app. They
-// may import a feature's transport/ and integration/ until internal/app
-// replaces them; no wiring imports storage/.
-var legacyWiring = map[string]bool{
-	"internal/service": true,
 }

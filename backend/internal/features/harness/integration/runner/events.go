@@ -16,6 +16,7 @@ import (
 // service events. The run's completion waits for the process to exit, so an
 // agent turn a background job starts still belongs to the run.
 type translator struct {
+	liveJobs     map[string]service.Event
 	emit         func(service.Event)
 	provider     service.ProviderID
 	conversation string
@@ -45,6 +46,23 @@ func (t *translator) update(update Update) {
 	}
 	event := update.Event
 	switch event.Kind {
+	case adapter.EventJobStarted, adapter.EventJobFinished:
+		if event.Content != nil {
+			if event.Kind == adapter.EventJobStarted {
+				if t.liveJobs == nil {
+					t.liveJobs = map[string]service.Event{}
+				}
+				t.liveJobs[event.JobID] = *event.Content
+			} else {
+				delete(t.liveJobs, event.JobID)
+			}
+			t.send(*event.Content)
+		}
+	case adapter.EventTurnCompleted:
+		if update.Transition.To == adapter.StateBackground {
+			t.send(service.Event{Type: service.EventSystem, Subtype: "background_wait"})
+		}
+
 	case adapter.EventContent:
 		if content := event.Content; content.Type == service.EventError && content.Status != "retrying" && content.Message != "" {
 			if t.reported == nil {
@@ -79,6 +97,17 @@ func (t *translator) update(update Update) {
 		t.failure = event.Message
 		if event.Usage != nil {
 			t.failureUsage = event.Usage
+		}
+	}
+}
+
+// abandoned preserves the latest known description and logs on process loss.
+// Native subagent threads have their own final collaboration snapshot.
+func (t *translator) abandoned(ids []string) {
+	for _, id := range ids {
+		if event, ok := t.liveJobs[id]; ok {
+			event.Status = "unknown"
+			t.send(event)
 		}
 	}
 }

@@ -6,9 +6,8 @@ import (
 	"log"
 	"os"
 
+	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-
-	"github.com/futrx-com/remote.futrx.com/internal/config"
 )
 
 // runCLICommand handles remote's non-server subcommands so main can stay a
@@ -18,7 +17,7 @@ import (
 // It reports whether args named a command at all; every branch that finds one
 // either returns after running it or calls log.Fatalf, so main always returns
 // immediately once this reports true.
-func runCLICommand(ctx context.Context, cfg config.Config, args []string) bool {
+func runCLICommand(ctx context.Context, cfg coreconfig.Server, args []string) bool {
 	if len(args) <= 1 {
 		return false
 	}
@@ -51,7 +50,7 @@ func runCLICommand(ctx context.Context, cfg config.Config, args []string) bool {
 		}
 		return true
 	case "setup-token":
-		if err := runSetupToken(ctx, cfg.DataDir, cfg.BaseURL, cfg.Auth.SetupTokenTTL, os.Stdout); err != nil {
+		if err := runSetupToken(ctx, cfg.DataDir, cfg.BaseURL, cfg.SetupTokenTTL, os.Stdout); err != nil {
 			log.Fatalf("setup-token: %v", err)
 		}
 		return true

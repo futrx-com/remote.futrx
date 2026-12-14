@@ -79,7 +79,7 @@ while IFS= read -r line; do
 done
 `
 
-// codexTestHost reads the host environment the way internal/config does at
+// codexTestHost reads the host environment the way core/config does at
 // startup, so t.Setenv in a test reaches the code under test.
 func codexTestHost() service.HostEnvironment {
 	return service.HostEnvironment{

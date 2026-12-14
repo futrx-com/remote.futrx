@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // fitIncoming offers rows, reduced, to a receiver that rejected them whole,
@@ -164,7 +164,7 @@ func TestFitIncomingPreservesRenderErrors(t *testing.T) {
 }
 
 func TestIncomingOmitsResultsInsidePriorHandoff(t *testing.T) {
-	prior := conversation.History{BranchID: "old", Records: []conversation.Record{
+	prior := harness.History{BranchID: "old", Records: []harness.HistoryRecord{
 		{Kind: "tool_result", ToolCallID: "old-call", Output: "inner secret"},
 		{Kind: "handoff_context", Data: json.RawMessage(`[{"type":"function_call_output","call_id":"nested","output":"old output"}]`)},
 	}}
@@ -193,7 +193,7 @@ func TestUnansweredToolCallDoesNotConsumeLaterHistory(t *testing.T) {
 }
 
 func TestSplitStagedHistoryKeepsCurrentRequestAndAttachments(t *testing.T) {
-	history := conversation.History{Records: []conversation.Record{{Kind: "tool_result", Output: "remove-this-result"}}}
+	history := harness.History{Records: []harness.HistoryRecord{{Kind: "tool_result", Output: "remove-this-result"}}}
 	wrapped, _, err := harnessservice.PromptWithHistory(history, "keep this request")
 	if err != nil {
 		t.Fatal(err)

@@ -130,9 +130,10 @@ to provisioning, not model discovery.
 `AGENT_CAPABILITY_TIMEOUT` is the only capability-discovery timeout policy. It
 uses Go duration syntax, defaults to `30s`, and accepts `0` to disable the
 catalog-level deadline. Invalid or negative values fall back to `30s`.
-[`config.Load`](../../../backend/internal/config/config.go) parses it into the
-global `HarnessOptions`; service composition passes that value to the capability
-catalog once, rather than reading a timeout from each provider package.
+[`config.LoadServer`](../../../backend/internal/core/config/server.go) parses it
+into `Server.AgentCapabilityTimeout`; service composition passes that value to
+the capability catalog once, rather than reading a timeout from each provider
+package.
 
 The deadline applies independently to each provider's **complete** discovery
 operation, not to each subprocess. Primary commands, pagination, alias
@@ -222,7 +223,7 @@ layer:
 - aggregation, timeout, fallback, cache, authorization, and flight tests under
   `backend/internal/features/harness/service/capability/`;
 - HTTP query/error mapping in
-  `backend/internal/transport/http/handlers/agent_capabilities_handler_test.go`;
+  `backend/internal/features/harness/tests/transport_capabilities_test.go`;
 - page-memory coalescing and invalidation in
   `frontend/src/core/state/memory/tests/harnessCapabilityCatalogStore.test.ts`;
 - selector correction in `frontend/src/modules/chat/tests/services/agentCapabilityState.test.ts`.

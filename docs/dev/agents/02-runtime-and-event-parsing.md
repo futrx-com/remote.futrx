@@ -252,6 +252,37 @@ so current adapters must not rely on it for user-visible state.
 survive persistence must put a bounded, safe payload and its correlation IDs
 in `harness.Event.Native`.
 
+## Background jobs
+
+Adapters with `Turns.BackgroundJobs` use `EventJobStarted` and
+`EventJobFinished` to hold the session across a foreground reply.
+`adapter.Job.Event` attaches a replayable `system/background_task` snapshot.
+The transcript retains the latest snapshot per job in each turn. The runner
+emits `system/background_wait` when a turn ends with jobs open. Remote keeps
+the run lock until the process exits, so another prompt waits in the existing
+queue. A job that loses tracking has an unknown outcome even if its parent
+turn succeeded.
+
+The activity panel also shows foreground delegations from loaded turns.
+They do not register background jobs or keep the run open. Tool calls use
+`parentToolUseId` to identify their delegation. A launch result can provide
+`agentId` to connect a Claude delegation to its job. When reading older
+transcripts, the projection extracts these IDs from stored Claude messages
+without sending their raw envelopes to the client. A Kimi launch receipt
+links the job directly to its tool call. Codex exposes tools per child thread.
+
+- Claude and paired Claude providers use `background_tasks_changed` for
+  membership, excluding ambient watchers. Task notifications supply outcomes.
+  A follow-up request can cancel the runner's normal exit grace period.
+- Codex and paired Codex providers retain open command items with a process ID
+  and active child turns. The runner polls terminal membership every two
+  seconds during background work. Two complete snapshots missing an item
+  resolve it as unknown. Servers without the list RPC rely on completion
+  notifications. Subagents reuse the existing collaboration snapshots.
+- Kimi print mode exposes launch receipts and sometimes subsequent task
+  records. A resume hint alone cannot confirm the outcome.
+- Antigravity headless tool steps provide no verified background lifecycle.
+
 ## Provider parsing behavior
 
 ### Claude
@@ -333,9 +364,8 @@ The normal JSON-RPC sequence is:
    emit `session.updated` for a new/different thread, then send `turn/start`;
 4. retain the returned native turn ID, then select concurrently over App Server
    output, user interaction responses, and Remote cancellation;
-5. consume notifications until `turn/completed` emits `run.completed`,
-   `run.failed`, or `run.interrupted`; close stdin after that authoritative
-   terminal notification.
+5. consume notifications through `turn/completed`. On success, drain any
+   outstanding background jobs before closing stdin and reporting completion.
 
 [`appServerEventParser`](../../../backend/internal/features/harness/integration/codex/app_server_events.go)
 maps agent/plan deltas, reasoning deltas, command execution, file changes, MCP
@@ -452,7 +482,7 @@ native cursors for branch continuation. `Meta.Sessions` and its four named
 session fields
 remain compatibility metadata for older records and clients, not proof of
 successful history delivery. A new provider needs no new storage field. See
-[`chat.Meta.NormalizeSessions`](../../../backend/internal/service/chat/model.go)
+[`chat.Meta.NormalizeSessions`](../../../backend/internal/features/chat/chat.go)
 and [`sqlitechat` sessions](../../../backend/internal/stores/sqlitechat/handoffs.go).
 
 The module descriptor controls orchestration:

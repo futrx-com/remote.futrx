@@ -15,13 +15,13 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 type repairLifecycle struct {
@@ -74,7 +74,7 @@ type repairAgent struct {
 	resume            <-chan struct{}
 }
 
-func (*repairAgent) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+func (*repairAgent) HistoryInput(history harness.History, prompt string) (string, string, error) {
 	return harnessservice.PromptWithHistory(history, prompt)
 }
 

@@ -20,8 +20,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // RemoteHarnessAdapter is everything a new harness integration must provide.
@@ -170,7 +170,7 @@ type ImageViewer interface {
 // history into its own input. Without it the platform uses
 // service.PromptWithHistory.
 type HistoryImporter interface {
-	HistoryInput(history conversation.History, prompt string) (string, string, error)
+	HistoryInput(history harness.History, prompt string) (string, string, error)
 }
 
 // ContextExport is what a context export produced: the JSON array of native

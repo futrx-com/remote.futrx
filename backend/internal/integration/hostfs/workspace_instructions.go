@@ -24,22 +24,6 @@ type secureWorkspace struct {
 	realRoot string
 }
 
-// PrepareProject seeds the project root before Prepare assigns container
-// ownership. Provider homes use Prepare directly.
-func (p *WorkspacePreparer) PrepareProject(path string) error {
-	if err := os.MkdirAll(path, 0o755); err != nil {
-		return err
-	}
-	file, err := os.OpenFile(filepath.Join(path, workspaceInstructionsFile), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-	if err == nil {
-		err = file.Close()
-	}
-	if err != nil && !errors.Is(err, fs.ErrExist) {
-		return fmt.Errorf("create workspace AGENTS.md: %w", err)
-	}
-	return p.Prepare(path)
-}
-
 // ReadWorkspaceInstructions reads the editable rules for one project turn.
 func ReadWorkspaceInstructions(path string) (string, error) {
 	if !filepath.IsAbs(path) {

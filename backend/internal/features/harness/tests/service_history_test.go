@@ -4,13 +4,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 func TestServicePromptWithHistoryPreservesLargeHistoryAndProvenance(t *testing.T) {
 	text := "first-record" + strings.Repeat("unicode-λ", 10000) + "last-record"
-	history := conversation.History{BranchID: "branch", AfterSeq: 12, ThroughSeq: 20, Records: []conversation.Record{
+	history := harness.History{BranchID: "branch", AfterSeq: 12, ThroughSeq: 20, Records: []harness.HistoryRecord{
 		{Seq: 13, Kind: "assistant", Provider: "codex", Text: text},
 		{Seq: 14, Kind: "tool_call", Provider: "codex", ToolCallID: "call-1", Name: "shell"},
 		{Seq: 15, Kind: "tool_result", Provider: "codex", ToolCallID: "call-1", Output: "tests passed"},
@@ -31,7 +31,7 @@ func TestServicePromptWithHistoryPreservesLargeHistoryAndProvenance(t *testing.T
 }
 
 func TestServicePromptWithHistoryDoesNotDuplicateCurrentMessage(t *testing.T) {
-	input, _, err := service.PromptWithHistory(conversation.History{Records: []conversation.Record{{Kind: "user", Text: "previous"}}}, "current")
+	input, _, err := service.PromptWithHistory(harness.History{Records: []harness.HistoryRecord{{Kind: "user", Text: "previous"}}}, "current")
 	if err != nil {
 		t.Fatal(err)
 	}

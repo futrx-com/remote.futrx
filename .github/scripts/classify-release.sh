@@ -72,7 +72,7 @@ if [ -n "$previous" ] && [ "${previous%.*}" = "$current_train" ]; then
         backend/cmd/install-host-agents \
         backend/internal/integration/hostcli \
         backend/internal/features/harness/service/hostcli \
-        backend/internal/service/container/image)"
+        backend/internal/features/container/service/image)"
     blocked_changes=""
     while IFS= read -r path; do
         [ -n "$path" ] || continue

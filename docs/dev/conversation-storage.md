@@ -48,7 +48,7 @@ missing authoritative table fails closed instead of recreating history.
 ## Transcript reads and search
 
 The chat service's
-[`TranscriptReader`](../../backend/internal/service/chat/ports.go) port reads
+[`TranscriptReader`](../../backend/internal/features/chat/service/service.go) port reads
 pages and expanded content. Its SQLite implementation in
 [`transcript_reader.go`](../../backend/internal/stores/sqlitechat/transcript_reader.go)
 locates the requested items through event indexes and assembles them on demand;

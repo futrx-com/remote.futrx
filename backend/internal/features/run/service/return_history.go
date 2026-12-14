@@ -5,15 +5,15 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 // unseenNativeContext removes an embedded Remote handoff only when its branch,
 // exact receiver bookmark, original provider and actual next user input match,
 // and reports whether it did. Otherwise it returns the complete native
 // snapshot. Never strip compacted context.
-func unseenNativeContext(items json.RawMessage, h conversation.History, recipient harnessservice.ProviderID, account, first string) (json.RawMessage, bool) {
+func unseenNativeContext(items json.RawMessage, h harness.History, recipient harnessservice.ProviderID, account, first string) (json.RawMessage, bool) {
 	if h.AfterSeq == 0 || first == "" {
 		return items, false
 	}
@@ -102,7 +102,7 @@ func unseenNativeContext(items json.RawMessage, h conversation.History, recipien
 // a Remote handoff on h's branch that starts before h's bookmark: history
 // the receiver already holds, as when the giver received the chat from a
 // third harness.
-func repeatsSeenHistory(items json.RawMessage, h conversation.History) bool {
+func repeatsSeenHistory(items json.RawMessage, h harness.History) bool {
 	var rows []json.RawMessage
 	if h.AfterSeq == 0 || json.Unmarshal(items, &rows) != nil {
 		return false

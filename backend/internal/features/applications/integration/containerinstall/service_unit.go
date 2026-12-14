@@ -8,16 +8,16 @@ import (
 	"strconv"
 	"strings"
 
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
 )
 
 // serviceUnits materializes an application's manifest service as files owned
 // by Remote inside the container, and controls the unit.
 type serviceUnits struct {
 	cli       containerCLI
-	publisher *assets.Publisher
+	publisher *corelxd.Publisher
 }
 
 // install materializes the manifest's service declaration as files owned by

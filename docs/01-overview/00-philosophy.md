@@ -561,10 +561,10 @@ If those questions have no concrete answers, the feature is not yet compatible w
 
 ## Code map
 
-- Container composition: [`backend/internal/config/containers.go`](../../backend/internal/config/containers.go)
-- Durable mount and lifecycle policy: [`backend/internal/service/container/lifecycle/service.go`](../../backend/internal/service/container/lifecycle/service.go)
-- LXD runtime adapter: [`backend/internal/integration/containers/lifecycle/runtime.go`](../../backend/internal/integration/containers/lifecycle/runtime.go)
-- Resource envelope: [`backend/internal/integration/containers/resources/manager.go`](../../backend/internal/integration/containers/resources/manager.go)
+- Container composition: [`backend/cmd/internal/containerstack/stack.go`](../../backend/cmd/internal/containerstack/stack.go)
+- Durable mount and lifecycle policy: [`backend/internal/features/container/service/lifecycle/service.go`](../../backend/internal/features/container/service/lifecycle/service.go)
+- LXD runtime adapter: [`backend/internal/features/container/integration/lifecycle/runtime.go`](../../backend/internal/features/container/integration/lifecycle/runtime.go)
+- Resource envelope: [`backend/internal/features/container/integration/resources/manager.go`](../../backend/internal/features/container/integration/resources/manager.go)
 - Agent provisioning contract: [`backend/internal/features/harness/service/provisioning/container_dependencies.go`](../../backend/internal/features/harness/service/provisioning/container_dependencies.go)
 - Shared agent instructions: [`backend/internal/features/harness/service/provisioning/assets/AGENTS.md`](https://github.com/futrx-com/remote.futrx.com/blob/main/backend/internal/features/harness/service/provisioning/assets/AGENTS.md)
 - Codex execution: [`backend/internal/features/harness/integration/codex/command.go`](../../backend/internal/features/harness/integration/codex/command.go)
