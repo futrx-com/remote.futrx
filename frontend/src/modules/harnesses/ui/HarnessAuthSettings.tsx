@@ -1,3 +1,4 @@
+import { HarnessRunSettings } from "./HarnessRunSettings.tsx";
 import { ProviderIcon } from "@/core/ui/ProviderIcon.tsx";
 import { useHarnessAuthRegistry } from "@/core/hooks/useHarnessAuthRegistry.ts";
 import { Fragment, type JSX } from "preact";
@@ -63,22 +64,32 @@ export function HarnessAuthSettingsList({
     .unpairedProviders(providers)
     .map((entry) => <AgentAuthSettings key={entry.provider} entry={entry} />);
 
-  if (families.length === 0) {
+  if (gateOnly) {
     return <div class="space-y-3">{builtIn}</div>;
   }
-  return <HarnessSettingsTabs builtIn={builtIn} families={families} />;
+  return (
+    <HarnessSettingsTabs
+      builtIn={builtIn}
+      families={families}
+      connected={providers.filter((entry) =>
+        harnessAuthRegistryService.hasSavedLogin(entry),
+      )}
+    />
+  );
 }
 
-type HarnessSettingsTab = "built-in" | "model-providers";
+type HarnessSettingsTab = "built-in" | "model-providers" | "run-settings";
 
 // The harnesses Remote ships with, and the model providers an administrator
-// adds for Claude Code or Codex. Both panels stay mounted, so a half-typed
+// adds for Claude Code or Codex. All panels stay mounted, so a half-typed
 // key or sign-in code survives a switch to the other tab.
 function HarnessSettingsTabs({
   builtIn,
+  connected,
   families,
 }: {
   builtIn: JSX.Element[];
+  connected: AgentAuthProvider[];
   families: PairedHarnessFamily[];
 }) {
   const { harnessAuthRegistryService } = useHarnessAuthRegistry();
@@ -88,7 +99,16 @@ function HarnessSettingsTabs({
     .filter((entry) => harnessAuthRegistryService.hasSavedLogin(entry));
   const tabs: HarnessTab<HarnessSettingsTab>[] = [
     { id: "built-in", label: "Built-in", count: builtIn.length },
-    { id: "model-providers", label: "Model providers", count: saved.length },
+    ...(families.length
+      ? [
+          {
+            id: "model-providers" as const,
+            label: "Model providers",
+            count: saved.length,
+          },
+        ]
+      : []),
+    { id: "run-settings", label: "Run settings", count: connected.length },
   ];
 
   return (
@@ -112,6 +132,8 @@ function HarnessSettingsTabs({
           >
             {id === "built-in" ? (
               builtIn
+            ) : id === "run-settings" ? (
+              <HarnessRunSettings providers={connected} active={id === tab} />
             ) : (
               <PairedProvidersSettings families={families} saved={saved} />
             )}

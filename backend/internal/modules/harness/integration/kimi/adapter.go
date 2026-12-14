@@ -43,7 +43,11 @@ func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Launch
 	req := run.Request
 	req.Prompt = promptWithSkills(run.Message.Skills(), req.Prompt)
 	args := []string{"-p", req.Prompt, "--output-format", "stream-json"}
-	if model := normalizeKimiModel(req.Model); model != "" {
+	model := normalizeKimiModel(req.Model)
+	if model == "" && req.ResumeID == "" {
+		model, _ = run.Options.String(optionDefaultModel)
+	}
+	if model != "" {
 		args = append(args, "--model", model)
 	}
 	spec := adapter.LaunchSpec{}

@@ -228,15 +228,19 @@ The catalog exposes an independent copy of each schema in
 The runner reads JSON values from the optional `BuildDependencies.GlobalOptions`
 callback before each normal launch, validates them with `Manifest().Options.Resolve`,
 and passes the result in `Run.Options`. A read or validation failure stops the
-launch. Context maintenance uses manifest defaults. The server has no global
-settings reader wired yet, so existing runs keep their defaults.
+launch. Context maintenance uses manifest defaults. The server uses
+`service/options.Global` to load per-harness overrides from the data directory.
+Set `Global` only on reviewed non-secret controls. The UI supports booleans,
+numbers, choices and single-line strings. Keep string patterns compatible with
+both Go and HTML validation. Never use an unvalidated value as a CLI flag.
 
 | Harness | Control | Behavior when unset |
 | --- | --- | --- |
 | Claude and WithClaude | Background task wait after a reply | [Claude Code default](https://code.claude.com/docs/en/env-vars) |
 | Claude | Fallback model and estimated USD budget | Omit both flags |
 | Codex and WithCodex | [Cached web search](https://developers.openai.com/codex/config-reference) or disabled search | Inherit app-server configuration |
-| Antigravity | Print timeout | Four hours |
+| Antigravity | Print timeout and sandbox | Four hours and CLI sandbox default |
+| Kimi | Default model alias for new sessions without an explicit selection | Account default |
 
 Kimi rejects `--plan` with the `--prompt` mode used here. Only declare options
 supported by the actual launch path. Keep transport and authentication under

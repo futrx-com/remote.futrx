@@ -34,7 +34,7 @@ there. The module root holds the types other modules and `storage/` share:
 | `service/accountaccess/` | `Service` | Applies the permission policy to provider accounts |
 | `service/capability/` | `Service` | Aggregates and caches each provider's capability catalog |
 | `service/adapter/` | `RemoteHarnessAdapter`, `Lifecycle` | The single contract a new harness CLI implements: a `Manifest` (identity, install, features, sign-in methods, the inputs it takes such as images and files, home folder, skills, and the options users can set over the CLI), `Launch` arguments, a `Protocol` that turns CLI output into `Event`s and Remote's input into stdin bytes, failure classification, capability discovery, the MCP servers Remote gives each run, and optional interfaces for preparation, context export, quota, login checks, saved accounts' logins, and extensions such as plugins. The platform reaches the CLI outside a run through a `Machine`. Also the platform's `Lifecycle` of one process: its turns, the background jobs that outlive them, the agent turns those start, and how it ended. Performs no I/O. Antigravity, Claude, and Kimi run on it; see its [README](service/adapter/README.md) |
-| `service/options/` | `Service` | Stores the option values users choose for a harness at three levels (user, project, chat), keeps secret options in a secret store, and resolves them for a run. Not used yet |
+| `service/options/` | `Service` | `Global` stores and validates reviewed, non-secret launch settings across accounts. The separate user, project and chat service remains unwired. |
 | `service/mcp/` | `Service` | Stores Remote's MCP servers per user or project, with secret settings in a secret store, and builds a run's servers with each secret behind a variable. Not used yet |
 | `service/extensions/` | `Service` | Checks the kind and asks an authorizer before installing, removing, or toggling an extension through a harness's adapter. Not used yet |
 | `service/input/` | `Service` | Turns what a user sends (text, uploads, skills, mentions, or a command) into a harness's checked message, naming attachment files for CLIs that read them from disk. Not used yet |
@@ -102,6 +102,7 @@ Served by `transport/`, which `cmd/remote/harness.go` builds:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `GET`, `PUT` | `/api/harness-options/{provider}` | Inspect or replace global overrides with `agents.options.manage`. An empty object resets overrides. |
 | `GET` | `/api/agent-auth` | Every provider's sign-in state, as the caller may see it |
 | `GET` | `/api/<provider>/auth-status` | One provider's raw sign-in status, for account managers |
 | `POST`, `DELETE` | `/api/<provider>/login/*`, `/api/<provider>/accounts/*` | One provider's logins, API keys, and saved accounts, for administrators |

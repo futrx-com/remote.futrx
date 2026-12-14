@@ -17,10 +17,10 @@ The preference is saved to your Remote user settings. Wait for the **Saved** sta
 ## Harnesses
 
 For an administrator, the **Harnesses** list is generated from the server's
-ordered harness catalog. It has two tabs: **Built-in**, which opens first and
-lists the harnesses Remote ships with (Claude, Codex, Kimi, Antigravity), and
-**Model providers**, which lists the providers you have added to run Claude Code
-or Codex with other models. Each tab shows how many cards it holds.
+ordered harness catalog. **Built-in** opens first and
+lists the harnesses Remote ships with (Claude, Codex, Kimi, Antigravity).
+**Model providers** lists the providers you have added to run Claude Code
+or Codex with other models. **Run settings** lists harnesses with a saved account or a signed-in host.
 Each card uses the module label, authentication mode, current normalized
 status, and provider-owned instructions. Managed authorization-code and device
 flows expose the appropriate controls; external providers show their sign-in
@@ -34,6 +34,24 @@ use API keys you save in Remote. Antigravity uses a project-local sign-in
 flow; both are described below.
 
 ![Administrator view of Claude, Codex, and Kimi authentication](/assets/docs/screenshots/03-agent-authentication-01m05s.webp)
+
+### Set harness defaults
+
+Open **Settings → Harnesses → Run settings** and select a connected harness.
+Each harness appears once, even when it has several accounts. Vendor pairings
+have their own settings. You need the `agents.options.manage` permission,
+which administrators have by default.
+
+For example, select **Claude**, set **Background task wait** to **30 minutes**,
+then select **Save changes**. That gives background tasks longer to finish
+after Claude replies. Other run limits still apply.
+
+![Run settings for two Claude accounts](/assets/docs/screenshots/harness-run-settings.webp)
+
+Changes apply to future launches for every user and project. Kimi's default
+model only applies to new sessions without a selected model. Use **Discard**
+to undo edits or **Reset to defaults** followed by **Save changes** to clear
+all overrides for the selected harness.
 
 ### Connect Claude
 

@@ -90,6 +90,6 @@ func manifest() adapter.Manifest {
 
 // WebSearchOption controls the app server's built-in search tool.
 func WebSearchOption() adapter.Option {
-	return adapter.Option{ID: adapter.StandardWebSearch, Label: "Cached web search", Type: adapter.OptionBool,
+	return adapter.Option{Global: true, ID: adapter.StandardWebSearch, Label: "Cached web search", Type: adapter.OptionBool,
 		Description: "Enable cached web search or disable built-in search. Leave unset to inherit Codex configuration. Availability depends on the model provider."}
 }

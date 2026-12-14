@@ -6,6 +6,7 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
+	harnessoptions "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/options"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/modules/workspaceaccess/service"
@@ -34,6 +35,7 @@ func permissionDefinitions() [][]rbac.Definition {
 		workspaceaccessservice.PermissionDefinitions(),
 		chatservice.PermissionDefinitions(),
 		harnessauth.PermissionDefinitions(),
+		harnessoptions.PermissionDefinitions(),
 	}
 }
 

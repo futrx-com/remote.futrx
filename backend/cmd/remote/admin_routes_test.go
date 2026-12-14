@@ -17,7 +17,6 @@ import (
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	auth "github.com/futrx-com/remote.futrx.com/internal/modules/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/modules/auth/service"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
 	harnesstransport "github.com/futrx-com/remote.futrx.com/internal/modules/harness/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
@@ -26,7 +25,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/user"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/modules/user/service"
 	userstorage "github.com/futrx-com/remote.futrx.com/internal/modules/user/storage"
-	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/modules/workspaceaccess/service"
 )
 
 // adminGoldenFile is the recorded response of every audit and permissions
@@ -123,10 +121,7 @@ func TestAdminRoutesMatchTheGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry, err := coreaccess.NewRegistry(
-		coreaccess.ManagementDefinitions(), projectservice.PermissionDefinitions(), workspaceaccessservice.PermissionDefinitions(),
-		chatservice.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
-	)
+	registry, err := coreaccess.NewRegistry(permissionDefinitions()...)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -65,7 +65,7 @@ func manifest() adapter.Manifest {
 		// Gemini 4's tokens are counted only by its API.
 		Compaction: adapter.Compaction{MaxMessageBytes: maxMessageBytes, Rules: compaction.DefaultRules()},
 		Options: adapter.OptionSet{
-			{ID: optionPrintTimeout, Label: "Run timeout", Type: adapter.OptionChoice,
+			{Global: true, ID: optionPrintTimeout, Label: "Run timeout", Type: adapter.OptionChoice,
 				Description: "Time limit for one agy print run (--print-timeout). Remote can still stop the run earlier.",
 				Default:     []byte(`"` + printTimeout + `"`),
 				Choices: []adapter.Choice{
@@ -77,7 +77,7 @@ func manifest() adapter.Manifest {
 				},
 			},
 			{
-				ID: optionSandbox, Label: "Sandbox", Type: adapter.OptionBool,
+				Global: true, ID: optionSandbox, Label: "Sandbox", Type: adapter.OptionBool,
 				Description: "Run terminal commands with agy's sandbox restrictions (--sandbox).",
 			},
 			{

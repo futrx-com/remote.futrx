@@ -52,3 +52,6 @@ const (
 	// the host.
 	HostCLIVersionTimeout = 15 * time.Second
 )
+
+// OptionsDirectory contains one non-secret JSON document per harness.
+const OptionsDirectory = "harness-options"

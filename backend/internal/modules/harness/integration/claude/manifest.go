@@ -100,7 +100,7 @@ func manifest() adapter.Manifest {
 // using it. Vendor pairings share this behavior regardless of model catalog.
 func BackgroundWaitOption(id service.ProviderID) adapter.Option {
 	return adapter.Option{
-		ID: string(id) + backgroundWaitSuffix, Label: "Background task wait", Type: adapter.OptionChoice,
+		Global: true, ID: string(id) + backgroundWaitSuffix, Label: "Background task wait", Type: adapter.OptionChoice,
 		Description: "How long Claude waits for background tasks after its reply. Leave unset for the CLI default. Remote can still stop the run.",
 		Choices: []adapter.Choice{
 			{Value: "600000", Label: "10 minutes"},
@@ -117,7 +117,7 @@ func nativeOptions() adapter.OptionSet {
 	minimum := 0.01
 	return adapter.OptionSet{
 		BackgroundWaitOption(service.ProviderClaude),
-		{ID: optionFallbackModel, Label: "Fallback model", Type: adapter.OptionChoice,
+		{Global: true, ID: optionFallbackModel, Label: "Fallback model", Type: adapter.OptionChoice,
 			Description: "Model to try if the primary model is unavailable (--fallback-model).",
 			Choices: []adapter.Choice{
 				{Value: "sonnet", Label: "Sonnet"},
@@ -125,7 +125,7 @@ func nativeOptions() adapter.OptionSet {
 				{Value: "opus", Label: "Opus"},
 			},
 		},
-		{ID: adapter.StandardMaxBudgetUSD, Label: "Run budget (USD)", Type: adapter.OptionNumber, Min: &minimum,
+		{Global: true, ID: adapter.StandardMaxBudgetUSD, Label: "Run budget (USD)", Type: adapter.OptionNumber, Min: &minimum,
 			Description: "Ask Claude Code to stop at this estimated API cost per run (--max-budget-usd). This does not enforce an account spending limit."},
 	}
 }
