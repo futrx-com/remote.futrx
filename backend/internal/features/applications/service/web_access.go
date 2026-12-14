@@ -44,10 +44,17 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 	builtin := instance.ApplicationID == "code-server" || instance.ApplicationID == "terminal" || instance.ApplicationID == "file-manager"
 	var declared Application
 	gated := false
-	if !builtin && s.registry != nil {
-		if application, found := s.registry.Get(instance.ApplicationID); found {
-			declared, gated = application, s.permissions.gates(application, instance)
+	if !builtin {
+		// An installation whose application the catalog cannot name may be one
+		// whose permissions were just removed; admitting it would fail open.
+		if s.registry == nil {
+			return applications.ErrNotFound
 		}
+		application, found := s.registry.Get(instance.ApplicationID)
+		if !found {
+			return applications.ErrNotFound
+		}
+		declared, gated = application, s.permissions.gates(application, instance)
 	}
 	if s.audit != nil && (builtin || gated) {
 		event := "workspace.application.open"
@@ -59,6 +66,9 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 			entry.OK = resultErr == nil
 			if resultErr != nil {
 				entry.Error = "workspace access denied"
+				if gated {
+					entry.Error = "application access denied"
+				}
 			}
 			if actor, ok := coreaccess.ActorFromContext(ctx); ok {
 				entry.Actor = coreaudit.Actor{Email: actor.Email}

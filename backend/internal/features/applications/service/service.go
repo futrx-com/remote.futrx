@@ -681,12 +681,6 @@ func (s *Service) UIAsset(applicationID, assetPath string) ([]byte, bool) {
 	return s.inventory.registry.UIAsset(applicationID, assetPath)
 }
 
-// UIExtensions returns running extensions installed globally or in one of the
-// given projects.
-func (s *Service) UIExtensions(ctx context.Context, projectIDs []string) ([]UIExtension, error) {
-	return uiExtensions(ctx, s.inventory.registry, s.inventory.store, projectIDs, nil)
-}
-
 // VisibleUIExtensions returns the running extensions caller should load: the
 // global ones and those of every project caller can see.
 func (s *Service) VisibleUIExtensions(ctx context.Context, caller coreaccess.Caller) ([]UIExtension, error) {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"sync"
 	"testing"
@@ -167,7 +168,7 @@ func TestWebAccessDecisionsOnDeclaredUseAreAudited(t *testing.T) {
 		t.Fatalf("entries = %+v", audit.entries)
 	}
 	entry := audit.entries[0]
-	if entry.Action != "application.open" || entry.OK || entry.Actor.Email != "u@example.com" || entry.Target.ID != "p1" || entry.Meta["applicationId"] != "notes" {
+	if entry.Action != "application.open" || entry.OK || entry.Error != "application access denied" || entry.Actor.Email != "u@example.com" || entry.Target.ID != "p1" || entry.Meta["applicationId"] != "notes" {
 		t.Fatalf("entry = %+v", entry)
 	}
 }
@@ -483,5 +484,107 @@ func TestDeclaredUseDenialsAreAnsweredForbidden(t *testing.T) {
 				t.Fatal("a refused request reached the backend")
 			}
 		})
+	}
+}
+
+// An installation whose application the catalog cannot name is not admitted:
+// its permissions may have been removed with it. Without a registry too.
+func TestWebAccessFailsClosedForAnInstallationWithoutAnApplication(t *testing.T) {
+	store := &svcFakeStore{global: []applications.Instance{permInstance("ghost-g", "ghost", ""), permInstance("plain-g", "plain", "")}}
+	auth := &permAuthorizer{}
+	for name, registry := range map[string]service.Registry{
+		"missing from the catalog": svcMapRegistry{"plain": permApp("plain")},
+		"no registry":              nil,
+	} {
+		s := service.New(registry, store, nil, nil, nil, service.WithAuthorizer(auth))
+		if err := s.RequireWebAccess(permUser("u@example.com"), "ghost-g"); !errors.Is(err, applications.ErrNotFound) {
+			t.Errorf("%s: err = %v, want ErrNotFound", name, err)
+		}
+	}
+	// An application that exists and declares no reserved action is unchanged.
+	s := service.New(svcMapRegistry{"plain": permApp("plain")}, store, nil, nil, nil, service.WithAuthorizer(auth))
+	if err := s.RequireWebAccess(permUser("u@example.com"), "plain-g"); err != nil {
+		t.Fatalf("plain app = %v", err)
+	}
+}
+
+// A gated web application is guarded at every way in: the launch redirect,
+// the application origin, and a WebSocket upgrade on that origin. A refusal
+// never reaches the application.
+func TestGatedWebApplicationIsGuardedOnEveryRoute(t *testing.T) {
+	var hits int32
+	var mu sync.Mutex
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		hits++
+		mu.Unlock()
+		fmt.Fprint(w, "APPLICATION")
+	}))
+	defer upstream.Close()
+	const gatedHost = "gated--project.remote.test"
+	useCheck := permCheck("gated", "use", "p")
+
+	upgrade := func() *http.Request {
+		r := httptest.NewRequest(http.MethodGet, "https://"+gatedHost+"/socket", nil)
+		r.Header.Set("Connection", "Upgrade")
+		r.Header.Set("Upgrade", "websocket")
+		return r
+	}
+	routes := map[string]func() *http.Request{
+		"launch": func() *http.Request {
+			return httptest.NewRequest(http.MethodGet, "https://remote.test/apps/project/gated/", nil)
+		},
+		"host":    func() *http.Request { return httptest.NewRequest(http.MethodGet, "https://"+gatedHost+"/", nil) },
+		"upgrade": upgrade,
+	}
+	for _, tc := range []struct {
+		name    string
+		check   error
+		allow   bool
+		status  int
+		reaches bool
+	}{
+		{"denied", nil, false, http.StatusForbidden, false},
+		{"unregistered key", coreaccess.ErrUnknownPermission, false, http.StatusForbidden, false},
+		{"no actor", coreaccess.ErrActorRequired, false, http.StatusUnauthorized, false},
+		{"granted", nil, true, 0, true},
+	} {
+		for route, build := range routes {
+			t.Run(tc.name+"/"+route, func(t *testing.T) {
+				setup := webNewSetup(t, upstream)
+				gated := service.Application{ID: "gated", Scopes: []applications.Scope{applications.ScopeProject},
+					Web: &service.ApplicationWeb{Port: 8500, Subdomain: "gated"}, Permissions: permDeclared("use")}
+				setup.registry = httpNewRegistry(gated)
+				_ = setup.store.Put(context.Background(), applications.Instance{ID: "g1", ApplicationID: "gated", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning})
+				auth := &permAuthorizer{allow: map[coreaccess.Check]bool{useCheck: tc.allow}}
+				if tc.check != nil {
+					auth.errs = map[coreaccess.Check]error{useCheck: tc.check}
+				}
+				setup.svc = service.New(setup.registry, setup.store, nil, nil, nil,
+					service.WithProjectVisibility(setup.accounts, setup.projects), service.WithAuthorizer(auth))
+				mu.Lock()
+				hits = 0
+				mu.Unlock()
+
+				request := build()
+				request.AddCookie(&http.Cookie{Name: webSessionCookie, Value: httpMember})
+				recorder := httpServe(setup.handler(), request)
+				mu.Lock()
+				reached := hits > 0
+				mu.Unlock()
+				if tc.reaches {
+					if recorder.Code == http.StatusForbidden || recorder.Code == http.StatusUnauthorized {
+						t.Fatalf("granted request refused: %d", recorder.Code)
+					}
+					if route != "launch" && !reached {
+						t.Fatal("granted request was not proxied")
+					}
+					return
+				}
+				if recorder.Code != tc.status || reached {
+					t.Fatalf("status = %d reached = %v, want %d and nothing proxied", recorder.Code, reached, tc.status)
+				}
+			})
+		}
 	}
 }
