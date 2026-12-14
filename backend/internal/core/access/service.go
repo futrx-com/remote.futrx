@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -120,6 +121,16 @@ func randomID() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(raw[:]), nil
+}
+
+// ReplaceApplicationDefinitions replaces the application-declared permission
+// definitions (keys under "app.") with defs; nil or empty clears them. It
+// takes no actor because it is not an operator action: only the composition
+// root and the owning applications service call it, and it can never touch
+// code-owned definitions. On error nothing changes. See
+// Registry.ReplaceApplicationDefinitions.
+func (s *Service) ReplaceApplicationDefinitions(defs []Definition) error {
+	return s.registry.ReplaceApplicationDefinitions(defs)
 }
 
 // Evaluate, Can, and Require expose the evaluator so the composition root can
@@ -317,7 +328,13 @@ func (s *Service) SetAssignment(ctx context.Context, in AssignmentInput) (Assign
 func (s *Service) RemoveAssignment(ctx context.Context, target AssignmentTarget) error {
 	email := NormalizeEmail(target.UserEmail)
 	if _, err := s.registry.resolve(Check{Permission: target.Permission, Scope: target.Scope}); err != nil {
-		return err
+		// A stale application assignment must stay removable.
+		if !IsApplicationKey(target.Permission) || !errors.Is(err, ErrUnknownPermission) && !errors.Is(err, ErrInvalidScope) {
+			return err
+		}
+		if err := target.Scope.Validate(); err != nil {
+			return err
+		}
 	}
 	return s.mutate(ctx, func(m *mutation) error {
 		by, err := m.requireManagement(PermissionAssignmentsManage)
@@ -366,7 +383,7 @@ func (s *Service) BindRole(ctx context.Context, in BindingInput) (RoleBinding, e
 		if role.ID == MemberRoleID {
 			return fmt.Errorf("%w: the member role applies automatically to users without another platform role and cannot be bound", ErrInvalidRole)
 		}
-		if err := m.registry.requireRulesSupportScope(role.Rules, in.Scope.Kind); err != nil {
+		if err := m.registry.requireRulesSupportScope(role.Rules, in.Scope.Kind, role.Rules); err != nil {
 			return err
 		}
 		if err := m.requireDelegableRules(by, role.Rules, in.Scope); err != nil {
@@ -473,7 +490,11 @@ func (s *Service) RemoveUserPolicy(ctx context.Context, email string) error {
 }
 
 // validateRole normalizes and validates role content against the registry.
-func (s *Service) validateRole(state State, selfID string, in RoleInput) (RoleInput, error) {
+//
+// carried holds the rules of the role being updated. An unregistered
+// application rule is accepted only when it is carried over unchanged, so
+// stale rules stay editable around but cannot be newly added.
+func (s *Service) validateRole(state State, selfID string, in RoleInput, carried []RoleRule) (RoleInput, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	in.Description = strings.TrimSpace(in.Description)
 	if in.Name == "" || len(in.Name) > maxRoleNameLength {
@@ -492,7 +513,8 @@ func (s *Service) validateRole(state State, selfID string, in RoleInput) (RoleIn
 	}
 	seen := make(map[Key]struct{}, len(in.Rules))
 	for _, rule := range in.Rules {
-		if _, ok := s.registry.Lookup(rule.Permission); !ok {
+		if _, ok := s.registry.Lookup(rule.Permission); !ok &&
+			!(IsApplicationKey(rule.Permission) && slices.Contains(carried, rule)) {
 			return RoleInput{}, fmt.Errorf("%w: %q", ErrUnknownPermission, rule.Permission)
 		}
 		if !rule.Effect.Valid() {
@@ -515,7 +537,7 @@ func (s *Service) CreateRole(ctx context.Context, in RoleInput) (Role, error) {
 		if err != nil {
 			return err
 		}
-		valid, err := s.validateRole(m.state, "", in)
+		valid, err := s.validateRole(m.state, "", in, nil)
 		if err != nil {
 			return err
 		}
@@ -562,7 +584,7 @@ func (s *Service) UpdateRole(ctx context.Context, id string, in RoleInput) (Role
 			return ErrRoleNotFound
 		}
 		existing := m.state.Roles[index]
-		valid, err := s.validateRole(m.state, id, in)
+		valid, err := s.validateRole(m.state, id, in, existing.Rules)
 		if err != nil {
 			return err
 		}
@@ -573,7 +595,7 @@ func (s *Service) UpdateRole(ctx context.Context, id string, in RoleInput) (Role
 			if binding.RoleID != id {
 				continue
 			}
-			if err := m.registry.requireRulesSupportScope(valid.Rules, binding.Scope.Kind); err != nil {
+			if err := m.registry.requireRulesSupportScope(valid.Rules, binding.Scope.Kind, existing.Rules); err != nil {
 				return err
 			}
 			if err := m.requireDelegableRules(by, existing.Rules, binding.Scope); err != nil {

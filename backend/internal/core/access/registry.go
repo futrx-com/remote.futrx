@@ -4,15 +4,38 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
+	"sync/atomic"
 )
 
 var errNilDefinitions = errors.New("no definitions")
 
-// Registry is the immutable, code-owned catalog of permission definitions. It
-// stores no assignments and decides no access; the Evaluator does that.
+// ApplicationKeyPrefix is the reserved key namespace of permissions declared by
+// installed applications. Code-owned definitions never use it, and the only
+// definitions that may use it are those supplied through
+// ReplaceApplicationDefinitions.
+const ApplicationKeyPrefix = "app."
+
+// IsApplicationKey reports whether key lies in the application namespace.
+func IsApplicationKey(key Key) bool {
+	return strings.HasPrefix(string(key), ApplicationKeyPrefix)
+}
+
+// applicationOverlay is one immutable snapshot of the application-declared
+// definitions. It is replaced whole, never edited.
+type applicationOverlay struct {
+	definitions map[Key]Definition
+	keys        []Key
+}
+
+// Registry is the catalog of permission definitions. The code-owned part is
+// immutable; the application overlay is replaced atomically as a whole by
+// ReplaceApplicationDefinitions. It stores no assignments and decides no
+// access; the Evaluator does that.
 type Registry struct {
 	definitions map[Key]Definition
 	keys        []Key
+	overlay     atomic.Pointer[applicationOverlay]
 }
 
 // NewRegistry validates the definition groups and freezes them into a
@@ -27,6 +50,10 @@ func NewRegistry(groups ...[]Definition) (*Registry, error) {
 			}
 			if err := definition.Validate(); err != nil {
 				return nil, err
+			}
+			if IsApplicationKey(definition.Key) {
+				return nil, fmt.Errorf("%w: key %q uses the reserved %q namespace, which only installed applications may declare",
+					ErrInvalidDefinition, definition.Key, ApplicationKeyPrefix)
 			}
 			if _, dup := registry.definitions[definition.Key]; dup {
 				return nil, fmt.Errorf("%w: duplicate key %q", ErrInvalidDefinition, definition.Key)
@@ -53,20 +80,79 @@ func MustRegistry(groups ...[]Definition) *Registry {
 	return registry
 }
 
+// ReplaceApplicationDefinitions replaces the whole application overlay with
+// defs. Every definition must be in the application namespace, valid,
+// non-delegable, limited to project and platform scope, and unique; on any
+// error the current overlay is left untouched. Nil or empty defs clear it.
+//
+// The swap is atomic: concurrent readers see either the previous overlay or
+// the new one, never a mixture. It is a composition-time operation, not an
+// operator or request-path one.
+func (r *Registry) ReplaceApplicationDefinitions(defs []Definition) error {
+	next := &applicationOverlay{definitions: make(map[Key]Definition, len(defs))}
+	for _, definition := range defs {
+		if definition.Baseline == "" {
+			definition.Baseline = BaselineNone
+		}
+		if err := definition.Validate(); err != nil {
+			return err
+		}
+		if !IsApplicationKey(definition.Key) {
+			return fmt.Errorf("%w: key %q is outside the %q namespace", ErrInvalidDefinition, definition.Key, ApplicationKeyPrefix)
+		}
+		if definition.Delegable {
+			return fmt.Errorf("%w: application permission %q cannot be delegable", ErrInvalidDefinition, definition.Key)
+		}
+		for _, kind := range definition.Scopes {
+			if kind != ScopeProject && kind != ScopePlatform {
+				return fmt.Errorf("%w: application permission %q cannot apply at %s scope", ErrInvalidDefinition, definition.Key, kind)
+			}
+		}
+		if _, dup := next.definitions[definition.Key]; dup {
+			return fmt.Errorf("%w: duplicate key %q", ErrInvalidDefinition, definition.Key)
+		}
+		if _, clash := r.definitions[definition.Key]; clash {
+			return fmt.Errorf("%w: key %q is already code-owned", ErrInvalidDefinition, definition.Key)
+		}
+		definition.Scopes = slices.Clone(definition.Scopes)
+		next.definitions[definition.Key] = definition
+		next.keys = append(next.keys, definition.Key)
+	}
+	slices.Sort(next.keys)
+	r.overlay.Store(next)
+	return nil
+}
+
 // Lookup returns the definition registered for key.
 func (r *Registry) Lookup(key Key) (Definition, bool) {
+	return r.lookup(key, r.overlay.Load())
+}
+
+// lookup resolves key against the code-owned catalog and one overlay snapshot,
+// so callers that need several consistent reads load the overlay once.
+func (r *Registry) lookup(key Key, overlay *applicationOverlay) (Definition, bool) {
 	definition, ok := r.definitions[key]
+	if !ok && overlay != nil {
+		definition, ok = overlay.definitions[key]
+	}
 	if ok {
 		definition.Scopes = slices.Clone(definition.Scopes)
 	}
 	return definition, ok
 }
 
-// Definitions returns every definition sorted by key.
+// Definitions returns every definition, code-owned and application, sorted by
+// key, from one consistent snapshot.
 func (r *Registry) Definitions() []Definition {
-	out := make([]Definition, 0, len(r.keys))
-	for _, key := range r.keys {
-		definition, _ := r.Lookup(key)
+	overlay := r.overlay.Load()
+	keys := slices.Clone(r.keys)
+	if overlay != nil {
+		keys = append(keys, overlay.keys...)
+		slices.Sort(keys)
+	}
+	out := make([]Definition, 0, len(keys))
+	for _, key := range keys {
+		definition, _ := r.lookup(key, overlay)
 		out = append(out, definition)
 	}
 	return out
@@ -90,13 +176,23 @@ func (r *Registry) resolve(check Check) (Definition, error) {
 
 // requireRulesSupportScope keeps a project role from becoming platform-wide:
 // every rule's permission must be declared for the binding's scope kind.
-func (r *Registry) requireRulesSupportScope(rules []RoleRule, kind ScopeKind) error {
+// A rule in carried that names an application permission which is no longer
+// registered, or no longer supports the scope, is inert and tolerated; it
+// grants nothing because evaluation fails closed for it.
+func (r *Registry) requireRulesSupportScope(rules []RoleRule, kind ScopeKind, carried []RoleRule) error {
 	for _, rule := range rules {
 		definition, ok := r.Lookup(rule.Permission)
+		inertOK := IsApplicationKey(rule.Permission) && slices.Contains(carried, rule)
 		if !ok {
+			if inertOK {
+				continue
+			}
 			return fmt.Errorf("%w: %q", ErrUnknownPermission, rule.Permission)
 		}
 		if err := requireScopeSupport(definition, kind); err != nil {
+			if inertOK {
+				continue
+			}
 			return err
 		}
 	}

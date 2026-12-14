@@ -80,6 +80,10 @@ func (m *mutation) requireDelegable(by authority, key Key, scope Scope) error {
 	}
 	definition, ok := m.registry.Lookup(key)
 	if !ok {
+		if IsApplicationKey(key) {
+			// A stale application permission is never delegable.
+			return ErrDenied
+		}
 		return ErrUnknownPermission
 	}
 	if !definition.Delegable {

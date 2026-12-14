@@ -241,8 +241,29 @@ func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 	}
 }
 
-// There is deliberately no runtime way to create a permission definition.
+// runtimeDefinitionMutations is the reviewed allowlist of operations that
+// change the permission catalog at runtime. ReplaceApplicationDefinitions is
+// the only one: it swaps the application overlay, and
+// TestReplaceApplicationDefinitionsRejectsInvalidAndChangesNothing in
+// overlay_test.go proves it accepts nothing outside the "app." namespace.
+var runtimeDefinitionMutations = []string{"ReplaceApplicationDefinitions"}
+
+// hasMutatingVerb reports whether a method name starts with a verb that
+// changes state, as opposed to reading definitions.
+func hasMutatingVerb(name string) bool {
+	for _, verb := range []string{"Replace", "Set", "Add", "Put", "Register", "Create", "Define", "Update", "Delete", "Remove", "Clear", "Reset", "Load"} {
+		if strings.HasPrefix(name, verb) {
+			return true
+		}
+	}
+	return false
+}
+
+// There is deliberately no runtime way to create a code-owned permission
+// definition. The one runtime catalog mutation is the allowlisted application
+// overlay replacement.
 func TestNoRuntimeOperationCreatesPermissionDefinitions(t *testing.T) {
+	foundMutations := map[string]int{}
 	for _, source := range productionSources(t) {
 		if !strings.HasPrefix(source.path, "internal/core/access/") &&
 			!strings.HasPrefix(source.path, "internal/stores/filepermissions/") {
@@ -253,6 +274,15 @@ func TestNoRuntimeOperationCreatesPermissionDefinitions(t *testing.T) {
 			if !ok {
 				return true
 			}
+			if decl.Recv != nil && strings.Contains(strings.ToLower(decl.Name.Name), "definition") &&
+				hasMutatingVerb(decl.Name.Name) {
+				foundMutations[decl.Name.Name]++
+				if !slices.Contains(runtimeDefinitionMutations, decl.Name.Name) {
+					t.Errorf("%s declares %s; the only runtime definition mutation is %v",
+						source.path, decl.Name.Name, runtimeDefinitionMutations)
+				}
+				return true
+			}
 			name := strings.ToLower(decl.Name.Name)
 			if (strings.Contains(name, "create") || strings.Contains(name, "register") || strings.Contains(name, "define")) &&
 				strings.Contains(name, "permission") {
@@ -260,5 +290,11 @@ func TestNoRuntimeOperationCreatesPermissionDefinitions(t *testing.T) {
 			}
 			return true
 		})
+	}
+	// Registry and Service each expose the allowlisted mutation once.
+	for _, name := range runtimeDefinitionMutations {
+		if foundMutations[name] != 2 {
+			t.Errorf("%s declared %d times in core/access, want 2 (Registry and Service)", name, foundMutations[name])
+		}
 	}
 }

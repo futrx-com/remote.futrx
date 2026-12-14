@@ -326,3 +326,42 @@ func TestPermissionsUnexpectedErrorsDoNotExposeInternals(t *testing.T) {
 		t.Fatalf("body = %s", body)
 	}
 }
+
+// A stale application permission must neither break the admin and effective
+// endpoints nor become impossible to clean up.
+func TestPermissionsRoutesSurviveInertApplicationRules(t *testing.T) {
+	f := newPermissionsRoutesFixture(t)
+	const appKey = access.Key("app.notes.use")
+	app := []access.Definition{{
+		Key: appKey, Description: "Use Notes.", Scopes: []access.ScopeKind{access.ScopeProject},
+	}}
+	if err := f.permissions.ReplaceApplicationDefinitions(app); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.permissions.SetAssignment(adminContext(), access.AssignmentInput{
+		UserEmail: testMember, Permission: appKey, Effect: access.Allow, Scope: access.ProjectScope("proj1"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	effective := f.do(t, testAdmin, "GET", permissionsBase+"/effective?projectId=proj1", "")
+	if effective.Code != http.StatusOK || !strings.Contains(effective.Body.String(), string(appKey)) {
+		t.Fatalf("effective with overlay = %d %s, want 200 listing %s", effective.Code, effective.Body, appKey)
+	}
+
+	if err := f.permissions.ReplaceApplicationDefinitions(nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/definitions", "/roles", "/assignments", "/bindings", "/effective?projectId=proj1"} {
+		if response := f.do(t, testAdmin, "GET", permissionsBase+path, ""); response.Code != http.StatusOK {
+			t.Errorf("GET %s with inert rules = %d %s, want 200", path, response.Code, response.Body)
+		}
+	}
+	del := permissionsBase + "/assignments?userEmail=member@example.com&permission=app.notes.use&scopeKind=project&scopeId=proj1"
+	if response := f.do(t, testAdmin, "DELETE", del, ""); response.Code != http.StatusNoContent {
+		t.Fatalf("DELETE inert assignment = %d %s, want 204", response.Code, response.Body)
+	}
+	body := `{"userEmail":"member@example.com","permission":"app.notes.use","effect":"allow","scope":{"kind":"project","id":"proj1"}}`
+	if response := f.do(t, testAdmin, "POST", permissionsBase+"/assignments", body); response.Code != http.StatusBadRequest {
+		t.Fatalf("POST new inert assignment = %d, want 400 (not 500)", response.Code)
+	}
+}
