@@ -236,6 +236,7 @@ type settings struct {
 	agentToolURL       *string
 	workspaceAccess    *workspaceaccessservice.Service
 	audit              coreaudit.Recorder
+	clock              func() time.Time
 	accounts           Accounts
 	projectDirectory   ProjectDirectory
 	permissions        ApplicationPermissionRegistry
@@ -330,6 +331,12 @@ func WithWorkspaceAccess(access *workspaceaccessservice.Service) Option {
 	return func(s *settings) { s.workspaceAccess = access }
 }
 
+// WithClock sets the clock the permission failure log limiter reads. It
+// defaults to time.Now.
+func WithClock(now func() time.Time) Option {
+	return func(s *settings) { s.clock = now }
+}
+
 // WithAudit records who opened a workspace application.
 func WithAudit(recorder coreaudit.Recorder) Option {
 	return func(s *settings) { s.audit = recorder }
@@ -413,6 +420,7 @@ func New(
 	inv := &inventory{registry: registry, store: store, now: func() int64 { return time.Now().Unix() }}
 	events := &lifecycleEvents{publisher: config.publisher}
 	gate := newPermissionGate(config.authorizer)
+	gate.now = config.clock
 	backends := &backendRunner{host: config.backendHost, inventory: inv, permissions: gate, audit: config.audit}
 	var runtime *agentRuntime
 	if config.agentDependencies != nil {

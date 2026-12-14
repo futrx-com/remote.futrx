@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"sort"
 	"sync"
@@ -30,6 +31,8 @@ type permissionGate struct {
 	// so a failing store is one line per interval rather than one per request.
 	mu     sync.Mutex
 	logged map[string]time.Time
+	// now is the clock the limiter reads; nil means time.Now.
+	now func() time.Time
 }
 
 // newPermissionGate returns a gate that decides with authorizer.
@@ -102,6 +105,9 @@ func (g *permissionGate) decide(ctx context.Context, check coreaccess.Check) err
 		return accessError{err: err, kind: applications.ErrAccessUnauthenticated}
 	case errors.Is(err, coreaccess.ErrDenied):
 		return deniedError()
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		// The caller went away; that is not a permission problem.
+		return deniedError()
 	default:
 		// Evaluation failures (an unregistered key, an unsupported scope, an
 		// unavailable store) are answered like a denial but are operator
@@ -112,21 +118,39 @@ func (g *permissionGate) decide(ctx context.Context, check coreaccess.Check) err
 }
 
 // logEvaluationFailure logs one evaluation failure with the permission key
-// and scope it was for, at most once per interval for the same failure.
+// and scope it was for, at most once per interval for the same failure. The
+// error is quoted so control characters cannot split a journal line.
 func (g *permissionGate) logEvaluationFailure(check coreaccess.Check, err error) {
-	line := "applications: permission evaluation failed: permission=" + string(check.Permission) +
-		" scope=" + string(check.Scope.Kind) + " project=" + check.Scope.ID + " error=" + err.Error()
-	now := time.Now()
+	text := err.Error()
+	if len(text) > applications.MaxLoggedErrorBytes {
+		text = text[:applications.MaxLoggedErrorBytes] + "..."
+	}
+	line := fmt.Sprintf("applications: permission evaluation failed: permission=%s scope=%s project=%q error=%q",
+		check.Permission, check.Scope.Kind, check.Scope.ID, text)
+	now := time.Now
+	if g.now != nil {
+		now = g.now
+	}
+	at := now()
 	g.mu.Lock()
-	if last, ok := g.logged[line]; ok && now.Sub(last) < applications.EvaluationLogInterval {
-		g.mu.Unlock()
+	defer g.mu.Unlock()
+	if last, ok := g.logged[line]; ok && at.Sub(last) < applications.EvaluationLogInterval {
 		return
 	}
-	if g.logged == nil || len(g.logged) >= applications.MaxLoggedFailures {
+	if g.logged == nil {
 		g.logged = make(map[string]time.Time)
 	}
-	g.logged[line] = now
-	g.mu.Unlock()
+	if len(g.logged) >= applications.MaxLoggedFailures {
+		for key, last := range g.logged {
+			if at.Sub(last) >= applications.EvaluationLogInterval {
+				delete(g.logged, key)
+			}
+		}
+		if len(g.logged) >= applications.MaxLoggedFailures {
+			g.logged = make(map[string]time.Time)
+		}
+	}
+	g.logged[line] = at
 	log.Print(line)
 }
 

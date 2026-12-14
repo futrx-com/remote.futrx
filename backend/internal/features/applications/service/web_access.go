@@ -57,7 +57,7 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 		declared, gated = application, s.permissions.gates(application, instance)
 	}
 	if s.audit != nil && (builtin || gated) {
-		event := "workspace.application.open"
+		event := coreaudit.ActionWorkspaceApplicationOpen
 		if gated {
 			event = coreaudit.ActionApplicationOpen
 		}

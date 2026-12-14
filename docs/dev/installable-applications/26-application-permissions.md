@@ -114,10 +114,16 @@ Audit:
   entries (`workspace.application.open`) use the same rule.
 - That is one entry per proxied request, as for the built-in
   `workspace.application.open`.
-- A backend describe or call, or an agent-tool call, that the gate refuses
-  writes `application.backend.denied` (a failure entry). It records the actor,
-  application id, instance id, scope, project id for a project installation,
-  and `surface` (`backend` or `agent-tool`). Allowed calls are not audited,
+- A backend describe or call, or an agent-tool call, that is refused writes
+  `application.backend.denied` (a failure entry). It records the actor,
+  application id, instance id, scope, `operation` (`describe` or `call`),
+  `surface` (`backend` or `agent-tool`) and `reason` (`permission` for the
+  reserved-action gate, `backend-access` for a `backend.access` refusal). A
+  request with no actor (401) is audited with an empty actor.
+- Targets: `application.open` targets the project for a project installation
+  and the application for a global one. `application.backend.denied` always
+  targets the application; a project installation also sets the entry's
+  project id and `projectId` in Meta. Allowed calls are not audited,
   and neither is omitting an installation from the UI listing or from the
   agent tools offered to a turn.
 

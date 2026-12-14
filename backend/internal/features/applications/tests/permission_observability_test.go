@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
@@ -57,7 +59,7 @@ func TestEvaluationFailuresAreLoggedAndDenialsAreNot(t *testing.T) {
 			}
 		}
 		line := output.String()
-		for _, want := range []string{"app.notes.use", "scope=project", "project=p1", failure.Error()} {
+		for _, want := range []string{"app.notes.use", "scope=project", `project="p1"`, failure.Error()} {
 			if !strings.Contains(line, want) {
 				t.Fatalf("%v: log %q lacks %q", failure, line, want)
 			}
@@ -102,9 +104,12 @@ func TestRefusedBackendCallsAreAuditedAndAllowedOnesAreNot(t *testing.T) {
 	for _, entry := range audit.entries {
 		if entry.Action != coreaudit.ActionApplicationBackendDenied || entry.OK || entry.Error == "" ||
 			entry.Actor.Email != "u@example.com" || entry.Meta["applicationId"] != "notes" ||
-			entry.Target.Type != coreaudit.TargetApplication || entry.Target.ID != "notes" || entry.Meta["surface"] != "backend" {
+			entry.Target.Type != coreaudit.TargetApplication || entry.Target.ID != "notes" || entry.Meta["surface"] != "backend" || entry.Meta["reason"] != "permission" {
 			t.Fatalf("entry = %+v", entry)
 		}
+	}
+	if project.Meta["operation"] != "describe" || global.Meta["operation"] != "call" {
+		t.Fatalf("operations = %v, %v", project.Meta["operation"], global.Meta["operation"])
 	}
 	if project.Meta["instanceId"] != "notes-p" || project.Meta["scope"] != "project" || project.Meta["projectId"] != "p1" || project.ProjectID != "p1" {
 		t.Fatalf("project entry = %+v", project)
@@ -165,7 +170,7 @@ func TestRefusedAgentToolCallsAreAudited(t *testing.T) {
 	}
 	entry := audit.entries[0]
 	if entry.Action != coreaudit.ActionApplicationBackendDenied || entry.OK || entry.Actor.Email != "owner@example.com" ||
-		entry.Meta["applicationId"] != "reminders" || entry.Meta["surface"] != "agent-tool" || entry.Meta["scope"] != "project" ||
+		entry.Meta["applicationId"] != "reminders" || entry.Meta["surface"] != "agent-tool" || entry.Meta["operation"] != "call" || entry.Meta["reason"] != "permission" || entry.Meta["scope"] != "project" ||
 		entry.Meta["instanceId"] == "" || entry.ProjectID != "project" {
 		t.Fatalf("entry = %+v", entry)
 	}
@@ -193,5 +198,93 @@ func TestApplicationOpenTargetsTheProjectOrTheApplication(t *testing.T) {
 	if global.Action != coreaudit.ActionApplicationOpen || global.Target != (coreaudit.Target{Type: coreaudit.TargetApplication, ID: "notes"}) ||
 		global.Meta["instanceId"] != "notes-g" || global.Meta["scope"] != "global" {
 		t.Fatalf("global = %+v", global)
+	}
+}
+
+func TestBackendAccessRefusalsAndMissingActorsAreAudited(t *testing.T) {
+	adminApp := permApp("ops")
+	adminApp.Backend = &service.ApplicationBackend{Access: applications.BackendAccessAdmin}
+	registry := svcMapRegistry{"ops": adminApp, "notes": permApp("notes", "use")}
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {permInstance("ops-p", "ops", "p1"), permInstance("notes-p", "notes", "p1")}}}
+	audit := &svcAuditRecorder{}
+	auth := &permAuthorizer{errs: map[coreaccess.Check]error{permCheck("notes", "use", "p1"): coreaccess.ErrActorRequired}}
+	s := permService(registry, store, &svcRecordingHost{}, auth, service.WithAudit(audit))
+
+	if _, err := s.CallBackend(permUser("u@example.com"), "ops-p", api.Request{Method: "GET", Path: "x"}, svcCaller("u@example.com", false)); !errors.Is(err, applications.ErrBackendAccess) {
+		t.Fatal(err)
+	}
+	if _, err := s.DescribeBackend(context.Background(), "notes-p", svcCaller("", false)); !errors.Is(err, applications.ErrAccessUnauthenticated) {
+		t.Fatal(err)
+	}
+	if len(audit.entries) != 2 {
+		t.Fatalf("entries = %+v", audit.entries)
+	}
+	if e := audit.entries[0]; e.Meta["reason"] != "backend-access" || e.Meta["operation"] != "call" || e.Actor.Email != "u@example.com" || e.OK {
+		t.Fatalf("admin refusal = %+v", e)
+	}
+	if e := audit.entries[1]; e.Meta["reason"] != "permission" || e.Meta["operation"] != "describe" || !e.Actor.Empty() {
+		t.Fatalf("no-actor refusal = %+v", e)
+	}
+}
+
+// flakyAuthorizer fails every check with an error from next.
+type flakyAuthorizer struct{ next func() error }
+
+func (a flakyAuthorizer) Require(context.Context, coreaccess.Check) error { return a.next() }
+
+func TestEvaluationLogLimiterRelogsAfterTheIntervalAndBoundsMemory(t *testing.T) {
+	registry := svcMapRegistry{"notes": permApp("notes", "use")}
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {permInstance("notes-p", "notes", "p1")}}}
+	ctx := permUser("u@example.com")
+	output := captureLog(t)
+	lines := func() int { return strings.Count(output.String(), "\n") }
+
+	now := time.Unix(1000, 0)
+	calls := 0
+	same := func() error { return errors.New("disk") }
+	s := permService(registry, store, &svcRecordingHost{}, flakyAuthorizer{func() error { return same() }},
+		service.WithClock(func() time.Time { return now }))
+	for i := 0; i < 3; i++ {
+		_ = s.RequireWebAccess(ctx, "notes-p")
+	}
+	if lines() != 1 {
+		t.Fatalf("lines = %d, want 1", lines())
+	}
+	now = now.Add(applications.EvaluationLogInterval)
+	_ = s.RequireWebAccess(ctx, "notes-p")
+	if lines() != 2 {
+		t.Fatalf("lines = %d, want a relog after the interval", lines())
+	}
+
+	// Many distinct failures stay bounded and every one is still logged once;
+	// control characters and long text stay on one bounded line.
+	output.Reset()
+	same = func() error { calls++; return fmt.Errorf("e%d\n%s", calls, strings.Repeat("x", 2000)) }
+	for i := 0; i < applications.MaxLoggedFailures+10; i++ {
+		_ = s.RequireWebAccess(ctx, "notes-p")
+	}
+	if lines() != applications.MaxLoggedFailures+10 || strings.Contains(output.String(), strings.Repeat("x", 600)) {
+		t.Fatalf("lines = %d", lines())
+	}
+	// Entries from before the overflow expired, so only fresh ones are dropped
+	// when none has expired: the next identical failure within the interval
+	// is still suppressed.
+	output.Reset()
+	same = func() error { return fmt.Errorf("e%d\n%s", calls, strings.Repeat("x", 2000)) }
+	_ = s.RequireWebAccess(ctx, "notes-p")
+	if lines() > 1 {
+		t.Fatalf("lines = %d", lines())
+	}
+}
+
+func TestCanceledEvaluationIsNotLogged(t *testing.T) {
+	registry := svcMapRegistry{"notes": permApp("notes", "use")}
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {permInstance("notes-p", "notes", "p1")}}}
+	output := captureLog(t)
+	for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
+		s := permService(registry, store, &svcRecordingHost{}, flakyAuthorizer{func() error { return cause }})
+		if err := s.RequireWebAccess(permUser("u@example.com"), "notes-p"); !errors.Is(err, applications.ErrAccessDenied) || output.Len() != 0 {
+			t.Fatalf("%v: err=%v log=%q", cause, err, output.String())
+		}
 	}
 }

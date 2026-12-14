@@ -61,6 +61,7 @@ const (
 	ActionWorkspaceTerminalClose   = "workspace.terminal.close"
 
 	ActionApplicationPermissionsReplaced = "application.permissions.replaced"
+	ActionWorkspaceApplicationOpen       = "workspace.application.open"
 	ActionApplicationOpen                = "application.open"
 	ActionApplicationBackendDenied       = "application.backend.denied"
 )

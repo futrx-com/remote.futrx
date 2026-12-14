@@ -293,8 +293,10 @@ Operational audit filtering and export support actor, action, target, time and
 project. Instrumentation records identifiers and outcomes rather than prompt
 content or credential bytes; agent/account errors use fixed audit messages.
 
-Application permissions add `application.backend.denied` (a refused backend or
-agent-tool call of a gated application; allowed calls are not audited) and
+Application permissions add `application.backend.denied` (any refused backend or
+agent-tool call, by permission or `backend.access`, including a request with no
+actor, recorded with an empty actor; allowed calls are not audited; target is
+the application, with the project id on the entry for project installations) and
 record `application.open` against the project, or against the application for a
 global installation. Evaluation failures of `app.` keys are logged, not
 audited. See

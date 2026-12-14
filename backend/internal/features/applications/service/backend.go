@@ -53,7 +53,7 @@ func (r *backendRunner) describe(ctx context.Context, id string, caller api.Call
 	unlock := r.inventory.locks.rlock(id)
 	defer unlock()
 
-	instance, application, _, err := r.instance(ctx, id, caller)
+	instance, application, _, err := r.instance(ctx, id, caller, "describe")
 	if err != nil {
 		return BackendDescriptor{}, err
 	}
@@ -78,7 +78,7 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 	unlock := r.inventory.locks.rlock(id)
 	defer unlock()
 
-	instance, application, granted, err := r.instance(ctx, id, caller)
+	instance, application, granted, err := r.instance(ctx, id, caller, "call")
 	if err != nil {
 		return api.Response{}, err
 	}
@@ -107,6 +107,7 @@ func (r *backendRunner) instance(
 	ctx context.Context,
 	id string,
 	caller api.Caller,
+	operation string,
 ) (api.Instance, ApplicationBackend, []string, error) {
 	if r.host == nil {
 		return api.Instance{}, ApplicationBackend{}, nil, applications.ErrUnavailable
@@ -122,10 +123,12 @@ func (r *backendRunner) instance(
 		return api.Instance{}, ApplicationBackend{}, nil, fmt.Errorf("%w: %s", applications.ErrNotRunning, instance.ID)
 	}
 	if application.Backend.Audience() == applications.BackendAccessAdmin && !caller.IsAdmin {
-		return api.Instance{}, ApplicationBackend{}, nil, fmt.Errorf("%w: %s", applications.ErrBackendAccess, application.ID)
+		err := fmt.Errorf("%w: %s", applications.ErrBackendAccess, application.ID)
+		r.auditDenied(ctx, application, instance, operation, "backend-access", err)
+		return api.Instance{}, ApplicationBackend{}, nil, err
 	}
 	if err := r.permissions.require(ctx, application, instance); err != nil {
-		r.auditDenied(ctx, application, instance, err)
+		r.auditDenied(ctx, application, instance, operation, "permission", err)
 		return api.Instance{}, ApplicationBackend{}, nil, err
 	}
 	return backendInstanceDetails(application, instance), *application.Backend, r.permissions.granted(ctx, application, instance), nil
@@ -228,9 +231,10 @@ func withSurface(ctx context.Context, surface string) context.Context {
 	return context.WithValue(ctx, surfaceKey{}, surface)
 }
 
-// auditDenied records a backend describe or call the reserved-action gate
-// refused. Allowed calls are not recorded.
-func (r *backendRunner) auditDenied(ctx context.Context, application Application, instance applications.Instance, err error) {
+// auditDenied records a backend describe or call that was refused, by the
+// reserved-action gate (reason "permission") or by backend.access (reason
+// "backend-access"). A missing actor is recorded with an empty actor. Allowed calls are not recorded.
+func (r *backendRunner) auditDenied(ctx context.Context, application Application, instance applications.Instance, operation, reason string, err error) {
 	if r.audit == nil {
 		return
 	}
@@ -240,7 +244,7 @@ func (r *backendRunner) auditDenied(ctx context.Context, application Application
 	}
 	entry := coreaudit.Result(coreaudit.ActionApplicationBackendDenied,
 		coreaudit.Target{Type: coreaudit.TargetApplication, ID: application.ID},
-		coreaudit.Meta{"applicationId": application.ID, "instanceId": instance.ID, "scope": string(instance.Scope), "surface": surface},
+		coreaudit.Meta{"applicationId": application.ID, "instanceId": instance.ID, "scope": string(instance.Scope), "surface": surface, "operation": operation, "reason": reason},
 		err)
 	if instance.Scope == applications.ScopeProject {
 		entry.ProjectID = instance.ProjectID

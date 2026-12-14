@@ -372,4 +372,6 @@ const (
 	EvaluationLogInterval = time.Minute
 	// MaxLoggedFailures bounds the memory of logged evaluation failures.
 	MaxLoggedFailures = 256
+	// MaxLoggedErrorBytes bounds the error text of a logged evaluation failure.
+	MaxLoggedErrorBytes = 512
 )
