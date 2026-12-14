@@ -9,13 +9,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 )
 
-const (
-	// reservedUseAction gates a project installation and reservedHostUseAction
-	// a global one. An application opts in by declaring the action.
-	reservedUseAction     = "use"
-	reservedHostUseAction = "host-use"
-)
-
 // Authorizer decides one permission check for the actor carried by the
 // context. *coreaccess.Service implements it.
 type Authorizer interface {
@@ -31,6 +24,7 @@ type permissionGate struct {
 	authorizer Authorizer
 }
 
+// newPermissionGate returns a gate that decides with authorizer.
 func newPermissionGate(authorizer Authorizer) *permissionGate {
 	return &permissionGate{authorizer: authorizer}
 }
@@ -38,9 +32,9 @@ func newPermissionGate(authorizer Authorizer) *permissionGate {
 // reservedAction is the action that gates an installation of the given scope.
 func reservedAction(instance applications.Instance) (action, scope string) {
 	if instance.Scope == applications.ScopeProject {
-		return reservedUseAction, applications.PermissionScopeProject
+		return applications.ReservedUseAction, applications.PermissionScopeProject
 	}
-	return reservedHostUseAction, applications.PermissionScopePlatform
+	return applications.ReservedHostUseAction, applications.PermissionScopePlatform
 }
 
 // declares reports whether application declares action at scope.
@@ -105,6 +99,7 @@ func (g *permissionGate) decide(ctx context.Context, check coreaccess.Check) err
 	}
 }
 
+// deniedError is the access error every refusal is answered with.
 func deniedError() error {
 	return accessError{err: errors.New("application permission denied"), kind: applications.ErrAccessDenied}
 }
