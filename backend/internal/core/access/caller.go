@@ -1,4 +1,4 @@
-// Package access is what features share to decide who may do what.
+// Package access is what modules share to decide who may do what.
 //
 // Caller is who is calling, as the auth middleware recorded it. The rest is
 // the permission mechanism: the Actor a check is made for, carried in a
@@ -8,7 +8,7 @@
 // the delegation rules. The vocabulary and persisted records live in the
 // policy subpackage, and the pure allow/deny decision in evaluator.
 //
-// It holds no feature's rules: each service declares its own permissions and
+// It holds no module's rules: each service declares its own permissions and
 // decides what its callers may do.
 package access
 

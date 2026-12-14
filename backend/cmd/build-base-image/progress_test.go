@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	containerimage "github.com/futrx-com/remote.futrx.com/internal/features/container/service/image"
+	containerimage "github.com/futrx-com/remote.futrx.com/internal/modules/container/service/image"
 )
 
 func TestLogBuildProgressReporterPreservesMessages(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log"
 
-	containerimage "github.com/futrx-com/remote.futrx.com/internal/features/container/service/image"
+	containerimage "github.com/futrx-com/remote.futrx.com/internal/modules/container/service/image"
 )
 
 type logBuildProgressReporter struct {

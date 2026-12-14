@@ -13,7 +13,7 @@ import (
 // Server is what the server's environment configures: where it listens and
 // keeps its files, its public address, and the limits an operator may change.
 // Fixed policy, such as how long a capability catalog is cached, belongs to
-// the feature that applies it, not here.
+// the module that applies it, not here.
 type Server struct {
 	// Host is $HOST, the address the server listens on (default 127.0.0.1).
 	Host string

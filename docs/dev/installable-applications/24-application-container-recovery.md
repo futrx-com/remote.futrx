@@ -43,14 +43,14 @@ idempotent. See [17 — Versions and upgrades](17-versions-and-upgrades.md).
 ## Source and verification
 
 - [backend/cmd/upgrade-workspaces/main.go](../../../backend/cmd/upgrade-workspaces/main.go)
-- [backend/internal/features/applications/integration/containerinstall/installer.go](../../../backend/internal/features/applications/integration/containerinstall/installer.go)
-- [backend/internal/features/applications/tests/containerinstall_test.go](../../../backend/internal/features/applications/tests/containerinstall_test.go)
-- [backend/internal/features/applications/service/instance_lock.go](../../../backend/internal/features/applications/service/instance_lock.go)
-- [backend/internal/features/applications/service/upgrade.go](../../../backend/internal/features/applications/service/upgrade.go)
-- [backend/internal/features/applications/tests/upgrade_test.go](../../../backend/internal/features/applications/tests/upgrade_test.go)
-- [backend/internal/features/project/service/service.go](../../../backend/internal/features/project/service/service.go)
-- [backend/internal/features/project/tests/service_start_test.go](../../../backend/internal/features/project/tests/service_start_test.go)
-- [backend/internal/app/composition.go](../../../backend/internal/app/composition.go)
+- [backend/internal/modules/applications/integration/containerinstall/installer.go](../../../backend/internal/modules/applications/integration/containerinstall/installer.go)
+- [backend/internal/modules/applications/tests/containerinstall_test.go](../../../backend/internal/modules/applications/tests/containerinstall_test.go)
+- [backend/internal/modules/applications/service/instance_lock.go](../../../backend/internal/modules/applications/service/instance_lock.go)
+- [backend/internal/modules/applications/service/upgrade.go](../../../backend/internal/modules/applications/service/upgrade.go)
+- [backend/internal/modules/applications/tests/upgrade_test.go](../../../backend/internal/modules/applications/tests/upgrade_test.go)
+- [backend/internal/modules/project/service/service.go](../../../backend/internal/modules/project/service/service.go)
+- [backend/internal/modules/project/tests/service_start_test.go](../../../backend/internal/modules/project/tests/service_start_test.go)
+- [backend/cmd/remote/composition.go](../../../backend/cmd/remote/composition.go)
 
 The included unit tests verify decisions and generated requests/commands.
 No live container installation, authenticated browser flow, or QA deployment
@@ -65,4 +65,4 @@ running/stopped apps, then check restoration and explicit stopped-app Start.
 
 ### Responsibility boundaries
 
-- [restore.go](../../../backend/internal/features/applications/service/restore.go) — Owns project restoration and the per-instance lock; upgrade.go continues to own package-version upgrades.
+- [restore.go](../../../backend/internal/modules/applications/service/restore.go) — Owns project restoration and the per-instance lock; upgrade.go continues to own package-version upgrades.

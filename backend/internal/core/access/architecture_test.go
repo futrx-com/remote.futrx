@@ -78,7 +78,7 @@ func importsAny(imports []string, forbidden ...string) (string, bool) {
 // through ports: identity, membership, and persistence.
 func TestPermissionPackageDependsOnlyOnItsOwnPorts(t *testing.T) {
 	forbidden := []string{
-		"service/auth", "features/user", "features/project", "service/chat",
+		"modules/auth", "modules/user", "modules/project", "modules/chat",
 		"stores", "transport",
 	}
 	for _, source := range productionSources(t) {
@@ -154,18 +154,18 @@ func TestPermissionPackageImportsOnlyItsSubpackagesAndStorage(t *testing.T) {
 // the permission vocabulary. It must not reach for concrete auth, handlers,
 // or persistence to make an authorization decision.
 func TestEnforcingServicesDoNotDependOnAuthTransportOrStores(t *testing.T) {
-	forbidden := []string{"service/auth", "transport", "stores"}
+	forbidden := []string{"modules/auth", "transport", "stores"}
 	enforcing := map[string]bool{}
 	sources := productionSources(t)
 	for _, source := range sources {
-		if source.dir != "internal/features/project/service" {
+		if source.dir != "internal/modules/project/service" {
 			continue
 		}
 		if slices.Contains(source.imports, "core/access") {
 			enforcing[source.dir] = true
 		}
 	}
-	if !enforcing["internal/features/project/service"] {
+	if !enforcing["internal/modules/project/service"] {
 		t.Fatal("expected the project service to be an enforcing service; the scan is not seeing the imports")
 	}
 	for _, source := range sources {
@@ -183,21 +183,21 @@ func TestEnforcingServicesDoNotDependOnAuthTransportOrStores(t *testing.T) {
 func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 	allowed := map[string][]string{
 		"ContextWithSystemActor": {
-			"cmd/upgrade-workspaces/main.go",                        // root-run fleet maintenance has no user actor
-			"internal/features/push/service/audience.go",            // notification fan-out reads members
-			"internal/features/harness/integration/runner/quota.go", // internal quota sampling, outward reads are filtered
-			"internal/app/harness_project_resolver.go",              // agent runs start containers from background contexts
-			"internal/app/composition.go",                           // application container readiness
-			"internal/app/user_removal_cleanup.go",                  // removing a user revokes their access
-			"internal/core/access/service.go",                       // RemoveUserPolicy cleanup
+			"cmd/upgrade-workspaces/main.go",                       // root-run fleet maintenance has no user actor
+			"internal/modules/push/service/audience.go",            // notification fan-out reads members
+			"internal/modules/harness/integration/runner/quota.go", // internal quota sampling, outward reads are filtered
+			"cmd/remote/harness_project_resolver.go",               // agent runs start containers from background contexts
+			"cmd/remote/composition.go",                            // application container readiness
+			"internal/modules/user/service/account_cleanup.go",     // removing a user revokes their access
+			"internal/core/access/service.go",                      // RemoveUserPolicy cleanup
 		},
 		"SystemActor": {
 			"internal/core/access/actor.go",
 		},
 		"ContextWithActor": {
-			"internal/features/run/service/run.go",               // authenticated transport or persisted application owner
-			"internal/features/previewaccess/service/service.go", // validates the forward-auth session
-			"internal/core/transport/middleware/auth.go",         // attaches the authenticated session's actor, also on application origins
+			"internal/modules/run/service/run.go",               // authenticated transport or persisted application owner
+			"internal/modules/previewaccess/service/service.go", // validates the forward-auth session
+			"internal/core/transport/middleware/auth.go",        // attaches the authenticated session's actor, also on application origins
 			"internal/core/access/actor.go",
 		},
 	}

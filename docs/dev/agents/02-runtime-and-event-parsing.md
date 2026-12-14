@@ -3,7 +3,7 @@
 This chapter follows one prompt from the chat WebSocket to a provider CLI and
 back into Remote's persisted event stream. Provider packages own CLI syntax and
 wire-protocol parsing. The service layer sees only the contracts in
-[`internal/features/harness/service`](../../../backend/internal/features/harness/service/provider.go).
+[`internal/modules/harness/service`](../../../backend/internal/modules/harness/service/provider.go).
 
 ## End-to-end run path
 
@@ -16,7 +16,7 @@ sequenceDiagram
     participant Runtime as module.Runtime
     participant Provider as harness.Provider
     participant Prep as execution.Preparer
-    participant Cmd as features/harness/integration/runtime
+    participant Cmd as internal/modules/harness/integration/runtime
     participant CLI as Provider CLI
     participant Store as Chat repository
 
@@ -44,21 +44,21 @@ sequenceDiagram
 
 The concrete entry points are:
 
-1. [`ChatSocket.handle`](../../../backend/internal/features/chat/transport/socket.go)
+1. [`ChatSocket.handle`](../../../backend/internal/modules/chat/transport/socket.go)
    validates the chat and caller, subscribes to replay plus live events, and
    accepts `prompt` and `cancel` messages.
-2. [`runservice.Service.Start`](../../../backend/internal/features/run/service/service.go)
+2. [`runservice.Service.Start`](../../../backend/internal/modules/run/service/service.go)
    acquires the process-local, one-run-per-chat lock in
-   [`runservice.Hub`](../../../backend/internal/features/run/service/hub.go). A racing
+   [`runservice.Hub`](../../../backend/internal/modules/run/service/hub.go). A racing
    start returns `ErrPromptAlreadyRunning`; `clientId` acknowledgements are
    connection-local and are not persisted.
-3. [`runservice.Service.runPromptAs`](../../../backend/internal/features/run/service/service.go)
+3. [`runservice.Service.runPromptAs`](../../../backend/internal/modules/run/service/service.go)
    resolves chat state, prepares a provider-neutral request, looks up the
    registered runtime, and calls `Provider.Run`.
 4. The provider launches and parses its own CLI. It emits
-   [`harness.Event`](../../../backend/internal/features/harness/service/provider.go) values without
+   [`harness.Event`](../../../backend/internal/modules/harness/service/provider.go) values without
    importing chat, transport, store, or frontend types.
-5. [`emitAgentEvent`](../../../backend/internal/features/run/service/relay.go)
+5. [`emitAgentEvent`](../../../backend/internal/modules/run/service/relay.go)
    persists session identity, projects recognized agent events into chat
    events, and sends them through the run hub. The hub appends them to the
    store before broadcasting them.
@@ -69,7 +69,7 @@ that survives the backend.
 
 ## How `RunRequest` is built
 
-[`harness.RunRequest`](../../../backend/internal/features/harness/service/provider.go) is the only run
+[`harness.RunRequest`](../../../backend/internal/modules/harness/service/provider.go) is the only run
 input a provider receives.
 
 | Field | Source and meaning |
@@ -114,20 +114,20 @@ Every built-in provider has a provider-local command builder. A factory and
 profile declare policy, but they do **not** automatically implement the
 provider's native run command. A new adapter must translate `RunRequest`; for
 project execution it receives the shared
-[`harness.ProjectPreparer`](../../../backend/internal/features/harness/service/project.go) port
+[`harness.ProjectPreparer`](../../../backend/internal/modules/harness/service/project.go) port
 constructed by `module.Factory` through
-[`harness/service/execution`](../../../backend/internal/features/harness/service/execution).
+[`harness/service/execution`](../../../backend/internal/modules/harness/service/execution).
 
 For a loose chat, built-ins execute the provider binary directly on the host
 with the requested working directory and a filtered/augmented environment.
 
 For a project chat, `execution.Preparer` owns this common workflow:
 
-1. Resolve the project through [`harness.ProjectResolver`](../../../backend/internal/features/harness/service/project.go)
+1. Resolve the project through [`harness.ProjectResolver`](../../../backend/internal/modules/harness/service/project.go)
    and reject a missing container name.
 2. Call `ProjectResolver.Start` even when stored state says `running`. This
    reconciles a container deleted or replaced outside the process.
-3. Validate that [`provisioning.ContainerDependencies`](../../../backend/internal/features/harness/service/provisioning/container_dependencies.go)
+3. Validate that [`provisioning.ContainerDependencies`](../../../backend/internal/modules/harness/service/provisioning/container_dependencies.go)
    is either completely wired or completely zero. Production supplies the
    complete set.
 4. Use the exact validated provider profile to ensure the CLI and, where
@@ -143,7 +143,7 @@ container ports enters the provisioning phase.
 
 The preparer returns only the stable project/container target and secrets. The
 adapter then calls
-[`runtime.BuildContainerCommand`](../../../backend/internal/features/harness/integration/runtime/container_command.go)
+[`runtime.BuildContainerCommand`](../../../backend/internal/modules/harness/integration/runtime/container_command.go)
 to assemble `lxc exec`, normally from `/workspace`. Provider-owned fixed
 environment entries come first, then project secrets, provider-forced entries,
 and finally sorted backend runtime variables. Runtime keys mask same-named
@@ -178,20 +178,20 @@ for the current readiness-check limitation.
 
 The provider-specific implementations are in:
 
-- [`claude/adapter.go`](../../../backend/internal/features/harness/integration/claude/adapter.go) (`Launch`) and [`claude/command.go`](../../../backend/internal/features/harness/integration/claude/command.go)
-- [`codex/adapter.go`](../../../backend/internal/features/harness/integration/codex/adapter.go) (`Launch`) and [`codex/configuration.go`](../../../backend/internal/features/harness/integration/codex/configuration.go)
-- [`withclaude/adapter.go`](../../../backend/internal/features/harness/integration/withclaude/adapter.go) (`Launch`) and [`withcodex/adapter.go`](../../../backend/internal/features/harness/integration/withcodex/adapter.go) (`Launch`), with each vendor's endpoint and models in [`vendors/`](../../../backend/internal/features/harness/integration/vendors/)
-- [`kimi/adapter.go`](../../../backend/internal/features/harness/integration/kimi/adapter.go) (`Launch`)
-- [`antigravity/adapter.go`](../../../backend/internal/features/harness/integration/antigravity/adapter.go) (`Launch`)
+- [`claude/adapter.go`](../../../backend/internal/modules/harness/integration/claude/adapter.go) (`Launch`) and [`claude/command.go`](../../../backend/internal/modules/harness/integration/claude/command.go)
+- [`codex/adapter.go`](../../../backend/internal/modules/harness/integration/codex/adapter.go) (`Launch`) and [`codex/configuration.go`](../../../backend/internal/modules/harness/integration/codex/configuration.go)
+- [`withclaude/adapter.go`](../../../backend/internal/modules/harness/integration/withclaude/adapter.go) (`Launch`) and [`withcodex/adapter.go`](../../../backend/internal/modules/harness/integration/withcodex/adapter.go) (`Launch`), with each vendor's endpoint and models in [`vendors/`](../../../backend/internal/modules/harness/integration/vendors/)
+- [`kimi/adapter.go`](../../../backend/internal/modules/harness/integration/kimi/adapter.go) (`Launch`)
+- [`antigravity/adapter.go`](../../../backend/internal/modules/harness/integration/antigravity/adapter.go) (`Launch`)
 
 The shared orchestration and command construction are in:
 
-- [`harness/service/execution/preparer.go`](../../../backend/internal/features/harness/service/execution/preparer.go)
-- [`features/harness/integration/runtime/container_command.go`](../../../backend/internal/features/harness/integration/runtime/container_command.go)
+- [`harness/service/execution/preparer.go`](../../../backend/internal/modules/harness/service/execution/preparer.go)
+- [`internal/modules/harness/integration/runtime/container_command.go`](../../../backend/internal/modules/harness/integration/runtime/container_command.go)
 
 ## Runtime and parser contracts
 
-[`harness.Provider`](../../../backend/internal/features/harness/service/provider.go) deliberately has
+[`harness.Provider`](../../../backend/internal/modules/harness/service/provider.go) deliberately has
 only three responsibilities:
 
 ```go
@@ -203,8 +203,8 @@ type Provider interface {
 ```
 
 `Parser(req)` is **not** part of `harness.Provider`. Structured-stream adapters
-may implement [`harness.LineParser`](../../../backend/internal/features/harness/service/parser.go)
-and use [`runtime.RunProcess`](../../../backend/internal/features/harness/integration/runtime/process.go),
+may implement [`harness.LineParser`](../../../backend/internal/modules/harness/service/parser.go)
+and use [`runtime.RunProcess`](../../../backend/internal/modules/harness/integration/runtime/process.go),
 but a provider may own a different protocol loop.
 
 `RunProcess` scans non-empty stdout lines, logs and skips individual parse
@@ -223,7 +223,7 @@ service from appending a second generic `<provider> exit` error.
 
 ## Normalized agent events
 
-The provider boundary uses [`harness.Event`](../../../backend/internal/features/harness/service/provider.go).
+The provider boundary uses [`harness.Event`](../../../backend/internal/modules/harness/service/provider.go).
 The prompt projection currently recognizes the following types:
 
 | Agent event | Persisted chat event | Required fields or behavior |
@@ -244,7 +244,7 @@ The prompt projection currently recognizes the following types:
 | `run.failed` or `error` | `error` | Put safe user-facing text in `Message`. |
 
 `run.started` exists in the agent enum but is not projected by
-[`chatEventFromAgentEvent`](../../../backend/internal/features/run/service/agent_event.go),
+[`chatEventFromAgentEvent`](../../../backend/internal/modules/run/service/agent_event.go),
 so current adapters must not rely on it for user-visible state.
 `harness.Event.Raw` remains diagnostic-only. A provider that needs native data to
 survive persistence must put a bounded, safe payload and its correlation IDs
@@ -286,17 +286,17 @@ links the job directly to its tool call. Codex exposes tools per child thread.
 ### Claude
 
 Claude runs on the adapter contract. Its
-[`Adapter`](../../../backend/internal/features/harness/integration/claude/adapter.go)
+[`Adapter`](../../../backend/internal/modules/harness/integration/claude/adapter.go)
 launches `claude -p --output-format stream-json --include-partial-messages
 --verbose` with `IS_SANDBOX=1`, writes the prompt on stdin, and closes it;
 the bridge in
-[`integration/runner`](../../../backend/internal/features/harness/integration/runner/bridge.go)
+[`integration/runner`](../../../backend/internal/modules/harness/integration/runner/bridge.go)
 runs it. Project instructions are appended to the system prompt, in a
 temporary file with `--append-system-prompt-file` when they are too large
 for one argument or hold a NUL byte, and project runs turn off the system
 prompt snapshot because project rules can change between turns.
 
-Its [`protocol`](../../../backend/internal/features/harness/integration/claude/protocol.go)
+Its [`protocol`](../../../backend/internal/modules/harness/integration/claude/protocol.go)
 maps:
 
 - a changed `session_id` to the session, with the model the CLI names, so
@@ -342,7 +342,7 @@ are ignored after any session event already derived from that line.
 Codex and the `withcodex-*` harnesses run through their adapters on the
 `runner` bridge: the bridge starts one fresh `codex app-server` process per
 turn and drives it with
-[`codex.NewProtocol`](../../../backend/internal/features/harness/integration/codex/protocol.go),
+[`codex.NewProtocol`](../../../backend/internal/modules/harness/integration/codex/protocol.go),
 which does no I/O. A `withcodex-*` adapter adds the vendor's Responses
 endpoint as a model provider, its key variable, a published model catalog of
 the vendor's fixed models, and the vendor's `CODEX_HOME` under
@@ -365,7 +365,7 @@ The normal JSON-RPC sequence is:
 5. consume notifications through `turn/completed`. On success, drain any
    outstanding background jobs before closing stdin and reporting completion.
 
-[`appServerEventParser`](../../../backend/internal/features/harness/integration/codex/app_server_events.go)
+[`appServerEventParser`](../../../backend/internal/modules/harness/integration/codex/app_server_events.go)
 maps agent/plan deltas, reasoning deltas, command execution, file changes, MCP
 and dynamic tools, collaboration tools, web search, last-turn token usage, and
 terminal turn state. It retains a versioned native envelope on typed events and
@@ -373,7 +373,7 @@ emits `provider.native` for unknown valid methods or item types. It tracks text
 already emitted for each item so completed whole-text snapshots contribute
 only the missing suffix.
 
-[`appServerRequestHandler`](../../../backend/internal/features/harness/integration/codex/app_server_requests.go)
+[`appServerRequestHandler`](../../../backend/internal/modules/harness/integration/codex/app_server_requests.go)
 keeps every server-to-client request pending by its original string or numeric
 JSON-RPC ID. The request is persisted and rendered as an interaction card.
 The browser sends an explicit `interaction_response` WebSocket message, the
@@ -399,7 +399,7 @@ capability-discovery flows.
 ### Kimi
 
 Kimi runs on the adapter contract too. Its
-[`Adapter`](../../../backend/internal/features/harness/integration/kimi/adapter.go)
+[`Adapter`](../../../backend/internal/modules/harness/integration/kimi/adapter.go)
 launches `kimi -p <prompt> --output-format stream-json`, with `--model`, and
 `--session` to resume or `--agent-file` with Remote's project agent on a new
 project session. A prompt over 120 KiB goes on stdin instead: the launch
@@ -407,7 +407,7 @@ spec's `Program` is `sh`, which runs kimi's Node entry with a module that puts
 the prompt back in its arguments, since the pinned CLI reads `-p` only from
 `process.argv`.
 
-The [`protocol`](../../../backend/internal/features/harness/integration/kimi/protocol.go)
+The [`protocol`](../../../backend/internal/modules/harness/integration/kimi/protocol.go)
 maps Kimi's OpenAI-chat-shaped JSONL: assistant content and tool calls, tool
 results, and the final `role=meta,type=session.resume_hint` record, which
 supplies a changed session ID, input acceptance when tracked, and the turn's
@@ -449,15 +449,15 @@ Because Kimi forks only a session's current end, forked chats start fresh.
 ### Antigravity
 
 Antigravity is the first harness on the adapter contract
-([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md)).
-Its [`Adapter`](../../../backend/internal/features/harness/integration/antigravity/adapter.go)
+([`service/adapter`](../../../backend/internal/modules/harness/service/adapter/README.md)).
+Its [`Adapter`](../../../backend/internal/modules/harness/integration/antigravity/adapter.go)
 describes `agy` and translates; the bridge in
-[`integration/runner`](../../../backend/internal/features/harness/integration/runner/bridge.go)
+[`integration/runner`](../../../backend/internal/modules/harness/integration/runner/bridge.go)
 runs it: access, project preparation, the process, and the run's lifecycle.
 
 Every run uses `--input-format stream-json --output-format stream-json`
 (never `-p`, which asks for an interactive login when signed out). The
-[`protocol`](../../../backend/internal/features/harness/integration/antigravity/protocol.go)
+[`protocol`](../../../backend/internal/modules/harness/integration/antigravity/protocol.go)
 writes the user event on stdin and closes it to run one turn. The native
 `init` event and each step supply the conversation ID, a completed
 `user_input` step is acceptance evidence when the request tracks it, and step
@@ -480,7 +480,7 @@ native cursors for branch continuation. `Meta.Sessions` and its four named
 session fields
 remain compatibility metadata for older records and clients, not proof of
 successful history delivery. A new provider needs no new storage field. See
-[`chat.Meta.NormalizeSessions`](../../../backend/internal/features/chat/chat.go)
+[`chat.Meta.NormalizeSessions`](../../../backend/internal/modules/chat/chat.go)
 and [`sqlitechat` sessions](../../../backend/internal/stores/sqlitechat/handoffs.go).
 
 The module descriptor controls orchestration:
@@ -534,15 +534,15 @@ In the concrete provider package, pin the behavior the adapter owns:
 
 Keep shared workflow tests in their owning packages: project reconciliation,
 provisioning order, error text, and best-effort branches belong under
-`internal/features/harness/service/execution`; common container command and environment
-precedence belong under `internal/features/harness/integration/runtime`; factory projection and
-validation belong under `internal/features/harness/service/module`.
+`internal/modules/harness/service/execution`; common container command and environment
+precedence belong under `internal/modules/harness/integration/runtime`; factory projection and
+validation belong under `internal/modules/harness/service/module`.
 
 Run focused tests first, then from `backend/` run:
 
 ```bash
-go test ./internal/features/harness/integration/<id> ./internal/features/harness/integration/runtime ./internal/features/harness/service/execution ./internal/features/harness/service/module ./internal/features/harness/tests ./internal/features/run/...
-go test -race ./internal/features/harness/integration/<id> ./internal/features/harness/integration/runtime ./internal/features/harness/service/execution ./internal/features/run/...
+go test ./internal/modules/harness/integration/<id> ./internal/modules/harness/integration/runtime ./internal/modules/harness/service/execution ./internal/modules/harness/service/module ./internal/modules/harness/tests ./internal/modules/run/...
+go test -race ./internal/modules/harness/integration/<id> ./internal/modules/harness/integration/runtime ./internal/modules/harness/service/execution ./internal/modules/run/...
 go test ./...
 go vet ./...
 ```
