@@ -32,13 +32,6 @@ type permissionGate struct {
 	logged map[string]time.Time
 }
 
-// evaluationLogInterval is how long an identical evaluation failure is
-// logged only once.
-const evaluationLogInterval = time.Minute
-
-// maxLoggedFailures bounds the memory of logged failures.
-const maxLoggedFailures = 256
-
 // newPermissionGate returns a gate that decides with authorizer.
 func newPermissionGate(authorizer Authorizer) *permissionGate {
 	return &permissionGate{authorizer: authorizer}
@@ -125,11 +118,11 @@ func (g *permissionGate) logEvaluationFailure(check coreaccess.Check, err error)
 		" scope=" + string(check.Scope.Kind) + " project=" + check.Scope.ID + " error=" + err.Error()
 	now := time.Now()
 	g.mu.Lock()
-	if last, ok := g.logged[line]; ok && now.Sub(last) < evaluationLogInterval {
+	if last, ok := g.logged[line]; ok && now.Sub(last) < applications.EvaluationLogInterval {
 		g.mu.Unlock()
 		return
 	}
-	if g.logged == nil || len(g.logged) >= maxLoggedFailures {
+	if g.logged == nil || len(g.logged) >= applications.MaxLoggedFailures {
 		g.logged = make(map[string]time.Time)
 	}
 	g.logged[line] = now

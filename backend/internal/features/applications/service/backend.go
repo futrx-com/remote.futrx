@@ -28,36 +28,6 @@ type backendRunner struct {
 // surfaceKey carries which entry point a backend call came through.
 type surfaceKey struct{}
 
-// withSurface marks ctx as a backend call made through surface, for the audit
-// entry of a refused call.
-func withSurface(ctx context.Context, surface string) context.Context {
-	return context.WithValue(ctx, surfaceKey{}, surface)
-}
-
-// auditDenied records a backend describe or call the reserved-action gate
-// refused. Allowed calls are not recorded.
-func (r *backendRunner) auditDenied(ctx context.Context, application Application, instance applications.Instance, err error) {
-	if r.audit == nil {
-		return
-	}
-	surface, _ := ctx.Value(surfaceKey{}).(string)
-	if surface == "" {
-		surface = "backend"
-	}
-	entry := coreaudit.Result(coreaudit.ActionApplicationBackendDenied,
-		coreaudit.Target{Type: coreaudit.TargetApplication, ID: application.ID},
-		coreaudit.Meta{"applicationId": application.ID, "instanceId": instance.ID, "scope": string(instance.Scope), "surface": surface},
-		err)
-	if instance.Scope == applications.ScopeProject {
-		entry.ProjectID = instance.ProjectID
-		entry.Meta["projectId"] = instance.ProjectID
-	}
-	if actor, ok := coreaccess.ActorFromContext(ctx); ok {
-		entry.Actor = coreaudit.Actor{Email: actor.Email}
-	}
-	r.audit.Record(ctx, entry)
-}
-
 // BackendInstance identifies one running backend an extension may address. An
 // application installed both globally and in a project has one process for each, so
 // the SPA needs the instance, not just the application, to call the right one.
@@ -250,4 +220,34 @@ func backendInstanceDetails(application Application, instance applications.Insta
 		ExternalPort:       instance.ExternalPort,
 		Env:                instance.Env,
 	}
+}
+
+// withSurface marks ctx as a backend call made through surface, for the audit
+// entry of a refused call.
+func withSurface(ctx context.Context, surface string) context.Context {
+	return context.WithValue(ctx, surfaceKey{}, surface)
+}
+
+// auditDenied records a backend describe or call the reserved-action gate
+// refused. Allowed calls are not recorded.
+func (r *backendRunner) auditDenied(ctx context.Context, application Application, instance applications.Instance, err error) {
+	if r.audit == nil {
+		return
+	}
+	surface, _ := ctx.Value(surfaceKey{}).(string)
+	if surface == "" {
+		surface = "backend"
+	}
+	entry := coreaudit.Result(coreaudit.ActionApplicationBackendDenied,
+		coreaudit.Target{Type: coreaudit.TargetApplication, ID: application.ID},
+		coreaudit.Meta{"applicationId": application.ID, "instanceId": instance.ID, "scope": string(instance.Scope), "surface": surface},
+		err)
+	if instance.Scope == applications.ScopeProject {
+		entry.ProjectID = instance.ProjectID
+		entry.Meta["projectId"] = instance.ProjectID
+	}
+	if actor, ok := coreaccess.ActorFromContext(ctx); ok {
+		entry.Actor = coreaudit.Actor{Email: actor.Email}
+	}
+	r.audit.Record(ctx, entry)
 }

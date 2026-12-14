@@ -365,3 +365,11 @@ const (
 	// MaxPermissionKeyLength mirrors the core access key length limit.
 	MaxPermissionKeyLength = 100
 )
+
+const (
+	// EvaluationLogInterval is how long an identical permission evaluation
+	// failure is logged only once.
+	EvaluationLogInterval = time.Minute
+	// MaxLoggedFailures bounds the memory of logged evaluation failures.
+	MaxLoggedFailures = 256
+)
