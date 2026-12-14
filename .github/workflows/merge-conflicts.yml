@@ -1,0 +1,77 @@
+name: Label merge conflicts
+
+on:
+  push:
+    branches: [qa]
+
+permissions: {}
+
+# Serialize scans so an older result cannot overwrite a newer one.
+concurrency: label-merge-conflicts
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      issues: write
+    steps:
+      - name: Update merge conflict labels on open pull requests
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { pulls, issues } = github.rest;
+            const repo = context.repo;
+            const name = "merge conflict";
+
+            try {
+              await issues.getLabel({ ...repo, name });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await issues.createLabel({
+                ...repo,
+                name,
+                color: "D93F0B",
+                description: "Conflicts with the pull request's base branch",
+              });
+            }
+
+            let pending = await github.paginate(
+              pulls.list,
+              { ...repo, state: "open", per_page: 100 },
+              response => response.data.map(pr => pr.number),
+            );
+
+            // Fetching a PR starts GitHub's merge check. Retry unknown results
+            // in batches so one slow check doesn't hold up the other PRs.
+            for (const delay of [0, 2000, 5000, 10000, 20000]) {
+              if (!pending.length) break;
+              if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+              const retry = [];
+              for (const number of pending) {
+                try {
+                  const { data: pr } = await pulls.get({ ...repo, pull_number: number });
+                  if (pr.state !== "open") continue;
+                  if (pr.mergeable == null) {
+                    retry.push(number);
+                    continue;
+                  }
+
+                  const labeled = pr.labels.some(label => label.name === name);
+                  const issue = { ...repo, issue_number: number };
+                  if (!pr.mergeable && !labeled) {
+                    await issues.addLabels({ ...issue, labels: [name] });
+                    core.info(`Added "${name}" to #${number}`);
+                  } else if (pr.mergeable && labeled) {
+                    await issues.removeLabel({ ...issue, name });
+                    core.info(`Removed "${name}" from #${number}`);
+                  }
+                } catch (error) {
+                  core.setFailed(`Could not update #${number}: ${error.message}`);
+                }
+              }
+              pending = retry;
+            }
+            for (const number of pending) {
+              core.warning(`Mergeability still unknown for #${number}. Labels unchanged.`);
+            }
