@@ -13,9 +13,9 @@ the application may open.
 ## Auth contract
 
 The descriptor contract is in
-[`module/factory.go`](../../../backend/internal/features/harness/service/module/factory.go), and
+[`module/factory.go`](../../../backend/internal/modules/harness/service/module/factory.go), and
 the runtime binding is in
-[`auth/binding.go`](../../../backend/internal/features/harness/service/auth/binding.go).
+[`auth/binding.go`](../../../backend/internal/modules/harness/service/auth/binding.go).
 
 | Descriptor mode | Binding | Behavior | May satisfy onboarding gate? |
 | --- | --- | --- | --- |
@@ -164,8 +164,8 @@ credential mechanics:
 
 | Owner | Responsibility |
 | --- | --- |
-| `AccountVault` and `AccountService` in [`harness/service/auth`](../../../backend/internal/features/harness/service/auth/account_service.go) | The account set and default account, label and activation rules, account logins, isolated run snapshots and capture, legacy run leases, startup reconciliation, and every write to the store |
-| `AccountStore` in [`harness/storage`](../../../backend/internal/features/harness/storage/store.go) | `agent-accounts.json` in `DATA_DIR`: one account set per provider, mode `0600` |
+| `AccountVault` and `AccountService` in [`harness/service/auth`](../../../backend/internal/modules/harness/service/auth/account_service.go) | The account set and default account, label and activation rules, account logins, isolated run snapshots and capture, legacy run leases, startup reconciliation, and every write to the store |
+| `AccountStore` in [`harness/storage`](../../../backend/internal/modules/harness/storage/store.go) | `agent-accounts.json` in `DATA_DIR`: one account set per provider, mode `0600` |
 | Provider `AccountCredentials` | Reading and writing the host login, provider validation, and the stable account identity a credential records |
 | Provider `AccountLoginFlow` and `AccountLogin` | Running the CLI login in an isolated location and collecting what it wrote |
 
@@ -184,7 +184,7 @@ resolve the selected opaque key directly instead of materializing a file.
 | Codex | `auth.json`. Identity is the ChatGPT account (`tokens.account_id`, else the ID token's `chatgpt_account_id` claim) and user (`chatgpt_user_id`, else `user_id`); the email claim stands in only for a token without a user ID. | The Codex app server refreshes and reads the account through OpenAI. | While an account login is pending, canonical-host imports, activations, and legacy runs are refused, because some builds, such as the Snap package, ignore the isolated `CODEX_HOME` and write the host `auth.json`, which the login then restores (`LoginMayWriteHost`). Saved-account runs use their private home and do not depend on the canonical file. |
 | Kimi | Every file of the `credentials` folder, which Kimi names after the region it signed in to. Identity is the tokens' `user_id` claim, else their subject. | The saved refresh token must not have expired; Kimi has no headless account check, so a revoked login shows on its next run. | An account login runs `kimi login` in a private `KIMI_CODE_HOME`. The `config.toml` it writes is copied to the host home when the host has none, so account runs find their provider and models. |
 | Antigravity | `antigravity-cli/antigravity-oauth-token`, agy's whole login file. Identity is its `id_token_email`. | `agy models` in a private `HOME`, which agy answers only with a working Google login. | An account login runs `agy login --no-browser` with a private `HOME`, since agy has no variable that moves its home. |
-| `withclaude-*`, `withcodex-*` | One opaque vendor API key per record; only its label and validation timestamp are exposed. | The vendor's key check from [`vendors/`](../../../backend/internal/features/harness/integration/vendors/), which generates nothing. | The API-key form creates a named account or reconnects an existing one. No credential file or provider login subprocess is involved. |
+| `withclaude-*`, `withcodex-*` | One opaque vendor API key per record; only its label and validation timestamp are exposed. | The vendor's key check from [`vendors/`](../../../backend/internal/modules/harness/integration/vendors/), which generates nothing. | The API-key form creates a named account or reconnects an existing one. No credential file or provider login subprocess is involved. |
 
 Two identities name the same account when they share at least one identifier
 and agree on every identifier both record. A validated login that records no
@@ -249,7 +249,7 @@ pending.
 
 ### Isolated account runs
 
-Claude, Codex and Kimi select [managed OAuth](../../../backend/internal/features/harness/service/adapter/README.md#choosing-a-credential-policy).
+Claude, Codex and Kimi select [managed OAuth](../../../backend/internal/modules/harness/service/adapter/README.md#choosing-a-credential-policy).
 The CLI controls renewal and can rotate a token at any point. Remote reserves
 the provider account before reading it. A second chat on the same account
 waits and can cancel without starting a CLI. Chats on other accounts continue.
@@ -410,24 +410,24 @@ the existing mode names.
 Relevant code:
 
 - provider-neutral binding and registry:
-  `backend/internal/features/harness/service/auth/{binding,registry}.go`;
+  `backend/internal/modules/harness/service/auth/{binding,registry}.go`;
 - shared code/device services:
-  `backend/internal/features/harness/service/auth/{code,device}.go`;
+  `backend/internal/modules/harness/service/auth/{code,device}.go`;
 - saved-account lifecycle and model:
-  `backend/internal/features/harness/service/auth/{account_service,accounts}.go`;
+  `backend/internal/modules/harness/service/auth/{account_service,accounts}.go`;
 - saved-account persistence (`agent-accounts.json`):
-  `backend/internal/features/harness/storage/store.go`;
-- provider configurations: `backend/internal/features/harness/integration/<provider>/auth.go`,
+  `backend/internal/modules/harness/storage/store.go`;
+- provider configurations: `backend/internal/modules/harness/integration/<provider>/auth.go`,
   with Codex's account credentials and isolated logins in the same package;
   for harnesses on the adapter contract, the sign-in methods in their
   `manifest.go` and the bridge's sign-in and accounts in
-  `backend/internal/features/harness/integration/runner/{signin,accounts,logins,access}.go`,
+  `backend/internal/modules/harness/integration/runner/{signin,accounts,logins,access}.go`,
   with Claude's account logins in `integration/claude/{accounts,account_validation}.go`;
 - host-authoritative credential push:
-  `backend/internal/features/container/integration/credentials/files.go`;
+  `backend/internal/modules/container/integration/credentials/files.go`;
 - HTTP catalog/actions:
-  `backend/internal/features/harness/transport/sign_in.go`;
-- status WebSockets: `backend/internal/features/harness/transport/socket.go`;
+  `backend/internal/modules/harness/transport/sign_in.go`;
+- status WebSockets: `backend/internal/modules/harness/transport/socket.go`;
 - frontend orchestration:
   `frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts` and
   `frontend/src/modules/harnesses/ui/HarnessAuthSettings.tsx`.

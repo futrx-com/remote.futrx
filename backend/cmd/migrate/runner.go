@@ -12,7 +12,7 @@ import (
 
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
 type Runner struct {

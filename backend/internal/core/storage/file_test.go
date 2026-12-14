@@ -95,7 +95,7 @@ func TestReplaceFileCleansUpWhenTheRenameFails(t *testing.T) {
 	assertOnlyFile(t, dir, "taken")
 }
 
-// The shared modes keep feature data private to the service.
+// The shared modes keep module data private to the service.
 func TestModesArePrivate(t *testing.T) {
 	if storage.DirMode != 0o700 || storage.FileMode != 0o600 {
 		t.Fatalf("DirMode = %o, FileMode = %o; want 700 and 600", storage.DirMode, storage.FileMode)

@@ -17,6 +17,7 @@ var migrationScreen string
 
 const migrationBuild = "conversation-migration"
 
+// serveMigrationScreen serves the maintenance page while the installer migrates chats.
 func serveMigrationScreen(address, root string) error {
 	dir := filepath.Join(root, migrationBuild)
 	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
@@ -37,6 +38,7 @@ func serveMigrationScreen(address, root string) error {
 	return server.Serve(listener)
 }
 
+// migrationHandler reports migration progress and serves the embedded page.
 func migrationHandler(dir string) http.HandlerFunc {
 	// A tab remembers the last build it reloaded for. Use a distinct stamp
 	// each time the service enters maintenance, including a retry.

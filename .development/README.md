@@ -28,7 +28,7 @@ npm run check:architecture
 
 ### Backend
 
-Read the [backend guardrails](guardrails/backend/README.md) before changing code in `backend/`. They cover where code goes, core, features and their import rules, and tests. After editing, run the check from `backend/`:
+Read the [backend guardrails](guardrails/backend/README.md) before changing code in `backend/`. They cover where code goes, core, modules and their import rules, and tests. After editing, run the check from `backend/`:
 
 ```sh
 go -C ../.development/guardrails/backend/architecture run .

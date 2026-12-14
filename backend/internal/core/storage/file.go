@@ -1,5 +1,5 @@
-// Package storage is the file plumbing every feature's storage layer shares.
-// It holds no feature's rules or file layout.
+// Package storage is the file plumbing every module's storage layer shares.
+// It holds no module's rules or file layout.
 package storage
 
 import (

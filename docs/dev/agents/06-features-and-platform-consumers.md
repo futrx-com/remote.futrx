@@ -1,7 +1,7 @@
 # Features and platform consumers
 
 An agent factory does more than construct a runtime. Its
-[`module.Descriptor`](../../../backend/internal/features/harness/service/module/factory.go)
+[`module.Descriptor`](../../../backend/internal/modules/harness/service/module/factory.go)
 is the shared metadata and feature-policy record used by chat creation, prompt
 orchestration, authentication, capabilities, skills, user settings, and the
 frontend. Its separate provisioning profile drives host installation,
@@ -53,7 +53,7 @@ does not change the catalog.
 
 All current modules run local CLIs and attach provisioning profiles. The
 `withclaude-*` and `withcodex-*` modules, one per vendor in the shared
-[`vendors/`](../../../backend/internal/features/harness/integration/vendors/)
+[`vendors/`](../../../backend/internal/modules/harness/integration/vendors/)
 catalog (such as `withclaude-minimax` and `withcodex-minimax`), reuse Claude
 Code's and Codex's launch and protocol with the vendor's endpoint, key, and
 fixed models, each in its own home under `/root/.withclaude` or
@@ -110,10 +110,10 @@ flowchart TD
     Caps --> Frontend
 ```
 
-[`cmd/remote/main.go`](../../../backend/cmd/remote/main.go) calls the explicit
-composition root once. Project profiles configure
+[`cmd/remote/main.go`](../../../backend/cmd/remote/main.go) calls
+[`newHarnessCatalog`](../../../backend/cmd/remote/harness.go) once. Project profiles configure
 [`containerstack.New`](../../../backend/cmd/internal/containerstack/stack.go),
-and [`app.NewServices`](../../../backend/internal/app/composition.go) builds one
+and [`newServices`](../../../backend/cmd/remote/composition.go) builds one
 `module.Runtime` and injects it through each consumer's narrow interface. This
 keeps registration order, identity, auth, and metadata consistent across all
 views.
@@ -129,7 +129,7 @@ The same compiled catalog is also used outside the server:
   eligible containers.
 
 A provider added only to its local package but not to
-[`builtin.CLIs`](../../../backend/internal/features/harness/integration/builtin/builtin.go) is
+[`builtin.CLIs`](../../../backend/internal/modules/harness/integration/builtin/builtin.go) is
 inert: it will not be installed, discovered, authenticated, selected, or run.
 
 ## Identity, order, defaults, and scope
@@ -137,12 +137,12 @@ inert: it will not be installed, discovered, authenticated, selected, or run.
 Incoming chat/settings IDs are normalized with `strings.TrimSpace` plus
 lowercase. A factory's descriptor ID is not rewritten: it must already match
 the grammar implemented by
-[`harness.ValidProviderID`](../../../backend/internal/features/harness/service/identity.go), beginning
+[`harness.ValidProviderID`](../../../backend/internal/modules/harness/service/identity.go), beginning
 with `a-z` and followed only by `a-z`, `0-9`, or `-`. IDs are used in route
 segments and persisted maps, so changing an ID is a data migration, not a
 cosmetic rename.
 
-[`module.NewCatalog`](../../../backend/internal/features/harness/service/module/catalog.go)
+[`module.NewCatalog`](../../../backend/internal/modules/harness/service/module/catalog.go)
 preserves the order from the explicit configuration builder list. That order is
 used by descriptors, provisioning profiles, runtime registration, auth
 bindings, capability responses, and default fallback. The catalog rejects an
@@ -170,7 +170,7 @@ validate it. This protects old or manually edited stored chat records.
 ## Authentication and access
 
 Factories build the provider runtime and auth binding in one callback.
-[`Factory.buildComponents`](../../../backend/internal/features/harness/service/module/factory.go)
+[`Factory.buildComponents`](../../../backend/internal/modules/harness/service/module/factory.go)
 checks that provider ID, auth binding ID, declared auth mode, and actual auth
 flow agree.
 
@@ -188,9 +188,9 @@ The normalized catalog is `GET /api/agent-auth`. Every non-`none` binding gets
 provider-ID-derived legacy status routes; an external binding has no usable
 status stream. Managed bindings additionally receive their flow-specific action
 routes and `/ws/agent-auth/<provider>`. Route construction is generic in
-the harness feature's
-[sign-in routes](../../../backend/internal/features/harness/transport/sign_in.go)
-and [`Socket`](../../../backend/internal/features/harness/transport/socket.go).
+the harness module's
+[sign-in routes](../../../backend/internal/modules/harness/transport/sign_in.go)
+and [`Socket`](../../../backend/internal/modules/harness/transport/socket.go).
 
 An authenticated deployment calls `ValidateAccessGate` at service startup. At
 least one module must declare `SatisfiesAccessGate`; managed providers are
@@ -208,7 +208,7 @@ contract, handlers, frontend types and state, and UI.
 ## How the composer gets its options
 
 Provider adapters discover models and their controls.
-[The capability service](../../../backend/internal/features/harness/service/capability/service.go)
+[The capability service](../../../backend/internal/modules/harness/service/capability/service.go)
 adds the registered provider's identity, label, default flag, execution scopes,
 and support for sign-in, sessions, skills, browsing, and application tools.
 It returns providers in catalog order for the requested host or project.
@@ -242,20 +242,20 @@ adapter can use them.
   switching back may resume it. Rewind clears current mappings; next-run
   preparation can inherit a safe checkpoint from retained branch history.
 
-See [`chat.Meta`](../../../backend/internal/features/chat/chat.go),
-[`chat.Service.Fork`](../../../backend/internal/features/chat/service/service.go), and
-[`emitAgentEvent`](../../../backend/internal/features/run/service/relay.go).
+See [`chat.Meta`](../../../backend/internal/modules/chat/chat.go),
+[`chat.Service.Fork`](../../../backend/internal/modules/chat/service/service.go), and
+[`emitAgentEvent`](../../../backend/internal/modules/run/service/relay.go).
 
 ## Skill consumers
 
-The harness feature owns skills. Its
-[`skills.Catalog`](../../../backend/internal/features/harness/service/skills/skills.go)
+The harness module owns skills. Its
+[`skills.Catalog`](../../../backend/internal/modules/harness/service/skills/skills.go)
 lists, for one harness, the skills in the folders its provider reads them
 from (`service.SkillSource`): for a host chat the CLI's own folders on the
 server; for a project chat the project's `.agents/skills`, the CLI's other
 workspace folders, its portable folders (skills that follow the login, such
 as Claude's synced account skills), and the skills Remote ships, marked
-`remote`. The [`skillfolders`](../../../backend/internal/features/harness/integration/skillfolders/scanner.go)
+`remote`. The [`skillfolders`](../../../backend/internal/modules/harness/integration/skillfolders/scanner.go)
 scanner reads them from disk, following links and skipping hidden folders;
 duplicate source/command entries are removed, the CLI's first folder
 winning.
@@ -373,8 +373,8 @@ cross several layers, but each piece still has one role:
 | --- | --- |
 | Must generic consumers know a stable provider promise before execution? | Add the smallest precise field or strategy to `module.Descriptor.Features`. |
 | Does support vary with CLI version, account, project, or environment? | Add normalized data to `harness.Capabilities` and discover it in each provider capability adapter. |
-| Does Remote own a workflow, authorization decision, state transition, or lifecycle? | Add it to a feature's `service/` under `internal/features`; depend on a narrow provider-neutral port when native work is required. |
-| Is this native CLI syntax, protocol, input translation, or output translation? | Keep it in `internal/features/harness/integration/<provider>`. Output parsers translate native output only. |
+| Does Remote own a workflow, authorization decision, state transition, or lifecycle? | Add it to a module's `service/` under `internal`; depend on a narrow provider-neutral port when native work is required. |
+| Is this native CLI syntax, protocol, input translation, or output translation? | Keep it in `internal/modules/harness/integration/<provider>`. Output parsers translate native output only. |
 | Does a run require files, packages, credentials, durable directories, or container preparation? | Extend the provisioning profile or shared preparer policy instead of copying setup into provider command code. |
 | Must the frontend list or invoke it? | Expose a normalized HTTP/WebSocket contract and implement generic frontend state/UI against that contract. |
 
@@ -391,7 +391,7 @@ Use this sequence:
    types; for example, do not represent a one-turn action as a durable chat
    preference.
 2. **Choose the neutral contract.** Put shared request/result data in
-   `internal/features/harness/service` only when application policy and concrete adapters both need
+   `internal/modules/harness/service` only when application policy and concrete adapters both need
    it. Introduce a role-specific interface rather than adding unrelated methods
    to `harness.Provider`. An interface needs a real policy/detail boundary, test
    seam, or multiple implementations.

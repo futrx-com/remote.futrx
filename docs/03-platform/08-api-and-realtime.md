@@ -311,8 +311,8 @@ The workspace and chat streams send ping frames every 25 seconds. The frontend c
 
 ## Code map
 
-- Route composition: [`backend/internal/app/app.go`](../../backend/internal/app/app.go)
-- HTTP server: [`backend/internal/core/transport/server.go`](../../backend/internal/core/transport/server.go); routes are mounted in [`backend/internal/app/router.go`](../../backend/internal/app/router.go)
+- Route composition: [`backend/cmd/remote/http.go`](../../backend/cmd/remote/http.go)
+- HTTP server: [`backend/internal/core/transport/server.go`](../../backend/internal/core/transport/server.go); routes are mounted in [`backend/cmd/remote/router.go`](../../backend/cmd/remote/router.go)
 - Frontend route constants: [`frontend/src/core/constants/routes.ts`](../../frontend/src/core/constants/routes.ts)
-- Chat socket: [`backend/internal/features/chat/transport/socket.go`](../../backend/internal/features/chat/transport/socket.go)
-- Workspace socket and hub: [`backend/internal/features/workspacehub/`](../../backend/internal/features/workspacehub/README.md)
+- Chat socket: [`backend/internal/modules/chat/transport/socket.go`](../../backend/internal/modules/chat/transport/socket.go)
+- Workspace socket and hub: [`backend/internal/modules/workspacehub/`](../../backend/internal/modules/workspacehub/README.md)

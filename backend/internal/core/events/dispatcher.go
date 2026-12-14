@@ -1,8 +1,8 @@
-// Package events is the in-process event plumbing features share. A
+// Package events is the in-process event plumbing modules share. A
 // Dispatcher delivers one typed stream synchronously; a Bus delivers one
-// asynchronously through a bounded queue. The feature that owns an event
+// asynchronously through a bounded queue. The module that owns an event
 // declares its type and the publish and subscribe methods around it, so
-// subscribers stay typed and core holds no feature's events. Delivery is in
+// subscribers stay typed and core holds no module's events. Delivery is in
 // memory only: there is no persistence, retry, or cross-process transport.
 package events
 
