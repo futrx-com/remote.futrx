@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	auth "github.com/futrx-com/remote.futrx.com/internal/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	coremiddleware "github.com/futrx-com/remote.futrx.com/internal/core/transport/middleware"
-	auth "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 type auditRoleDirectory struct {

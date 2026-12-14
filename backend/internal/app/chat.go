@@ -4,16 +4,16 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/chat"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
+	chattransport "github.com/futrx-com/remote.futrx.com/internal/chat/transport"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	chattransport "github.com/futrx-com/remote.futrx.com/internal/features/chat/transport"
-	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/harness/service"
+	runservice "github.com/futrx-com/remote.futrx.com/internal/run/service"
 )
 
-// chatRuns adapts the run feature's hub and service to the chat socket's
+// chatRuns adapts the run module's hub and service to the chat socket's
 // live runs.
 type chatRuns struct {
 	hub  *runservice.Hub

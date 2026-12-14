@@ -2,7 +2,7 @@
 // authoritative SQLite conversation history.
 //
 // It is the offline twin of POST /api/admin/usage/rebuild and exists for
-// installs that upgraded into the usage feature with years of chat history:
+// installs that upgraded into the usage module with years of chat history:
 // run it once with the service stopped, then start the service again.
 //
 //	usage-rebuild                       # uses $DATA_DIR
@@ -21,13 +21,13 @@ import (
 	"sort"
 	"strings"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
-	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	"github.com/futrx-com/remote.futrx.com/internal/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/usage"
+	usageservice "github.com/futrx-com/remote.futrx.com/internal/usage/service"
 )
 
 func main() {

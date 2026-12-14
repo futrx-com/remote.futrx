@@ -1,6 +1,6 @@
 package app
 
-import workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
+import workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/workspacehub/transport"
 
 // newWorkspaceSocket returns the workspace socket, which streams the
 // caller's view of the workspace.

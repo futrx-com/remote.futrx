@@ -13,15 +13,15 @@ import (
 	"testing"
 	"time"
 
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/auth/storage"
 
+	auth "github.com/futrx-com/remote.futrx.com/internal/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	auth "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/user"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
-	usertransport "github.com/futrx-com/remote.futrx.com/internal/features/user/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/user"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/user/service"
+	userstorage "github.com/futrx-com/remote.futrx.com/internal/user/storage"
+	usertransport "github.com/futrx-com/remote.futrx.com/internal/user/transport"
 )
 
 // usersAuditLog records the user directory's audit entries.

@@ -18,8 +18,8 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
-versions="$repo/backend/internal/features/harness/service/provisioning/versions.env"
-integration="$repo/backend/internal/features/harness/integration"
+versions="$repo/backend/internal/harness/service/provisioning/versions.env"
+integration="$repo/backend/internal/harness/integration"
 
 usage() {
     sed -n '3,4p' "$0" | sed 's/^# \{0,1\}//' >&2

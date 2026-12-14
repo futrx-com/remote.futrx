@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"time"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/chat"
 )
 
 func runChatMigration(ctx context.Context, root string, out io.Writer) error {

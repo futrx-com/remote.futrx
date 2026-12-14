@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/app"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/user/service"
 )
 
 // runSetupToken reissues the first-boot setup token and prints it. It is

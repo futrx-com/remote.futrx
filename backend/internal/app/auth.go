@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/auth/integration/googleoauth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
+	authtransport "github.com/futrx-com/remote.futrx.com/internal/auth/transport"
 	coremiddleware "github.com/futrx-com/remote.futrx.com/internal/core/transport/middleware"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/integration/googleoauth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	authtransport "github.com/futrx-com/remote.futrx.com/internal/features/auth/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/features/user"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
+	"github.com/futrx-com/remote.futrx.com/internal/user"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/user/service"
 )
 
 // userDirectoryAdapter wraps *userservice.Service to satisfy auth.UserDirectory.
@@ -21,20 +21,20 @@ type userDirectoryAdapter struct {
 	users *userservice.Service
 }
 
-// newAuthRoutes returns the auth feature's routes: signing in and out, the
+// newAuthRoutes returns the auth module's routes: signing in and out, the
 // session status, and the account security settings.
 func newAuthRoutes(authService *authservice.Service) *authtransport.Handler {
 	return authtransport.New(authService)
 }
 
 // newAuthMiddleware returns the auth middleware, which reads the browser
-// session through the auth feature.
+// session through the auth module.
 func newAuthMiddleware(authService *authservice.Service) *coremiddleware.Auth {
 	return coremiddleware.NewAuth(authtransport.NewSessions(authService))
 }
 
 // sessionToken returns the auth session token a request carries, for the
-// features that read the browser session themselves.
+// modules that read the browser session themselves.
 func sessionToken(r *http.Request) string {
 	return authtransport.SessionToken(r)
 }

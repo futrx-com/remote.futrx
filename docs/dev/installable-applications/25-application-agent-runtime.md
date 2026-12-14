@@ -185,10 +185,10 @@ not project secrets; application tools should never log them.
 
 ## Ownership and trust
 
-`internal/features/applications/service` owns execution authority, admission, receipts,
+`internal/applications/service` owns execution authority, admission, receipts,
 scoped tools, and background recovery. `pkg/applications` is the public contract;
-`pkg/applications/rpc` and `internal/features/applications/integration/backendhost` bind it across child
-processes. `internal/features/harness/integration` continues to implement provider-specific
+`pkg/applications/rpc` and `internal/applications/integration/backendhost` bind it across child
+processes. `internal/harness/integration` continues to implement provider-specific
 launching and parsing. Application backends own workflow decisions and tool
 permissions.
 

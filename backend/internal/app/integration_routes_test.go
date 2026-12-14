@@ -9,9 +9,9 @@ import (
 	"testing/fstest"
 
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
-	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
+	projectstorage "github.com/futrx-com/remote.futrx.com/internal/project/storage"
+	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/projectshare/service"
 )
 
 func TestIntegratedCompositionPreservesRoutesAndRemovesHostShell(t *testing.T) {

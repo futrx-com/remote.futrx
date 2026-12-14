@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	auth "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	auth "github.com/futrx-com/remote.futrx.com/internal/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
 )
 
 type authTestDirectory struct{}

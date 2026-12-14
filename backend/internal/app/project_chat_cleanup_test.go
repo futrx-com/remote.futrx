@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	"github.com/futrx-com/remote.futrx.com/internal/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/project"
 )
 
 type cleanupChatRepository struct {

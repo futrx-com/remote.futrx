@@ -6,8 +6,8 @@ import (
 	"log"
 	"os"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // runCLICommand handles remote's non-server subcommands so main can stay a

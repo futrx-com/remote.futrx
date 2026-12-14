@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/chat"
 )
 
 func TestMiniMaxMigrationMovesItToTheCodexPairing(t *testing.T) {

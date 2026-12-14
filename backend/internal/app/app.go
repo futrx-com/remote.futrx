@@ -1,9 +1,9 @@
 // Package app is the server's composition root. NewServices builds every
-// feature's service and the adapters between them; NewHTTPHandler builds
-// every feature's routes and sockets from those services, mounts them on one
-// router, and wraps the router in the platform middleware. Each feature's
+// module's service and the adapters between them; NewHTTPHandler builds
+// every module's routes and sockets from those services, mounts them on one
+// router, and wraps the router in the platform middleware. Each module's
 // outside systems and routes are built in the file named after it, the only
-// file that may import that feature's transport/ or integration/.
+// file that may import that module's transport/ or integration/.
 package app
 
 import (
@@ -29,7 +29,7 @@ type Dependencies struct {
 	UploadMaxBytes string
 }
 
-// NewHTTPHandler returns the server's HTTP handler: every feature's routes
+// NewHTTPHandler returns the server's HTTP handler: every module's routes
 // and sockets on one router, behind the auth middleware when there is an
 // auth service, with application origins and browser protection in front.
 // Without the auth service, every caller is treated as an administrator.

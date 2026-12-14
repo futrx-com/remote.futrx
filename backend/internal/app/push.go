@@ -1,9 +1,9 @@
 package app
 
 import (
-	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
-	pushservice "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
-	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
+	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/push/integration/webpush"
+	pushservice "github.com/futrx-com/remote.futrx.com/internal/push/service"
+	pushtransport "github.com/futrx-com/remote.futrx.com/internal/push/transport"
 )
 
 // newPushRoutes returns the push notification routes.

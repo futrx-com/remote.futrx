@@ -31,7 +31,7 @@ type routes struct {
 	Audit             routeRegistrar
 }
 
-// routeRegistrar mounts HTTP routes: every feature's transport Handler.
+// routeRegistrar mounts HTTP routes: every module's transport Handler.
 type routeRegistrar interface {
 	RegisterRoutes(*http.ServeMux)
 }

@@ -18,8 +18,8 @@ import (
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	coremiddleware "github.com/futrx-com/remote.futrx.com/internal/core/transport/middleware"
 
-	authtransport "github.com/futrx-com/remote.futrx.com/internal/features/auth/transport"
-	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
+	authtransport "github.com/futrx-com/remote.futrx.com/internal/auth/transport"
+	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/previewaccess/service"
 )
 
 // This opt-in check uses real Chromium cookie, Fetch Metadata, CORS, navigation,

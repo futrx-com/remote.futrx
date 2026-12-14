@@ -10,9 +10,9 @@ import (
 	"log"
 
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
-	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
-	harnesshostcli "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/hostcli"
+	"github.com/futrx-com/remote.futrx.com/internal/harness"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/harness/integration/builtin"
+	harnesshostcli "github.com/futrx-com/remote.futrx.com/internal/harness/service/hostcli"
 	hostcliruntime "github.com/futrx-com/remote.futrx.com/internal/integration/hostcli"
 )
 

@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
 )
 
 type permissionTestIdentity struct {

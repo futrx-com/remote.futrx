@@ -22,10 +22,10 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/cmd/internal/containerstack"
+	containerimage "github.com/futrx-com/remote.futrx.com/internal/container/service/image"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
-	containerimage "github.com/futrx-com/remote.futrx.com/internal/features/container/service/image"
-	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/harness/integration/builtin"
 )
 
 func main() {

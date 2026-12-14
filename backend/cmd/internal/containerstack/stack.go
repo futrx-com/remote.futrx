@@ -1,36 +1,36 @@
-// Package containerstack wires the container feature: its services and their
+// Package containerstack wires the container module: its services and their
 // LXD and host-filesystem adapters, which the commands that start Remote,
 // build its base image, and upgrade workspaces share. It lives with the
-// commands because only a composition root may build a feature's
+// commands because only a composition root may build a module's
 // integrations.
 package containerstack
 
 import (
 	"time"
 
+	lxdbaseimage "github.com/futrx-com/remote.futrx.com/internal/container/integration/baseimage"
+	lxdcli "github.com/futrx-com/remote.futrx.com/internal/container/integration/cli"
+	lxdcredentials "github.com/futrx-com/remote.futrx.com/internal/container/integration/credentials"
+	lxdenvironment "github.com/futrx-com/remote.futrx.com/internal/container/integration/environment"
+	"github.com/futrx-com/remote.futrx.com/internal/container/integration/hostfs"
+	lxdinspection "github.com/futrx-com/remote.futrx.com/internal/container/integration/inspection"
+	lxdlifecycle "github.com/futrx-com/remote.futrx.com/internal/container/integration/lifecycle"
+	lxdlisteners "github.com/futrx-com/remote.futrx.com/internal/container/integration/listeners"
+	lxdnetwork "github.com/futrx-com/remote.futrx.com/internal/container/integration/network"
+	lxdresources "github.com/futrx-com/remote.futrx.com/internal/container/integration/resources"
+	lxdruntimeassets "github.com/futrx-com/remote.futrx.com/internal/container/integration/runtimeassets"
+	lxdusersetup "github.com/futrx-com/remote.futrx.com/internal/container/integration/usersetup"
+	lxdworkspace "github.com/futrx-com/remote.futrx.com/internal/container/integration/workspace"
+	containercli "github.com/futrx-com/remote.futrx.com/internal/container/service/cli"
+	containercredentials "github.com/futrx-com/remote.futrx.com/internal/container/service/credentials"
+	containerimage "github.com/futrx-com/remote.futrx.com/internal/container/service/image"
+	containerinspection "github.com/futrx-com/remote.futrx.com/internal/container/service/inspection"
+	containerlaunch "github.com/futrx-com/remote.futrx.com/internal/container/service/launch"
+	containerlifecycle "github.com/futrx-com/remote.futrx.com/internal/container/service/lifecycle"
+	containerprofiles "github.com/futrx-com/remote.futrx.com/internal/container/service/profiles"
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
-	lxdbaseimage "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/baseimage"
-	lxdcli "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/cli"
-	lxdcredentials "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/credentials"
-	lxdenvironment "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/environment"
-	"github.com/futrx-com/remote.futrx.com/internal/features/container/integration/hostfs"
-	lxdinspection "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/inspection"
-	lxdlifecycle "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/lifecycle"
-	lxdlisteners "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/listeners"
-	lxdnetwork "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/network"
-	lxdresources "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/resources"
-	lxdruntimeassets "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/runtimeassets"
-	lxdusersetup "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/usersetup"
-	lxdworkspace "github.com/futrx-com/remote.futrx.com/internal/features/container/integration/workspace"
-	containercli "github.com/futrx-com/remote.futrx.com/internal/features/container/service/cli"
-	containercredentials "github.com/futrx-com/remote.futrx.com/internal/features/container/service/credentials"
-	containerimage "github.com/futrx-com/remote.futrx.com/internal/features/container/service/image"
-	containerinspection "github.com/futrx-com/remote.futrx.com/internal/features/container/service/inspection"
-	containerlaunch "github.com/futrx-com/remote.futrx.com/internal/features/container/service/launch"
-	containerlifecycle "github.com/futrx-com/remote.futrx.com/internal/features/container/service/lifecycle"
-	containerprofiles "github.com/futrx-com/remote.futrx.com/internal/features/container/service/profiles"
-	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/harness/service/provisioning"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
 )
 
 // hostMappedUID is the host user ID a container's first user maps to.

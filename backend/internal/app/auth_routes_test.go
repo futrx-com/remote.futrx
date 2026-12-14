@@ -16,16 +16,16 @@ import (
 	"testing"
 	"time"
 
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
-	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/auth/storage"
+	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/previewaccess/service"
 
+	auth "github.com/futrx-com/remote.futrx.com/internal/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
+	authtransport "github.com/futrx-com/remote.futrx.com/internal/auth/transport"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	auth "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	authtransport "github.com/futrx-com/remote.futrx.com/internal/features/auth/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/features/user"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/user"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/user/service"
+	userstorage "github.com/futrx-com/remote.futrx.com/internal/user/storage"
 )
 
 // authGoldenFile is the recorded response of every auth route. Regenerate it

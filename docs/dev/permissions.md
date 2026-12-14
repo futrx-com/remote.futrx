@@ -82,7 +82,7 @@ The structured `Decision` is for logs and tests.
 ## Add a permission
 
 1. Declare it in the owning service's `permissions.go`
-   ([example](../../backend/internal/features/project/service/permissions.go)). Default to
+   ([example](../../backend/internal/project/service/permissions.go)). Default to
    `BaselineNone`; mark `Delegable` only if a holder may hand it on.
 2. Add the group to `permissionDefinitions()` in
    [`cmd/remote/main.go`](../../backend/cmd/remote/main.go).
@@ -111,8 +111,8 @@ Renaming a key needs a stored-record migration first.
 
 ## Testing
 
-See [`permissions_test.go`](../../backend/internal/features/project/tests/permissions_test.go)
-and [`membership_routes_test.go`](../../backend/internal/features/project/tests/membership_routes_test.go)
+See [`permissions_test.go`](../../backend/internal/project/tests/permissions_test.go)
+and [`membership_routes_test.go`](../../backend/internal/project/tests/membership_routes_test.go)
 for working examples. Attach an actor with:
 
 ```go
@@ -167,7 +167,7 @@ for action hints; services always enforce authorization again.
 
 The registry now also owns project and host-chat creation, project-chat creation
 and forks, project controls/secrets, workspace files/Git/browser/Terminal, IDE
-access (both in the [workspace access feature](../../backend/internal/features/workspaceaccess/README.md)),
+access (both in the [workspace access feature](../../backend/internal/workspaceaccess/README.md)),
 provider account management and provider account use. The current
 Code Server and Terminal application gateway gates launch redirects, direct
 requests and WebSocket admission. Preview access to their ports (8842 and 8843),

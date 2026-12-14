@@ -14,8 +14,8 @@ import (
 	"strings"
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
+	"github.com/futrx-com/remote.futrx.com/internal/usage"
+	"github.com/futrx-com/remote.futrx.com/internal/usersettings"
 )
 
 // The data files this command rewrites, as the stores that own them name

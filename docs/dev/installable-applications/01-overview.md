@@ -58,7 +58,7 @@ under `applications/<first letter>/<id>/`, and an administrator adds one to a
 server from **Settings → Applications → Marketplace**. Releases land
 in the package store under `$DATA_DIR`, which has the same `applications/<id>/`
 shape.
-[`catalog.go`](../../../backend/internal/features/applications/service/catalog.go)
+[`catalog.go`](../../../backend/internal/applications/service/catalog.go)
 validates and serves that store, together with the `applications/` directory
 compiled into the binary with `//go:embed applications` in
 [`catalog.go`](../../../catalog.go). That embedded directory is intentionally
@@ -163,14 +163,14 @@ flowchart TB
         H_Packages["transport/handler.go (packages)"]
     end
 
-    subgraph Service["features/applications/service — policy"]
+    subgraph Service["internal/applications/service — policy"]
         S_Service["service.go / install.go<br/>lifecycle.go / upgrade.go"]
         S_UIExt["ui_extensions.go"]
         S_Backend["backend.go"]
         S_Packages["packages.go"]
     end
 
-    subgraph Integration["features/applications — the catalog and lxc"]
+    subgraph Integration["internal/applications — the catalog and lxc"]
         I_Registry["service/catalog.go<br/>validates the catalog, serves ui/ assets and host backend source"]
         I_RegParts["service/ui_assets.go / backend_source.go<br/>skills.go / manifest.go"]
         I_Payload["service/infra_payload.go<br/>stages infra/payload.tar.gz into the install script"]
@@ -181,7 +181,7 @@ flowchart TB
 
     subgraph Support["Supporting packages"]
         P_ApplicationHost["integration/backendhost<br/>builds the backend root with child packages, runs it over go-plugin"]
-        P_FileApps["features/applications/storage<br/>global.json, projects/{id}.json"]
+        P_FileApps["internal/applications/storage<br/>global.json, projects/{id}.json"]
         P_HostTools["integration/hosttools<br/>checksum-pinned host binaries"]
     end
 
@@ -224,7 +224,7 @@ flowchart TB
 ```
 
 Every arrow out of the service layer crosses an interface it declares itself:
-`features/applications/service/service.go` names `Registry`, `Installer`, `BackendHost`,
+`internal/applications/service/service.go` names `Registry`, `Installer`, `BackendHost`,
 `Store` and `PortAllocator`, and the packages on the right implement them. That
 is what keeps the domain testable without LXD, a Go toolchain, or a disk.
 
@@ -232,14 +232,14 @@ is what keeps the domain testable without LXD, a Go toolchain, or a disk.
 
 | Layer | File | Responsibility |
 |---|---|---|
-| service | `features/applications/service/catalog.go` | loads and validates the embedded catalog and the stored packages; serves `ui/` assets and the host backend tree while excluding `backend/container/` |
-| integration | `features/applications/integration/containerinstall/installer.go` | everything `lxc`-facing: containers, install scripts, proxy devices |
+| service | `internal/applications/service/catalog.go` | loads and validates the embedded catalog and the stored packages; serves `ui/` assets and the host backend tree while excluding `backend/container/` |
+| integration | `internal/applications/integration/containerinstall/installer.go` | everything `lxc`-facing: containers, install scripts, proxy devices |
 | integration | `applications/` | everything toolchain- and process-facing: generating a module for the backend root and its child host packages, compiling `.`, running it, and forwarding calls |
 | contract | `pkg/applications` | the types and interface a backend is written against |
-| service | `features/applications/service/service.go` | policy: install, lifecycle, which extensions a caller may load |
-| service | `features/applications/service/backend.go` | policy: who may call a backend, and when |
-| transport | `features/applications/transport/handler.go` | routes, authorization, JSON |
-| transport | `features/applications/transport/backend.go` | forwarding a request to a backend and its answer back |
+| service | `internal/applications/service/service.go` | policy: install, lifecycle, which extensions a caller may load |
+| service | `internal/applications/service/backend.go` | policy: who may call a backend, and when |
+| transport | `internal/applications/transport/handler.go` | routes, authorization, JSON |
+| transport | `internal/applications/transport/backend.go` | forwarding a request to a backend and its answer back |
 
 The layering is strict: transport → service → integration. A handler never
 runs `lxc` and never launches a process; the registry never decides who may see
@@ -273,9 +273,9 @@ sequenceDiagram
     actor User
     participant UI as ApplicationCatalog.tsx
     participant API as transport/handler.go
-    participant Svc as features/applications/service
+    participant Svc as internal/applications/service
     participant Reg as applications.Registry
-    participant Store as features/applications/storage
+    participant Store as internal/applications/storage
     participant Host as applications
     participant Proj as project service
     participant Inst as applications.Installer

@@ -13,27 +13,27 @@ import (
 	"testing"
 	"time"
 
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/email"
-	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/auth/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/email"
+	"github.com/futrx-com/remote.futrx.com/internal/push"
+	"github.com/futrx-com/remote.futrx.com/internal/usersettings"
 
-	auth "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	emailservice "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
-	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
-	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
-	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	pushservice "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
-	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
-	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
-	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
-	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
-	usersettingsservice "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
-	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
-	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
+	auth "github.com/futrx-com/remote.futrx.com/internal/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
+	emailservice "github.com/futrx-com/remote.futrx.com/internal/email/service"
+	emailstorage "github.com/futrx-com/remote.futrx.com/internal/email/storage"
+	emailtransport "github.com/futrx-com/remote.futrx.com/internal/email/transport"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/harness/service/module"
+	pushservice "github.com/futrx-com/remote.futrx.com/internal/push/service"
+	pushstorage "github.com/futrx-com/remote.futrx.com/internal/push/storage"
+	pushtransport "github.com/futrx-com/remote.futrx.com/internal/push/transport"
+	usageservice "github.com/futrx-com/remote.futrx.com/internal/usage/service"
+	usagestorage "github.com/futrx-com/remote.futrx.com/internal/usage/storage"
+	usagetransport "github.com/futrx-com/remote.futrx.com/internal/usage/transport"
+	usersettingsservice "github.com/futrx-com/remote.futrx.com/internal/usersettings/service"
+	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/usersettings/storage"
+	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/usersettings/transport"
 )
 
 // callerDirectory registers admin@example.com as an administrator and
@@ -89,9 +89,9 @@ func (anyProvider) DefaultProvider(harnessmodule.ExecutionScope) harnessservice.
 	return ""
 }
 
-// The auth middleware records the caller and the migrated features read it.
+// The auth middleware records the caller and the migrated modules read it.
 // This drives real session cookies through the real middleware into both
-// features' real handlers, services, and file stores.
+// modules' real handlers, services, and file stores.
 func TestFeaturesReadTheCallerTheAuthMiddlewareRecords(t *testing.T) {
 	ctx := context.Background()
 	dataDir := t.TempDir()
@@ -235,7 +235,7 @@ func TestFeaturesReadTheCallerTheAuthMiddlewareRecords(t *testing.T) {
 		t.Fatalf("member devices = %+v, %v; want the one registered", stored, err)
 	}
 
-	// Without a session the middleware refuses before any feature runs.
+	// Without a session the middleware refuses before any module runs.
 	for _, path := range []string{"/api/me/settings", "/api/usage/summary", "/api/admin/usage/prices", "/api/admin/email", "/api/push/config"} {
 		if got := send("", http.MethodGet, path, ""); got.Code != http.StatusUnauthorized {
 			t.Fatalf("%s without a session = %d, want 401", path, got.Code)

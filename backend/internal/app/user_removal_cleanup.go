@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	"github.com/futrx-com/remote.futrx.com/internal/project"
 )
 
 // removedUserProjectAccess lists projects and removes a member from one. The

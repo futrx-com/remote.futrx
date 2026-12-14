@@ -3,18 +3,18 @@ package app
 import (
 	"net/http"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/backendhost"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/containerinstall"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/hostports"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/hosttools"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/marketplace"
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/applications/integration/backendhost"
+	"github.com/futrx-com/remote.futrx.com/internal/applications/integration/containerinstall"
+	"github.com/futrx-com/remote.futrx.com/internal/applications/integration/hostports"
+	"github.com/futrx-com/remote.futrx.com/internal/applications/integration/hosttools"
+	"github.com/futrx-com/remote.futrx.com/internal/applications/integration/marketplace"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/applications/service"
 
-	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
+	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/applications/transport"
 )
 
-// ApplicationContainers is the container side of the applications feature:
+// ApplicationContainers is the container side of the applications module:
 // the installer that realizes installed copies in LXD containers and the host
 // port allocator for their proxy devices.
 type ApplicationContainers struct {
@@ -22,7 +22,7 @@ type ApplicationContainers struct {
 	Ports     *hostports.Allocator
 }
 
-// newApplicationRoutes returns the applications feature's routes, with the
+// newApplicationRoutes returns the applications module's routes, with the
 // launch route and the application origins served before platform routing.
 // identify records the caller there, since the auth middleware does not run
 // in front of them; it is nil without the auth service.

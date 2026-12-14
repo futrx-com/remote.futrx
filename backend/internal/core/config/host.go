@@ -1,6 +1,6 @@
 // Package config reads the server's configuration from its environment, once,
-// at startup. Features never read the environment; the wiring passes them
-// these values through each feature's own configuration.
+// at startup. Modules never read the environment; the wiring passes them
+// these values through each module's own configuration.
 package config
 
 import "os"

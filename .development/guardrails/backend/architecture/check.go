@@ -16,7 +16,7 @@ import (
 	"strings"
 )
 
-const featuresDir = "internal/features"
+const internalDir = "internal"
 
 // Violation is one broken rule. Rule, Path, and Detail identify it in the
 // baseline, so none of them may contain line numbers. Line is where it is,
@@ -35,15 +35,15 @@ func (v Violation) key() string { return v.Rule + "\x00" + v.Path + "\x00" + v.D
 type zone int
 
 const (
-	zoneOther   zone = iota // cmd/, pkg/, and the module root
-	zoneLegacy              // internal/ folders that predate features/
-	zoneFeature             // internal/features/<name>/...
-	zoneCore                // internal/core/<area>/...
-	zoneApp                 // internal/app/
+	zoneOther  zone = iota // cmd/, pkg/, and the module root
+	zoneLegacy             // internal/integration/ only
+	zoneModule             // internal/<name>/...
+	zoneCore               // internal/core/<area>/...
+	zoneApp                // internal/app/
 )
 
 const (
-	layerRoot        = "root" // the feature folder itself: constants.go, errors.go, and its data types
+	layerRoot        = "root" // the module folder itself: constants.go, errors.go, and its data types
 	layerService     = "service"
 	layerStorage     = "storage"
 	layerTransport   = "transport"
@@ -54,32 +54,21 @@ const (
 )
 
 type location struct {
-	zone    zone
-	dir     string
-	feature string // zoneFeature: the feature folder
-	layer   string // zoneFeature: one of the layer constants
-	sub     string // zoneFeature: the service/ subpackage folder, or empty
-	area    string // zoneCore: the core area
+	zone   zone
+	dir    string
+	module string // zoneModule: the module folder
+	layer  string // zoneModule: one of the layer constants
+	sub    string // zoneModule: the service/ subpackage folder, or empty
+	area   string // zoneCore: the core area
 }
 
 func locate(dir string) location {
 	loc := location{dir: dir}
 	parts := strings.Split(dir, "/")
-	if len(parts) < 2 || parts[0] != "internal" {
+	if len(parts) < 2 || parts[0] != internalDir {
 		return loc
 	}
 	switch parts[1] {
-	case "features":
-		loc.zone = zoneFeature
-		if len(parts) == 2 {
-			loc.layer = layerUnknown
-			return loc
-		}
-		loc.feature = parts[2]
-		loc.layer = featureLayer(parts[3:])
-		if loc.layer == layerService && len(parts) == 5 {
-			loc.sub = parts[4]
-		}
 	case "core":
 		loc.zone = zoneCore
 		if len(parts) > 2 {
@@ -87,13 +76,20 @@ func locate(dir string) location {
 		}
 	case "app":
 		loc.zone = zoneApp
-	default:
+	case "integration":
 		loc.zone = zoneLegacy
+	default:
+		loc.zone = zoneModule
+		loc.module = parts[1]
+		loc.layer = moduleLayer(parts[2:])
+		if loc.layer == layerService && len(parts) == 4 {
+			loc.sub = parts[3]
+		}
 	}
 	return loc
 }
 
-func featureLayer(rest []string) string {
+func moduleLayer(rest []string) string {
 	switch {
 	case len(rest) == 0:
 		return layerRoot
@@ -119,13 +115,13 @@ type sourceFile struct {
 
 type checker struct {
 	root       string
-	module     string
+	goModule   string
 	fset       *token.FileSet
 	files      []*sourceFile
 	paths      map[string]bool // every file, relative to the root
 	goDirs     map[string]bool // every directory holding Go files
-	features   map[string]bool // folder names under internal/features
-	split      map[string]bool // features whose service/ has subpackages
+	modules    map[string]bool // folder names under internal
+	split      map[string]bool // modules whose service/ has subpackages
 	violations map[string]Violation
 
 	typeFiles map[string]string // "dir.Type" -> file declaring the type
@@ -146,11 +142,11 @@ func check(root string) ([]Violation, error) {
 	}
 	c := &checker{
 		root:       root,
-		module:     module,
+		goModule:   module,
 		fset:       token.NewFileSet(),
 		paths:      map[string]bool{},
 		goDirs:     map[string]bool{},
-		features:   map[string]bool{},
+		modules:    map[string]bool{},
 		split:      map[string]bool{},
 		violations: map[string]Violation{},
 		typeFiles:  map[string]string{},
@@ -159,14 +155,14 @@ func check(root string) ([]Violation, error) {
 		return nil, err
 	}
 	for dir := range c.goDirs {
-		if loc := locate(dir); loc.zone == zoneFeature && loc.sub != "" {
-			c.split[loc.feature] = true
+		if loc := locate(dir); loc.zone == zoneModule && loc.sub != "" {
+			c.split[loc.module] = true
 		}
 	}
 	for _, f := range c.files {
 		c.checkFile(f)
 	}
-	c.checkFeatures()
+	c.checkModules()
 	c.checkDirs()
 	c.checkTypeFiles()
 
@@ -212,8 +208,8 @@ func (c *checker) load() error {
 				strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
 				return filepath.SkipDir
 			}
-			if path.Dir(rel) == featuresDir {
-				c.features[name] = true
+			if path.Dir(rel) == internalDir && locate(rel).zone == zoneModule {
+				c.modules[name] = true
 			}
 			return nil
 		}
@@ -254,15 +250,19 @@ func (c *checker) addAt(pos token.Pos, ruleID, filePath, detail, message string)
 }
 
 func (c *checker) checkFile(f *sourceFile) {
+	if f.loc.dir == internalDir {
+		c.add(ruleModuleLayout, f.path, "", "Place Go files in a directory under internal/.")
+		return
+	}
 	c.checkImports(f)
 	switch f.loc.zone {
 	case zoneLegacy:
 		if !f.test {
 			c.add(ruleLegacyFreeze, f.path, "", "")
 		}
-	case zoneFeature, zoneCore, zoneApp:
+	case zoneModule, zoneCore, zoneApp:
 		c.checkNames(f)
-		if f.loc.zone == zoneFeature {
+		if f.loc.zone == zoneModule {
 			c.checkTestPlacement(f)
 		}
 		if !f.test {
@@ -282,27 +282,23 @@ const (
 	classOtherService      = "other-service"
 	classOtherSub          = "other-sub"
 	classApp               = "app"
-	classLegacyService     = "legacy-service"
-	classLegacyStorage     = "legacy-storage"
-	classLegacyTransport   = "legacy-transport"
 	classLegacyIntegration = "legacy-integration"
 )
 
 // classify names what an import is from the importing file's point of view.
-// Feature-relative classes are "self-<layer>", "other-service", or "other-sub".
-// Legacy folders that stand in for core until it exists map to "core:<area>".
+// Module-relative classes are "self-<layer>", "other-service", or "other-sub".
 func (c *checker) classify(src location, importPath string) (class, target string) {
-	if importPath != c.module && !strings.HasPrefix(importPath, c.module+"/") {
+	if importPath != c.goModule && !strings.HasPrefix(importPath, c.goModule+"/") {
 		if strings.Contains(strings.SplitN(importPath, "/", 2)[0], ".") {
 			return classExternal, importPath
 		}
 		return classStd, importPath
 	}
-	target = strings.TrimPrefix(strings.TrimPrefix(importPath, c.module), "/")
+	target = strings.TrimPrefix(strings.TrimPrefix(importPath, c.goModule), "/")
 	t := locate(target)
 	switch t.zone {
-	case zoneFeature:
-		if src.zone == zoneFeature && t.feature == src.feature {
+	case zoneModule:
+		if src.zone == zoneModule && t.module == src.module {
 			return "self-" + t.layer, target
 		}
 		switch t.layer {
@@ -317,32 +313,17 @@ func (c *checker) classify(src location, importPath string) (class, target strin
 	case zoneApp:
 		return classApp, target
 	case zoneLegacy:
-		return legacyClass(target), target
+		return classLegacyIntegration, target
 	}
 	return classShared, target
 }
 
-func legacyClass(dir string) string {
-	parts := strings.Split(dir, "/")
-	switch {
-	case parts[1] == "service":
-		return classLegacyService
-	case parts[1] == "stores":
-		return classLegacyStorage
-	case parts[1] == "transport":
-		return classLegacyTransport
-	case parts[1] == "integration":
-		return classLegacyIntegration
-	}
-	return classShared
-}
-
-// allowedImports lists what each feature layer may import, besides the
+// allowedImports lists what each module layer may import, besides the
 // standard library and third-party modules (see forbiddenPackages).
 // "core:*" allows every core area.
 var allowedImports = map[string]map[string]bool{
-	layerRoot:        set(classOtherRoot, classLegacyService, classShared),
-	layerService:     set("self-root", "self-service", "self-storage", "self-internal", classOtherRoot, classOtherService, classLegacyService, "core:access", "core:audit", "core:events", "core:output", "core:version", classShared),
+	layerRoot:        set(classOtherRoot, classShared),
+	layerService:     set("self-root", "self-service", "self-storage", "self-internal", classOtherRoot, classOtherService, "core:access", "core:audit", "core:events", "core:output", "core:version", classShared),
 	layerStorage:     set("self-root", "self-internal", "core:storage", classShared),
 	layerTransport:   set("self-root", "self-service", "self-internal", "core:transport", classShared),
 	layerIntegration: set("self-root", "self-service", "self-integration", "self-internal", "core:*", classLegacyIntegration, classShared),
@@ -350,20 +331,20 @@ var allowedImports = map[string]map[string]bool{
 }
 
 var importRules = map[string]string{
-	layerRoot:        "the feature folder (constants, errors, and data types) may import only other features' roots, legacy services, and shared packages",
-	layerService:     "service/ may import its feature's root, storage/, and other service/ packages, other features' roots and service/, core/access, core/audit, core/events, core/output, core/version, and shared packages",
-	layerStorage:     "storage/ may import only its own feature's root (constants, errors, and data types), core/storage, and shared packages",
-	layerTransport:   "transport/ may import only its own feature's constants, errors, and service/, core/transport, and shared packages",
-	layerIntegration: "integration/<system>/ may import only its own feature's constants, errors, service/, and other integration/ packages, core, and shared packages",
-	layerInternal:    "internal/ may import only its own feature's constants, errors, and service/, core, and shared packages",
-	layerTests:       "tests/ may not import another feature's storage, transport, or integration",
+	layerRoot:        "the module folder (constants, errors, and data types) may import only other modules' roots and shared packages",
+	layerService:     "service/ may import its module's root, storage/, and other service/ packages, other modules' roots and service/, core/access, core/audit, core/events, core/output, core/version, and shared packages",
+	layerStorage:     "storage/ may import only its own module's root (constants, errors, and data types), core/storage, and shared packages",
+	layerTransport:   "transport/ may import only its own module's constants, errors, and service/, core/transport, and shared packages",
+	layerIntegration: "integration/<system>/ may import only its own module's constants, errors, service/, and other integration/ packages, core, and shared packages",
+	layerInternal:    "internal/ may import only its own module's constants, errors, and service/, core, and shared packages",
+	layerTests:       "tests/ may not import another module's storage, transport, or integration",
 }
 
-// testsForbidden is what a feature's tests/ may not import.
-var testsForbidden = set(classOtherSub, classApp, classLegacyStorage, classLegacyTransport, classLegacyIntegration)
+// testsForbidden is what a module's tests/ may not import.
+var testsForbidden = set(classOtherSub, classApp, classLegacyIntegration)
 
 // coreForbidden is what core may not import.
-var coreForbidden = set(classOtherRoot, classOtherService, classOtherSub, classApp, classLegacyService, classLegacyStorage, classLegacyTransport, classLegacyIntegration)
+var coreForbidden = set(classOtherRoot, classOtherService, classOtherSub, classApp, classLegacyIntegration)
 
 // forbiddenPackages are standard-library and third-party packages a layer
 // may not import. A prefix also forbids its subpackages.
@@ -384,8 +365,8 @@ func (c *checker) checkImports(f *sourceFile) {
 		class, target := c.classify(f.loc, importPath)
 		c.checkImportName(f, spec, target)
 		switch f.loc.zone {
-		case zoneFeature:
-			if problem := featureImportProblem(f.loc.layer, class, target); problem != "" {
+		case zoneModule:
+			if problem := moduleImportProblem(f.loc.layer, class, target); problem != "" {
 				c.addAt(spec.Pos(), ruleImports, f.path, target, problem)
 			}
 		case zoneCore:
@@ -394,10 +375,10 @@ func (c *checker) checkImports(f *sourceFile) {
 					fmt.Sprintf("core may not import %s (%s)", target, describe(class)))
 			}
 		case zoneApp:
-			// A test of the wiring builds several features end to end, so
-			// only production files are held to one feature per file.
+			// A test of the wiring builds several modules end to end, so
+			// only production files are held to one module per file.
 			if class == classOtherSub && !f.test {
-				owner := locate(target).feature
+				owner := locate(target).module
 				if locate(target).layer == layerStorage {
 					c.addAt(spec.Pos(), ruleWiring, f.path, target,
 						fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, owner))
@@ -415,38 +396,38 @@ func (c *checker) checkImports(f *sourceFile) {
 			switch {
 			case t.layer == layerStorage && !f.test:
 				c.addAt(spec.Pos(), ruleWiring, f.path, target,
-					fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, t.feature))
+					fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, t.module))
 			case t.layer != layerStorage && !composes(f):
 				c.addAt(spec.Pos(), ruleWiring, f.path, target,
-					fmt.Sprintf("imports %s; call the feature's service/ instead", target))
+					fmt.Sprintf("imports %s; call the module's service/ instead", target))
 			}
 		}
 	}
 }
 
-// checkImportName keeps feature imports under one name each: a feature's root
-// package as the feature, so code reads usersettings.ErrNotFound, its service/
-// as service inside the feature and <feature>service outside it, and a
-// service/ subpackage under its folder name inside the feature and as
-// <feature><folder> outside it, such as harnessauth. Legacy folders are exempt.
+// checkImportName keeps module imports under one name each: a module's root
+// package as the module, so code reads usersettings.ErrNotFound, its service/
+// as service inside the module and <module>service outside it, and a
+// service/ subpackage under its folder name inside the module and as
+// <module><folder> outside it, such as harnessauth. Legacy folders are exempt.
 func (c *checker) checkImportName(f *sourceFile, spec *ast.ImportSpec, target string) {
 	t := locate(target)
-	if f.loc.zone == zoneLegacy || t.zone != zoneFeature {
+	if f.loc.zone == zoneLegacy || t.zone != zoneModule {
 		return
 	}
-	inside := f.loc.zone == zoneFeature && f.loc.feature == t.feature
+	inside := f.loc.zone == zoneModule && f.loc.module == t.module
 	var want string
 	switch {
 	case t.layer == layerRoot:
-		want = t.feature
+		want = t.module
 	case t.layer == layerService && t.sub != "" && inside:
 		want = t.sub
 	case t.layer == layerService && t.sub != "":
-		want = t.feature + t.sub
+		want = t.module + t.sub
 	case t.layer == layerService && inside:
 		want = layerService
 	case t.layer == layerService:
-		want = t.feature + layerService
+		want = t.module + layerService
 	default:
 		return
 	}
@@ -459,15 +440,15 @@ func (c *checker) checkImportName(f *sourceFile, spec *ast.ImportSpec, target st
 	}
 }
 
-// composes reports whether f, outside the features and internal/app, may
-// import a feature's transport/ or integration/ (only the feature's own
+// composes reports whether f, outside the modules and internal/app, may
+// import a module's transport/ or integration/ (only the module's own
 // service/ opens its storage/): the commands under cmd/ are composition roots,
 // and a legacy test may assemble real implementations as the wiring does.
 func composes(f *sourceFile) bool {
 	return strings.HasPrefix(f.loc.dir, "cmd/") || (f.test && f.loc.zone == zoneLegacy)
 }
 
-func featureImportProblem(layer, class, target string) string {
+func moduleImportProblem(layer, class, target string) string {
 	if class == classStd || class == classExternal {
 		for _, forbidden := range forbiddenPackages[layer] {
 			if target == forbidden || strings.HasPrefix(target, forbidden+"/") {
@@ -478,7 +459,7 @@ func featureImportProblem(layer, class, target string) string {
 	}
 	switch layer {
 	case layerUnknown:
-		return "" // reported by feature-layout
+		return "" // reported by module-layout
 	case layerTests:
 		if testsForbidden[class] {
 			return fmt.Sprintf("%s; %s is %s", importRules[layer], target, describe(class))
@@ -501,25 +482,19 @@ func describe(class string) string {
 		return "core/" + area
 	}
 	if layer, ok := strings.CutPrefix(class, "self-"); ok && layer != layerRoot {
-		return "this feature's " + layer + "/"
+		return "this module's " + layer + "/"
 	}
 	switch class {
 	case "self-root":
-		return "this feature's constants and errors"
+		return "this module's constants and errors"
 	case classOtherRoot:
-		return "another feature's constants and errors"
+		return "another module's constants and errors"
 	case classOtherService:
-		return "another feature's service/"
+		return "another module's service/"
 	case classOtherSub:
-		return "another feature's subfolder"
+		return "another module's subfolder"
 	case classApp:
 		return "the app wiring"
-	case classLegacyService:
-		return "a legacy service in internal/service"
-	case classLegacyStorage:
-		return "a legacy store in internal/stores"
-	case classLegacyTransport:
-		return "legacy transport code in internal/transport"
 	case classLegacyIntegration:
 		return "a legacy integration in internal/integration"
 	}
@@ -529,8 +504,8 @@ func describe(class string) string {
 // --- names and placement ---------------------------------------------------
 
 var (
-	featureNameRE = regexp.MustCompile(`^[a-z]+$`)
-	fileNameRE    = regexp.MustCompile(`^[a-z0-9]+(_[a-z0-9]+)*\.go$`)
+	moduleNameRE = regexp.MustCompile(`^[a-z]+$`)
+	fileNameRE   = regexp.MustCompile(`^[a-z0-9]+(_[a-z0-9]+)*\.go$`)
 )
 
 func (c *checker) checkNames(f *sourceFile) {
@@ -545,11 +520,11 @@ func (c *checker) checkNames(f *sourceFile) {
 	got := f.ast.Name.Name
 	base := path.Base(f.loc.dir)
 	switch {
-	case f.loc.zone == zoneFeature && f.loc.layer == layerTests:
+	case f.loc.zone == zoneModule && f.loc.layer == layerTests:
 		if got != "tests" {
 			c.addAt(f.ast.Name.Pos(), rulePackageName, f.path, got, fmt.Sprintf("package %s, want package tests", got))
 		}
-	case f.test && f.loc.zone == zoneFeature:
+	case f.test && f.loc.zone == zoneModule:
 		// test-placement reports tests outside tests/.
 	case f.test && got == base+"_test":
 	case got != base:
@@ -575,7 +550,7 @@ var (
 
 func (c *checker) checkCalls(f *sourceFile) {
 	names := importNames(f.ast)
-	ioLayer := f.loc.zone == zoneFeature && (f.loc.layer == layerService || f.loc.layer == layerInternal)
+	ioLayer := f.loc.zone == zoneModule && (f.loc.layer == layerService || f.loc.layer == layerInternal)
 	envAllowed := f.loc.zone == zoneCore && f.loc.area == "config"
 
 	ast.Inspect(f.ast, func(n ast.Node) bool {
@@ -598,7 +573,7 @@ func (c *checker) checkCalls(f *sourceFile) {
 
 func (c *checker) checkDecls(f *sourceFile) {
 	names := importNames(f.ast)
-	inFeature := f.loc.zone == zoneFeature
+	inModule := f.loc.zone == zoneModule
 	c.checkTypesFirst(f)
 	c.checkDocComments(f)
 	// In constants.go and errors.go, anything else is reported under the rule
@@ -622,7 +597,7 @@ func (c *checker) checkDecls(f *sourceFile) {
 					c.typeFiles[f.loc.dir+"."+spec.(*ast.TypeSpec).Name.Name] = f.path
 				}
 			}
-			if !inFeature {
+			if !inModule {
 				continue
 			}
 			for _, spec := range d.Specs {
@@ -640,7 +615,7 @@ func (c *checker) checkDecls(f *sourceFile) {
 	}
 }
 
-// rootFile is a Go file a feature folder may hold: the rule that owns it and
+// rootFile is a Go file a module folder may hold: the rule that owns it and
 // what it may declare.
 type rootFile struct{ rule, holds string }
 
@@ -650,23 +625,23 @@ var rootFiles = map[string]rootFile{
 }
 
 // holderFile returns the rule for f when it is a constants.go or errors.go
-// that may hold the feature's constants or sentinel errors: the feature
-// root's, and, in a feature whose service/ is split into subpackages, each
+// that may hold the module's constants or sentinel errors: the module
+// root's, and, in a module whose service/ is split into subpackages, each
 // service/ and integration/<system>/ package's own.
 func (c *checker) holderFile(f *sourceFile) rootFile {
-	if f.loc.zone != zoneFeature {
+	if f.loc.zone != zoneModule {
 		return rootFile{}
 	}
 	switch {
 	case f.loc.layer == layerRoot:
-	case c.split[f.loc.feature] && (f.loc.layer == layerService || f.loc.layer == layerIntegration):
+	case c.split[f.loc.module] && (f.loc.layer == layerService || f.loc.layer == layerIntegration):
 	default:
 		return rootFile{}
 	}
 	return rootFiles[f.name]
 }
 
-// checkValueNames keeps every constant of a feature in its constants.go and
+// checkValueNames keeps every constant of a module in its constants.go and
 // every sentinel error in its errors.go.
 func (c *checker) checkValueNames(f *sourceFile, tok token.Token, spec *ast.ValueSpec, root rootFile) {
 	for _, name := range spec.Names {
@@ -850,7 +825,7 @@ func (c *checker) checkTypesFirst(f *sourceFile) {
 
 // checkDocComments requires a doc comment on every function, method, and
 // type. A comment that holds only directives, such as //go:embed, does not
-// count. A feature's constants.go and errors.go are skipped: a function or
+// count. A module's constants.go and errors.go are skipped: a function or
 // type there is already reported under their own rule.
 func (c *checker) checkDocComments(f *sourceFile) {
 	if c.holderFile(f).rule != "" {
@@ -888,24 +863,24 @@ func hasDoc(doc *ast.CommentGroup) bool {
 	return doc != nil && strings.TrimSpace(doc.Text()) != ""
 }
 
-// --- feature and folder structure -----------------------------------------
+// --- module and folder structure -----------------------------------------
 
-func (c *checker) checkFeatures() {
-	for _, name := range sortedKeys(c.features) {
-		dir := featuresDir + "/" + name
-		if !featureNameRE.MatchString(name) {
-			c.add(ruleFeatureName, dir, name, "")
+func (c *checker) checkModules() {
+	for _, name := range sortedKeys(c.modules) {
+		dir := internalDir + "/" + name
+		if !moduleNameRE.MatchString(name) {
+			c.add(ruleModuleName, dir, name, "")
 		}
 		c.checkReadme(dir)
 		switch {
 		case !c.goDirs[dir+"/service"]:
-			c.add(ruleFeatureLayout, dir, "missing service/", "business logic goes in service/")
+			c.add(ruleModuleLayout, dir, "missing service/", "business logic goes in service/")
 		case c.split[name]:
 			// A split service/ names its entry points in the README; a
 			// package that has a service.go still declares Service and New.
 			for _, p := range sortedKeys(c.paths) {
-				if loc := locate(path.Dir(p)); path.Base(p) == "service.go" && loc.zone == zoneFeature &&
-					loc.feature == name && loc.layer == layerService {
+				if loc := locate(path.Dir(p)); path.Base(p) == "service.go" && loc.zone == zoneModule &&
+					loc.module == name && loc.layer == layerService {
 					c.checkServiceEntry(p)
 				}
 			}
@@ -913,7 +888,7 @@ func (c *checker) checkFeatures() {
 			c.checkServiceEntry(dir + "/service/service.go")
 		}
 		if !c.hasTests(dir + "/tests") {
-			c.add(ruleFeatureTests, dir, "", "no _test.go files in tests/")
+			c.add(ruleModuleTests, dir, "", "no _test.go files in tests/")
 		}
 		if bannedNames[name] {
 			c.add(ruleBannedName, dir, name, "")
@@ -921,7 +896,7 @@ func (c *checker) checkFeatures() {
 	}
 }
 
-// checkServiceEntry makes service/service.go the place every feature starts:
+// checkServiceEntry makes service/service.go the place every module starts:
 // it declares the Service type and New, which returns it.
 func (c *checker) checkServiceEntry(filePath string) {
 	var file *sourceFile
@@ -962,7 +937,7 @@ func (c *checker) checkServiceEntry(filePath string) {
 func (c *checker) checkReadme(dir string) {
 	readme := dir + "/README.md"
 	if !c.paths[readme] {
-		c.add(ruleFeatureReadme, readme, "missing", "README.md is missing")
+		c.add(ruleModuleReadme, readme, "missing", "README.md is missing")
 	}
 }
 
@@ -979,12 +954,12 @@ func (c *checker) checkDirs() {
 	for _, dir := range sortedKeys(c.goDirs) {
 		loc := locate(dir)
 		switch loc.zone {
-		case zoneFeature:
+		case zoneModule:
 			switch loc.layer {
 			case layerUnknown:
-				c.add(ruleFeatureLayout, dir, "", "")
+				c.add(ruleModuleLayout, dir, "", "")
 			}
-			for _, segment := range strings.Split(strings.TrimPrefix(dir, featuresDir+"/"), "/")[1:] {
+			for _, segment := range strings.Split(strings.TrimPrefix(dir, internalDir+"/"), "/")[1:] {
 				if bannedNames[segment] {
 					c.add(ruleBannedName, dir, segment, "")
 				}

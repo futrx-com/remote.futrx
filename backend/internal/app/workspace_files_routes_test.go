@@ -14,16 +14,16 @@ import (
 	"testing/fstest"
 	"time"
 
+	auth "github.com/futrx-com/remote.futrx.com/internal/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/auth/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
+	chatstorage "github.com/futrx-com/remote.futrx.com/internal/chat/storage"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	auth "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	"github.com/futrx-com/remote.futrx.com/internal/project"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/workspaceaccess/service"
 )
 
 // These tests pin the workspace file routes (media-open, files/download, the

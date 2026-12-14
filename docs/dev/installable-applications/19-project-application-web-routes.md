@@ -83,10 +83,10 @@ bridge are isolated from one another.
 
 ## Source and verification
 
-- [web.go](../../../backend/internal/features/applications/service/web.go) resolves running web installations without returning secrets.
+- [web.go](../../../backend/internal/applications/service/web.go) resolves running web installations without returning secrets.
 - [application_host.go](../../../backend/internal/core/transport/application_host.go) owns installation hostname parsing.
-- [web.go](../../../backend/internal/features/applications/transport/web.go) owns host dispatch, launch redirects and caller/project authorization.
-- [proxy.go](../../../backend/internal/features/applications/transport/proxy.go) forwards to containers and filters credentials/response headers.
+- [web.go](../../../backend/internal/applications/transport/web.go) owns host dispatch, launch redirects and caller/project authorization.
+- [proxy.go](../../../backend/internal/applications/transport/proxy.go) forwards to containers and filters credentials/response headers.
 - [browser.go](../../../backend/internal/core/transport/middleware/browser.go) enforces browser request origins.
 - [Caddyfile.tmpl](../../../infra/templates/Caddyfile.tmpl) routes application hostnames to the gateway.
 

@@ -4,9 +4,9 @@ import (
 	"context"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
 )
 
 // harnessProjectResolver translates the project service's domain model into the

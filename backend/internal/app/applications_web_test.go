@@ -13,26 +13,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/applications"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/auth/storage"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	coremiddleware "github.com/futrx-com/remote.futrx.com/internal/core/transport/middleware"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	"github.com/futrx-com/remote.futrx.com/internal/project"
 
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/applications/service"
+	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/applications/storage"
+	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/applications/transport"
+	auth "github.com/futrx-com/remote.futrx.com/internal/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
-	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
-	auth "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
-	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
-	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
+	projectstorage "github.com/futrx-com/remote.futrx.com/internal/project/storage"
+	projecttransport "github.com/futrx-com/remote.futrx.com/internal/project/transport"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/workspaceaccess/service"
 	"github.com/gorilla/websocket"
 )
 
-// These tests run the applications feature's web routes the way
+// These tests run the applications module's web routes the way
 // NewHTTPHandler wires them: real sessions from the auth service, the auth
 // middleware's Identify on the launch route and application origins, and the
 // browser protection in front.

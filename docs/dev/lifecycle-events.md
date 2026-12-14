@@ -37,12 +37,12 @@ Each part has one owner:
 | --- | --- | --- |
 | Event contract | Defines a small typed fact and its states | [`UpdateEvent`](../../backend/internal/core/events/update.go), [`ApplicationCatalogEvent` and `ApplicationInstanceEvent`](../../backend/internal/core/events/application.go) |
 | Publisher | Owns typed subscriptions and delegates shared delivery mechanics | [`UpdatePublisher`](../../backend/internal/core/events/update.go), [`ApplicationPublisher`](../../backend/internal/core/events/application.go) |
-| Producer port | Exposes only the publish methods one producer needs | [`serverservice.UpdateLifecyclePublisher`](../../backend/internal/features/server/service/service.go), [`applications.ApplicationLifecyclePublisher`](../../backend/internal/features/applications/service/service.go) |
-| Producer | Publishes at the workflow transition it owns | [`serverservice.Service`](../../backend/internal/features/server/service/service.go), [`applications.Service`](../../backend/internal/features/applications/service/service.go) |
+| Producer port | Exposes only the publish methods one producer needs | [`serverservice.UpdateLifecyclePublisher`](../../backend/internal/server/service/service.go), [`applications.ApplicationLifecyclePublisher`](../../backend/internal/applications/service/service.go) |
+| Producer | Publishes at the workflow transition it owns | [`serverservice.Service`](../../backend/internal/server/service/service.go), [`applications.Service`](../../backend/internal/applications/service/service.go) |
 | Typed subscriber | Owns one reaction to a typed event; none is registered for self-update today | `coreevents.UpdateSubscriber` implementation |
 | Core-to-application bridge | Translates typed application lifecycle facts into the public event envelope | [`ApplicationEventBridge`](../../backend/internal/core/events/application_bridge.go) |
 | Dynamic bus | Dispatches host-stamped `applications.Event` values to explicitly registered in-process callbacks | [`ApplicationBus`](../../backend/internal/core/events/application_bus.go) |
-| Application delivery adapter | Queues accepted events, applies scope/subscription policy, and calls running backends | [`applicationEventRouter`](../../backend/internal/features/applications/service/event_router.go) |
+| Application delivery adapter | Queues accepted events, applies scope/subscription policy, and calls running backends | [`applicationEventRouter`](../../backend/internal/applications/service/event_router.go) |
 | Composition root | Constructs publishers, injects producer ports, and registers subscribers | [`cmd/remote/main.go`](../../backend/cmd/remote/main.go) |
 
 Publishers belong to one cohesive lifecycle domain. Producers depend on their
@@ -406,7 +406,7 @@ or unsupported states.
 
 Add only the method used by that producer to its local port. For self-update,
 that port is in
-[`internal/features/server/service/service.go`](../../backend/internal/features/server/service/service.go):
+[`internal/server/service/service.go`](../../backend/internal/server/service/service.go):
 
 ```go
 type UpdateLifecyclePublisher interface {
@@ -656,9 +656,9 @@ Use the narrowest affected packages first:
 
 ```bash
 cd backend
-go test -race ./internal/core/events ./internal/features/server/...
-go test -race ./internal/features/applications/...
-go test ./internal/features/applications/... ./pkg/applications/...
+go test -race ./internal/core/events ./internal/server/...
+go test -race ./internal/applications/...
+go test ./internal/applications/... ./pkg/applications/...
 ```
 
 For a new family, append the concrete producer and subscriber package paths to
@@ -683,7 +683,7 @@ The existing behavioral examples are:
 - application service and host event tests for scope routing, bounded overload,
   manifest authorization, payload validation, timeout/error isolation, and the
   RPC capability handshake; and
-- [`server/tests/service_test.go`](../../backend/internal/features/server/tests/service_test.go)
+- [`server/tests/service_test.go`](../../backend/internal/server/tests/service_test.go)
   for start-before-launch ordering, terminal publication, restart
   reconciliation, checkpointing, and launch failure.
 

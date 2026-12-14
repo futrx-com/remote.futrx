@@ -1,6 +1,6 @@
 package app
 
-import usertransport "github.com/futrx-com/remote.futrx.com/internal/features/user/transport"
+import usertransport "github.com/futrx-com/remote.futrx.com/internal/user/transport"
 
 // newUserRoutes returns the user directory routes.
 func newUserRoutes(deps Dependencies) *usertransport.Handler {

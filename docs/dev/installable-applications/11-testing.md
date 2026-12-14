@@ -40,20 +40,20 @@ release, so a malformed application never reaches a browser as a 404. The
 loader itself is tested in Remote:
 
 ```bash
-cd backend && go test ./internal/features/applications/...
+cd backend && go test ./internal/applications/...
 ```
 
 ## Backend tests
 
 ```bash
 cd backend
-go test ./internal/features/applications/tests/ -run 'Registry|Catalog|LoadApplication|Validate|Package|Install|Uninstall|Ensure' # catalog + installer
-go test ./internal/features/applications/tests/ -run 'Install|Scope|Upgrade|Package' # scoping + policy
-go test ./internal/features/applications/tests/ -run 'Host|Builder|Backend' # compiling and running backends
+go test ./internal/applications/tests/ -run 'Registry|Catalog|LoadApplication|Validate|Package|Install|Uninstall|Ensure' # catalog + installer
+go test ./internal/applications/tests/ -run 'Install|Scope|Upgrade|Package' # scoping + policy
+go test ./internal/applications/tests/ -run 'Host|Builder|Backend' # compiling and running backends
 go test -race ./internal/core/events/                         # typed publishers + dynamic event bus/bridge
 go test ./pkg/applications/...                               # the backend SDK
-go test -race ./internal/features/applications/tests ./pkg/applications/rpc # agent/runtime concurrency
-go test ./internal/features/applications/tests/ -run TestAgentApplications # agent tool transport
+go test -race ./internal/applications/tests ./pkg/applications/rpc # agent/runtime concurrency
+go test ./internal/applications/tests/ -run TestAgentApplications # agent tool transport
 go build ./... && go vet ./...
 ```
 
@@ -63,28 +63,28 @@ go build ./... && go vet ./...
 | `registry_backend_test.go` | `backend/` discovery, module-control-file rejection, host sibling inclusion, container-source exclusion, and every layout the registry refuses |
 | `registry_events_test.go` | publisher/subscription names, versions, canonical namespaces, and backend requirements |
 | `installer_test.go` | which `lxc` commands each scope issues — and, crucially, which it must **not** |
-| `features/applications/tests/ui_extensions_test.go` | which extensions a caller may load, and their install scope |
-| `features/applications/tests/backend_service_test.go` | who may call a backend, when, and what lifecycle does to its process |
-| `features/applications/tests/agent_runtime_test.go` | owner/project authority, idempotent requests, durable results, transcript pagination, scoped grants, trusted context, and background recovery |
-| `features/applications/tests/agent_tools_test.go` | expired grant removal before dispatch |
-| `features/applications/tests/agent_runtime_process_test.go` | an independent app and a background reminder fixture exercising the shared runtime through generated child processes and child-restart recovery |
-| `features/applications/tests/instance_locks_test.go` | nonblocking callback admission during lifecycle transitions |
-| `features/applications/tests/backendhost_host_test.go` | compiling, launching, one process per instance, restart, timeout, panic isolation, data retention |
-| `features/applications/tests/backendhost_events_test.go` | publication authorization, host-stamped identity, payload limits, runtime binding, and delivery |
-| `features/applications/tests/backendhost_builder_test.go` | fingerprinting and the generated module files |
-| `features/applications/tests/catalog_build_test.go` | an API importing a sibling lifecycle package, with container source excluded, compiled and called end to end |
+| `internal/applications/tests/ui_extensions_test.go` | which extensions a caller may load, and their install scope |
+| `internal/applications/tests/backend_service_test.go` | who may call a backend, when, and what lifecycle does to its process |
+| `internal/applications/tests/agent_runtime_test.go` | owner/project authority, idempotent requests, durable results, transcript pagination, scoped grants, trusted context, and background recovery |
+| `internal/applications/tests/agent_tools_test.go` | expired grant removal before dispatch |
+| `internal/applications/tests/agent_runtime_process_test.go` | an independent app and a background reminder fixture exercising the shared runtime through generated child processes and child-restart recovery |
+| `internal/applications/tests/instance_locks_test.go` | nonblocking callback admission during lifecycle transitions |
+| `internal/applications/tests/backendhost_host_test.go` | compiling, launching, one process per instance, restart, timeout, panic isolation, data retention |
+| `internal/applications/tests/backendhost_events_test.go` | publication authorization, host-stamped identity, payload limits, runtime binding, and delivery |
+| `internal/applications/tests/backendhost_builder_test.go` | fingerprinting and the generated module files |
+| `internal/applications/tests/catalog_build_test.go` | an API importing a sibling lifecycle package, with container source excluded, compiled and called end to end |
 | `pkg/applications/mux_test.go` | route matching, method fallbacks, request helpers |
 | `pkg/applications/rpc/events_test.go` | core-owned emitter binding and subscriber delivery across the backend RPC boundary |
 | `pkg/applications/rpc/agent_turns_test.go` | start/read/forget calls, typed error identity, and panic recovery across RPC |
 | `core/events/application_bus_test.go`, `application_bridge_test.go` | defensive payload copies and canonical version-1 core event envelopes |
-| `features/applications/tests/transport_backend_test.go` | which headers cross the boundary in each direction |
-| `features/applications/tests/transport_agent_test.go` | bearer-only access, forwarded method/path/query/body, and transport error status |
+| `internal/applications/tests/transport_backend_test.go` | which headers cross the boundary in each direction |
+| `internal/applications/tests/transport_agent_test.go` | bearer-only access, forwarded method/path/query/body, and transport error status |
 
-The `backendhost_*` tests in `internal/features/applications/tests` compile real backends with the Go toolchain, so they take
+The `backendhost_*` tests in `internal/applications/tests` compile real backends with the Go toolchain, so they take
 tens of seconds on a cold cache. `-short` skips exactly those:
 
 ```bash
-go test -short ./internal/features/applications/tests/
+go test -short ./internal/applications/tests/
 ```
 
 They also skip themselves on a host with no Go toolchain rather than failing.

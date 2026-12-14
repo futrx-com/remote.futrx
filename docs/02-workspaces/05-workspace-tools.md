@@ -94,11 +94,11 @@ line and column. Without one, the file downloads.
 
 ## Code map
 
-- Upload handler: [`backend/internal/features/workspacefiles/transport/uploads.go`](../../backend/internal/features/workspacefiles/transport/uploads.go)
+- Upload handler: [`backend/internal/workspacefiles/transport/uploads.go`](../../backend/internal/workspacefiles/transport/uploads.go)
 - File Manager application: [`applications/file-manager/`](https://github.com/futrx-com/remote-applications/tree/main/applications/f/file-manager/)
-- Shared chat file retrieval: [`backend/internal/features/workspacefiles/service/service.go`](../../backend/internal/features/workspacefiles/service/service.go)
+- Shared chat file retrieval: [`backend/internal/workspacefiles/service/service.go`](../../backend/internal/workspacefiles/service/service.go)
 - Terminal application: [`applications/terminal/`](https://github.com/futrx-com/remote-applications/tree/main/applications/t/terminal/)
 - Extension drawer host: [`frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx`](../../frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx)
 - Git History application: [`applications/git-history/`](https://github.com/futrx-com/remote-applications/tree/main/applications/g/git-history/)
-- Application web routes: [`backend/internal/features/applications/transport/web.go`](../../backend/internal/features/applications/transport/web.go)
+- Application web routes: [`backend/internal/applications/transport/web.go`](../../backend/internal/applications/transport/web.go)
 - Schedules UI: [`applications/scheduled-tasks/ui/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/ui/)

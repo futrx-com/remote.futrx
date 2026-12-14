@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
+	auth "github.com/futrx-com/remote.futrx.com/internal/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
-	auth "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 // actorTestDirectory registers only member@example.com, matching case- and

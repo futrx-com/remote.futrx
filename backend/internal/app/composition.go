@@ -6,33 +6,33 @@ import (
 	"fmt"
 	"time"
 
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/applications/service"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
+	"github.com/futrx-com/remote.futrx.com/internal/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	emailservice "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
-	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
-	harnessskills "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/skills"
-	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
-	pushservice "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
-	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	serverservice "github.com/futrx-com/remote.futrx.com/internal/features/server/service"
-	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	usersettingsservice "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
-	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	workspacefilesservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
-	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
+	emailservice "github.com/futrx-com/remote.futrx.com/internal/email/service"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/harness/service/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/harness/service/auth"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/harness/service/capability"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/harness/service/module"
+	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/harness/service/provisioning"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/harness/service/quota"
+	harnessskills "github.com/futrx-com/remote.futrx.com/internal/harness/service/skills"
+	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/previewaccess/service"
+	"github.com/futrx-com/remote.futrx.com/internal/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
+	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/projectshare/service"
+	pushservice "github.com/futrx-com/remote.futrx.com/internal/push/service"
+	runservice "github.com/futrx-com/remote.futrx.com/internal/run/service"
+	serverservice "github.com/futrx-com/remote.futrx.com/internal/server/service"
+	usageservice "github.com/futrx-com/remote.futrx.com/internal/usage/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/user/service"
+	usersettingsservice "github.com/futrx-com/remote.futrx.com/internal/usersettings/service"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/workspaceaccess/service"
+	workspacefilesservice "github.com/futrx-com/remote.futrx.com/internal/workspacefiles/service"
+	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/workspacehub/service"
 )
 
 // ChatStore is the complete persistence capability required at composition;
@@ -89,11 +89,11 @@ type ServiceDependencies struct {
 	// subscribed application backends.
 	ApplicationEvents applicationsservice.EventSource
 
-	// The server feature needs the running version and the checkout it
+	// The server module needs the running version and the checkout it
 	// updates; its terminal update events go to UpdateLifecycle. It keeps its
 	// update runs and weekly version-report state under DataDir, and its
 	// maintenance window gates new prompts and setup repairs. Server info
-	// reports DataDir and WorkspaceRoot. The other features that keep files
+	// reports DataDir and WorkspaceRoot. The other modules that keep files
 	// open their stores under DataDir too.
 	CurrentVersion  string
 	InstallDir      string
@@ -130,7 +130,7 @@ type AuthOptions struct {
 	SetupTokenTTL       time.Duration
 }
 
-// Services are every feature's service, built once by NewServices and shared
+// Services are every module's service, built once by NewServices and shared
 // by the HTTP handler, the background jobs, and the commands.
 type Services struct {
 	AccountAccess       *harnessaccountaccess.Service
@@ -178,7 +178,7 @@ type chatProjectResolver struct {
 	projects *projectservice.Service
 }
 
-// NewServices builds every feature's service over deps and connects them:
+// NewServices builds every module's service over deps and connects them:
 // each service gets the narrow interfaces it needs from the others, through
 // the adapters in this package. Background work it starts, such as the audit
 // janitor and application upgrades, stops with ctx.
@@ -318,7 +318,7 @@ func NewServices(ctx context.Context, deps ServiceDependencies) (Services, error
 		Users:    userService,
 		Presence: presenceService,
 	})
-	// The server feature is built before the prompt service because its
+	// The server module is built before the prompt service because its
 	// maintenance window is the prompt start gate.
 	serverService := newServerService(deps, auditLog)
 	promptOptions := []runservice.Option{
@@ -357,7 +357,7 @@ func NewServices(ctx context.Context, deps ServiceDependencies) (Services, error
 		harnesscapability.WithContainerStates(deps.ContainerStates),
 	)
 	// Handoffs save the images they take out of history in the chat's
-	// uploads folder, the way the workspace files feature saves uploads.
+	// uploads folder, the way the workspace files module saves uploads.
 	handoffMedia, err := workspacefilesservice.Open(deps.DataDir, workspacefilesservice.Config{}, workspacefilesservice.Dependencies{Chats: chatService})
 	if err != nil {
 		return Services{}, fmt.Errorf("init handoff media: %w", err)
@@ -448,7 +448,7 @@ func NewServices(ctx context.Context, deps ServiceDependencies) (Services, error
 	}
 
 	// The admin settings handler takes the Service (it manages the
-	// configuration); every feature that merely wants to send mail takes the
+	// configuration); every module that merely wants to send mail takes the
 	// Mailer facade. smtp.Client satisfies emailoutbound.Sender directly, so
 	// composition needs no adapter between the two.
 	emailService := newEmailService(deps.DataDir)

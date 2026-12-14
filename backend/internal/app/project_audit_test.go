@@ -9,21 +9,21 @@ import (
 	"testing"
 	"time"
 
+	auth "github.com/futrx-com/remote.futrx.com/internal/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/chat/service"
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	auth "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
-	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
-	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
+	projectstorage "github.com/futrx-com/remote.futrx.com/internal/project/storage"
+	projecttransport "github.com/futrx-com/remote.futrx.com/internal/project/transport"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/workspaceaccess/service"
 )
 
 // TestProjectCreateIsAudited is the end-to-end check on the whole path the
-// feature rests on: the auth middleware resolves the caller onto the request
+// module rests on: the auth middleware resolves the caller onto the request
 // context, the project service records against it, the file store appends a
 // JSONL line, and the admin read API returns it.
 func TestProjectCreateIsAudited(t *testing.T) {

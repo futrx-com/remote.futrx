@@ -23,15 +23,15 @@ const fixtureModule = "example.com/m"
 
 const goodReadme = "# Thing\n\nOwns things.\n"
 
-// goodFeature is a feature that follows every rule.
-func goodFeature(name string) map[string]string {
-	dir := "internal/features/" + name + "/"
-	root := "\"" + fixtureModule + "/internal/features/" + name + "\""
-	service := "\"" + fixtureModule + "/internal/features/" + name + "/service\""
-	storage := "\"" + fixtureModule + "/internal/features/" + name + "/storage\""
+// goodModule is a module that follows every rule.
+func goodModule(name string) map[string]string {
+	dir := "internal/" + name + "/"
+	root := "\"" + fixtureModule + "/internal/" + name + "\""
+	service := "\"" + fixtureModule + "/internal/" + name + "/service\""
+	storage := "\"" + fixtureModule + "/internal/" + name + "/storage\""
 	return map[string]string{
 		dir + "README.md":    goodReadme,
-		dir + "constants.go": "// Package " + name + " holds the feature's constants and errors.\npackage " + name + "\n\nconst Route = \"/x\"\n\nconst Limit = 3\n",
+		dir + "constants.go": "// Package " + name + " holds the module's constants and errors.\npackage " + name + "\n\nconst Route = \"/x\"\n\nconst Limit = 3\n",
 		dir + "errors.go":    "package " + name + "\n\nimport \"errors\"\n\nvar ErrMissing = errors.New(\"missing\")\n",
 		dir + "service/service.go": "// Package service owns things.\npackage service\n\nimport (\n\t" + root + "\n\t" + storage + "\n)\n\n" +
 			"// Service owns things.\ntype Service struct {\n\titems []string\n\tstore *storage.Store\n}\n\n" +
@@ -45,8 +45,8 @@ func goodFeature(name string) map[string]string {
 			"// serve answers a request.\nfunc (h *Handler) serve(http.ResponseWriter, *http.Request) {}\n",
 		dir + "tests/service_test.go": "package tests\n\nimport (\n\t\"testing\"\n\n\t" + service +
 			"\n)\n\nconst want = 3\n\nfunc TestNew(t *testing.T) { _ = service.New(); _ = want }\n",
-		"internal/app/" + name + ".go": "package app\n\nimport (\n\t_ \"" + fixtureModule + "/internal/features/" + name +
-			"/service\"\n\t_ \"" + fixtureModule + "/internal/features/" + name + "/transport\"\n)\n",
+		"internal/app/" + name + ".go": "package app\n\nimport (\n\t_ \"" + fixtureModule + "/internal/" + name +
+			"/service\"\n\t_ \"" + fixtureModule + "/internal/" + name + "/transport\"\n)\n",
 	}
 }
 
@@ -110,92 +110,112 @@ func formatViolations(vs []Violation) string {
 	return b.String()
 }
 
-func TestCompliantFeatureHasNoViolations(t *testing.T) {
-	got := checkModule(t, goodFeature("thing"))
+func TestCompliantModuleHasNoViolations(t *testing.T) {
+	got := checkModule(t, goodModule("thing"))
 	if len(got) != 0 {
 		t.Fatalf("expected no violations, got:\n%s", formatViolations(got))
 	}
 }
 
+// A new sibling of app, core and integration must be checked without registration.
+func TestModuleDiscovery(t *testing.T) {
+	got := checkModule(t, map[string]string{
+		"internal/stray.go":                    "package internal\n",
+		"internal/payments/README.md":          goodReadme,
+		"internal/app/README.md":               goodReadme,
+		"internal/core/README.md":              goodReadme,
+		"internal/integration/hostcli/host.go": "package hostcli\n",
+	})
+	expect(t, got,
+		Violation{Rule: ruleModuleLayout, Path: "internal/stray.go"},
+		Violation{Rule: ruleModuleLayout, Path: "internal/payments", Detail: "missing service/"},
+		Violation{Rule: ruleModuleTests, Path: "internal/payments"},
+		Violation{Rule: ruleLegacyFreeze, Path: "internal/integration/hostcli/host.go"},
+	)
+	if len(got) != 4 {
+		t.Errorf("unexpected module discovery violations:\n%s", formatViolations(got))
+	}
+}
+
 func TestImportRules(t *testing.T) {
-	const f = "internal/features/thing/"
-	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
-		"internal/service/auth/auth.go":      "package auth\n",
-		"internal/stores/filething/store.go": "package filething\n",
-		f + "service/io.go":                  "package service\n\nimport (\n\t_ \"net/http\"\n\t_ \"" + fixtureModule + "/internal/features/thing/storage\"\n)\n",
-		f + "transport/peers.go": "package transport\n\nimport (\n\t_ \"" + fixtureModule + "/internal/features/other/service\"\n\t_ \"" +
-			fixtureModule + "/internal/features/other\"\n\t_ \"" + fixtureModule + "/internal/service/auth\"\n)\n",
+	const f = "internal/thing/"
+	files := merge(goodModule("thing"), goodModule("other"), map[string]string{
+		"internal/integration/auth/auth.go":       "package auth\n",
+		"internal/integration/filething/store.go": "package filething\n",
+		f + "service/io.go":                       "package service\n\nimport (\n\t_ \"net/http\"\n\t_ \"" + fixtureModule + "/internal/thing/storage\"\n)\n",
+		f + "transport/peers.go": "package transport\n\nimport (\n\t_ \"" + fixtureModule + "/internal/other/service\"\n\t_ \"" +
+			fixtureModule + "/internal/other\"\n\t_ \"" + fixtureModule + "/internal/integration/auth\"\n)\n",
 		f + "errors.go": "package thing\n\nimport (\n\t\"errors\"\n\t_ \"net/http\"\n\t_ \"" + fixtureModule +
-			"/internal/features/thing/service\"\n)\n\nvar ErrMissing = errors.New(\"missing\")\n",
-		f + "storage/leak.go": "package storage\n\nimport (\n\t_ \"" + fixtureModule + "/internal/features/thing/transport\"\n\t_ \"" +
-			fixtureModule + "/internal/stores/filething\"\n)\n",
-		f + "tests/peer_test.go": "package tests\n\nimport _ \"" + fixtureModule + "/internal/features/other/storage\"\n",
-		f + "storage/back.go":    "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing/service\"\n",
+			"/internal/thing/service\"\n)\n\nvar ErrMissing = errors.New(\"missing\")\n",
+		f + "storage/leak.go": "package storage\n\nimport (\n\t_ \"" + fixtureModule + "/internal/thing/transport\"\n\t_ \"" +
+			fixtureModule + "/internal/integration/filething\"\n)\n",
+		f + "tests/peer_test.go": "package tests\n\nimport _ \"" + fixtureModule + "/internal/other/storage\"\n",
+		f + "storage/back.go":    "package storage\n\nimport _ \"" + fixtureModule + "/internal/thing/service\"\n",
 	})
 	expect(t, checkModule(t, files),
-		Violation{Rule: ruleImports, Path: f + "storage/back.go", Detail: "internal/features/thing/service"},
+		Violation{Rule: ruleImports, Path: f + "storage/back.go", Detail: "internal/thing/service"},
 		Violation{Rule: ruleImports, Path: f + "service/io.go", Detail: "net/http"},
-		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/features/other/service"},
-		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/features/other"},
+		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/other/service"},
+		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/other"},
 		Violation{Rule: ruleImports, Path: f + "errors.go", Detail: "net/http"},
-		Violation{Rule: ruleImports, Path: f + "errors.go", Detail: "internal/features/thing/service"},
-		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/service/auth"},
-		Violation{Rule: ruleImports, Path: f + "storage/leak.go", Detail: "internal/features/thing/transport"},
-		Violation{Rule: ruleImports, Path: f + "storage/leak.go", Detail: "internal/stores/filething"},
-		Violation{Rule: ruleImports, Path: f + "tests/peer_test.go", Detail: "internal/features/other/storage"},
+		Violation{Rule: ruleImports, Path: f + "errors.go", Detail: "internal/thing/service"},
+		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/integration/auth"},
+		Violation{Rule: ruleImports, Path: f + "storage/leak.go", Detail: "internal/thing/transport"},
+		Violation{Rule: ruleImports, Path: f + "storage/leak.go", Detail: "internal/integration/filething"},
+		Violation{Rule: ruleImports, Path: f + "tests/peer_test.go", Detail: "internal/other/storage"},
 	)
 }
 
 func TestWiringRules(t *testing.T) {
-	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
-		"internal/service/billing/billing.go": "package billing\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
-		// internal/service no longer composes: internal/app replaced it.
-		"internal/service/billing/routes.go": "package billing\n\nimport _ \"" + fixtureModule + "/internal/features/thing/transport\"\n",
-		"internal/transport/routes.go":       "package transport\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
-		"internal/transport/routes_test.go":  "package transport\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
-		"internal/app/thing.go":              "package app\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
-		"cmd/rebuild/main.go":                "package main\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
-		"internal/app/other_extra.go":        "package app\n\nimport _ \"" + fixtureModule + "/internal/features/thing/transport\"\n",
-		"internal/core/storage/files.go":     "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing/service\"\n",
-		"internal/core/storage/names.go":     "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing\"\n",
-		"internal/core/helpers/x.go":         "package helpers\n",
+	files := merge(goodModule("thing"), goodModule("other"), map[string]string{
+		"internal/integration/billing/billing.go": "package billing\n\nimport _ \"" + fixtureModule + "/internal/thing/storage\"\n",
+		// Legacy integrations cannot register module routes.
+		"internal/integration/billing/routes.go":        "package billing\n\nimport _ \"" + fixtureModule + "/internal/thing/transport\"\n",
+		"internal/integration/transport/routes.go":      "package transport\n\nimport _ \"" + fixtureModule + "/internal/thing/storage\"\n",
+		"internal/integration/transport/routes_test.go": "package transport\n\nimport _ \"" + fixtureModule + "/internal/thing/storage\"\n",
+		"internal/app/thing.go":                         "package app\n\nimport _ \"" + fixtureModule + "/internal/thing/storage\"\n",
+		"cmd/rebuild/main.go":                           "package main\n\nimport _ \"" + fixtureModule + "/internal/thing/storage\"\n",
+		"internal/app/other_extra.go":                   "package app\n\nimport _ \"" + fixtureModule + "/internal/thing/transport\"\n",
+		"internal/core/storage/files.go":                "package storage\n\nimport _ \"" + fixtureModule + "/internal/thing/service\"\n",
+		"internal/core/storage/names.go":                "package storage\n\nimport _ \"" + fixtureModule + "/internal/thing\"\n",
+		"internal/core/helpers/x.go":                    "package helpers\n",
 		// Commands are composition roots, and a legacy test may assemble
 		// real implementations; legacy code outside the wiring may not.
-		"cmd/serve/main.go":                       "package main\n\nimport _ \"" + fixtureModule + "/internal/features/thing/integration/acme\"\n",
-		"internal/stores/filething/store_test.go": "package filething\n\nimport _ \"" + fixtureModule + "/internal/features/thing/integration/acme\"\n",
-		"internal/stores/filething/store.go":      "package filething\n\nimport _ \"" + fixtureModule + "/internal/features/thing/integration/acme\"\n",
+		"cmd/serve/main.go":                            "package main\n\nimport _ \"" + fixtureModule + "/internal/thing/integration/acme\"\n",
+		"internal/integration/filething/store_test.go": "package filething\n\nimport _ \"" + fixtureModule + "/internal/thing/integration/acme\"\n",
+		"internal/integration/filething/store.go":      "package filething\n\nimport _ \"" + fixtureModule + "/internal/thing/integration/acme\"\n",
 	})
 	got := checkModule(t, files)
 	expect(t, got,
-		Violation{Rule: ruleLegacyFreeze, Path: "internal/service/billing/billing.go"},
-		Violation{Rule: ruleWiring, Path: "internal/service/billing/billing.go", Detail: "internal/features/thing/storage"},
-		Violation{Rule: ruleLegacyFreeze, Path: "internal/service/billing/routes.go"},
-		Violation{Rule: ruleWiring, Path: "internal/service/billing/routes.go", Detail: "internal/features/thing/transport"},
-		Violation{Rule: ruleLegacyFreeze, Path: "internal/stores/filething/store.go"},
-		Violation{Rule: ruleWiring, Path: "internal/stores/filething/store.go", Detail: "internal/features/thing/integration/acme"},
-		Violation{Rule: ruleWiring, Path: "internal/transport/routes.go", Detail: "internal/features/thing/storage"},
-		Violation{Rule: ruleWiring, Path: "internal/app/thing.go", Detail: "internal/features/thing/storage"},
-		Violation{Rule: ruleWiring, Path: "cmd/rebuild/main.go", Detail: "internal/features/thing/storage"},
-		Violation{Rule: ruleAppWiring, Path: "internal/app/other_extra.go", Detail: "internal/features/thing/transport"},
-		Violation{Rule: ruleImports, Path: "internal/core/storage/files.go", Detail: "internal/features/thing/service"},
-		Violation{Rule: ruleImports, Path: "internal/core/storage/names.go", Detail: "internal/features/thing"},
+		Violation{Rule: ruleLegacyFreeze, Path: "internal/integration/billing/billing.go"},
+		Violation{Rule: ruleWiring, Path: "internal/integration/billing/billing.go", Detail: "internal/thing/storage"},
+		Violation{Rule: ruleLegacyFreeze, Path: "internal/integration/billing/routes.go"},
+		Violation{Rule: ruleWiring, Path: "internal/integration/billing/routes.go", Detail: "internal/thing/transport"},
+		Violation{Rule: ruleLegacyFreeze, Path: "internal/integration/filething/store.go"},
+		Violation{Rule: ruleWiring, Path: "internal/integration/filething/store.go", Detail: "internal/thing/integration/acme"},
+		Violation{Rule: ruleWiring, Path: "internal/integration/transport/routes.go", Detail: "internal/thing/storage"},
+		Violation{Rule: ruleWiring, Path: "internal/app/thing.go", Detail: "internal/thing/storage"},
+		Violation{Rule: ruleWiring, Path: "cmd/rebuild/main.go", Detail: "internal/thing/storage"},
+		Violation{Rule: ruleAppWiring, Path: "internal/app/other_extra.go", Detail: "internal/thing/transport"},
+		Violation{Rule: ruleImports, Path: "internal/core/storage/files.go", Detail: "internal/thing/service"},
+		Violation{Rule: ruleImports, Path: "internal/core/storage/names.go", Detail: "internal/thing"},
 		Violation{Rule: ruleCoreLayout, Path: "internal/core/helpers", Detail: "helpers"},
 	)
 	for _, v := range got {
-		if v.Rule == ruleWiring && v.Path == "internal/transport/routes_test.go" {
-			t.Errorf("a wiring test may build a feature's store: %+v", v)
+		if v.Rule == ruleWiring && v.Path == "internal/integration/transport/routes_test.go" {
+			t.Errorf("a wiring test may build a module's store: %+v", v)
 		}
 	}
 }
 
-func TestFeatureStructureRules(t *testing.T) {
-	const f = "internal/features/thing/"
-	files := goodFeature("thing")
+func TestModuleStructureRules(t *testing.T) {
+	const f = "internal/thing/"
+	files := goodModule("thing")
 	delete(files, f+"README.md")
 	delete(files, f+"tests/service_test.go")
 	files[f+"service/service_test.go"] = "package service\n"
 	files[f+"tests/fixture.go"] = "package tests\n"
-	files[f+"sub/feature.go"] = "package sub\n"
+	files[f+"sub/module.go"] = "package sub\n"
 	files[f+"loose.go"] = "package thing\n"
 	files[f+"service/Bad_Name.go"] = "package service\n"
 	files[f+"service/utils.go"] = "package service\n"
@@ -203,11 +223,11 @@ func TestFeatureStructureRules(t *testing.T) {
 	files[f+"storage/wrong.go"] = "package store\n"
 
 	expect(t, checkModule(t, files),
-		Violation{Rule: ruleFeatureReadme, Path: f + "README.md", Detail: "missing"},
-		Violation{Rule: ruleFeatureTests, Path: "internal/features/thing"},
+		Violation{Rule: ruleModuleReadme, Path: f + "README.md", Detail: "missing"},
+		Violation{Rule: ruleModuleTests, Path: "internal/thing"},
 		Violation{Rule: ruleTestPlacement, Path: f + "service/service_test.go"},
 		Violation{Rule: ruleTestPlacement, Path: f + "tests/fixture.go", Detail: "non-test file"},
-		Violation{Rule: ruleFeatureLayout, Path: f + "sub"},
+		Violation{Rule: ruleModuleLayout, Path: f + "sub"},
 		Violation{Rule: ruleFileName, Path: f + "service/Bad_Name.go"},
 		Violation{Rule: ruleBannedName, Path: f + "service/utils.go", Detail: "utils.go"},
 		Violation{Rule: ruleBannedName, Path: f + "service/ports.go", Detail: "ports.go"},
@@ -216,8 +236,8 @@ func TestFeatureStructureRules(t *testing.T) {
 }
 
 func TestCodeRules(t *testing.T) {
-	const f = "internal/features/thing/"
-	files := merge(goodFeature("thing"), map[string]string{
+	const f = "internal/thing/"
+	files := merge(goodModule("thing"), map[string]string{
 		f + "service/state.go": `package service
 
 import (
@@ -235,7 +255,7 @@ var cache = map[string]string{}
 
 var pattern = regexp.MustCompile("x")
 
-// Config is the feature's settings.
+// Config is the module's settings.
 type Config struct{}
 
 // CreatedEvent is published when a thing is created.
@@ -290,8 +310,8 @@ func load() {
 }
 
 func TestTypeFileRules(t *testing.T) {
-	const f = "internal/features/thing/"
-	files := merge(goodFeature("thing"), map[string]string{
+	const f = "internal/thing/"
+	files := merge(goodModule("thing"), map[string]string{
 		// Service is declared in service/service.go; its methods must be there too.
 		f + "service/extra.go": "package service\n\nfunc (s *Service) Extra() {}\n",
 		// A topic file may hold several types with methods.
@@ -317,8 +337,8 @@ func TestTypeFileRules(t *testing.T) {
 }
 
 func TestTypesFirstRules(t *testing.T) {
-	const f = "internal/features/thing/"
-	files := merge(goodFeature("thing"), map[string]string{
+	const f = "internal/thing/"
+	files := merge(goodModule("thing"), map[string]string{
 		// Types at the top, then a constructor and methods.
 		f + "service/settings.go": "package service\n\ntype Settings struct{}\n\ntype (\n\tTheme string\n\tMode string\n)\n\n" +
 			"func DefaultSettings() Settings { return Settings{} }\n\nfunc (t Theme) valid() bool { return t != \"\" }\n",
@@ -338,8 +358,8 @@ func TestTypesFirstRules(t *testing.T) {
 }
 
 func TestDocCommentRules(t *testing.T) {
-	const f = "internal/features/thing/"
-	files := merge(goodFeature("thing"), map[string]string{
+	const f = "internal/thing/"
+	files := merge(goodModule("thing"), map[string]string{
 		f + "service/item.go": `package service
 
 // Item is one thing.
@@ -386,18 +406,18 @@ func (b *Bare) reset() {}
 }
 
 func TestServiceEntryRules(t *testing.T) {
-	missingFile := goodFeature("thing")
-	delete(missingFile, "internal/features/thing/service/service.go")
-	missingFile["internal/features/thing/service/thing.go"] = "package service\n\ntype Service struct{}\n"
+	missingFile := goodModule("thing")
+	delete(missingFile, "internal/thing/service/service.go")
+	missingFile["internal/thing/service/thing.go"] = "package service\n\ntype Service struct{}\n"
 
-	noNew := merge(goodFeature("thing"), map[string]string{
-		"internal/features/thing/service/service.go": "package service\n\ntype Service struct{}\n\nfunc New() int { return 0 }\n",
+	noNew := merge(goodModule("thing"), map[string]string{
+		"internal/thing/service/service.go": "package service\n\ntype Service struct{}\n\nfunc New() int { return 0 }\n",
 	})
-	noType := merge(goodFeature("thing"), map[string]string{
-		"internal/features/thing/service/service.go": "package service\n\ntype Engine struct{}\n\nfunc New() *Engine { return &Engine{} }\n",
+	noType := merge(goodModule("thing"), map[string]string{
+		"internal/thing/service/service.go": "package service\n\ntype Engine struct{}\n\nfunc New() *Engine { return &Engine{} }\n",
 	})
 
-	const path = "internal/features/thing/service/service.go"
+	const path = "internal/thing/service/service.go"
 	for name, tc := range map[string]struct {
 		files  map[string]string
 		detail []string
@@ -405,7 +425,7 @@ func TestServiceEntryRules(t *testing.T) {
 		"missing file": {missingFile, []string{"missing file"}},
 		"no New":       {noNew, []string{"func New"}},
 		"no Service":   {noType, []string{"type Service", "func New"}},
-		"good":         {goodFeature("thing"), nil},
+		"good":         {goodModule("thing"), nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := checkModule(t, tc.files)
@@ -429,9 +449,9 @@ func TestServiceEntryRules(t *testing.T) {
 }
 
 func TestBaselineOnlyShrinks(t *testing.T) {
-	files := merge(goodFeature("thing"), map[string]string{
-		"internal/service/a/a.go": "package a\n",
-		"internal/service/b/b.go": "package b\n",
+	files := merge(goodModule("thing"), map[string]string{
+		"internal/integration/a/a.go": "package a\n",
+		"internal/integration/b/b.go": "package b\n",
 	})
 	root := writeModule(t, files)
 	var out bytes.Buffer
@@ -448,7 +468,7 @@ func TestBaselineOnlyShrinks(t *testing.T) {
 	}
 
 	// A new legacy file is a new violation the baseline does not cover.
-	newFile := filepath.Join(root, "internal/service/c/c.go")
+	newFile := filepath.Join(root, "internal/integration/c/c.go")
 	if err := os.MkdirAll(filepath.Dir(newFile), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +476,7 @@ func TestBaselineOnlyShrinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := run([]string{"--root", root, "--baseline", filepath.Join(root, baselineFile)}, &out, &out); code != 1 || !strings.Contains(out.String(), "internal/service/c/c.go") {
+	if code := run([]string{"--root", root, "--baseline", filepath.Join(root, baselineFile)}, &out, &out); code != 1 || !strings.Contains(out.String(), "internal/integration/c/c.go") {
 		t.Fatalf("new legacy file should fail the check, got:\n%s", out.String())
 	}
 	out.Reset()
@@ -468,7 +488,7 @@ func TestBaselineOnlyShrinks(t *testing.T) {
 	}
 
 	// Moving a legacy file out leaves a stale entry until --prune removes it.
-	if err := os.Remove(filepath.Join(root, "internal/service/a/a.go")); err != nil {
+	if err := os.Remove(filepath.Join(root, "internal/integration/a/a.go")); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()
@@ -483,87 +503,87 @@ func TestBaselineOnlyShrinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].Path != "internal/service/b/b.go" {
-		t.Fatalf("baseline after prune = %+v, want only internal/service/b/b.go", entries)
+	if len(entries) != 1 || entries[0].Path != "internal/integration/b/b.go" {
+		t.Fatalf("baseline after prune = %+v, want only internal/integration/b/b.go", entries)
 	}
 }
 
 func TestServiceLayerRules(t *testing.T) {
-	const f = "internal/features/thing/"
-	thing := fixtureModule + "/internal/features/thing"
-	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
-		"internal/features/bare/README.md":          goodReadme,
-		"internal/features/bare/tests/bare_test.go": "package tests\n",
-		f + "transport/renamed.go":                  "package transport\n\nimport svc \"" + thing + "/service\"\n\nvar _ = svc.New\n",
-		f + "transport/root.go":                     "package transport\n\nimport th \"" + thing + "\"\n\nvar _ = th.Limit\n",
-		"internal/features/other/service/peer.go": "package service\n\nimport (\n\t\"" + thing + "\"\n\t\"" + thing +
+	const f = "internal/thing/"
+	thing := fixtureModule + "/internal/thing"
+	files := merge(goodModule("thing"), goodModule("other"), map[string]string{
+		"internal/bare/README.md":          goodReadme,
+		"internal/bare/tests/bare_test.go": "package tests\n",
+		f + "transport/renamed.go":         "package transport\n\nimport svc \"" + thing + "/service\"\n\nvar _ = svc.New\n",
+		f + "transport/root.go":            "package transport\n\nimport th \"" + thing + "\"\n\nvar _ = th.Limit\n",
+		"internal/other/service/peer.go": "package service\n\nimport (\n\t\"" + thing + "\"\n\t\"" + thing +
 			"/service\"\n)\n\nvar _ = thing.ErrMissing\n\nvar _ = service.New\n",
-		"internal/service/legacy/legacy.go": "package legacy\n\nimport serviceThing \"" + thing + "/service\"\n\nvar _ = serviceThing.New\n",
+		"internal/integration/legacy/legacy.go": "package legacy\n\nimport serviceThing \"" + thing + "/service\"\n\nvar _ = serviceThing.New\n",
 	})
 	got := checkModule(t, files)
 	expect(t, got,
-		Violation{Rule: ruleFeatureLayout, Path: "internal/features/bare", Detail: "missing service/"},
-		Violation{Rule: ruleImportName, Path: f + "transport/renamed.go", Detail: "internal/features/thing/service"},
-		Violation{Rule: ruleImportName, Path: f + "transport/root.go", Detail: "internal/features/thing"},
-		Violation{Rule: ruleImportName, Path: "internal/features/other/service/peer.go", Detail: "internal/features/thing/service"},
+		Violation{Rule: ruleModuleLayout, Path: "internal/bare", Detail: "missing service/"},
+		Violation{Rule: ruleImportName, Path: f + "transport/renamed.go", Detail: "internal/thing/service"},
+		Violation{Rule: ruleImportName, Path: f + "transport/root.go", Detail: "internal/thing"},
+		Violation{Rule: ruleImportName, Path: "internal/other/service/peer.go", Detail: "internal/thing/service"},
 	)
 	for _, v := range got {
 		switch {
-		case v.Rule == ruleImportName && strings.HasPrefix(v.Path, "internal/service/"):
+		case v.Rule == ruleImportName && strings.HasPrefix(v.Path, "internal/integration/"):
 			t.Errorf("legacy folders keep their own import names: %+v", v)
-		case v.Rule == ruleImportName && v.Detail == "internal/features/thing" && strings.HasSuffix(v.Path, "peer.go"):
-			t.Errorf("a feature's root imported under its own name is fine: %+v", v)
+		case v.Rule == ruleImportName && v.Detail == "internal/thing" && strings.HasSuffix(v.Path, "peer.go"):
+			t.Errorf("a module's root imported under its own name is fine: %+v", v)
 		case v.Rule == ruleImports && strings.HasSuffix(v.Path, "peer.go"):
-			t.Errorf("a service may use another feature's constants, errors, and service: %+v", v)
+			t.Errorf("a service may use another module's constants, errors, and service: %+v", v)
 		}
 	}
 }
 
-// A feature may split service/ into subpackages. Each keeps its own constants
-// and errors, is imported under its folder name inside the feature and as
-// <feature><folder> outside it, and declares Service and New only where it
-// has a service.go. Its tests live in tests/ like any feature's: one beside
+// A module may split service/ into subpackages. Each keeps its own constants
+// and errors, is imported under its folder name inside the module and as
+// <module><folder> outside it, and declares Service and New only where it
+// has a service.go. Its tests live in tests/ like any module's: one beside
 // the code is reported.
 func TestSplitServiceRules(t *testing.T) {
-	const h = "internal/features/harness/"
-	harness := fixtureModule + "/internal/features/harness"
-	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
-		"internal/stores/filething/store.go": "package filething\n",
-		h + "README.md":                      goodReadme,
-		h + "service/registry.go":            "package service\n\n// Registry lists providers.\ntype Registry struct{}\n",
-		h + "service/constants.go":           "package service\n\nconst Limit = 3\n",
-		h + "service/errors.go":              "package service\n\nimport \"errors\"\n\nvar ErrMissing = errors.New(\"missing\")\n",
-		h + "service/auth/constants.go":      "package auth\n\nconst Timeout = 1\n",
+	const h = "internal/harness/"
+	harness := fixtureModule + "/internal/harness"
+	files := merge(goodModule("thing"), goodModule("other"), map[string]string{
+		"internal/integration/filething/store.go": "package filething\n",
+		h + "README.md":                 goodReadme,
+		h + "service/registry.go":       "package service\n\n// Registry lists providers.\ntype Registry struct{}\n",
+		h + "service/constants.go":      "package service\n\nconst Limit = 3\n",
+		h + "service/errors.go":         "package service\n\nimport \"errors\"\n\nvar ErrMissing = errors.New(\"missing\")\n",
+		h + "service/auth/constants.go": "package auth\n\nconst Timeout = 1\n",
 		h + "service/auth/vault.go": "package auth\n\nimport \"" + harness + "/service\"\n\n" +
 			"const Retries = 2\n\n// Vault keeps accounts.\ntype Vault struct{ registry *service.Registry }\n",
 		h + "service/auth/service.go":     "package auth\n\n// Engine signs in.\ntype Engine struct{}\n",
-		h + "service/auth/vault_test.go":  "package auth\n\nimport _ \"" + fixtureModule + "/internal/stores/filething\"\n",
+		h + "service/auth/vault_test.go":  "package auth\n\nimport _ \"" + fixtureModule + "/internal/integration/filething\"\n",
 		h + "tests/auth_test.go":          "package tests\n",
 		h + "service/auth/deep/nested.go": "package deep\n",
 		h + "service/quota/service.go": "package quota\n\n// Service keeps readings.\ntype Service struct{}\n\n" +
 			"// New returns a Service.\nfunc New() *Service { return &Service{} }\n",
-		h + "service/quota/renamed.go":                 "package quota\n\nimport harnessauth \"" + harness + "/service/auth\"\n\nvar _ harnessauth.Vault\n",
-		h + "service/quota/sibling.go":                 "package quota\n\nimport \"" + harness + "/service/auth\"\n\nvar _ auth.Vault\n",
-		"internal/features/other/service/wrong.go":     "package service\n\nimport \"" + harness + "/service/auth\"\n\nvar _ auth.Vault\n",
-		"internal/features/other/service/right.go":     "package service\n\nimport harnessauth \"" + harness + "/service/auth\"\n\nvar _ harnessauth.Vault\n",
-		"internal/features/thing/service/constants.go": "package service\n\nconst Extra = 1\n",
+		h + "service/quota/renamed.go":        "package quota\n\nimport harnessauth \"" + harness + "/service/auth\"\n\nvar _ harnessauth.Vault\n",
+		h + "service/quota/sibling.go":        "package quota\n\nimport \"" + harness + "/service/auth\"\n\nvar _ auth.Vault\n",
+		"internal/other/service/wrong.go":     "package service\n\nimport \"" + harness + "/service/auth\"\n\nvar _ auth.Vault\n",
+		"internal/other/service/right.go":     "package service\n\nimport harnessauth \"" + harness + "/service/auth\"\n\nvar _ harnessauth.Vault\n",
+		"internal/thing/service/constants.go": "package service\n\nconst Extra = 1\n",
 	})
 	got := checkModule(t, files)
 	expect(t, got,
 		Violation{Rule: ruleConstPlacement, Path: h + "service/auth/vault.go", Detail: "Retries"},
 		Violation{Rule: ruleServiceEntry, Path: h + "service/auth/service.go", Detail: "type Service"},
 		Violation{Rule: ruleServiceEntry, Path: h + "service/auth/service.go", Detail: "func New"},
-		Violation{Rule: ruleImports, Path: h + "service/auth/vault_test.go", Detail: "internal/stores/filething"},
+		Violation{Rule: ruleImports, Path: h + "service/auth/vault_test.go", Detail: "internal/integration/filething"},
 		Violation{Rule: ruleTestPlacement, Path: h + "service/auth/vault_test.go"},
-		Violation{Rule: ruleFeatureLayout, Path: h + "service/auth/deep"},
-		Violation{Rule: ruleImportName, Path: h + "service/quota/renamed.go", Detail: "internal/features/harness/service/auth"},
-		Violation{Rule: ruleImportName, Path: "internal/features/other/service/wrong.go", Detail: "internal/features/harness/service/auth"},
-		Violation{Rule: ruleConstPlacement, Path: "internal/features/thing/service/constants.go", Detail: "Extra"},
+		Violation{Rule: ruleModuleLayout, Path: h + "service/auth/deep"},
+		Violation{Rule: ruleImportName, Path: h + "service/quota/renamed.go", Detail: "internal/harness/service/auth"},
+		Violation{Rule: ruleImportName, Path: "internal/other/service/wrong.go", Detail: "internal/harness/service/auth"},
+		Violation{Rule: ruleConstPlacement, Path: "internal/thing/service/constants.go", Detail: "Extra"},
 	)
 	for _, v := range got {
 		switch {
-		case v.Rule == ruleFeatureTests && v.Path == "internal/features/harness":
-			t.Errorf("the feature's tests/ holds a test: %+v", v)
+		case v.Rule == ruleModuleTests && v.Path == "internal/harness":
+			t.Errorf("the module's tests/ holds a test: %+v", v)
 		case v.Rule == ruleServiceEntry && v.Path == h+"service/service.go":
 			t.Errorf("a split service/ needs no root service.go: %+v", v)
 		case v.Rule == ruleServiceEntry && strings.HasPrefix(v.Path, h+"service/quota/"):
@@ -580,32 +600,32 @@ func TestSplitServiceRules(t *testing.T) {
 }
 
 // An integration package may build on another integration package of its own
-// feature, such as a shared CLI runtime, but never on another feature's.
-func TestIntegrationSharesWithinItsFeature(t *testing.T) {
-	const f = "internal/features/thing/"
-	thing := fixtureModule + "/internal/features/thing"
-	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
+// module, such as a shared CLI runtime, but never on another module's.
+func TestIntegrationSharesWithinItsModule(t *testing.T) {
+	const f = "internal/thing/"
+	thing := fixtureModule + "/internal/thing"
+	files := merge(goodModule("thing"), goodModule("other"), map[string]string{
 		f + "integration/runtime/process.go": "package runtime\n\n// Process runs a command.\ntype Process struct{}\n",
 		f + "integration/cli/cli.go": "package cli\n\nimport \"" + thing + "/integration/runtime\"\n\n" +
 			"// CLI wraps a process.\ntype CLI struct{ process runtime.Process }\n",
-		"internal/features/other/integration/peer/peer.go": "package peer\n\nimport _ \"" + thing + "/integration/runtime\"\n",
+		"internal/other/integration/peer/peer.go": "package peer\n\nimport _ \"" + thing + "/integration/runtime\"\n",
 	})
 	got := checkModule(t, files)
-	expect(t, got, Violation{Rule: ruleImports, Path: "internal/features/other/integration/peer/peer.go", Detail: "internal/features/thing/integration/runtime"})
+	expect(t, got, Violation{Rule: ruleImports, Path: "internal/other/integration/peer/peer.go", Detail: "internal/thing/integration/runtime"})
 	for _, v := range got {
 		if v.Rule == ruleImports && v.Path == f+"integration/cli/cli.go" {
-			t.Errorf("an integration may import its own feature's integration packages: %+v", v)
+			t.Errorf("an integration may import its own module's integration packages: %+v", v)
 		}
 	}
 }
 
-// core/version is a core area, and a feature's service/ may import it like
+// core/version is a core area, and a module's service/ may import it like
 // core/access, core/audit, and core/events. The widening is for service/
 // only: storage/ still reaches core through core/storage alone.
 func TestCoreVersionIsSharedWithServices(t *testing.T) {
-	const f = "internal/features/thing/"
+	const f = "internal/thing/"
 	coreVersion := "\"" + fixtureModule + "/internal/core/version\""
-	files := merge(goodFeature("thing"), map[string]string{
+	files := merge(goodModule("thing"), map[string]string{
 		"internal/core/version/release.go": "// Package version orders release tags.\npackage version\n\n" +
 			"// Release is a parsed release tag.\ntype Release []int\n",
 		f + "service/release.go": "package service\n\nimport coreversion " + coreVersion + "\n\n" +
@@ -633,17 +653,17 @@ func TestCoreVersionIsSharedWithServices(t *testing.T) {
 	}
 }
 
-func TestAppTestsMayWireSeveralFeatures(t *testing.T) {
+func TestAppTestsMayWireSeveralModules(t *testing.T) {
 	importOne := func(path string) string {
 		return "package app\n\nimport _ \"" + fixtureModule + path + "\"\n"
 	}
-	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
-		"internal/app/thing.go":        importOne("/internal/features/thing/transport"),
-		"internal/app/other_wiring.go": importOne("/internal/features/thing/storage"),
-		"internal/app/routes_test.go": "package app\n\nimport (\n\t_ \"" + fixtureModule + "/internal/features/thing/transport\"\n\t_ \"" +
-			fixtureModule + "/internal/features/other/storage\"\n)\n",
+	files := merge(goodModule("thing"), goodModule("other"), map[string]string{
+		"internal/app/thing.go":        importOne("/internal/thing/transport"),
+		"internal/app/other_wiring.go": importOne("/internal/thing/storage"),
+		"internal/app/routes_test.go": "package app\n\nimport (\n\t_ \"" + fixtureModule + "/internal/thing/transport\"\n\t_ \"" +
+			fixtureModule + "/internal/other/storage\"\n)\n",
 	})
 	expect(t, checkModule(t, files),
-		Violation{Rule: ruleAppWiring, Path: "internal/app/other_wiring.go", Detail: "internal/features/thing/storage"},
+		Violation{Rule: ruleAppWiring, Path: "internal/app/other_wiring.go", Detail: "internal/thing/storage"},
 	)
 }

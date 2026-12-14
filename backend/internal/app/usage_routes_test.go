@@ -6,14 +6,14 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/chat"
+	projecttransport "github.com/futrx-com/remote.futrx.com/internal/project/transport"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
-	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
-	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
+	usageservice "github.com/futrx-com/remote.futrx.com/internal/usage/service"
+	usagestorage "github.com/futrx-com/remote.futrx.com/internal/usage/storage"
+	usagetransport "github.com/futrx-com/remote.futrx.com/internal/usage/transport"
 )
 
 // noChats is a chat directory with no chats, so a rebuild succeeds empty.

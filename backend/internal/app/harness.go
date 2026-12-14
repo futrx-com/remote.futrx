@@ -1,17 +1,17 @@
 package app
 
 import (
+	authservice "github.com/futrx-com/remote.futrx.com/internal/auth/service"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
-	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/skillfolders"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	harnessskills "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/skills"
-	harnesstransport "github.com/futrx-com/remote.futrx.com/internal/features/harness/transport"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/harness/integration/builtin"
+	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/harness/integration/process"
+	"github.com/futrx-com/remote.futrx.com/internal/harness/integration/skillfolders"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/harness/service/module"
+	harnessskills "github.com/futrx-com/remote.futrx.com/internal/harness/service/skills"
+	harnesstransport "github.com/futrx-com/remote.futrx.com/internal/harness/transport"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
 )
 
 // newHarnessRoutes builds the harness routes and the sign-in status socket
@@ -43,7 +43,7 @@ func newHarnessRoutes(
 
 // CompiledHarnesses returns the catalog of the harness CLIs compiled into
 // Remote for host. cmd/remote builds the server's own; pkg/harnesstest hands
-// it to the tests of other features, which may not import the harness
+// it to the tests of other modules, which may not import the harness
 // integrations.
 func CompiledHarnesses(host coreconfig.Host) (*harnessmodule.Catalog, error) {
 	return harnessbuiltin.NewCatalog(host)

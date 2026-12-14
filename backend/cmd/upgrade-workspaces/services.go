@@ -2,9 +2,9 @@ package main
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/app"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/applications/service"
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/project/service"
 )
 
 // workspaceServices are the project and application services the upgrade

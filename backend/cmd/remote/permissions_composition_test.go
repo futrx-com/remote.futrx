@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/project"
 )
 
 // membershipAccess answers HasAccess from a fixed set of "<project>/<email>"

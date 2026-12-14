@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
-	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/chat"
+	chatstorage "github.com/futrx-com/remote.futrx.com/internal/chat/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/usage"
+	usagestorage "github.com/futrx-com/remote.futrx.com/internal/usage/storage"
 )
 
 func TestRebuildReadsSQLiteAndNeverRecreatesLegacyIndex(t *testing.T) {

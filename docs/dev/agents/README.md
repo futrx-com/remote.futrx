@@ -51,9 +51,9 @@ policy. Shared services enforce scope and feature declarations and apply
 provisioning without provider-specific branches.
 
 The services layer owns the provider-neutral contracts in
-`internal/features/harness/service`. Its subpackages own provisioning policy, module
+`internal/harness/service`. Its subpackages own provisioning policy, module
 construction, authentication lifecycle, capability aggregation, and project
-preparation. `internal/features/harness/integration` contains concrete CLI, protocol,
+preparation. `internal/harness/integration` contains concrete CLI, protocol,
 parser, auth, and profile adapters plus their shared process/LXC execution
 mechanics. `internal/core/config` reads the environment once at startup, and
 the harness's fixed settings are constants in its `constants.go`; the wiring
