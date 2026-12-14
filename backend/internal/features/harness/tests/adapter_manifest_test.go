@@ -41,7 +41,7 @@ func adapterDeviceCodeManifest() adapter.Manifest {
 				Timeout:     16 * time.Minute,
 				CodeTTL:     15 * time.Minute,
 			},
-			Credentials:   adapter.Credentials{Files: []string{"auth.json"}, Refreshed: true, StripEnv: []string{"ACME_API_KEY"}},
+			Credentials:   adapter.Credentials{Files: []string{"auth.json"}, AuthPolicy: adapter.FileOAuth(), StripEnv: []string{"ACME_API_KEY"}},
 			SavedAccounts: true,
 		}}},
 		Home:  adapter.Home{Dir: ".acme", EnvVar: "ACME_HOME", Shared: []string{"config.toml", "skills"}},

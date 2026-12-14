@@ -132,7 +132,7 @@ func (p *provider) ID() service.ProviderID {
 // adapter's ContextExporter instead of a turn. The caller must be allowed
 // to use the login, before and again after the turn is prepared; a resume
 // that may only continue in its account's isolated home must find its
-// session there. After a successful run, a login the run refreshed is
+// session there. After execution, a login the CLI rotated is
 // copied back; a failure there is only logged.
 func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
 	if emit == nil {
@@ -160,7 +160,7 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 		}
 	}
 	err = p.execute(ctx, t)
-	if err == nil {
+	if err == nil || (t.home != nil && p.method.Credentials.Refreshed) {
 		p.copyBack(t)
 	}
 	return err
@@ -170,6 +170,12 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 // req names, giving it a Machine there. A project whose runs use the host's
 // login (projectsUseHostLogin) gets the host's catalog.
 func (p *provider) Capabilities(ctx context.Context, req service.CapabilityRequest) (service.Capabilities, error) {
+	if p.method.Credentials.OfflineDiscovery {
+		return p.fallbackCatalog(ctx, nil)
+	}
+	if p.method.Credentials.Exclusive && p.store != nil {
+		return p.managedCatalog(ctx)
+	}
 	var machine *Machine
 	if strings.TrimSpace(req.ContainerName) == "" || p.projectsUseHostLogin() {
 		// Probes start in the user's home: the CLI home may not exist yet.
@@ -190,6 +196,85 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 		caps.Provider = p.manifest.ID
 	}
 	return caps, err
+}
+
+// managedCatalog never starts a probe inside a project with an independent
+// copy of a rotating login. Busy accounts use the adapter's offline catalog.
+func (p *provider) managedCatalog(ctx context.Context) (service.Capabilities, error) {
+	id := p.store.accounts.AccountsSnapshot().ActiveAccountID
+	var caps service.Capabilities
+	var err error
+	read := func(login adapter.Login) { caps, err = p.harness.Capabilities(ctx, login) }
+	var started bool
+	if id == "" {
+		started = p.store.accounts.WithIdleHostLogin("", func() {
+			read(adapter.Login{Method: p.method.ID, Machine: hostMachine(p.manifest, p.method, p.host, p.host.Home)})
+		})
+	} else {
+		started = p.store.accounts.WithIdleIsolatedAccount(id, func() {
+			if setupErr := p.probeAccount(ctx, id, "catalog", read); setupErr != nil {
+				caps, err = p.fallbackCatalog(ctx, setupErr)
+			}
+		})
+	}
+	if !started {
+		return p.fallbackCatalog(ctx, auth.ErrAccountInUse)
+	}
+	if caps.Provider == "" {
+		caps.Provider = p.manifest.ID
+	}
+	return caps, err
+}
+
+// fallbackCatalog gives the adapter no CLI to start. Keep its built-in
+// choices available while a live catalog cannot safely be read.
+func (p *provider) fallbackCatalog(ctx context.Context, reason error) (service.Capabilities, error) {
+	caps, err := p.harness.Capabilities(ctx, adapter.Login{Method: p.method.ID})
+	caps.Provider = p.manifest.ID
+	if reason != nil {
+		return caps, reason
+	}
+	return caps, err
+}
+
+// probeAccount gives a quota or model probe an isolated login under the
+// caller's idle-account reservation. Reconcile before removing the home,
+// including when a probe fails after the CLI renewed its token.
+func (p *provider) probeAccount(ctx context.Context, id, purpose string, read func(adapter.Login)) error {
+	saved, _, err := p.store.accounts.CredentialForRun(ctx, id)
+	if err != nil {
+		return err
+	}
+	root, home, err := p.store.privateHome(purpose)
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(root)
+	files := homeLoginFiles(p.method, home)
+	if err := p.store.writeLogin(files, saved.Credential); err != nil {
+		return err
+	}
+	if err := p.store.placeSettings(home); err != nil {
+		return err
+	}
+	read(adapter.Login{Method: p.method.ID, AccountID: id, Machine: p.store.machine(home, root)})
+	p.captureLogin(saved, files, purpose)
+	return nil
+}
+
+// captureLogin uses a fresh timeout so cancellation does not discard a
+// completed rotation. AccountService validates identity and rejects stale writes.
+func (p *provider) captureLogin(saved auth.RunCredential, files loginFiles, operation string) {
+	login, err := p.store.readLogin(files)
+	if err != nil {
+		log.Printf("%s[%s] read account login: %v", p.manifest.ID, operation, err)
+		return
+	}
+	p.withTimeout(func(ctx context.Context) {
+		if err := p.store.accounts.CaptureRunCredential(ctx, saved, login); err != nil {
+			log.Printf("%s[%s] keep refreshed login: %v", p.manifest.ID, operation, err)
+		}
+	})
 }
 
 // settingsAssets returns the sign-in method's Settings files, read from the
@@ -668,7 +753,9 @@ func (p *provider) export(ctx context.Context, t *turn) error {
 	return nil
 }
 
-// copyBack keeps a login a successful turn refreshed. A turn on a saved
+// copyBack reconciles the login before releasing the account. A failed
+// saved-account turn can rotate credentials too. Never copy an unvalidated
+// failed default login over the canonical host files. A turn on a saved
 // account copies its isolated home's login back from the project container
 // and offers it to that account, which keeps it once the adapter validates
 // it as the same account. A turn on the default login copies a refreshed
@@ -685,16 +772,7 @@ func (p *provider) copyBack(t *turn) {
 				}
 			})
 		}
-		login, err := p.store.readLogin(t.home.files)
-		if err != nil {
-			log.Printf("%s[%s] read the account login after the run: %v", p.manifest.ID, t.req.ConversationID, err)
-			return
-		}
-		p.withTimeout(func(ctx context.Context) {
-			if err := p.store.accounts.CaptureRunCredential(ctx, *t.grant.account, login); err != nil {
-				log.Printf("%s[%s] keep the account login after the run: %v", p.manifest.ID, t.req.ConversationID, err)
-			}
-		})
+		p.captureLogin(*t.grant.account, t.home.files, t.req.ConversationID)
 		return
 	}
 	if container != "" && p.method.Credentials.Refreshed && p.collector != nil && !p.credentials.Empty() {

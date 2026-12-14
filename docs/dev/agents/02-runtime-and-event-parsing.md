@@ -151,19 +151,17 @@ secrets even when the runtime key is later discarded as invalid. The adapter
 still owns its binary, arguments, stdin or positional prompt, and execution
 protocol.
 
-After a successful run, Claude, Codex, and Kimi make a best-effort credential
-sync from the container. Its application-wide timeout currently defaults to
-30 seconds through `config.HarnessOptions`. For Claude and Kimi, the adapter
-bridge does it because their logins are `Refreshed`, one run at a time; a
-Claude run on a saved account copies its isolated home's login back and
-offers it to that account. Antigravity's login is not refreshed, so nothing
-is copied back.
+For saved Claude, Codex and Kimi accounts, Remote checks the private login
+after execution, including failure or cancellation. The CLI can renew before
+returning an error. The runner validates changes before releasing the account.
+Legacy host logins sync only after success. The sync timeout defaults to
+30 seconds through `config.HarnessOptions`.
 
 Factories express only real policy differences:
 
 | Provider | Credentials | Skill-link failure | Browser assets | Browser MCP/core |
 | --- | --- | --- | --- | --- |
-| Claude | Seed `.credentials.json` and `.claude.json` from the host, also when the container starts, newer copy winning, after removing the old `claude-auth` device; a saved account's isolated home instead (built by the adapter bridge from `Credentials.Files`, `SeedOnLaunch`, and `LegacyDevices`) | Best effort | Not used | Not used |
+| Claude | Seed `.credentials.json` and `.claude.json` from the host, at run time only, newer copy winning, after removing the old `claude-auth` device; a saved account's isolated home instead (built by the adapter bridge from `Credentials.Files`, `SeedOnLaunch`, and `LegacyDevices`) | Best effort | Not used | Not used |
 | Codex | Reject host API-key auth, then seed | Fatal | Best effort | Required when Browser is enabled |
 | Claude Code or Codex with another vendor's models (`withclaude-*`, `withcodex-*`) | No login files; the chat's saved API key reaches the run in a variable (`ANTHROPIC_AUTH_TOKEN` for `withclaude-*`, the vendor's key variable for `withcodex-*`) | Fatal for `withclaude-*`; best effort for `withcodex-*` | Not used | Not used |
 | Kimi | Seed/synchronize its login folder, newer copy winning (built by the adapter bridge from `Credentials.Directory`) | Best effort | Best effort | Not used |

@@ -158,6 +158,31 @@ copied back to the account it came from, which keeps it only once it
 validates as the same account. Plan limits are read for each account in a
 private home, never while a run uses it.
 
+### Choosing a credential policy
+
+Set `Credentials.AuthPolicy` on the sign-in method. The choice applies to
+the account across chats and projects. Keep provider-specific file layouts,
+identity and validation in the adapter.
+
+| Login | Policy |
+| --- | --- |
+| A CLI that can invalidate the previous token when it renews | `adapter.ManagedOAuth()` (Claude, Codex and Kimi) |
+| Independently renewable files | `adapter.FileOAuth()` |
+| Static files like Antigravity's, API keys, external or no login | Leave the policy at its zero value. The existing sign-in kind handles delivery. |
+
+Managed OAuth requires saved accounts and forbids launch seeding. It reserves
+the account before reading its credential, holds it through CLI execution and
+validation, and then wakes waiting runs. A CLI can renew during a failed or
+canceled turn. The runner checks a saved login after those exits too. A
+legacy login without a saved account still copies back only on success.
+
+Model and quota probes use a temporary home while the saved account is idle.
+When it is busy, usage skips it and discovery requests the adapter's fallback
+catalog with a nil Machine. An adapter can set `policy.OfflineDiscovery = true`
+to always use that fallback. Implement `Capabilities` for a nil Machine
+before selecting either option. Never start a second CLI in a project's
+default home to work around a busy login.
+
 ## Input
 
 A user message is a `Message`: its parts, in order. Text works everywhere;
@@ -382,7 +407,7 @@ func (Adapter) Manifest() adapter.Manifest {
 			ID: "subscription", Label: "Acme subscription", Kind: adapter.AuthDeviceCode,
 			Instructions: "Starts `acme login` on the host.",
 			Login:        adapter.LoginCommand{Args: []string{"login"}, URLPattern: `https://acme\.dev/device\S*`, CodePattern: `[A-Z0-9]{4}-[A-Z0-9]{4}`},
-			Credentials:  adapter.Credentials{Files: []string{"auth.json"}, Refreshed: true},
+			Credentials:  adapter.Credentials{Files: []string{"auth.json"}, AuthPolicy: adapter.FileOAuth()},
 		}}},
 		Home: adapter.Home{Dir: ".acme", EnvVar: "ACME_HOME"},
 	}

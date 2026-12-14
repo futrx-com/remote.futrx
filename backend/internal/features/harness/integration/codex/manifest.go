@@ -59,10 +59,9 @@ func manifest() adapter.Manifest {
 				CodeTTL:      deviceLoginTTL,
 			},
 			Credentials: adapter.Credentials{
-				Files:        []string{credentialFile},
-				Refreshed:    true,
-				StripEnv:     []string{apiKeyVariable},
-				SeedOnLaunch: true,
+				Files:      []string{credentialFile},
+				AuthPolicy: adapter.ManagedOAuth(),
+				StripEnv:   []string{apiKeyVariable},
 			},
 			SavedAccounts: true,
 		}}},

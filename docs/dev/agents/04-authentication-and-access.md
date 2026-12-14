@@ -140,7 +140,7 @@ keep several saved accounts and a chat can pin one account ID. Claude and Codex 
 scoped to the account, project, and chat, so concurrent chats can run different
 accounts without changing the canonical host login. The one exception is the
 active account: the canonical host login is that account's login, so when a
-run or a plan-usage read refreshes it in a private home, the validated refresh
+run, model discovery or a plan-usage read refreshes it in a private home, the validated refresh
 is also written to the host (or, while a legacy run or a host-writing login is
 in progress, the host is marked stale and receives it before the next run).
 Refresh tokens rotate, so a host copy left behind would be signed out by the
@@ -172,7 +172,7 @@ credential mechanics:
 `module.Dependencies.Accounts` is the `*AccountVault`, not the store, and is
 nil when no account store is configured. A provider opens its service with an
 `AccountConfig`, attaches it to its binding with `WithAccounts`, calls
-`CredentialForRun` before each saved-account run and `CaptureRunCredential` after a successful one, takes
+`AcquireRun` before each saved-account run and `CaptureRunCredential` after execution, takes
 its login environment from `LoginEnv`, and hands a finished login to
 `FinishLogin`. The legacy `BeginRunFor`/`CaptureAfterRun` path remains for a
 canonical host login that has not been imported. API-key providers use the same redacted account contract but
@@ -249,7 +249,16 @@ pending.
 
 ### Isolated account runs
 
-For a saved Claude or Codex account, `CredentialForRun` returns an immutable
+Claude, Codex and Kimi select [managed OAuth](../../../backend/internal/features/harness/service/adapter/README.md#choosing-a-credential-policy).
+The CLI controls renewal and can rotate a token at any point. Remote reserves
+the provider account before reading it. A second chat on the same account
+waits and can cancel without starting a CLI. Chats on other accounts continue.
+Model discovery uses a temporary host home for the active saved account and
+falls back to the built-in catalog while that account is busy. Quota reads
+skip busy accounts. Both probes offer a changed credential back for validation
+before releasing their reservation, even on failure.
+
+For a saved account, `AcquireRun` returns an immutable
 credential snapshot without changing the active account or canonical host
 login. The provider (for Claude, the `runner` bridge) derives a
 filesystem-safe scope from the account, project, and original native
@@ -261,7 +270,7 @@ scope across future resumes; its new native session ID remains distinct from
 the source. Canonical instructions, settings, and skills are linked into the
 private home rather than duplicated.
 
-After a successful run, only its private credential files are pulled back.
+Only the saved account’s private credential files are pulled back.
 `CaptureRunCredential` validates the result and requires it to identify the
 same saved account. If that account was reconnected after the run began, the
 newer vault value wins and the stale result is ignored. The `withclaude-*` and
@@ -288,7 +297,7 @@ percentages; a pay-as-you-go key has no plan limits to read. See
 
 ### Capture after runs
 
-After a successful saved-account run, the provider calls
+After a saved-account run, including a failed or canceled run with renewable credentials, the provider calls
 `CaptureRunCredential` so a login the CLI refreshed is kept. It does so even
 when sync-back reported an error, because one file may already have been
 copied. The isolated run copy enters the vault only after validation and an

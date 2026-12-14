@@ -101,9 +101,7 @@ type Credentials struct {
 	// Directory is a credential folder relative to the CLI home, for CLIs
 	// that keep an unknown set of files.
 	Directory string
-	// Refreshed means runs rewrite the login, so the platform copies it back
-	// to the account after each run and lets one run at a time write it.
-	Refreshed bool
+	AuthPolicy
 	// StripEnv lists variables that would override this method's login,
 	// such as "ANTHROPIC_API_KEY" for a subscription login. The platform
 	// removes them from every run, login, and probe that uses the method.
@@ -112,10 +110,6 @@ type Credentials struct {
 	// the method, such as one that makes the CLI keep its login in Files
 	// rather than the system keyring.
 	Env []string
-	// SeedOnLaunch also copies the login into every project container when
-	// it starts, not only before a run, so the CLI is signed in in the
-	// container's own terminal too.
-	SeedOnLaunch bool
 	// LegacyDevices are disk devices an earlier Remote shared the login
 	// with, removed from a container before the login is copied in.
 	LegacyDevices []string
@@ -187,6 +181,7 @@ func (a Auth) environment() []string {
 func (m SignInMethod) problems() []string {
 	var problems []string
 	name := fmt.Sprintf("sign-in method %q", m.ID)
+	problems = append(problems, m.Credentials.AuthPolicy.problems(name, m)...)
 	if strings.TrimSpace(m.Label) == "" || strings.TrimSpace(m.Instructions) == "" {
 		problems = append(problems, name+" needs a Label and Instructions")
 	}

@@ -323,8 +323,7 @@ func (runnerBesideAdapter) Manifest() adapter.Manifest {
 		ID: "account", Label: "Acme account", Kind: adapter.AuthPastedCode, Instructions: "Sign in.",
 		Login: adapter.LoginCommand{Args: []string{"login"}, URLPattern: `https://acme\.example/auth`},
 		Credentials: adapter.Credentials{
-			Files: []string{"auth.json", ".acme.json"}, Refreshed: true, StripEnv: []string{"ACME_API_KEY"},
-			SeedOnLaunch: true, LegacyDevices: []string{"acme-auth"},
+			Files: []string{"auth.json", ".acme.json"}, AuthPolicy: adapter.AuthPolicy{Refreshed: true, SeedOnLaunch: true}, StripEnv: []string{"ACME_API_KEY"}, LegacyDevices: []string{"acme-auth"},
 		},
 	}}
 	manifest.Home = adapter.Home{Dir: ".acme", EnvVar: "ACME_HOME", Beside: []string{".acme.json"}}

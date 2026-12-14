@@ -58,7 +58,7 @@ func TestClaudeProfilePreservesClaudeProvisioningPolicy(t *testing.T) {
 				{HostPath: "/root/.claude.json", ContainerPath: "/root/.claude.json", Mode: "600"},
 			},
 			LegacyDevices: []string{"claude-auth"},
-			SeedOnLaunch:  true,
+			SeedOnLaunch:  false,
 		},
 		PersistentState: []provisioning.PersistentDirectory{{
 			Device: "claude-home", HostDirectory: "claude", ContainerPath: "/root/.claude",

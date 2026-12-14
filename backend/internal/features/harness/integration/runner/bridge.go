@@ -70,6 +70,7 @@ func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host
 			Provider:            manifest.ID,
 			Label:               manifest.Label,
 			Credentials:         store,
+			ExclusiveRotation:   signIn.method.Credentials.Exclusive,
 			Login:               accountLoginFlow{store: store},
 			ReplacePendingLogin: signIn.replacesPendingLogin(),
 			// Account logins write to a private home, so runs may continue
