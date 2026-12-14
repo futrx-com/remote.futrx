@@ -16,7 +16,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-      pull-requests: read
+      pull-requests: write
       issues: write
     concurrency: review-${{ github.event.pull_request.number }}
     steps:
