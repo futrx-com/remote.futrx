@@ -1,18 +1,27 @@
 # Agent integration developer guide
 
-This guide explains how Remote turns provider-owned agent code into one
-validated, provider-neutral platform: how modules are registered, how CLI
-output is parsed, how authentication and capabilities reach the frontend, and
-how provisioning policy reaches the host and project containers.
+Use an **agent integration** to run a new agent inside Remote. A harness
+is the software that manages a model's tools, sessions and turns. Claude
+Code, Codex, Kimi and Antigravity are examples. A project can use more
+than one of them against the same files.
 
-Remote's agents are explicit, compiled-in modules. It does not scan directories,
-run package `init` hooks, or load plugins at runtime. Adding a source directory
-does nothing until its `NewFactory` constructor is added to the configuration
-composition list.
+Choose the smallest change that fits your task.
+
+| I want to… | Start here |
+| --- | --- |
+| Give the team a panel, a service, or a new tool for agents | [Create an app](../installable-applications/README.md) |
+| Use a different model with Claude Code or Codex | Check the [vendor catalog](../../../backend/internal/modules/harness/integration/vendors/) and [authentication flow](04-authentication-and-access.md) |
+| Connect a new agent runtime | Follow [Adding an agent](07-adding-an-agent.md) |
+| Diagnose an empty model picker | Check [capability discovery](03-capabilities-cache-and-refresh.md) in the affected project |
+| Trace a prompt that stalled | Follow [run events](02-runtime-and-event-parsing.md) from the browser to the agent and back |
+
+Remote compiles each native integration into the server. Register the factory
+in [`builtin.CLIs`](../../../backend/internal/modules/harness/integration/builtin/builtin.go).
+Adding a directory alone leaves the integration unavailable.
 
 ## Mental model
 
-The words in this guide have distinct meanings:
+Follow a request from the catalog to one running process using these terms.
 
 | Term | Meaning |
 | --- | --- |
@@ -26,7 +35,7 @@ The words in this guide have distinct meanings:
 
 ```mermaid
 flowchart TD
-    Factories["Provider-owned NewFactory constructors"] --> Config["Explicit config composition"]
+    Factories["Provider-owned NewFactory constructors"] --> Config["Explicit CLI registration"]
     Config --> Validation["Factory and catalog validation"]
     Validation --> Build["Catalog.Build application dependencies"]
     Build -->|project-scoped modules| Preparation["Factory-owned project preparation"]
@@ -42,23 +51,16 @@ flowchart TD
     HostProfiles --> Host["Host CLI convergence"]
 ```
 
-The catalog is the immutable definition source, while `module.Runtime` is the
-single live projection exposed to application consumers. It encapsulates the
-provider and authentication registries and keeps them tied to the same
-validated catalog. Each provider package owns its CLI flags, protocols,
-parsers, authentication adapter, capability discovery, and provisioning
-policy. Shared services enforce scope and feature declarations and apply
-provisioning without provider-specific branches.
+The catalog holds the validated definitions. At startup, `module.Runtime`
+exposes the provider and sign-in registries built from those definitions.
 
-The services layer owns the provider-neutral contracts in
-`internal/modules/harness/service`. Its subpackages own provisioning policy, module
-construction, authentication lifecycle, capability aggregation, and project
-preparation. `internal/modules/harness/integration` contains concrete CLI, protocol,
-parser, auth, and profile adapters plus their shared process/LXC execution
-mechanics. `internal/core/config` reads the environment once at startup, and
-the harness's fixed settings are constants in its `constants.go`; the wiring
-passes both in. Concrete adapters depend inward on service-owned contracts.
-Services never import or switch on a concrete provider type.
+Start in [the harness module](../../../backend/internal/modules/harness/README.md).
+The `service/` packages define the common contracts. The `integration/`
+packages translate each CLI’s protocol and implement sign-in and model
+discovery. The shared runner handles process and container access.
+`internal/core/config` reads environment settings at startup and
+[`constants.go`](../../../backend/internal/modules/harness/constants.go)
+defines fixed limits.
 
 ## Registration and parsing are separate paths
 
@@ -88,7 +90,7 @@ never owns the model catalog.
 | [Features and platform consumers](06-features-and-platform-consumers.md) | Current feature inventory, consumers, cross-layer extension workflow, and a worked general-command design |
 | [Adding an agent](07-adding-an-agent.md) | End-to-end implementation checklist, example factory, required tests, documentation, and release validation |
 | [Codex App Server architecture](08-codex-app-server-architecture.md) | Production JSON-RPC lifecycle, interaction round trips, native event persistence, cancellation, subagent reporting, and capability discovery |
-| [Codex App Server compatibility gaps](issues/codex-app-server-compatibility.md) | Open UI-client gaps, evidence, target boundary, implementation order, and acceptance criteria |
+| [Historical Codex compatibility audit](issues/codex-app-server-compatibility.md) | Original findings and regression checks, with links to the current implementation |
 
 ## Core invariants
 

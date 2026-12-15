@@ -1,11 +1,15 @@
 # Data and frontend state
 
-The application does not use an external database service. Conversations use
-an authoritative embedded SQLite database, including metadata, ordered events,
-branches, native session bookmarks and indexed event grouping. Message search
-reads the retained events directly. Other platform metadata remains in JSON files.
-Project source files and native
-harness state live in separate persistent host trees.
+Send a request from your laptop and open the same chat on your phone. Remote stores the conversation on the server. An unsent draft stays in the original tab.
+
+| What you want to keep | Where it lives |
+| --- | --- |
+| Sent messages, events, branches and session bookmarks | Embedded SQLite database on the server |
+| Files, uploads, agent sessions and the Browser profile | Persistent project directories on the server |
+| Access lists, secrets, application data and account preferences | Remote's data directory on the server |
+| Drafts and prompts waiting in your tab's queue | Browser session storage |
+
+For a backup, include **both** server trees below. Use a consistent SQLite backup or stop writes before copying the database and associated files. Protect backups like the server itself. They can contain credentials and private conversations.
 
 ## Host storage layout
 
@@ -55,14 +59,9 @@ retains chat history. A server restart makes unfinished receipts interrupted;
 retrying the same request can run it again. See
 [Application agent runtime](../dev/installable-applications/25-application-agent-runtime.md).
 
-The host-wide credential sources use provider-owned paths in the host user's home. Credential synchronizers seed or update project-specific credential locations, primarily the mounted provider homes. Claude also requires `/root/.claude.json` outside its mounted home; that file survives replacement through host synchronization rather than the project mount.
-When a chat selects a saved Claude or Codex account, its run uses a stable
-`run-accounts/<scope>` subdirectory inside that provider home. The scope is a
-hash of account, project, and the original native conversation identifiers.
-Independent chats have separate homes; a native fork retains the source home
-scope so its new session and later resumes can find inherited state. Shared
-instructions, settings, and skills
-remain linked from the canonical provider home.
+Saved Claude, Codex, Kimi and Antigravity accounts provide credentials to a selected run. A new project terminal can still ask you to sign in. For supported saved accounts the provider home holds separate `run-accounts/<scope>` directories. The scope includes the account, project and original native conversation identity. A native fork keeps the source scope so that it can resume inherited state. Shared settings, instructions and skills can link back to the main provider home.
+
+Access checks control future use of a saved account. Rotate the upstream credentials if someone with access to a project may have copied them.
 
 ## Entity relationships
 
@@ -282,7 +281,7 @@ Project metadata and workspaces are separate:
 | `oauth.json` | Google OAuth client ID and secret |
 | `smtp.json` | Provider-neutral SMTP configuration (host/port/TLS/auth, sender address); mode `0600` |
 | `agent-api-keys.json` | Legacy singleton provider API keys; an API-key provider migrates its entry into a named account on first use; mode `0600` |
-| `agent-accounts.json` | Saved Claude/Codex subscription credentials and named API keys for other providers' models, such as MiniMax's, grouped by provider with an active/default account ID; mode `0600`; credentials are never returned by the API |
+| `agent-accounts.json` | Saved Claude, Codex, Kimi and Antigravity credentials and named API keys for other providers' models, such as MiniMax's, grouped by provider with an active/default account ID; mode `0600`; credentials are never returned by the API |
 | `session.key` | Random key used to sign platform sessions |
 | `users.json` | Registered emails, roles, inviter, and timestamps |
 | `user-settings/sha256-*.json` | Theme and default chat provider/model/mode/reasoning/tier |
@@ -351,7 +350,7 @@ provider's `authenticated` flag changes or a login completes with a new start
 revision. Intermediate login-status changes do not trigger a refresh. The
 sidebar's project **Start** action refreshes that project; the Project
 workspaces lifecycle actions do not. Requests already in flight remain
-coalesced. After signing in through a project terminal, including Antigravity,
+coalesced. After signing in through a project terminal,
 choose **Refresh models**.
 
 The capability payload also exposes immutable module metadata alongside live
@@ -378,7 +377,7 @@ sequenceDiagram
     UI->>UI: Upsert, remove, and sort local arrays
 ```
 
-The initial snapshot is filtered to permitted projects for members. Current live workspace hub events are broadcast to every connected workspace subscriber without another per-event membership filter; protected resource reads still perform their own access check.
+Members receive a snapshot of their projects, those projects' chats and loose chats. Administrators can see every project. Live project updates recheck membership and change the connection's list of permitted projects. Losing access produces a removal event. Chat updates use that list, while deletion events can carry an ID even for an item outside it. Opening a protected resource still requires a separate access check.
 
 ## Current deletion behavior
 
@@ -396,9 +395,9 @@ The initial snapshot is filtered to permitted projects for members. Current live
 - Store composition: each feature's service opens its own storage (`Open`); see [Backend guardrails](../../.development/guardrails/backend/README.md)
 - Chat store: [`backend/internal/modules/chat/storage/store.go`](../../backend/internal/modules/chat/storage/store.go)
 - Project store: [`backend/internal/modules/project/storage/store.go`](../../backend/internal/modules/project/storage/store.go)
-- Scheduled-task persistence and clock: [`applications/scheduled-tasks/backend/api/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/backend/api/)
+- Scheduled-task persistence and clock: [`applications/s/scheduled-tasks/backend/internal/tasks/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/backend/internal/tasks/)
 - Workspace context: [`frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx`](../../frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx)
 - Workspace data hook: [`frontend/src/modules/workspace/hooks/useWorkspaceData.ts`](../../frontend/src/modules/workspace/hooks/useWorkspaceData.ts)
 - Per-tab composer persistence: [`frontend/src/modules/chat/state/persistent/composerSessionStore.ts`](../../frontend/src/modules/chat/state/persistent/composerSessionStore.ts)
 - Frontend build sync: [`frontend/src/modules/server/hooks/useFrontendBuildSync.ts`](../../frontend/src/modules/server/hooks/useFrontendBuildSync.ts), [`frontend/src/modules/server/services/frontendBuildReloadState.ts`](../../frontend/src/modules/server/services/frontendBuildReloadState.ts), [`frontend/src/modules/server/state/memory/frontendBuildStore.ts`](../../frontend/src/modules/server/state/memory/frontendBuildStore.ts), and the stamp plugin in [`frontend/vite.config.ts`](../../frontend/vite.config.ts)
-- Scheduled-task UI: [`applications/scheduled-tasks/ui/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/ui/)
+- Scheduled-task UI: [`applications/s/scheduled-tasks/ui/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/ui/)

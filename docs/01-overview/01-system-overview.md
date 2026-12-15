@@ -1,171 +1,78 @@
 # System overview
 
-## What the application is
+Remote runs on a Linux server you control. People work in a browser. The server checks access, runs agents, stores conversations and connects each project to its own workspace.
 
-`remote.futrx` is a self-hosted browser workspace for Claude Code, Codex,
-Kimi Code, and Antigravity, and for Claude Code or Codex with other providers'
-models, such as MiniMax, through your own API key. Users create project-scoped containers, run interactive
-or scheduled agent turns against those projects, and inspect the result through
-chat, files, Git, a terminal, installed applications, or a live app preview.
-
-Read [Philosophy](00-philosophy.md) for the design rationale behind project-scoped authority, durable project and provider homes, the host control plane, and the isolation contract.
+Start with [How projects work](00-philosophy.md) for the practical differences between projects, chats, apps and agents.
 
 ## Runtime architecture
 
 ```mermaid
-flowchart LR
-    User["Browser user"] -->|"HTTPS"| Caddy["Caddy"]
-    Caddy -->|"Main UI, API, WebSockets"| Go["Go backend"]
-    Go --> SPA["Embedded Preact SPA"]
-    Go --> Stores["JSON and JSONL stores"]
-    Go --> Scheduler["Host scheduled-task loop"]
-    Go --> Host["Host integrations"]
-    Host --> LXD["LXD"]
-    Host --> Git["Git CLI"]
-    Host --> PTY["PTY"]
-    Host --> Info["Host resource collector"]
-
-    LXD --> P1["Project container A"]
-    LXD --> P2["Project container B"]
-    P1 --> Agent["Agent CLI"]
-    P1 --> Apps["Project web apps"]
-    P1 --> Chromium["Browser application"]
-
-    Go -->|"authenticated /apps route"| Apps
-    Caddy -->|"slug--port.dev host"| Apps
-    Caddy -->|"label--project host"| Chromium
-```
-
-## Application layers
-
-| Layer | Responsibility |
-| --- | --- |
-| Frontend | Authentication gates, workspace navigation, chat rendering, drawers, settings, and API clients |
-| HTTP and WebSocket transport | Routes, JSON responses, upgrades, session checks, and project membership checks |
-| Services | Agent module catalog/runtime, auth, capability and execution orchestration, chat, prompt, schedule, project, user, settings, skills, Git, files, browser, and container policy |
-| Integrations | LXD, Git, host filesystem, Google OAuth, host metrics, and container commands |
-| Stores | File-backed auth, users, settings, chats, scheduled tasks, projects, access lists, and secrets |
-| Infrastructure | Installation, systemd, Caddy, LXD image creation, updates, and recovery timers |
-
-## Main user surfaces
-
-```mermaid
 flowchart TD
-    Gate["Authentication and onboarding gate"] --> Shell["Workspace shell"]
-    Shell --> Sidebar["Project and chat sidebar"]
-    Shell --> Chat["Chat view"]
-    Shell --> Projects["Project workspace controls"]
-    Shell --> Settings["Settings"]
-
-    Chat --> Composer["Provider, model, mode, skills, attachments"]
-    Chat --> Messages["Text, reasoning, tools, usage"]
-    Chat --> Drawers["History, files, schedules, browser"]
-    Chat --> Terminal["Terminal application drawer"]
-
-    Projects --> Lifecycle["Start, stop, restart, delete"]
-    Projects --> Inspect["Resources, network, agent status"]
-    Projects --> Manage["Limits, secrets, sharing"]
-
-    Settings --> Agents["Agent sign-in"]
-    Settings --> Appearance["Theme"]
-    Settings --> Users["Google OAuth and users"]
-    Settings --> Server["Host resource information"]
+    Devices["Team on laptops and phones"] -->|HTTPS| Caddy["Caddy"]
+    Caddy --> Server["Remote server"]
+    Server --> Storage["Conversations and server settings"]
+    Server --> LXD["LXD"]
+    LXD --> A["Project A"]
+    LXD --> B["Project B"]
+    A --> Files["Workspace and agent homes"]
+    A --> Agent["Agent program"]
+    A --> Tools["Apps and running sites"]
+    Agent --> Provider["AI provider"]
 ```
 
-## End-to-end work flow
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant UI as Browser UI
-    participant API as Go backend
-    participant Prompt as Prompt service
-    participant Runtime as module.Runtime
-    participant Provider as Provider adapter
-    participant Prep as ProjectPreparer
-    participant Project as Project service
-    participant LXD as LXD container
-    participant Agent as Selected agent CLI
-
-    User->>UI: Create a project
-    UI->>API: POST /api/projects
-    API->>Project: Create metadata and membership
-    Project->>LXD: Launch from the base image
-    LXD-->>Project: Running workspace
-    Project-->>UI: Project upsert over workspace WebSocket
-
-    User->>UI: Create chat and send prompt
-    UI->>API: Open /ws/chat/{id}
-    UI->>API: prompt message
-    API->>Prompt: Start provider-neutral run
-    Prompt->>Runtime: Validate scope and lookup provider
-    Prompt->>Provider: Run
-    Provider->>Prep: Prepare project and selected features
-    Prep->>Project: Resolve and start/reconcile
-    Project->>LXD: Enforce project lifecycle
-    Prep-->>Provider: Prepared target and secrets
-    Provider->>Agent: Run or resume native CLI in /workspace
-    Agent-->>Provider: Provider-native stream/protocol
-    Provider-->>API: Normalized text, reasoning, tool, session, usage events
-    API-->>UI: Persisted event stream
-    UI-->>User: Render live progress and result
-
-    opt scheduled task
-        API->>API: Claim due occurrence
-        API->>Project: Re-authorize owner and project
-        API->>Prompt: Submit stored prompt through the same run service
-        Prompt->>Runtime: Validate scope and lookup provider
-        Prompt->>Provider: Run
-        Provider-->>API: Normalized run events
-        API-->>UI: Same persisted chat transcript when connected
-    end
-```
-
-## Workspace navigation
-
-The sidebar groups chats under projects and keeps loose chats in a separate section. It supports project/chat search, project reordering, unread and running indicators, new project or chat creation, chat fork/delete, and read/unread toggling. Project start and stop controls live under the project's Settings tab. Selecting a chat closes the mobile sidebar and opens its active `ChatContainer`.
-
-The main shell switches between three views without browser routing:
-
-| View | Main features |
+| Component | Responsibility |
 | --- | --- |
-| Chat | Streaming thread, composer, terminal, files, Git history, schedules, and browsers |
-| Project workspaces | Lifecycle, diagnostics, limits, secrets, and sharing |
-| Settings | Provider sign-in, system/dark/light theme, Google users, and server metrics |
+| Browser | Shows chats, files, tools and settings. It reconnects to receive new work. |
+| Caddy | Handles HTTPS, routes requests to Remote and forwards authorized requests to project sites. |
+| Remote server | A Go process serves the web interface, checks identity and permissions, coordinates runs and exposes the API. |
+| LXD | Starts and manages a separate unprivileged Linux container for each project. |
+| Agent integration | Prepares the selected program and account, starts or resumes work and translates the program’s output for Remote. |
+| Apps | Add panels, services, skills or tools. An installed app can have a server component as well as a project component. |
+
+## Follow a request
+
+Suppose you ask an agent to turn a spreadsheet into a chart.
+
+1. In a project chat, the browser sends the request to Remote. The server checks your session and access to the project.
+2. Remote records the request and coordinates work for that chat. A message can wait for an earlier run or for a shared account.
+3. The selected [agent integration](../dev/agents/README.md) prepares the project, working directory, account and supported tools. The agent runs inside the project and can read the spreadsheet.
+4. The integration sends progress back as events. The server stores the conversation and streams changes to connected browsers.
+5. The agent writes the chart to the project workspace. A teammate can open the same file in File Manager or use it from another chat.
+
+A project can have several chats. One active run per chat protects the order of its conversation. Separate chats can still change the same files. Runs that share a subscription account can wait even when they belong to different projects.
+
+[Scheduled Tasks](../02-workspaces/06-scheduled-tasks.md) is an optional app. It tracks when work is due and uses the [application agent runtime](../dev/installable-applications/25-application-agent-runtime.md) to request a turn in the original chat. The app’s schedule and the chat’s conversation have separate lifetimes.
+
+## Where the data lives
+
+| Data | Location and lifetime |
+| --- | --- |
+| Chat messages, events and branches | Remote stores conversations in SQLite on the server. Use the [conversation backup procedure](../dev/conversation-storage.md#backup-recovery-and-rollback) to include recent writes. |
+| Files created for a project | The host mounts the project workspace at `/workspace` inside the container. It survives routine replacement. |
+| Agent state | Remote mounts durable, project-specific homes. The selected agent determines where sessions and preferences live. |
+| Accounts and secrets | The server manages account access and project secrets. Runs receive applicable credentials. Managed project secrets can also appear in `/workspace/.env`. |
+| Apps | Each app defines its own persistent data and services. Check its guide before removing it. |
+| Running processes | These use server resources and can stop when a container or server restarts. Keep setup instructions and important files in the workspace. |
+
+A complete recovery plan covers the conversation database, server configuration, project data, agent homes and application state. See [Deployment and operations](../04-operations/09-deployment-and-operations.md).
+
+## What connects to what
+
+- **Workspace updates.** The sidebar gets a snapshot and live changes at `/ws/workspace`. Remote checks which project and chat updates a user can see. A chat has its own stream of events. See [API and realtime](../03-platform/08-api-and-realtime.md).
+- **Project previews.** A site running on a project port can open at an address such as `weekly-brief--3000.dev.remote.example.com`. A temporary public link can give someone access to one preview. See [Previews and Browser](../03-platform/06-previews-and-browser.md).
+- **Installed apps.** Some add a drawer inside the chat. Others open at a dedicated address such as `<label>--<project>.remote.example.com`. [Application web routes](../dev/installable-applications/19-project-application-web-routes.md) explains the checks for those requests.
+- **External services.** An agent can send requests to its AI provider and use tools or accounts available to the project. Self-hosting gives you control over the server. Review your providers’ data policies before sending sensitive work.
 
 ## Important boundaries
 
-- The host owns authentication, metadata, HTTPS, access decisions, and container orchestration.
-- Each concrete agent adapter owns one factory declaration that binds its
-  runtime, authentication, feature policy, provisioning profile, and
-  preparation policy. The generic module factory constructs shared project
-  preparation and narrows dependencies. Config owns reviewed registration
-  order and application-wide policy; the catalog builds one runtime containing
-  matching provider and auth registries.
-- Each project owns its `/workspace` files and processes.
-- Each project also has durable Codex, Claude, Kimi, and Antigravity
-  homes mounted at their provider-native paths. Antigravity mounts only
-  `/root/.gemini/antigravity-cli`. Claude Code and Codex with other providers'
-  models keep a home per provider under the shared `/root/.withclaude` and
-  `/root/.withcodex` mounts.
-- Claude, Codex, and Kimi credentials are host-managed and synchronized into
-  project credential locations, primarily those homes; Claude also uses
-  `/root/.claude.json` outside its mounted home. Remote injects the
-  host-managed API key of another provider, such as MiniMax, only into runs
-  that use that provider.
-- Remote's supported Antigravity flow authenticates inside each project and
-  stores its current state in the durable
-  `/root/.gemini/antigravity-cli` provider mount.
-- Scheduled-task definitions and claims live in the host control plane. A due
-  task enters the same project chat and one-run-per-chat path as an interactive
-  prompt.
-- The workspace WebSocket carries project/chat list updates; each chat has its own event stream.
-- Caddy authenticates IDE and preview requests before proxying them into containers.
+Projects share a host kernel and can use shared network infrastructure. Server administrators are trusted. A loose chat runs outside the project boundary. Before accepting work from unrelated groups, review [the threat model](../threat-model.md) and [known limitations](../known-limitations.md).
+
+For implementation details, see [permissions](../dev/permissions.md), [project lifecycle](../02-workspaces/03-projects-and-containers.md), [agent authentication](../dev/agents/04-authentication-and-access.md) and [frontend state](../03-platform/07-data-and-frontend-state.md).
 
 ## Code map
 
-- Frontend entry: [`frontend/src/App.tsx`](../../frontend/src/App.tsx)
-- Backend composition root: [`backend/cmd/remote/main.go`](../../backend/cmd/remote/main.go)
-- Service composition: [`backend/cmd/remote/composition.go`](../../backend/cmd/remote/composition.go)
-- Container composition: [`backend/cmd/internal/containerstack/stack.go`](../../backend/cmd/internal/containerstack/stack.go)
-- Reverse proxy template: [`backend/cmd/infra/templates/Caddyfile.tmpl`](../../backend/cmd/infra/templates/Caddyfile.tmpl)
+- [Web application](https://github.com/futrx-com/remote.futrx/blob/main/frontend/src/App.tsx)
+- [Server composition](https://github.com/futrx-com/remote.futrx/blob/main/backend/cmd/remote/composition.go)
+- [Backend modules](https://github.com/futrx-com/remote.futrx/tree/main/backend/internal/modules)
+- [Container services](https://github.com/futrx-com/remote.futrx/blob/main/backend/cmd/internal/containerstack/stack.go)
+- [HTTPS routing](https://github.com/futrx-com/remote.futrx/blob/main/backend/cmd/infra/templates/Caddyfile.tmpl)

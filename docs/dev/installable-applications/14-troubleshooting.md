@@ -1,4 +1,13 @@
-# 14 — Troubleshooting
+# Troubleshooting
+
+Find the last step that worked. An app can appear in the marketplace
+before anyone adds it to the server. It can be on the server before a
+project installs it. Even a running app may have no visible control on
+the current screen.
+
+For a missing control, first check [installation scope](08-scoping-and-visibility.md),
+[permissions](26-application-permissions.md) and [slot context](05-slots.md).
+For a failed installation, open its progress log before retrying.
 
 ## Installation takes a long time or times out
 
@@ -69,15 +78,13 @@ cd backend && go test ./internal/modules/applications/...
 
 ## My application does not appear in the catalog
 
-- **Did you rebuild the backend?** The catalog is embedded; `npm run dev` does
-  not pick up application changes.
-- **Is the directory directly under `applications/`?** Nested directories are not
-  scanned.
-- **Does the application support this scope?** The grid only lists applications whose
-  `scopes` include the scope you are looking at. A `"scopes": ["project"]`
-  application never appears in the global Applications page.
-- **Is it already installed?** Installed applications show "Installed" instead of an
-  Install button.
+- **Published app.** In **Settings → Applications → Marketplace**, check
+  whether an administrator has added it to the server.
+- **Test checkout.** Put the app directly in `applications/<id>/` and
+  rebuild the backend. The frontend development server cannot refresh
+  embedded app files.
+- **Project.** Check the manifest’s `scopes` and the project’s **Available**
+  and **Installed** lists. A project-only app cannot be installed globally.
 
 ## I installed it but nothing appears in the UI
 
@@ -240,7 +247,7 @@ go build ./applications/<id>/backend
 | Symptom | Cause |
 |---|---|
 | `409 … is not running` | the app is stopped. A stopped backend's backend is off, exactly as a stopped UI extension is unloaded. |
-| `404 … application has no backend backend` | the application ships no `backend/`, or you are calling the wrong instance |
+| `404 … application has no application backend` | the application ships no `backend/`, or you are calling the wrong instance |
 | `403 … restricted to administrators` | the application declares `"access": "admin"` |
 | `403` from the backend itself | the backend's own `Request.Caller` check refused you |
 | `backend call timed out` | the route took longer than the application's `timeoutMs`. The backend is still running; the call was abandoned. |

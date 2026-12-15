@@ -1,6 +1,16 @@
 # Known limitations
 
-These are the constraints worth understanding before you deploy or rely on remote.futrx. They are current, deliberate consequences of the design — not a bug list. Security-specific limitations are analyzed in depth in the [threat model](threat-model.md); this document covers operational, scaling, and functional limits. Everything here is drawn from the code as it stands.
+Use these limits to decide who should share a server and what needs protection before work starts.
+
+| If you need to… | Plan for… |
+| --- | --- |
+| Keep work running overnight | Leave the server, project and required apps running. Send the prompt or schedule it. A prompt queued in a browser tab can stay there. |
+| Separate two clients | Use separate projects for files, apps and secrets. For unrelated or mutually untrusted groups, use separate servers. Loose chats run on the host. |
+| Resume from a phone | Sign in to the same server. Sent chats and files follow you. Drafts stay in the original tab. |
+| Replace a container | Keep files under `/workspace`, automate setup and back up the host. |
+| Recover from a server failure | Arrange your own off-server backups and test recovery. A single installation has no automatic failover. |
+
+See the [threat model](threat-model.md) for what an account, project or application can access.
 
 ## Scale and availability
 
@@ -39,7 +49,8 @@ These are the constraints worth understanding before you deploy or rely on remot
 ## Updates and workspace upgrades
 
 - **Container upgrades are lossy outside `/workspace`.** Upgrading to a new base image re-clones the container: only `/workspace` and the agent homes (bind mounts) survive. Anything installed in the rootfs — ad-hoc `apt`/`npm` installs, caches, system config — is lost on every upgrade. *(`backend/cmd/infra/workspaces.go`)*
-- **The updater's active-run skip is currently unreliable, and the app goes down during recycling.** The intended default is to skip containers with a running agent, but the busy-process matcher does not match every provider command shape and can classify active work as idle. Coordinate a maintenance window or use `--skip-workspaces` while agents are active. The recycle step also stops the main backend service for its duration, so updates that recycle workspaces take the whole UI down. `--include-busy` explicitly permits disruptive recycling; it is not needed to trigger the current detector gap.
+- **Container replacement can interrupt work.** Busy detection is best effort. Coordinate maintenance or defer workspace changes with `--skip-workspaces`. During replacement Remote shows progress and rejects new prompts. A backend restart or offline storage migration can still interrupt the interface. See [update flow](04-operations/09-deployment-and-operations.md#update-flow).
+
 - **A plain `install.sh` re-run can leave a stale base image.** The base-image build is skipped when the alias already exists; only `update.sh` (which forces a rebuild) or the runtime self-heal converges containers to new agent-CLI pins.
 
 ## Resource management
@@ -47,18 +58,19 @@ These are the constraints worth understanding before you deploy or rely on remot
 - **Default per-container caps are fixed in the binary and applied best-effort.** The backend-managed LXD profile targets 4 GiB memory, 6 CPUs, and 2000 processes (added after two real host takedowns — an ffmpeg CPU peg and a Node OOM). Changing the fleet default means editing source and redeploying. Launch attempts to restore the profile, but default-convergence errors are swallowed; explicit project overrides fail launch when they cannot be applied. Heavier workloads need a per-project override. *(`backend/internal/modules/container/integration/resources/manager.go`)*
 - **No default disk quota, and no cap on project count.** A single workspace can fill the host disk, and any invited user can create unlimited projects/containers (each `boot.autostart=true`, so a host reboot starts them all at once). The per-container caps bound one container, not the aggregate. See the [threat model](threat-model.md) for the DoS implications.
 - **Local sign-in and password changes limit failed attempts.** Chat/agent runs, project creation, terminal/IDE sessions, and uploads (up to 10 GiB) have no per-user request-rate or quota limit.
-- **No audit logging and no metrics endpoint.** There is no record of who created/deleted projects, read or changed secrets, ran agents, or invited users (the code has a placeholder comment where caller identity is discarded). Forensics rely on generic journald output. There is no Prometheus/OpenTelemetry instrumentation.
+- **Audit coverage is limited.** Permission changes and optional sign-in history do not provide a complete record of project actions or secret access. Monitor host logs, available disk space and service health separately.
 
 ## Authentication and access
 
 - **One password account.** Only the first-claimed local admin uses a password; every other user must sign in through Google OAuth. Until an admin configures Google client credentials, the box is effectively single-user, and users without a Google account can never log in. *(`backend/internal/modules/auth/`)*
-- **No password reset flow.** Recovering a lost owner password requires manually deleting `local-admin.json` on the host, then running `sudo remote setup-token` to print a fresh setup link (deleting the credential alone leaves the claim gated).
-- **TOTP 2FA, single-active-session enforcement, sign-in history, and recovery-code alerting exist but are opt-in per account, off by default, and each independently toggleable** from Settings → Security. An account that leaves all four off is unaffected by any of them: no history or recovery-code alert. The server still checks the password-change cutoff. There is still no admin-facing "force disable 2FA" affordance for a member who has lost both their authenticator and all recovery codes — the local admin's only lever today is manually deleting that account's `DATA_DIR/twofactor/<hash>.json` file on the host, mirroring the existing `local-admin.json` recovery path above. Note also that TOTP codes are single-use: signing in twice inside the same 30-second step requires waiting for the authenticator to roll to the next code.
-- **Individual sessions cannot be revoked on demand.** Changing a local password invalidates the account’s previous sessions. Single active session enforcement is optional. Turning that preference on makes a new login on any device immediately invalidate the account's previous session.
-- **Flat admin/member roles.** There is no per-project "owner" tier. Any project member can read and change that project's secrets and edit its membership. Sharing a project shares its secrets.
+- **Recovery requires planning.** The local password can be changed with the current password. Remote has no self-service forgotten-password flow. A setup token is for an unclaimed installation. Keep access to your host and protected backups.
+- **Security options are per account.** Configure an authenticator, single active session, sign-in history and recovery alerts under **Settings → Security**. Store recovery codes away from your device. Each authenticator code can be used once.
+- **Sessions cannot be revoked one by one.** A local password change invalidates older sessions on subsequent requests. With single active session enabled, signing in on another device replaces the previous session. Existing WebSockets can remain connected.
+- **Permissions do not isolate people inside one project.** Administrators can narrow membership and secret-management permissions. Members normally share both. Anyone who can run code in a project may still read its credentials through files or the environment. Review [access rules](02-workspaces/02-auth-users-and-access.md#project-access-rules) before inviting anyone.
+
 - **Public sharing covers app previews only, and is bearer-token access.** A project member can hand out a time-boxed public link to one `<slug>--<port>.dev.<host>` preview (default 24h, max 30 days, revocable, SHA-256-hashed at rest). Everything else — application web routes, Chromium's DevTools port, and the main application — still requires an invited account, and there is still no way to give an outsider read-only access to chats or files. Anyone who obtains a link is the viewer: there is no per-recipient identity, no password on the link, and no audit trail of who opened it. *(`backend/internal/modules/projectshare/service/`)*
 
-## Agents
+## Agent limits
 
 - **Agent modules are compiled in, not runtime plugins.** Each provider package
   owns a validated factory combining its adapter, auth, feature policy, and
@@ -73,9 +85,8 @@ These are the constraints worth understanding before you deploy or rely on remot
   subscription logins. A chat
   selects one account, and Remote materializes it in a stable private provider
   home keyed by account, project, and chat; concurrent chats may therefore use
-  different accounts without switching one shared credential file. The vault
-  is still installation-wide rather than per-user or per-project: anyone who
-  can use a provider can consume any saved account exposed by the installation.
+  different accounts without switching one shared credential file. The vault is shared across the server. Account permissions control who can use a saved login. Credential files already written to a project can outlive a permission change.
+
   A reconnect must sign in to the same account.
   If the selected credential cannot be written to the host, the selection
   still stands and the request reports the failure; Remote writes it again
@@ -96,7 +107,7 @@ These are the constraints worth understanding before you deploy or rely on remot
   rest of the user home, so a tool that resolves `~` sees those links rather
   than the real folder.
 - **Keys for other providers' models are installation-wide named API keys.**
-  [Claude Code or Codex with another provider's models](02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
+  [Claude Code or Codex with another provider's models](02-user-guide/10-global-settings-users-providers.md#use-an-api-key-with-claude-code-or-codex),
   such as MiniMax (Claude) or MiniMax (Codex), use administrator-managed keys.
   Each key is stored in a
   mode-`0600` control-plane file without application-level encryption, and only
@@ -110,13 +121,8 @@ These are the constraints worth understanding before you deploy or rely on remot
   agent can still switch its project copy to API-key mode during a run; a
   successful pull detects that only afterward, and the sync error is logged
   without failing the completed run.
-- **The supported Antigravity authentication flow is project-local.** Users
-  run `agy` in the project Terminal. Its credential and conversation state
-  under `/root/.gemini/antigravity-cli` is a durable provider mount and survives
-  container replacement. It remains shared by everyone with access to that
-  project. A loose chat can use operator-prepared host `agy` state, but Remote
-  exposes no host Antigravity login UI and a loose-chat Terminal cannot create
-  that state.
+- **Antigravity cannot complete onboarding.** Connect Claude Code, Codex or Kimi first. After setup, Antigravity supports Google sign-in, saved accounts and host or project chats.
+
 - **Run control does not survive a backend restart.** Agent runs are owned by in-process state around an `lxc exec` child. A backend restart loses the run lock, cancellation handle, and event-stream ownership. With the production unit's `KillMode=process`, the child may remain alive but orphaned rather than being killed. There is no server-side run persistence, reattachment, or restart recovery.
 - **One backend run per chat; interactive queueing remains browser-owned.** A
   direct concurrent run request is rejected. Drafts and queued prompts are
@@ -198,10 +204,4 @@ Remote's gateway checks project membership before forwarding requests to the
 Terminal application. Inside the container network, the Terminal service
 listens without its own login, like other application web services.
 
-- **No URL routing.** The active chat, current view, and open drawers are all in-memory state — a page refresh loses your selection, and nothing is deep-linkable.
-- **The PWA is not an offline workspace.** The main app is installable and can
-  receive Web Push notifications, but navigation remains network-first. Its
-  service worker caches only a self-contained offline status page, not the app
-  shell, chats, API data, or project content. Work cannot continue without a
-  connection.
-- **Automated tests cover only pure state modules.** Hooks, transport, API clients, and UI components are untested by the frontend test suite.
+You can reopen a chat by its URL. Some interface choices stay in the browser, and unsent attachments need to be added again after a reload. See [what follows you between devices](03-platform/07-data-and-frontend-state.md).

@@ -1,9 +1,10 @@
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import { promises as fs, watch } from "node:fs";
+import { promises as fs, statSync, watch } from "node:fs";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { searchDocs } from "../static/modules/search.js";
 
 const projectDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const docsDirectory = path.resolve(projectDirectory, "../docs");
@@ -12,7 +13,12 @@ const staticDirectory = path.join(projectDirectory, "static");
 const outputDirectory = path.join(projectDirectory, "dist");
 const homeDocumentPath = "01-overview/README.md";
 const homeDocumentDirectory = path.posix.dirname(homeDocumentPath);
+const publicRepositoryUrl = "https://github.com/futrx-com/remote.futrx";
 const privateRepositoryUrl = "https://github.com/futrx-com/remote.futrx.com";
+const movedPages = new Map([
+  ["/user-guide/files-terminal-and-ide/", "/user-guide/files-terminal-and-application-editors/"],
+  ["/user-guide/previews-and-inspector/", "/user-guide/previews/"],
+]);
 const excludedDocumentDirectories = new Set(["assets", "codex-analysis", "fable-analysis"]);
 
 const listFiles = async (directory, relativeDirectory = "") => {
@@ -79,7 +85,9 @@ const stripMarkdown = (value = "") => String(value)
   .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
   .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
   .replace(/<[^>]+>/g, " ")
-  .replace(/[*_~>#|]/g, " ")
+  .replace(/\*\*|~~/g, "")
+  .replace(/(^|\s)[*_]([^*_\n]+)[*_](?=\s|$|[.,)])/g, "$1$2")
+  .replace(/[>#|]/g, " ")
   .replace(/\s+/g, " ")
   .trim();
 
@@ -100,7 +108,8 @@ const getDescription = (markdown) => {
     .split(/\n\s*\n/)
     .map((part) => part.trim())
     .find((part) => part && !/^(#|```|\||-|\*\s|<)/.test(part));
-  return stripMarkdown(paragraph || "Documentation for remote.futrx.").slice(0, 180);
+  const description = stripMarkdown(paragraph || "Remote by FutrX documentation.");
+  return description.length > 180 ? description.slice(0, 178).replace(/\s+\S*$/, "") + "…" : description;
 };
 
 const compareNames = (left, right) => {
@@ -160,7 +169,8 @@ const readDocuments = async () => {
   for (const directory of directories) {
     const files = await readSectionFiles(directory);
     if (!files.length) continue;
-    const label = sectionLabel(directory);
+    const sectionName = sectionLabel(directory);
+    const label = directory === "dev" ? "Developers" : sectionName;
 
     if (directory === homeDocumentDirectory) {
       files.push(...rootFiles.map((filename) => ({
@@ -169,9 +179,17 @@ const readDocuments = async () => {
         isRootDocument: true,
         nestedDirectory: ".",
       })));
-    }
 
-    sectionSources.push({ directory, label, slug: slugify(label), files });
+      // Start with first-use tasks before the architectural references.
+      const first = ["README.md", "02-quick-start.md", "03-using-apps.md"];
+      const priority = (file) => first.indexOf(file.filename) < 0 ? first.length : first.indexOf(file.filename);
+      files.sort((a, b) => priority(a) - priority(b));
+    } else if (directory === "dev") {
+      const groups = ["installable-applications", "agents", "agents/issues", "push-notifications", "."];
+      const order = (file) => file.relativePath === "dev/README.md" ? -1 : groups.indexOf(file.nestedDirectory);
+      files.sort((a, b) => order(a) - order(b));
+    }
+    sectionSources.push({ directory, label, slug: slugify(sectionName), files });
   }
 
   const documents = [];
@@ -181,18 +199,18 @@ const readDocuments = async () => {
     for (const [sectionDocumentOrder, file] of source.files.entries()) {
       const { filename, relativePath, isRootDocument } = file;
       const markdown = await fs.readFile(path.join(docsDirectory, relativePath), "utf8");
-      const headingMatches = [...markdown.matchAll(/^(#{1,3})\s+(.+)$/gm)];
+      const prose = markdown.replace(/^ {0,3}```[^\n]*\n[\s\S]*?^ {0,3}```[ \t]*$/gm, "");
+      const headingMatches = [...prose.matchAll(/^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/gm)];
       const title = stripMarkdown(headingMatches.find((match) => match[1].length === 1)?.[2] || filename.replace(/\.md$/i, ""));
       const headingSlugs = new Map();
       const headings = headingMatches
-        .filter((match) => match[1].length > 1)
         .map((match) => {
           const text = stripMarkdown(match[2]);
           const base = slugify(text);
           const count = headingSlugs.get(base) || 0;
           headingSlugs.set(base, count + 1);
           return { depth: match[1].length, text, id: count ? `${base}-${count + 1}` : base };
-        });
+        }).filter(({ depth }) => depth === 2 || depth === 3);
       const document = {
         filename,
         relativePath,
@@ -244,32 +262,43 @@ const safeDecodeURIComponent = (value) => {
   }
 };
 
+// GitHub drops punctuation in heading links, while this site uses hyphens.
+const resolveFragment = (target, hash) => {
+  if (!hash || !target.headings) return hash;
+  const id = safeDecodeURIComponent(hash.slice(1));
+  if (target.headings.some((heading) => heading.id === id)) return hash;
+  const heading = target.headings.find(({ text }) =>
+    text.toLowerCase().replace(/[^a-z0-9 _-]/g, "").replaceAll(" ", "-") === id
+  );
+  return heading ? `#${heading.id}` : hash;
+};
+
+const repositoryLink = (target, hash) => {
+  const relative = target.slice(3);
+  if (!/^(?:backend\/|frontend\/|applications\/|infra\/|\.development\/|catalog\.go$|SECURITY\.md$|\.qa\.env\.example$)/.test(relative)) return "#";
+  const entry = statSync(path.resolve(docsDirectory, target), { throwIfNoEntry: false });
+  if (!entry?.isDirectory() && !entry?.isFile()) return "#";
+  const kind = entry.isDirectory() ? "tree" : "blob";
+  const source = relative.split("/").map(encodeURIComponent).join("/");
+  return `${publicRepositoryUrl}/${kind}/main/${source}${hash}`;
+};
+
 const resolveLink = (href, documents, currentDocument) => {
-  let resolvedHref = href.trim();
-  const pathPart = resolvedHref.split("#")[0] || "";
-  const markdownTarget = safeDecodeURIComponent(pathPart);
-  const hash = resolvedHref.includes("#") ? `#${resolvedHref.split("#").slice(1).join("#")}` : "";
+  const link = href.trim();
+  if (/^[a-z][a-z\d+.-]*:/i.test(link)) return /^(https?:|mailto:)/i.test(link) ? link : "#";
+  if (link.startsWith("#")) return resolveFragment(currentDocument, link);
+  if (link.startsWith("/")) return link;
 
-  if (markdownTarget.toLowerCase().endsWith(".md")) {
-    const targetPath = path.posix.normalize(path.posix.join(path.posix.dirname(currentDocument.relativePath), markdownTarget));
-    const exactTarget = documents.find((document) => document.relativePath.toLowerCase() === targetPath.toLowerCase());
-    const targetName = path.posix.basename(markdownTarget);
-    const matchingNames = documents.filter((document) => document.filename.toLowerCase() === targetName.toLowerCase());
-    const target = exactTarget || (matchingNames.length === 1 ? matchingNames[0] : undefined);
-    if (target) {
-      resolvedHref = `${pagePath(target)}${hash}`;
-    } else if (resolvedHref.startsWith("../") || resolvedHref.startsWith("./")) {
-      resolvedHref = "#";
-    }
-  } else if (resolvedHref.startsWith("../") || resolvedHref.startsWith("./")) {
-    const documentPath = path.posix.normalize(path.posix.join(path.posix.dirname(currentDocument.relativePath), pathPart));
-    resolvedHref = documentPath.startsWith("assets/")
-      ? `/assets/docs/${documentPath.slice("assets/".length)}${hash}`
-      : "#";
+  const pathPart = link.split("#")[0];
+  const hash = link.slice(pathPart.length);
+  const target = path.posix.join(path.posix.dirname(currentDocument.relativePath), safeDecodeURIComponent(pathPart));
+  if (target.startsWith("../")) return repositoryLink(target, hash);
+  if (target.startsWith("assets/")) return `/assets/docs/${target.slice("assets/".length)}${hash}`;
+  if (target.toLowerCase().endsWith(".md")) {
+    const doc = documents.find((item) => item.relativePath === target);
+    return doc ? `${pagePath(doc)}${resolveFragment(doc, hash)}` : "#";
   }
-
-  if (/^[a-z][a-z\d+.-]*:/i.test(resolvedHref) && !/^(https?:|mailto:)/i.test(resolvedHref)) return "#";
-  return resolvedHref;
+  return link.startsWith(".") ? "#" : link;
 };
 
 const isPrivateRepositoryHref = (href) => href === privateRepositoryUrl || href.startsWith(`${privateRepositoryUrl}/`);
@@ -471,12 +500,26 @@ const topNavigation = (documents, current) => {
     </nav>`;
 };
 
+const sectionGroups = {
+  "agents": "Agent integrations",
+  "agents/issues": "Integration notes",
+  "installable-applications": "Apps",
+  "push-notifications": "Notifications",
+  ".": "Server and access",
+};
+const groupName = (doc) => path.posix.dirname(doc.relativePath).replace(/^dev\/?/, "") || ".";
+const sidebarGroup = (document, previous) => {
+  if (document.section.directory !== "dev" || !previous || groupName(previous) === groupName(document)) return "";
+  return `<div class="group-label">${htmlEscape(sectionGroups[groupName(document)] || sectionLabel(groupName(document)))}</div>`;
+};
+
 const navigation = (current) => `
   <p class="sidebar-label">${htmlEscape(current.section.label)}</p>
   <nav class="sidebar-nav" aria-label="${htmlEscape(current.section.label)} pages">
-    ${current.section.documents.map((document) => `
+    ${current.section.documents.map((document, i, pages) => `
+      ${sidebarGroup(document, pages[i - 1])}
       <a class="sidebar-link${document.relativePath === current.relativePath ? " is-active" : ""}" href="${pagePath(document)}"${document.relativePath === current.relativePath ? ' aria-current="page"' : ""}>
-        <span>${htmlEscape(document.title)}</span>
+        <span>${document.isSiteHome ? "Start here" : htmlEscape(document.title)}</span>
       </a>`).join("")}
   </nav>`;
 
@@ -493,20 +536,21 @@ const tableOfContents = (document) => {
 const pageTemplate = ({ document, documents, content, staticAssets }) => {
   const previous = document.section.documents[document.sectionDocumentOrder - 1];
   const next = document.section.documents[document.sectionDocumentOrder + 1];
-  const description = document.description || "Documentation for remote.futrx.";
+  const description = document.description || "Remote by FutrX documentation.";
 
   return `<!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="${htmlEscape(description)}">
-    <meta name="theme-color" content="#0f1014">
-    <title>${htmlEscape(document.title)} · remote.futrx docs</title>
+    <meta name="theme-color" content="#ffffff">
+    <link rel="canonical" href="https://docs.remote.futrx.com${pagePath(document)}">
+    <title>${htmlEscape(document.title)} · Remote Docs</title>
     <link rel="icon" href="/assets/brand/remote-futrx-mark.png" type="image/png">
     <link rel="apple-touch-icon" href="/assets/brand/remote-futrx-mark.png">
     <link rel="stylesheet" href="${staticAssets.stylesheet}">
-    <script>try{document.documentElement.dataset.theme=localStorage.getItem("docs-theme")||"dark"}catch{}</script>
+    <script>try{const theme=new URLSearchParams(location.search).get("theme")||localStorage.getItem("docs-theme");if(theme==="dark")document.documentElement.dataset.theme=theme}catch{}</script>
     <script type="module" src="${staticAssets.script}"></script>
   </head>
   <body>
@@ -516,17 +560,22 @@ const pageTemplate = ({ document, documents, content, staticAssets }) => {
         <button class="mobile-menu" type="button" data-nav-toggle aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
         <a class="brand" href="https://remote.futrx.com/" aria-label="Visit the Remote by FutrX main site">
           <span class="brand-logo-surface">
-            <img class="brand-logo" src="/assets/brand/remote-futrx-on-dark.png" width="720" height="254" alt="">
+            <img class="brand-logo" src="/assets/brand/remote-futrx-mark.png" width="40" height="40" alt="">Remote
           </span>
           <span class="brand-tag">Docs</span>
         </a>
-        <button class="search-trigger" type="button" data-search-open>
+        <button class="search-trigger" type="button" aria-label="Search docs" data-search-open>
           <span class="search-symbol" aria-hidden="true"></span>
           <span>Search docs</span>
           <kbd>⌘ K</kbd>
         </button>
         <div class="header-actions">
-          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme"><span aria-hidden="true">◐</span></button>
+          <a class="header-link" href="https://remote.futrx.com/apps/">Apps</a>
+          <div class="theme-switch" role="group" aria-label="Color theme">
+            <button type="button" data-mode="light" aria-label="Light mode" title="Light mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
+            <button type="button" data-mode="dark" aria-label="Dark mode" title="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
+          </div>
+          <a class="install-link" href="/overview/quick-start/">Install Remote <span aria-hidden="true">→</span></a>
         </div>
       </div>
       ${topNavigation(documents, document)}
@@ -538,22 +587,22 @@ const pageTemplate = ({ document, documents, content, staticAssets }) => {
         <div class="sidebar-mobile-head"><strong>Browse docs</strong><button type="button" data-nav-close aria-label="Close navigation">×</button></div>
         ${navigation(document)}
         <div class="sidebar-foot">
-          <span class="status-dot" aria-hidden="true"></span>
-          Generated from Markdown
+          <a href="https://github.com/futrx-com/remote.futrx">Remote on GitHub ↗</a>
+          <a href="https://github.com/futrx-com/remote.futrx/releases/latest">Latest release ↗</a>
         </div>
       </aside>
 
       <main class="main" id="main">
-        <article class="article">
+        <article class="article${document.isSiteHome ? " docs-home" : ""}">
           <div class="article-tools">
-            <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Docs</a><span>/</span><a href="${pagePath(document.section.documents[0])}">${htmlEscape(document.section.label)}</a><span>/</span><span>${htmlEscape(document.title)}</span></nav>
+            ${document.isSiteHome ? '<span class="home-label">Remote Docs</span>' : `<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Docs</a><span>/</span><a href="${pagePath(document.section.documents[0])}">${htmlEscape(document.section.label)}</a><span>/</span><span>${htmlEscape(document.title)}</span></nav>`}
           </div>
           <div class="doc-content">${content}</div>
           <nav class="page-nav" aria-label="Previous and next pages">
             ${previous ? `<a class="page-nav-link previous" href="${pagePath(previous)}"><span>Previous</span><strong>← ${htmlEscape(previous.title)}</strong></a>` : "<span></span>"}
             ${next ? `<a class="page-nav-link next" href="${pagePath(next)}"><span>Next</span><strong>${htmlEscape(next.title)} →</strong></a>` : "<span></span>"}
           </nav>
-          <footer class="article-footer">remote.futrx documentation</footer>
+          <footer class="article-footer">Remote by FutrX · <a href="/_source/${htmlEscape(document.relativePath)}">Read as Markdown</a></footer>
         </article>
       </main>
 
@@ -572,24 +621,24 @@ const pageTemplate = ({ document, documents, content, staticAssets }) => {
 };
 
 const notFoundTemplate = (staticAssets) => `<!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <meta name="theme-color" content="#0f1014">
-    <title>Page not found · remote.futrx docs</title>
+    <meta name="theme-color" content="#ffffff">
+    <title>Page not found · Remote Docs</title>
     <link rel="icon" href="/assets/brand/remote-futrx-mark.png" type="image/png">
     <link rel="apple-touch-icon" href="/assets/brand/remote-futrx-mark.png">
     <link rel="stylesheet" href="${staticAssets.stylesheet}">
-    <script>try{document.documentElement.dataset.theme=localStorage.getItem("docs-theme")||"dark"}catch{}</script>
+    <script>try{const theme=new URLSearchParams(location.search).get("theme")||localStorage.getItem("docs-theme");if(theme==="dark")document.documentElement.dataset.theme=theme}catch{}</script>
   </head>
   <body class="not-found-page">
     <a class="skip-link" href="#main">Skip to content</a>
     <main class="not-found-shell" id="main">
       <a class="brand" href="https://remote.futrx.com/" aria-label="Visit the Remote by FutrX main site">
         <span class="brand-logo-surface">
-          <img class="brand-logo" src="/assets/brand/remote-futrx-on-dark.png" width="720" height="254" alt="">
+          <img class="brand-logo" src="/assets/brand/remote-futrx-mark.png" width="40" height="40" alt="">Remote
         </span>
         <span class="brand-tag">Docs</span>
       </a>
@@ -605,7 +654,7 @@ const searchIndexFor = (documents) => documents.map((document) => ({
   title: document.title,
   url: pagePath(document),
   description: document.description,
-  headings: document.headings.map((heading) => heading.text),
+  headings: document.headings.map(({ text, id }) => ({ text, id })),
   content: stripMarkdown(document.markdown).slice(0, 24000),
 }));
 
@@ -640,6 +689,16 @@ const build = async () => {
     await fs.copyFile(path.join(docsDirectory, document.relativePath), sourcePath);
   }
 
+  // Keep old published addresses working on both Pages and simple static hosts.
+  for (const [oldUrl, newUrl] of movedPages) {
+    if (!documents.some(doc => pagePath(doc) === newUrl) || documents.some(doc => pagePath(doc) === oldUrl)) {
+      throw new Error(`Invalid documentation redirect ${oldUrl} → ${newUrl}`);
+    }
+    const dir = path.join(outputDirectory, oldUrl);
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, "index.html"), `<!doctype html><html lang="en"><meta charset="utf-8"><title>Remote Docs</title><link rel="canonical" href="https://docs.remote.futrx.com${newUrl}"><meta http-equiv="refresh" content="0;url=${newUrl}"><a href="${newUrl}">Continue to the guide</a></html>`);
+  }
+  await fs.writeFile(path.join(outputDirectory, "_redirects"), [...movedPages].map(([from, to]) => `${from} ${to} 301\n`).join(""));
   const searchIndex = searchIndexFor(documents);
 
   await fs.writeFile(path.join(outputDirectory, "search-index.json"), JSON.stringify(searchIndex));
@@ -768,7 +827,7 @@ const testDocumentModel = async () => {
   assert.deepEqual(
     manifestFor(documents).find((entry) => entry.source === agentGuide.relativePath),
     {
-      section: "Dev",
+      section: "Developers",
       source: "dev/agents/README.md",
       title: "Agent integration developer guide",
       url: "/dev/agents/",
@@ -797,10 +856,42 @@ const testDocumentModel = async () => {
   const notFoundHtml = notFoundTemplate(staticAssets);
   for (const html of [homeHtml, notFoundHtml]) {
     assert.match(html, /href="https:\/\/remote\.futrx\.com\/"/);
-    assert.match(html, /src="\/assets\/brand\/remote-futrx-on-dark\.png"/);
+    assert.match(html, /src="\/assets\/brand\/remote-futrx-mark\.png"/);
     assert.match(html, /href="\/assets\/brand\/remote-futrx-mark\.png"/);
   }
-  console.log("Documentation model tests passed");
+  assert.equal(pagePath(documents.find((doc) => doc.relativePath === "dev/README.md")), "/dev/");
+  assert.deepEqual(homeDocument.section.documents.slice(0, 3).map(pagePath), ["/", "/overview/quick-start/", "/overview/using-apps/"]);
+  assert.equal(resolveLink("../../SECURITY.md", documents, overview), `${publicRepositoryUrl}/blob/main/SECURITY.md`);
+  assert.equal(resolveLink("../../backend/", documents, overview), `${publicRepositoryUrl}/tree/main/backend/`);
+  assert.equal(resolveLink("../../../outside.md", documents, overview), "#");
+  assert.equal(resolveLink("../dev/installable-applications/06-extension-api.md#remotebackend", documents, overview),
+    "/dev/installable-applications/extension-api/#remote-backend");
+  const index = searchIndexFor(documents);
+  for (const [query, expected] of [
+    ["install Remote", "/overview/quick-start/"],
+    ["install apps", "/overview/using-apps/#install-apps-from-your-server"],
+    ["share a project", "/user-guide/project-settings/#share-a-project-with-a-teammate"],
+    ["switch agents", "/user-guide/chat-and-agent-controls/#switch-agents"],
+    ["connect codex", "/user-guide/global-settings-users-providers/#connect-codex"],
+    ["secrets", "/user-guide/project-settings/#secrets"],
+    ["API key", "/user-guide/global-settings-users-providers/#use-an-api-key-with-claude-code-or-codex"],
+  ]) {
+    assert.equal(searchDocs(index, query)[0]?.url, expected, query);
+  }
+  const pages = new Map(documents.map(doc => [pagePath(doc), renderMarkdown(doc.markdown, documents, doc)]));
+  for (const [url, content] of pages) {
+    assert.doesNotMatch(content, /class="disabled-link" title="This source link/, `Missing source in ${url}`);
+    for (const [, href] of content.matchAll(/(?:href|src)="([/#][^"]*)"/g)) {
+      const { pathname, hash } = new URL(href, `https://docs.remote.futrx.com${url}`);
+      if (pathname.startsWith("/assets/docs/")) {
+        await fs.access(path.join(docsAssetsDirectory, pathname.slice("/assets/docs/".length)));
+        continue;
+      }
+      assert.ok(pages.has(pathname), `Missing target ${href} in ${url}`);
+      if (hash) assert.ok(pages.get(pathname).includes(`id="${safeDecodeURIComponent(hash.slice(1))}"`), `Missing anchor ${href} in ${url}`);
+    }
+  }
+  console.log(`Documentation model and internal links passed for ${pages.size} pages`);
 };
 
 if (process.argv.includes("--test")) {

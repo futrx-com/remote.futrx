@@ -1,11 +1,19 @@
 # Usage and cost
 
-Every completed agent run is written to an append-only ledger under `DATA_DIR/usage`. The **Settings → Usage** page reads that ledger and answers the questions an operator of a shared box actually has: which project is using tokens, who ran it, and on which provider and model. The page shows token usage only. The ledger also prices each run, as described below, and the usage API still returns that cost, but no dollar amount is shown in the UI.
+Open **Settings → Usage** to see how much work ran on your server.
+Choose a date range, group by project and open a project row to find the
+individual runs. Group by user to see who requested the work, or by provider
+or model to compare where the reported tokens went.
 
-Two things this document is careful about, because getting them wrong makes the numbers worse than useless:
+**Read the numbers together.** A run with zero reported tokens can still
+use your subscription. The page shows tokens and runs. For account-wide
+allowances, use [Plan limits](#plan-limits). Check the provider's bill for
+actual charges.
 
-1. **Exact cost and estimated cost are never mixed silently.** Only Claude Code reports a price. Everything else is estimated from an editable table, and estimates are flagged.
-2. **An unknown cost is not zero.** A run the platform cannot price is recorded with no cost at all and counted separately as an *unpriced run*.
+The ledger under `DATA_DIR/usage` records completed agent runs. The usage API
+also exposes costs when available. It keeps amounts reported by the provider
+separate from price-table estimates, and counts runs without a price as
+*unpriced*.
 
 ## What each provider actually reports
 
@@ -18,7 +26,7 @@ The ledger can only record what a provider CLI prints. The adapters differ subst
 | **Claude Code with another provider's models** (`withclaude-*`, such as MiniMax (Claude)) | Exact — the same `result` message as Claude Code | Whatever Claude Code reports in `total_cost_usd`, recorded as exact | Exact — `duration_ms`, `num_turns` | From the stream, the provider's model ID, such as `MiniMax-M4` |
 | **Codex with another provider's models** (`withcodex-*`, such as MiniMax (Codex)) | Exact — normalized from the Codex app-server token-usage stream | **Unknown by default** for models the seeded table does not list, such as MiniMax's; estimated only after an administrator adds a matching price row | Not reported | From the chat's selected model, one of the provider's |
 | **Kimi Code** | **Not reported.** `kimi -p --output-format stream-json` emits assistant, tool, and a trailing resume-hint line, with no usage object | **Unknown** — recorded as an unpriced run | Not reported | From the chat's selected model |
-| **Antigravity** | **Not reported.** `agy` print mode streams plain text | **Unknown** — recorded as an unpriced run | Not reported | From the chat's selected model |
+| **Antigravity** | **Not reported.** Tracked `agy` events do not supply per-turn token counts | **Unknown** — recorded as an unpriced run | Not reported | From the chat's selected model |
 
 Kimi and Antigravity runs therefore appear in the ledger with a provider, a model, and zero tokens. They still count toward **Runs**, and their share shows up in the "unpriced runs" note. Codex with another provider's models, such as MiniMax (Codex), reports tokens, but its runs remain unpriced until a matching price row exists. The Kimi parser forwards a `usage` object opportunistically if a future CLI release starts emitting one, so no change beyond a CLI upgrade would be needed to start counting those tokens.
 
@@ -140,7 +148,7 @@ The project page header additionally shows a one-line month-to-date token and ru
 
 ## Plan limits
 
-The ledger counts what this platform spent. A subscription plan is spent from everywhere its account is used, including an operator's laptop, so only the vendor knows how much is left. **Plan limits** shows each subscription account's five-hour and weekly limits the way the provider's own CLI shows them: Claude Code's `/usage` and Codex's `/status`.
+The ledger covers this Remote installation. The same subscription may also be used from a laptop or another server, so the provider reports the account-wide allowance. **Plan limits** shows each subscription account's five-hour and weekly limits the way the provider's own CLI shows them: Claude Code's `/usage` and Codex's `/status`.
 
 | Provider | Account type | How Remote reads it | How it is shown |
 | --- | --- | --- | --- |
@@ -148,7 +156,7 @@ The ledger counts what this platform spent. A subscription plan is spent from ev
 | **Codex** | Saved ChatGPT logins | The app server's `account/rateLimits/read`, the data behind `/status` | **5h limit** and **Weekly limit**, as a percentage left; a plan with only a weekly limit shows only that |
 | **MiniMax (Claude)**, **MiniMax (Codex)** | Saved Token Plan keys (`sk-cp-…`); pay-as-you-go keys have no plan limits | `GET /v1/token_plan/remains` with each saved key | **5h limit** and **Weekly limit**, as a percentage left when the coding bucket reports them |
 | Other providers' models with your API key | Saved API keys | Not read | — |
-| **Kimi**, **Antigravity** | No saved accounts | Not read | — |
+| **Kimi**, **Antigravity** | Saved logins | Not read | — |
 
 While the Usage tab is open, the server asks each provider for every saved account's current limits, at most once a minute, and shows when each window resets. Claude and Codex use a headless CLI request that sends no prompt, so it spends none of the plan; if the CLI refreshes an expired sign-in, the refreshed login is saved back to the account by the same rules as a run. MiniMax (Claude) and MiniMax (Codex) use MiniMax's Token Plan API with the saved key. Runs keep the numbers current in between: Claude and Codex report their windows while they work.
 
@@ -175,7 +183,7 @@ sudo systemctl start remote.futrx
 
 # See what a rebuild would produce, without changing the ledger; also offline
 sudo systemctl stop remote.futrx
-cd /opt/remote.futrx/backend && go run ./cmd/usage-rebuild -data-dir /opt/remote.futrx/data -dry-run
+cd /opt/remote.futrx/backend && sudo go run ./cmd/usage-rebuild -data-dir /opt/remote.futrx/data -dry-run
 sudo systemctl start remote.futrx
 ```
 
@@ -183,13 +191,13 @@ The CLI is built from [`backend/cmd/usage-rebuild`](../../backend/cmd/usage-rebu
 It requires the conversation database lease even with `-dry-run`, and refuses
 an incomplete migration. Use the authenticated API for an online rebuild.
 
-**A rebuild is idempotent.** Runs are keyed by `(chatId, event timestamp)` — the same pair a live record carries — so running it twice produces identical files. New completion events preserve `userEmail`, the turn ID, and application/request identity. Rebuilds use those durable values, with matching live ledger records as a fallback for older events. Legacy scheduled attribution is retained when there is no application origin; if an older ledger incorrectly marked an application turn as scheduled, rebuilding repairs that flag from the persisted application identity.
+**Rebuilding uses the retained history.** A rebuild can change totals when prices or retained events have changed. New completion events preserve `userEmail`, the turn ID, and application/request identity. Rebuilds use those durable values, with matching live ledger records as a fallback for older events. Legacy scheduled attribution is retained when there is no application origin; if an older ledger incorrectly marked an application turn as scheduled, rebuilding repairs that flag from the persisted application identity.
 
 **What a rebuild cannot recover:** older chat events may have no author data. If neither an event nor a matching live record has attribution, the run retains an empty `userEmail`, appears under *Unattributed* when grouping by user, and a member cannot see it if it was a loose chat. Events written before completion events carried their provider can also be ambiguous if the chat later switched agents; a matching live ledger record preserves the original provider/model when one exists.
 
 ## Known gaps
 
-- **Failed runs are not billed.** Their tokens are consumed but never written to the chat event log, so the ledger cannot see or reproduce them. Spend on failed turns is invisible here.
+- **Failed runs can still cost money.** Their token counts are absent from completed events, so the ledger cannot reconstruct those charges.
 - **Kimi and Antigravity contribute no tokens or cost.** Their CLIs disclose nothing; only run counts are meaningful for them.
 - **Cache-write pricing is approximate for non-Claude providers,** which generally do not separate cache creation from ordinary input tokens.
 - **The ledger has no retention policy.** Monthly files grow without rotation limits, like the chat event logs described in [Known limitations](../known-limitations.md).

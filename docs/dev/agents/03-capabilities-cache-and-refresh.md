@@ -1,9 +1,13 @@
 # Capabilities, cache, and refresh
 
-Remote does not keep a compiled frontend list of provider models. The backend
-asks each registered provider adapter for its current catalog, whether that is
-discovered from an installed CLI/account or declared by the provider adapter,
-normalizes those answers, and exposes one catalog to every client.
+When a model is missing from the picker, check **where** the user opened
+the chat, **which account** the harness uses, and **when** the last probe
+ran. A loose chat can have a different catalog from a project chat. A
+warning may indicate a temporary fallback after a container restart.
+
+Remote asks each adapter for its models and options. The adapter can query
+a CLI or return a declared vendor catalog. The backend combines the results
+in registration order.
 
 The main contracts are:
 
@@ -11,7 +15,7 @@ The main contracts are:
   normalized models in
   [`capability_model.go`](../../../backend/internal/modules/harness/service/capability_model.go);
 - the host/container command boundary in
-  [`internal/modules/harness/integration/runtime/capability_command.go`](../../../backend/internal/modules/harness/integration/runtime/capability_command.go);
+  [`internal/modules/harness/integration/runner/machine.go`](../../../backend/internal/modules/harness/integration/runner/machine.go);
 - aggregation, authorization, deadlines, and descriptor decoration in
   [`harness/service/capability/service.go`](../../../backend/internal/modules/harness/service/capability/service.go);
 - completed-result caching in
@@ -57,17 +61,13 @@ The endpoint is `GET /api/agent-capabilities`:
   or project member, and probes its current container;
 - `refresh=1` bypasses a completed backend cache entry.
 
-A project capability request does **not** start a stopped or missing container.
-The adapters still run their `lxc exec` probes, which normally produce
-fallback/degraded results. Those results are kept for only 30 seconds (see
-below), so the catalog reads the CLIs again once the container runs.
-
-Capability discovery deliberately bypasses `harness.ProjectPreparer` and
-`runtime.BuildContainerCommand`: it does not reconcile lifecycle, provision
-CLIs or credentials, publish workspace assets, or load project secrets.
-Provider probes use
-[`runtime.NewCapabilityCommand`](../../../backend/internal/modules/harness/integration/runtime/capability_command.go)
-to run directly on the host or in the already-running selected container.
+Looking up models leaves a stopped project stopped. For a CLI probe the
+runner creates a [`Machine`](../../../backend/internal/modules/harness/integration/runner/machine.go)
+for the selected account and execution target. Its
+[`Target`](../../../backend/internal/modules/harness/integration/runtime/target.go)
+runs host commands directly or uses `lxc exec` in the project. Discovery
+skips normal run preparation, so it cannot install a missing CLI or seed
+a project login. A stopped container can produce a short-lived fallback.
 
 The cache key is `host` or
 `project:<project-id>:<container-name>`. Providers that do not declare the
@@ -102,7 +102,7 @@ never parses a provider protocol.
 | Codex | Starts `codex app-server`, initializes the experimental API, reads every paginated `model/list` page, and requests `collaborationMode/list`. Model records retain per-model efforts, service tiers, and defaults. | `codex debug models` is the structured model fallback when app-server discovery fails. It cannot supply collaboration modes, so the result carries a warning. Total failure returns an Auto-only fallback. Capability probes explicitly clear `OPENAI_API_KEY`. |
 | Claude Code or Codex with another vendor's models (`withclaude-*`, `withcodex-*`) | Returns the vendor's fixed model list from the catalog in [`vendors/`](../../../backend/internal/modules/harness/integration/vendors/) (for MiniMax: `MiniMax-M4`, `MiniMax-M3.1-Flash`, `MiniMax-M3`), the first as default, with Default/Plan modes and no efforts. It is project-scoped and performs no discovery probe. | Without a saved key the same list is returned as a fallback with a warning to add a key in Settings → Harnesses; chats do not list the harness until it has one. |
 | Kimi | Reads `kimi provider list --json` through the adapter's `Machine`; the plain `provider list` supplies the configured default. Aliases and their overrides are normalized into model records. Only Default mode is offered: kimi refuses `--plan` with `--prompt`. | Failure of the JSON catalog returns an Auto-only fallback. Failure of only the plain command preserves models and adds a warning. |
-| Antigravity | Parses `agy models` (1.5.29 prints `id<TAB>label` per model on stdout, and "Fetching available models..." on stderr: the ID is what `--model` takes, the label is shown; a line without a tab is both) and effort/mode choices from `agy --help`. | When the model command fails, the adapter returns fallback controls plus an `unavailableReason` pointing to sign-in in Remote's harness settings. |
+| Antigravity | Parses `agy models` (the CLI prints `id<TAB>label` per model on stdout, and "Fetching available models..." on stderr: the ID is what `--model` takes, the label is shown; a line without a tab is both) and effort/mode choices from `agy --help`. | When the model command fails, the adapter returns fallback controls plus an `unavailableReason` pointing to sign-in in Remote's harness settings. |
 
 Host probes execute the provider binary directly and inherit the backend
 environment plus provider overrides; an adapter's probe runs through the
@@ -111,7 +111,7 @@ set, in the server's own home. Project probes use `lxc exec --cwd
 /workspace`, passing only explicitly declared environment overrides to that
 invocation. See each provider's `capabilities.go` and `capability_parser.go`;
 Claude also uses `model_catalog.go` and `effort_catalog.go`, while Codex uses
-`capability_app_server.go` and `capability_debug.go`.
+[`app_server_queries.go`](../../../backend/internal/modules/harness/integration/codex/app_server_queries.go) and `capability_debug.go`.
 
 The normalized response carries:
 
@@ -170,8 +170,7 @@ the 2-hour degraded TTL. The capability service asks the container lifecycle
 be changing. A probe that runs out of time, as on a host still busy after a
 deploy, is just as likely to succeed on the next read.
 
-These TTL defaults live in `config.HarnessOptions` and are injected into the
-capability service at startup. The shorter TTL applies to the **whole scope
+The [harness constants](../../../backend/internal/modules/harness/constants.go) set these defaults. The shorter TTL applies to the **whole scope
 catalog**, not only the degraded provider. Expiry is lazy: the next read
 deletes the expired entry and starts discovery. Values are cloned on both
 store and return so a consumer cannot mutate shared cache state.

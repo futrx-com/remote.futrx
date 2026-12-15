@@ -1,9 +1,14 @@
 # Adding an agent
 
-Adding an integration means implementing one provider-owned module and adding
-its factory constructor to the explicit configuration composition list. Shared
-services should not gain a parallel provider switch or a second provisioning
-list.
+Add a native harness when Remote needs to start an agent, manage its
+login and translate its conversation protocol. If the goal is to give an
+existing agent a new tool or the team a new panel, follow the
+[app guide](../installable-applications/README.md) instead.
+
+Implement the adapter in `backend/internal/modules/harness/integration/`,
+register its factory in [`builtin.CLIs`](../../../backend/internal/modules/harness/integration/builtin/builtin.go)
+and exercise a complete turn in every supported scope. Keep the agent’s
+native protocol and commands in its own package.
 
 ## Decide the contract first
 
@@ -26,7 +31,7 @@ Choose one stable ID matching `[a-z][a-z0-9-]*`. Provider IDs appear in chats,
 sessions, skills, settings, routes, and capability results, so changing one is
 a data migration, not a cosmetic rename. A built-in may add a named
 `harness.ProviderID` constant in
-[`model.go`](../../../backend/internal/modules/harness/service/provider.go), but the catalog—not the
+[`provider.go`](../../../backend/internal/modules/harness/provider.go), but the catalog—not the
 constant—registers it.
 
 ## Prefer the adapter contract

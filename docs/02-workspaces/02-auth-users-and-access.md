@@ -1,20 +1,32 @@
 # Authentication, users, and access
 
-The application separates three concerns:
+Giving a colleague access to Remote involves three decisions. For a weekly
+report, for example, they need to sign in, open the research project, and use
+an agent account to run a check.
 
-1. Platform identity: who may open `remote.futrx`.
-2. Agent credentials: whether a provider can run, with host-wide onboarding
-   for Claude, Codex, Kimi, and Claude Code or Codex with other providers'
-   models (such as MiniMax), plus a supported project-local sign-in
-   flow for Antigravity.
-3. Project membership: which registered users may access a project.
+| What they need | What to check |
+| --- | --- |
+| Sign in to Remote | An administrator registers the email they use with Google. The original administrator uses a local password. |
+| Work on the same files | Add them to the project under **Sharing**. Members normally have access to chats, files, apps, browser sessions and project secrets. |
+| Run a particular agent | Check the connected accounts under **Settings → Harnesses** and the permission to use that account. |
+
+If someone only needs to see a dashboard, give them an [expiring preview link](../03-platform/06-previews-and-browser.md#public-share-links).
+Check what the dashboard exposes first. Anyone with the link can use the
+service on that port while the link is valid.
+
+**Choose trusted users.** Registered users can see loose chats. A loose
+chat runs on the host, outside the project container. For client work, start
+a separate project and keep its files, chats and credentials there.
+
+For a new server, follow the [installation guide](../01-overview/02-quick-start.md).
+For existing installations, use the flow below to locate a sign-in problem.
 
 ## Application gate
 
 ```mermaid
 stateDiagram-v2
     [*] --> CheckServerClaim
-    CheckServerClaim --> ClaimAdmin: server is unclaimed
+    CheckServerClaim --> ClaimAdmin: valid setup link on a new server
     CheckServerClaim --> SignIn: server is claimed
     ClaimAdmin --> CheckLocalAdmin: admin creates email and password
     SignIn --> CheckTwoFactor: valid password or Google credentials
@@ -30,18 +42,16 @@ stateDiagram-v2
     CheckProvider --> Workspace: gate already ready
 ```
 
-The backend middleware applies the same order to `/api/*` and `/ws*`: valid
-registered session, completed local-admin setup, then at least one agent module
-marked `SatisfiesAccessGate` ready. Managed code/device/API-key modules require an
-authenticated binding; no-auth modules are ready immediately; external flows
-cannot be gate providers because Remote has no authoritative status signal.
-`GET /api/agent-auth`, normalized `/ws/agent-auth/<provider>` streams, and
-legacy provider-auth routes are exempt from the final check so onboarding can
-finish.
+If sign-in succeeds but the workspace stays closed, check whether the
+administrator has finished setup and connected Claude Code, Codex or Kimi.
+An Antigravity login or a key for another model provider
+does not complete initial setup.
 
-The `CheckTwoFactor`/`TwoFactorChallenge` step only exists for accounts that
-have opted into TOTP 2FA (see below); every other account skips straight from
-`SignIn` to `CheckLocalAdmin`, unchanged from before 2FA existed.
+Remote applies the same checks to API requests and WebSockets. The agent
+sign-in routes remain available to finish onboarding. A module can open the
+workspace only if it declares `SatisfiesAccessGate` and its status can be
+checked. A module that needs no authentication is ready immediately. An
+external sign-in flow cannot establish this status.
 
 ## Identities and roles
 
@@ -55,6 +65,12 @@ Sessions are signed in the `remote_session` secure, HTTP-only cookie and last 30
 
 ## First administrator flow
 
+Open the one-time setup link printed in the server log. Treat it as a
+credential. It expires after 30 minutes by default (`SETUP_TOKEN_TTL`).
+If it expires before setup is complete, run `sudo remote setup-token` on
+the server and open the new link. Create a local administrator password
+and keep it in a password manager.
+
 ```mermaid
 sequenceDiagram
     actor Admin
@@ -63,16 +79,18 @@ sequenceDiagram
     participant Store as File auth store
     participant Users as User directory
 
-    Admin->>UI: Submit email and password
+    Admin->>UI: Submit setup token, email and password
     UI->>Auth: POST /auth/local/claim
-    Auth->>Store: Confirm server is unclaimed
+    Auth->>Store: Validate setup token and unclaimed state
     Auth->>Store: Save password hash
     Auth->>Users: Add bootstrap admin
     Auth->>Store: Sign session cookie
     Store-->>UI: Authenticated status
 ```
 
-The first claim is public only while no admin exists. A legacy installation that already has an administrator identity but no password requires authorization by that existing admin.
+The public homepage alone cannot authorize an administrator claim. Older
+installations that already have an administrator but no local password
+require authorization from the existing administrator.
 
 ## Two-factor authentication
 
@@ -85,9 +103,15 @@ From Settings → Security, any account (local admin or invited user) can indepe
 | **Sign-in history** | Every login (bounded, newest-first) is recorded and shown in the Security tab | Nothing — works with or without 2FA |
 | **Recovery-code alert** | A login completed with a recovery code (instead of a normal authenticator code) sets an alert shown on `/auth/me` until acknowledged | Two-factor authentication must already be on — recovery codes only exist once 2FA is enrolled |
 
-Enrollment issues a TOTP secret (shown as a QR code and as text for manual entry), confirms one code from the user's authenticator app, and returns ten one-time recovery codes shown exactly once. Because that is the only time they are shown, the panel offers them as a downloadable PDF or `.txt` file (built in the browser from the codes already on screen — they are never re-fetched, and no download endpoint exists). Confirming enrollment, or turning on single active session, re-issues the browser's *current* session as tracked in the same response, so the tab that just made the change is never immediately treated as "the other device."
+To enable two-factor authentication, scan the QR code or enter the key
+in your authenticator. Confirm one code. Store the ten recovery codes
+somewhere private before leaving the screen. Remote shows them once. The
+browser can save them as a PDF or text file.
 
-An account that leaves all four toggles off — the default for every account, including ones that predate this feature — sees byte-for-byte the same login flow, session cookie, and `/auth/me` response as before any of this existed.
+All four options start off. Turning on single active session means a sign-in
+on your phone can sign your laptop out. Enabling this setting or confirming
+two-factor enrollment refreshes the current session so that you can keep
+working in the same tab.
 
 ## Change a password
 
@@ -122,14 +146,14 @@ credential-format migration is needed; `local-admin.json` keeps its shape.
 flowchart LR
     OAuth["Admin saves Google client ID and secret"] --> Invite["Admin registers user email and role"]
     Invite --> Login["User chooses Google sign-in"]
-    Login --> Callback["Google callback returns verified identity"]
+    Login --> Callback["Google callback returns email"]
     Callback --> Registered{"Email is registered?"}
     Registered -->|"No"| Deny["Deny access"]
     Registered -->|"Yes"| Session["Issue platform session"]
     Session --> Projects["Show permitted projects and chats"]
 ```
 
-User guardrails:
+Before inviting someone, confirm the following.
 
 - Google sign-in must be configured before users can be added.
 - Only admins can add users, remove users, or change roles.
@@ -147,12 +171,16 @@ authorization-code, device-code, external-instructions, or no-auth rendering
 from the descriptor rather than provider-specific components. No-auth modules
 arrive as already authenticated and expose no login mutation.
 
-Claude, Codex, and Kimi credentials are host-wide and admin-managed.
+An administrator connects Claude Code, Codex, Kimi or Antigravity for the
+server. A saved login is supplied to eligible chat runs. Opening a new
+Terminal does not automatically sign you into the same account. Two chats
+using the same saved subscription may take turns so that the login can
+refresh safely. Different accounts can run in parallel.
 
 ```mermaid
 flowchart TD
     Start["Admin opens Agent settings"] --> Provider{"Provider"}
-    Provider -->|"Claude"| ClaudeStart["Start CLI authorization-code flow"]
+    Provider -->|"Claude or Antigravity"| ClaudeStart["Start CLI authorization-code flow"]
     ClaudeStart --> ClaudeURL["Open authorization URL"]
     ClaudeURL --> ClaudeCode["Paste returned code"]
     ClaudeCode --> Saved["Credentials detected on host"]
@@ -165,9 +193,9 @@ flowchart TD
     Saved --> Broadcast["Normalized status WebSocket updates onboarding and Settings"]
 ```
 
-Claude uses an interactive authorization URL plus a pasted code. Codex and Kimi use device-code flows. Credential files are later synchronized into project containers before agent execution.
+Claude and Antigravity use an interactive authorization URL plus a pasted code. Codex and Kimi use device-code flows. When a chat uses a saved account, Remote prepares that login in a private directory for the account, project and chat. Project processes with sufficient access can read these files.
 
-[Claude Code or Codex with other providers' models](../02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
+[Claude Code or Codex with other providers' models](../02-user-guide/10-global-settings-users-providers.md#use-an-api-key-with-claude-code-or-codex),
 such as MiniMax (Claude) and MiniMax (Codex), is project-only but uses a
 host-managed API-key binding for named keys. On the **Model providers** tab of
 **Settings → Harnesses**, an administrator picks Claude Code or
@@ -180,19 +208,21 @@ stream publishes account metadata but never the stored keys. Until a provider
 has a saved key, the project picker does not list it. These harnesses do not
 satisfy the initial provider gate.
 
-Antigravity is deliberately outside this host-wide flow. Its global card shows
-the module's provider-managed instructions but has no managed login action or
-status stream. A user runs `agy` once in a project Terminal and completes
-the URL-and-code flow there, exits the CLI, and chooses **Refresh models** in
-the chat picker. That project-local state does not satisfy the application's
-initial provider gate and is not synchronized by the host credential service.
-
-Loose-chat Antigravity execution can technically read `agy` state already
-configured on the host, but Remote exposes no host Antigravity login surface
-and its chat Terminal requires a project. The supported interactive workflow is
-therefore project-local.
+For Antigravity, select **Google account** in **Settings → Harnesses**, open the Google link and paste the returned code in Remote. This connects the agent for host and project chats. It is separate from using Google to sign in to Remote. Each saved account runs with its own `HOME` and shares settings, plugins, rules and skills. Antigravity does not complete first-time onboarding.
 
 ## Project access rules
+
+The table shows normal access before custom rules. A project can have
+different rules for lifecycle actions, member management, secrets and tools.
+Saved agent accounts have their own permissions. For a registered
+non-administrator, an explicit denial takes priority over an allowance at
+the same scope. The [permission reference](../dev/permissions.md) explains
+how to inspect roles and assignments.
+
+**Permissions on controls do not make a shared environment private.**
+Someone who can run code in a project may still read its files and
+environment. Put work that requires different levels of trust in separate
+projects.
 
 ```mermaid
 flowchart TD
@@ -215,7 +245,7 @@ flowchart TD
 | Manage global users or Google OAuth | Yes | No |
 | Connect agent providers | Yes | No |
 
-Project access is enforced independently on project/chat HTTP resources, chat sockets, terminal sockets, uploads, workspace snapshots, project skills, and preview requests.
+Project access also governs chat connections, uploads, workspace snapshots, project skills and private preview requests. Installed apps can declare additional permissions.
 
 ## Preview and application web authentication
 

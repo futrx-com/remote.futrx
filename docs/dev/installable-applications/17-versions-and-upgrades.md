@@ -1,11 +1,14 @@
-# 17 — Versions and upgrades
+# Versions and upgrades
 
-Every application declares a `version` in its `application.json`. It is required, and it is
-not decoration: it is the signal that decides whether an already-installed copy
-of an application's container side is converged again.
+Give every published app version a new `version` string in
+`application.json`. Remote compares it with the version recorded on each
+installed copy. A difference tells Remote to update the container setup
+while keeping that installation’s identity.
+
+For example, the following fields could appear in an updated manifest.
 
 ```json
-{ "id": "s3disk", "name": "s3disk", "version": "0.2.0", … }
+{ "id": "s3disk", "name": "s3disk", "version": "0.2.0" }
 ```
 
 ## The rule
@@ -16,7 +19,7 @@ an instance recorded, that instance's container side is stale. Remote rebuilds
 container programs, re-runs any custom install script, and rematerializes the
 manifest service against that same instance.
 
-Two things follow from "differs" rather than "is newer":
+The comparison has two consequences.
 
 - **Versions are free text.** `"8.0"`, `"16"`, `"1.2.3-rc1"`, `"2024-11-02"`.
   No ordering is parsed and none is invented, because there is no format all

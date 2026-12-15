@@ -1,23 +1,17 @@
-# 05 — Slots
+# Slots
 
-A slot is a named place in the Remote interface where an extension may render.
-They are a **closed set**, defined in
-[`frontend/src/modules/applications/constants/extensions.ts`](../../../frontend/src/modules/applications/constants/extensions.ts).
+Choose a slot for each place your app should appear. A slot supplies both
+a position in the interface and context such as the active project or
+chat. Look up its exact name in the
+[slot catalog](../../../frontend/src/modules/applications/constants/extensions.ts).
 
 ## Why closed
 
-A slot is a promise: *your code renders here, and receives this context*. That
-promise is what keeps an extension working when the surrounding UI is
-refactored. Open-ended DOM patching would give you everything on day one and
-break silently on every change, with no way for us to know we broke you.
-
-Adding a slot is one `<ExtensionSlot>` line at the render site plus a name in
-`modules/applications/constants/extensions.ts` — minutes of work. If you need one, ask rather than reaching into
-the DOM.
-
-An extension naming a slot that does not exist loses that one contribution and
-keeps running, with a console warning. So an application built against a newer Remote
-degrades on an older one instead of failing to load.
+Using the slot API keeps your control attached to the right part of the
+interface when Remote changes its layout. If a location you need is missing,
+propose a slot in the core repository. It needs a catalog entry, a render
+site and a defined context. Avoid attaching controls directly to the
+surrounding page’s DOM.
 
 ## The slots
 

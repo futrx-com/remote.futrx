@@ -1,9 +1,14 @@
 # Runtime and event parsing
 
-This chapter follows one prompt from the chat WebSocket to a provider CLI and
-back into Remote's persisted event stream. Provider packages own CLI syntax and
-wire-protocol parsing. The service layer sees only the contracts in
-[`internal/modules/harness/service`](../../../backend/internal/modules/harness/service/provider.go).
+Trace a missing reply or a stalled turn by following one prompt. First
+check whether Remote accepted the prompt, then whether the harness started
+and emitted an event. Finally check whether Remote stored that event and
+sent it to the browser. The stored sequence lets a teammate on another
+device follow the same conversation.
+
+The [provider contract](../../../backend/internal/modules/harness/service/provider.go)
+defines the messages shared across agents. Each adapter translates its own
+CLI output into those messages.
 
 ## End-to-end run path
 
@@ -155,7 +160,7 @@ For saved Claude, Codex and Kimi accounts, Remote checks the private login
 after execution, including failure or cancellation. The CLI can renew before
 returning an error. The runner validates changes before releasing the account.
 Legacy host logins sync only after success. The sync timeout defaults to
-30 seconds through `config.HarnessOptions`.
+30 seconds, set by `harness.CredentialSyncTimeout`.
 
 Factories express only real policy differences:
 
@@ -202,24 +207,24 @@ type Provider interface {
 }
 ```
 
-`Parser(req)` is **not** part of `harness.Provider`. Structured-stream adapters
-may implement [`harness.LineParser`](../../../backend/internal/modules/harness/service/parser.go)
-and use [`runtime.RunProcess`](../../../backend/internal/modules/harness/integration/runtime/process.go),
-but a provider may own a different protocol loop.
+Remote runs native adapters through a
+[`runner.Session`](../../../backend/internal/modules/harness/integration/runner/session.go).
+A process can handle several inputs, including follow-up turns started
+when background work finishes.
 
-`RunProcess` scans non-empty stdout lines, logs and skips individual parse
-errors, emits every parsed event, and stops accepting additional stderr lines
-for its `ProcessError` capture after the buffer reaches 64 KiB. Its default
-stdout line limit is 16 MiB and stderr line limit is 1 MiB. Cancellation is
-treated as a normal stop and returns `nil`. If the parser emitted `run.failed`
-and the process then exits non-zero, it returns `harness.ErrRunFailed`;
-otherwise a non-zero exit is returned as a process error.
+1. The adapter supplies the launch command and a protocol for the process.
+2. The session sends input in order and passes output lines to the protocol.
+3. [`adapter.Lifecycle`](../../../backend/internal/modules/harness/service/adapter/lifecycle.go)
+   tracks the native session, current turn, interactions and outstanding jobs.
+4. The runner reports decoded events and state transitions. A decoding or
+   lifecycle error is reported alongside the update.
+5. When a two-way session settles, the runner closes its input and allows
+   the process to exit. If it stays alive past the grace period the runner
+   stops it.
 
-An adapter must ensure that a successful native run produces a normalized
-`run.completed` event. The shared line runner does not synthesize one merely
-because a process exits zero. An adapter that already emitted `run.failed`
-should return an error wrapping `harness.ErrRunFailed`; this prevents the prompt
-service from appending a second generic `<provider> exit` error.
+When debugging a delayed finish, inspect pending interactions and jobs
+before assuming a process exit should complete the turn. For the JSON-RPC
+path, see [Codex App Server](08-codex-app-server-architecture.md).
 
 ## Normalized agent events
 
@@ -389,8 +394,7 @@ protocol failure or interrupt timeout.
 A failed `thread/resume` or `thread/fork` whose message contains `not found` or
 `no rollout` becomes `harness.ErrSessionNotFound`. Unsupported or mismatched
 native fork boundaries become `harness.ErrNativeCheckpointUnavailable` before
-input starts. Other protocol errors are
-wrapped in `runtime.ProcessError` with captured stderr.
+input starts. For other failures, inspect the protocol error and the diagnostic output retained by the session.
 
 See [Codex App Server architecture](08-codex-app-server-architecture.md) for
 the complete component, interaction, persistence, cancellation, subagent, and
@@ -481,7 +485,7 @@ session fields
 remain compatibility metadata for older records and clients, not proof of
 successful history delivery. A new provider needs no new storage field. See
 [`chat.Meta.NormalizeSessions`](../../../backend/internal/modules/chat/chat.go)
-and [`sqlitechat` sessions](../../../backend/internal/stores/sqlitechat/handoffs.go).
+and [chat session storage](../../../backend/internal/modules/chat/storage/handoffs.go).
 
 The module descriptor controls orchestration:
 

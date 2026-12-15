@@ -1,21 +1,19 @@
 # Codex App Server architecture
 
-Remote integrates Codex through the official
-[`codex app-server` JSON-RPC interface](https://developers.openai.com/codex/app-server/).
-Codex owns the agent harness, native thread and turn state, tool execution, and
-subagent orchestration. Remote is the UI client: it starts the process,
-transports protocol messages, retains native identity and payloads, projects
-known activity into chat concepts, and sends explicit user decisions back to
-the original server request.
+Trace a Codex turn from Remote’s chat to the
+[`codex app-server` interface](https://developers.openai.com/codex/app-server/).
+Codex owns native threads, turns, tools and subagents. Remote starts the
+process, stores activity for replay and returns the user’s decisions to
+the original JSON-RPC requests.
 
-This chapter describes the production path. Codex is an adapter on the
-harness adapter contract
-([`service/adapter`](../../../backend/internal/modules/harness/service/adapter/README.md)),
-run through the `runner` bridge: the bridge owns processes, logins, saved
-accounts, and containers, and the adapter only describes Codex and translates
-its protocol. The `withcodex-*` adapters, one per vendor such as
-`withcodex-minimax` ("MiniMax (Codex)"), run the same protocol with the
-vendor's Responses endpoint and keys.
+The [runner](../../../backend/internal/modules/harness/integration/runner/session.go)
+manages processes and the
+[adapter](../../../backend/internal/modules/harness/service/adapter/README.md)
+translates the protocol. Vendor pairings such as `withcodex-minimax` reuse
+this protocol with their own model catalog, credentials and endpoint.
+
+For a missing approval, trace the request ID through the interaction flow.
+For an empty picker, jump to the separate model-discovery session.
 
 ## Components and ownership
 
@@ -205,7 +203,7 @@ The main projections are:
 
 [`chatEventFromAgentEvent`](../../../backend/internal/modules/run/service/agent_event.go)
 copies native, interaction, and status fields into the chat event.
-[`sqlitechat.appendEventTx`](../../../backend/internal/stores/sqlitechat/events.go)
+[`eventStore.appendEventTx`](../../../backend/internal/modules/chat/storage/events.go)
 persists the event payload. `Hub.Emit` appends before broadcasting, so replay
 and live clients receive the same sequenced representation.
 

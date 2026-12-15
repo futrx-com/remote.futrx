@@ -1,22 +1,21 @@
-# 26 — Application permissions
+# Application permissions
 
-> **Status: implemented.** Available from the next Remote release. Older
-> releases reject `permissions` as an unknown field, so do not publish a
-> package that uses it until that release is out. Design, decisions and follow-ups:
-> [issue #531](https://github.com/futrx-com/remote.futrx/issues/531).
+Use `permissions` in `application.json` to let administrators decide who
+can use an app or perform specific actions. For example, a team could
+allow members to read a shared report while reserving publication for
+reviewers.
 
-An application can declare its own permissions in `application.json`. Remote
-reads them when the application enters the catalog. That happens at boot, and
-again when a marketplace package is added, updated or removed. Remote turns
-each declaration into an ordinary RBAC definition in the namespace
-`app.<application id>.*`. From then on they behave like the code-owned keys in
-[Permissions](../permissions.md):
-- administrators see them in Settings → Permissions, under "Applications";
-- roles, assignments and bindings can allow or deny them;
-- the evaluator decides them.
+Remote has supported app permissions since **0.47.1**. Earlier releases reject the
+field. Check the [compatibility and rollback guidance](#compatibility)
+before distributing a package that declares it.
 
-The application never edits the registry or the policy. It only states what it
-needs. Remote owns the keys, the storage and the decisions.
+When a package enters the catalog, Remote registers its actions as
+`app.<application-id>.<action>`. Administrators manage them under
+**Settings → Permissions → Applications**. Roles, assignments and bindings
+use the [same evaluator as core permissions](../permissions.md). The app
+declares actions. Administrators decide who receives them.
+
+For the design history, see [issue #531](https://github.com/futrx-com/remote.futrx/issues/531).
 
 ## Manifest shape
 
@@ -232,9 +231,9 @@ Notes:
 
 ## Compatibility
 
-- **Older Remote releases** reject `permissions` as an unknown field. The
-  marketplace must not publish a version that uses it until the supporting
-  Remote release is available. Manifests have no minimum-Remote-version field.
+- **Remote versions before 0.47.1** reject `permissions` as an unknown field.
+  Manifests have no minimum-Remote-version field. Tell administrators which
+  release the package needs before they add it.
 - **Stored legacy packages** decoded with the legacy schema never gain
   permissions.
 - **Applications without `permissions`** behave exactly as before, with one
@@ -247,8 +246,9 @@ Notes:
   permission audit log. With the new binary, remove every `app.*` assignment,
   role rule, and binding, and confirm that no `app.` key remains. Only then
   downgrade. Do not hand-edit a live policy to force an old binary to start.
-- **Built-in applications** (`code-server`, `terminal`, `file-manager`) are
-  unchanged. Their `workspace.*` checks still decide access.
+- **Apps with built-in access checks** (`code-server`, `terminal`,
+  `file-manager`) still use their `workspace.*` checks. These apps are
+  distributed through the marketplace.
 
 ## Not yet there
 

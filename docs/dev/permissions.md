@@ -1,9 +1,14 @@
 # Permissions
 
-`internal/core/access` decides whether an existing authenticated user may perform a
-registered action. Authorization happens **inside the service that owns the
-operation**, never in an HTTP handler. Administrators are the root policy: they
-are allowed everything, and no stored record can remove that.
+To decide who may act, identify the **actor**, **action** and **scope**.
+For example, someone who can use an app in the research project may have
+no access to the finance project. Check permission inside the service that
+owns the operation, including calls from background jobs.
+
+Use [`internal/core/access`](../../backend/internal/core/access/) for core
+operations. For app-specific actions, see
+[application permissions](installable-applications/26-application-permissions.md).
+Administrators always pass the policy check.
 
 ## Vocabulary
 
@@ -11,7 +16,7 @@ are allowed everything, and no stored record can remove that.
 | --- | --- |
 | **Actor** | Who is acting: a human identified by normalized email, or the trusted system. Carried in `context.Context`; a missing actor is never the system. |
 | **Resource / scope** | What the action applies to: `platform` or `project:<id>`. Matching is exact, so a platform record never applies to a project, and project A never applies to project B. |
-| **Definition** | A permission declared in code: key `<context>.<resource>.<action>`, supported scope kinds, a baseline, and whether it is delegable. There is no runtime way to create one. |
+| **Definition** | A registered action with a stable key, scope kinds, baseline and delegation policy. Core definitions come from code. The app catalog can also register declared `app.*` actions. |
 | **Role** | A persisted bundle of `(permission, effect)` rules. Independent of `user.User.Role`. |
 | **Assignment** | A direct `allow` or `deny` of one permission to one user at one scope. |
 | **Binding** | Attaches a role to a user at a scope. Every rule in the role must support that scope kind. |
@@ -26,7 +31,7 @@ Actor{Email string, system bool}
 // Scope: what the action applies to.         (policy/definition.go)
 Scope{Kind ScopeKind, ID string}
 
-// Definition: a registered permission (code-only).   (policy/definition.go)
+// Definition: a registered permission.   (policy/definition.go)
 Definition{Key, Description, Scopes []ScopeKind, Baseline, Delegable bool}
 
 // Role: a reusable bundle of rules — a template, not a user record.  (policy/state.go)

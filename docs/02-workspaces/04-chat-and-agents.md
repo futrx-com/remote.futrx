@@ -1,6 +1,21 @@
 # Chat and agents
 
-A chat stores conversation metadata and an ordered event log. A prompt run selects one provider, starts or resumes its CLI, normalizes the provider output, persists events, and broadcasts them to connected clients.
+Open a project chat and choose an agent. Claude Code can compare three
+suppliers and save a spreadsheet. Ask Codex to check the totals using the same
+files. You can switch agents in the conversation, or open a second chat if
+you want a separate discussion.
+
+| What you want to keep | What to do |
+| --- | --- |
+| The conversation and files | Continue in the same project chat from any device. |
+| The files, with a new conversation | Start another chat in the same project. Tell the agent which files to use. |
+| An alternative draft based on earlier messages | Fork the conversation. Save drafts under different filenames because both branches share the workspace. |
+| Different files, accounts or team access | Create a separate project. |
+| A check that runs later | Set up [Scheduled Tasks](06-scheduled-tasks.md) and confirm its schedule. |
+
+**Send a prompt before closing your browser.** A run the server has
+accepted can continue. Unsent drafts and queued messages belong to the
+current browser tab. They do not follow you to a second device.
 
 ## Chat lifecycle
 
@@ -18,7 +33,10 @@ stateDiagram-v2
     Ready --> [*]: delete chat
 ```
 
-Chats may belong to a project or be loose. Project chats inherit the project workspace directory and access rules. A loose chat is visible to every registered user and cannot use the project terminal, preview, or project-specific features. Its approval-free provider CLI currently runs directly as the backend's host service user—root in the production unit—with the host environment and filesystem rather than a project container. Loose chats are therefore outside the project-isolation contract.
+Project chats use the project's workspace and permissions. A loose chat
+has no project. All registered users can see it, and its agent runs as the
+host service user, normally root. Keep team work inside projects. Restrict
+server access to people you trust with the host.
 
 ## Prompt execution
 
@@ -58,7 +76,14 @@ sequenceDiagram
     WS-->>UI: sync running=false
 ```
 
-Only one prompt may run in a chat while the current backend process owns its in-memory lock. A second send is queued in the browser until the run unlocks, or rejected by the server if another client races it. Provider children may survive a backend restart while that lock and cancellation state do not, so the control plane does not yet reattach to an orphaned run.
+Remote runs one prompt at a time in each chat. A second prompt in the same
+tab waits for the current turn. Another device may receive a busy response.
+Check the chat before resending. Even in separate chats, a shared provider
+login can make runs wait for each other.
+
+The backend tracks active runs in memory. A provider process can survive a
+backend restart without Remote retaining the controls to cancel or reconnect
+to it. Check existing output and running jobs before repeating work.
 
 ## Provider abstraction
 
@@ -78,74 +103,32 @@ flowchart LR
     Normalize --> ChatEvents["Persisted chat event stream"]
 ```
 
-The run request contains the prompt, working directory, model, mode, prior
-provider session ID, fork flag, project ID, reasoning effort, service tier,
-browser and scheduled-tool enablement, and short-lived backend runtime
-environment.
+Remote calls the tool that runs an agent a **harness**. The chat picker
+shows the options available to the current account and project. A model
+provider can supply the model behind a harness. For example, an administrator
+can connect a MiniMax key for use with Claude Code or Codex.
 
-The compiled-in integrations are composed through validated provider-owned
-factories. Each `backend/internal/modules/harness/integration/<id>/factory.go` attaches
-the provider's provisioning `Profile()` separately from its public descriptor
-and declares the provider-neutral extension contract: stable ID and label,
-default-provider flag, host/project execution scopes, authentication
-mode/instructions and access-gate policy, resume/fork support, skill strategy,
-browser and scheduled-tool support, legacy skill roots, and the few
-project-preparation differences it needs.
+A run carries the prompt, working directory, previous session, selected
+model, mode, reasoning effort and available tools. Each adapter translates
+the request and converts replies into the chat's standard events. Some
+agents report richer usage or tool details than others.
 
-`Catalog.Build` receives application-facing `BuildDependencies` containing the
-project resolver, full container ports, and global credential-sync timeout.
-For every project-scoped module, `module.Factory` constructs the shared
-`ProjectPreparer` from the exact validated profile and its
-`ProjectPreparationPolicy`. It then invokes the provider build callback with
-only that preparer, the optional post-run `CredentialCollector`, the sync
-timeout, and an independent validated profile clone. Those callback
-dependencies do not expose project-service models or the full container port
-set. Current adapters use the shared preparer; direct project-service imports
-or copied CLI/workspace/browser/lifecycle orchestration would violate the
-integration contract. The callback creates the runtime provider and optional
-auth binding; mutable runtime and auth state is fresh for every catalog build.
+| Integration | How Remote receives results |
+| --- | --- |
+| Claude Code | Structured CLI messages, including its final result |
+| Codex | App-server events |
+| Kimi | Structured CLI messages |
+| Antigravity | Tracked runs use structured input and a stream of JSON events. Legacy direct calls can use plain text. |
+| Claude Code or Codex with another model provider | The same underlying harness, with a distinct identity and provider home |
 
-`AuthNone` modules omit the binding; all other modes require one. Startup
-validation rejects inconsistent IDs, auth bindings, multiple defaults, project
-modules without profiles, invalid preparation policy, fork without resume,
-external-auth gate providers, and duplicate or overlapping persistent mounts.
-Registration order is explicit in `builtin.CLIs` (`internal/modules/harness/integration/builtin`) and is preserved
-in provisioning, runtime, authentication, and capability views.
-`Catalog.Build` exposes those live views through one `module.Runtime`; adding
-an integration does not depend on package `init` hooks. Every registered
-function satisfies `module.FactoryBuilder` at compile time.
-Authenticated service startup also requires at least one managed or no-auth
-module marked as an access-gate provider, so onboarding cannot deadlock behind
-a catalog that has no observable way to become ready.
-For a project-capable agent, the profile is the concrete container contract:
-CLI binary, strict semver pin, version-command arguments, install/repair
-policy, credential synchronization, persistent directories,
-shared instruction destination, workspace-skill compatibility links, and any
-non-secret runtime assets or browser MCP templates. The built-ins define their module and provisioning
-policy in protected provider-local `factory*.go`, `profile*.go`, `install*.go`,
-`provisioning*.go`, `constants.go`, and `assets/` paths under
-`internal/modules/harness/integration`.
-Changes there require a minor/major full-infrastructure release.
-
-Execution scope is enforced at the service boundary. `host` permits loose-chat
-execution and host capability discovery; `project` permits project chats,
-project skills, and container provisioning. Project-capable modules must have
-a profile. A host-only module may include a profile when it runs a local CLI,
-or omit one when it calls a remote integration. Codex is the current explicit
-built-in default; if no default is declared, the catalog chooses the first
-compatible module in stable registration order.
-
-Each provider has its own command builder and parser. Claude, Codex,
-and Kimi produce structured streams. Claude Code and Codex with other
-providers' models, such as MiniMax (Claude) and MiniMax (Codex), share Claude's
-stream-json and Codex's app-server transport while retaining their own
-provider identity and isolated home.
-Tracked Antigravity runs send structured input through stdin and consume
-newline-delimited JSON events. Its init event supplies the native conversation
-ID, and a completed `user_input` step acknowledges input acceptance. Legacy
-direct calls retain plain-text output and brain-directory ID discovery. The shared
-layer sees whichever normalized session, text, reasoning, tool, completion,
-usage, and error events that provider can supply.
+The [built-in catalog](../../backend/internal/modules/harness/integration/builtin/builtin.go)
+defines the available integrations and their order. Codex is the default.
+A module can support the host, a project, or both. Project modules need a
+[provisioning profile](03-projects-and-containers.md#container-launch-contents)
+that describes installation, durable state and preparation. The catalog
+validates profiles, authentication methods and session features at startup.
+Adding a native integration requires a Remote release. A separate [app](05-workspace-tools.md)
+can add a tool or skill to an existing agent.
 
 ## Modes
 
@@ -219,7 +202,7 @@ Claude aliases and Antigravity's parenthesized thinking variants.
 Each provider result also carries descriptor metadata: the module default flag,
 execution scopes,
 authentication mode and optional instructions, session resume/fork support,
-skill strategy, browser-tool support, and scheduled-tool support. An adapter
+and skill strategy. An adapter
 can provide a structured `unavailableReason` for a provider that is installed
 but cannot currently run; this is separate from partial-discovery warnings.
 The catalog uses the registered provider's ID and the descriptor's label as
@@ -268,15 +251,9 @@ action requests one for that project. The Project workspaces Start/Restart
 actions do not invalidate this cache. The project probe still sees the
 credentials and configuration currently present inside the container;
 credential propagation performed later during a run has no follow-up
-invalidation. A login performed manually in a project terminal, including
-Antigravity login, is not observable by the frontend; use **Refresh models**
-afterward.
+invalidation. After a manual terminal login, select **Refresh models**. Remote cannot observe a sign-in completed outside its own login flow.
 
-For loose chats, the Antigravity adapter probes host `agy` state. Remote has no
-host Antigravity sign-in UI, and a loose chat has no project Terminal, so the
-supported interactive sign-in flow is a project chat. An operator can prepare
-host `agy` outside Remote, but that is host-level execution outside the
-project-local authentication and isolation workflow.
+Connect Antigravity with a Google account in [Settings → Harnesses](02-auth-users-and-access.md#agent-provider-authentication). Each saved account can be used in a host or project chat, subject to permissions.
 
 ## Event model
 
@@ -307,30 +284,25 @@ quota fields are not treated as per-turn token usage.
 
 ## Skills
 
-```mermaid
-flowchart LR
-    Picker["Skill picker"] --> Catalog["Host and project skill catalog"]
-    Catalog --> Selected["Selected skill refs in chat metadata"]
-    Selected --> Trigger["Provider-specific prompt trigger"]
-    Trigger --> Claude["Claude: /skill-name"]
-    Trigger --> Codex["Codex: $skill-name instruction"]
-    Trigger --> Other["Kimi/Antigravity: SKILL.md instruction paths"]
-    Selected --> Browser{"browser selected?"}
-    Browser -->|"Yes"| MCP["Enable browser MCP and activity keepalive"]
-```
+A skill supplies instructions for a task. Open the skill picker and select
+the one to use with the next prompt. For example, the Browser app supplies
+instructions for working in the project's shared browser. Check who can
+access a signed-in session before opening an account there.
 
-The catalog reads the skill folders the chat's agent reads, as its harness
-declares them, after checking execution scope and project access: on the
-server for a host chat, and in the project, with Remote's own skills, for a
-project chat. Provider changes clear incompatible selected skills. Each
-harness invokes the selected skills as its CLI documents: Claude starts the
-message with `/name`, Kimi names each as `/skill:name`, Antigravity starts
-the message with `/name` for each, and Codex mentions each as
-`$name`; Claude Code and Codex with other providers' models do as Claude and
-Codex do. The
-**Scheduled Tasks** skill also receives a scoped schedule capability. Browser
-MCP preparation is a separate feature flag and is currently declared only by
-Claude and Codex.
+Remote checks the chat's location and your access before looking for skills.
+Host chats use the host's folders. Project chats use the project's skill
+folders, Remote's instructions and skills contributed by installed apps.
+Changing agents can clear incompatible selections.
+
+| Agent | How a selected skill is named |
+| --- | --- |
+| Claude Code and Antigravity | `/name` |
+| Codex | `$name` |
+| Kimi | `/skill:name` |
+
+Claude Code and Codex use their usual forms when paired with other model
+providers. A skill describes how to use a tool. An app still needs to be
+installed and allowed to perform the requested action.
 
 ## Conversation controls
 
@@ -358,17 +330,11 @@ The byte budget can end a page between display items within a large turn.
 
 ## Scheduled turns
 
-The host scheduler starts a due task through the same prompt service and run
-hub used by an interactive WebSocket prompt. It persists the scheduled
-envelope as a user event, resumes the chat's selected provider session, and
-broadcasts ordinary chat events.
-
-Interactive project turns receive a short-lived `manage` capability when the
-Scheduled Tasks application is installed and running. Select the
-`scheduled-tasks` skill to include its instructions. Scheduled turns receive a
-narrower `complete-self` capability tied to one task and run. Newly created tasks
-are active immediately. See
-[Scheduled tasks](06-scheduled-tasks.md).
+The Scheduled Tasks app stores the schedule and asks Remote to start a
+normal turn in the original chat. The server checks the owner's access and
+the chat's project. The run uses the chat's settings and produces the same
+kind of updates as an interactive request. Check the [delivery rules](06-scheduled-tasks.md)
+before scheduling work that changes external data.
 
 ## Harness switching, rewind, and native continuation
 
@@ -398,6 +364,20 @@ Migration assumes the last selected harness already owns the imported prefix
 and records `legacy_assumed`. It does not repair earlier mixed-provider gaps.
 See [conversation storage](../dev/conversation-storage.md).
 
+## Prompt authors
+
+Each new prompt and its persisted run events record the initiating Remote
+account's email, and the chat shows that account name below the user message.
+Email is Remote's current registered-user identifier; this does not introduce a
+second username directory. The server takes it from the authenticated connection,
+not from a client-supplied author field. An application-started prompt carries the recorded owner and application identity. Older scheduled events can retain a separate schedule marker.
+
+Attribution stays with the event history across reloads, history reads and
+forks, even if the user is removed later. Usage-ledger rebuilds recover it from
+new completion events. Old prompts without author data show `Unknown user`;
+Remote does not guess who wrote them. Attribution follows chat-history retention:
+deleting a chat or rewinding away messages removes them from its visible history.
+
 ## Code map
 
 - Chat service: [`backend/internal/modules/chat/service/service.go`](../../backend/internal/modules/chat/service/service.go)
@@ -411,18 +391,3 @@ See [conversation storage](../dev/conversation-storage.md).
 - Project-run preparation: [`backend/internal/modules/harness/service/execution/`](../../backend/internal/modules/harness/service/execution/)
 - Capability catalog: [`backend/internal/modules/harness/service/capability/`](../../backend/internal/modules/harness/service/capability/)
 - Frontend chat hook: [`frontend/src/modules/chat/hooks/useChat.ts`](../../frontend/src/modules/chat/hooks/useChat.ts)
-
-### Prompt authors
-
-Each new prompt and its persisted run events record the initiating Remote
-account's email, and the chat shows that account name below the user message.
-Email is Remote's current registered-user identifier; this does not introduce a
-second username directory. The server takes it from the authenticated connection,
-not from a client-supplied author field. Scheduled prompts record the task owner's
-stored email and retain their scheduled-task marker.
-
-Attribution stays with the event history across reloads, history reads and
-forks, even if the user is removed later. Usage-ledger rebuilds recover it from
-new completion events. Old prompts without author data show `Unknown user`;
-Remote does not guess who wrote them. Attribution follows chat-history retention:
-deleting a chat or rewinding away messages removes them from its visible history.

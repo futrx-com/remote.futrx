@@ -1,200 +1,124 @@
 # Complete feature reference
 
-This is the compact inventory of current Remote behavior. “Page” means the loaded browser application; “host” means the Remote server; “project” means the durable workspace and its LXD container.
+Use this page to find a control or check what it changes. Start with the [user guide](README.md) for a first project.
 
 ## Navigation and project list
 
-| Feature | How to use it | Availability and persistence |
-| --- | --- | --- |
-| Expand or collapse sidebar | Use the chevron in the sidebar header | Persists in browser local storage |
-| Mobile sidebar | Use the menu button; tap outside or close to dismiss | Responsive UI |
-| Search projects and chats | Type in **Search projects and chats**; clear with **×** | Filters names and visible groups |
-| Project and chat counts | Read the summary below search | Live workspace state |
-| Create project | Choose the blue **+**, enter a name | Any registered user; project persists |
-| Reorder projects | Drag a project group when no search is active | Saved project order |
-| Expand project group | Use the project chevron | Per loaded page |
-| Inspect project | Use the gear beside the project name | Members and admins |
-| Create project chat | Use the **+** beside a provisioned project | Members and admins |
-| Provisioning and errors | Read the disabled/spinning new-chat control or project error text | Live workspace updates |
-| Chat model and time | Read each chat row's model badge and relative time | Persisted metadata |
-| Running indicator | Spinner beside an active chat | Live run state |
-| Unread indicator | Green dot beside completed unseen work | Persisted `lastReadAt` |
-| Mark read or unread | Hover a chat and use the eye control | Persisted |
-| Fork chat | Hover a chat and use the fork control | New persisted chat |
-| Delete chat | Hover a chat and use **×**, then confirm | Removes chat metadata/history |
-| Loose chats | Appear under **Unassigned** | Run on the host and are outside project isolation; avoid |
-| Account settings and sign-out | Use the account footer | Current user/session |
+| To do this | Use |
+| --- | --- |
+| Find a conversation | **Search projects and chats** in the sidebar. On a phone, open the menu first. |
+| Put a project first | Clear the search and drag the project group. |
+| Start separate work | Create a project for its own files and members. Start a new chat for another conversation in the same project. |
+| Check progress | A spinner indicates active work. A green dot marks unread work. |
+| Continue elsewhere | Sign in on another device and open the same project and chat. Your server can restrict accounts to one active session. |
+| Manage people or apps | Open the gear beside the project name. |
+
+Use [project chats](02-projects-and-sidebar.md) for everyday work. A loose chat under **Unassigned** runs directly on the server, usually with administrator privileges.
 
 ## Chat composer
 
-| Feature | How to use it | Important behavior |
-| --- | --- | --- |
-| Provider | Choose **Codex**, **Claude**, **Kimi**, **Antigravity**, or a provider added for Claude Code or Codex, such as **MiniMax (Claude)** | Providers added for Claude Code or Codex are project-only and listed once they have a saved key; cannot change while streaming |
-| Model | Open the provider/model picker and select a discovered model or Auto | Stored per chat; choices come from the current host/project CLI catalog |
-| Refresh models | Use the refresh action at the bottom of the provider/model picker | Force-probes the current scope; use after CLI, configuration, account, entitlement, or terminal-login changes |
-| Thinking | Select one of the efforts reported for the current provider/model | Hidden when no effort control is advertised; Kimi currently stores but does not forward the selection |
-| Speed | Select a service tier reported for the current provider/model | Codex tiers and eligible Claude Fast are supported; account/provider may gate them |
-| Mode | Choose Default or provider-native Plan | Hidden when Plan is unavailable |
-| Approvals | Choose when the agent must ask before an action | Available for Codex, also with another provider's models; disabled while a turn is streaming |
-| Sandbox | Choose Read only, Workspace write, or Full access | Available for Codex, also with another provider's models; controls filesystem/process isolation for the next turn |
-| Skill picker | Open **Skill set**, search, and select | Catalog depends on provider/project |
-| Skill chips | Review or remove skills selected for the next message | Cleared when the message is sent or the provider changes; loaded skills show as **Loaded** in the list |
-| Attach picker | Choose **+** and select one or more files | Project chats; resumable uploads |
-| Drag attachment | Drag files over the composer | Same upload path |
-| Paste image | Paste image clipboard data into the composer | Same upload path |
-| Attachment chips | Monitor or remove before sending | Saved file path is added to prompt |
-| Prompt text | Type the instruction; Shift+Enter adds a line | Draft survives chat switching and same-tab reloads |
-| Send | Press Enter or use the arrow | One active run per chat |
-| Queue | Send while streaming | Per-tab `sessionStorage`; not a server-side job |
-| Remove queued prompt | Use **×** on a queue chip | Before it auto-sends |
-| Cancel | Use the red square or Escape while running | Cancels active provider context |
-
-The placeholder mentions `@` files and `/` commands, but the current source has no implemented mention or slash-command picker. Use the attachment control and skill picker instead.
+| Control | What changes |
+| --- | --- |
+| **Provider → Account → Model** | The agent, account and model for this chat. **Refresh models** checks what the current project can use. |
+| **Thinking** and **Speed** | Reasoning effort and service tier where supported. Availability and cost depend on the account and model. |
+| **Default** or **Plan** | How the agent approaches the work. Planning alone cannot prevent edits. |
+| **Approvals** and **Sandbox** | When Codex asks to act and what access it has. Check these before sending. |
+| **Skill set** | Adds instructions to the next message. **Loaded** marks a skill already in context. |
+| **Attach files** | Uploads project files. You can also drag files or paste an image. |
+| Enter or Shift+Enter | Send a message or add a line break. |
+| **Queue prompt** | Wait for the active run to finish. Keep the tab open. |
+| **Cancel** or Escape | Ask the agent to stop. Actions already taken can still have effects. |
 
 ## Conversation and messages
 
-| Feature | Visible behavior |
-| --- | --- |
-| Streaming text | Assistant output appears incrementally |
-| Reasoning | Consecutive provider reasoning deltas are grouped into collapsed, live-updating blocks that can be expanded at any time |
-| Tool groups | Consecutive tools are grouped and expandable |
-| Specialized tools | Read, write, edit, search, shell, and questions have tailored cards |
-| Generic tools | Unknown tools use a generic renderer |
-| Markdown | Headings, lists, links, tables, blockquotes, and code render in messages |
-| Syntax highlighting | Code fences receive language-aware highlighting |
-| AskUserQuestion | Agent questions become a paged single/multi-select form with **Other** |
-| Usage | Supported providers report accumulated token usage |
-| Working state | Header dot, provider label, sidebar spinner, and composer state update |
-| Load older | Complete older conversation turns page backward |
-| Jump to latest | Appears when reading above the newest output |
-| Reconnect/replay | Chat socket resumes from the last event sequence |
-| Automatic title | Remote can title a new chat from its early content; it is persisted, and the current UI has no manual rename control |
-| Rewind | Deletes the selected point and later events; next run starts fresh |
-| Fork | Copies visible history; provider-specific session fork happens on next run |
-| Error block | Run and transport failures render in the thread |
-| Scheduled Tasks application | Optional project app remembers work and wakes the same chat; its clock action manages tasks |
+Expand a tool card to review what the agent did. Use **Agent activity** to inspect work it delegated. Return to new output with **Jump to latest**.
 
-Codex, also with another provider's models, uses the shared app-server interaction transport for approval,
-permission, and user-input requests. The selected approval and sandbox policies
-are sent when the harness starts or resumes a thread and again for each turn.
+| Action | Result |
+| --- | --- |
+| Answer a question | Continue a waiting task with your choice or a written answer. |
+| Review a table | Sort by column, open **Expand table** or choose **Copy table** to paste the results into a spreadsheet. |
+| **Allow once** | Approve the specific action shown. **Allow for session** can cover later matching requests. |
+| **Fork from last message** | Continue in a new chat with the same project files. |
+| **Rewind** | Remove the selected prompt and later messages. Edit the prompt and send it again. |
+| **Delete chat** | Remove conversation history. Project files have their own lifecycle. |
+
+See [Prompts and conversation](04-prompts-context-and-conversation.md) for handoffs, context limits and attachments.
 
 ## Providers and current differences
 
-| Capability | Claude | Codex | Other providers via Claude Code or Codex | Kimi | Antigravity |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Sign-in | Host authorization URL and pasted code | Host device flow | Host-managed write-only API-key form, one or more named keys per provider | Host device flow | Run `agy` in each project Terminal |
-| Model picker | Live `/model` list with attempted version resolution | Live paginated app-server list | Fixed list per provider from Remote's catalog, such as `MiniMax-M4` | Configured models from the provider catalog | Models/variants returned by signed-in `agy` |
-| Thinking control | Forwarded | Forwarded | No | Displayed/stored per model, not yet forwarded | Forwarded as Auto, Low, Medium, or High |
-| Speed/service tier | Fast for Auto and Opus | Yes | No | No | No |
-| Plan mode | Declared native mode | Discovered app-server mode | Native mode, as Claude Code or Codex | Advertised but incompatible with Remote prompt mode in the currently pinned Kimi CLI | Discovered native mode |
-| Approval and sandbox controls | No | Yes | With Codex only | No | No |
-| Usage telemetry | Yes | Yes | Yes | No | No |
-| Provider session fork / rewind | Native fork at a saved assistant checkpoint | Native fork at a verified completed turn | Native fork, as Claude Code or Codex | Starts fresh with retained history | Starts fresh with retained history |
-| Selected skill trigger | Slash command | Dollar mention | As Claude Code or Codex | Canonical `SKILL.md` instruction | Canonical `SKILL.md` instruction |
-| Structured tool stream | Yes | Yes | Yes | Yes | No; plain streamed text |
+Admins connect accounts in [Settings → Harnesses](10-global-settings-users-providers.md#harnesses). Choose one of those accounts in a chat.
 
-Antigravity's project-local `/root/.gemini/antigravity-cli` state survives
-stop/start and container replacement. After signing in with `agy` in the
-project Terminal, choose **Refresh models** so the picker replaces any
-signed-out fallback.
+| Agent or model source | Connection | Details |
+| --- | --- | --- |
+| Claude Code | Authorization link and code | Supports Plan and thinking controls. Fast mode depends on the model and account. |
+| Codex | Device sign-in | Supports approval and sandbox settings, reasoning effort and available speed tiers. |
+| Kimi | Device sign-in | Uses its own reasoning configuration. Use Default mode in Remote. |
+| Antigravity | Managed Google account or an existing project sign-in | Offers the models available to that account. A fork starts a fresh session with retained history. |
+| Other models through Claude Code or Codex | Saved provider key, such as a MiniMax key | Available inside projects. The agent determines the tools and the model provider determines model access. |
 
-Claude Code and Codex with another provider's models keep a home per
-provider, such as `/root/.withclaude/minimax` or `/root/.withcodex/minimax`,
-whose sessions also survive replacement, separately from `/root/.claude` and
-`/root/.codex`. Their keys stay in the host control plane and reach only the
-run that uses them.
+Separate chats can work at the same time. Chats using the same Claude, Codex or Kimi subscription take turns. See [Chat controls](03-chat-and-agent-controls.md).
 
 ## Workspace tools
 
-| Feature | How to use it | Limits or lifecycle |
-| --- | --- | --- |
-| Application actions | Install a project application to add its chat actions | Available only while the application runs in that project |
-| Installable apps | Use the Applications page in Remote; an administrator adds applications to the server from **Settings → Applications → Marketplace** | App web routes check project membership and installation status |
-| Application agent workflows | An enabled app can start work in an existing chat, read its results, and offer its own commands to the agent | Requires the app's declared capabilities, a running installation, and the owner's current access; uses the chat's existing agent settings |
-| [Terminal](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/usage.md) | See the application guide | Application-owned shell lifecycle |
-| [Git History](08-git-history-and-restore.md) | Install the application, then choose **History** | Project chats with a Git repository |
-| [Browser](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md) | Open the installed Browser app | Shared project Chromium |
-| Inline media link | Open a supported workspace link from chat | Images, audio, video, PDF allowlist and full-screen viewer |
-| IDE file link | Open a validated workspace path from chat or Files | Path-contained redirect with optional exact `:line[:column]` |
+An administrator adds apps to the server through **Settings → Applications → Marketplace**. Install an available app in the project to use its tools. [File Manager and Terminal](05-files-terminal-and-application-editors.md) let you inspect files and run commands alongside the agent.
 
+An app may also give an agent a skill, send a prompt to an existing chat or read its result. Check the [app’s permissions](../01-overview/03-using-apps.md) before giving it access to a shared project.
 
 ## Scheduled tasks
 
-See the [Scheduled Tasks feature reference](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/usage.md).
+Ask the agent to schedule a prompt with an exact time and time zone. Open the clock in that chat to review, pause, resume, run or delete it. [Scheduled Tasks](09-scheduled-tasks.md) can start work while your browser is closed.
 
 ## App previews
 
-| Feature | How to use it | Boundary |
-| --- | --- | --- |
-| Open a preview | Visit `slug--port.dev.<host>` | Ports 1024–65535, non-loopback listeners |
-| Preview authentication | Sign in to Remote | Admin or project member, or a share link |
-| Preview hostname | `slug--port.dev.<host>` | On-demand TLS and known-project check |
+Open a project’s running web app at `https://slug--port.dev.<host>`. A preview normally requires project access. **Sharing → Public preview links** can grant anyone with the link access to that one service until expiry or revocation. Check [preview settings](06-previews.md) first.
 
 ## Browser application
 
-See the [Browser feature reference](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md#feature-reference).
+Open the globe icon to work on a website with your agent. Every chat in the project shares the [Browser](07-agent-browser.md) profile, including signed-in accounts.
 
 ## Git history
 
-See [Git history and restore](08-git-history-and-restore.md) and the
-[Git History application](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#use).
+Use **History** in a project with the [Git History app](08-git-history-and-restore.md) to review earlier file versions. Restoring files changes the workspace for every chat in the project. Rewinding a conversation leaves files alone.
 
 ## Project settings
 
-| Tab | Features |
+| Tab | What to manage |
 | --- | --- |
-| Info | Container/OS/resources/disks/network/mounts/limits/agent versions/auth-bundle state, refresh, network repair |
-| Settings | Effective and override limits; start, stop, force restart, admin-only delete |
-| Secrets | Add, reveal, hide, edit, and delete environment values, including multiline values |
-| Sharing | Add or remove registered project members |
+| **Info** | Project health, resource use, storage, network and installed agent versions |
+| **Settings** | Start, stop and restart. Administrators can change limits or delete the project. |
+| **Secrets** | Values made available to project processes and written to the project’s managed `.env` file |
+| **Applications** | Apps installed in this project |
+| **Sharing** | Project members and links to individual previews |
 
-Resource defaults are 6 CPUs, 4 GiB memory, and 2,000 processes. Admins alone may change limits or delete a project.
+See [Project settings](09-project-settings.md) before changing access or interrupting shared work.
 
 ## Global settings
 
-| Tab | Features |
+Open [Settings](10-global-settings-users-providers.md) from the account menu. Your role determines which tabs you can use.
+
+| Goal | Tabs |
 | --- | --- |
-| Appearance | System, Dark, Light |
-| Notifications | Per-device Web Push permission, subscription, status, and test notification |
-| Agents | Module-driven admin cards: managed sign-in/status/refresh, external instructions, or no-auth status |
-| Users | Google OAuth configuration; add/remove users; member/admin roles |
-| Updates | Current release, update checks, and administrator-triggered update flow. Open pages reload themselves once the new frontend is live. |
-| Info | Host CPU, memory, disks, network, OS/runtime, process, paths, role |
+| Set a theme or get alerts on this device | **Appearance**, **Notifications** |
+| Connect agent accounts and review activity | **Harnesses**, **Usage** |
+| Control access and investigate changes | **Users**, **Permissions**, **Security**, **Audit log** |
+| Manage server apps and versions | **Applications**, **Updates** |
+| Inspect the server or configure email | **Info**, **Email** |
 
 ## Persistence reference
 
-| State | Persists across page reload | Persists across container replacement |
-| --- | ---: | ---: |
-| Project metadata and membership | Yes | Yes |
-| Chat metadata and event log | Yes | Yes |
-| `/workspace` | Yes | Yes |
-| Provider homes | Yes | Yes |
-| Project secrets | Yes | Yes |
-| Browser application profile | Yes | Yes |
-| Antigravity sign-in and conversation state | Yes | Yes |
-| Container root filesystem additions | Yes until replacement | No |
-| Active run control and event streaming | No; an `lxc exec` child can remain alive but orphaned after backend restart | No reattachment |
-| Composer draft | Yes, in the same browser tab session | Not applicable |
-| Prompt queue | Yes, in the same browser tab session | Not applicable |
-| Active chat and open drawers | No | Not applicable |
-| Sidebar width/collapse and Terminal pane width | Yes, in the same browser | Yes, in the same browser |
-| Project-group collapsed state | No | Recomputed from unread state rather than stored |
+| What | Where to find it later |
+| --- | --- |
+| Accepted prompts and recorded replies | Reopen the chat on any device with access. |
+| Drafts and queued prompts | Reopen the chat in the same browser tab. Closing it can lose them. |
+| Files, uploads and saved Browser profile | The project workspace survives routine container replacement. |
+| Saved agent sessions | Persistent agent folders survive replacement. A running task may still be interrupted. |
+| Software installed outside persistent folders | Use `/workspace/setup.sh` to reinstall it after replacement. |
+| Scheduled prompts | The running Scheduled Tasks app manages them on the server. Uninstalling it removes its schedules. |
 
 ## Features Remote does not currently provide
 
-- anonymous/public preview sharing;
-- read-only project membership;
-- per-user provider accounts or quotas;
-- enforced approval prompts for agent tools;
-- durable server-side prompt queues;
-- run reattachment after backend restart;
-- the visible Git dirty-tree checkpoint form, despite backend support;
-- project IDE membership enforcement;
-- built-in backup/restore, audit log, metrics endpoint, or high availability;
-- offline access to the live app shell, chats, project data, or agent controls;
-- current application voice dictation;
-- implemented `@`-mention or slash-command composer menus.
-- a direct “create schedule” form in the current UI; schedule creation starts
-  by asking the agent after installing Scheduled Tasks; its chat-header action manages the definition.
+- Offline access to the live workspace. Running agents need the server, and you need a connection to control them.
+- Guaranteed recovery of an active run after the server restarts. Inspect results before repeating an action.
+- A private set of project files for each chat. Use separate projects when access needs differ.
 
-Read [Known limitations](../known-limitations.md) and the [Threat model](../threat-model.md) before using Remote with mutually untrusted users or high-value credentials.
+See [Known limitations](../known-limitations.md) and [Threat model](../threat-model.md) for the boundaries of project isolation.

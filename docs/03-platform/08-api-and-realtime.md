@@ -1,7 +1,15 @@
 # API and realtime transport
 
-The Go backend serves the embedded SPA, JSON HTTP endpoints, tus uploads, and
-the application's WebSocket routes from one server.
+The Remote web app uses one Go server to open work, send requests and follow progress across devices. Use this reference to trace how a browser action reaches the server.
+
+| Action | Transport |
+| --- | --- |
+| Load a transcript, change settings or start work | HTTP requests returning JSON |
+| Follow chat events and project changes | WebSocket, with a separate stream for each active chat |
+| Send a large attachment | Resumable tus upload |
+| Call an installed application from an agent | Application tools under `/agent-api/applications/`, using the agent's authorization |
+
+When troubleshooting a reconnect, compare the last event the client received with the [replay sequence](#chat-reconnect-and-replay).
 
 ## Request path
 
@@ -26,8 +34,10 @@ catalog, streams, and compatibility auth routes needed to finish onboarding.
 | Method | Route | Purpose |
 | --- | --- | --- |
 | GET | `/auth/me` | Current auth and onboarding status |
-| POST | `/auth/local/claim` | Create the local administrator or complete legacy setup |
+| POST | `/auth/local/claim` | Claim the first administrator with a setup token, or finish legacy setup as an authorized administrator |
 | POST | `/auth/local/login` | Local administrator password login |
+| POST | `/auth/2fa/verify` | Complete a pending sign-in with an authenticator or recovery code |
+| POST | `/auth/2fa/cancel` | Cancel a pending second-factor challenge |
 | GET | `/auth/google/login` | Start Google OAuth, optionally preserving a safe return URL |
 | GET | `/auth/google/callback` | Validate OAuth state, authorize invited email, and issue session |
 | GET | `/auth/logout` | Clear platform cookies and return to the app |
@@ -47,6 +57,8 @@ catalog, streams, and compatibility auth routes needed to finish onboarding.
 | GET | `/api/me/security` | Current account security summary, including `passwordSignIn` |
 | POST | `/api/me/security/password` | Change the current account password and revoke older sessions |
 | GET | `/api/server/info` | Host, CPU, memory, storage, network, and process snapshot |
+
+Administrators can inspect the policy catalog under `/api/admin/permissions/`. The `definitions` and `accounts` routes identify available actions and account targets. Use `roles`, `assignments` and `bindings` to manage policy, and `effective` to check what a person can do. See [Permissions](../dev/permissions.md).
 
 The password route accepts `{currentPassword, newPassword, code?}`. It requires
 an authenticated password account, the current password, and an authenticator
@@ -82,9 +94,7 @@ managed device flow, managed API key, external, or none. Route registration foll
 auth binding, so a provider exposes only operations valid for its declared
 flow. Claude Code and Codex with other providers' models (`withclaude-*`,
 `withcodex-*`, such as MiniMax (Claude)) use a write-only managed API-key
-binding whose status exposes only configured/unconfigured. Antigravity uses an external binding with no
-observable status, status stream, or managed host-login route; users
-authenticate it with `agy` inside each project.
+binding. Status can include labels and account metadata but never the key. Antigravity accepts a Google sign-in code through a managed flow and supports multiple saved accounts.
 
 `GET /api/agent-auth` provides the frontend's auth registry. Each row contains
 the provider ID and label, an optional default flag, execution scopes, and two
@@ -109,7 +119,7 @@ code/device/API-key modules require an authenticated binding. External authentic
 cannot satisfy the gate because Remote cannot observe it reliably. The current
 built-ins mark Claude, Codex, and Kimi as gate providers; the `withclaude-*`
 and `withcodex-*` harnesses are managed but not gate providers, and
-Antigravity is external.
+Antigravity also uses managed authentication without opening the gate.
 
 The capability response has a `providers` array in registry order. Each
 provider includes its `source` (`live` or `fallback`), optional warning and
@@ -257,7 +267,7 @@ flowchart TD
     AuthWS --> AuthService["Provider auth subscription"]
 
     WorkspaceHub --> Repositories["Repository notifications"]
-    RunHub --> EventStore["Persisted JSONL events"]
+    RunHub --> EventStore["Persisted SQLite events"]
     RunHub --> Prompt["Prompt start and cancel"]
 ```
 

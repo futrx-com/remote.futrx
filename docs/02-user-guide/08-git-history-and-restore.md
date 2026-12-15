@@ -1,25 +1,27 @@
 # Git history and restore
 
-Git History is an optional application. It lists the Git repositories in a
-project workspace, shows each commit's patch, and switches a repository to an
-earlier commit in detached HEAD. When the working tree has uncommitted changes,
-it saves them in a checkpoint commit before switching.
+Use **Git History** to inspect changes to tracked project files or revisit an earlier version. To explore a different reply while keeping the files as they are, [fork the conversation](04-prompts-context-and-conversation.md#fork-a-chat).
 
-Install **Git History** from the project's Applications page, or globally from
-**Settings → Applications** to add it to every existing project. If it is not
-listed, an administrator first adds it to the server from **Settings →
-Applications → Marketplace**. The **History** button then appears in project
-chats once the workspace holds a repository; Remote checks again after each
-agent run. Git runs only inside the project's container, never on the Remote
-server, so chats outside a project have no History drawer.
+## Review changes
 
-See the [Git History usage](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#use),
-its [limits](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#limits),
-and [what it does not do](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#what-git-history-does-not-do).
+1. [Install Git History](../01-overview/03-using-apps.md) in a project containing a Git repository.
+2. Choose **History** in the chat header. Select the repository under **Git repository**. Check the path and current branch.
+3. Choose a commit to see what changed file by file. Expand a file to review added and removed lines.
+4. Choose **Refresh history** if a teammate or agent has just changed something.
+
+If **History** is missing, check that the app is running and the repository is under `/workspace`. Remote checks again when you reopen the chat and after agent runs.
+
+## Return to an earlier version
+
+**Switch changes the shared files for everyone in the project.** Pause other edits and record your current branch or revision before switching.
+
+1. Choose the revision you need and select **Switch**.
+2. If Git History shows **Dirty**, review the changes it proposes to save. The checkpoint includes tracked edits, deletions and new files Git does not ignore. Check for private data first.
+3. Choose **Save checkpoint and switch** only when that list is safe. Note the checkpoint identifier, especially if you were already working outside a branch.
+4. Inspect the result. Git now points at the selected version in detached HEAD. Your branch has not moved. Ask the agent to create a branch before you continue editing, or return to your original branch when done.
+
+This restores a repository. It cannot restore chat messages, secrets, database contents, ignored files or external actions. Keep a separate backup.
 
 ## Related documentation
 
-- [Files, Terminal, and application editors](05-files-terminal-and-application-editors.md)
-- [Everyday workflows](11-everyday-workflows.md#make-a-risky-change-with-a-recovery-point)
-- [Troubleshooting](12-troubleshooting.md#git-history)
-- [Known limitations](../known-limitations.md)
+[Application guide and limits](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#use) · [Plan a recovery point](11-everyday-workflows.md#make-a-risky-change-with-a-recovery-point) · [Troubleshooting](12-troubleshooting.md#git-history)

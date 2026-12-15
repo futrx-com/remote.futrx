@@ -1,83 +1,38 @@
-# Application guide
+# The operating system for *AI agents.*
 
-This documentation maps the complete `remote.futrx` application: how to use every product surface, why it is designed around project-scoped agent computers, who can use each capability, and how requests move through the system.
+Remote runs Claude Code, Codex and other agents on your own server. Each project has its own files, apps and teammates. Start work on your laptop, close it and pick up the same chat on your phone.
 
-![Remote showing an agent conversation beside the running project application](/assets/docs/screenshots/live-preview.webp "One project, one durable workspace, and several ways for a human to inspect agent work.")
+- [Install Remote](02-quick-start.md) Set up your server and create your first project.
+- [Join your team](../02-user-guide/01-first-run-and-sign-in.md#invited-user) Sign in to an existing server and find your work.
+- [Add an app](03-using-apps.md) Browse websites, work with files or schedule a task.
+- [Choose an agent](../02-user-guide/03-chat-and-agent-controls.md) Pick a tool and model for your next message.
 
-## Choose your path
+## Try a weekly price report
 
-| Reader | Start here |
-| --- | --- |
-| Product user | [User guide](../02-user-guide/README.md) |
-| Server operator | [Deployment and operations](../04-operations/09-deployment-and-operations.md) |
-| Architect or security reviewer | [Philosophy](00-philosophy.md), then [System overview](01-system-overview.md) and the [Threat model](../threat-model.md) |
-| Contributor | [Agent integration guide](../dev/agents/README.md), [API and realtime](../03-platform/08-api-and-realtime.md), [Data and frontend state](../03-platform/07-data-and-frontend-state.md), then the code maps |
+Create a project called **price-watch**. A project gives your team a shared place to work. A chat is one conversation inside it.
 
-## Read in this order
+**Research on your laptop.** Add [Browser](../02-user-guide/07-agent-browser.md) to the project. Open a chat, choose Claude Code and send this request with links to three pricing pages.
 
-| Document | Covers |
-| --- | --- |
-| [User guide](../02-user-guide/README.md) | Task-oriented walkthroughs, screenshots, daily recipes, troubleshooting, and the complete feature reference |
-| [00-philosophy.md](00-philosophy.md) | Product doctrine, local-resource model, project and provider homes, capability and control envelopes, isolation boundaries, invariants, and hardening path |
-| [01-system-overview.md](01-system-overview.md) | Product surfaces, runtime components, and the main end-to-end flow |
-| [02-auth-users-and-access.md](../02-workspaces/02-auth-users-and-access.md) | Admin setup, Google users, provider login, roles, and project access |
-| [03-projects-and-containers.md](../02-workspaces/03-projects-and-containers.md) | Project creation, LXD lifecycle, secrets, sharing, limits, and inspection |
-| [04-chat-and-agents.md](../02-workspaces/04-chat-and-agents.md) | Chats, prompt execution, providers, modes, skills, streaming, fork, and rewind |
-| [05-workspace-tools.md](../02-workspaces/05-workspace-tools.md) | Attachments, files, terminal, Git history, and browser IDE |
-| [06-scheduled-tasks.md](../02-workspaces/06-scheduled-tasks.md) | Optional scheduler application, scoped agent access, same-chat delivery, and recovery |
-| [10-usage-and-cost.md](../02-workspaces/10-usage-and-cost.md) | Token and cost ledger, per-provider accuracy, price table, aggregation API, and rebuild |
-| [06-previews-and-browser.md](../03-platform/06-previews-and-browser.md) | App discovery, HTTPS preview URLs, element inspection, and the Browser application |
-| [07-data-and-frontend-state.md](../03-platform/07-data-and-frontend-state.md) | File-backed persistence, workspace files, entities, and UI state |
-| [08-api-and-realtime.md](../03-platform/08-api-and-realtime.md) | HTTP endpoints, WebSockets, events, and access gates |
-| [09-deployment-and-operations.md](../04-operations/09-deployment-and-operations.md) | Install, proxying, base images, updates, recovery, and security hardening |
-| [Agent integration developer guide](../dev/agents/README.md) | Module factory contract, concrete adapter boundary, parsing, capabilities, authentication, provisioning, and adding a provider |
+> Compare the monthly prices for a team of five. Record each price, currency, source link and date in prices.csv. Write a short report in report.md. Flag anything you couldn’t verify.
 
-## Cross-cutting references
+You can close your laptop after sending the request. The server keeps working while it’s online. If an agent needs your answer or a website asks you to sign in, you can step back in from another device.
 
-| Document | Covers |
-| --- | --- |
-| [../threat-model.md](../threat-model.md) | STRIDE threat model per trust boundary, with mitigations and residual gaps |
-| [../known-limitations.md](../known-limitations.md) | Current scaling, operational, and functional constraints |
-| [../dev/agents/README.md](../dev/agents/README.md) | Complete contributor guide for registering and implementing agent integrations |
+**Check the numbers together.** [Invite a teammate](../02-user-guide/09-project-settings.md#sharing) to **price-watch**. Once the files are ready, they can open a second chat and ask Codex to check report.md against prices.csv. Both agents use the same project files.
 
-## Feature map
+**Schedule the next report from your phone.** Open the original chat. Use [Scheduled Tasks](../02-user-guide/09-scheduled-tasks.md) to check those pages every Monday. Confirm the time zone and the next run. Results come back to that chat.
 
-```mermaid
-flowchart TD
-    App["remote.futrx"]
-    App --> Identity["Identity and access"]
-    App --> Workspace["AI workspaces"]
-    App --> Tools["Workspace tools"]
-    App --> Runtime["Container runtime"]
-    App --> Ops["Self-hosting operations"]
+## Decide what to share
 
-    Identity --> Admin["Local administrator"]
-    Identity --> Users["Invited Google users"]
-    Identity --> Sharing["Per-project membership"]
+**Working together?** [Add a trusted teammate](../02-user-guide/09-project-settings.md#sharing) in the project’s **Sharing** settings. Members can open the same chats and work on the same files. Share the file name and tell your teammate which part you’re editing.
 
-    Workspace --> Providers["Claude, Codex, Kimi, Antigravity, other models via Claude Code or Codex"]
-    Workspace --> Chat["Streaming chats"]
-    Workspace --> Skills["Reusable skills"]
-    Workspace --> Schedules["One-time and recurring tasks"]
+**Showing a result?** For a running web app, [share an expiring preview](../02-user-guide/06-previews.md). For a report, send the finished file. Both options let you keep the rest of the project private.
 
-    Tools --> Files["Files and uploads"]
-    Tools --> Terminal["Interactive terminal"]
-    Tools --> Git["Git history and restore"]
-    Tools --> Browser["IDE and browser views"]
+**Starting work for a different client?** Create another project. Each project has its own Linux container, files and secrets. Members and agents inside the project can access those secrets. [Learn how project access works](00-philosophy.md).
 
-    Runtime --> Projects["One LXD container per project"]
-    Runtime --> Previews["Discovered app ports"]
-    Runtime --> Secrets["Managed environment values"]
+## Explore more ways to work
 
-    Ops --> Install["Install and HTTPS"]
-    Ops --> Update["App and workspace updates"]
-    Ops --> Recovery["Health and network repair"]
-```
-
-## Scope notes
-
-- The User Guide describes the current UI and notes where the demo differs from the source. It covers features that are implemented.
-- Product screenshots are authentic captures from the July 22, 2026 walkthrough; diagrams explain behavior that a still image cannot prove.
-- One Go process serves the [web app](../../frontend/src/README.md), handles API requests, and keeps WebSocket connections open.
-- Project execution happens in LXD containers; the durable workspace and provider homes live on the host and are bind-mounted into each container.
-- The backend stores metadata in JSON and JSONL files. It does not use a database.
+- [Draft a newsletter, work with data or test a booking site](../02-user-guide/11-everyday-workflows.md)
+- [Connect another agent account or model](../02-user-guide/10-global-settings-users-providers.md)
+- [Create an app or add another agent](../dev/README.md)
+- [Run and maintain a Remote server](../04-operations/09-deployment-and-operations.md)
+- [Find a missing tool or troubleshoot a run](../02-user-guide/12-troubleshooting.md)

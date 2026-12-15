@@ -1,14 +1,15 @@
-# 03 — Application capabilities
+# Application capabilities
 
-Every package is an application. There is no `type` field and no distinction
-between service, tool, UI, or application backends. Remote discovers what an
-application does from its files and manifest fields.
+Choose the pieces of the app independently. A reading list might start
+as a panel, then add a backend to persist entries and a tool so agents
+can contribute links. Remote detects these capabilities from files and
+manifest fields. Leave unused capabilities out of the package.
 
 | Capability | How it is detected | Effect when installed |
 |---|---|---|
 | Infrastructure | `infra/install.sh` exists, `install` names another script inside `infra/`, `backend/container/` exists, or `service` is declared | Provisions the target container |
 | Network port | Infrastructure exists and `port.internal` is greater than zero | Allocates a host port and creates an LXD proxy device |
-| Backend | `backend/main.go` exists (`backend/api/` as an executable is accepted for compatibility) | Generates one host module from the root and child host packages, excludes `backend/container/`, and runs the backend executable |
+| Backend | `backend/main.go` exists (older stored packages can use the legacy `backend/api/` layout) | Generates one host module from the root and child host packages, excludes `backend/container/`, and runs the backend executable |
 | Background backend | `backend.background: true` | Recovers running installations after host restarts and child crashes |
 | Agent execution | `backend.agentTurns: true` | Supplies installation-scoped start/read/forget for normal agent turns |
 | Agent tools | `backend.agentTools: true` | Supplies scoped access to application-defined backend commands during agent turns |

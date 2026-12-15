@@ -1,8 +1,11 @@
 # Event-to-delivery pipeline
 
-Remote creates notifications from persisted chat events, not directly from a
-single interactive request. This covers interactive runs, application-started
-turns, legacy scheduled runs, and recovery paths.
+Start with the stored chat event when a user misses an alert. Check its
+type and origin, the list of eligible people and which of them already have
+the chat open. Then check the push provider’s response for each device.
+
+This path covers interactive work, app requests such as Scheduled Tasks,
+legacy schedules and recovery.
 
 ```mermaid
 flowchart LR

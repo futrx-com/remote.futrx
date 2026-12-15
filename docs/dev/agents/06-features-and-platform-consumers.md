@@ -1,14 +1,14 @@
 # Features and platform consumers
 
-An agent factory does more than construct a runtime. Its
-[`module.Descriptor`](../../../backend/internal/modules/harness/service/module/factory.go)
-is the shared metadata and feature-policy record used by chat creation, prompt
-orchestration, authentication, capabilities, skills, user settings, and the
-frontend. Its separate provisioning profile drives host installation,
-workspace provisioning, and diagnostics.
+Before you enable a control in the composer, trace it from the harness
+manifest to the launch command. For example, exposing a planning mode
+requires a declared feature, a model that supports it and a launch path
+that honors the selection.
 
-The catalog is therefore a single source of declarations, not a magic plugin
-runtime: each provider still has to implement the behavior it advertises.
+The [descriptor](../../../backend/internal/modules/harness/service/module/factory.go)
+tells the platform which options to offer and which requests to accept.
+The [profile](05-provisioning-and-updates.md) separately describes how to
+prepare the host and project.
 
 ## Descriptor-to-consumer map
 
@@ -137,7 +137,7 @@ inert: it will not be installed, discovered, authenticated, selected, or run.
 Incoming chat/settings IDs are normalized with `strings.TrimSpace` plus
 lowercase. A factory's descriptor ID is not rewritten: it must already match
 the grammar implemented by
-[`harness.ValidProviderID`](../../../backend/internal/modules/harness/service/identity.go), beginning
+[`harness.ValidProviderID`](../../../backend/internal/modules/harness/provider.go), beginning
 with `a-z` and followed only by `a-z`, `0-9`, or `-`. IDs are used in route
 segments and persisted maps, so changing an ID is a data migration, not a
 cosmetic rename.

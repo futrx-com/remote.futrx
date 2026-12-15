@@ -1,33 +1,22 @@
 # Lifecycle publishers and subscribers (core/events)
 
-`internal/core/events` owns two related in-process notification layers:
+Choose the delivery mechanism by asking who needs to react. For example,
+the server can report an app installation to core services and also notify
+an interested app. The publisher describes the change. Subscribers decide
+how to respond.
 
-- typed publishers for core workflows, with domain-specific event values and
-  subscriber interfaces; and
-- `ApplicationBus`, the dynamic envelope used for validated application-manifest
-  publishers and subscriptions.
+| Task | Use |
+| --- | --- |
+| Report a Remote update | `UpdatePublisher` |
+| Report a catalog change or an installed copy starting or stopping | `ApplicationPublisher` |
+| Pass those app events to interested backends | `ApplicationEventBridge` and the `remote.applications` version-1 envelope |
+| Connect two app backends | [Manifest publishers and subscriptions](installable-applications/18-application-events.md) |
 
-Both are in core so any service can publish to or subscribe through them, and
-both are built on the package's two generic mechanisms: `Dispatcher`
-(synchronous, in subscription order) and `Bus` (asynchronous through a bounded,
-ordered queue). Neither layer is durable: there is no persistence, replay,
-retry, external transport, automatic discovery, or package-level global
-registry.
-
-The current runtime has two typed domain publishers. `UpdatePublisher` reports
-Remote self-updates. `ApplicationPublisher` reports application-catalog
-mutations and installed-copy transitions through two precise subscriptions
-because those events have different payloads. Both are injected into their
-producers through narrow producer-owned ports. `ApplicationEventBridge` is the
-production subscriber that translates the latter into the public
-`remote.applications` version-1 event family on `ApplicationBus`.
-
-This guide explains how to:
-
-- add an event to an existing event family;
-- add a subscriber to an existing publisher; and
-- add a publisher for a new typed event family; and
-- expose or consume a validated dynamic application event.
+[`internal/core/events`](../../backend/internal/core/events/) provides a
+synchronous `Dispatcher` that calls subscribers in order and an asynchronous
+`Bus` with a bounded queue. Delivery stays in the server process. If work
+must survive a restart, persist the job and its progress separately. Neither
+mechanism provides replay or retries.
 
 ## Ownership model
 

@@ -1,105 +1,90 @@
-# Installable applications and UI extensions
+# Create apps for Remote
 
-This is the complete documentation for the **applications catalog**: the
-one-click installable apps in Remote, and the browser extensions they can ship
-to change the Remote interface itself.
+Remote by FutrX is an operating system for AI agents. An app adds a tool
+to the workspace your team and its agents share. You can add a panel to
+review reports, a command to search a collection, or a recurring check
+that sends the results back to a chat.
 
-Four things live here, and the differences matter:
-
-- **An application** installs software — MySQL, PostgreSQL, Redis — into a
-  container and exposes it on a port.
-- **A workspace tool** installs software into the project's container and
-  exposes nothing — a CLI, a mount, an agent. It is useful because it is *in*
-  the workspace, not because anything can connect to it.
-- **A UI extension** installs nothing anywhere. It is a `ui/` directory that
-  runs in the browser and contributes to defined places in the Remote
-  interface: a button in the chat header, a panel, a popup.
-- **An application backend** is a `backend/` directory of Go source. The server
-  compiles its root composition package with imported child packages and runs one
-  process, which the application's `ui/` calls. It is how an application adds a
-  server-side feature rather than only a button. A backend may also publish or
-  subscribe to declared server-side events, conventionally owned by
-  `backend/lifecycle/` and composed by `backend/main.go`. With explicit manifest
-  opt-ins, it can also start agent turns, read their results and transcript,
-  expose its own commands to agents, and recover background work after restarts.
-
-One application can be any of these, or several at once. A MySQL application can ship a "Connect"
-button alongside the database it provisions and a backend that runs the queries
-behind it; an application that only adds a button ships no container side at all.
-Applications own their workflow rules and state; the shared runtime supplies
-ordinary agent execution and checks the captured owner's current access.
+Try an existing app in the [directory](https://remote.futrx.com/apps/).
+If you want to make one, start with the smallest capability your task needs.
 
 ## Start here
 
-| If you want to… | Read |
-|---|---|
-| Understand how the whole thing fits together | [01 — Overview](01-overview.md) |
-| Add infrastructure to the catalog | [03 — Application capabilities](03-application-capabilities.md), [04 — Install scripts](04-install-scripts.md) |
-| Add a button, panel, or popup to the Remote UI | [07 — Tutorial](07-tutorial-build-an-application.md) |
-| Add a server-side feature in Go | [15 — Application backends](15-application-backends.md) |
-| Look up a field in `application.json` | [02 — application.json reference](02-application-json.md) |
-| Look up an extension API method | [06 — Extension API reference](06-extension-api.md) |
-| Look up the application backend contract | [15 — Application backends](15-application-backends.md) |
-| Start/read agent turns or expose application tools | [25 — Application agent runtime](25-application-agent-runtime.md) |
-| Declare permissions for administrators to grant | [26 — Application permissions](26-application-permissions.md) |
-| Publish or consume backend events | [18 — Backend event lifecycle](18-application-events.md) |
-| Know where you are allowed to render | [05 — Slots](05-slots.md) |
-| Know who sees your extension | [08 — Scoping and visibility](08-scoping-and-visibility.md) |
-| Make your UI match the app's look | [09 — Styling and icons](09-styling-and-icons.md) |
-| Test what you built | [10 — Fixtures](10-fixtures.md), [11 — Testing](11-testing.md) |
-| Call the endpoints directly | [12 — HTTP API](12-http-api.md) |
-| Understand the trust model | [13 — Security model](13-security-model.md) |
-| Fix something that is not working | [14 — Troubleshooting](14-troubleshooting.md) |
-| Get an app onto a running server without releasing Remote | [16 — Application packages](16-uploaded-packages.md) |
-| Ship a new version of an app people already installed | [17 — Versions and upgrades](17-versions-and-upgrades.md) |
+| Your goal | What to add | Next step |
+| --- | --- | --- |
+| Show a button, panel or popup | A browser extension in `ui/` | [Make a chat action](07-tutorial-build-an-application.md) |
+| Teach an agent how to use your tool | A skill under `skills/` | [Skills in the manifest guide](02-application-json.md#skills) |
+| Run a program inside the project | A container program or an install script | [Install scripts](04-install-scripts.md) |
+| Keep state or handle requests on the server | A Go program in `backend/` | [Application backends](15-application-backends.md) |
+| Start work in a chat or let agents call your app | Opt into the relevant backend capabilities | [Agent runtime](25-application-agent-runtime.md) |
+| Integrate a new native agent or protocol | A module in Remote itself | [Agent integrations](../agents/README.md) |
+
+A weekly report app, for example, might use a panel to choose the schedule
+and a backend to remember the next run. At the scheduled time the app
+requests a turn in an existing chat. The selected agent works with the
+project’s files and the team sees its answer in that chat. The app owns
+the schedule and retries. Remote checks the owner’s current access.
+
+## Try a working example
+
+[Hello Remote](https://github.com/futrx-com/remote-applications/tree/main/applications/h/hello-remote)
+shows how the browser, host backend, container and project skill work
+together. Use a test project for your first run.
+
+1. An administrator opens **Settings → Applications → Marketplace** and
+   chooses **Add to server** for Hello Remote.
+2. In your project, open **Applications → Available**, choose **Install in
+   project** and confirm the settings.
+3. Open Hello Remote from a chat and inspect the example. Follow
+   [the manual checks](11-testing.md#manual-verification) to exercise
+   its capabilities.
 
 ## All documents
 
-1. [Overview](01-overview.md) — the moving parts, and how a request flows through them.
-2. [application.json reference](02-application-json.md) — every field, with types and defaults.
-3. [Application capabilities](03-application-capabilities.md) — how `infra/`, `backend/`, `ui/`, and `skills/` compose.
-4. [Install scripts](04-install-scripts.md) — the contract, the environment, idempotency.
-5. [Slots](05-slots.md) — every place an extension may render, and the context each provides.
-6. [Extension API reference](06-extension-api.md) — the complete `remote` object.
-7. [Tutorial: build an application](07-tutorial-build-an-application.md) — end to end, from empty directory to working button.
-8. [Scoping and visibility](08-scoping-and-visibility.md) — install scope is render scope.
-9. [Styling and icons](09-styling-and-icons.md) — design tokens, theming, the icon field.
-10. [Fixtures](10-fixtures.md) — `ui-playground`, `ui-sandbox`, `backend-playground`, and how to test with them.
-11. [Testing](11-testing.md) — unit tests, the self-test, and browser verification.
-12. [HTTP API](12-http-api.md) — every endpoint, its shape, and its authorization.
-13. [Security model](13-security-model.md) — what is enforced, where, and what is not.
-14. [Troubleshooting](14-troubleshooting.md) — symptoms, causes, fixes.
-15. [Application backends](15-application-backends.md) — shipping Go that runs on the server, and calling it from `ui/`.
-16. [Application packages](16-uploaded-packages.md) — marketplace releases an administrator adds at runtime, stored outside the binary so they survive updates.
-17. [Versions and upgrades](17-versions-and-upgrades.md) — how `version` decides when an installed copy is re-provisioned.
-18. [Backend event lifecycle](18-application-events.md) — lifecycle-package ownership, manifest publishers and subscriptions, namespaces, routing, and delivery guarantees.
+### Design the app
 
-Additional capability guides:
+- [Overview](01-overview.md) follows the package through installation.
+- [Manifest reference](02-application-json.md) covers fields, defaults and validation.
+- [Capabilities](03-application-capabilities.md) explains how files and options fit together.
+- [Scope and visibility](08-scoping-and-visibility.md) determines where the app appears.
+- [Security model](13-security-model.md) explains what reviewers and administrators trust.
+- [Permissions](26-application-permissions.md) covers the actions your app can declare.
 
-- [19 — Project application web routes](19-project-application-web-routes.md)
-- [21 — Uninstall scripts](21-application-uninstall-scripts.md)
-- [22 — JSON settings](22-application-json-settings.md)
-- [23 — File openers](23-application-file-openers.md)
-- [24 — Container recovery](24-application-container-recovery.md)
-- [25 — Application agent runtime](25-application-agent-runtime.md) — start/read/forget controls, scoped application tools, and background recovery.
-- [26 — Application permissions](26-application-permissions.md) — manifest-declared `app.<id>.*` keys in the RBAC registry.
+### Add a user interface
+
+- [Tutorial](07-tutorial-build-an-application.md) walks through a complete extension.
+- [Slots](05-slots.md) lists places to add a control or panel.
+- [Extension API](06-extension-api.md) documents the browser’s `remote` object.
+- [Styling and icons](09-styling-and-icons.md) covers both themes.
+- [File openers](23-application-file-openers.md) connects a workspace file to an editor.
+
+### Run services and work with agents
+
+- [Install scripts](04-install-scripts.md) covers project setup and custom provisioning.
+- [JSON settings](22-application-json-settings.md) explains structured installation input.
+- [Host backends](15-application-backends.md) covers Go packages and requests.
+- [HTTP API](12-http-api.md) describes routes, responses and authorization.
+- [Event lifecycle](18-application-events.md) connects app backends.
+- [Project web routes](19-project-application-web-routes.md) gives a service its own address.
+- [Agent runtime](25-application-agent-runtime.md) covers turns, tools and recovery.
+
+### Test, publish and maintain
+
+- [Fixtures](10-fixtures.md) and [tests](11-testing.md) help verify the package.
+- [Packages](16-uploaded-packages.md) follows an app from the marketplace to a server.
+- [Versions and upgrades](17-versions-and-upgrades.md) explains what changes on update.
+- [Container recovery](24-application-container-recovery.md) explains what Remote restores.
+- [Uninstall scripts](21-application-uninstall-scripts.md) covers safe cleanup.
+- [Troubleshooting](14-troubleshooting.md) starts from the symptom.
 
 ## Conventions in these documents
 
-Paths are given relative to the repository root unless stated otherwise. These
-documents live in the repository's documentation tree, at
-`docs/dev/installable-applications/`, while the thing they describe is a directory of
-its own at the repository root:
+Publish apps in [remote-applications](https://github.com/futrx-com/remote-applications)
+under `applications/<first letter>/<id>/`. For a local test, use
+`applications/<id>/` inside a Remote checkout. The
+[embedded catalog](../../../catalog.go) includes that directory when
+you compile the test server. Keep app source out of the core repository
+when you submit your changes.
 
-```
-applications/
-```
-
-Keeping the two apart is deliberate: everything under `applications/` is embedded
-into the server binary by `//go:embed`, and documentation has no business
-shipping inside a binary. The directive that embeds it is `catalog.go` at the
-repository root, in a small module of its own, because `go:embed` cannot reach
-above the directory it is written in.
-
-Code references name the file and, where useful, the symbol —
-`registry_ui.go:loadApplicationUI`, `extensionContributionState.ts:visibleExtensionContributions`.
+Other source paths are relative to the Remote repository root unless a
+guide specifies a different working directory.

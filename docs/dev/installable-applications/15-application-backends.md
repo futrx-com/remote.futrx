@@ -1,15 +1,15 @@
-# 15 — Application backends
+# Application backends
 
-An application can ship a `backend/` directory of Go source with its executable
-at the root. The server builds it with its importable child packages, runs the
-resulting executable as a separate process, and forwards HTTP calls to it — so an
-application can add a **server-side feature**, and its `ui/` can call that
-feature, without any change to the Remote codebase.
+Add a Go backend when an app needs to keep shared state, respond to a
+browser request or continue work after a tab closes. For example, a review
+panel can send a decision to its backend so teammates on other devices see
+the same status.
 
-Backends can also opt into background recovery, normal agent-turn execution,
-and application-defined agent tools. See
-[25 — Application agent runtime](25-application-agent-runtime.md). These are
-shared platform capabilities; workflow policy stays inside the application.
+Put the executable in `backend/main.go` and put request or event handlers
+in child packages. Remote compiles the program, runs it in a separate
+process and forwards requests. For background recovery, starting agent
+turns and exposing tools, choose the [runtime options](25-application-agent-runtime.md)
+independently.
 
 ```
 applications/my-backend/
@@ -417,7 +417,7 @@ remote.ui.register(remote.slots.applicationsPanel, async (host, context) => {
 
 ## Reaching a backend over HTTP
 
-See [12 — HTTP API](12-http-api.md#backend-backend-routes). Both scopes:
+See [12 — HTTP API](12-http-api.md#application-backend-routes). Both scopes:
 
 ```
 GET    /api/applications/{instanceID}/backend                describe
@@ -586,7 +586,7 @@ contract. See [10 — Fixtures](10-fixtures.md).
 - [02 — application.json reference](02-application-json.md#backend) — the `backend` block.
 - [03 — Application capabilities](03-application-capabilities.md) — how the backend composition root combines with other capabilities.
 - [06 — Extension API](06-extension-api.md#remotebackend) — `remote.backend` in full.
-- [12 — HTTP API](12-http-api.md#backend-backend-routes) — the routes and their authorization.
+- [12 — HTTP API](12-http-api.md#application-backend-routes) — the routes and their authorization.
 - [13 — Security model](13-security-model.md#application-backends) — what a backend can do, and what stops it.
 - [18 — Backend event lifecycle](18-application-events.md) — lifecycle-package ownership, manifest declarations, namespaces, scope routing, and delivery guarantees.
 - [25 — Application agent runtime](25-application-agent-runtime.md) — agent execution, scoped tools, receipt lifecycle, and background recovery.

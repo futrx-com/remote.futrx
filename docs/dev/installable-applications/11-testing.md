@@ -1,4 +1,10 @@
-# 11 — Testing
+# Testing
+
+Start with the marketplace check for your app. Then install it in a
+test project and try the same action as an authorized teammate and as a
+person outside that project. Verify that stopping or removing the app
+withdraws its controls. If you also changed Remote itself, run the
+relevant backend or frontend tests below.
 
 ## Validate an application with the marketplace check
 
@@ -11,13 +17,10 @@ git clone https://github.com/futrx-com/remote.futrx .core
 tools/marketplace check <id>
 ```
 
-The check first loads the application through Remote's own `NewCatalog()`, the
-validator every marketplace release passes when it is stored. This catches: a mismatched `id`, a missing `name`, an invalid capability layout or
-`scopes`, a `service` application with no port or no install script, a `ui` or
-`backend` application declaring a port, a `ui` block naming a file that does not
-exist, an empty `ui/` directory, a `backend/` root that is not a `package main`
-program, or a host backend tree that carries `go.mod`, `go.sum`, `go.work`, or
-`go.work.sum` instead of using Remote's generated module.
+The check uses Remote’s own catalog loader. It catches invalid IDs,
+missing fields, unsupported scopes, broken UI paths, invalid service
+commands, ports declared without infrastructure, and host backends with
+a missing executable or conflicting Go module files.
 
 It then copies the application into `.core/applications/<id>/` and runs
 `go vet` and `go test` for it in Remote's catalog module. There `backend/` is
@@ -277,7 +280,7 @@ See [the focused guide](21-application-uninstall-scripts.md) for source/test own
 verification limits. Run applicable Go tests and frontend tests/builds;
 unit command assertions do not replace a live container or browser check.
 
-## Json capability checks
+## JSON capability checks
 
 See [the focused guide](22-application-json-settings.md) for source/test ownership and
 verification limits. Run applicable Go tests and frontend tests/builds;

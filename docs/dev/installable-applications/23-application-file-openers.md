@@ -1,5 +1,13 @@
 # Workspace file openers
 
+Register a file opener to send a project file to an editor from the
+workspace. Your callback receives the path and any requested line or
+column. Return a URL when your editor can handle that file. Return
+`null` to let another app try.
+
+For an editor served from the project, pair the opener with a
+[project web route](19-project-application-web-routes.md).
+
 ## Opening a workspace file through an extension
 
 [`remote.files.registerOpener`](06-extension-api.md)
@@ -28,7 +36,7 @@ The destination HTTP route enforces filesystem containment and membership.
 
 ## Source and verification
 
-- [applications/file-manager/](https://github.com/futrx-com/remote-applications/tree/main/applications/f/file-manager/)
+- [applications/f/file-manager/](https://github.com/futrx-com/remote-applications/tree/main/applications/f/file-manager/)
 - [frontend/src/core/state/memory/openWorkspaceFile.ts](../../../frontend/src/core/state/memory/openWorkspaceFile.ts)
 - [frontend/src/modules/chat/ui/ChatContainer.tsx](../../../frontend/src/modules/chat/ui/ChatContainer.tsx)
 - [frontend/src/modules/applications/state/memory/extensionApi.ts](../../../frontend/src/modules/applications/state/memory/extensionApi.ts)

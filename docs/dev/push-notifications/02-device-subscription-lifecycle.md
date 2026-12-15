@@ -1,6 +1,12 @@
 # Device subscription lifecycle
 
-Notifications are enabled separately on each browser or installed PWA.
+Enable notifications on the device that should receive them. A laptop
+and a phone need separate subscriptions even when they use the same
+Remote account. In an installed web app, check the permissions for that
+installation.
+
+After setup, use **Send a test**. If it arrives, proceed to
+[chat event delivery](03-event-to-delivery-pipeline.md).
 
 ## Turn notifications on
 

@@ -1,200 +1,75 @@
 # Prompts, context, and conversation
 
-A Remote chat is a durable event history around provider CLI sessions. The
-browser streams the current run, stores completed events on the server, and
-lets you continue, queue, cancel, rewind, or fork the work.
+Tell the agent what you want to receive, which material to use and how to check the result. For example, “Read the attached survey. Count the responses by theme, flag ambiguous answers and save a one-page summary in the project. Leave the original data unchanged.”
 
 ## Send a prompt
 
-1. Open a project and select **New chat**, or select an existing chat.
-2. Configure the provider, model, skills, thinking, speed, and mode as needed.
-3. Enter a concrete request in the composer.
-4. To include files, select **Attach files**, drag files onto the composer, or
-   paste file data such as an image.
-5. Wait for every attachment to finish uploading.
-6. Select **Send**, or press Enter. Use Shift+Enter for a newline.
+1. Open the project and choose **New chat** or an existing conversation.
+2. [Choose an agent](03-chat-and-agent-controls.md). Check the account and attach the material it needs.
+3. Wait for uploads to finish. Select **Send** or press Enter. Shift+Enter adds a line break.
 
-**Outcome:** Remote appends the user prompt to the chat, starts or resumes the
-chosen provider CLI in the chat's working directory, persists normalized
-events, and streams the result. In a project chat, the normal working directory
-is `/workspace`.
-
-The composer does not currently provide general-purpose `@` file mentions or
-slash commands. Attach files with **Attach files**, drag-and-drop, or paste.
+Once the server accepts the prompt, you can leave the page. Return to the same conversation to read the result or answer a question.
 
 ## Project instructions
 
-Edit `/workspace/AGENTS.md` to set conventions for every chat in the project.
-The five harnesses receive those rules with Remote's platform guidance.
-Workspace rules take precedence where project conventions differ. Edits take
-effect on the next prompt. Creating or upgrading a workspace creates an empty
-file if one is missing and preserves an existing file.
+Use `/workspace/AGENTS.md` for conventions that apply across project chats, such as “Keep original spreadsheets in the source folder. Write reports to reports/.” Edits take effect on the next prompt. Remote preserves this file when upgrading the workspace. Keep private credentials in [Secrets](09-project-settings.md#secrets).
 
 ## How context reaches the agent
 
-```mermaid
-flowchart LR
-    Prompt["Current prompt"] --> Request["Provider run request"]
-    Mode["Advisory mode guidance"] --> Request
-    Skills["Selected skill triggers"] --> Request
-    Rules["Remote guidance and /workspace/AGENTS.md"] --> Request
-    Files["Uploaded absolute paths"] --> Request
-    Session["Provider session ID, when valid"] --> Request
-    History["Retained history needed by the selected session"] --> Request
-    Request --> Agent["Claude, Codex, Kimi, or Antigravity CLI"]
-```
+Remote normally resumes the agent’s session. The transcript you see and the amount of history a model can use are different.
 
-Remote normally resumes the provider's own session. The visible event log and
-the provider session are related but not identical.
+| When you… | What happens |
+| --- | --- |
+| Continue a chat | Remote sends the new prompt to the existing session where possible. |
+| Switch agent or account | Remote passes retained history to the receiving agent. A long history can be condensed or lose its oldest turns to fit. |
+| Fork or rewind | Remote uses a compatible checkpoint when available, otherwise starts a fresh session with retained history. |
 
-- A normal continuation sends the current prompt with the stored provider
-  session identifier.
-- Switching provider or account sends the previous provider's retained
-  native items in order along with your new request. When they do not fit the
-  new model's context window, the previous provider first compacts a fork of
-  its session; history that still does not fit is trimmed from the oldest
-  turn. Your request is always sent whole. The receiver resumes its own
-  session when possible.
-- Rewind and fork prefer a native fork at a saved checkpoint within the
-  retained history, then supply any missing history after it. If the provider
-  cannot fork safely, Remote starts fresh with the retained history.
-- Missing-session recovery uses the same retained-history path.
-
-Codex, Claude Code and Kimi can provide post-compaction context, including
-Claude Code and Codex with other providers' models such as MiniMax (Claude)
-and MiniMax (Codex). Every provider can receive it. Source instructions, messages, attachments
-and tool records travel as historical context under their original provider.
-The receiver uses its own tools and permissions. A request too large for the
-new provider on its own, or an unavailable source export, can stop a handoff.
+A handoff can include instructions, attachments, messages and tool results. Check that the new provider is allowed to see them. The receiving agent uses its own tools and permissions. If a handoff fails, save a short summary and the important file paths, then start a new project chat.
 
 ## Attachments
 
-Project-chat uploads are placed in `/workspace/.uploads` with unique filenames.
-Remote adds their absolute paths to the prompt, so the agent can read them
-directly. The uploads directory contains a `.gitignore` rule so attachments do
-not normally appear in repository status.
+Choose **Attach files**, drag files into the composer or paste an image. Project uploads go to `/workspace/.uploads` with unique filenames. Remote passes their paths to the agent.
 
-Uploads are resumable at the transport layer, but attachment chips in the
-composer are local page state. Do not reload until the uploads have completed
-and the prompt has been sent. Remove an attachment chip to abort an in-progress
-upload or exclude a completed one from the prompt.
+Removing a chip can cancel a pending upload or leave a finished upload out of the prompt. A file already on disk can still be accessible in the project. Wait until you’ve sent the message before reloading.
 
 ## Queue the next prompt
 
-While the agent is working, the composer changes to **Queue next prompt while
-the agent is working** and the send button becomes **Queue prompt**.
+While the agent is busy, type another request and choose **Queue prompt**. Remove an item to skip it. The next request waits for the current run to finish and stays queued until the server accepts it.
 
-1. Enter the follow-up.
-2. Select **Queue prompt**.
-3. Repeat to build an ordered list.
-4. Remove a queued item if it should not be sent.
-5. Keep or return to that chat in the same loaded page.
-
-The first queued prompt is sent after the active run unlocks. A prompt remains
-queued until the server acknowledges that it accepted the next run; a rejected
-or interrupted dispatch stays at the front for the next send window.
-Only the active chat has a live composer controller, so a queue in a background
-chat waits until you open that chat again.
-
-> Draft text and queued prompts are mirrored to `sessionStorage`, keyed by
-> chat. They survive chat switching, app navigation, and a reload in the same
-> browser tab. They are not server-side jobs and are not shared with another
-> tab, browser, device, or user; closing the tab ends their intended lifetime.
-
-There is still only one active run per chat. To run work concurrently, create
-separate chats and switch between them in the sidebar.
+Drafts and queued prompts belong to **this browser tab**. They can survive a reload in that tab. If you switch chats, reopen the original chat in that tab to continue its queue. Closing the tab can discard the queue. Use [Scheduled Tasks](09-scheduled-tasks.md) when you need work to start while you’re away.
 
 ## Follow a run
 
-During a run, Remote can show:
+Expand the tool or reasoning cards an agent reports. Use **Jump to latest** to return to new output. When an agent sends a table, wait for it to finish. Select a column heading to sort, **Expand table** for a larger view or **Copy table** to paste the rows into a spreadsheet. On a phone, swipe sideways to see more columns.
 
-- streamed assistant text and Markdown;
-- syntax-highlighted code;
-- reasoning blocks that stay collapsed by default and can be expanded at any
-  time, including while the provider is still streaming them;
-- grouped read, write, edit, search, shell, and other tool calls;
-- working, completion, usage, and error states; and
-- a question form when the agent emits a supported `AskUserQuestion` tool.
+- **Question** — Select an answer or write your own, then submit it.
+- **Approval** — Read the requested action first. **Allow once** covers this request. **Allow for session** can cover matching requests later in this agent session. Choose **Deny** to decline, or **Cancel request** when available.
+- **Cancel** — Request a stop with the button or Escape. Check for saved files and completed actions. Stopping an agent cannot undo a message it sent or a file it changed.
 
-Antigravity currently emits plain streamed text rather than structured
-reasoning, tool, or usage events.
-
-Answer a displayed question and submit it to send that answer as the next
-prompt. Use **Jump to latest** after scrolling away from new output.
-
-Select **Cancel** or press Escape to request cancellation. Cancellation stops
-the active provider context known to the current backend process and releases
-the chat lock. A backend restart can leave a provider child process running
-without a control-plane attachment; Remote does not currently reattach to
-orphaned runs.
-
-For work that must start when no browser tab is open, use
-[Scheduled tasks](09-scheduled-tasks.md) rather than the per-tab prompt queue.
+A server restart can interrupt a run. If a connection drops, reopen the chat and check its most recent output before repeating a request with external effects.
 
 ## Continue and manage a conversation
 
-| Control | Task and outcome |
-| --- | --- |
-| **Load older messages** / **Show _n_ older messages** | Load earlier history in pages; a large turn can span more than one page |
-| **Rewind** | Remove the selected user prompt and every event after it, then place that prompt text back in the composer |
-| **Fork from last message** | Create a separate chat from the visible history without changing the parent |
-| **Mark read** / **Mark unread** | Change the sidebar unread marker |
-| **Delete chat** | Cancel an active run and remove that chat's metadata and event history |
+Use **Load older messages** for earlier turns. In the sidebar, rename the chat to make its purpose clear or mark it unread as a reminder. **Delete chat** removes the conversation and can interrupt active work. Save anything important first. Files and actions outside the conversation have their own history.
 
 ### Rewind and edit
 
-1. Hover or focus the user message from which you want to restart.
-2. Select **Rewind**.
-3. Confirm **Rewind to this prompt? Messages from this point forward will be
-   removed.**
-4. Edit the restored prompt in the composer.
-5. Send it to continue from a native fork within the retained conversation
-   history, or a fresh session when no safe native checkpoint is available.
-
-Rewind is unavailable while the chat is running. Select **Cancel** first.
-Rewind also clears the chat's page-memory prompt queue.
-The original native session remains intact. Rewind does not undo workspace
-files or effects of earlier tool calls.
+When the chat is idle, focus the user message you want to change. Select **Rewind** and confirm. Remote removes that prompt and later messages from the visible conversation, clears queued prompts and puts the selected text back in the composer. Edit and send it. Use [Git History](08-git-history-and-restore.md) to restore tracked files separately.
 
 ### Fork a chat
 
-1. Find the chat in the sidebar.
-2. Select **Fork from last message**.
-3. Open the newly created chat.
-4. Continue with different controls or instructions.
-
-The fork shares its retained history with the parent until new events are
-added. Its next run prefers the selected provider's native fork at a retained
-checkpoint, then receives any missing history. A fresh session is the fallback
-when no safe native operation is available. The parent chat and native session
-remain unchanged; both chats use the same workspace files.
+Choose **Fork from last message** in the sidebar. Continue in the new chat to explore a second approach while keeping the original discussion intact. Both chats still edit the same project files. Give alternative drafts distinct filenames.
 
 ## Parallel conversation pattern
 
-![Multiple chats running and reporting status independently](/assets/docs/screenshots/parallel-agents.webp)
+![Multiple active chats in one workspace](../assets/screenshots/parallel-agents.webp)
 
-1. Give each independent task its own chat.
-2. Start a run in the first chat.
-3. Switch to another chat and start its task.
-4. Use sidebar spinners and unread dots to track progress.
-5. Review output before starting dependent follow-ups.
-
-Parallel chats share the project's filesystem. Two agents can edit the same
-file or Git worktree at the same time, so separate projects or explicit
-coordination are safer for conflicting tasks.
+Use one chat to draft a newsletter and another to check dates against the source material. Ask the reviewer to write a separate list of corrections. After both finish, apply the corrections in the first chat.
 
 ## Security boundary
 
-Project chats execute approval-free provider CLIs as root inside an
-unprivileged project container. A **Loose chat** executes the approval-free CLI
-directly as the backend service user on the parent host—root in production.
-Loose chats are outside the project-isolation model and should be restricted to
-fully trusted administrative work.
+Treat project files and agent output as shared with your project team. Use separate projects for different access needs. Loose chats can run directly on the host.
 
 ## Architecture references
 
-- [Chat and agents](../02-workspaces/04-chat-and-agents.md)
-- [Workspace tools](../02-workspaces/05-workspace-tools.md)
-- [Frontend state and persistence](../03-platform/07-data-and-frontend-state.md)
-- [API and realtime transport](../03-platform/08-api-and-realtime.md)
-- [Known limitations](../known-limitations.md)
+See [Chat and agents](../02-workspaces/04-chat-and-agents.md) and [Known limitations](../known-limitations.md).

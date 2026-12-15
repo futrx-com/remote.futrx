@@ -1,8 +1,13 @@
 # Push notifications developer guide
 
-This guide explains how Remote registers a device, creates a notification,
-sends it through Web Push, suppresses unnecessary alerts, and opens the correct
-chat when the notification is selected.
+Follow a notification from the moment an agent needs help to the moment
+a teammate opens the right chat on their phone. Test registration on each
+browser you want to notify, including installed web apps.
+
+If **Send a test** works but an agent alert never appears, check
+[event eligibility](03-event-to-delivery-pipeline.md) and
+[active viewers](04-presence-display-and-click-routing.md) before
+registering the device again.
 
 ## Complete flow
 
@@ -16,12 +21,9 @@ flowchart LR
     Alert --> Chat["Open chat"]
 ```
 
-There are two paths into the same system:
-
-- **Setup:** the browser creates a subscription and Remote stores it for the
-  signed-in user.
-- **Delivery:** a relevant agent event becomes an encrypted push message for
-  that user's devices.
+The subscription belongs to a signed-in user and a browser. For each
+eligible event, Remote selects recipients and sends an encrypted
+notification to their registered devices through a push provider.
 
 ## Documents
 

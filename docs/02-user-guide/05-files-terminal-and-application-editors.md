@@ -1,94 +1,48 @@
 # Files, Terminal, and application editors
 
-File Manager and Terminal are optional applications over the same project
-workspace. Install them in the projects where you need browsing or shell
-commands. Editor applications can add editing actions and file openers. If an
-application is not listed, an administrator first adds it to the server from
-**Settings → Applications → Marketplace**.
+Ask your agent to save a report in the project and include its path in the reply. You can open the link from chat, find the file again through **Files**, or edit it with an installed app.
 
 ## Before you begin
 
-- Open a chat inside the intended project. These workspace controls are not
-  the isolation boundary for a **Loose chat**.
-- Confirm the project is one you are allowed to change. Terminal and application
-  actions can modify the durable workspace immediately.
-- Remember that `/workspace` and the provider homes are durable, while
-  arbitrary files elsewhere in the container root filesystem may disappear
-  after container replacement.
+Open a chat inside the project. [Install the apps you need](../01-overview/03-using-apps.md) under the project’s **Applications** tab. If an app is missing from **Available**, ask an administrator to add it to the server.
 
-## Choose the right surface
+## Choose a tool
 
-| Task | Surface | What it changes |
-| --- | --- | --- |
-| Browse directories, open media/code, or download a file | **Files** | Nothing unless an opened file is edited or a download is saved locally |
-| Find a file by name | **Files** | Nothing |
-| Download a directory as ZIP | **Files** | Creates a temporary server-side archive, then downloads it |
-| Run a command or inspect a process | **Container terminal** (Terminal application) | Whatever the command changes |
-| Read and edit a codebase | An installed editor application | Whatever the editor saves |
-
-These tools start from the chat's current working directory. In a normal project
-chat that is `/workspace`; a chat working in a contained subdirectory opens
-that location where supported.
+| You want to… | Use |
+| --- | --- |
+| Find a report, view an image or save a folder to your device | **File Manager** |
+| Run a command or inspect a running process | **Terminal** |
+| Edit project files in a browser | **Code Server** or another installed editor |
+| Visit a website with the agent | [Browser](07-agent-browser.md) |
+| View a web app running inside the project | [Previews](06-previews.md) |
 
 ## Browse and download files
 
-See the [File Manager usage](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/usage.md).
+1. Open **Files** in the chat header. Expand a folder or type at least two characters in **Search all files**.
+2. Select a file to view it. Supported images, audio, video and PDFs open in Remote. Other files use an available app or save to your device.
+3. Hover over or focus a row to save the file directly. A folder can be saved as one ZIP archive.
+4. Choose **Refresh** if a recent change is missing.
+
+Stopping File Manager hides the drawer. Your files stay in the project. See the [File Manager guide](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/usage.md).
 
 ## Open workspace links from chat
 
-Validated absolute workspace links in an agent message follow the same split:
-supported media opens in the in-app viewer; other safe files use a running
-application's registered file opener or download. A path can include `:line` or
-`:line:column`, which the opener receives.
-
-Examples:
-
-```text
-/workspace/src/app.ts:42
-/workspace/src/app.ts:42:7
-```
-
-Current inline media types are:
-
-- images: `.avif`, `.bmp`, `.gif`, `.ico`, `.jpeg`, `.jpg`, `.png`, `.svg`,
-  `.tif`, `.tiff`, and `.webp`;
-- audio: `.aac`, `.flac`, `.m4a`, `.mp3`, `.oga`, `.ogg`, `.opus`, and `.wav`;
-- video: `.m4v`, `.mov`, `.mp4`, `.ogv`, and `.webm`; and
-- PDF: `.pdf`.
-
-Path containment is checked server-side; an outside or traversal path is
-rejected.
+A link such as `/workspace/reports/weekly.pdf` opens the report. An editor that supports line and column numbers can receive a link such as `/workspace/src/app.ts:42:7`. Links must stay inside the project workspace.
 
 ## Run a terminal command
 
-See the [Terminal usage](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/usage.md).
+Select **Container terminal** in the chat header. Wait for **Connected** and check the folder before entering a command. Try `pwd` to print the working directory. Terminal normally starts in `/workspace` or the chat's folder inside it.
+
+The shell runs as root inside the project container. Commands can affect everyone working there. A fresh terminal does not automatically inherit the saved agent login. See [Terminal usage](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/usage.md).
 
 ## Open an application editor
 
-Install an editor application in the project and use the action it adds to the
-chat header. The application controls its own URL and file opening behavior;
-Remote checks project membership and that the installation is running before
-serving its declared web route. See the application's own guide for its editor
-controls and settings.
+Start the editor in **Applications** and open its action from the project chat. Code Server gives you a VS Code editor in a browser tab. Save a change there, then ask the agent to read the updated file before continuing.
 
 ## How the three paths meet
 
-```mermaid
-flowchart LR
-    Files["Files drawer<br/>browse and download"] --> Workspace["Durable /workspace"]
-    Terminal["Terminal application<br/>bash -l per chat"] --> Workspace
-    Editor["Installed editor application"] --> Workspace
-    Agent["Project agent"] --> Workspace
-```
-
-A change saved by the agent, terminal, or an editor is visible to the other surfaces
-after refresh. The surfaces do not create separate copies or per-chat
-worktrees.
+Files, Terminal, editors and agents share one workspace. Coordinate edits with other people and agents. Keep important files in `/workspace`. Files elsewhere in the container can disappear when Remote replaces it.
 
 ## Related documentation
 
-- [Projects and containers](../02-workspaces/03-projects-and-containers.md)
-- [Workspace tools architecture](../02-workspaces/05-workspace-tools.md)
-- [Git history and restore](08-git-history-and-restore.md)
-- [Known limitations](../known-limitations.md)
-- [Threat model](../threat-model.md)
+[Workspace tools](../02-workspaces/05-workspace-tools.md) · [Git history and restore](08-git-history-and-restore.md)

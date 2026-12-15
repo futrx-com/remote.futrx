@@ -1,12 +1,15 @@
-# 08 — Scoping and visibility
+# Scoping and visibility
 
-Three questions decide whether a user sees an extension:
+If a teammate cannot see an app that you can see, check the following
+in order.
 
-1. Is it **in the build**? (It has to be a directory in the catalog.)
-2. Has this user **installed** it, and is it **running**?
-3. Is this **surface in scope** for that install?
+1. Has an administrator added the package to this server’s catalog?
+2. Is an installed copy running for this project or across the server?
+3. Does the user have access to the project and any required
+   [app permissions](26-application-permissions.md)?
+4. Does the current screen supply the right slot and context?
 
-This document is about 2 and 3.
+The app’s own visibility conditions can further narrow where it appears.
 
 ## Installation is the gate
 
@@ -101,7 +104,7 @@ hold for a project install to render:
    from its own project's sidebar row, which stays on screen the whole time.
 2. **Where the surface belongs to a project of its own** — a project row, a
    chat header, a composer, that project's Applications page — it is one of
-   those projects. This is what keeps a extension off *other* projects' rows while
+   those projects. This is what keeps an extension off *other* projects' rows while
    its own project is open.
 
 **Surfaces that are explicitly global** — the server-wide Applications settings

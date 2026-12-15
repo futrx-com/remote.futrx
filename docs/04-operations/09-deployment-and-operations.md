@@ -1,8 +1,24 @@
 # Deployment and operations
 
-The supported deployment is a root-managed Ubuntu or Debian server with DNS pointing to the host, ports 80 and 443 open, and working SSH key access.
+Remote runs on one Ubuntu or Debian server. A teammate can close their laptop while a project processes a report. Keeping that work available depends on the server, Remote, the project and any applications the task needs.
+
+| What you need to do | Where to start |
+| --- | --- |
+| Set up Remote for the first time | [Quick start](../01-overview/02-quick-start.md) |
+| Check a release or update an app | [Update flow](#update-flow) |
+| Protect work before maintenance | [Storage layout](../03-platform/07-data-and-frontend-state.md#host-storage-layout) and [backup procedure](../dev/conversation-storage.md#backup-recovery-and-rollback) |
+| Restore tools after replacing a container | [Project setup script](#restoring-project-tools) |
+| Check an unavailable project | [Health and recovery](#health-and-recovery) and [operational commands](#operational-commands) |
 
 ## Installation flow
+
+Before you install, test SSH key access in a separate session. The installer disables password and keyboard-interactive SSH login. Verify that the server has public IPv4, that ports 80 and 443 are reachable and that DNS covers the main host, app subdomains and preview subdomains.
+
+### Which installer runs
+
+The public installer starts from `main` and selects the latest complete numeric release tag unless you specify a ref. [Remote 0.48.0](https://github.com/futrx-com/remote.futrx/releases/tag/0.48.0) uses `backend/remote-infra` for installation and updates. The diagram below follows that release.
+
+If you select a release that predates `remote-infra`, such as 0.47.1, the 0.48.0 installer stops and prints the command for that release’s own installer. Review the command and run it separately if you intend to install that version. For an existing 0.47.1 server, see [Operational commands](#operational-commands).
 
 ```mermaid
 flowchart TD
@@ -12,7 +28,9 @@ flowchart TD
     Clone --> Go["Install that checkout's pinned Go and build backend/remote-infra"]
     Go --> Exec["exec remote-infra install"]
     Exec --> Select["Select the latest release tag, or --ref"]
-    Select --> Moved{"Checkout moved?"}
+    Select --> Legacy{"Release predates remote-infra?"}
+    Legacy -->|"Yes"| Shell["Stop and show the older release’s install command"]
+    Legacy -->|"No"| Moved{"Checkout moved?"}
     Moved -->|"Yes"| Handoff["Install the release's Go pin, build its remote-infra, exec it with --selected"]
     Handoff --> Select
     Moved -->|"No"| DNS["Check public DNS"]
@@ -38,8 +56,7 @@ the `--ref` candidate), installs the Go release that checkout's
 prepared in place; `remote-infra` moves it to the canonical path.
 
 `remote-infra install` selects the release: the highest complete numeric
-release tag, or the `--ref` candidate. When the selection moves the checkout to
-other code, it installs that release's Go pin, builds that release's
+release tag, or the `--ref` candidate. When switching to another Go-based release, it installs that release's Go pin, builds that release's
 `remote-infra`, and execs it with `--selected`, so the host is always converged
 by the selected release's own code and never by a mix of two commits. Install
 and update share this one hand-off. The boot-time forwarding unit, the IPv4
@@ -220,7 +237,7 @@ the helper attempts to restore the previous configuration and reports failure;
 the installer stops host convergence. A failed rollback is also reported.
 
 Fresh installs and full infrastructure updates apply this configuration.
-`update.sh` already invokes `install.sh`, including with `--skip-workspaces`.
+A full update applies the host configuration even with `--skip-workspaces`.
 `--skip-dns-check` skips public DNS validation, not this bridge DNS check.
 Application-only deployments do not apply it. The managed configuration is
 stored in LXD; no per-container hosts entry is needed. Containers configured
@@ -291,6 +308,15 @@ environments.
 
 ## Update flow
 
+Sign in as an administrator. A **Remote release** updates the server itself. An **application update** changes an installed app such as Browser and can restart that app.
+
+- **0.48.0** combines the notices. Choose **Review updates** to open **Settings → Updates** for both Remote and apps. Review the versions before applying changes. A running app can restart immediately. A stopped app picks up the change when started.
+- **0.47.1** shows **Update now** for a Remote release. Open **Settings → Updates** for Remote. **Review updates** for apps opens **Applications**.
+
+Before a server update, back up Remote and the project files. Confirm that important runs have finished. Schedule time for the backend to restart and, for infrastructure updates, for project containers to be replaced. The maintenance screen can show progress during replacement while Remote rejects new prompts. Some data migrations need separate downtime.
+
+### How the updater selects a release
+
 ```mermaid
 flowchart TD
     Check["In-app updater finds newest release tag"] --> Line{"Installed and target major/minor match?"}
@@ -309,9 +335,9 @@ flowchart TD
     Scan --> Busy{"Active lxc exec agent process?"}
     Busy -->|"Yes, default"| Skip["Skip busy container"]
     Busy -->|"No"| Delete["Delete replaceable container"]
-    Delete --> Relaunch["Next start or prompt relaunches from new image"]
+    Delete --> Relaunch["Launch replacement from the new image"]
     Relaunch --> Mount["Reattach persistent workspace and provider homes"]
-    Mount --> Provision["Reprovision tools and compatibility links"]
+    Mount --> Provision["Replay setup, restore tools and validate"]
 ```
 
 `infra/update.sh` is a thin forwarder: it installs the Go release its own
@@ -329,7 +355,7 @@ application-only deployer. The decision is relative to the installed version:
 
 | Upgrade | Deployment path |
 | --- | --- |
-| `0.3.1` → `0.3.2` | Application only |
+| `0.47.1` → `0.48.0` | Infrastructure |
 | `0.3.1` → `0.4.0` | Infrastructure |
 | `0.3.1` → `0.4.2` | Infrastructure, because the host missed the `0.4` baseline |
 | `0.4.0` → `0.4.2` | Application only |
@@ -341,7 +367,7 @@ the conservative infrastructure path.
 
 `--include-busy` forces busy workspace recycling. `--skip-workspaces` updates only the host and application. `remote-infra upgrade-workspaces --dry-run` shows the workspace plan without changing it.
 
-The intended default is to skip active agent containers. The current busy-process matcher expects a different `lxc exec` argument order than the provider commands use, so it may classify an active run as idle. Until that detector is corrected, treat workspace recycling as disruptive: coordinate a maintenance window or use `--skip-workspaces` while runs are active.
+Busy detection is best effort. A command the detector does not recognize can still be interrupted. To defer the workspace phase of a full update, use `--skip-workspaces` and schedule a full update later. This does not prevent the backend restart.
 
 The updater intentionally resets the installed application checkout to the
 requested tag/ref, defaulting to the highest complete numeric release tag when
@@ -434,15 +460,7 @@ for the same build.
 
 ## Startup reconciliation
 
-When the backend starts, it:
-
-1. loads file stores and in-memory indexes;
-2. builds the agent and container service graph;
-3. compares project metadata with LXD state;
-4. updates stored project status;
-5. reapplies the fleet resource profile and project overrides;
-6. starts the scheduled-task loop and restores persisted deadlines/claims;
-7. begins serving the embedded SPA, API, and WebSockets.
+At startup Remote loads its stores, builds the agent and container services, compares project records with LXD, and reconciles status and resource limits. The backend serves the interface, API and live connections. Installed applications manage their own background work. If a scheduled job is missing, check that the project and Scheduled Tasks are running and that the owner still has access to the project and chat.
 
 ## Pseudonymous version telemetry
 
@@ -623,13 +641,31 @@ The server-info settings page reports host, CPU, memory, storage, network, and G
 
 ## Operational commands
 
+Check status and follow the backend log. Keep logs private, especially during first-time setup.
+
 ```bash
-systemctl status remote.futrx
-systemctl status caddy
-journalctl -u remote.futrx -f
-sudo bash /opt/remote.futrx/infra/update.sh
-sudo /opt/remote.futrx/backend/remote-infra update --kind=application --ref=0.4.2
+sudo systemctl status remote.futrx caddy
+sudo journalctl -u remote.futrx -f
+```
+
+Preview workspace replacements using the command for your checkout.
+
+**0.48.0**
+
+```bash
 sudo /opt/remote.futrx/backend/remote-infra upgrade-workspaces --dry-run
+```
+
+**0.47.1**
+
+```bash
+sudo bash /opt/remote.futrx/infra/upgrade-workspaces.sh --dry-run
+```
+
+When you are ready for a **full infrastructure update**, both versions support the following command. It resets the installed checkout and can replace project containers.
+
+```bash
+sudo bash /opt/remote.futrx/infra/update.sh
 ```
 
 ## Code map

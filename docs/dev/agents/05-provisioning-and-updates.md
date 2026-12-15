@@ -1,18 +1,15 @@
 # Provisioning and updates
 
-Provider packages own provisioning **policy** through a declarative
-`Profile()`. Generic host, image, LXD, filesystem, credential, workspace, and
-browser services own the **mechanism** that applies it. The shared agent
-execution service coordinates per-run project preparation; provider packages
-declare their small policy differences and still construct native host/project
-CLI arguments, prompt transport, and run/probe protocols.
+When an agent works on the host but fails in a project, compare the CLI
+version, login, mounted home and skills in both places. Start with the
+[version pins](../../../backend/internal/modules/harness/service/provisioning/versions.env)
+and the adapter’s manifest.
 
-The contract is defined in
-[`provisioning/profile.go`](../../../backend/internal/modules/harness/service/provisioning/profile.go).
-Each provider passes its profile separately from its public descriptor to
-`module.NewFactory` in `factory.go`. The factory validates and retains a
-defensive snapshot; consumers that only need metadata never receive
-installation or filesystem policy.
+The [runner bridge](../../../backend/internal/modules/harness/integration/runner/bridge.go)
+derives a [provisioning profile](../../../backend/internal/modules/harness/service/provisioning/profile.go)
+from the manifest. Remote uses that profile to install the CLI on the
+host, prepare the project image and repair missing prerequisites before a
+run. The adapter controls native arguments and message formats.
 
 ## Profile contract
 
@@ -100,7 +97,7 @@ systemd unit, and login-shell profile put the prefix's `bin` directory first
 on `PATH`. Before accepting a provider, convergence verifies both the managed
 executable's exact pin and that a normal command lookup resolves to that same
 path. For a checked CLI it runs the profile's version arguments with the application-wide
-`config.HarnessOptions.HostCLIVersionTimeout`, currently 15 seconds, and requires
+`harness.HostCLIVersionTimeout`, currently 15 seconds, and requires
 the **exact host pin**. Missing/stale npm and image-repair profiles install their exact npm
 package pin; script profiles run their pinned install program. The profile's
 `InstallTimeout` bounds the mutation. Post-install verification receives a
@@ -255,7 +252,7 @@ already exists.
 
 Claude, Codex and Kimi attempt a bounded pull after project execution.
 A rotating saved account also reconciles failed and canceled turns. A legacy
-login without a saved default only syncs after success. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
+login without a saved default only syncs after success. The shared `harness.CredentialSyncTimeout` currently defaults
 to 30 seconds. `newServices` passes it through application-facing
 `module.BuildDependencies`; each module factory then projects the collector and
 timeout through provider-facing `module.Dependencies`. Providers that support
@@ -417,14 +414,14 @@ them):
   `FORCE_REBUILD_BASE_IMAGE`, which become `--selected`, `--checkout-ref`, and
   `--rebuild-base-image` (`release-entrypoints-test.sh`).
 - Selecting a release that predates `remote-infra` (no
-  `backend/cmd/infra/main.go` in its commit, such as a rollback to 0.47.0) is
+  `backend/cmd/infra/main.go` in its commit, such as a rollback to 0.47.1) is
   detected before the checkout moves. `update` resets to it and execs its own
   `infra/update.sh` with the hostname and flags, `FUTRX_UPDATE_REEXECED=1` and
   `FUTRX_UPDATE_SELECTED_REF=<ref>`, the re-exec those updaters expect;
   `install` refuses and prints that release's own installer command
   (`handoff_test.go`, `internal/release/select_test.go`).
-- `infra/lib/container-forwarding.sh` is a legacy copy of the 0.47.0 script:
-  `futrx-lxd-forward.service` units rendered by releases <= 0.47.0 run it
+- `infra/lib/container-forwarding.sh` keeps the legacy shell script available.
+  Units of `futrx-lxd-forward.service` from releases through 0.47.1 run it
   until `remote-infra install` rewrites them. Between the backend's reset to
   the new tag and that rewrite a failed Go build plus a Docker host reboot
   would otherwise leave containers without IPv4, so it must not be removed

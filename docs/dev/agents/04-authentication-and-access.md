@@ -1,14 +1,13 @@
 # Authentication and access
 
-Agent authentication is declared by each provider module but executed through
-provider-neutral services and transports. A factory chooses one supported auth
-mode, builds the matching binding together with its runtime provider, and
-lets the shared registry expose status and actions without provider-specific
-frontend branches.
+Troubleshoot sign-in in three stages. First make sure the person has a
+registered Remote session. Then check whether a supported harness has
+completed onboarding. Finally confirm the person can use the account
+selected for that chat.
 
-This is distinct from Remote user authentication. A user first needs a valid,
-registered Remote session; the provider gate then decides whether the rest of
-the application may open.
+A harness adapter declares the sign-in method. The shared runner creates the
+binding that exposes status and actions to the browser. A project member
+can have access to the project without permission to use every saved account.
 
 ## Auth contract
 
@@ -21,6 +20,7 @@ the runtime binding is in
 | --- | --- | --- | --- |
 | `managed-code` | `NewCodeBinding` | Remote starts an interactive CLI, extracts an authorization URL, accepts a pasted code, and streams status. | Yes |
 | `managed-device` | `NewDeviceBinding` | Remote starts a device-login CLI, extracts its URL/code, waits for completion, and streams status. | Yes |
+| `managed-api-key` | `NewAPIKeyBinding` | The user saves a credential in Settings → Harnesses. The API reports status without returning the key. | No for the current vendor pairings |
 | `external` | `NewExternalBinding` | The provider owns login outside Remote's managed flow. The binding exposes no mutation or live status service. | No |
 | `none` | No binding | No provider sign-in is required. The generic auth catalog reports the module ready. | Yes, when explicitly declared |
 

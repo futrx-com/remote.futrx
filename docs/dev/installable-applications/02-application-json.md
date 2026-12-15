@@ -1,13 +1,14 @@
-# 02 — `application.json` reference
+# `application.json` reference
 
-Every application directory contains exactly one `application.json`. Entries
-compiled into the binary are loaded and validated at server startup by
-`registry.go:loadApplication`; a marketplace release passes the same loader
-before its package is stored. A malformed file is refused rather than producing a
-broken catalog entry.
+Use `application.json` to name your app, set its version, choose the
+installation scopes and configure its capabilities. Each application
+directory contains one manifest. The directory name must match the app ID.
 
-The Go type behind it is `Application` in
-[`internal/modules/applications/service/application.go`](../../../backend/internal/modules/applications/service/application.go).
+Start with a [small working manifest](07-tutorial-build-an-application.md)
+or look up the [top-level fields](#top-level-fields). The server checks
+local entries at startup and validates marketplace packages before
+storing them. The Go definition is
+[`Application`](../../../backend/internal/modules/applications/service/application.go).
 
 ## Complete example
 
@@ -214,7 +215,7 @@ An application with only a UI capability:
 | `backend` | object | no | Overrides the defaults for the Go backend whose executable entry point is `backend/main.go`. See below. |
 | `publishers` | object[] | no | Event families the backend may publish. Publisher names are local; Remote qualifies them as `applications.<application-id>.<publisher>`. See below. |
 | `subscriptions` | object[] | no | Canonically named event families delivered to running backend instances. See below. |
-| `permissions` | object[] | no | Up to 16 permissions that administrators can grant, registered as `app.<id>.<action>`. Each has `action`, `description`, `scope` and optional `baseline`. See [26 — Application permissions](26-application-permissions.md). See chapter 26 for availability. |
+| `permissions` | object[] | no | Up to 16 permissions that administrators can grant, registered as `app.<id>.<action>`. Each has `action`, `description`, `scope` and optional `baseline`. See [26 — Application permissions](26-application-permissions.md). Supported since Remote 0.47.1. |
 | `source` | string | — | **Response-only.** The server sets `uploaded` for an entry from the package store (a marketplace release) or `builtin` for one compiled into the binary; declaring this field in `application.json` is rejected. |
 
 ### `port`

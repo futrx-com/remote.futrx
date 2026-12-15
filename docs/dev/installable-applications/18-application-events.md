@@ -1,13 +1,13 @@
-# 18 — Backend event lifecycle
+# Backend event lifecycle
 
-Application events let one running application backend announce a fact and let
-other running backends react without either package importing the other. Remote
-also exposes its own application lifecycle through the same delivery envelope.
+Use an event when one app needs to react to another app’s work. A report
+app could announce that a new report is ready. A separate review app could
+listen and update its queue. Each backend declares its part of the contract
+in its manifest.
 
-This is an in-process notification facility, not a durable message broker:
-delivery is at most once, memory-only, and never replayed after a server restart.
-Use durable workflow state, an outbox, or an external broker when missing an
-event is not acceptable.
+Delivery is in memory, at most once. A server restart discards pending
+events. If a review must never be lost, persist its state and reconcile
+unfinished work on restart. The event can prompt a refresh.
 
 ## The two layers
 

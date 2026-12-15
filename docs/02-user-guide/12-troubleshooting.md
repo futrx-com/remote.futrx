@@ -1,262 +1,163 @@
 # Troubleshooting
 
-Start with the symptom below. Use **Refresh** after a recovery action so that the UI does not show an older snapshot.
+Find the closest symptom. Check which server, project, chat and agent account you're using. After each change, refresh the affected view. Before repeating an interrupted action, check whether it already took effect.
 
-## Sign-in and onboarding
+## Sign-in and first setup
 
 ### The server asks me to create an admin
 
-No local administrator has claimed the installation yet. Open the setup link printed to the server terminal at startup - the form only accepts the one-time token it carries - then create the first account with the intended owner email and a password of at least 12 characters. If the link expired or was lost, run `sudo remote setup-token` on the host to print a new one; issuing a new token invalidates the previous one.
+Only the server owner should claim a fresh installation. Use the private setup link from the terminal. It expires after 30 minutes. Run `sudo remote setup-token` on the host if you need a replacement. A new token invalidates the previous one. See [First run](01-first-run-and-sign-in.md).
 
 ### A member sees “waiting for administrator”
 
-The host has not completed local-admin setup or no configured access-gate agent
-is ready. A server admin must finish the displayed module access flow. Members
-cannot configure host-wide managed provider credentials.
+Ask the administrator to complete initial setup and connect Claude, Codex or Kimi. Connecting a different model provider alone won’t open the workspace.
 
 ### Google sign-in returns access denied
 
-Check, in order:
-
-1. Google OAuth is enabled under **Settings → Users**.
-2. The callback URL exactly matches the configured OAuth client.
-3. The person's exact email exists in the Remote user directory.
-4. The OAuth client is permitted to serve that account.
-
-Remote has no self-sign-up path.
+Check the invited Google email, the callback address under **Settings → Users** and whether the Google client allows that account. The local administrator uses a password.
 
 ### I lost the local-admin password
 
-There is no password-reset screen. Host access is required to repair the local-admin record. Follow the operator procedure rather than deleting files from the browser. Rotating the global session key signs every browser out; individual session revocation is not available.
+If still signed in and you know the current password, use **Settings → Security**. A recovery code only replaces the second factor. You still need your password. Ask the server operator for help if locked out. Avoid deleting account data or repeating first setup.
+
+If a new device signs you out on another, check **Single active session** under [Security](10-global-settings-users-providers.md#security).
 
 ## Projects and containers
 
 ### Project creation stays on provisioning
 
-1. Open the project gear and inspect any visible error.
-2. Refresh the workspace.
-3. Check host capacity under **Settings → Info**.
-4. Confirm that the base image exists and LXD is healthy.
-5. Check the backend and LXD logs on the host.
-
-Creating a project requires metadata, durable directories, an LXD launch, mounts, limits, and best-effort provisioning.
+Check the project error and refresh **Info**. Look for an automatic setup repair chat. If creation still stalls, ask the administrator to check host capacity, the project image and container service.
 
 ### Project creation says there is not enough disk space
 
-Before creating a project, Remote checks the LXD storage pool that new containers use. It needs room for the base image plus 2 GiB, and the message shows how much is free and how much is needed. Free up space on the host and try again. With the default `dir` pool, that space comes from the host's root filesystem, which also holds the durable project directories.
+Compare available and required space in the error. The storage pool needs room for the project image plus a safety margin. Free space on the affected server volume before retrying.
 
 ### Project is stopped, missing, or in error
 
-Open **Project settings → Settings** and choose **Start project**. A missing container is recreated from the base image and the durable workspace/provider homes are reattached.
+Open the project gear, then **Settings → Start project**. A missing container can be recreated with its persistent folders. If the entire project has vanished from the sidebar, clear the search and ask a teammate to check your membership.
 
 ### Project is running but has no network
 
-Open **Info** and choose **Repair network**. Confirm that the project receives a non-loopback IPv4 address. If it does not, inspect the LXD bridge, DNS integration, and the host's IPv4-heal service.
+Choose **Info → Repair network**. Refresh and check for a usable IPv4 address. Persistent failures across projects need a server network check.
 
 ### Project repeatedly runs out of memory or CPU
 
-1. Check current and peak usage in **Info**.
-2. Stop unnecessary processes from **Terminal**.
-3. Ask an admin to adjust project limits under **Settings**.
-4. Use **Force restart** if the container cannot recover internally.
-
-Lowering memory can kill processes. Increasing one project's limits still consumes the single parent host.
+Check current and peak usage. Stop unnecessary processes or ask an administrator to adjust limits. **Force restart** interrupts everyone working there. Warn the team first.
 
 ### Disk is full even though root-disk usage looks acceptable
 
-The optional root-disk quota does not cover the durable `/workspace` or provider-home bind mounts. Inspect the parent host filesystem and project directories. Remote has no default workspace quota or built-in backup cleanup.
+The workspace and mounted agent folders use separate storage from the container root quota. Ask the administrator to inspect **Settings → Info**. Back up files before clearing space.
 
 ### A package disappeared after an update
 
-Only `/workspace` and provider homes survive container replacement. Reinstallable dependencies should be declared in the project and restored by its setup script; do not rely on ad-hoc packages installed elsewhere in the root filesystem.
+Container replacement preserves the workspace and persistent agent folders. Reinstall dependencies from the project’s setup instructions. Record repeatable installation steps in the project’s setup script.
 
 ## Agents and chats
 
 ### The provider is unavailable
 
-Follow the provider's instructions under **Settings → Harnesses**. For a managed
-flow, an admin can refresh its login and wait for the authenticated state. For
-an external flow such as Antigravity, authenticate in the project Terminal and
-then choose **Refresh models**. A no-auth module has no login action; verify its
-CLI/configuration instead. Reopen or restart the project if credential
-propagation is stale.
+Check the account and its sign-in under **Settings → Harnesses**. Ask an administrator to reconnect expired credentials. A login saved for agent runs might be unavailable to a fresh terminal.
 
 ### Models or controls are missing or stale
 
-Make sure the project is running, then open the provider/model picker and
-choose **Refresh models**. This bypasses the
-shared backend entry and probes the CLIs in the active project container, or on
-the host for a loose chat. Use it after a CLI or configuration change, an
-account-entitlement change, or a manual terminal login.
-
-Healthy results are held in backend memory for 24 hours; a result containing
-any provider fallback or warning is held for 2 hours. Expiry is checked on the
-next request, and restarting the backend clears the cache. The browser keeps
-the previous catalog visible while refresh runs. Provider-level fallback and
-partial-discovery warnings are not generally rendered in the picker, so if
-choices remain absent or generic, inspect the API response or backend logs and
-verify the provider CLI directly.
+Start the project, select the intended account and choose **Refresh models**. Check model eligibility with your provider. Controls depend on the selected agent and model.
 
 ### A run does not start
 
-Check:
-
-1. The workspace socket and chat socket are connected.
-2. The project is running.
-3. The selected provider's declared authentication/access requirement is satisfied.
-4. No other client already owns the one-run-per-chat lock.
-5. The chosen model, reasoning, or speed value is accepted by that provider.
+Look for an active turn, a pending question or approval, or a busy shared subscription. Check project status and provider limits. A chat handles one run at a time.
 
 ### The agent is taking the wrong kind of action
 
-Modes are advisory prompt policies, not sandbox profiles. Put important constraints and stopping conditions in the prompt. Use separate projects for stronger boundaries, and supervise external or destructive work directly.
+Select **Cancel**. Check for changes already made. Clarify the desired result, file boundaries and approval requirements. Review [agent controls](03-chat-and-agent-controls.md) before resuming.
 
 ### My queued prompt disappeared
 
-Queued prompts and drafts use `sessionStorage` in the current browser tab.
-They survive chat switching, app navigation, and a reload in that tab, but are
-not shared with another tab, browser, device, or user. Closing the tab ends
-their intended lifetime. A background chat's queue does not dispatch until you
-open that chat again.
-
-If delivery was rejected before the server accepted the prompt, Remote keeps it
-queued for the next send window. For work that must run with no browser tab
-open, use [Scheduled tasks](09-scheduled-tasks.md).
+Return to the original browser tab and reopen the same chat. Drafts and queues do not sync across devices. A closed tab can lose them. For unattended work use [Scheduled Tasks](09-scheduled-tasks.md).
 
 ### The conversation lost earlier context
 
-Rewinds and forks prefer a native fork at a saved checkpoint. Missing or
-unsupported checkpoints and missing sessions use a fresh provider session.
-A provider or account switch passes the previous provider's retained context
-to the receiver. Context larger than the receiver's window is compacted by the
-previous provider, or trimmed from the oldest turn when it cannot compact
-(Antigravity), so early details can be lost. Check the error for an
-unavailable giver export or a receiver input limit. Restate crucial
-requirements when needed, or keep them in project files such as `README.md`
-or `AGENTS.md`.
+Long history can be condensed or trimmed during a handoff. Restate decisions, name the source files and ask the agent to verify its assumptions.
 
 ### A running agent vanished during a deploy or restart
 
-Runs execute under the current backend process and cannot be reattached after it restarts. Review the durable files and chat events, then start a new prompt. Verify partial changes before continuing.
+A server restart can interrupt Remote's control of an agent while its work continues. Check files, services and the last recorded output before retrying. Ask the operator to investigate if activity is unclear.
 
 ### Kimi behaves differently from Claude or Codex
 
-Kimi currently has no usage telemetry, its fork starts fresh, and it does not
-receive the equivalent Browser MCP plumbing. Selected skills are invoked
-natively with `/skill:name`.
+Use **Default** for Kimi. Interactive Plan mode is unavailable in Remote’s Kimi runs. Kimi can use its own configured effort.
 
 ### MiniMax (Claude) or MiniMax (Codex) is missing from the agent list
 
-Claude Code or Codex with another provider's models, such as MiniMax, is
-available only in project chats, and the chat's agent list shows a provider
-only once an administrator has saved an API key for it. Open **Settings →
-Harnesses**, switch to the **Model providers** tab, choose **Add provider**,
-pick **Claude Code** or **Codex**, then the provider, and save a named key; MiniMax takes a
-pay-as-you-go or a Token Plan (`sk-cp-…`) key. See
-[Use other models with Claude Code or Codex](10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex).
-If the provider rejects the key, Remote does not save it, and any keys already
-saved for that provider remain unchanged.
+Open a project chat. Check that the administrator added a key for the right combination under [Model providers](10-global-settings-users-providers.md#use-an-api-key-with-claude-code-or-codex).
 
 ### Antigravity says it is not signed in
 
-Antigravity is authenticated per project. Its **Settings → Harnesses** card shows
-instructions but cannot perform the external login. Open the project's
-**Terminal**, run `agy`, complete the displayed URL-and-code
-flow, exit the CLI, and choose **Refresh models** in the chat picker before
-retrying the prompt. Its `/root/.gemini/antigravity-cli` state is durable
-across container replacement.
-
-Antigravity also differs from Claude and Codex: it streams plain text rather
-than structured tool/usage events, the `browser` skill is not installed, and a fork
-starts fresh. Selected skills are injected as canonical `SKILL.md` instruction
-paths, and Scheduled Tasks also receives its scoped capability.
+Check the selected Google account under [Harnesses](10-global-settings-users-providers.md#use-antigravity). If you used a project-local login, verify you opened that project and refresh the models.
 
 ## Attachments, files, terminal, and IDE
 
 ### An attachment fails or stalls
 
-Confirm project access, free disk space, and the configured upload limit. The default maximum is 10 GiB. Uploads use resumable tus chunks, but finalization still needs space in the project `.uploads` directory.
+Keep the tab open. Check connectivity, available disk space and the file size. Retry one smaller file. Wait for the upload to finish before sending.
 
 ### File search finds nothing
 
-See the [File Manager troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/troubleshooting.md).
+Check the project and app status. Search using at least two characters from the filename. Refresh after an agent saves changes.
 
 ### The chat header has no terminal button
 
-See the [Terminal troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/troubleshooting.md).
+Check **Applications → Installed** in the project. Install or start Terminal. Loose chats do not have a project terminal.
 
 ### An application file opener opens the wrong place
 
-Open the application action from the intended project chat, or use a validated
-absolute workspace path. Links can include `:line` or `:line:column`; the
-installed application decides how to open that location.
+Confirm the file is under `/workspace`, the editor is running and the link points to the correct project and line. Try opening the file from **Files**.
 
 ### A user can open an application web route for another project
 
-Application web routes require project membership and a running installation.
-If a removed member still has an open connection, close that browser session or
-stop the application. Project containers share a bridge, so processes in another
-container may reach application sockets directly; see the
-[known limitations](../known-limitations.md).
+Confirm the account, administrator status, membership and exact URL. A public preview link applies only to its preview port. Report unexpected access privately to the operator. Share the time and affected project without sending login details or private links.
 
 ## Preview and browser
 
 ### The preview URL does not load
 
-1. Start the development server inside the project.
-2. Bind it to `0.0.0.0`, not `127.0.0.1`.
-3. Use a port from 1024 through 65535.
+Check the project, process, port and host binding using [Previews](06-previews.md). For a public link, check expiry and revocation.
 
 ### The preview URL still does not load
 
-Check project membership, project IPv4 state, Caddy, DNS, and the process listener. The first request for a new project/port hostname may wait for on-demand TLS issuance.
-
-See [Browser troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md#troubleshooting) for the Browser drawer and sites that need human input.
+Ask the operator to check wildcard DNS, HTTPS and the proxy. For an external website use the [Browser app](07-agent-browser.md), then complete any login yourself.
 
 ## Git history
 
 ### There is no History button
 
-Git History is an optional application. Install it in the project, or ask an
-administrator to add it from **Settings → Applications → Marketplace**. Its
-button appears only in project chats, once the workspace holds a Git
-repository; it checks again after each agent run.
+Install and start Git History in the project. Reopen the chat after a repository is created.
 
 ### History says “No git repos”
 
-Confirm that a Git repository exists under `/workspace`. Discovery is bounded to depth 6 and skips common generated or heavy directories. A deeper repository may not appear.
+Check that the repository is under `/workspace`. Discovery skips symbolic links, generated folders and repositories deeper than six levels.
 
 ### The diff is incomplete
 
-Commit diffs are capped at 768 KiB. Open the repository in the IDE or Terminal for the full diff.
+The patch view caps output at 768 KiB. Inspect a large change file by file with an editor or Terminal.
 
 ## Scheduled tasks
 
-See the [Scheduled Tasks troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/troubleshooting.md).
+Open the clock in the original chat. Check the time zone, next run, remaining runs and owner access. Check that the app is running and the chat is free. Missed intervals combine into one run. See [Scheduled Tasks](09-scheduled-tasks.md).
 
 ## Secrets and sharing
 
 ### A new secret is not visible to an app
 
-Restart the app process. Existing processes retain the old environment. If the value is multiline, read it from `/workspace/.env` or the agent-run environment; multiline values are not placed into LXD `environment.KEY`.
+Restart the affected process. Check the variable name without printing its value. Multiline secrets are available through the managed environment file or the agent environment.
 
 ### A deleted secret still appears
 
-Secret propagation is best-effort. Check the authoritative UI, `/workspace/.env`, LXD config, and any still-running process. Stop the process, remove the stale copy with host/operator care, and rotate the credential if exposure matters.
+Existing processes can retain old values. Rotate the key at its source if necessary. Ask the operator to check for stale copies after a failed sync.
 
 ### I cannot add someone to a project
 
-An admin must register the exact email under **Settings → Users** first. Then a current project member can add it under **Project settings → Sharing**.
+Confirm their exact email in **Settings → Users**. Check your [project permissions](09-project-settings.md#project-settings-permissions) and add them under **Sharing**.
 
 ## Last-resort operator checks
 
-If the browser controls cannot recover the system, an administrator with host access should inspect:
-
-- `systemctl status remote.futrx`;
-- `journalctl -u remote.futrx`;
-- Caddy status and logs;
-- `lxc list`, container state, and LXD bridge health;
-- parent-host disk and memory pressure;
-- the documented health endpoint and startup reconciliation.
-
-See [Deployment and operations](../04-operations/09-deployment-and-operations.md) for commands and [Known limitations](../known-limitations.md) before assuming a missing recovery feature exists.
+Record the failure time, project, visible error and what you tried. Omit private links, credentials and sensitive files. An operator can then check service logs, container health, disk, network and the proxy using [Deployment and operations](../04-operations/09-deployment-and-operations.md).

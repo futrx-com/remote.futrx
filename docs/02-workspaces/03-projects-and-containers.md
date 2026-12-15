@@ -1,11 +1,27 @@
 # Projects and containers
 
-A project is a durable workspace, the persistent provider state declared by
-registered project-capable agent modules, and an LXD container that supplies
-their processes and tools. The durable directories survive container rebuilds;
-the container can be replaced.
+Create one project for work that shares a team, files and credentials. Use
+separate projects for separate clients. A chat gives you another conversation
+in the same project, so it shares the files and running services with other
+chats there.
+
+Each project has its own Linux container on the server. You can start a
+report on a laptop, open the same chat on a phone and let a teammate check
+the results while the laptop is closed. Work continues while the server,
+project and required services are running. An agent may wait for an answer.
+
+| What you want to do | Where to start |
+| --- | --- |
+| Keep reports and source files through an upgrade | Save them in `/workspace`. |
+| Keep tools available after a container replacement | Record their setup in [`/workspace/setup.sh`](../04-operations/09-deployment-and-operations.md#restoring-project-tools). |
+| Share the work with a colleague | Review [secrets](#secrets) before changing [membership](#sharing). |
+| Show one running web app to a client | Create an [expiring preview](../03-platform/06-previews-and-browser.md#public-share-links). |
 
 ## Project creation
+
+Select **New project**, give it a unique name and wait for the status to
+change to running. Remote prepares the storage and starts the container.
+Open a chat inside that project before asking an agent to work on its files.
 
 ```mermaid
 sequenceDiagram
@@ -23,12 +39,12 @@ sequenceDiagram
     API->>Files: Prepare durable workspace and agent-home directories
     API->>LXD: Launch from futrx-remote-dev-base
     LXD->>LXD: Attach workspace and provider homes
-    API->>Provision: Credentials, skills, browser assets
+    API->>Provision: Prepare agent homes, instructions and skills
     API->>Store: Mark running or error
     Store-->>User: Workspace WebSocket project update
 ```
 
-The slug becomes the container name and is used in IDE and preview hostnames.
+The slug becomes the container name and is used in installed app and preview hostnames.
 Display names are unique case-insensitively after trimming whitespace; create
 and rename reject a duplicate with `409 Conflict`. Distinct display names that
 normalize to the same slug receive `-2`, `-3`, and later suffixes.
@@ -52,7 +68,7 @@ flowchart LR
     Homes --> Kimi["Mounted at /root/.kimi-code"]
     Homes --> Antigravity["Mounted at /root/.gemini/antigravity-cli"]
     Container --> RootFS["Replaceable root filesystem"]
-    Container --> Tools["Agent CLIs, Chromium"]
+    Container --> Tools["Agent CLIs and installed tools"]
     Container --> Processes["Agent, terminal, and app processes"]
 ```
 
@@ -88,24 +104,15 @@ At backend startup, reconciliation compares stored status with actual LXD state 
 
 ## Container launch contents
 
-Project container policy is module-driven. Only modules declaring the
-`project` execution scope contribute a provisioning profile. Each provider's
-local `NewFactory()` passes its `Profile()` separately from the public module
-descriptor; the shared catalog and provisioning services never reconstruct
-provider policy. The factory retains a defensive profile snapshot and passes
-independent exact validated clones to its shared project preparer and provider
-build callback. That profile owns the CLI install/repair spec, credential
-synchronization, persistent-state mounts, shared instructions, workspace-skill
-compatibility, non-secret runtime assets, and optional browser MCP templates. A project-capable module
-without a complete matching profile is rejected when the module catalog is
-built. Shared workspace provisioners converge all catalog-configured
-instruction and skill targets rather than only the currently selected
-provider's target.
+Remote uses each agent’s provisioning profile to decide which tools,
+instructions, skills and persistent directories a project needs. A profile
+also defines how to repair a missing command and how to prepare credentials.
+Only agents supporting project runs supply this configuration. The catalog
+rejects an incomplete project profile at startup.
 
-Profiles may also publish non-secret runtime assets for the selected agent.
-Codex with other providers' models (`withcodex-*`, such as MiniMax (Codex))
-uses this path for each provider's Codex model catalog; the selected named API
-key is injected only into that run and is never written into the catalog.
+A profile can add a non-sensitive model list. For example, MiniMax (Codex)
+uses this mechanism. Remote supplies the named API key for the selected run
+without writing it into the list.
 
 The reusable Ubuntu 24.04 base image contains:
 
@@ -115,22 +122,15 @@ The reusable Ubuntu 24.04 base image contains:
   MiniMax (Codex), reuse the pinned Claude Code and Codex CLIs with an
   isolated home per provider.
 
-Launch-time provisioning then:
+At launch, Remote prepares project files, provider directories and skill
+links. Install Browser, Scheduled Tasks and other [apps](05-workspace-tools.md)
+separately. A fresh terminal does not automatically inherit saved agent
+logins.
 
-1. Seeds or synchronizes registered agent credentials into project credential locations, primarily the durable provider homes.
-2. Links agent skill directories into the workspace.
-3. Installs project applications, including Browser, separately when requested.
-
-When a prompt selects **Scheduled Tasks**, Remote also publishes the
-provider-neutral `remote-schedule` CLI and skill under `/workspace` before
-starting the provider.
-
-These launch steps are best-effort so one optional capability does not prevent the container from starting.
-
-Before each selected-provider run, shared preparation verifies that provider's
-CLI, converges instructions and its runtime assets, refreshes skill links,
-and prepares any requested Browser or Scheduled Tasks capability. Required
-steps fail the run with a specific preparation error.
+Before starting a run, Remote checks the selected agent's command, prepares
+its required files and credentials, and makes the chosen skills available.
+A missing optional tool can leave the project running. A failed requirement
+for the selected agent prevents that run and returns a preparation error.
 
 ## Start and restart behavior
 
@@ -163,6 +163,16 @@ Restart is host-driven and can recover a container whose internal processes are 
 
 ## Secrets
 
+Give each project only the credentials it needs. For example, a reporting
+project can use read-only access to its source data. Keep credentials out
+of prompts, reports and version control. Review any script allowed to run
+inside the project, including setup scripts.
+
+**Members and agents working in the same project can read its secrets.**
+Restricting access to a settings screen alone cannot protect a value that a
+process needs to use. Rotate a credential at its source if access has been
+shared too widely.
+
 Project secrets are validated environment keys with an authoritative host-side store. They are also mirrored into the managed workspace `.env` file for project tools.
 
 ```mermaid
@@ -179,10 +189,15 @@ Adding or updating a secret commits the authoritative store, then attempts to wr
 
 ## Sharing
 
-- Project creators are added to the membership list automatically.
-- Any current member can list members and add a registered user.
-- Any current member can remove a user, but a non-admin cannot remove the final member.
-- Administrators bypass membership checks and can always recover access.
+Remote adds the creator as a member. By default a member can add a
+registered user or remove a teammate. A non-administrator cannot remove the
+last member. An administrator can recover access to any project. Custom
+permissions can change who may manage members.
+
+Before adding a teammate, agree on who edits which files. Concurrent chats
+can change the same report. After removing access, review shared browser
+sessions, active jobs and credentials the person could have used. See
+[Authentication, users, and access](02-auth-users-and-access.md).
 
 ## Resources and inspection
 
@@ -199,7 +214,7 @@ The project workspace page provides:
 | Agent state | Installed versions, instructions, and credential-bundle freshness |
 | Recovery | Manual network repair and automatic IPv4 repair timer |
 
-Fleet CPU, memory, and process defaults are reapplied best-effort: an application failure is currently ignored. Explicit project overrides fail the launch when they cannot be applied. The optional disk override limits the container root disk only; the host bind mounts for `/workspace` and provider homes have no project quota.
+The default profile targets 6 CPUs, 4 GiB of memory and 2,000 processes per container. Check actual limits after launch because Remote can continue if applying defaults fails. Explicit project overrides fail the launch when they cannot be applied. The optional disk override limits the container root disk only; the host bind mounts for `/workspace` and provider homes have no project quota.
 
 ## Port discovery
 
@@ -207,7 +222,7 @@ The backend runs `ss` inside a running container and returns non-loopback TCP li
 
 ## Deletion
 
-The current backend deletion path removes the LXD container, project metadata, the host project root containing both workspace and agent homes, project secrets, and project access list. Chat records are stored separately; the project service does not currently cascade-delete chats that reference the deleted project.
+**Back up the files you need before deleting a project.** Stopping a project preserves its workspace. Deleting it removes the LXD container, project metadata, the host project root containing both workspace and agent homes, project secrets, and project access list. Chat records are stored separately; the project service does not currently cascade-delete chats that reference the deleted project.
 
 ## Code map
 

@@ -1,5 +1,12 @@
 # Application container recovery
 
+Check restoration when an app still appears as running after a project
+container was replaced but its service is missing. The installation record
+lives on the host. The packages and service files live inside the container.
+
+Make [your installer](04-install-scripts.md) safe to run again and keep
+durable data separate from files that can be recreated.
+
 ## Recovering after container replacement
 
 The instance JSON is stored on the host and can still say `running` after a

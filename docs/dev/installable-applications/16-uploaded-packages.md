@@ -1,16 +1,19 @@
-# 16 — Application packages
+# Application packages
 
-Remote ships no applications. Reviewed applications are published from
-[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications),
-and the only way one reaches a server is an administrator adding its release
-from **Settings → Applications → Marketplace**. From that moment it is
-an ordinary catalog entry. It appears under *Available applications*, it
-installs at the scopes it declares, its `ui/` loads in the browser, its
-`backend/` is compiled and run. Nothing downstream of the registry can tell it
-from an application compiled into the binary, because nothing downstream is
-told.
+An administrator adds an app to a server once. A team then installs
+it in the projects that need it. These are separate actions.
 
-What differs is where it lives, and that is the point.
+1. Publish the app through
+   [remote-applications](https://github.com/futrx-com/remote-applications).
+2. In **Settings → Applications → Marketplace**, choose **Add to server**.
+   Remote validates the release and stores the package on the host.
+3. For a project installation, open that project’s **Applications → Available**
+   list and choose **Install in project**. A supported app can also be
+   installed globally by an administrator. Check
+   [the scope rules](08-scoping-and-visibility.md) first.
+
+The package survives Remote updates. To change it, publish a new
+[version](17-versions-and-upgrades.md).
 
 > Packages an administrator uploaded as a `.zip` before uploads were removed stay
 > on disk, keep loading, and stay installable until they are removed. Nothing

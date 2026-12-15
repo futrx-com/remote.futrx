@@ -1,9 +1,12 @@
 # Module contract and registration
 
-An agent becomes part of Remote only through an explicitly registered
-provider-owned factory. Registration builds one ordered catalog that supplies
-runtime providers, authentication bindings, capability metadata, and
-provisioning profiles without maintaining separate provider lists.
+Register each harness once in [`builtin.CLIs`](../../../backend/internal/modules/harness/integration/builtin/builtin.go).
+The order you choose here reaches the agent picker, sign-in options and
+host installation. The same catalog drives capability discovery and
+project preparation.
+
+For a new integration, begin with the [adapter checklist](07-adding-an-agent.md).
+Use this page to check the contracts that Remote validates at startup.
 
 ## Contract layers
 
@@ -32,19 +35,13 @@ The module layer wraps that runtime contract with platform policy:
 | [`Catalog`](../../../backend/internal/modules/harness/service/module/catalog.go) | Ordered definition validation plus project/host profile projections |
 | [`Runtime`](../../../backend/internal/modules/harness/service/module/catalog.go) | One encapsulated, validated view for provider lookup, auth bindings, descriptors, defaults, scopes, and features |
 
-A factory owns declarations and the construction boundary, not infrastructure
-mechanisms. Its profile says what the provider needs; generic host and
-container services decide how and when to apply that policy. For project
-scope, the module factory constructs
-[`harness/service/execution.Preparer`](../../../backend/internal/modules/harness/service/execution/preparer.go)
-from the exact validated profile and the adapter's
-`ProjectPreparationPolicy`.
-
-The provider build callback is the adapter-to-service seam. It receives only
-`ProjectPreparer`, the optional post-run `CredentialCollector`, and the global
-credential-sync timeout. It never receives `ProjectResolver` or the full
-container-provisioning ports. Native CLI flags, stdin/positional prompt
-handling, wire protocols, and output parsing stay inside the concrete adapter.
+For project runs, the factory builds a shared
+[`Preparer`](../../../backend/internal/modules/harness/service/execution/preparer.go)
+from the validated profile and the adapter’s `ProjectPreparationPolicy`.
+Use the runner bridge to handle process, account and container lifecycles.
+The adapter supplies the native command, input format and protocol.
+[Read the adapter interface](../../../backend/internal/modules/harness/service/adapter/README.md)
+before adding new dependencies.
 
 ## Explicit registration
 
@@ -182,7 +179,7 @@ for every descriptor field's downstream effect.
 ## Main source locations
 
 - [`backend/internal/modules/harness/service/provider.go`](../../../backend/internal/modules/harness/service/provider.go)
-- [`backend/internal/modules/harness/service/identity.go`](../../../backend/internal/modules/harness/service/identity.go)
+- [`backend/internal/modules/harness/provider.go`](../../../backend/internal/modules/harness/provider.go)
 - [`backend/internal/modules/harness/service/registry.go`](../../../backend/internal/modules/harness/service/registry.go)
 - [`backend/internal/modules/harness/integration/`](../../../backend/internal/modules/harness/integration)
 - [`backend/internal/modules/harness/service/module/factory.go`](../../../backend/internal/modules/harness/service/module/factory.go)

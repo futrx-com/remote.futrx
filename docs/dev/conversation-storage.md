@@ -1,15 +1,17 @@
 # Conversation storage and migration
 
-Remote's authoritative conversation database is
-`DATA_DIR/conversations.sqlite`, on the host. One schema holds all projects;
-project/chat/branch identifiers and compound indexes scope reads. Harnesses
-continue using their own native session files in persistent provider homes.
-The database is not a replacement for native memory, configuration, workspace
-files, or the harness's compaction state.
+Use `DATA_DIR/conversations.sqlite` on the host to investigate chat history,
+branching or transcript search. The database holds every project’s history.
+Queries use project, chat and branch identifiers to select the right events.
+
+Native agent sessions, configuration, working files and compaction state
+also live outside that database. Before changing storage, review
+[backup and rollback](#backup-recovery-and-rollback). If an import stops,
+keep the original source files intact so the importer can resume.
 
 ## Ownership and schema
 
-`internal/stores/sqlitechat` implements the chat repository and run persistence
+`internal/modules/chat/storage` implements the chat repository and run persistence
 ports. `internal/modules/harness/service` owns common runtime contracts;
 `internal/modules/harness/integration/<provider>` owns native protocol translation.
 The prompt service coordinates history delivery, without putting SQL inside
@@ -50,10 +52,10 @@ missing authoritative table fails closed instead of recreating history.
 The chat service's
 [`TranscriptReader`](../../backend/internal/modules/chat/service/service.go) port reads
 pages and expanded content. Its SQLite implementation in
-[`transcript_reader.go`](../../backend/internal/stores/sqlitechat/transcript_reader.go)
+[`transcript_reader.go`](../../backend/internal/modules/chat/storage/transcript_reader.go)
 locates the requested items through event indexes and assembles them on demand;
 it does not replay the whole conversation. Item identity rules live in
-[`transcript_items.go`](../../backend/internal/stores/sqlitechat/transcript_items.go).
+[`transcript_items.go`](../../backend/internal/modules/chat/storage/transcript_items.go).
 Adjacent text and reasoning fragments are coalesced for display. Pages have a
 turn limit and a byte budget; that budget can end a page between items within
 a large turn. Large tool inputs and outputs use previews, with expanded content
@@ -400,8 +402,8 @@ cutover never completed. Never discard a completed database to retry a migration
 
 ```bash
 cd backend
-go test ./internal/stores/sqlitechat ./internal/stores/chatmigration
-go test -race ./internal/stores/chatmigration
+go test ./internal/modules/chat/storage ./internal/modules/chat/tests
+go test -race ./internal/modules/chat/tests
 go test ./cmd/infra ./cmd/infra/internal/migration
 cd ..
 bash infra/tests/qa-scripts-test.sh

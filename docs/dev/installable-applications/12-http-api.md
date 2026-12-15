@@ -1,14 +1,14 @@
-# 12 — HTTP API
+# HTTP API
 
-Browser endpoints under `/api/` sit behind the platform's session middleware:
-a valid session for a registered user is required. Handlers then re-check
-authorization per route. The separate `/agent-api/applications/` route uses a
-temporary bearer grant for an agent turn, as described below.
+Choose the route that matches the caller. A signed-in person uses
+`/api/` with a registered Remote session. A running agent calls
+`/agent-api/applications/` with a temporary grant for that turn. A backend
+that needs to start work in chat uses the [agent SDK](25-application-agent-runtime.md).
 
-Routes are registered in
-[`internal/modules/applications/transport/handler.go`](../../../backend/internal/modules/applications/transport/handler.go);
-project-scoped routes are delegated there by `project_handler.go` after project
-membership has been verified.
+Check the [route registrations](../../../backend/internal/modules/applications/transport/handler.go)
+and [app permissions](26-application-permissions.md) when diagnosing
+access. Catalog membership tells you which packages exist. The UI endpoint
+tells you which extensions a particular user can load.
 
 ## Catalog
 
@@ -202,7 +202,7 @@ server shutdown. Incomplete installations become failed and retryable after a
 restart. The original synchronous `POST …/applications` routes stay available to
 tools and existing clients.
 
-## Backend backend routes
+## Application backend routes
 
 An instance whose application ships a `backend/` directory is reachable at a `backend`
 sub-path. The bare prefix describes the backend; anything deeper is forwarded to

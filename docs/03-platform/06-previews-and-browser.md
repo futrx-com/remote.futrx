@@ -1,15 +1,14 @@
 # Previews and browser features
 
-There are two systems:
+Choose what the other person needs to see. A client reviewing a draft website usually only needs a preview. A teammate checking a report in a signed-in service might need the project's Browser.
 
-| System | Purpose | Browser process |
+| Goal | Open | Who can use it |
 | --- | --- | --- |
-| App preview URLs | Reach a web app already running in the project | The user's normal browser opens `slug--port.dev.<host>` |
-| Browser application | Share a signed-in browser between user and agent | Chromium runs inside the project container, installed by the [`browser` application](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/README.md) |
+| Review a site running in the project | `https://<slug>--<port>.dev.<host>` | Members and administrators, plus anyone with a valid link for that port |
+| Open an installed application's web interface | The application in Remote, which can redirect to `https://<label>--<project>.<host>/` | Authorized Remote users |
+| Work with an agent in the same browser | The **Browser** drawer in a project with Browser installed | People and agents with access to that project share one Chrome profile |
 
-Core owns preview URLs and public share links; it has no preview drawer or
-element inspector. The Browser application owns everything about the shared
-Chromium: its install, launcher, idle shutdown, drawer, and agent skill.
+If a preview fails, check that the project and service are running. The service must listen on a network address the proxy can reach, such as `0.0.0.0`. A listener on `127.0.0.1` alone won't work.
 
 ## App discovery and preview URLs
 
@@ -35,7 +34,12 @@ Preview host rules:
 
 ## Public share links
 
-A preview can be shown to someone who has no platform account. A project member creates a share link for one port; the link authorizes that port and nothing else.
+1. Open **Project settings → Sharing → Public preview links**.
+2. Select the port for the site, choose a lifetime and select **Share**.
+3. Copy the link while it is visible. Remote only returns it once.
+4. Revoke the link from the same panel when the review is over.
+
+**Anyone with the link can interact with the service on that port.** For example, a visitor could submit a form or change data if the site allows it. Check the site with sample data before sharing it. A link does not grant access to chats, other ports or the project itself.
 
 ```mermaid
 sequenceDiagram
@@ -57,14 +61,17 @@ sequenceDiagram
     Caddy->>App: proxy with remote_share stripped
 ```
 
-Properties that make this safe to hand out:
+### Limits on a link
+
+A project can have up to 50 active links.
 
 - **One port, one project.** The token is bound to the project slug and the port. It is refused on any other host, on Chromium's DevTools port (9222), on ports declared by application web services, and on the main application.
 - **Nothing replayable is stored.** `DATA_DIR/projectshares/<projectId>.json` holds only a SHA-256 digest of each token, plus port, label, creator, timestamps, and a revocation stamp.
 - **Time-boxed.** Default lifetime 24 hours; the UI offers 1 hour, 24 hours, and 7 days; the service refuses anything under 1 hour or over 30 days.
 - **Revocable immediately.** Every request re-reads the link from the store, so revoking one stops the next request, cookie or not.
 - **Host-scoped cookie.** `remote_share` is set without a `Domain`, so the browser sends it only to that one `<slug>--<port>.dev.<host>` origin. Its value is `{slug, port, shareId, exp}` signed with the same HMAC key as platform sessions, under a separate domain-separation tag so a share pass can never verify as a session.
-- **Token leaves the URL immediately.** The first response is a redirect to the same URL minus `?share=`, so the token stays out of browser history, `Referer`, and the project's own logs. The redirect is also what makes `Set-Cookie` reach the browser: Caddy's `forward_auth` discards the auth response on 2xx and relays only non-2xx responses.
+- **The first request redirects.** Remote sets a cookie and sends the browser to the same URL without `?share=`. Original links can remain in messages, logs or browser history. Treat them like passwords.
+
 - **Stripped at the container boundary.** `remote_share` is in the Caddyfile `header_up` cookie-strip list, so code running inside the container never sees it.
 
 Endpoints (project membership required; admins reach every project):
@@ -75,13 +82,13 @@ Endpoints (project membership required; admins reach every project):
 | `GET` | `/api/projects/{id}/shares` | Lists live links as metadata — never a token or digest |
 | `DELETE` | `/api/projects/{id}/shares/{shareId}` | Revokes one link |
 
-Operators create and revoke links under **Project settings → Sharing → Public preview links**, which lists each discovered port with a lifetime selector and a Share action.
-
-Changing the cookie-strip list means the Caddyfile template changed, so an existing box needs `sudo bash infra/install.sh` (which re-renders the Caddyfile) or `infra/update.sh` before share cookies stop reaching containers.
+If you maintain the proxy, apply changes to its cookie filters with a [full infrastructure update](../04-operations/09-deployment-and-operations.md#update-flow).
 
 ## Browser application architecture
 
-See the [Browser app overview](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/overview.md) for the shared profile, WebSocket streaming, and agent tab targeting.
+Open **Browser** to take over from an agent, complete a sign-in or check a result from another device. Browser stores its profile under `/workspace/.browser/profile`. Closing the drawer does not sign you out, and sessions can survive a container replacement. Use an account suitable for the whole project. Keep personal sessions in a separate project.
+
+See the [Browser app overview](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/README.md) for details on the shared Chrome session and how the drawer connects to it.
 
 ## URL and proxy layout
 
@@ -112,7 +119,7 @@ Preview apps may set and receive their own cookies. Caddy removes only the platf
 ## Code map
 
 - App scanning: [`backend/internal/modules/container/integration/listeners/scanner.go`](../../backend/internal/modules/container/integration/listeners/scanner.go)
-- Browser application: [`applications/browser`](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser/)
+- Browser application: [`applications/b/browser`](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser/)
 - Caddy routes: [`backend/cmd/infra/templates/Caddyfile.tmpl`](../../backend/cmd/infra/templates/Caddyfile.tmpl)
 - Share links service: [`backend/internal/modules/projectshare/service/service.go`](../../backend/internal/modules/projectshare/service/service.go)
 - Share links store: [`backend/internal/modules/projectshare/storage/store.go`](../../backend/internal/modules/projectshare/storage/store.go)

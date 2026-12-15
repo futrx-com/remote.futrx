@@ -1,8 +1,14 @@
-# 25 — Application agent runtime
+# Application agent runtime
 
-Application backends can request ordinary agent turns and expose their own tools
-to those turns. Scheduling, build monitoring, inbox processing, and other
-workflows use the same SDK; Remote does not interpret their jobs or results.
+Choose which direction work should flow. An app can start a turn in an
+existing chat, an agent can call a tool provided by an app, or both can
+work together. For example, Scheduled Tasks can request a weekly review
+and the agent can return the result to the same conversation.
+
+Your backend owns the schedule, job state and retry policy. Remote runs
+the turn with the chat’s selected agent and checks the owner’s current
+access. Enable background recovery separately if work has to resume after
+a restart.
 
 ## Opt in
 

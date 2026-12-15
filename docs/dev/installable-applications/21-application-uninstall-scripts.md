@@ -1,5 +1,13 @@
 # Application uninstall scripts
 
+Declare an uninstall script when your installer creates resources that
+Remote cannot identify from the manifest. Remove only what belongs to this
+installation. Keep the script safe to run again after an interrupted cleanup
+or a failed installation.
+
+Review the [install script](04-install-scripts.md) alongside the cleanup
+script so that both agree about which files the app owns.
+
 ## Removing a project installation
 
 `uninstall` is optional and explicit; merely including `infra/uninstall.sh`

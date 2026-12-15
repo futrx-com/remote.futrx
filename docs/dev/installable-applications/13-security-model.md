@@ -1,6 +1,15 @@
-# 13 — Security model
+# Security model
 
-## The trust boundary is package admission, not the request
+Before approving an app for a shared server, review its browser code,
+its host process and everything it can run inside a project. Check where
+data goes, which people can trigger each action and what happens when
+access changes. Pay special attention to scheduled work and stored results.
+
+Use [app permissions](26-application-permissions.md) to limit actions.
+Granting a small set of actions still requires you to trust the package’s
+code.
+
+## Review code before admitting a package
 
 Extension code runs **on the main origin with the same privileges as the SPA**.
 There is no sandbox, and none is implied. A `ui/` directory can:

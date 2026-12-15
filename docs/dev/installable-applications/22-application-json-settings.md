@@ -1,5 +1,12 @@
 # JSON installation settings
 
+Use an object setting for structured input such as a set of report
+preferences. Add `format: "json"` to the environment entry. For a longer
+default, put a JSON file in `infra/` and reference it with `defaultFile`.
+
+The dialog edits an object, but the request still carries a string in
+the environment map. Test both a valid empty object and invalid input.
+
 ## Editing an installation settings object
 
 `defaultFile` is read once when the catalog loads from a UTF-8 file under the

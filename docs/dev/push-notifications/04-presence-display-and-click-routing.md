@@ -1,8 +1,9 @@
 # Presence, display, and click routing
 
-Remote checks whether the user is already viewing a chat before showing an
-alert. The backend handles other devices; the service worker handles the
-receiving device.
+To test a phone alert, first move away from the chat on **all** devices.
+The server filters people who are already watching, and the service worker
+checks the receiving browser again before showing an alert. Repeat the test
+with a visible chat to confirm that duplicate alerts stay quiet.
 
 ```mermaid
 flowchart LR

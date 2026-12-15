@@ -1,8 +1,9 @@
 # Security and failure model
 
-A subscription endpoint is supplied by the browser but ultimately causes the
-server to make an outbound request. Remote therefore treats every endpoint as
-an SSRF boundary.
+Review this path when changing the push client or investigating delivery
+failures. A browser supplies the subscription endpoint and the server makes
+the outbound connection. Validate every destination, protect the subscription
+keys and distinguish a retired endpoint from a temporary delivery error.
 
 ## Safe outbound connection
 

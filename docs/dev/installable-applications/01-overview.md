@@ -1,39 +1,33 @@
-# 01 — Overview
+# How an app works
+
+Start with the task you want to share. For example, a research team could
+use an app to show the week’s sources beside chat. A panel is enough to
+display the list. Add a backend if you need to store reviews, an agent tool
+if you want the agent to add sources, or a skill to explain how to use them.
 
 ## What the catalog is
 
-The catalog is a directory of subdirectories. Each subdirectory is one
-installable application:
+The server catalog lists apps available for installation. An administrator
+adds a published app to the server once. A project can then install its own
+copy. The catalog entry describes what the app can do, while the installed
+copy determines what runs and who can use it.
 
-```
-applications/
-  docs/              ← this documentation (reserved name, not an application)
-  mysql/
-    README.md                application documentation
-    application.json         metadata and capability configuration
-    infra/
-      install.sh              provisioner, run inside a container
-    backend/
-      main.go                 host entry point and composition root
-      api/                    importable request-handling package
-        api.go
-      lifecycle/              importable host package for backend events
-        events.go
-      container/              Go programs built inside the target container
-        main.go                one program named after the application, or:
-        cmd/my-agent/main.go   an explicitly named program
-    ui/                       browser extension
-      scripts/main.js
-      style/
-      views/
-      assets/
-    skills/                   skills published to target projects
-      example/SKILL.md
-  postgresql/
-  redis/
-  ui-playground/       fixture: extension only, no container
-  ui-sandbox/          fixture: extension only, no container
-  backend-playground/  fixture: Go backend plus the UI that calls it
+Here is an example package layout. Include only the directories you use.
+
+```text
+applications/r/research-notes/
+  README.md                  Instructions for people installing the app
+  application.json           Identity, version, settings and capabilities
+  infra/install.sh           Optional setup in the container
+  backend/main.go            Host process entry point
+  backend/api/api.go         Request handlers
+  backend/lifecycle/events.go  Event handlers
+  backend/container/main.go  Program compiled inside the container
+  ui/scripts/main.js         Browser entry point
+  ui/style/                  Stylesheets
+  ui/views/                  View templates
+  ui/assets/                 Icons and other assets
+  skills/research/SKILL.md   Instructions for the agent
 ```
 
 The only regular files at an application root are `README.md` and
@@ -52,40 +46,23 @@ named after the application ID, or `cmd/<binary>/` for explicitly named or
 multiple binaries. Once a `cmd/*` program exists, Remote builds the discovered
 command packages rather than the root as an executable.
 
-Remote ships no applications. They are published from
-[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
-under `applications/<first letter>/<id>/`, and an administrator adds one to a
-server from **Settings → Applications → Marketplace**. Releases land
-in the package store under `$DATA_DIR`, which has the same `applications/<id>/`
-shape.
-[`catalog.go`](../../../backend/internal/modules/applications/service/catalog.go)
-validates and serves that store, together with the `applications/` directory
-compiled into the binary with `//go:embed applications` in
-[`catalog.go`](../../../catalog.go). That embedded directory is intentionally
-empty; it remains because the marketplace builds and tests each application
-inside it, and because a local or QA build compiles in whatever a developer
-puts there to try before release. There is no loose runtime source directory, and no package is loaded
-without the same catalog validation. See
-[16 — Application packages](16-uploaded-packages.md) and the
-[security model](13-security-model.md).
+Remote ships with an empty app catalog. Publish apps to
+[remote-applications](https://github.com/futrx-com/remote-applications).
+An administrator adds a release in **Settings → Applications → Marketplace**.
+The [server catalog](../../../backend/internal/modules/applications/service/catalog.go)
+validates packages and loads them from the server’s package store under
+`$DATA_DIR`.
 
-Adding an application to a server requires **no code changes**. The registry
-validates the release as it is stored, and the new app appears in the
-Applications tab.
+A local checkout also supports test apps under `applications/<id>/`.
+The [Go embed directive](../../../catalog.go) includes those files when
+you compile the server. Published apps can be added to a running server
+without recompiling. Read [package storage](16-uploaded-packages.md)
+and [the security model](13-security-model.md) before publishing.
 
 ## One application, composable capabilities
 
-```
-                              application.json
-            /                       |                    |             \
- infra/install.sh    backend/{main.go,api/,lifecycle/}  backend/container/  ui/  skills/
-         |                       |                       |              |          |
- custom provisioning    one host process          container programs browser   projects
-```
-
-There are no application types and `application.json` has no `type` field.
-Remote discovers capabilities from the package itself, and each capability is
-optional and independent:
+The package layout and manifest tell Remote what to run. There is no
+`type` field. Choose the capabilities that fit your workflow.
 
 | Capability | Declared by | What Remote does |
 |---|---|---|
@@ -104,18 +81,12 @@ removing a capability means changing its folder or manifest declaration. The
 three agent/background flags are independent and default to `false`; a backend
 can expose tools without starting turns, or start turns without exposing tools.
 
-| Application | Infrastructure | Backend | UI | Skills | Result |
-|---|---|---|---|---|---|
-| `postgresql` | yes | no | no | no | provisions a database |
-| `mysql` | yes | no | yes | no | provisions a database and adds a Connect action |
-| `ui-playground` | no | no | yes | no | extends only the browser UI |
-| `backend-playground` | no | yes | yes | no | runs a host backend and exposes its actions in the UI |
-| `scheduled-tasks` | yes | yes | yes | yes | owns scheduling and uses the shared agent runtime to execute work |
-
-The layout supplies these capabilities directly — see
-[03 — Application capabilities](03-application-capabilities.md). `backend/` is covered in full by
-[15 — Application backends](15-application-backends.md), including its optional
-[event contract](18-application-events.md).
+For example, a UI-only app can add a toolbar action without starting
+a service. A backend can run scheduled checks and expose a panel for
+reviewing them. A database may need only infrastructure and a port.
+See [capabilities](03-application-capabilities.md),
+[host backends](15-application-backends.md) and
+[backend events](18-application-events.md).
 
 ## Applications and agents
 
@@ -310,7 +281,7 @@ sequenceDiagram
     opt application has backend/
         Svc->>Host: Ensure — compile if stale, then start the process
     end
-    Note over Svc,Host: UI and skills need no provisioning;<br/>they become available from the running instance
+    Note over Svc,Host: The running instance makes the UI<br/>and skills available automatically
     Svc->>Store: persist as running
 
     Svc-->>API: the instance

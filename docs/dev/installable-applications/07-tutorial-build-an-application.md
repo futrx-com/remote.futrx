@@ -1,17 +1,20 @@
-# 07 — Tutorial: build a application
+# Add a chat action to an app
 
-We will build a application end to end: an application that adds an "Open in Cursor"
-button to the chat header, opening the current workspace in the Cursor editor.
-It installs nothing in a container because it has no `infra/install.sh`.
+Create an **Open in Cursor** button in the chat header, add a confirmation
+popup and check that it appears only in the project where you installed
+it. This example needs a browser extension and a manifest. It runs without
+a container installer.
 
-By the end you will have touched every part of the system: the manifest, the
-entry module, a view, styling, an icon, and the install-and-test loop.
+The example sends a `cursor://file` link to the device running the browser.
+It works when that device has Cursor and can access the same path. A path
+such as `/workspace` normally belongs to the project’s container. Opening
+a link does not copy files to your laptop or connect a local editor to
+that container. For remote editing in the browser, use
+[Code Server](../wildcard-https.md).
 
 ## 1. Create the directory
 
-Build it inside a local Remote checkout. The `applications/` directory there is
-compiled into the binary, which gives the shortest edit loop. It stays out of
-Remote's history: [section 10](#10-ship-it) moves it to the marketplace.
+Use a local Remote checkout so the test server embeds your changes. Publish the app from the separate marketplace repository in [step 10](#10-ship-it).
 
 From the repository root:
 
@@ -87,7 +90,7 @@ export default function activate(remote) {
 }
 
 function open(remote, context) {
-  const url = `cursor://file${context.cwd}`;
+  const url = `cursor://file${context.cwd.split("/").map(encodeURIComponent).join("/")}`;
   remote.log("opening", url);
   window.open(url, "_blank", "noopener");
 }
@@ -139,11 +142,11 @@ cat > applications/open-in-cursor/ui/style/cursor.css <<'CSS'
 CSS
 ```
 
-Then wire it into the click handler:
+Replace the `open` function from step 4 with the following code.
 
 ```js
 function open(remote, context) {
-  const url = `cursor://file${context.cwd}`;
+  const url = `cursor://file${context.cwd.split("/").map(encodeURIComponent).join("/")}`;
   remote.log("opening", url);
   window.open(url, "_blank", "noopener");
 
@@ -166,7 +169,7 @@ function open(remote, context) {
 The catalog is embedded in the binary, so a rebuild is required:
 
 ```bash
-cd backend && go build ./... && go test ./internal/modules/applications/...
+(cd backend && go build ./... && go test ./internal/modules/applications/...)
 ```
 
 If `application.json` is malformed or the `ui` block names a missing file, this is
@@ -181,16 +184,14 @@ cd frontend && npm run dev              # terminal 2
 
 ## 7. Install it
 
-Nothing appears until the application is installed — that is deliberate, see
-[08 — Scoping and visibility](08-scoping-and-visibility.md).
+First install the app in a single test project. In project settings, open
+**Applications → Available**, choose **Install in project** and confirm.
+Open a chat in that project and look for the button in the header.
 
-- **Everywhere:** Settings → Applications → Install. Admin only.
-- **One project:** that project's settings → Applications → Install.
-
-Because it is a `ui` application, install completes instantly and needs no LXD.
-
-The button appears immediately, without a reload. Open a chat and look at the
-header rail.
+For a separate administrator test, open **Settings → Applications →
+Installed**, expand the app and choose **Install globally**. Check
+[how global installation works](08-scoping-and-visibility.md#where-a-global-install-lands)
+first. By default this action installs copies in existing projects.
 
 ## 8. Iterate
 
@@ -219,19 +220,21 @@ If that is not what you see, [14 — Troubleshooting](14-troubleshooting.md).
 
 ## 10. Ship it
 
-Remote ships no applications. Publish it from
+Add a `README.md` explaining the local path requirement. Move the app
+from your Remote checkout into your fork of
 [futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
-instead, and remove it from your Remote checkout:
+and run the marketplace check.
 
 ```bash
 # in a fork of remote-applications, with a Remote checkout in .core
+mkdir -p applications/o
 mv /path/to/remote.futrx/applications/open-in-cursor applications/o/open-in-cursor
 tools/marketplace check open-in-cursor
 git add applications/o/open-in-cursor
 git commit -m "Add Open in Cursor v1 to the application catalog"
 ```
 
-Open a pull request that changes this one application. After it is merged and
+Open a pull request that changes only this app. After it is merged and
 released, an administrator adds it from **Settings → Applications →
 Marketplace**. Until then, try it the way sections 6–9 do, in a local
 checkout, or deploy that working tree to QA with `npm run qa:deploy-local`.

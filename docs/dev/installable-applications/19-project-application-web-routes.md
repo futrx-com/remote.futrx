@@ -1,5 +1,13 @@
 # Project application web routes
 
+Give a running app a separate HTTPS address for each project. This works
+well for an editor, dashboard or report viewer that needs a full browser tab.
+The app declares its internal listener and a subdomain label. Remote handles
+the public hostname and checks project access.
+
+For a complete example using a real editor, see
+[Code Server and HTTPS](../wildcard-https.md).
+
 ## Reaching the application's HTTP server
 
 Add `"web": { "port": 8400, "subdomain": "editor" }` to the manifest, include

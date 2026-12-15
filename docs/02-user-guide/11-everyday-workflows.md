@@ -1,145 +1,70 @@
 # Everyday workflows
 
-These recipes combine the individual controls into complete ways of working.
+These examples use the same project across devices and agents. Start with a low-risk task and material you can share with your team. Add the [apps](../01-overview/03-using-apps.md) each task needs.
 
-## Build a new web application
+## Compare prices and share a report
 
-1. Choose **New project** and name the workspace.
-2. Wait for the project to finish provisioning.
-3. Create a chat with the **+** beside the project.
-4. Choose a provider, model, **Thinking**, and **Mode**.
-5. In the prompt, state the outcome, constraints, and how the result should be verified.
-6. Ask the agent to start the development server on `0.0.0.0` using a port from 1024 through 65535.
-7. Watch streamed text and tool cards; expand a tool card when you need exact command or file details.
-8. Open the app's preview URL in your browser.
-9. Inspect the result.
-10. Ask for tests and a Git commit.
-11. Open **History** (with the Git History application installed) or **Open in IDE** for independent verification.
+1. Create a project called **Market research**. Install Browser and File Manager.
+2. Open a chat with Claude Code. Provide the three public pricing URLs and ask, “Compare the monthly team plans. Record the currency, billing period, source URL and date checked. Save a spreadsheet and a one-page report. Flag anything you can’t verify.”
+3. Open **Files** on your phone. Compare one row with its source. Ask the agent to separate annual discounts from monthly prices if it mixed them.
+4. Choose Codex and ask it to check the totals against the saved spreadsheet. Explain which figures changed before distributing the report.
 
-![A completed implementation visible beside the agent conversation](/assets/docs/screenshots/live-preview.webp)
+## Write a newsletter together
+
+Attach the workshop notes in a new project chat. Ask “Draft a 150-word newsletter. Leave a question wherever the notes omit a date. Save it as Friday brief.md and keep it unpublished.”
+
+Answer the agent's question from your phone. Ask a teammate to review the saved draft in the same project. After approval, send the finished copy through your usual channel.
 
 ## Run several agents in parallel
 
-Parallelism happens across chats and projects, not inside one chat.
+Give each task a chat and a separate output. For example, ask one agent to summarize survey responses and another to check the original data for duplicates. Use different accounts for simultaneous work if a shared subscription takes turns. When both finish, reconcile the findings in a third chat.
 
-1. Create one chat for each independent workstream.
-2. Give each chat a narrow goal and verification criteria.
-3. Send the prompts.
-4. Use sidebar spinners and unread dots to monitor state.
-5. Move between chats while they run.
-6. Queue at most the immediate next instruction in a busy chat.
-7. Review and integrate each result before sending overlapping file changes.
+![Independent conversations in one workspace](../assets/screenshots/parallel-agents.webp)
 
-![Independent chats working in parallel inside the same Remote workspace](/assets/docs/screenshots/parallel-agents.webp)
-
-Concurrent chats in one project share the same files, processes, ports, browser profile, and Git repositories. They can race. Separate projects provide a stronger execution boundary.
+Chats in one project share files, services and a browser profile. Avoid having two agents edit the same file or navigate the same browser at once.
 
 ## Switch provider without moving the project
 
-1. Open the existing project chat.
-2. Wait for any active run to finish or cancel it.
-3. Choose **Codex**, **Claude**, **Kimi**, **Antigravity**, or a provider you
-   added for Claude Code or Codex, such as **MiniMax (Claude)**, in the composer.
-4. Recheck the model, thinking level, speed, and selected skills.
-5. State what the new provider should continue or verify.
-6. Send the prompt.
+Wait for the current agent to finish. Choose the next agent, account and model. Check its controls and tell it what to review. Try “Read the saved report and check every total against prices.csv. Put discrepancies in review.md. Leave the source files untouched.”
 
-![The same durable project with provider controls available in the composer](/assets/docs/screenshots/20-agent-switching-controls-15m15s.webp)
-
-The files stay in the project. Remote supplies the selected session's missing
-user and assistant messages, tool records and attachments as historical
-context. A fresh session receives the retained conversation history. Remote
-does not truncate that history, but native input limits still apply and
-provider-internal state does not transfer between providers. Forks prefer a
-native fork at a retained checkpoint; a fresh session with retained history is
-the fallback when no safe native operation is available.
-
-Antigravity must first be signed in by running `agy` in that project's
-Terminal. Exit the CLI and choose **Refresh models** in the chat picker before
-selecting it. Its sign-in and session state are not part of Remote's durable
-provider-home mounts.
+![Agent selection in the chat composer](../assets/screenshots/20-agent-switching-controls-15m15s.webp)
 
 ## Schedule a monitor and walk away
 
-See the [Scheduled Tasks workflows](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/usage.md).
+Install Scheduled Tasks. In your research chat, choose the scheduling skill and ask “Every Monday at 09:00 UTC, check the same three pricing pages. Report changes here and stop after six checks.” Verify the next run using the clock in the chat header. [Manage the schedule](09-scheduled-tasks.md) there.
 
 ## Give an agent a signed-in website
 
-Use the Browser application when the task needs a real login, consent screen, anti-bot checkpoint, or visual interaction that the project preview cannot provide.
-
-1. Install **Browser** from Settings → Applications, if it is not installed. If it is not listed, an administrator first adds it from **Marketplace** on the same page.
-2. Open the **Browser** drawer (globe).
-3. Sign in yourself.
-4. Return to the composer.
-5. Select the `browser` skill.
-6. Describe the permitted website task and the stopping condition.
-7. Watch the shared browser and intervene when needed.
-
-The agent and human share one browser profile and one window. Never sign in to an account whose authority you are unwilling to expose to the agent.
-
-## Use a secret-dependent service
-
-1. Open the project gear and select **Secrets**.
-2. Add the required key and value.
-3. Restart the application process that needs it.
-4. Ask the agent to verify only that the variable exists or that the service connects; do not ask it to echo the value.
-5. Use `/workspace/.env` only through a library that deliberately loads dotenv files.
-6. Delete or rotate the secret when the integration is no longer needed.
-
-Project secrets are readable by every project member and every agent run. They are not an approval boundary.
-
-## Make a risky change with a recovery point
-
-This uses the [Git History](08-git-history-and-restore.md) application.
-
-1. Open **History** and check whether the repository is clean.
-2. If the tree is dirty, ask the agent to make a meaningful commit or create one in **Terminal**.
-3. Fork the chat if you want to preserve the original conversational branch.
-4. Run the experiment.
-5. Inspect the diff and application result.
-6. If you need the old code, select the earlier commit and choose **Switch**.
-7. If new dirty changes are present, **Switch** asks for a checkpoint message, commits every visible change as a checkpoint, and then switches. Commit or stash in **Terminal** instead when the changes should not all be committed together.
-
-Git protects tracked project files. It does not back up chats, secrets, users, browser sessions, or untracked external state.
+Open [Browser](07-agent-browser.md). Sign in yourself and complete any required verification. Ask the agent to continue in that window. Everyone with access to the project can use its saved sessions, so choose an appropriate account. Sign out of the website when done.
 
 ## Collaborate with another person
 
-Administrator:
+Ask an administrator to register your colleague, then add them under the project's **Sharing** tab. Agree on filenames and who edits next. If someone outside the team only needs to try a running web app, [share one preview](06-previews.md#share-one-preview).
 
-1. Configure Google OAuth in **Settings → Users**.
-2. Add the person's email as **member** or **admin**.
+## Build a new web application
 
-Project member:
+1. In a separate project, ask “Create a booking page for a printmaking workshop. Show a waiting list when the final seat is taken. Use sample data and send me a private preview link.”
+2. Open the [preview](06-previews.md). Reserve the last seat yourself. Check whether the waiting list appears and whether another visitor can overbook.
+3. Send your observations back to the chat. Ask for a repeatable test before sharing the result.
 
-1. Open the project gear.
-2. Select **Sharing**.
-3. Add the registered email.
-4. Tell the person which project to open.
+![A running app beside its conversation](../assets/screenshots/live-preview.webp)
 
-The new member gains the project's terminal, chats, secrets, uploads, preview, browser, and membership controls. Do not share a project as a read-only review link; Remote currently has no read-only project role or anonymous preview.
+## Use a secret-dependent service
+
+Add a narrowly scoped key in [Secrets](09-project-settings.md#secrets). Refer to it by variable name and ask “Check that the service responds. Show the status only, without printing credentials.” Restart processes that were already running when you added the value.
+
+## Make a risky change with a recovery point
+
+Ask the team to pause edits. Make a separate backup of important data. For tracked files, record the current branch and revision and save the intended changes. Review the result with [Git History](08-git-history-and-restore.md). Rewinding the chat leaves files unchanged.
 
 ## Recover an unresponsive project
 
-1. Open the project gear.
-2. Check **Info** for state, memory, process, disk, and network symptoms.
-3. If networking is missing, choose **Repair network**.
-4. If internal processes are wedged, open **Settings** and choose **Force restart**.
-5. If the project is stopped or missing, choose **Start project**.
-6. If resource limits caused the problem, ask an admin to raise the relevant limit.
-7. Reopen the chat and verify files, agent authentication, IDE, and preview.
-
-Force restart is driven by the host, so it can recover a container that cannot respond from inside. A backend restart loses the run lock, cancellation handle, and event-stream ownership. Because the production unit uses `KillMode=process`, an `lxc exec` child can remain alive but orphaned; the control plane cannot reattach to it.
+Check **Info** for resource pressure. Stop an unnecessary process if you can. If the project remains unresponsive, warn teammates and choose **Settings → Force restart**. Verify files and services afterward. See [Troubleshooting](12-troubleshooting.md).
 
 ## Download a deliverable
 
-See the [File Manager usage](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/usage.md).
+Open the report link in chat or locate it under **Files**. Save the finished file to your device. Check folder contents for credentials and unrelated work before sharing an archive.
 
 ## Keep the laptop lightweight
 
-1. Run provider CLIs, builds, IDE, browser, and project processes inside the Remote project.
-2. Keep only the Remote control surface open locally.
-3. Stop projects when they no longer need active processes.
-4. Use project limits to prevent one workload from taking the server.
-5. Watch host capacity under **Settings → Info**.
-
-Remote relocates compute; it does not eliminate it. See the measured snapshot and methodology in [Philosophy](../01-overview/00-philosophy.md).
+Send work to the server and verify it has started. Close the tab if needed. The work can continue while the server is available, but an agent may wait for a question or approval. A queued draft needs its original browser tab. Use a schedule for later delivery.

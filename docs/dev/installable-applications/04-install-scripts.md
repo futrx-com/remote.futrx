@@ -1,19 +1,17 @@
-# 04 — Install scripts
+# Install scripts
 
-Applications may provide one for custom container provisioning. A Go program in
-`backend/container/` needs no shell: Remote packages and builds it automatically.
-UI-only and host-backend-only applications need neither — see
-[03 — Application capabilities](03-application-capabilities.md).
+Add an install script for project setup that the manifest cannot express,
+such as creating a service account, installing system packages or migrating
+data. The script runs inside the target container and must be safe to repeat.
 
-Hello Remote combines both paths. Its Go programs are built from
-`backend/container/`, its complete systemd service lives in `application.json`,
-and `infra/install.sh` creates the application-specific system account and
-persistent state directory the service uses. The script also records its
-provisioned version there so the example UI can prove that it ran. A custom
-script is for work the manifest cannot express, such as OS packages, users,
-mounts, data migrations, or application-specific configuration. Do not add
-shell merely to build a container program, create a unit, manage workspace-idle
-declarations, or run a health check; Remote owns those shared operations.
+Remote already compiles programs in `backend/container/`, creates declared
+services and runs health checks. UI-only and host-backend-only apps can
+skip this step. See [capabilities](03-application-capabilities.md).
+
+[Hello Remote](https://github.com/futrx-com/remote-applications/tree/main/applications/h/hello-remote)
+combines both approaches. Its script creates the account and persistent
+directory and records the installed version. Its manifest describes the
+service that uses them.
 
 ## The contract
 

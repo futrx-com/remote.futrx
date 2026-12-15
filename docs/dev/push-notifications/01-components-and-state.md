@@ -1,5 +1,10 @@
 # Components and state
 
+Trace a missing notification through three places. The browser holds the
+subscription and permission, the server stores the registration, and the
+service worker displays the alert. Check which of these still exists after
+a restart before clearing any data.
+
 ```mermaid
 flowchart LR
     UI["Settings UI"] --> API["Push API"]

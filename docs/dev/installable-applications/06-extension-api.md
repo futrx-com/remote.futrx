@@ -1,14 +1,14 @@
-# 06 — Extension API reference
+# Extension API reference
 
-The `remote` object is what an application's entry module receives. It is the public
-surface a extension author writes against, defined in
-[`frontend/src/modules/applications/state/memory/extensionApi.ts`](../../../frontend/src/modules/applications/state/memory/extensionApi.ts).
+Use the `remote` object passed to your entry module to register controls,
+open a view or call your app’s backend. The
+[browser implementation](../../../frontend/src/modules/applications/state/memory/extensionApi.ts)
+defines the available methods.
 
-Agent execution controls live in the host backend SDK as `Runtime.AgentTurns`,
-served through `rpc.ServeWithRuntime` with the manifest opt-in. A UI extension
-can ask its own backend to create or inspect work through `remote.backend.call`;
-the browser `remote` object has no agent-turn methods. See
-[25 — Application agent runtime](25-application-agent-runtime.md).
+To start or inspect an agent turn, call your backend with
+`remote.backend.call`. The backend must opt into
+[`Runtime.AgentTurns`](25-application-agent-runtime.md) and use
+`rpc.ServeWithRuntime`. Only the backend receives these controls.
 
 ## The entry module
 

@@ -1,34 +1,37 @@
-# Codex App Server compatibility gaps
+# Codex App Server compatibility audit
+
+Use this page as a **historical regression checklist**. For current
+behavior, start with [Codex App Server architecture](../08-codex-app-server-architecture.md)
+and [the adapter source](../../../../backend/internal/modules/harness/integration/codex/).
+The findings below describe the audited revision. They do not establish
+which issues remain open in a newer release.
+
+| Check | Current implementation to inspect |
+| --- | --- |
+| A question or approval must reach its original request | [Pending requests](../../../../backend/internal/modules/harness/integration/codex/app_server_requests.go) and [browser interaction handling](../08-codex-app-server-architecture.md#server-initiated-interactions) |
+| Unknown event types must survive replay | [Native events](../../../../backend/internal/modules/harness/integration/codex/app_server_events.go) and [chat storage](../../conversation-storage.md) |
+| Cancellation must stop the correct turn | [Cancellation and terminal state](../08-codex-app-server-architecture.md#cancellation-and-terminal-state) |
+| Models and collaboration modes must reflect the selected account | [Model discovery](../../../../backend/internal/modules/harness/integration/codex/app_server_queries.go) |
+
+## Audit scope
 
 | Field | Value |
 | --- | --- |
-| Status | Open |
-| Audit baseline | `agents/improvements` at `37f6dde4e5a829843ace7fadf534ea529f3bf89a` |
-| Codex baseline | `@openai/codex` `0.149.1` |
-| Scope | Remote adapter, transport, state, and UI only |
+| Source revision | `agents/improvements` at `37f6dde4e5a829843ace7fadf534ea529f3bf89a` |
+| Codex at audit time | `@openai/codex` `0.149.1`, also checked against the `0.152.0` schema |
+| Remote 0.47.1 and 0.48.0 | `@openai/codex` `0.177.3` |
+| Current CLI pin | [`versions.env`](../../../../backend/internal/modules/harness/service/provisioning/versions.env) |
+| Scope | Remote adapter, transport, state and UI |
 
-Remote uses the official `codex app-server` JSON-RPC interface, which is the
-correct boundary for a graphical Codex client. Basic turns work, but Remote is
-not yet a complete or faithful Codex UI: it answers some server requests on the
-user's behalf, flattens or drops protocol data, and substitutes process-level
-behavior for native turn lifecycle operations.
-
-The governing constraint for every item in this document is:
-
-> Codex and its App Server are the provider-owned harness. Do not patch,
-> replace, or reproduce that harness. Remote's responsibility is to transport,
-> retain, present, and answer the protocol as a UI client.
-
-The protocol reference is the
-[official Codex App Server documentation](https://developers.openai.com/codex/app-server/).
-The exact compatibility baseline is the version pinned in
-[`versions.env`](../../../../backend/internal/modules/harness/service/provisioning/versions.env).
-At the time of the audit, the pinned `0.149.1` schema was also compared with
-the then-current `0.152.0` schema to identify forward-compatibility risks.
+The original review treated Remote as a UI client for the
+[official Codex App Server protocol](https://developers.openai.com/codex/app-server/).
+Codex owns the harness. Remote transports, retains, presents and answers
+its protocol. The rest of the audit records observations and proposed
+acceptance criteria from that baseline.
 
 ## Verdict
 
-Remote currently supports the Codex happy path:
+At the audited revision Remote supported these operations.
 
 - launching the official App Server and completing its run-time
   `initialize`/`initialized` handshake;
@@ -298,7 +301,7 @@ Required UI-only behavior:
 Ordinary turns use native `thread/start` and `thread/resume`, and new thread IDs
 and resolved models are persisted. Remote's SQLite forks and rewinds create a
 new branch with cleared native-session mappings in
-[`sqlitechat/branches.go`](../../../../backend/internal/stores/sqlitechat/branches.go).
+[`chat/storage/branches.go`](../../../../backend/internal/modules/chat/storage/branches.go).
 Their next turn now selects a successful native checkpoint from retained
 history when available. `thread/fork` receives that turn ID, and the adapter
 verifies the fork's latest completed turn before sending input. The source
@@ -335,7 +338,7 @@ Required UI-only behavior:
 
 The adapter initializes App Server, pages through `model/list`, and queries
 `collaborationMode/list` in
-[`capability_app_server.go`](../../../../backend/internal/modules/harness/integration/codex/capability_app_server.go).
+[`app_server_queries.go`](../../../../backend/internal/modules/harness/integration/codex/app_server_queries.go).
 [`capabilities.go`](../../../../backend/internal/modules/harness/integration/codex/capabilities.go)
 then exposes live models, supported reasoning efforts, service tiers, and Plan
 availability. Composer options are driven from that catalog. This is the most
@@ -405,7 +408,7 @@ requested/discovered model as a safe UI fallback.
 
 The adapter also assumes numeric response IDs from a small fixed set and uses a
 closed parser switch. The legacy `codex exec --json` parser in
-[`parser.go`](../../../../backend/internal/modules/harness/integration/codex/parser.go)
+[event parser](../../../../backend/internal/modules/harness/integration/codex/app_server_events.go)
 is still tested but is not the production App Server path, which can give a
 misleading impression of coverage.
 

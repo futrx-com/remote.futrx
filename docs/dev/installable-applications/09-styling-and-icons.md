@@ -1,4 +1,8 @@
-# 09 — Styling and icons
+# Styling and icons
+
+Write a small stylesheet under `ui/style/` and give your selectors an app
+prefix. Use Remote’s color variables so the panel follows the reader’s
+theme. Test both themes and check the icon at its actual toolbar size.
 
 ## Tailwind is not available in extension code
 
@@ -12,8 +16,7 @@ custom properties.
 
 ## Design tokens
 
-The tokens are defined on `:root` in `frontend/src/index.css` and flip with the
-light/dark theme, so using them themes your UI for free.
+The [theme stylesheet](../../../frontend/src/styles/theme.css) defines the tokens. [The frontend entry point](../../../frontend/src/index.css) imports it before the other application styles.
 
 Colours come in two flavours:
 

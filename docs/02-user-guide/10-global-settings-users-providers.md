@@ -1,281 +1,126 @@
 # Global settings, users, and providers
 
-Open **Settings** from the account footer or the collapsed sidebar gear. The
-page has six tabs: **Appearance**, **Notifications**, **Harnesses**, **Users**,
-**Updates**, and **Info**.
+Open **Settings** from the sidebar account area. Use it for your sign-in, notifications and server-wide choices. To change one project, use [the gear beside that project](09-project-settings.md).
 
 ## Appearance
 
-Choose how Remote looks on the current device:
+Choose **System** to follow your device or choose **Dark** or **Light**. Wait for the saved state before leaving.
 
-- **System** follows the browser or operating-system preference.
-- **Dark** always uses the dark theme.
-- **Light** always uses the light theme.
+## Notifications
 
-The preference is saved to your Remote user settings. Wait for the **Saved** state before leaving if the network is slow.
+Enable push notifications on each device where you want alerts. Accept the browser’s permission request. Choose alerts for questions, completed work and failed runs where available. If alerts stop arriving, check browser and operating system permissions on that device.
 
 ## Harnesses
 
-For an administrator, the **Harnesses** list is generated from the server's
-ordered harness catalog. It has two tabs: **Built-in**, which opens first and
-lists the harnesses Remote ships with (Claude, Codex, Kimi, Antigravity), and
-**Model providers**, which lists the providers you have added to run Claude Code
-or Codex with other models. Each tab shows how many cards it holds.
-Each card uses the module label, authentication mode, current normalized
-status, and provider-owned instructions. Managed authorization-code and device
-flows expose the appropriate controls; external providers show their sign-in
-instructions without a host-login button; a no-auth module is reported ready
-without login controls.
+A harness is the program that runs an agent. Administrators connect accounts under **Settings → Harnesses**. **Built-in** lists Claude, Codex, Kimi and Antigravity. **Model providers** lets you use another model through Claude Code or Codex.
 
-Claude, Codex, and Kimi authentication is host-wide and administrator-managed.
-Sign in once on the parent host; Remote then seeds those provider credentials
-into project containers. Claude Code and Codex with other providers' models
-use API keys you save in Remote. Antigravity uses a project-local sign-in
-flow; both are described below.
+For first setup, connect Claude, Codex or Kimi. Later, use **Add account** to give each saved login a recognizable label. Choose **Authenticate new account** when prompted. Select the saved account you intend to use in each chat.
 
-![Administrator view of Claude, Codex, and Kimi authentication](/assets/docs/screenshots/03-agent-authentication-01m05s.webp)
+![Agent account settings](../assets/screenshots/03-agent-authentication-01m05s.webp)
 
-### Connect Claude
+### Connect Claude Code
 
-1. Open **Settings → Harnesses**.
-2. Under **Claude authentication**, choose **Sign in with Claude**.
-3. Open the displayed Anthropic authorization link.
-4. Complete sign-in in the new tab.
-5. Paste the returned code into Remote.
-6. Choose **Submit code**.
-7. Wait for **Subscription signed in**.
-
-Use **Refresh Claude login** to replace an expired or unwanted host credential.
-When Remote detects the completed login, it requests a refresh for model
-catalogs currently open in that browser. A project probe sees the credentials
-currently present inside its container, so if a later run propagates new host
-credentials, choose **Refresh models** again afterward.
+Choose the Claude sign-in action. Open the Anthropic link, complete sign-in and paste the returned code into Remote. Choose **Submit code**. Check the connected status. Refresh the login if it expires.
 
 ### Connect Codex
 
-1. Under **Codex authentication**, choose the device-login action.
-2. Open the verification URL.
-3. Enter the displayed device code.
-4. Approve the OpenAI account.
-5. Return to Remote and wait for the connected state.
-
-Remote may also detect a configured API key, but subscription/device authentication is the intended shared-host flow.
+Choose the ChatGPT device sign-in action. Open the verification page, enter the code and approve the intended account. Return to Remote and check the connection. For API billing, use the model provider option below.
 
 ### Use other models with Claude Code or Codex
 
-Remote can run Claude Code or Codex against another provider's models with
-your own API key. Each provider you add becomes its own entry in the chat's
-agent list, named after the provider and the CLI, such as **MiniMax (Claude)**
-or **MiniMax (Codex)**. Until a provider has a key, chats do not list it.
+You can keep working in Claude Code or Codex and choose a different provider’s model. For example, connect MiniMax to use its models with either program. The provider bills the selected key separately from a Claude or ChatGPT subscription.
 
-| CLI | Providers |
-| --- | --- |
-| Claude Code | OpenRouter, Anthropic API, MiniMax, GLM (Z.ai), DeepSeek, Kimi (Kimi platform), Vercel AI Gateway, Together AI, Fireworks AI, DeepInfra, Novita AI, Hugging Face, Ollama Cloud, StepFun, Xiaomi MiMo, LongCat, SiliconFlow, MiniMax China, GLM China, Kimi China |
-| Codex | OpenRouter, OpenAI API, xAI, MiniMax, GLM (Z.ai), DeepSeek, Kimi (Kimi platform), Vercel AI Gateway, Together AI, DeepInfra, Novita AI, StepFun, Xiaomi MiMo, LongCat, MiniMax China, GLM China, Kimi China |
+### Use an API key with Claude Code or Codex
 
-Codex offers only providers that document OpenAI's Responses API, which it
-needs. Subscription plans whose terms allow only interactive use, such as
-Kimi Code, Alibaba's Coding and Token Plans, and Volcengine's Coding Plan, are
-not offered, since Remote runs these CLIs unattended. The Anthropic API and
-OpenAI API entries bill your API key by the token, apart from the Claude and
-Codex subscriptions.
+1. Open **Harnesses → Model providers → Add provider**.
+2. Under **Run with**, choose **Claude Code** or **Codex**. Pick a compatible provider from the list. The available providers differ between the two.
+3. Give the account a clear name and enter the provider’s API key. Choose **Add provider**. Remote checks the key before saving it.
+4. Open a project chat and choose the new entry, such as **MiniMax (Claude)** or **MiniMax (Codex)**. Pick the account and model.
 
-To add one:
+You can save several keys per provider. These choices appear in project chats only. MiniMax accepts pay-as-you-go and Token Plan keys. The latter can report plan limits in **Usage**.
 
-1. Open **Settings → Harnesses**, switch to the **Model providers** tab, and
-   choose **Add provider**.
-2. Under **Run with**, pick **Claude Code** or **Codex**, then pick a provider.
-   The dialog shows only the providers that CLI can use and you have not
-   added yet.
-3. Follow the link to get a key from the provider, check the account label,
-   paste the key, and choose **Add provider**. Remote asks the provider whether
-   it takes the key before saving it.
-4. In a project chat, pick the new entry, such as **MiniMax (Claude)**, and one
-   of its models.
-
-You can save several keys for one provider and pick one per chat, as with
-other saved accounts. The trash button on a provider's card removes it with
-all its keys; chats stop listing it, and chats that used it keep their history.
-
-These harnesses run in project chats only. Each keeps its own CLI home, such
-as `/root/.withclaude/minimax` or `/root/.withcodex/deepseek`, so its sessions and
-settings never mix with your Claude or Codex login. This is runtime
-separation, not a security boundary: container root can read every provider
-home mounted in that project. Remote passes the chat's key to the CLI in an
-environment variable, never on its command line, and never shows it again
-after saving. These harnesses offer no effort or Fast settings: each provider
-decides how much its models reason.
-
-**MiniMax (Claude)** and **MiniMax (Codex)** take a Token Plan (`sk-cp-…`) or
-a pay-as-you-go key; for a Token Plan key, Remote shows the plan's limits in
-**Usage**.
+Removing a provider removes all its saved keys from Remote. Existing chats keep their history. To invalidate a key elsewhere, also revoke it with the provider.
 
 ### Connect Kimi
 
-1. Under **Kimi authentication**, choose **Add account** and give the account
-   a label.
-2. Choose **Authenticate new account**, open the verification URL, and enter
-   the displayed code.
-3. Approve the account.
-4. Return to Remote and wait for the account to appear under
-   **Saved accounts**.
-
-Add as many Kimi Code accounts as you like and pick one per chat, as with
-Claude and Codex. A Kimi login made before saved accounts keeps working while
-no account is active; **Save current login** in the **Add account** form keeps
-it as a saved account.
+Add a labeled account under **Kimi authentication**. Start authentication, open the verification page and approve the displayed code with your Kimi account. Check **Saved accounts**. Use **Save current login** if offered for an existing sign-in.
 
 ### Use Antigravity
 
-Antigravity signs in with a Google account from **Settings → Harnesses**:
+1. Under **Antigravity authentication**, choose **Add account**, enter a label and choose **Authenticate new account**.
+2. Follow the Google link. Copy the code from the Antigravity page back into Remote and choose **Submit code**.
+3. Check **Saved accounts**. Open a chat and choose Antigravity, the account and a model.
 
-1. Under **Antigravity authentication**, choose **Add account** and give the
-   account a label.
-2. Choose **Authenticate new account** and open the Google sign-in link.
-3. Sign in, copy the code Google's Antigravity page shows, paste it into
-   Remote, and choose **Submit code**.
-4. Wait for the account to appear under **Saved accounts**, then select
-   **Antigravity** and a model in a chat.
+An existing project-local sign-in made with `agy` can still work when no Remote login is configured. It belongs to that project’s shared environment. Choose **Refresh models** after changing it. Antigravity does not complete the first server setup step.
 
-You can save several Google accounts and pick one per chat. Each account runs
-with a home of its own, so its conversations and tokens never mix with
-another account's; your Antigravity settings, rules, plugins, and skills are
-shared by every account. A login made before saved accounts keeps working
-while no account is active; **Save current login** keeps it as a saved
-account.
+### Who can use a connected account
 
-Without a login in Remote, a login made by running `agy` in a project's
-**Terminal** keeps working in that project. Its files under
-`/root/.gemini/antigravity-cli` are a durable provider-home mount, shared with
-everyone who can access the project. Remote cannot observe that terminal
-login, so choose **Refresh models** after it.
+The person signed into Remote and the provider account used by a chat can be different. People using the same account share its quota. Chats using the same Claude, Codex or Kimi subscription take turns so the agent can refresh that login safely. Different accounts can run in parallel.
 
-Antigravity does not satisfy Remote's initial provider gate because Remote
-cannot observe external auth authoritatively. A server administrator must still
-connect one of the current gate-eligible modules: Claude, Codex, or Kimi.
-
-### Shared-provider implications
-
-- Every user and project shares the same host Claude, Codex, and Kimi accounts
-  and their quotas.
-- Those three provider credentials are copied into project credential
-  locations.
-- An agent that can read its project credential files can act with that provider authority.
-- Claude, Codex, and Kimi homes are durable but separate by provider format, not separate security principals.
-- Re-authentication can affect every project.
-- Antigravity is project-local rather than host-wide, but its credential state
-  is still readable by container root and shared by everyone with authority in
-  that project.
-- Claude Code and Codex with other providers' models run only in projects.
-  Their named API keys are installation-wide and administrator-managed; the
-  account selected in a chat determines which key is injected into that run
-  and whose quota it uses.
-
-Non-admins can use connected providers but cannot connect or refresh them.
+Remote supplies saved logins for runs. A new Terminal shell does not automatically receive them. Separate account folders help keep sessions organized. They do not make a shared workspace safe for mutually untrusted people.
 
 ## Users
 
-Remote has one local password administrator. Additional users sign in through Google OAuth and must be registered before they can enter.
+The server has one local administrator login. Invited users sign in with Google. There is no public registration.
 
 ### Configure Google OAuth
 
-Administrator steps:
-
-1. Create an OAuth web client in Google Cloud.
-2. Add the callback URL shown in **Settings → Users**.
-3. Copy the Google client ID and client secret into Remote.
-4. Save and confirm that Google sign-in is enabled.
-
-The Google client secret is stored on the host in plaintext with restrictive file permissions.
-
-> **Current authentication caveat:** Remote authorizes Google users by normalized email, does not check Google's `verified_email` claim, does not bind invitations to the immutable Google `sub`, and does not enforce a hosted-domain (`hd`) restriction. Treat invitations on custom domains with care and read the [threat model](../threat-model.md) before enabling multi-user access.
+Create a web client in Google Cloud. Copy the callback address shown under **Settings → Users** exactly into the client configuration. Save its client ID and secret in Remote and confirm Google sign-in is enabled. Protect the server and backups that store this secret. Review [the access model](../02-workspaces/02-auth-users-and-access.md) before inviting users.
 
 ### Add a user
 
-1. Open **Settings → Users**.
-2. Enter the user's exact Google-account email.
-3. Choose **member** or **admin**.
-4. Choose **Add**.
-5. Add a member to specific projects through each project's **Sharing** tab.
-
-There is no public sign-up. A successful Google identity that is not in the user directory is denied.
+Enter the person’s Google email, choose **member** or **admin** and select **Add**. Give a member access through [Sharing](09-project-settings.md#sharing) in each relevant project. An administrator can already access every project.
 
 ### Change a role
 
-Administrators can promote a member to admin or demote an invited admin to member.
-
-- An **admin** can manage global providers, Google OAuth, users, all projects, resource limits, and deletion.
-- A **member** sees only projects where their email is a member, plus any loose chats.
-
-The local administrator cannot be removed or demoted. Remote also prevents removal or demotion of the final administrator.
+Use the role control beside an invited user. Check the new role before saving. Keep the local administrator account. Remote protects it and the final administrator against removal or demotion.
 
 ### Remove a user
 
-1. Find the user under **Users**.
-2. Choose the remove action.
-3. Confirm that access should end.
+Choose the remove action and confirm. Also review project memberships, permissions, preview links, shared sign-ins and credentials that person may have copied.
 
-Removal blocks future authenticated requests for that email. Sessions are stateless 30-day tokens and have no individual revocation UI; deleting a user is the practical access-control lever.
+## Permissions
+
+Administrators can inspect permission definitions, group rules into roles, bind roles to users and make direct assignments. Check whether each change applies to the whole platform or one project. Verify the result with the affected person. Restricting one screen cannot prevent every way of accessing data inside a shared workspace.
+
+## Security
+
+- For a local password login, use **Change password** to set a new password.
+- Set up two-factor authentication with an authenticator app. Store recovery codes away from your device. Enable **Alert on depleted recovery codes** to get a reminder when supplies run low.
+- Enable **Single active session** to sign out other devices when you sign in again. Leave it off to use a phone and laptop at the same time.
+- Enable **Sign-in history** to keep a record of devices and locations used for your account.
+
+## Usage
+
+Administrators can compare tokens, runs and active projects by day, user, project, provider or model. Check **Plan limits** for connected accounts that report them. See [Usage and cost](../02-workspaces/10-usage-and-cost.md) for what the figures include.
+
+## Audit log
+
+Administrators can filter and export recorded server activity. For your own login activity, use **Security → Sign-in history**. An audit entry records the action Remote observed. It does not describe every change an agent made inside a project.
+
+## Email
+
+Configure outgoing mail under **Email**. Use the Gmail preset with an app password or enter the SMTP details from your mail provider. Send a test email and check the recipient before relying on delivery.
 
 ## Updates
 
-Administrators see an **Update available** notice near the sidebar's settings
-controls when a newer release is found. The notice remains accessible as a
-download icon when the sidebar is collapsed, and appears in the mobile drawer.
-Select it to open **Settings → Updates** directly.
+Administrators can choose **Check for updates**. Review the proposed changes, make backups and coordinate a maintenance window before installing. Checking alone never starts an update. Infrastructure updates can interrupt projects.
 
-![Update available notice above the sidebar account footer](../assets/update-available-notice.png)
+| Version | Where to look |
+| --- | --- |
+| 0.48.0 | Choose **Review updates** from the sidebar or open **Settings → Updates** to check Remote and app updates together. |
+| 0.47.1 | Check Remote under **Settings → Updates**. Check apps under **Settings → Applications → Marketplace**. |
 
-Remote checks when an administrator opens the workspace and hourly while the
-page is visible. Returning to a hidden tab or reconnecting also checks if the
-previous attempt was at least an hour ago. Members do not run these checks or
-see the notice. Failed checks are shown in **Updates** without interrupting chats.
-
-Use **Check for updates** for an immediate check. Installing still requires an
-administrator to select the update action; discovery never starts an update.
-The notice is hidden while an update is running.
-
-The Updates screen displays the release notes recorded in the offered
-version's tagged commit—the same text used by the release workflow. Opening
-the screen reads that commit locally, fetching the tag from the installation's
-origin if needed using its existing Git credentials. No additional API or
-token is needed. If the notes cannot be loaded, use **Retry release notes**;
-checking for and installing updates still work independently.
-
-![Release notes shown before the update action](../assets/update-release-notes.png)
+Use **Retry release notes** if the notes fail to load. Recheck project health after updating.
 
 ## Info
 
-Use **Info** to inspect the parent host rather than one project container.
-
-The page reports:
-
-- current account email and role;
-- server URL and collection time;
-- CPU model, usage, load, and core counts;
-- total, used, available, cached memory, and swap;
-- filesystem mounts, capacity, used space, and free space;
-- interfaces, addresses, and traffic counters;
-- operating system, kernel, architecture, Go version, and uptime;
-- backend PID, goroutines, file handles, heap, and system memory;
-- configured application and storage paths.
-
-Choose **Refresh** for a new point-in-time sample. These readings are operational observations, not performance guarantees.
+Check server uptime, CPU, memory, storage, network and Remote process information here. Choose **Refresh** for a current reading. For one project's usage, open its own **Info** tab.
 
 ## Sign out
 
-Use the sign-out control in the account footer. This clears the platform session cookie from the browser. It does not disconnect host-wide agent-provider accounts.
+Use **Sign out** in the account area when you leave a shared device. This ends your Remote session on that device. Agent accounts and websites open in the project's shared Browser have separate sign-ins.
 
 ## Access summary
 
-| Settings action | Admin | Member |
-| --- | ---: | ---: |
-| Change own appearance | Yes | Yes |
-| View own account and server information | Yes | Yes |
-| Connect or refresh agent providers | Yes | No |
-| Add, replace, or remove other providers' API keys | Yes | No |
-| Sign in to Antigravity inside an assigned project | Yes | Yes |
-| Configure Google OAuth | Yes | No |
-| Add, remove, promote, or demote users | Yes | No |
-
-For the full sign-in state machine and proxy checks, see [Authentication, users, and access](../02-workspaces/02-auth-users-and-access.md).
+Account and device preferences belong to the signed-in person. Administrators manage users, server-wide agent connections, permissions and updates. Project members work within their project permissions. See [Feature reference](13-feature-reference.md) for a quick comparison.

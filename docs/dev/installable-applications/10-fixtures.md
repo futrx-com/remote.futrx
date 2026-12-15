@@ -1,16 +1,15 @@
-# 10 — Fixtures
+# Fixtures
 
-> **These fixture applications are not in this repository, and neither is any
-> other application.** The one worked example,
-> [`hello-remote`](https://github.com/futrx-com/remote-applications/blob/main/applications/h/hello-remote/README.md),
-> is published from the marketplace repository. It is the installable kitchen sink: every slot and frontend mechanism, a host backend,
-> container commands, a supervised service and port, a host tool, and a project
-> skill. The historical fixtures below remain useful as focused specifications
-> for developers working on one extension surface at a time.
+For an installable example, start with
+[Hello Remote](https://github.com/futrx-com/remote-applications/blob/main/applications/h/hello-remote/README.md).
+It exercises browser slots, a host backend, a container service, commands,
+a host tool and a project skill. Follow [manual verification](11-testing.md#manual-verification)
+to try it in a test project.
 
-Three applications exist purely to exercise the extension surface. None of them
-needs LXD or creates a container, so you can run the whole extension system on
-a laptop.
+The three smaller examples below are **historical fixture designs**.
+They are absent from current Remote checkouts. Use them as specifications
+when writing targeted test apps. These designs exercise UI and host
+backend behavior without requiring a project container.
 
 | Fixture | Icon | Type | Purpose |
 |---|---|---|---|
