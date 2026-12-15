@@ -80,6 +80,7 @@ func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host
 		}
 		if sharing, ok := harness.(adapter.ConcurrentLogin); ok {
 			config.AccessOnly = sharing.AccessOnly
+			config.Renew = store.renew
 		}
 		accounts, err := deps.Accounts.Open(context.Background(), config)
 		if err != nil {

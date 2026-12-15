@@ -118,6 +118,36 @@ func (s *accountStore) Validate(ctx context.Context, login json.RawMessage) (aut
 	return auth.ValidatedAccount{Email: profile.Email, PlanType: profile.Plan, Credential: refreshed}, nil
 }
 
+// renew runs the native renewal command in a temporary host home. Even if
+// the command fails after renewal, keep the new files for identity checks.
+// Neither CLI output nor the renewal environment can reach a chat error.
+func (s *accountStore) renew(ctx context.Context, saved json.RawMessage) (json.RawMessage, error) {
+	request, ok := s.keeper.(adapter.ConcurrentLogin).Renewal(saved)
+	if !ok {
+		return nil, auth.ErrRenewalRequired
+	}
+	root, home, err := s.privateHome("renew")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(root)
+	files := homeLoginFiles(s.method, home)
+	if err := s.writeLogin(files, saved); err != nil {
+		return nil, err
+	}
+	if err := s.placeSettings(home); err != nil {
+		return nil, err
+	}
+	machine := s.machine(home, root)
+	for _, entry := range request.Env {
+		machine.target.Env = setVariable(machine.target.Env, entry)
+	}
+	// A CLI may write the next refresh token before a subsequent request
+	// fails. Read its files in either case. The manager checks freshness.
+	_ = request.Run(ctx, machine)
+	return s.readLogin(files)
+}
+
 // Identity returns the identifiers the adapter reads from login.
 func (s *accountStore) Identity(login json.RawMessage) auth.AccountIdentity {
 	return auth.AccountIdentity(s.keeper.AccountIdentity(s.method.ID, login))

@@ -142,8 +142,8 @@ func TestCodexBusyModelRefresh(t *testing.T) {
 	store := &codexMemoryAccountStore{accounts: auth.AccountSet{
 		ActiveAccountID: "one",
 		Accounts: []auth.AccountRecord{
-			{ID: "one", Label: "One", Credential: codexTestCredential("one", "test")},
-			{ID: "two", Label: "Two", Credential: codexTestCredential("two", "test")},
+			{ID: "one", Label: "One", Credential: codexChatLogin("one")},
+			{ID: "two", Label: "Two", Credential: codexChatLogin("two")},
 		},
 	}}
 	runtime := codexBuildRuntime(t, codexRuntimeOptions{store: store})

@@ -7,7 +7,7 @@ var (
 	ErrAccountLabelInvalid  = errors.New("account label is invalid")
 	ErrAccountLabelConflict = errors.New("account label already exists")
 	ErrAccountNotFound      = errors.New("agent account not found")
-	ErrRenewalRequired      = errors.New("login needs renewal before another chat can start. Retry after the current turn finishes or choose another account")
+	ErrRenewalRequired      = errors.New("could not renew the saved login. Retry or reconnect this account in Settings")
 	ErrAccountInUse         = errors.New("cannot switch accounts while the agent is running")
 	ErrActiveAccountDelete  = errors.New("the active account cannot be removed")
 	// ErrAccountLoginInProgress reports an account login that has not

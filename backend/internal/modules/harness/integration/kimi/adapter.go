@@ -176,6 +176,15 @@ func (Adapter) WriteLogin(_ string, files map[string][]byte, login json.RawMessa
 	return writeLogin(files, login)
 }
 
+// Renewal lets Kimi refresh its managed provider while listing models.
+// No prompt or new session is involved.
+func (Adapter) Renewal(_ json.RawMessage) (adapter.Renewal, bool) {
+	return adapter.Renewal{Run: func(ctx context.Context, m adapter.Machine) error {
+		_, err := m.Output(ctx, "provider", "list", "--json")
+		return err
+	}}, true
+}
+
 // AccessOnly rebuilds Kimi's regional files with usable access tokens only.
 // Omit expires_in because it schedules early renewal halfway through the
 // original token lifetime. Keep the absolute expiry.
@@ -185,7 +194,11 @@ func (Adapter) AccessOnly(encoded json.RawMessage, validThrough time.Time) (json
 		return nil, false
 	}
 	files := make(map[string][]byte)
+	_, global := login.Files[globalLoginFile]
 	for name, data := range login.Files {
+		if global && name != globalLoginFile {
+			continue
+		}
 		var token struct {
 			AccessToken string `json:"access_token"`
 			ExpiresAt   int64  `json:"expires_at"`

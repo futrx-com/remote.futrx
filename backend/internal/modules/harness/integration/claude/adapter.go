@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
@@ -136,6 +137,27 @@ func (Adapter) ReadLogin(_ string, files map[string][]byte) (json.RawMessage, er
 // account they held, keeping every other entry.
 func (Adapter) WriteLogin(_ string, files map[string][]byte, login json.RawMessage) (map[string][]byte, error) {
 	return writeLogin(files, login)
+}
+
+// Renewal uses Claude Code's noninteractive login exchange. Supply only the
+// original scopes and keep the single-use token out of the command line.
+func (Adapter) Renewal(encoded json.RawMessage) (adapter.Renewal, bool) {
+	var login accountLogin
+	var token struct {
+		RefreshToken string   `json:"refreshToken"`
+		Scopes       []string `json:"scopes"`
+	}
+	if json.Unmarshal(encoded, &login) != nil || json.Unmarshal(login.Credentials[oauthKey], &token) != nil ||
+		token.RefreshToken == "" || len(token.Scopes) == 0 {
+		return adapter.Renewal{}, false
+	}
+	return adapter.Renewal{
+		Env: []string{"CLAUDE_CODE_OAUTH_REFRESH_TOKEN=" + token.RefreshToken, "CLAUDE_CODE_OAUTH_SCOPES=" + strings.Join(token.Scopes, " ")},
+		Run: func(ctx context.Context, m adapter.Machine) error {
+			_, err := m.Output(ctx, "auth", "login", "--claudeai")
+			return err
+		},
+	}, true
 }
 
 // AccessOnly keeps Claude's subscription profile and scopes, but gives

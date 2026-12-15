@@ -381,10 +381,8 @@ func TestCodexBuildCmdReconcilesContainerEvenWhenCachedStatusIsRunning(t *testin
 	}
 }
 
-// A project container can write any login into its isolated auth.json. Only a
-// refreshed login for the selected account may reach the vault, and the
-// canonical host login is never changed by the run.
-func TestCodexContainerRunKeepsOnlyTheActiveAccountsLogin(t *testing.T) {
+// A container cannot offer any login to the vault, even for the same account.
+func TestCentralCodexContainerRunIgnoresLoginWrites(t *testing.T) {
 	codexHome := t.TempDir()
 	t.Setenv("CODEX_HOME", codexHome)
 	hostPath := filepath.Join(codexHome, "auth.json")
@@ -395,7 +393,7 @@ func TestCodexContainerRunKeepsOnlyTheActiveAccountsLogin(t *testing.T) {
 	validatedLog := filepath.Join(t.TempDir(), "validated")
 	t.Setenv("FAKE_CODEX_VALIDATED", validatedLog)
 	t.Setenv("FAKE_CODEX_REFRESH", "validated-")
-	saved := codexTestCredential("personal", "saved")
+	saved := codexChatLogin("personal")
 	codexWriteCodexHostCredential(t, hostPath, saved)
 	store := &codexMemoryAccountStore{accounts: auth.AccountSet{
 		ActiveAccountID: "personal",
@@ -430,8 +428,6 @@ func TestCodexContainerRunKeepsOnlyTheActiveAccountsLogin(t *testing.T) {
 	requireSaved(saved)
 	codexRequireCodexHostCredential(t, hostPath, saved)
 
-	// Copying back an API-key login fails the sync, but the login it left
-	// on the host is still replaced.
 	run(json.RawMessage(`{"auth_mode":"apikey","OPENAI_API_KEY":"sk-test"}`))
 	requireSaved(saved)
 	codexRequireCodexHostCredential(t, hostPath, saved)
@@ -439,15 +435,12 @@ func TestCodexContainerRunKeepsOnlyTheActiveAccountsLogin(t *testing.T) {
 		t.Fatalf("logins for other accounts were validated: %q", validated)
 	}
 
-	rotated := codexTestCredential("personal", "rotated")
-	run(rotated)
-	want := codexTestCredential("personal", "validated-rotated")
-	if validated := codexReadLines(t, validatedLog); len(validated) != 1 || validated[0] != string(rotated) {
-		t.Fatalf("validated logins = %q, want the rotated login", validated)
+	run(codexTestCredential("personal", "rotated"))
+	if validated := codexReadLines(t, validatedLog); len(validated) != 0 {
+		t.Fatal("validated a login from the container")
 	}
-	requireSaved(want)
-	// The host holds the active account's login, so it follows the refresh.
-	codexRequireCodexHostCredential(t, hostPath, want)
+	requireSaved(saved)
+	codexRequireCodexHostCredential(t, hostPath, saved)
 }
 
 // A plan belongs to the account that ran, so the windows a saved-account run
@@ -458,7 +451,7 @@ func TestCodexRunAttributesPlanLimitsToTheAccountThatRan(t *testing.T) {
 	codexInstallFakeContainerAppServerWith(t,
 		`{"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":25,"windowDurationMins":300}}}}`,
 	)
-	saved := codexTestCredential("personal", "saved")
+	saved := codexChatLogin("personal")
 	codexWriteCodexHostCredential(t, filepath.Join(codexHome, "auth.json"), saved)
 	store := &codexMemoryAccountStore{accounts: auth.AccountSet{
 		ActiveAccountID: "personal",
@@ -489,7 +482,7 @@ func TestCodexRunAttributesPlanLimitsToTheAccountThatRan(t *testing.T) {
 func TestCodexAccountRunHomesSeparateChats(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	codexInstallFakeContainerAppServer(t)
-	saved := codexTestCredential("personal", "token")
+	saved := codexChatLogin("personal")
 	store := &codexMemoryAccountStore{accounts: auth.AccountSet{
 		ActiveAccountID: "personal",
 		Accounts:        []auth.AccountRecord{{ID: "personal", Label: "Personal", Credential: saved}},
@@ -505,8 +498,12 @@ func TestCodexAccountRunHomesSeparateChats(t *testing.T) {
 	if first.HostDir == second.HostDir || first.ContainerDir == second.ContainerDir {
 		t.Fatalf("chat account homes overlap: first %#v, second %#v", first, second)
 	}
-	codexRequireCodexHostCredential(t, filepath.Join(first.HostDir, "auth.json"), saved)
-	codexRequireCodexHostCredential(t, filepath.Join(second.HostDir, "auth.json"), saved)
+	access, ok := codex.Adapter{}.AccessOnly(saved, time.Now())
+	if !ok {
+		t.Fatal("invalid test login")
+	}
+	codexRequireCodexHostCredential(t, filepath.Join(first.HostDir, "auth.json"), access)
+	codexRequireCodexHostCredential(t, filepath.Join(second.HostDir, "auth.json"), access)
 }
 
 func TestCodexBuildCmdUsesTheSelectedChatsPrivateAccountHome(t *testing.T) {
@@ -516,7 +513,7 @@ func TestCodexBuildCmdUsesTheSelectedChatsPrivateAccountHome(t *testing.T) {
 	store := &codexMemoryAccountStore{accounts: auth.AccountSet{
 		ActiveAccountID: "personal",
 		Accounts: []auth.AccountRecord{{
-			ID: "personal", Label: "Personal", Credential: codexTestCredential("personal", "token"),
+			ID: "personal", Label: "Personal", Credential: codexChatLogin("personal"),
 		}},
 	}}
 	credentials := &codexFakeCodexCredentials{}

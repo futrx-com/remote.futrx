@@ -120,3 +120,12 @@ const (
 	settingsHashPrefix = ".remote-"
 	settingsHashSuffix = ".sha256"
 )
+
+// replaceAccessScript accepts login contents only over stdin. Rename in
+// the same directory so a live CLI never observes a partial credential.
+const replaceAccessScript = `set -eu
+umask 077
+tmp=$(mktemp "$1.XXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+cat > "$tmp"
+mv -fT -- "$tmp" "$1"`

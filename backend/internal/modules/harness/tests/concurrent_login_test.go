@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
@@ -85,15 +87,32 @@ func TestConcurrentLoginFiles(t *testing.T) {
 	}
 }
 
+// codexChatLogin is a renewable login with a dated access token.
+func codexChatLogin(account string) json.RawMessage {
+	return bytes.Replace(concurrentCodexLogin(time.Now().Add(time.Hour)), []byte("acct-one"), []byte("acct-"+account), 1)
+}
+
+// claudeChatLogin includes an access token in addition to the test profile.
+func claudeChatLogin(account, email string) json.RawMessage {
+	return bytes.Replace(claudeTestClaudeCredential("saved", account, email), []byte(`"refreshToken":"saved"`), fmt.Appendf(nil, `"accessToken":"fresh","expiresAt":%d,"refreshToken":"saved","scopes":["user:inference"]`, time.Now().Add(time.Hour).UnixMilli()), 1)
+}
+
 // TestConcurrentLoginReservation holds twelve chats open across a renewal.
-// A reader can outlive the original owner without preventing a new owner.
+// Even the first caller gets a non-renewable copy.
 func TestConcurrentLoginReservation(t *testing.T) {
 	h := authNewAccountFakes(authTwoAccounts(), authTestCredential("w", "t1"))
 	h.authorizer = authScopedAccountUse{}
+	var calls atomic.Int32
+	next := authTestCredential("w", "t2")
+	access := authTestCredential("w", "access")
 	h.open(t, func(c *auth.AccountConfig) {
 		c.ExclusiveRotation = true
 		c.AccessOnly = func(raw json.RawMessage, _ time.Time) (json.RawMessage, bool) {
-			return authTestCredential("w", "access"), true
+			return access, bytes.Equal(raw, next)
+		}
+		c.Renew = func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+			calls.Add(1)
+			return next, nil
 		}
 	})
 	ctx, cancel := context.WithTimeout(rbac.ContextWithActor(t.Context(), rbac.UserActor("work@example.com")), 3*time.Second)
@@ -113,26 +132,24 @@ func TestConcurrentLoginReservation(t *testing.T) {
 			ready <- result{run, release, err, home}
 		}()
 	}
-	var owner, reader result
-	owners := 0
-	for range count {
+	var first, reader result
+	for n := range count {
 		res := <-ready
 		if res.err != nil {
 			t.Fatal(res.err)
 		}
 		defer res.release()
-		if res.run.AccessOnly {
-			reader = res
-			if !bytes.Equal(reader.run.Credential, authTestCredential("w", "access")) {
-				t.Fatal("reader was given a full login")
-			}
+		if !res.run.AccessOnly || !bytes.Equal(res.run.Credential, access) {
+			t.Fatal("chat received a renewable login")
+		}
+		if n == 0 {
+			first = res
 		} else {
-			owner = res
-			owners++
+			reader = res
 		}
 	}
-	if owners != 1 {
-		t.Fatalf("got %d renewal owners", owners)
+	if calls.Load() != 1 || h.store.saveCount() != 1 {
+		t.Fatal("expected one renewal and one save")
 	}
 	denied := rbac.ContextWithActor(ctx, rbac.UserActor("home@example.com"))
 	if _, _, err := h.service.AcquireRunInHome(denied, "work", "denied"); !errors.Is(err, rbac.ErrDenied) {
@@ -141,7 +158,7 @@ func TestConcurrentLoginReservation(t *testing.T) {
 	if h.service.WithIdleIsolatedAccount("work", func() {}) {
 		t.Fatal("probe used a busy account")
 	}
-	for _, home := range []string{owner.home, reader.home, ""} {
+	for _, home := range []string{first.home, reader.home, ""} {
 		wait, stop := context.WithTimeout(ctx, 20*time.Millisecond)
 		_, _, err := h.service.AcquireRunInHome(wait, "work", home)
 		stop()
@@ -149,25 +166,21 @@ func TestConcurrentLoginReservation(t *testing.T) {
 			t.Fatalf("conflicting home %q: %v", home, err)
 		}
 	}
-	next := authTestCredential("w", "t2")
-	if err := h.service.CaptureRunCredential(ctx, owner.run, next); err != nil {
-		t.Fatal(err)
-	}
-	owner.release()
-	owner.release()
+	first.release()
+	first.release()
 	if h.service.WithIdleIsolatedAccount("work", func() {}) {
 		t.Fatal("probe overlapped an access-only run")
 	}
 	if err := h.service.CaptureRunCredential(ctx, reader.run, authTestCredential("w", "stale")); err != nil {
 		t.Fatal(err)
 	}
-	current, finish, err := h.service.AcquireRunInHome(ctx, "work", owner.home)
+	current, finish, err := h.service.AcquireRunInHome(ctx, "work", first.home)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer finish()
-	if current.AccessOnly || !bytes.Equal(current.Credential, next) {
-		t.Fatal("next owner did not receive the renewed login")
+	if !current.AccessOnly || !bytes.Equal(current.Credential, access) {
+		t.Fatal("reused home did not receive access-only credentials")
 	}
 	h.requireHost(t, next)
 }
@@ -182,15 +195,9 @@ func TestConcurrentLoginExpiry(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	_, release, err := h.service.AcquireRunInHome(ctx, "work", "first")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer release()
-	if _, _, err = h.service.AcquireRunInHome(ctx, "work", "next"); !errors.Is(err, auth.ErrRenewalRequired) {
+	if _, _, err := h.service.AcquireRunInHome(ctx, "work", "first"); !errors.Is(err, auth.ErrRenewalRequired) {
 		t.Fatalf("expected renewal error, got %v", err)
 	}
-	release()
 	if !h.service.WithIdleIsolatedAccount("work", func() {}) {
 		t.Fatal("rejected login leaked a reservation")
 	}
@@ -228,12 +235,322 @@ func TestConcurrentLoginCodexRunner(t *testing.T) {
 	for _, chat := range []string{"held-chat", "other-chat"} {
 		scope := harnessruntime.AccountHomeScope("one", "", chat)
 		data, err := os.ReadFile(filepath.Join(home, "run-accounts", scope, "auth.json"))
-		if err != nil || bytes.Contains(data, []byte("single-use")) != (chat == "held-chat") {
+		if err != nil || bytes.Contains(data, []byte("single-use")) || !bytes.Contains(data, []byte("access_token")) {
 			t.Fatalf("unexpected login for %s: %v", chat, err)
 		}
 	}
 	release()
 	if !bytes.Equal(store.accounts.Accounts[0].Credential, full) {
 		t.Fatal("concurrent run replaced the saved login")
+	}
+}
+
+// centralLoginConfig treats t1 as expired. Only projected access is ever
+// returned to a chat, including after a replacement from a reconnect.
+func centralLoginConfig(renew func(context.Context, json.RawMessage) (json.RawMessage, error)) func(*auth.AccountConfig) {
+	return func(c *auth.AccountConfig) {
+		c.ExclusiveRotation = true
+		c.AccessOnly = func(raw json.RawMessage, _ time.Time) (json.RawMessage, bool) {
+			if bytes.Equal(raw, authTestCredential("w", "t1")) {
+				return nil, false
+			}
+			return bytes.Replace(raw, []byte(`"token"`), []byte(`"access"`), 1), true
+		}
+		c.Renew = renew
+	}
+}
+
+func TestCentralLoginCancelledWaiter(t *testing.T) {
+	started, finish := make(chan struct{}), make(chan struct{})
+	var calls atomic.Int32
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"), centralLoginConfig(func(ctx context.Context, raw json.RawMessage) (json.RawMessage, error) {
+		if calls.Add(1) == 1 {
+			close(started)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-finish:
+			return authTestCredential("w", "t2"), nil
+		}
+	}))
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	request, cancelFirst := context.WithCancel(ctx)
+	defer cancelFirst()
+	result := make(chan error, 1)
+	go func() {
+		_, release, err := h.service.AcquireRunInHome(request, "work", "first")
+		if release != nil {
+			release()
+		}
+		result <- err
+	}()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	cancelFirst()
+	if err := <-result; !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if h.service.WithIdleIsolatedAccount("work", func() {}) {
+		t.Fatal("probe overlapped abandoned renewal")
+	}
+	_, end, err := h.service.AcquireRunInHome(ctx, "home", "other")
+	if err != nil {
+		t.Fatal("unrelated account blocked", err)
+	}
+	end()
+	close(finish)
+	run, release, err := h.service.AcquireRunInHome(ctx, "work", "second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if calls.Load() != 1 || !run.AccessOnly || !bytes.Contains(run.Credential, []byte("t2")) {
+		t.Fatal("spent the original token twice or lost the replacement")
+	}
+	h.requireHost(t, authTestCredential("w", "t2"))
+}
+
+func TestCentralLoginSaveRetry(t *testing.T) {
+	var calls atomic.Int32
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"), centralLoginConfig(func(context.Context, json.RawMessage) (json.RawMessage, error) {
+		calls.Add(1)
+		return authTestCredential("w", "t2"), nil
+	}))
+	h.store.failSaves(errors.New("disk full"))
+	ctx := t.Context()
+	if _, _, err := h.service.AcquireRunInHome(ctx, "work", "first"); !errors.Is(err, auth.ErrRenewalRequired) {
+		t.Fatalf("unsaved login escaped: %v", err)
+	}
+	h.requireHost(t, authTestCredential("w", "t1"))
+	if h.service.WithIdleIsolatedAccount("work", func() {}) {
+		t.Fatal("probe received spent refresh token")
+	}
+	h.store.failSaves(nil)
+	_, release, err := h.service.AcquireRunInHome(ctx, "work", "retry")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if calls.Load() != 1 {
+		t.Fatal("tried to spend the old token twice")
+	}
+	h.requireHost(t, authTestCredential("w", "t2"))
+}
+
+func TestCentralLoginRejectsInvalidRenewal(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		next json.RawMessage
+		err  error
+	}{
+		{"error", nil, errors.New("provider text with single-use secret")},
+		{"same", authTestCredential("w", "t1"), nil},
+		{"wrong identity", authTestCredential("h", "t2"), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"), centralLoginConfig(func(context.Context, json.RawMessage) (json.RawMessage, error) { return tc.next, tc.err }))
+			_, _, err := h.service.AcquireRunInHome(t.Context(), "work", "first")
+			if err != auth.ErrRenewalRequired || h.store.saveCount() != 0 {
+				t.Fatalf("unexpected renewal result %v", err)
+			}
+			h.requireHost(t, authTestCredential("w", "t1"))
+		})
+	}
+}
+
+// TestCentralLoginLiveUpdate holds two chats open, makes their access go
+// stale, and starts a third chat to trigger an exchange. No prompt restarts.
+func TestCentralLoginLiveUpdate(t *testing.T) {
+	var expired atomic.Bool
+	var calls atomic.Int32
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"), func(c *auth.AccountConfig) {
+		c.ExclusiveRotation = true
+		c.AccessOnly = func(raw json.RawMessage, _ time.Time) (json.RawMessage, bool) {
+			if bytes.Equal(raw, authTestCredential("w", "t2")) {
+				return []byte(`"new-access"`), true
+			}
+			return []byte(`"old-access"`), !expired.Load()
+		}
+		c.Renew = func(context.Context, json.RawMessage) (json.RawMessage, error) {
+			calls.Add(1)
+			return authTestCredential("w", "t2"), nil
+		}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	applied := make(chan bool, 2)
+	for _, home := range []string{"one", "two"} {
+		run, end, err := h.service.AcquireRunInHome(ctx, "work", home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer end()
+		stop, err := h.service.WatchAccess(ctx, run, func(ctx context.Context, old, next auth.RunCredential) error {
+			applied <- old.AccessOnly && next.AccessOnly && string(old.Credential) == `"old-access"` && string(next.Credential) == `"new-access"` && h.store.saveCount() == 1
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stop()
+	}
+	expired.Store(true)
+	third, end, err := h.service.AcquireRunInHome(ctx, "work", "three")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer end()
+	if calls.Load() != 1 || string(third.Credential) != `"new-access"` {
+		t.Fatal("third home used old access")
+	}
+	for range 2 {
+		select {
+		case valid := <-applied:
+			if !valid {
+				t.Fatal("invalid delivery")
+			}
+		case <-ctx.Done():
+			t.Fatal("missed update")
+		}
+	}
+}
+
+// TestCentralLoginTimer lets one long turn reach the renewal window.
+// No new chat or user action prompts the refresh.
+func TestCentralLoginTimer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		expires := time.Now().Add(6 * time.Minute)
+		var calls atomic.Int32
+		h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"), func(c *auth.AccountConfig) {
+			c.ExclusiveRotation = true
+			c.AccessOnly = func(raw json.RawMessage, through time.Time) (json.RawMessage, bool) {
+				if bytes.Equal(raw, authTestCredential("w", "t2")) {
+					return []byte(`"new"`), true
+				}
+				return []byte(`"old"`), through.Before(expires)
+			}
+			c.Renew = func(context.Context, json.RawMessage) (json.RawMessage, error) {
+				calls.Add(1)
+				return authTestCredential("w", "t2"), nil
+			}
+		})
+		run, release, err := h.service.AcquireRunInHome(t.Context(), "work", "long")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer release()
+		var delivered atomic.Int32
+		stop, err := h.service.WatchAccess(t.Context(), run, func(ctx context.Context, _, next auth.RunCredential) error {
+			if string(next.Credential) == `"new"` && next.AccessOnly {
+				delivered.Add(1)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stop()
+		synctest.Wait()
+		time.Sleep(55 * time.Second)
+		synctest.Wait()
+		if calls.Load() != 0 {
+			t.Fatal("renewed too early")
+		}
+		time.Sleep(35 * time.Second)
+		synctest.Wait()
+		if calls.Load() != 1 || delivered.Load() != 1 {
+			t.Fatal("did not refresh the running chat")
+		}
+	})
+}
+
+// TestCentralLoginReconnectWins finishes an old exchange after a fresh
+// login was saved. Waiting chats should use the new login immediately.
+func TestCentralLoginReconnectWins(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		started, finish := make(chan struct{}), make(chan struct{})
+		h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"), centralLoginConfig(func(context.Context, json.RawMessage) (json.RawMessage, error) {
+			close(started)
+			<-finish
+			return authTestCredential("w", "t2"), nil
+		}))
+		result := make(chan bool, 1)
+		go func() {
+			run, release, err := h.service.AcquireRunInHome(t.Context(), "work", "held")
+			if release != nil {
+				release()
+			}
+			result <- err == nil && run.AccessOnly && bytes.Contains(run.Credential, []byte("t3"))
+		}()
+		<-started
+		next := authTestCredential("w", "t3")
+		login := h.startLogin(t, "", "work")
+		login.finishWith(next, nil)
+		if _, err := h.service.FinishLogin(nil, ""); err != nil {
+			t.Fatal(err)
+		}
+		if !<-result {
+			t.Fatal("lost the reconnected login")
+		}
+		close(finish)
+		synctest.Wait()
+		if h.store.saveCount() != 1 {
+			t.Fatal("stale replacement committed")
+		}
+		h.requireHost(t, next)
+	})
+}
+
+// TestCentralKimiRegion keeps a second region from hiding an expired
+// global login or changing the identity used for rotation.
+func TestCentralKimiRegion(t *testing.T) {
+	now := time.Now()
+	a := kimi.Adapter{}
+	login, err := a.ReadLogin("subscription", map[string][]byte{
+		kimiAccountsFile:           kimiAccountsCredential("active", now.Add(time.Hour)),
+		"credentials/another.json": kimiAccountsCredential("other", now.Add(2*time.Hour)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.AccountIdentity("subscription", login)["user"] != "active" {
+		t.Fatal("wrong regional identity")
+	}
+	if _, ok := a.AccessOnly(login, now.Add(5*time.Minute)); ok {
+		t.Fatal("another regional login hid expiry")
+	}
+}
+
+// TestCentralCodexRenewal requests one exchange in a separate app server.
+// Both turns must start with the replacement, without a second exchange.
+func TestCentralCodexRenewal(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	codexInstallFakeCodex(t, "exit 2")
+	requests := filepath.Join(t.TempDir(), "requests")
+	t.Setenv("FAKE_CODEX_REQUESTS", requests)
+	token := kimiAccountsToken(map[string]any{"exp": time.Now().Add(time.Hour).Unix()})
+	t.Setenv("FAKE_CODEX_REFRESH", token[:len(token)-len("signature")])
+	full := json.RawMessage(`{"auth_mode":"chatgpt","tokens":{"account_id":"acct-one","access_token":"signature","refresh_token":"single-use"}}`)
+	store := &codexMemoryAccountStore{accounts: auth.AccountSet{ActiveAccountID: "one", Accounts: []auth.AccountRecord{{ID: "one", Label: "One", Credential: full}}}}
+	provider := codexBuildRuntime(t, codexRuntimeOptions{store: store}).provider
+	for _, chat := range []string{"first", "second"} {
+		if err := provider.Run(t.Context(), service.RunRequest{ConversationID: chat, AccountID: "one", Cwd: t.TempDir(), Prompt: "hello"}, nil); err != nil {
+			t.Fatal(err)
+		}
+		scope := harnessruntime.AccountHomeScope("one", "", chat)
+		data, err := os.ReadFile(filepath.Join(home, "run-accounts", scope, "auth.json"))
+		if err != nil || bytes.Contains(data, []byte("single-use")) || !bytes.Contains(data, []byte(token)) {
+			t.Fatalf("wrong credential in %s: %v", chat, err)
+		}
+	}
+	data, err := os.ReadFile(requests)
+	if err != nil || bytes.Count(data, []byte(`"refreshToken":true`)) != 1 || bytes.Count(data, []byte(`"method":"turn/start"`)) != 2 {
+		t.Fatal("expected one exchange and two prompts")
 	}
 }

@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -167,6 +168,15 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 		if err := p.verifySession(ctx, t); err != nil {
 			return err
 		}
+	}
+	if t.home != nil && granted.account.AccessOnly {
+		stop, err := p.store.accounts.WatchAccess(ctx, *granted.account, func(ctx context.Context, previous, next auth.RunCredential) error {
+			return p.updateAccess(ctx, t, previous, next)
+		})
+		if err != nil {
+			return err
+		}
+		defer stop()
 	}
 	err = p.execute(ctx, t)
 	if err == nil || (t.home != nil && p.method.Credentials.Refreshed) {
@@ -920,4 +930,71 @@ func (t *turn) removeTempDir(ctx context.Context) {
 	if t.tempDir != "" {
 		_ = t.target.RemovePrivateDir(ctx, t.tempDir)
 	}
+}
+
+// updateAccess changes only the files whose projected contents changed.
+// Merge with the live home's own settings. No workspace file is written
+// back to the host or offered to the vault.
+func (p *provider) updateAccess(ctx context.Context, t *turn, previous, next auth.RunCredential) error {
+	ctx, cancel := context.WithTimeout(ctx, p.syncTimeout)
+	defer cancel()
+	before, err := p.store.keeper.WriteLogin(p.method.ID, nil, previous.Credential)
+	if err != nil {
+		return err
+	}
+	after, err := p.store.keeper.WriteLogin(p.method.ID, nil, next.Credential)
+	if err != nil {
+		return err
+	}
+	// Use a plain target for file reads so the running CLI's environment,
+	// project secrets and startup scripts stay out of the transfer.
+	container := t.target.ContainerName()
+	home := t.home.host
+	var target harnessruntime.Target
+	if container != "" {
+		home = t.home.container
+		target.Container = &harnessruntime.ContainerCommandSpec{ContainerName: container}
+	}
+	machine := NewMachine(target, "", home, home)
+	existing := map[string][]byte{}
+	for name, data := range after {
+		if bytes.Equal(before[name], data) {
+			continue
+		}
+		if !filepath.IsLocal(name) || (t.home.files.paths[name] == "" && !t.home.files.inFolder(name)) {
+			return adapter.ErrOutsideHome
+		}
+		if before[name] != nil {
+			existing[name], err = machine.ReadFile(ctx, name, 0)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	merged, err := p.store.keeper.WriteLogin(p.method.ID, existing, next.Credential)
+	if err != nil {
+		return err
+	}
+	for name, data := range after {
+		if bytes.Equal(before[name], data) {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if container == "" {
+			if err := replacePrivateFile(t.home.files.path(name), merged[name]); err != nil {
+				return err
+			}
+			continue
+		}
+		cmd := harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{
+			ContainerName: container, Binary: "sh", Arguments: []string{"-c", replaceAccessScript, "replace-login", path.Join(t.home.container, name)},
+		})
+		cmd.Stdin = bytes.NewReader(merged[name])
+		if err := cmd.Run(); err != nil {
+			return err
+		}
+	}
+	return nil
 }

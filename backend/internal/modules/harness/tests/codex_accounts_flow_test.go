@@ -296,7 +296,8 @@ func TestCodexAccountLoginHoldsOtherLoginsUntilItFinishes(t *testing.T) {
 	h := codexNewCodexLoginHarness(t)
 	release := filepath.Join(t.TempDir(), "release")
 	t.Setenv("FAKE_CODEX_WAIT_FOR", release)
-	t.Setenv("FAKE_CODEX_TOKEN", "company")
+	t.Setenv("FAKE_CODEX_ACCOUNT", "company")
+	t.Setenv("FAKE_CODEX_TOKEN", kimiAccountsToken(map[string]any{"exp": time.Now().Add(time.Hour).Unix()}))
 	chat := service.RunRequest{ConversationID: "chat-1", Cwd: t.TempDir(), Prompt: "hello"}
 
 	if _, err := h.binding.StartAccountLogin(context.Background(), "Company", ""); err != nil {

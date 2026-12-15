@@ -40,11 +40,9 @@ remembered account has since been removed, a new chat falls back to the
 provider's current default account.
 
 Independent chats can use the same saved Claude Code, Codex or Kimi account
-at the same time, even in different projects. One chat can renew the login.
-Other chats use the current access token. If it has five minutes or less
-left, or Remote cannot verify its expiry, retry once the first chat finishes
-or choose another account. If a long parallel turn outlasts its token, you
-may need to retry it. Forks that share a session folder still take turns.
+at the same time, even in different projects. Remote renews the login on the
+server and updates running chats automatically. If renewal fails, retry
+or reconnect the account in Settings. Forks that share a session folder still take turns.
 
 Account, provider, model, thinking, and speed
 cannot be changed while that chat is streaming. See the Kimi exception under

@@ -130,6 +130,23 @@ func (Adapter) WriteLogin(_ string, _ map[string][]byte, login json.RawMessage) 
 	return map[string][]byte{credentialFile: append([]byte(nil), login...)}, nil
 }
 
+// Renewal asks the app server to renew the private host login without a turn.
+func (Adapter) Renewal(encoded json.RawMessage) (adapter.Renewal, bool) {
+	var login struct {
+		AuthMode string `json:"auth_mode"`
+		Tokens   struct {
+			RefreshToken string `json:"refresh_token"`
+		} `json:"tokens"`
+	}
+	if json.Unmarshal(encoded, &login) != nil || login.AuthMode != "chatgpt" || login.Tokens.RefreshToken == "" {
+		return adapter.Renewal{}, false
+	}
+	return adapter.Renewal{Run: func(ctx context.Context, m adapter.Machine) error {
+		_, err := describeAccount(ctx, m)
+		return err
+	}}, true
+}
+
 // AccessOnly emits a ChatGPT login with the empty refresh field required
 // by Codex's token format. Only the access token determines the expiry.
 func (Adapter) AccessOnly(encoded json.RawMessage, validThrough time.Time) (json.RawMessage, bool) {
