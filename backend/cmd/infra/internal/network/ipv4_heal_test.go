@@ -66,11 +66,21 @@ func TestIPv4HealReconfiguresOnlyStrandedContainers(t *testing.T) {
 	}
 }
 
-func TestIPv4HealListFailure(t *testing.T) {
+// TestIPv4HealListFailureSkipsTheSweep pins the shell sweep's behaviour: an
+// lxc list that fails while LXD restarts or refreshes ends the run cleanly,
+// so the minutely unit does not flap to failed.
+func TestIPv4HealListFailureSkipsTheSweep(t *testing.T) {
 	runner := hosttest.New(t)
 	runner.On("lxc list").Fail(1, "lxd unavailable")
-	if err := NewIPv4Heal(runner, &bytes.Buffer{}).Sweep(context.Background()); err == nil {
-		t.Fatal("expected the listing failure")
+	var out bytes.Buffer
+	if err := NewIPv4Heal(runner, &out).Sweep(context.Background()); err != nil {
+		t.Fatalf("a listing failure failed the sweep: %v", err)
+	}
+	if !strings.Contains(out.String(), "could not list containers; skipping this sweep") {
+		t.Fatalf("listing failure not logged:\n%s", out.String())
+	}
+	if runner.Ran("lxc exec") || runner.Ran("lxc info") {
+		t.Fatalf("swept without a listing: %v", runner.Calls())
 	}
 }
 

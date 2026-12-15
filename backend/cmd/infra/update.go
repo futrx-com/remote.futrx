@@ -91,7 +91,9 @@ Updates an installed host. The application kind deploys the frontend and
 backend of a release in the installed MAJOR.MINOR line. The infrastructure
 kind selects the release, hands over to its own remote-infra when that moves
 the checkout, converges host dependencies and configuration like install,
-rebuilds the base image and recycles eligible workspaces onto it.
+rebuilds the base image and recycles eligible workspaces onto it. A release
+that predates remote-infra (0.47.0 or earlier) is handed to its own
+infra/update.sh instead.
 
 Flags:
   --ref=<ref>        release tag (or QA ref) to update to; default: latest release
@@ -114,9 +116,14 @@ FUTRX_UPDATE_REEXECED is accepted and ignored: the release is selected again,
 which leaves a checkout already at the ref where it is.
 `
 
-// legacySelectedRefVariable carries the selected ref from updaters before
-// the Go updater, which re-executed infra/update.sh with it.
-const legacySelectedRefVariable = "FUTRX_UPDATE_SELECTED_REF"
+const (
+	// legacySelectedRefVariable carries the selected ref from updaters before
+	// the Go updater, which re-executed infra/update.sh with it.
+	legacySelectedRefVariable = "FUTRX_UPDATE_SELECTED_REF"
+	// legacyReexecVariable marks infra/update.sh before the Go updater as
+	// re-executed from its selected checkout.
+	legacyReexecVariable = "FUTRX_UPDATE_REEXECED"
+)
 
 // runUpdate is the update subcommand.
 func runUpdate(ctx context.Context, args []string) error {
@@ -156,6 +163,9 @@ func parseUpdateOptions(args []string) (updateOptions, error) {
 		selected:       parsed.flags["selected"],
 	}
 	if len(parsed.positional) == 1 {
+		if err := checkHostname(parsed.positional[0]); err != nil {
+			return updateOptions{}, err
+		}
 		options.hostname = parsed.positional[0]
 	}
 	switch options.kind {
@@ -345,4 +355,30 @@ func (o updateOptions) inheritSelectedRef(selected string) updateOptions {
 // handoffEnv needs nothing beyond this process's environment.
 func (o updateOptions) handoffEnv() []string {
 	return nil
+}
+
+// legacyHandoff hands a release that predates remote-infra to its own
+// infra/update.sh the way that release's updater re-executed itself after
+// selecting it: FUTRX_UPDATE_REEXECED=1 with FUTRX_UPDATE_SELECTED_REF makes
+// it converge the checked-out release without selecting again. The ref
+// travels in the environment; the hostname and flags are passed on, and
+// FUTRX_INSTALL_DIR, FUTRX_LEGACY_INSTALL_DIR and FUTRX_UPDATE_PROGRESS_PATH
+// are inherited.
+func (o updateOptions) legacyHandoff(selection release.Selection) (shellHandoff, error) {
+	var args []string
+	if o.hostname != "" {
+		args = append(args, o.hostname)
+	}
+	if o.includeBusy {
+		args = append(args, "--include-busy")
+	}
+	if o.skipWorkspaces {
+		args = append(args, "--skip-workspaces")
+	}
+	return shellHandoff{
+		script: filepath.Join("infra", "update.sh"),
+		role:   "shell updater",
+		args:   args,
+		env:    []string{legacyReexecVariable + "=1", legacySelectedRefVariable + "=" + selection.Ref},
+	}, nil
 }

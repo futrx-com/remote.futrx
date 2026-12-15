@@ -28,6 +28,10 @@ type Selection struct {
 	// Moved reports that HEAD changed, so the code now on disk is not the
 	// code the caller runs.
 	Moved bool
+	// Legacy reports that Commit predates remote-infra (it has no
+	// InfraEntryPoint), so only that release's own shell entry points can
+	// converge it.
+	Legacy bool
 }
 
 var (
@@ -50,15 +54,30 @@ const (
 	// shortSHALength is how many hex digits of a candidate commit a qa-
 	// version carries.
 	shortSHALength = 12
+	// InfraEntryPoint is the remote-infra command's main package file. A
+	// release without it predates remote-infra.
+	InfraEntryPoint = "backend/cmd/infra/main.go"
 )
 
-// Select moves the checkout to the release an install or update converges.
-// It fetches origin's tags, pruning withdrawn ones, so a retracted release is
-// never selected. requested may be a release tag, a branch or a commit; a tag
-// wins over a branch of the same name, and a ref missing locally (such as a
-// candidate commit) is fetched. Without requested, the highest complete
-// numeric release tag is selected, never an untagged main.
+// Select moves the checkout to the release an install or update converges:
+// Resolve, then MoveTo.
 func (c Checkout) Select(ctx context.Context, requested string) (Selection, error) {
+	selection, err := c.Resolve(ctx, requested)
+	if err != nil {
+		return Selection{}, err
+	}
+	return c.MoveTo(ctx, selection)
+}
+
+// Resolve chooses the release an install or update converges without moving
+// the checkout. It fetches origin's tags, pruning withdrawn ones, so a
+// retracted release is never selected. requested may be a release tag, a
+// branch or a commit; a tag wins over a branch of the same name, and a ref
+// missing locally (such as a candidate commit) is fetched. Without requested,
+// the highest complete numeric release tag is selected, never an untagged
+// main. Legacy is set when the commit predates remote-infra, so a caller can
+// refuse it before anything changes.
+func (c Checkout) Resolve(ctx context.Context, requested string) (Selection, error) {
 	refs := c.Repo.Refs()
 	previous, err := refs.Head(ctx)
 	if err != nil {
@@ -81,10 +100,21 @@ func (c Checkout) Select(ctx context.Context, requested string) (Selection, erro
 	if selection.Commit, err = refs.Ensure(ctx, selection.Ref); err != nil {
 		return Selection{}, err
 	}
+	hasInfra, err := refs.Contains(ctx, selection.Commit, InfraEntryPoint)
+	if err != nil {
+		return Selection{}, err
+	}
+	selection.Legacy = !hasInfra
+	return selection, nil
+}
+
+// MoveTo resets the checkout to the resolved selection's commit and returns
+// the selection with Moved set.
+func (c Checkout) MoveTo(ctx context.Context, selection Selection) (Selection, error) {
 	if err := c.Repo.ResetHard(ctx, selection.Commit); err != nil {
 		return Selection{}, err
 	}
-	selection.Moved = selection.Commit != previous
+	selection.Moved = selection.Commit != selection.Previous
 	return selection, nil
 }
 

@@ -23,6 +23,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/migration"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/network"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/release"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/shellquote"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/sshd"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/swap"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/systemd"
@@ -68,7 +69,7 @@ type installer struct {
 // hand-off asks the installer to converge. The flags they render
 // (selectedArgs) are a cross-release contract.
 type installOptions struct {
-	// hostname is the public hostname, already validated by install.sh.
+	// hostname is the public hostname, a DNS name (checkHostname).
 	hostname string
 	// installDir is the installed checkout.
 	installDir string
@@ -128,7 +129,9 @@ const installUsage = `Usage: remote-infra install --hostname=<host> --install-di
 Converges the host after infra/install.sh has bootstrapped it. Unless
 --selected is given, it first selects the release (--checkout-ref, or the
 latest release tag) and, when that moves the checkout, hands over to the
-selected release's own remote-infra.
+selected release's own remote-infra. A release that predates remote-infra
+(0.47.0 or earlier) is refused before the checkout moves; install it with
+that release's own installer.
 
 Options:
   --service-port=<port>      backend loopback port (default 7682)
@@ -144,9 +147,14 @@ Options:
 one with it, so these options must stay backward compatible.
 `
 
-// googleSecretVariable carries the Google client secret, which never
-// appears in argv.
-const googleSecretVariable = "FUTRX_GOOGLE_CLIENT_SECRET"
+const (
+	// googleSecretVariable carries the Google client secret, which never
+	// appears in argv.
+	googleSecretVariable = "FUTRX_GOOGLE_CLIENT_SECRET"
+	// legacyInstallerBaseURL serves a release's own infra/install.sh by
+	// commit, for releases that predate remote-infra.
+	legacyInstallerBaseURL = "https://raw.githubusercontent.com/futrx-com/remote.futrx"
+)
 
 // runInstall is the install subcommand.
 func runInstall(ctx context.Context, args []string) error {
@@ -206,6 +214,9 @@ func parseInstallOptions(args []string, secret string) (installOptions, error) {
 		return installOptions{}, err
 	}
 	if err := requireValues(parsed, "hostname", "install-dir"); err != nil {
+		return installOptions{}, err
+	}
+	if err := checkHostname(parsed.values["hostname"]); err != nil {
 		return installOptions{}, err
 	}
 	options := installOptions{
@@ -314,13 +325,15 @@ func (i *installer) Run(ctx context.Context) error {
 
 // installBootUnits renders the units that run remote-infra at boot before
 // anything else, so a failed convergence followed by a reboot still finds
-// them. Hosts upgraded from the shell installer have units pointing at
-// scripts the new checkout no longer has (infra/lib/container-forwarding.sh,
-// /usr/local/sbin/lxc-ipv4-heal); on a Docker host that reboots with them,
-// FORWARD stays DROP and every container loses IPv4. The forwarding unit is
-// installed unconditionally: it needs no LXD and does nothing where FORWARD is
-// unrestricted. The IPv4 heal units are only rewritten when present;
-// installIPv4Heal installs them once LXD and the base image exist.
+// them. Hosts upgraded from the shell installer have units pointing at the
+// shell scripts (infra/lib/container-forwarding.sh, kept only as a legacy
+// copy for the window before this runs, and /usr/local/sbin/lxc-ipv4-heal,
+// which installIPv4Heal removes); on a Docker host that reboots without a
+// working forwarding unit, FORWARD stays DROP and every container loses
+// IPv4. The forwarding unit is installed unconditionally: it needs no LXD and
+// does nothing where FORWARD is unrestricted. The IPv4 heal units are only
+// rewritten when present; installIPv4Heal installs them once LXD and the base
+// image exist.
 func (i *installer) installBootUnits(ctx context.Context) error {
 	values := i.templateValues()
 	i.console.Step("Rendering boot units")
@@ -379,9 +392,9 @@ func (i *installer) checkDNS(ctx context.Context) error {
 	return nil
 }
 
-// convergeHostDependencies refreshes the package lists, installs missing
-// base packages, provisions swap, Node, Caddy, LXD and container networking,
-// and returns the template values the later steps render.
+// convergeHostDependencies refreshes the package lists, installs (and so
+// upgrades) the base packages, provisions swap, Node, Caddy, LXD and container
+// networking, and returns the template values the later steps render.
 func (i *installer) convergeHostDependencies(ctx context.Context) (templateValues, error) {
 	values := i.templateValues()
 	// Always refresh, as the shell installer did: an installed package's
@@ -389,7 +402,9 @@ func (i *installer) convergeHostDependencies(ctx context.Context) (templateValue
 	if err := i.apt.Refresh(ctx); err != nil {
 		return values, i.fail(err, "APT package list refresh failed.")
 	}
-	if err := i.apt.InstallMissing(ctx, basePackages...); err != nil {
+	// Installed unconditionally, as the shell installer did: apt-get install
+	// also upgrades them, keeping ca-certificates, openssl and curl current.
+	if err := i.apt.Install(ctx, basePackages...); err != nil {
 		return values, i.fail(err, "Base package installation failed.")
 	}
 	// Several dev servers starting at once produce a short RSS spike a
@@ -966,6 +981,22 @@ func (o installOptions) selectedArgs(ref string) []string {
 // not proof an immutable release was selected.
 func (o installOptions) needsSelection() bool {
 	return !o.selected || o.checkoutRef == ""
+}
+
+// legacyHandoff refuses a release that predates remote-infra before the
+// checkout moves. Its installer expects its credentials on an inherited
+// descriptor, which is not worth keeping for a downgrade, so the operator
+// runs that release's own installer instead. That installer only selects a
+// full commit SHA, so the command names the resolved commit.
+func (o installOptions) legacyHandoff(selection release.Selection) (shellHandoff, error) {
+	command := fmt.Sprintf("curl -fsSL %s/%s/infra/install.sh | sudo bash -s -- %s --ref=%s",
+		legacyInstallerBaseURL, selection.Commit, shellquote.Quote(o.hostname), selection.Commit)
+	if o.skipDNSCheck {
+		command += " --skip-dns-check"
+	}
+	return shellHandoff{}, fmt.Errorf("%s predates remote-infra, so this installer cannot install it; the checkout was not changed.\n"+
+		"Run that release's own installer instead (add --google-client-id/--google-client-secret if you use Google sign-in):\n  %s",
+		selection.Ref, command)
 }
 
 // handoffEnv passes the Google client secret on in the environment.

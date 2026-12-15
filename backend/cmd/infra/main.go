@@ -27,8 +27,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
+	"regexp"
 	"sort"
 	"strings"
 	"syscall"
@@ -63,6 +65,10 @@ type argumentSpec struct {
 	// flags are boolean options.
 	flags []string
 }
+
+// ipLiteralHostnamePattern matches what infra/install.sh rejects as a
+// hostname: a dotted IPv4 address or a bracketed IPv6 one.
+var ipLiteralHostnamePattern = regexp.MustCompile(`^([0-9]{1,3}\.){3}[0-9]{1,3}$|^\[.*\]$`)
 
 // commands are the subcommands by name.
 var commands = map[string]command{
@@ -146,6 +152,18 @@ func parseArguments(args []string, spec argumentSpec, unknownStatus int) (argume
 		}
 	}
 	return parsed, nil
+}
+
+// checkHostname rejects an IP address given as the public hostname, as
+// infra/install.sh does. Let's Encrypt rejects IP identifiers: a Caddyfile
+// with an IP hostname loads but never gets a certificate, taking the site
+// down silently.
+func checkHostname(hostname string) error {
+	if !ipLiteralHostnamePattern.MatchString(hostname) && net.ParseIP(hostname) == nil {
+		return nil
+	}
+	return fmt.Errorf("hostname must be a DNS name, not an IP address (got: %s)\n"+
+		"  Let's Encrypt cannot issue certs for IPs and your site will lose TLS.", hostname)
 }
 
 // requireRoot fails unless the process runs as root, with the shell's

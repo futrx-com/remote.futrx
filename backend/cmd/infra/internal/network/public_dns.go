@@ -45,6 +45,10 @@ const (
 	ipEndpointTimeout = 5 * time.Second
 	// responseLimit bounds how much of a response body is read.
 	responseLimit = 1 << 20
+	// ipEndpointUserAgent identifies the public-IP echo requests as curl, as
+	// the shell installer's were: ifconfig.me answers other clients, such as
+	// browsers, with an HTML page instead of the bare address.
+	ipEndpointUserAgent = "curl/8"
 )
 
 var (
@@ -86,7 +90,7 @@ func NewPublicDNS() PublicDNS {
 // have come from /etc/hosts.
 func (p PublicDNS) ResolveA(ctx context.Context, name string) ([]string, error) {
 	for _, resolver := range p.Resolvers {
-		body, err := p.get(ctx, p.Client, resolver+"?name="+url.QueryEscape(name)+"&type=A", dohTimeout, "application/dns-json")
+		body, err := p.get(ctx, p.Client, resolver+"?name="+url.QueryEscape(name)+"&type=A", dohTimeout, http.Header{"Accept": {"application/dns-json"}})
 		if err != nil || !strings.Contains(body, `"Status"`) {
 			continue
 		}
@@ -110,35 +114,40 @@ func (p PublicDNS) ResolveA(ctx context.Context, name string) ([]string, error) 
 }
 
 // ServerIPv4 returns this server's public IPv4 address from the first echo
-// endpoint that answers, or "" when none does.
+// endpoint that answers with one, or "" when none does. An answer that is not
+// an IPv4 address, such as an HTML error or captive-portal page, counts as no
+// answer.
 func (p PublicDNS) ServerIPv4(ctx context.Context) string {
 	client := p.IPClient
 	if client == nil {
 		client = p.Client
 	}
 	for _, endpoint := range p.IPEndpoints {
-		body, err := p.get(ctx, client, endpoint, ipEndpointTimeout, "")
+		body, err := p.get(ctx, client, endpoint, ipEndpointTimeout, http.Header{"User-Agent": {ipEndpointUserAgent}})
 		if err != nil {
 			continue
 		}
-		if address := strings.Join(strings.Fields(body), ""); address != "" {
-			return address
+		address := strings.Join(strings.Fields(body), "")
+		if ip := net.ParseIP(address); ip != nil && ip.To4() != nil {
+			return ip.String()
 		}
 	}
 	return ""
 }
 
-// get fetches target within timeout and fails on HTTP error statuses, as
-// `curl -f` does.
-func (PublicDNS) get(ctx context.Context, client *http.Client, target string, timeout time.Duration, accept string) (string, error) {
+// get fetches target with header within timeout and fails on HTTP error
+// statuses, as `curl -f` does.
+func (PublicDNS) get(ctx context.Context, client *http.Client, target string, timeout time.Duration, header http.Header) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return "", err
 	}
-	if accept != "" {
-		request.Header.Set("Accept", accept)
+	for name, values := range header {
+		for _, value := range values {
+			request.Header.Add(name, value)
+		}
 	}
 	if client == nil {
 		client = http.DefaultClient

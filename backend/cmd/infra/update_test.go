@@ -328,3 +328,25 @@ func TestHostEnvironmentRejectsAnUnsupportedDistribution(t *testing.T) {
 		t.Fatalf("distribution = %q, %v", id, err)
 	}
 }
+
+// TestOptionsRejectAnIPAddressAsHostname pins install.sh's check in the Go
+// option parsing: an explicit hostname must be a DNS name.
+func TestOptionsRejectAnIPAddressAsHostname(t *testing.T) {
+	for _, hostname := range []string{"192.0.2.1", "[2001:db8::1]", "2001:db8::1"} {
+		_, err := parseInstallOptions([]string{"--hostname=" + hostname, "--install-dir=/opt/remote.futrx"}, "")
+		if err == nil || !strings.Contains(err.Error(), "hostname must be a DNS name, not an IP address (got: "+hostname+")") {
+			t.Errorf("install --hostname=%s: err = %v", hostname, err)
+		}
+		if _, err := parseUpdateOptions([]string{hostname, "--ref=0.5.0"}); err == nil || !strings.Contains(err.Error(), "not an IP address") {
+			t.Errorf("update %s: err = %v", hostname, err)
+		}
+	}
+	for _, hostname := range []string{"remote.example.com", "1.2.3.4.example.com"} {
+		if _, err := parseInstallOptions([]string{"--hostname=" + hostname, "--install-dir=/opt/remote.futrx"}, ""); err != nil {
+			t.Errorf("install --hostname=%s: %v", hostname, err)
+		}
+		if _, err := parseUpdateOptions([]string{hostname}); err != nil {
+			t.Errorf("update %s: %v", hostname, err)
+		}
+	}
+}

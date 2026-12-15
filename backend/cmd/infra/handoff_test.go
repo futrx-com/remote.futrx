@@ -1,8 +1,8 @@
 package main
 
 import (
+	"bytes"
 	"context"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,13 +25,17 @@ type execCall struct {
 	env  []string
 }
 
-// handoffFixture is an installation cloned from main whose origin has an
-// older release 0.1.0 and the latest release 0.2.0, each pinning its own Go.
+// handoffFixture is an installation cloned from main whose origin has a
+// shell-only release 0.0.1 that predates remote-infra, an older release
+// 0.1.0 and the latest release 0.2.0, each pinning its own Go.
 type handoffFixture struct {
 	install   string
+	legacy    string
+	main      string
 	runner    *hosttest.Runner
 	toolchain *fakeToolchain
 	execs     []execCall
+	out       *bytes.Buffer
 }
 
 // Ensure records version.
@@ -44,26 +48,29 @@ func (f *fakeToolchain) Ensure(_ context.Context, version string) error {
 func newHandoffFixture(t *testing.T) *handoffFixture {
 	t.Helper()
 	origin, install := releaseCheckout(t)
-	release := func(goVersion string, tags ...string) {
+	writeFile(t, filepath.Join(origin, "infra", "update.sh"), "#!/usr/bin/env bash\n", 0o755)
+	runGit(t, origin, "add", "infra/update.sh")
+	legacy := commit(t, origin, "shell release", "0.0.1")
+	writeFile(t, filepath.Join(origin, release.InfraEntryPoint), "package main\n", 0o644)
+	runGit(t, origin, "add", release.InfraEntryPoint)
+	publish := func(goVersion string, tags ...string) string {
 		writeFile(t, filepath.Join(origin, "infra", "versions.env"), "NODE_MAJOR=24\nGO_VERSION="+goVersion+"\n", 0o644)
 		runGit(t, origin, "add", "infra/versions.env")
-		commit(t, origin, "release "+goVersion, tags...)
+		return commit(t, origin, "release "+goVersion, tags...)
 	}
-	release("1.24.0", "0.1.0")
-	release("1.25.0", "0.2.0")
-	release("1.26.0")
+	publish("1.24.0", "0.1.0")
+	publish("1.25.0", "0.2.0")
+	tip := publish("1.26.0")
 	runGit(t, filepath.Dir(install), "clone", "--quiet", "--branch", "main", origin, install)
-	if err := os.MkdirAll(filepath.Join(install, "backend"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	f := &handoffFixture{install: install, runner: hosttest.New(t), toolchain: &fakeToolchain{}}
+	f := &handoffFixture{install: install, legacy: legacy, main: tip, runner: hosttest.New(t), toolchain: &fakeToolchain{}}
 	f.runner.On("go build").Do(buildOutput("selected remote-infra"))
 	return f
 }
 
 // handoff returns the hand-off over the fixture.
 func (f *handoffFixture) handoff() handoff {
-	console, _, _ := testConsole()
+	console, out, _ := testConsole()
+	f.out = out
 	r := gitRunner{f.runner}
 	return handoff{
 		checkout:   release.Checkout{Repo: git.Open(r, f.install)},
@@ -212,5 +219,66 @@ func TestInstallSelectsUnlessTheRefIsSelected(t *testing.T) {
 		if got := tc.options.needsSelection(); got != tc.want {
 			t.Errorf("%+v needsSelection = %v, want %v", tc.options, got, tc.want)
 		}
+	}
+}
+
+// TestUpdateHandsAReleaseBeforeRemoteInfraToItsShellUpdater pins a rollback
+// to a release without backend/cmd/infra: the checkout moves to it and its
+// own infra/update.sh runs the way that release's updater re-executed itself,
+// with nothing built.
+func TestUpdateHandsAReleaseBeforeRemoteInfraToItsShellUpdater(t *testing.T) {
+	f := newHandoffFixture(t)
+	f.runner.Have("bash")
+	t.Setenv("FUTRX_UPDATE_SELECTED_REF", "stale")
+	t.Setenv("FUTRX_UPDATE_PROGRESS_PATH", "/run/progress.json")
+	options := updateOptions{hostname: "remote.example.com", kind: release.KindInfrastructure, ref: "0.0.1", includeBusy: true, skipWorkspaces: true}
+	selection, err := f.handoff().SelectRelease(context.Background(), "0.0.1", options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !selection.Legacy || runGit(t, f.install, "rev-parse", "HEAD") != f.legacy {
+		t.Fatalf("selection = %+v; want the checkout moved to the shell release", selection)
+	}
+	if f.runner.Ran("go build") || len(f.toolchain.versions) != 0 {
+		t.Fatal("a release without remote-infra was built")
+	}
+	if !strings.Contains(f.out.String(), "0.0.1 predates remote-infra; handing over to its shell updater") {
+		t.Fatalf("output = %q", f.out.String())
+	}
+	want := []string{"/usr/bin/bash", filepath.Join(f.install, "infra", "update.sh"), "remote.example.com", "--include-busy", "--skip-workspaces"}
+	if len(f.execs) != 1 || f.execs[0].path != "/usr/bin/bash" || !slices.Equal(f.execs[0].argv, want) {
+		t.Fatalf("execs = %+v, want argv %q", f.execs, want)
+	}
+	env := f.execs[0].env
+	for _, entry := range []string{"FUTRX_UPDATE_REEXECED=1", "FUTRX_UPDATE_SELECTED_REF=0.0.1", "FUTRX_UPDATE_PROGRESS_PATH=/run/progress.json"} {
+		if !slices.Contains(env, entry) {
+			t.Errorf("environment lacks %s", entry)
+		}
+	}
+	if slices.Contains(env, "FUTRX_UPDATE_SELECTED_REF=stale") {
+		t.Error("the inherited selected ref was not replaced")
+	}
+}
+
+// TestInstallRefusesAReleaseBeforeRemoteInfraWithoutMoving pins that install
+// names the release's own installer and leaves the checkout where it was.
+func TestInstallRefusesAReleaseBeforeRemoteInfraWithoutMoving(t *testing.T) {
+	f := newHandoffFixture(t)
+	f.runner.Have("bash")
+	options := installOptions{hostname: "remote.example.com", installDir: f.install, servicePort: "7682", osID: "ubuntu", skipDNSCheck: true}
+	_, err := f.handoff().SelectRelease(context.Background(), "0.0.1", options)
+	if err == nil {
+		t.Fatal("install accepted a release without remote-infra")
+	}
+	wantCommand := "curl -fsSL https://raw.githubusercontent.com/futrx-com/remote.futrx/" + f.legacy +
+		"/infra/install.sh | sudo bash -s -- remote.example.com --ref=" + f.legacy + " --skip-dns-check"
+	if !strings.Contains(err.Error(), "0.0.1 predates remote-infra") || !strings.Contains(err.Error(), wantCommand) {
+		t.Fatalf("err = %v\nwant it to name %s", err, wantCommand)
+	}
+	if head := runGit(t, f.install, "rev-parse", "HEAD"); head != f.main {
+		t.Fatalf("refusal moved the checkout to %s", head)
+	}
+	if len(f.execs) != 0 || f.runner.Ran("go build") {
+		t.Fatalf("refusal handed over: %+v", f.execs)
 	}
 }

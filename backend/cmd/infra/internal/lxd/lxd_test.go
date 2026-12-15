@@ -137,7 +137,11 @@ func TestConvergeInstallsSnapOnFreshHost(t *testing.T) {
 	runner.On("snap wait system seed.loaded").Fail(1, "not seeded").Once()
 	runner.On("snap install lxd")
 	runner.On("lxc network show lxdbr0").Fail(1, "not found")
-	runner.On("lxd init --auto")
+	var initPath string
+	runner.On("lxd init --auto").Do(func(host.Command) (string, error) {
+		initPath = os.Getenv("PATH")
+		return "", nil
+	})
 	runner.On("lxc version --format=csv").Fail(1, "unreachable")
 	var out bytes.Buffer
 	if err := installer(runner, "ubuntu", unprivileged, &out).Converge(context.Background()); err != nil {
@@ -146,8 +150,11 @@ func TestConvergeInstallsSnapOnFreshHost(t *testing.T) {
 	if seeded.Times() != 1 {
 		t.Fatalf("snap seed wait did not retry until seeded (%d successes)", seeded.Times())
 	}
-	if got := os.Getenv("PATH"); got != "/snap/bin:/usr/bin" {
-		t.Fatalf("PATH = %q", got)
+	if initPath != "/snap/bin:/usr/bin" {
+		t.Fatalf("PATH during lxd init = %q, want the snap's commands first", initPath)
+	}
+	if got := os.Getenv("PATH"); got != "/usr/bin" {
+		t.Fatalf("PATH after Converge = %q; /snap/bin leaked ahead of the caller's PATH", got)
 	}
 	if runner.Ran("lxc profile") {
 		t.Fatal("pinned the idmap on a non-nested host")
@@ -172,5 +179,15 @@ func TestConvergeIsQuietWhenInstalledAndInitialized(t *testing.T) {
 		if runner.Ran(unwanted) {
 			t.Errorf("ran %s on a converged host", unwanted)
 		}
+	}
+	// An update converges LXD and then runs the workspace upgrade in the
+	// same process; repeated convergence must not stack /snap/bin either.
+	for range 2 {
+		if err := installer(runner, "ubuntu", unprivileged, &out).Converge(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := os.Getenv("PATH"); got != "/usr/bin" {
+		t.Fatalf("PATH after Converge = %q, want the caller's", got)
 	}
 }

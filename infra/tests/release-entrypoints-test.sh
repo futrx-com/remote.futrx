@@ -100,6 +100,17 @@ if grep -q 'test-token' "$TEST_DIR/fresh.env" "$TEST_DIR/fresh.argv" "$TEST_DIR/
     fail "installer exposed a credential in argv, the environment or its output"
 fi
 
+# GOOGLE_CLIENT_SECRET in the environment works like --google-client-secret,
+# as GITHUB_TOKEN does for --github-token, and stays out of the environment
+# remote-infra inherits under its own name.
+GOOGLE_CLIENT_SECRET=env-secret run_install envsecret remote.example.com --skip-dns-check \
+    --google-client-id=test-client || fail "install with an environment secret failed: $(cat "$TEST_DIR/envsecret.log")"
+grep -Fxq 'FUTRX_GOOGLE_CLIENT_SECRET=env-secret' "$TEST_DIR/envsecret.env" ||
+    fail "GOOGLE_CLIENT_SECRET from the environment did not reach remote-infra"
+if grep -q '^GOOGLE_CLIENT_SECRET=' "$TEST_DIR/envsecret.env" || grep -q 'env-secret' "$TEST_DIR/envsecret.argv"; then
+    fail "GOOGLE_CLIENT_SECRET leaked into remote-infra's argv or environment"
+fi
+
 # An existing checkout on a narrow refspec moves to main and keeps fetching it.
 mkdir -p "$TEST_DIR/narrow/opt"
 git clone --quiet --branch qa --single-branch "$ORIGIN" "$TEST_DIR/narrow/opt/remote.futrx"
@@ -206,5 +217,32 @@ for variable in FUTRX_INSTALL_DIR=/opt/remote.futrx FUTRX_LEGACY_INSTALL_DIR=/op
     FUTRX_UPDATE_REEXECED=1 FUTRX_UPDATE_PROGRESS_PATH=/tmp/progress.json FUTRX_UPDATE_SELECTED_REF=0.21.0; do
     grep -Fxq "$variable" "$TEST_DIR/update.env" || fail "update.sh did not forward $variable"
 done
+
+# ───────────────── legacy boot unit ─────────────────
+
+# CROSS-RELEASE CONTRACT: futrx-lxd-forward.service units rendered by releases
+# <= 0.47.0 run `/bin/bash <install>/infra/lib/container-forwarding.sh --apply
+# <bridge>` until remote-infra rewrites them. The script must exist, parse,
+# and apply on its own (it sources nothing).
+FORWARDING_SCRIPT="$INFRA_DIR/lib/container-forwarding.sh"
+[ -f "$FORWARDING_SCRIPT" ] && [ -x "$FORWARDING_SCRIPT" ] ||
+    fail "the legacy forwarding script for old futrx-lxd-forward.service units is missing"
+bash -n "$FORWARDING_SCRIPT" || fail "the legacy forwarding script does not parse"
+mkdir -p "$TEST_DIR/iptables-bin"
+cat > "$TEST_DIR/iptables-bin/iptables" <<STUB
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$TEST_DIR/iptables.calls"
+case "\$*" in
+    "-S FORWARD") printf -- '-P FORWARD DROP\n' ;;
+    "-S DOCKER-USER") exit 1 ;;
+    "-C "*) exit 1 ;;
+esac
+STUB
+chmod +x "$TEST_DIR/iptables-bin/iptables"
+(cd "$TEST_DIR" && PATH="$TEST_DIR/iptables-bin:$PATH" /bin/bash "$FORWARDING_SCRIPT" --apply lxdbr0) \
+    >"$TEST_DIR/forwarding.out" 2>&1 || fail "the legacy forwarding unit command failed: $(cat "$TEST_DIR/forwarding.out")"
+grep -Fxq -- '-I FORWARD -i lxdbr0 -j ACCEPT' "$TEST_DIR/iptables.calls" &&
+    grep -Fxq -- '-I FORWARD -o lxdbr0 -j ACCEPT' "$TEST_DIR/iptables.calls" ||
+    fail "the legacy forwarding script did not accept the bridge: $(cat "$TEST_DIR/iptables.calls")"
 
 echo "Production release entrypoint tests passed"

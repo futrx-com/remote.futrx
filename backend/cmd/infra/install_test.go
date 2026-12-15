@@ -57,7 +57,6 @@ func newInstallFixture(t *testing.T) *installFixture {
 	}
 	r := f.runner
 	r.Have("caddy", "lxc", "loginctl")
-	r.On("dpkg-query -W").Return("install ok installed")
 	node := harnessprovisioning.MustPin("NODE_MIN_VERSION")
 	r.On("node -p process.versions.node").Return(node + "\n")
 	r.On("dpkg --compare-versions")
@@ -101,6 +100,7 @@ func newInstallFixture(t *testing.T) *installFixture {
 		return "", nil
 	})
 	r.On("/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq")
+	r.On("/usr/bin/apt-get install -y -qq")
 	return f
 }
 
@@ -156,7 +156,8 @@ func TestInstallConvergesAFreshHost(t *testing.T) {
 	calls := f.runner.Calls()
 	order := []string{
 		"systemctl daemon-reload", "systemctl enable --now futrx-lxd-forward.service",
-		"/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq", "dpkg-query -W",
+		"/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq",
+		"/usr/bin/apt-get install -y -qq " + strings.Join(basePackages, " "),
 		"node -p", "ss -tln", "snap list lxd", "iptables -S FORWARD", "lxc network set lxdbr0 raw.dnsmasq",
 		"go run ./cmd/install-host-agents --prefix " + filepath.Join(f.install, "data", "host-clis"),
 		"npm install", "go build -trimpath -ldflags=-s -w -X main.buildVersion=0.30.0",
@@ -326,16 +327,16 @@ func TestInstallBootUnitsDoNotNeedLXD(t *testing.T) {
 	}
 }
 
-func TestInstallRefreshesAPTOnAConvergedHost(t *testing.T) {
+func TestInstallRefreshesAndUpgradesBasePackagesOnAConvergedHost(t *testing.T) {
 	f := newInstallFixture(t)
 	if err := f.installer(installOptions{checkoutRef: "0.30.0"}).Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if !f.runner.Ran("/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq") {
-		t.Fatal("package lists were not refreshed when every base package is installed")
-	}
-	if f.runner.Ran("/usr/bin/apt-get install") {
-		t.Fatal("installed packages that are already installed")
+	calls := f.runner.Calls()
+	refresh := indexOf(calls, "/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq")
+	install := indexOf(calls, "/usr/bin/apt-get install -y -qq "+strings.Join(basePackages, " "))
+	if refresh < 0 || install < refresh {
+		t.Fatalf("base packages were not installed after the refresh on a converged host:\n%s", strings.Join(calls, "\n"))
 	}
 }
 

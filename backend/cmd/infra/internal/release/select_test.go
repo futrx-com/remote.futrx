@@ -3,6 +3,7 @@ package release
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -10,23 +11,36 @@ import (
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
 )
 
-// selectFixture is an origin with two releases on one commit and an
-// untagged main after them, and an installation cloned shallowly from main
-// the way install.sh bootstraps it.
+// selectFixture is an origin with an untagged commit that predates
+// remote-infra, two releases on one commit and an untagged main after them,
+// and an installation cloned shallowly from main the way install.sh
+// bootstraps it.
 type selectFixture struct {
 	origin   string
 	install  string
+	legacy   string
 	released string
 	main     string
 }
 
-// newSelectFixture publishes 0.21.0 and 0.21.1 on one commit, then an
-// unreleased commit on main, and clones main.
+// newSelectFixture commits a tree without remote-infra, adds it and
+// publishes 0.21.0 and 0.21.1 on one commit, then an unreleased commit on
+// main, and clones main.
 func newSelectFixture(t *testing.T) selectFixture {
 	t.Helper()
 	f := selectFixture{origin: newRepo(t)}
 	gitRun(t, f.origin, "checkout", "--quiet", "-b", "main")
-	gitRun(t, f.origin, "commit", "--quiet", "--allow-empty", "-m", "release")
+	gitRun(t, f.origin, "commit", "--quiet", "--allow-empty", "-m", "shell installer")
+	f.legacy = gitOut(t, f.origin, "rev-parse", "HEAD")
+	entryPoint := filepath.Join(f.origin, InfraEntryPoint)
+	if err := os.MkdirAll(filepath.Dir(entryPoint), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(entryPoint, []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, f.origin, "add", InfraEntryPoint)
+	gitRun(t, f.origin, "commit", "--quiet", "-m", "release")
 	f.released = gitOut(t, f.origin, "rev-parse", "HEAD")
 	gitRun(t, f.origin, "tag", "0.21.0")
 	gitRun(t, f.origin, "tag", "0.21.1")
@@ -116,5 +130,30 @@ func TestSelectWithoutAReleaseFails(t *testing.T) {
 	}
 	if f.head(t) != f.main {
 		t.Fatal("a failed selection moved the checkout")
+	}
+}
+
+func TestResolveFlagsAReleaseThatPredatesRemoteInfraWithoutMoving(t *testing.T) {
+	f := newSelectFixture(t)
+	gitRun(t, f.origin, "tag", "0.20.0", f.legacy)
+	selection, err := f.checkout().Resolve(context.Background(), "0.20.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Selection{Ref: "0.20.0", Commit: f.legacy, Previous: f.main, Legacy: true}
+	if selection != want {
+		t.Fatalf("selection = %+v, want %+v", selection, want)
+	}
+	if f.head(t) != f.main {
+		t.Fatal("resolving a release moved the checkout")
+	}
+	moved, err := f.checkout().MoveTo(context.Background(), selection)
+	if err != nil || !moved.Moved || f.head(t) != f.legacy {
+		t.Fatalf("MoveTo = %+v, %v, head %s; want the legacy release checked out", moved, err, f.head(t))
+	}
+
+	current, err := f.checkout().Resolve(context.Background(), "0.21.0")
+	if err != nil || current.Legacy || current.Commit != f.released {
+		t.Fatalf("Resolve(0.21.0) = %+v, %v; want a remote-infra release", current, err)
 	}
 }

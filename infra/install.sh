@@ -35,6 +35,8 @@
 #
 # Environment:
 #   GITHUB_TOKEN                     same as --github-token.
+#   GOOGLE_CLIENT_SECRET             same as --google-client-secret; keeps the
+#                                    secret out of shell history.
 #   FUTRX_INSTALL_DIR                override /opt/remote.futrx (QA/tests).
 #   FUTRX_LEGACY_INSTALL_DIR         override /opt/remote.futrx.dev (tests).
 #
@@ -91,12 +93,13 @@ remote_load_configuration() {
     CHECKOUT_REF="${FUTRX_CHECKOUT_REF:-}"
     CHECKOUT_SELECTED="${FUTRX_INSTALL_CHECKOUT_SELECTED:-0}"
     REBUILD_BASE_IMAGE="${FORCE_REBUILD_BASE_IMAGE:-}"
-    # Credentials stay unexported; the hand-off state is consumed here.
-    local github_token="${GITHUB_TOKEN:-}"
+    # Credentials stay unexported; the hand-off state is consumed here. The
+    # flags and an older installer's descriptor win over the environment.
+    local github_token="${GITHUB_TOKEN:-}" google_client_secret="${GOOGLE_CLIENT_SECRET:-}"
     unset GITHUB_TOKEN GOOGLE_CLIENT_SECRET FUTRX_CHECKOUT_REF FUTRX_INSTALL_CHECKOUT_SELECTED FORCE_REBUILD_BASE_IMAGE
     GITHUB_TOKEN="$github_token"
     GOOGLE_CLIENT_ID=""
-    GOOGLE_CLIENT_SECRET=""
+    GOOGLE_CLIENT_SECRET="$google_client_secret"
     if [ "${FUTRX_INSTALL_REEXEC_HAS_SECRETS:-0}" = "1" ]; then
         GITHUB_TOKEN="$FUTRX_INSTALL_REEXEC_GITHUB_TOKEN"
         GOOGLE_CLIENT_SECRET="$FUTRX_INSTALL_REEXEC_GOOGLE_CLIENT_SECRET"

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/git"
@@ -17,7 +18,9 @@ import (
 // release's own remote-infra: it installs that release's Go pin, builds its
 // backend/remote-infra, and execs it with the same options plus --selected.
 // Install and update share this one mechanism, so a release always converges
-// the host with its own code.
+// the host with its own code. A release that predates remote-infra (a
+// rollback to 0.47.0 or earlier) is converged by its own infra/update.sh
+// instead, or refused by install (handOverToShell).
 //
 // CROSS-RELEASE CONTRACT: an older remote-infra execs a newer one here.
 // `remote-infra install --selected` and `remote-infra update --selected`
@@ -39,6 +42,19 @@ type handoff struct {
 	exec func(path string, argv []string, env []string) error
 }
 
+// shellHandoff runs a selected release that predates remote-infra through
+// its own shell entry point, the way that release converged a host.
+type shellHandoff struct {
+	// script is the entry point, relative to the checkout.
+	script string
+	// role names the entry point in progress output.
+	role string
+	// args are the entry point's arguments.
+	args []string
+	// env are KEY=VALUE entries that replace any inherited value.
+	env []string
+}
+
 // goInstaller installs an exact Go release. gotool.Toolchain implements it.
 type goInstaller interface {
 	// Ensure makes the go on PATH run version.
@@ -54,6 +70,10 @@ type selectedCommand interface {
 	// handoffEnv returns KEY=VALUE entries the rerun needs beyond this
 	// process's environment, such as a secret this process removed from it.
 	handoffEnv() []string
+	// legacyHandoff returns how a selected release that predates
+	// remote-infra converges through its own shell entry point, or an error
+	// when the subcommand refuses such a release.
+	legacyHandoff(selection release.Selection) (shellHandoff, error)
 }
 
 // newHandoff returns the hand-off for the checkout at installDir.
@@ -70,10 +90,19 @@ func newHandoff(r host.Runner, console host.Console, installDir string) handoff 
 
 // SelectRelease moves the checkout to requested (or the latest release) and
 // returns the selection. When the checkout moved, it hands over to the
-// selected release instead and returns only if that fails.
+// selected release instead and returns only if that fails. A release that
+// predates remote-infra has no remote-infra to build: it is handed to its own
+// shell entry point when command can be (handOverToShell), and refused before
+// the checkout moves otherwise.
 func (h handoff) SelectRelease(ctx context.Context, requested string, command selectedCommand) (release.Selection, error) {
-	selection, err := h.checkout.Select(ctx, requested)
+	selection, err := h.checkout.Resolve(ctx, requested)
 	if err != nil {
+		return selection, err
+	}
+	if selection.Legacy {
+		return selection, h.handOverToShell(ctx, selection, command)
+	}
+	if selection, err = h.checkout.MoveTo(ctx, selection); err != nil {
 		return selection, err
 	}
 	h.console.Step("Selected checkout at %s (ref: %s)", h.installDir, selection.Ref)
@@ -81,6 +110,27 @@ func (h handoff) SelectRelease(ctx context.Context, requested string, command se
 		return selection, nil
 	}
 	return selection, h.handOver(ctx, selection.Ref, command)
+}
+
+// handOverToShell moves the checkout to a release that predates remote-infra
+// and replaces this process with that release's own shell entry point. When
+// command refuses such a release, it returns the refusal with the checkout
+// unmoved.
+func (h handoff) handOverToShell(ctx context.Context, selection release.Selection, command selectedCommand) error {
+	shell, err := command.legacyHandoff(selection)
+	if err != nil {
+		return err
+	}
+	bash, err := h.runner.LookPath("bash")
+	if err != nil {
+		return err
+	}
+	if _, err := h.checkout.MoveTo(ctx, selection); err != nil {
+		return err
+	}
+	h.console.Step("%s predates remote-infra; handing over to its %s", selection.Ref, shell.role)
+	argv := append([]string{bash, filepath.Join(h.installDir, shell.script)}, shell.args...)
+	return h.exec(bash, argv, replaceEnv(os.Environ(), shell.env))
 }
 
 // handOver builds the checked-out release's remote-infra with its own Go pin
@@ -122,4 +172,21 @@ func (h handoff) build(ctx context.Context) (string, error) {
 		return "", err
 	}
 	return binary, os.Rename(staged, binary)
+}
+
+// replaceEnv returns environ with each KEY=VALUE of entries set, replacing
+// any inherited value of KEY.
+func replaceEnv(environ, entries []string) []string {
+	replaced := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		key, _, _ := strings.Cut(entry, "=")
+		replaced[key] = true
+	}
+	result := make([]string, 0, len(environ)+len(entries))
+	for _, entry := range environ {
+		if key, _, _ := strings.Cut(entry, "="); !replaced[key] {
+			result = append(result, entry)
+		}
+	}
+	return append(result, entries...)
 }

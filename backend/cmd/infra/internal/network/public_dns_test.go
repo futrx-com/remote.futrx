@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -134,5 +135,35 @@ func TestServerIPv4UsesFirstAnsweringEndpoint(t *testing.T) {
 	dns.IPEndpoints = []string{down.URL}
 	if got := dns.ServerIPv4(context.Background()); got != "" {
 		t.Fatalf("ServerIPv4 with no answer = %q", got)
+	}
+}
+
+func TestServerIPv4SkipsAnswersThatAreNotIPv4(t *testing.T) {
+	var agents []string
+	answer := func(body string) string {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			agents = append(agents, r.Header.Get("User-Agent"))
+			_, _ = w.Write([]byte(body))
+		}))
+		t.Cleanup(server.Close)
+		return server.URL
+	}
+	dns := PublicDNS{IPClient: &http.Client{}, IPEndpoints: []string{
+		answer("<!DOCTYPE html>\n<html><body>203.0.113.9</body></html>\n"),
+		answer("2001:db8::1\n"),
+		answer("999.1.1.1\n"),
+		answer("203.0.113.7\n"),
+	}}
+	if got := dns.ServerIPv4(context.Background()); got != "203.0.113.7" {
+		t.Fatalf("ServerIPv4 = %q, want the first IPv4 answer", got)
+	}
+	for _, agent := range agents {
+		if !strings.HasPrefix(agent, "curl/") {
+			t.Fatalf("User-Agent = %q; the echo services answer curl with the bare address", agent)
+		}
+	}
+	dns.IPEndpoints = dns.IPEndpoints[:3]
+	if got := dns.ServerIPv4(context.Background()); got != "" {
+		t.Fatalf("ServerIPv4 with no IPv4 answer = %q", got)
 	}
 }

@@ -26,18 +26,15 @@ func TestGetPassesPackageCommandsThrough(t *testing.T) {
 	}
 }
 
-func TestInstallMissingInstallsOnlyMissingPackages(t *testing.T) {
+func TestInstallInstallsEveryPackageEvenWhenInstalled(t *testing.T) {
 	runner := hosttest.New(t)
-	runner.On("dpkg-query -W -f=${Status} git").Return("install ok installed")
-	runner.On("dpkg-query -W -f=${Status} jq").Fail(1, "no packages found matching jq")
-	runner.On("dpkg-query -W -f=${Status} tmux").Return("deinstall ok config-files")
-	runner.On("/usr/bin/apt-get install -y -qq jq tmux")
+	runner.On("/usr/bin/apt-get install -y -qq git ca-certificates openssl")
 	console, _ := testConsole()
-	if err := New(runner, console).InstallMissing(context.Background(), "git", "jq", "tmux"); err != nil {
+	if err := New(runner, console).Install(context.Background(), "git", "ca-certificates", "openssl"); err != nil {
 		t.Fatal(err)
 	}
-	if !runner.Ran("/usr/bin/apt-get install -y -qq jq tmux") || runner.Ran("/usr/bin/apt-get -o") {
-		t.Fatalf("calls = %v", runner.Calls())
+	if calls := runner.Calls(); len(calls) != 1 || calls[0] != "/usr/bin/apt-get install -y -qq git ca-certificates openssl" {
+		t.Fatalf("calls = %v; want one unconditional apt-get install", calls)
 	}
 }
 
@@ -50,18 +47,6 @@ func TestRefreshUpdatesStrictly(t *testing.T) {
 	}
 	if calls := runner.Calls(); len(calls) != 1 {
 		t.Fatalf("calls = %v", calls)
-	}
-}
-
-func TestInstallMissingSkipsAPTWhenEverythingIsInstalled(t *testing.T) {
-	runner := hosttest.New(t)
-	runner.On("dpkg-query -W").Return("install ok installed")
-	console, _ := testConsole()
-	if err := New(runner, console).InstallMissing(context.Background(), "git", "jq"); err != nil {
-		t.Fatal(err)
-	}
-	if runner.Ran("/usr/bin/apt-get") {
-		t.Fatalf("refreshed a converged host: %v", runner.Calls())
 	}
 }
 

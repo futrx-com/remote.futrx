@@ -2,6 +2,8 @@ package git
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -124,4 +126,39 @@ func TestAncestryAndParents(t *testing.T) {
 func emptyCommit(origin upstream, message string) string {
 	origin.git("commit", "--quiet", "--allow-empty", "-m", message)
 	return origin.git("rev-parse", "HEAD")
+}
+
+func TestContainsReadsTheCommitsTree(t *testing.T) {
+	origin := newUpstream(t)
+	before := origin.git("rev-parse", "HEAD")
+	if err := os.MkdirAll(filepath.Join(origin.dir, "backend", "cmd", "infra"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(origin.dir, "backend", "cmd", "infra", "main.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	origin.git("add", "backend")
+	origin.git("commit", "--quiet", "-m", "infra")
+	after := origin.git("rev-parse", "HEAD")
+	refs := origin.local().Refs()
+
+	cases := []struct {
+		commit, path string
+		want         bool
+	}{
+		{after, "backend/cmd/infra/main.go", true},
+		{after, "backend/cmd/infra", true},
+		{after, "backend/cmd/infra/missing.go", false},
+		{after, "cmd/infra/main.go", false},
+		{before, "backend/cmd/infra/main.go", false},
+	}
+	for _, c := range cases {
+		if got, err := refs.Contains(t.Context(), c.commit, c.path); err != nil || got != c.want {
+			t.Errorf("Contains(%.7s, %s) = %v, %v; want %v", c.commit, c.path, got, err, c.want)
+		}
+	}
+	var failure *Error
+	if _, err := refs.Contains(t.Context(), "0123456789012345678901234567890123456789", "source.txt"); !errors.As(err, &failure) {
+		t.Fatalf("Contains(unknown commit) err = %v, want the git failure", err)
+	}
 }

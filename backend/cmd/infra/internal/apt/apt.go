@@ -79,21 +79,13 @@ func (a APT) Refresh(ctx context.Context) error {
 	return a.Get(ctx, "update", "-qq")
 }
 
-// InstallMissing installs the packages dpkg does not report installed. It
-// does not refresh the package lists; Refresh first. It runs no APT command
-// when every package is installed.
-func (a APT) InstallMissing(ctx context.Context, packages ...string) error {
-	var missing []string
-	for _, name := range packages {
-		if !a.installed(ctx, name) {
-			missing = append(missing, name)
-		}
-	}
-	if len(missing) == 0 {
-		return nil
-	}
-	a.Console.Step("apt install %s", strings.Join(missing, " "))
-	return a.Get(ctx, append([]string{"install", "-y", "-qq"}, missing...)...)
+// Install installs packages, upgrading any already installed to its
+// candidate version as apt-get install does, so every convergence also keeps
+// ca-certificates, openssl and curl current. It does not refresh the package
+// lists; Refresh first.
+func (a APT) Install(ctx context.Context, packages ...string) error {
+	a.Console.Step("apt install %s", strings.Join(packages, " "))
+	return a.Get(ctx, append([]string{"install", "-y", "-qq"}, packages...)...)
 }
 
 // InstallNodeSource adds the NodeSource repository for major and installs
@@ -147,12 +139,6 @@ func (a APT) EnsureNode(ctx context.Context, console host.Console, major, minVer
 	}
 	console.OK("node %s  npm %s", a.trimmedOutput(ctx, host.Cmd("node", "-v")), a.trimmedOutput(ctx, host.Cmd("npm", "-v")))
 	return nil
-}
-
-// installed reports whether dpkg reports package name installed.
-func (a APT) installed(ctx context.Context, name string) bool {
-	status, err := a.Runner.Output(ctx, host.Cmd("dpkg-query", "-W", "-f=${Status}", name))
-	return err == nil && strings.HasSuffix(strings.TrimSpace(status), "install ok installed")
 }
 
 // nodeQualifies reports whether the installed Node is in major and at least

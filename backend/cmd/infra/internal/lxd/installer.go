@@ -67,7 +67,15 @@ func NewInstaller(r host.Runner, console host.Console, osID string) Installer {
 // and pins the nested idmap. It refuses to continue on an unprivileged LXC
 // host that cannot keep project containers unprivileged; the console already
 // explains the fix when ErrNestedIDMapUnavailable is returned.
+//
+// The snap path puts /snap/bin first on PATH for LXD's own commands (see
+// installSnap). The caller's PATH is restored on return, so what runs after
+// convergence (the host CLI installer, Go builds, an update's workspace
+// upgrade) keeps the managed host CLI directory and /usr/local/bin ahead of
+// /snap/bin, as the backend's unit does.
 func (i Installer) Converge(ctx context.Context) error {
+	path := os.Getenv("PATH")
+	defer os.Setenv("PATH", path)
 	nested := false
 	if UnprivilegedLXCHost(ctx, i.Runner, i.UIDMap) {
 		nested = true
@@ -135,7 +143,9 @@ func (i Installer) installNative(ctx context.Context) error {
 	return systemd.NewUnit(i.Runner, "lxd.socket").EnableNow(ctx)
 }
 
-// installSnap installs the LXD snap and puts /snap/bin first on PATH.
+// installSnap installs the LXD snap and puts /snap/bin first on PATH, ahead
+// of the lxd-installer shims Ubuntu ships as lxc and lxd, until Converge
+// returns.
 //
 // It checks `snap list lxd`, not for an lxc command: Ubuntu 24.04 ships the
 // lxd-installer transitional package, whose /usr/bin/lxc and /usr/sbin/lxd

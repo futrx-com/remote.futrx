@@ -64,14 +64,16 @@ func (h IPv4Heal) Run(ctx context.Context) error {
 }
 
 // Sweep reconfigures eth0 on every RUNNING container without an IPv4
-// address. Like the shell sweep it replaced, a container that cannot be
-// reconfigured is logged and skipped, not failed: the next run retries it,
-// and the timer's unit stays healthy. Only a failure to list containers is
-// returned.
+// address. Like the shell sweep it replaced, nothing it meets fails the run:
+// the next minutely run retries, and the timer's unit stays healthy. A
+// container that cannot be reconfigured is logged and skipped, and so is a
+// failure to list containers, which happens while LXD restarts or its snap
+// refreshes (the shell sweep read an empty listing then and exited 0).
 func (h IPv4Heal) Sweep(ctx context.Context) error {
 	listing, err := h.Runner.Output(ctx, host.Cmd("lxc", "list", "-c", "ns4", "--format", "csv"))
 	if err != nil {
-		return err
+		fmt.Fprintf(h.Out, "could not list containers; skipping this sweep: %v\n", err)
+		return nil
 	}
 	for _, line := range strings.Split(listing, "\n") {
 		line = strings.Replace(line, " (eth0)", "", 1)

@@ -79,6 +79,17 @@ func (r Refs) Parents(ctx context.Context, commit string) ([]string, error) {
 	return fields[1:], nil
 }
 
+// Contains reports whether commit's tree holds the file or directory at
+// path, relative to the repository root. The commit must be available
+// locally; a shallow fetch brings its tree.
+func (r Refs) Contains(ctx context.Context, commit, path string) (bool, error) {
+	listed, err := r.git.output(ctx, "ls-tree", "--full-tree", "--name-only", commit, "--", path)
+	if err != nil {
+		return false, err
+	}
+	return listed == path, nil
+}
+
 // Abbreviate returns commit shortened to length hex digits, or longer when
 // that would be ambiguous in the checkout.
 func (r Refs) Abbreviate(ctx context.Context, commit string, length int) (string, error) {
