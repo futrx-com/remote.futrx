@@ -56,6 +56,9 @@ type CredentialFile struct {
 // It supports providers that rotate an unknown set of files rather than one
 // fixed credential document.
 type CredentialDirectory struct {
+	// ReplaceFiles mirrors a runner-owned private login folder on each turn.
+	// Never use this for a user-managed or default CLI home.
+	ReplaceFiles             bool
 	HostPath                 string
 	ContainerPath            string
 	ContainerDirs            []string

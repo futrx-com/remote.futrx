@@ -173,6 +173,16 @@ func (s *accountStore) machine(home, workDir string) *Machine {
 	return machine
 }
 
+// accountScope uses the same project and conversation for reserving a home
+// and placing the login in it. Reservations already group by account.
+func accountScope(id string, req service.RunRequest) string {
+	conversation := req.NativeConversationID
+	if conversation == "" {
+		conversation = req.ConversationID
+	}
+	return harnessruntime.AccountHomeScope(id, req.ProjectID, conversation)
+}
+
 // homeFor creates, or reuses, the isolated home of saved for req, which is
 // one per account, project, and native conversation, so a fork resumes the
 // home its source session is in. It writes the saved login into it, keeping
@@ -188,11 +198,7 @@ func (s *accountStore) machine(home, workDir string) *Machine {
 // it; where that folder holds the login it is the home, so the
 // conversation goes on in it.
 func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential) (*accountHome, error) {
-	conversation := req.NativeConversationID
-	if conversation == "" {
-		conversation = req.ConversationID
-	}
-	scope := harnessruntime.AccountHomeScope(saved.AccountID, req.ProjectID, conversation)
+	scope := accountScope(saved.AccountID, req)
 	sharedHome := hostCLIHome(s.manifest, s.host)
 	home := &accountHome{
 		host:      filepath.Join(sharedHome, accountHomesDir, scope),
@@ -247,10 +253,10 @@ func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential)
 		})
 	}
 	if folder := s.method.Credentials.Directory; folder != "" {
-		// The account's folder is written before every run, so it is newer
-		// than the container's and replaces it; the run's refreshed copy
-		// comes back after it.
+		// Equal timestamps must not leave a previous turn's renewable
+		// credential in the private container home.
 		home.credentials.Directory = &provisioning.CredentialDirectory{
+			ReplaceFiles:       s.method.Credentials.Exclusive,
 			HostPath:           home.files.folderPath,
 			ContainerPath:      path.Join(home.container, folder),
 			ContainerDirs:      foldersDownTo(home.container, folder),

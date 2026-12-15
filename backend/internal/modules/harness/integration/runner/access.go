@@ -54,7 +54,7 @@ func (a access) acquire(ctx context.Context, req *service.RunRequest) (grant, er
 	if a.accounts == nil {
 		return a.defaultLogin(ctx, req)
 	}
-	saved, release, err := a.accounts.AcquireRun(ctx, req.AccountID)
+	saved, release, err := a.accounts.AcquireRunInHome(ctx, req.AccountID, accountScope("", *req))
 	if err != nil {
 		return grant{}, err
 	}

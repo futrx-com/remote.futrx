@@ -5,6 +5,9 @@ import (
 	"time"
 )
 
+// minAccessLifetime keeps concurrent launches outside the CLI renewal window.
+const minAccessLifetime = 5 * time.Minute
+
 // accountValidationTimeout bounds provider validation of a credential that
 // no request context covers, such as the result of a finished login.
 const accountValidationTimeout = 30 * time.Second

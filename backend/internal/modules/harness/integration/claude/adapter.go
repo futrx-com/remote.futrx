@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
@@ -19,6 +20,7 @@ import (
 type Adapter struct{}
 
 var (
+	_ adapter.ConcurrentLogin      = Adapter{}
 	_ adapter.RemoteHarnessAdapter = Adapter{}
 	_ adapter.ContextExporter      = Adapter{}
 	_ adapter.QuotaReader          = Adapter{}
@@ -134,6 +136,33 @@ func (Adapter) ReadLogin(_ string, files map[string][]byte) (json.RawMessage, er
 // account they held, keeping every other entry.
 func (Adapter) WriteLogin(_ string, files map[string][]byte, login json.RawMessage) (map[string][]byte, error) {
 	return writeLogin(files, login)
+}
+
+// AccessOnly keeps Claude's subscription profile and scopes, but gives
+// this CLI no way to renew the login in another home.
+func (Adapter) AccessOnly(encoded json.RawMessage, validThrough time.Time) (json.RawMessage, bool) {
+	var login accountLogin
+	var token struct {
+		AccessToken      string   `json:"accessToken"`
+		ExpiresAt        int64    `json:"expiresAt"`
+		Scopes           []string `json:"scopes,omitempty"`
+		SubscriptionType string   `json:"subscriptionType,omitempty"`
+		RateLimitTier    string   `json:"rateLimitTier,omitempty"`
+	}
+	if json.Unmarshal(encoded, &login) != nil || json.Unmarshal(login.Credentials[oauthKey], &token) != nil ||
+		token.AccessToken == "" || token.ExpiresAt <= validThrough.UnixMilli() {
+		return nil, false
+	}
+	access, err := json.Marshal(token)
+	if err != nil {
+		return nil, false
+	}
+	credentials := map[string]json.RawMessage{oauthKey: access}
+	if org, ok := login.Credentials[organizationKey]; ok {
+		credentials[organizationKey] = org
+	}
+	out, err := json.Marshal(accountLogin{Credentials: credentials, OAuthAccount: login.OAuthAccount})
+	return out, err == nil
 }
 
 // AccountIdentity returns the account login signs in as, from its

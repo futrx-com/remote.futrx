@@ -798,6 +798,11 @@ func (p *provider) export(ctx context.Context, t *turn) error {
 // service capture the host login. Copies run one at a time; failures are
 // logged.
 func (p *provider) copyBack(t *turn) {
+	// An access-only turn has no renewal to sync, even if the workspace
+	// changed its credential file while the CLI was running.
+	if t.grant.account != nil && t.grant.account.AccessOnly {
+		return
+	}
 	container := t.target.ContainerName()
 	if t.home != nil {
 		if container != "" && p.collector != nil {

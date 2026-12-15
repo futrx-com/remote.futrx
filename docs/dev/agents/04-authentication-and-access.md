@@ -250,15 +250,21 @@ pending.
 ### Isolated account runs
 
 Claude, Codex and Kimi select [managed OAuth](../../../backend/internal/modules/harness/service/adapter/README.md#choosing-a-credential-policy).
-The CLI controls renewal and can rotate a token at any point. Remote reserves
-the provider account before reading it. A second chat on the same account
-waits and can cancel without starting a CLI. Chats on other accounts continue.
-Model discovery uses a temporary host home for the active saved account and
-falls back to the built-in catalog while that account is busy. Quota reads
-skip busy accounts. Both probes offer a changed credential back for validation
-before releasing their reservation, even on failure.
+The CLI can renew its login at any point. One turn per saved account receives
+the refresh token. Other turns in distinct homes can start immediately with
+a copy containing only the current access token and the metadata their CLI
+needs. They cannot write changes back. If the owner finishes first, the
+next turn can take over renewal while those copies are still in use.
 
-For a saved account, `AcquireRun` returns an immutable
+The access token must be valid for more than five minutes when the copy is
+made. An expired or undated login returns a renewal error immediately.
+A parallel CLI cannot renew a token that expires during a long turn.
+A native fork writing the same home waits for that home and can cancel.
+Probes still require an idle account. While it is busy, discovery can
+reuse [the previous catalog](03-capabilities-cache-and-refresh.md) and
+quota reads skip it.
+
+For a saved account, `AcquireRunInHome` returns an immutable
 credential snapshot without changing the active account or canonical host
 login. The provider (for Claude, the `runner` bridge) derives a
 filesystem-safe scope from the account, project, and original native
@@ -297,7 +303,7 @@ percentages; a pay-as-you-go key has no plan limits to read. See
 
 ### Capture after runs
 
-After a saved-account run, including a failed or canceled run with renewable credentials, the provider calls
+After a turn that can renew a saved login, even on failure or cancellation, the provider calls
 `CaptureRunCredential` so a login the CLI refreshed is kept. It does so even
 when sync-back reported an error, because one file may already have been
 copied. The isolated run copy enters the vault only after validation and an

@@ -60,10 +60,11 @@ type AccountLogin interface {
 
 // AccountConfig describes one provider's saved accounts.
 type AccountConfig struct {
-	// ExclusiveRotation reserves one account for the CLI's entire lifetime
-	// when it can spend a single-use refresh token at any point.
+	// ExclusiveRotation permits one CLI at a time to renew a saved login.
 	ExclusiveRotation bool
-	Provider          service.ProviderID
+	// AccessOnly optionally builds a non-renewable copy for another home.
+	AccessOnly func(json.RawMessage, time.Time) (json.RawMessage, bool)
+	Provider   service.ProviderID
 	// Label names the provider in user-facing errors, such as "Codex".
 	Label       string
 	Credentials AccountCredentials
@@ -134,6 +135,8 @@ type pendingAccountLogin struct {
 // provider adapter for an isolated run. Credential is never exposed through a
 // transport; the adapter materializes it only in that run's private home.
 type RunCredential struct {
+	// AccessOnly credentials cannot be offered back to the account store.
+	AccessOnly bool
 	AccountID  string
 	Credential json.RawMessage
 }
@@ -217,7 +220,7 @@ func (s *AccountService) RequireRunAccess(ctx context.Context, accountID string)
 // ignored.
 func (s *AccountService) CaptureRunCredential(ctx context.Context, run RunCredential, credential json.RawMessage) error {
 	credential = append(json.RawMessage(nil), credential...)
-	if run.AccountID == "" || len(credential) == 0 || bytes.Equal(run.Credential, credential) {
+	if run.AccessOnly || run.AccountID == "" || len(credential) == 0 || bytes.Equal(run.Credential, credential) {
 		return nil
 	}
 	s.mutationMu.Lock()
@@ -674,13 +677,23 @@ func (s *AccountService) leaseRunLocked() func() {
 // A probe or previous turn may replace its credentials while this run waits.
 // The caller must release after capturing any rotation, even on failure.
 func (s *AccountService) AcquireRun(ctx context.Context, id string) (RunCredential, func(), error) {
+	return s.AcquireRunInHome(ctx, id, "")
+}
+
+// AcquireRunInHome allows concurrent runs in distinct isolated homes when
+// the provider can issue an access-only login. Callers without a private
+// home still wait for exclusive use of a rotating credential.
+func (s *AccountService) AcquireRunInHome(ctx context.Context, id, home string) (RunCredential, func(), error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		s.mu.Lock()
 		id = s.accounts.ActiveAccountID
 		s.mu.Unlock()
 	}
-	release, err := s.credentials.reserve(ctx, &s.mu, id, s.config.ExclusiveRotation)
+	if id == "" || s.config.AccessOnly == nil {
+		home = ""
+	}
+	accessOnly, release, err := s.credentials.reserve(ctx, &s.mu, id, s.config.ExclusiveRotation, home)
 	if err != nil {
 		return RunCredential{}, nil, err
 	}
@@ -707,12 +720,21 @@ func (s *AccountService) AcquireRun(ctx context.Context, id string) (RunCredenti
 		release()
 		return RunCredential{}, nil, err
 	}
+	if accessOnly {
+		login, ok := s.config.AccessOnly(saved.Credential, time.Now().Add(minAccessLifetime))
+		if !ok || len(login) == 0 {
+			release()
+			return RunCredential{}, nil, fmt.Errorf("%s %w", s.config.Label, ErrRenewalRequired)
+		}
+		saved.Credential = login
+		saved.AccessOnly = true
+	}
 	return saved, release, nil
 }
 
 // BeginIsolatedRun shares an independent login with other isolated runs.
 func (s *AccountService) BeginIsolatedRun(accountID string) func() {
-	release, _ := s.credentials.reserve(context.Background(), &s.mu, accountID, s.config.ExclusiveRotation)
+	_, release, _ := s.credentials.reserve(context.Background(), &s.mu, accountID, s.config.ExclusiveRotation, "")
 	return release
 }
 

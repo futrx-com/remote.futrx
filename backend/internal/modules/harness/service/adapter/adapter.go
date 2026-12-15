@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
@@ -157,6 +158,13 @@ type AccountKeeper interface {
 	// that may only continue in its account's isolated home is refused
 	// unless one matches there.
 	SessionFiles(id string) []string
+}
+
+// ConcurrentLogin builds an access-only login for a second isolated home.
+// Return false if the access token cannot be used through the given time.
+// Never include renewal credentials in this copy.
+type ConcurrentLogin interface {
+	AccessOnly(login json.RawMessage, validThrough time.Time) (json.RawMessage, bool)
 }
 
 // ImageViewer is implemented by an adapter some of whose models cannot view

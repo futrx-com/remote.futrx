@@ -158,3 +158,39 @@ func TestLXDCredentialsSyncFromContainerSkipsMissingOptionalFileButRejectsMissin
 		t.Fatalf("calls = %#v, want %#v", runner.calls, wantCalls)
 	}
 }
+
+// TestLXDCredentialsReplacePrivateLogin removes stale regional files and
+// forces a push even when two turns start in the same second.
+func TestLXDCredentialsReplacePrivateLogin(t *testing.T) {
+	host := t.TempDir()
+	file := filepath.Join(host, "region.json")
+	if err := os.WriteFile(file, []byte("access only"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := "/root/.agent/run-accounts/one/credentials"
+	spec := harnessprovisioning.CredentialSpec{
+		Name: "agent-run-account", Directory: &harnessprovisioning.CredentialDirectory{
+			HostPath: host, ContainerPath: dir, ContainerDirs: []string{dir}, ReplaceFiles: true,
+		},
+	}
+	reset := "exec c1 -- find " + dir + " -mindepth 1 -maxdepth 1 ( -type f -o -type l ) -delete"
+	runner := &lxdcredentialsRecordingRunner{}
+	transfer := lxdcredentials.NewAdapter(runner)
+	if err := transfer.EnsureDirectory(t.Context(), "c1", spec); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"exec c1 -- install -d -m 700 " + dir, reset, "file push --mode=600 " + file + " c1" + dir + "/region.json"}
+	if !reflect.DeepEqual(runner.calls, want) {
+		t.Fatalf("unexpected transfers: %v", runner.calls)
+	}
+	runner.calls = nil
+	runner.responses = map[string]lxdcredentialsRunnerResponse{reset: {err: errors.New("cannot replace")}}
+	if err := transfer.EnsureDirectory(t.Context(), "c1", spec); err == nil || len(runner.calls) != 2 {
+		t.Fatal("continued with a stale renewable credential")
+	}
+	runner.calls = nil
+	spec.Directory.ReplaceFiles = false
+	if err := transfer.EnsureDirectory(t.Context(), "c1", spec); err != nil || !strings.Contains(runner.calls[1], "stat -c") {
+		t.Fatalf("normal folder lost timestamp policy: %v, %v", err, runner.calls)
+	}
+}
