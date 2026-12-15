@@ -137,7 +137,13 @@ export const GLOBAL_SETTINGS_TABS: Array<{
     id: "updates",
     label: "Updates",
     description: "Check for new releases and install them.",
-    features: ["Application version", "Release notes", "Installer log"],
+    features: [
+      "Remote version",
+      "Application version",
+      "App updates",
+      "Release notes",
+      "Installer log",
+    ],
     Icon: Download,
   },
   {
