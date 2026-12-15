@@ -31,7 +31,7 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 			t.Fatalf("descriptor %q has no aligned profile", descriptor.ID)
 		}
 	}
-	want := []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderKimi, service.ProviderOpenCode, service.ProviderAntigravity}
+	want := []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderKimi, service.ProviderOpenCode, service.ProviderDeepSeek, service.ProviderAntigravity}
 	for _, vendor := range withclaude.Vendors() {
 		want = append(want, service.ProviderID("withclaude-"+vendor.ID))
 	}

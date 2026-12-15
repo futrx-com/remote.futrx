@@ -9,6 +9,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/antigravity"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/codex"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/deepseek"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/opencode"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/withclaude"
@@ -34,6 +35,7 @@ func CLIs() []CLI {
 		{Package: "codex", NewFactory: codex.NewFactory},
 		{Package: "kimi", NewFactory: kimi.NewFactory},
 		{Package: "opencode", NewFactory: opencode.NewFactory},
+		{Package: "deepseek", NewFactory: deepseek.NewFactory},
 		{Package: "antigravity", NewFactory: antigravity.NewFactory},
 	}
 	for _, vendor := range withclaude.Vendors() {

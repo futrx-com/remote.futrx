@@ -43,6 +43,7 @@ const (
 	ProviderCodex       ProviderID = "codex"
 	ProviderKimi        ProviderID = "kimi"
 	ProviderOpenCode    ProviderID = "opencode"
+	ProviderDeepSeek    ProviderID = "deepseek"
 	ProviderAntigravity ProviderID = "antigravity"
 )
 

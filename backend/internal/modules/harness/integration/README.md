@@ -14,6 +14,7 @@ and errors) stays in its folder here.
 | [`withcodex/`](withcodex/) | Codex with other vendors' models, on the adapter contract: one paired harness per vendor, such as "DeepSeek (Codex)", running the app-server protocol from `codex/` against the vendor's Responses endpoint with the vendor's key, a published model catalog that leaves reasoning to the vendor, and a home of its own inside the family's one persistent folder, `/root/.withcodex`. |
 | [`vendors/`](vendors/) | The catalog of model vendors users run with their own API key: each vendor's key page and check, its Anthropic-compatible endpoint for `withclaude/`, its Responses endpoint for `withcodex/`, and the models at each. Adding a vendor here adds its harnesses |
 | [`kimi/`](kimi/) | Kimi Code, on the adapter contract: print-mode runs through the `runner` bridge, device-code sign-in with saved accounts whose login is a folder, context export over ACP and `kimi vis` |
+| [`deepseek/`](deepseek/) | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) via `dsh --profile headless --json`, with managed DeepSeek API keys and per-project session storage |
 | [`opencode/`](opencode/) | OpenCode via [ACP](https://opencode.ai/docs/cli/acp/), with streamed replies, tool approvals, plan mode, usage and session resume |
 | [`antigravity/`](antigravity/) | Antigravity (`agy`), the first harness on the adapter contract: stream-json runs through the `runner` bridge, Google sign-in from the browser with saved accounts, each run with a `HOME` of its own, plugins |
 | [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
@@ -35,6 +36,18 @@ across container replacements. Remote leaves sign-in to the CLI and does
 not copy host credentials into projects or use this login for onboarding.
 An approval applies to one tool request, including when the UI offers a
 session grant. OpenCode's persistent approval would extend beyond that scope.
+
+## Using DeepSeek Harness
+
+Add a DeepSeek API key under Settings → Harnesses → DeepSeek Harness.
+In a project chat, select DeepSeek Harness and choose Flash or V4 Pro.
+The native `dsh` CLI keeps its sessions in the project's `/root/.dsh`.
+The Claude Code and Codex pairings have separate settings and sessions.
+
+Remote passes the selected key in the process environment and selects
+the model in a temporary overlay. The headless profile takes text on
+stdin. Its workspace-write policy rejects actions that require interactive
+approval. A follow-up turn reopens the session with `--session-id`.
 
 ## How a harness works
 
