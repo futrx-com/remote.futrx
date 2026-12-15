@@ -148,12 +148,24 @@ func (Client) StartUpdater(launch server.UpdaterLaunch) (int, error) {
 	defer logFile.Close()
 
 	// Values reach the script as positional parameters, never by string
-	// interpolation; the progress path is exported to the release scripts as
+	// interpolation; the progress path is exported to the updater as
 	// FUTRX_UPDATE_PROGRESS_PATH. Infrastructure updates select the requested
 	// tag before executing its entrypoint, so a broken updater left in the
 	// current checkout cannot prevent a fixed release from recovering the
-	// installation.
+	// installation. Application updates run the installed checkout's
+	// backend/remote-infra, which install and update build beside the backend.
+	//
+	// CROSS-RELEASE CONTRACT: the infrastructure branch is the interface every
+	// newer release's infra/update.sh must keep accepting.
 	const script = `export FUTRX_UPDATE_PROGRESS_PATH="$5"
+run_application() {
+infra="$1/backend/remote-infra"
+if [ ! -x "$infra" ]; then
+echo "cannot deploy: $infra is missing or not executable; run infra/update.sh to rebuild it" >&2
+return 1
+fi
+FUTRX_INSTALL_DIR="$1" "$infra" update --kind=application "--ref=$2"
+}
 run_infrastructure() {
 install_dir="$1"
 target="$2"
@@ -166,7 +178,7 @@ FUTRX_UPDATE_REEXECED=1 \
 bash "$install_dir/infra/update.sh" "--ref=$target"
 }
 case "$4" in
-application) FUTRX_INSTALL_DIR="$1" bash "$1/infra/deploy-app.sh" "--ref=$2" ;;
+application) run_application "$1" "$2" ;;
 infrastructure) run_infrastructure "$1" "$2" ;;
 *) echo "unknown update kind: $4" >&2; exit 2 ;;
 esac

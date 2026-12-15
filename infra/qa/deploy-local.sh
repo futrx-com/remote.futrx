@@ -154,15 +154,19 @@ done
 
 stage_dir="$(mktemp -d /tmp/remote-futrx-local-build.XXXXXX)"
 tar --extract --gzip --file "$archive_path" --directory "$stage_dir"
-# Use the candidate's health check with the installed server's project records.
-# shellcheck source=../lib/health-check.sh
-. "$stage_dir/infra/lib/health-check.sh"
-for required_path in frontend/package.json backend/go.mod backend/cmd/remote go.mod applications; do
+for required_path in frontend/package.json backend/go.mod backend/cmd/remote backend/cmd/infra go.mod applications; do
     [ -e "$stage_dir/$required_path" ] || {
         echo "local source archive is missing: $required_path" >&2
         exit 1
     }
 done
+
+# The candidate's host tool (backend/cmd/infra) owns its deployment steps,
+# run against the installed server's data.
+# shellcheck source=../lib/common.sh
+. "$stage_dir/infra/lib/common.sh"
+infra="$stage_dir/remote-infra"
+build_infra_tool "$stage_dir" "$infra"
 
 echo "==> Building frontend"
 (
@@ -180,9 +184,7 @@ echo "==> Building backend"
 )
 
 echo "==> Applying host migrations"
-# shellcheck source=../lib/host-migration.sh
-. "$stage_dir/infra/lib/host-migration.sh"
-remote_run_host_migrations "$stage_dir" "$install_dir/data" "$app_version"
+"$infra" host-migrations "--source=$stage_dir" "--data-dir=$install_dir/data" "--version=$app_version"
 
 candidate_binary="$(mktemp "$install_dir/backend/.qa-local-candidate.XXXXXX")"
 previous_binary="$(mktemp "$install_dir/backend/.qa-local-previous.XXXXXX")"
@@ -190,7 +192,7 @@ cp -p "$binary" "$previous_binary"
 install -m 0755 "$stage_dir/remote" "$candidate_binary"
 
 rollback() {
-    if ! remote_storage_rollback_safe "$binary" "$previous_binary" "$install_dir/data"; then
+    if ! "$infra" rollback-safe "--candidate=$binary" "--previous=$previous_binary" "--data-dir=$install_dir/data"; then
         systemctl stop "$service_name" || true
         return 1
     fi
@@ -202,11 +204,10 @@ rollback() {
 
 # The candidate owns its storage migration/compatibility contract even when
 # the installed checkout remains on an older application version.
-# shellcheck source=../lib/chat-migration.sh
-. "$stage_dir/infra/lib/chat-migration.sh"
-remote_check_storage_compatibility "$candidate_binary" "$install_dir/data"
+"$infra" check-storage "--binary=$candidate_binary" "--data-dir=$install_dir/data"
 mv -f "$candidate_binary" "$binary"
-if ! remote_migrate_conversations "$binary" "$install_dir/data" "$service_name" "$stage_dir" "$app_version"; then
+if ! "$infra" migrate-conversations "--binary=$binary" "--data-dir=$install_dir/data" \
+    "--service=$service_name" "--source=$stage_dir" "--version=$app_version"; then
     if [ ! -d "$install_dir/data/conversation-migration" ]; then rollback; fi
     exit 1
 fi
@@ -215,7 +216,7 @@ if ! systemctl restart "$service_name"; then
     exit 1
 fi
 
-if ! wait_for_http_health http://127.0.0.1:7682/ 30 "$install_dir/data/projects"; then
+if ! "$infra" wait-healthy --url=http://127.0.0.1:7682/ --timeout=30 "--projects-dir=$install_dir/data/projects"; then
     rollback
     exit 1
 fi
@@ -224,7 +225,7 @@ if ! systemctl is-active --quiet "$service_name"; then
     exit 1
 fi
 
-remote_clear_upgrade_page
+"$infra" clear-upgrade-page
 printf 'QA_DEPLOYED_VERSION=%s\n' "$app_version"
 REMOTE
 

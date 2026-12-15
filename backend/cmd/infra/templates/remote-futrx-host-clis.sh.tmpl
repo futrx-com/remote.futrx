@@ -1,0 +1,6 @@
+# remote.futrx managed host agent CLIs.
+# The installer and systemd unit use the same leading PATH entry.
+case ":${PATH:-}:" in
+    *":{{.HostCLIBinDir}}:"*) ;;
+    *) export PATH="{{.HostCLIBinDir}}${PATH:+:$PATH}" ;;
+esac

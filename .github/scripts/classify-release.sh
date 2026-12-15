@@ -47,17 +47,15 @@ if [ -n "$previous" ] && [ "${previous%.*}" = "$current_train" ]; then
 
     # These paths affect host convergence, provider toolchains, or workspace
     # images. They cannot ship as a patch release because patch updates
-    # deliberately skip the infrastructure updater.
+    # deliberately skip the infrastructure updater. Everything under infra/
+    # except the QA scripts and shell tests is host convergence (the install
+    # and update entry points, their bootstrap steps and libraries, the Go
+    # pin); backend/cmd/infra is the host tool they build and run.
     protected_changes="$(git -C "$repo_root" diff --name-only "$previous" "$tag" -- \
-        infra/install.sh \
-        infra/update.sh \
-        infra/deploy-app.sh \
-        infra/upgrade-workspaces.sh \
-        infra/steps \
-        infra/lib \
-        infra/templates \
-        infra/launcher \
-		infra/versions.env \
+        infra \
+        ':(exclude)infra/qa' \
+        ':(exclude)infra/tests' \
+        backend/cmd/infra \
 		backend/internal/modules/harness/service/provisioning \
 		':(glob)backend/internal/modules/harness/integration/*/assets/**' \
 		':(glob)backend/internal/modules/harness/integration/*/factory*.go' \

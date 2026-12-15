@@ -402,9 +402,8 @@ cutover never completed. Never discard a completed database to retry a migration
 cd backend
 go test ./internal/stores/sqlitechat ./internal/stores/chatmigration
 go test -race ./internal/stores/chatmigration
+go test ./cmd/infra ./cmd/infra/internal/migration
 cd ..
-bash infra/tests/chat-migration-test.sh
-bash infra/tests/deploy-app-script-test.sh
 bash infra/tests/qa-scripts-test.sh
 # Immediately after an initial JSONL import, before live chat mutations:
 python3 infra/qa/verify-conversation-migration.py --data-dir /opt/remote.futrx/data
