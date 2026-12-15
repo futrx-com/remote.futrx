@@ -377,7 +377,7 @@ func catalogMinimalWithReferences() fstest.MapFS {
 			"backend": {"timeoutMs": 1234},
 			"publishers": [{"name": "greetings", "events": [{"name": "sent", "version": 1}]}],
 			"subscriptions": [{"publisher": "remote.applications", "events": ["installed"]}],
-			"permissions": [{"action": "use", "description": "Open it.", "scope": "project"}]
+			"permissions": [{"action": "project-use", "description": "Open it.", "scope": "project"}]
 		}`),
 		"applications/cloned/ui/styles/main.css":                   catalogFile(".main{}\n"),
 		"applications/cloned/ui/views/panel.html":                  catalogFile("<p></p>\n"),

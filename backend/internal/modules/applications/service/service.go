@@ -366,9 +366,9 @@ func WithPermissionRegistry(registry ApplicationPermissionRegistry) Option {
 }
 
 // WithAuthorizer supplies the decisions on the permissions installed
-// applications declare: the reserved use and host-use actions and the granted
-// actions stamped on a backend caller. Without it an application that
-// declares a reserved action is denied to everyone.
+// applications declare: the reserved project-use and platform-use actions and
+// the granted actions stamped on a backend caller. Without it an application
+// that declares a reserved action is denied to everyone.
 func WithAuthorizer(authorizer Authorizer) Option {
 	return func(s *settings) { s.authorizer = authorizer }
 }

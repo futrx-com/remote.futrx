@@ -35,9 +35,9 @@ type writerFunc func([]byte) (int, error)
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
 
 func TestEvaluationFailuresAreLoggedAndDenialsAreNot(t *testing.T) {
-	registry := svcMapRegistry{"notes": permApp("notes", "use")}
+	registry := svcMapRegistry{"notes": permApp("notes", "project-use")}
 	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {permInstance("notes-p", "notes", "p1")}}}
-	useCheck := permCheck("notes", "use", "p1")
+	useCheck := permCheck("notes", "project-use", "p1")
 	ctx := permUser("u@example.com")
 
 	output := captureLog(t)
@@ -59,7 +59,7 @@ func TestEvaluationFailuresAreLoggedAndDenialsAreNot(t *testing.T) {
 			}
 		}
 		line := output.String()
-		for _, want := range []string{"app.notes.use", "scope=project", `project="p1"`, failure.Error()} {
+		for _, want := range []string{"app.notes.project-use", "scope=project", `project="p1"`, failure.Error()} {
 			if !strings.Contains(line, want) {
 				t.Fatalf("%v: log %q lacks %q", failure, line, want)
 			}
@@ -80,7 +80,7 @@ func TestEvaluationFailuresAreLoggedAndDenialsAreNot(t *testing.T) {
 }
 
 func TestRefusedBackendCallsAreAuditedAndAllowedOnesAreNot(t *testing.T) {
-	registry := svcMapRegistry{"notes": permApp("notes", "use", "p:host-use")}
+	registry := svcMapRegistry{"notes": permApp("notes", "project-use", "p:platform-use")}
 	store := &svcFakeStore{
 		global:    []applications.Instance{permInstance("notes-g", "notes", "")},
 		byProject: map[string][]applications.Instance{"p1": {permInstance("notes-p", "notes", "p1")}},
@@ -120,7 +120,7 @@ func TestRefusedBackendCallsAreAuditedAndAllowedOnesAreNot(t *testing.T) {
 
 	// Allowed calls are not audited.
 	auth.mu.Lock()
-	auth.allow = map[coreaccess.Check]bool{permCheck("notes", "use", "p1"): true, permCheck("notes", "host-use", ""): true}
+	auth.allow = map[coreaccess.Check]bool{permCheck("notes", "project-use", "p1"): true, permCheck("notes", "platform-use", ""): true}
 	auth.mu.Unlock()
 	for _, id := range []string{"notes-p", "notes-g"} {
 		if _, err := s.CallBackend(ctx, id, api.Request{Method: "GET", Path: "x"}, caller); err != nil {
@@ -135,9 +135,9 @@ func TestRefusedBackendCallsAreAuditedAndAllowedOnesAreNot(t *testing.T) {
 func TestRefusedAgentToolCallsAreAudited(t *testing.T) {
 	f := svcNewRuntimeFixture(t)
 	app := f.registry["reminders"]
-	app.Permissions = permDeclared("use")
+	app.Permissions = permDeclared("project-use")
 	f.registry["reminders"] = app
-	auth := &permAuthorizer{allow: map[coreaccess.Check]bool{permCheck("reminders", "use", "project"): true}}
+	auth := &permAuthorizer{allow: map[coreaccess.Check]bool{permCheck("reminders", "project-use", "project"): true}}
 	audit := &svcAuditRecorder{}
 	s := service.New(f.registry, f.store, nil, nil, nil, service.WithBackendHost(f.host), service.WithAuthorizer(auth), service.WithAudit(audit),
 		service.WithAgentRuntime(context.Background(), f.dependencies()), service.WithAgentToolURL("https://remote.test"))
@@ -150,7 +150,7 @@ func TestRefusedAgentToolCallsAreAudited(t *testing.T) {
 	}
 	token := access.Env["REMOTE_APPLICATION_GRANT"]
 
-	// The grant is issued while the user holds use; an allowed call is not audited.
+	// The grant is issued while the user holds project-use; an allowed call is not audited.
 	if _, err := s.CallAgentApplication(context.Background(), token, "reminders", api.Request{Method: "POST", Path: "c"}); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestRefusedAgentToolCallsAreAudited(t *testing.T) {
 }
 
 func TestApplicationOpenTargetsTheProjectOrTheApplication(t *testing.T) {
-	registry := svcMapRegistry{"notes": permApp("notes", "use", "p:host-use")}
+	registry := svcMapRegistry{"notes": permApp("notes", "project-use", "p:platform-use")}
 	store := &svcFakeStore{
 		global:    []applications.Instance{permInstance("notes-g", "notes", "")},
 		byProject: map[string][]applications.Instance{"p1": {permInstance("notes-p", "notes", "p1")}},
@@ -204,10 +204,10 @@ func TestApplicationOpenTargetsTheProjectOrTheApplication(t *testing.T) {
 func TestBackendAccessRefusalsAndMissingActorsAreAudited(t *testing.T) {
 	adminApp := permApp("ops")
 	adminApp.Backend = &service.ApplicationBackend{Access: applications.BackendAccessAdmin}
-	registry := svcMapRegistry{"ops": adminApp, "notes": permApp("notes", "use")}
+	registry := svcMapRegistry{"ops": adminApp, "notes": permApp("notes", "project-use")}
 	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {permInstance("ops-p", "ops", "p1"), permInstance("notes-p", "notes", "p1")}}}
 	audit := &svcAuditRecorder{}
-	auth := &permAuthorizer{errs: map[coreaccess.Check]error{permCheck("notes", "use", "p1"): coreaccess.ErrActorRequired}}
+	auth := &permAuthorizer{errs: map[coreaccess.Check]error{permCheck("notes", "project-use", "p1"): coreaccess.ErrActorRequired}}
 	s := permService(registry, store, &svcRecordingHost{}, auth, service.WithAudit(audit))
 
 	if _, err := s.CallBackend(permUser("u@example.com"), "ops-p", api.Request{Method: "GET", Path: "x"}, svcCaller("u@example.com", false)); !errors.Is(err, applications.ErrBackendAccess) {
@@ -233,7 +233,7 @@ type flakyAuthorizer struct{ next func() error }
 func (a flakyAuthorizer) Require(context.Context, coreaccess.Check) error { return a.next() }
 
 func TestEvaluationLogLimiterRelogsAfterTheIntervalAndBoundsMemory(t *testing.T) {
-	registry := svcMapRegistry{"notes": permApp("notes", "use")}
+	registry := svcMapRegistry{"notes": permApp("notes", "project-use")}
 	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {permInstance("notes-p", "notes", "p1")}}}
 	ctx := permUser("u@example.com")
 	output := captureLog(t)
@@ -278,7 +278,7 @@ func TestEvaluationLogLimiterRelogsAfterTheIntervalAndBoundsMemory(t *testing.T)
 }
 
 func TestCanceledEvaluationIsNotLogged(t *testing.T) {
-	registry := svcMapRegistry{"notes": permApp("notes", "use")}
+	registry := svcMapRegistry{"notes": permApp("notes", "project-use")}
 	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {permInstance("notes-p", "notes", "p1")}}}
 	output := captureLog(t)
 	for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {

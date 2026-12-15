@@ -26,13 +26,13 @@ needs. Remote owns the keys, the storage and the decisions.
   "scopes": ["project", "global"],
   "permissions": [
     {
-      "action": "use",
+      "action": "project-use",
       "description": "Open a terminal in the project container",
       "scope": "project",
       "baseline": "project-member"
     },
     {
-      "action": "host-use",
+      "action": "platform-use",
       "description": "Open a terminal on the host",
       "scope": "platform",
       "baseline": "admin"
@@ -73,8 +73,8 @@ The `id` must also be a valid key segment. Application ids allow a leading
 digit, `--` and a trailing hyphen, and key segments do not. An application
 whose id cannot form a key may not declare permissions.
 
-The terminal example above registers `app.terminal.use` (project) and
-`app.terminal.host-use` (platform).
+The terminal example above registers `app.terminal.project-use` (project) and
+`app.terminal.platform-use` (platform).
 
 ## Reserved actions that Remote enforces
 
@@ -82,11 +82,15 @@ Two actions have a meaning that Remote enforces for the application:
 
 | Action | Scope | Remote checks it before |
 |---|---|---|
-| `use` | project | opening the project installation's web route, loading its UI extension, calling its backend, and exposing its agent tools |
-| `host-use` | platform | the same, for a global installation |
+| `project-use` | project | opening the project installation's web route, loading its UI extension, calling its backend, and exposing its agent tools |
+| `platform-use` | platform | the same, for a global installation |
 
-`use` must have `scope: "project"` and `host-use` must have
+`project-use` must have `scope: "project"` and `platform-use` must have
 `scope: "platform"`. Any other scope for those two names fails validation.
+Every other action name, including a bare `use`, is an ordinary action: it is
+valid at either scope, and Remote does not check it before opening the
+application. The application checks it itself (see
+[Checking other actions in the backend](#checking-other-actions-in-the-backend)).
 
 What a caller without the grant sees:
 

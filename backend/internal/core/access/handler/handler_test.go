@@ -331,7 +331,7 @@ func TestPermissionsUnexpectedErrorsDoNotExposeInternals(t *testing.T) {
 // endpoints nor become impossible to clean up.
 func TestPermissionsRoutesSurviveInertApplicationRules(t *testing.T) {
 	f := newPermissionsRoutesFixture(t)
-	const appKey = access.Key("app.notes.use")
+	const appKey = access.Key("app.notes.project-use")
 	app := []access.Definition{{
 		Key: appKey, Description: "Use Notes.", Scopes: []access.ScopeKind{access.ScopeProject},
 	}}
@@ -356,11 +356,11 @@ func TestPermissionsRoutesSurviveInertApplicationRules(t *testing.T) {
 			t.Errorf("GET %s with inert rules = %d %s, want 200", path, response.Code, response.Body)
 		}
 	}
-	del := permissionsBase + "/assignments?userEmail=member@example.com&permission=app.notes.use&scopeKind=project&scopeId=proj1"
+	del := permissionsBase + "/assignments?userEmail=member@example.com&permission=app.notes.project-use&scopeKind=project&scopeId=proj1"
 	if response := f.do(t, testAdmin, "DELETE", del, ""); response.Code != http.StatusNoContent {
 		t.Fatalf("DELETE inert assignment = %d %s, want 204", response.Code, response.Body)
 	}
-	body := `{"userEmail":"member@example.com","permission":"app.notes.use","effect":"allow","scope":{"kind":"project","id":"proj1"}}`
+	body := `{"userEmail":"member@example.com","permission":"app.notes.project-use","effect":"allow","scope":{"kind":"project","id":"proj1"}}`
 	if response := f.do(t, testAdmin, "POST", permissionsBase+"/assignments", body); response.Code != http.StatusBadRequest {
 		t.Fatalf("POST new inert assignment = %d, want 400 (not 500)", response.Code)
 	}

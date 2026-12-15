@@ -350,10 +350,10 @@ const (
 	PermissionScopeProject  = "project"
 	PermissionScopePlatform = "platform"
 
-	// ReservedActionUse gates a project installation as a whole;
-	// ReservedActionHostUse gates a global installation.
-	ReservedActionUse     = "use"
-	ReservedActionHostUse = "host-use"
+	// ReservedActionProjectUse gates a project installation as a whole;
+	// ReservedActionPlatformUse gates a global installation.
+	ReservedActionProjectUse  = "project-use"
+	ReservedActionPlatformUse = "platform-use"
 
 	// MaxApplicationPermissions bounds the permissions one application declares.
 	MaxApplicationPermissions = 16

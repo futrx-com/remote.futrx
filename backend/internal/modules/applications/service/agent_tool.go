@@ -33,7 +33,7 @@ type applicationTools struct {
 	inventory *inventory
 	runtime   *agentRuntime
 	backends  *backendRunner
-	// permissions gates installations that declare use or host-use.
+	// permissions gates installations that declare project-use or platform-use.
 	permissions *permissionGate
 }
 

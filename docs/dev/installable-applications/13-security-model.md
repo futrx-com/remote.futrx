@@ -260,8 +260,8 @@ install extensions or to accept packages from an untrusted registry:
 - **A complete capability model.** Part of it now exists. An application can
   declare permissions in `application.json`. Remote registers them as
   `app.<id>.*` keys that administrators grant or deny, gates opening the
-  application with the reserved `use` and `host-use` actions, and tells the
-  backend which of its own actions the caller holds. See
+  application with the reserved `project-use` and `platform-use` actions, and
+  tells the backend which of its own actions the caller holds. See
   [26 — Application permissions](26-application-permissions.md). Still missing:
   - consent before a marketplace download, because the signed index does not
     carry `permissions` yet;

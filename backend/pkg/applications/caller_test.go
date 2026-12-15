@@ -8,7 +8,7 @@ import (
 )
 
 func TestCallerCanReadsGrantedActions(t *testing.T) {
-	caller := Caller{Permissions: []string{"share", "use"}}
+	caller := Caller{Permissions: []string{"share", "project-use"}}
 	if !caller.Can("share") || caller.Can("delete") || caller.Can("") || (Caller{}).Can("share") {
 		t.Fatalf("Can = wrong for %+v", caller)
 	}

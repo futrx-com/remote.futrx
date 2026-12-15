@@ -35,7 +35,24 @@ test("declared permissions list description, scope label and registered key", ()
   ]);
 });
 
-test("reserved use and host-use carry the required-to-open note", () => {
+test("reserved project-use and platform-use carry the required-to-open note", () => {
+  const rows = describePermissions(
+    app([
+      { action: "project-use", description: "Use", scope: "project" },
+      {
+        action: "platform-use",
+        description: "Use on server",
+        scope: "platform",
+      },
+    ]),
+  );
+  assert.deepEqual(
+    rows.map((row) => row.note),
+    ["Required to open this application", "Required to open this application"],
+  );
+});
+
+test("a bare use or host-use is an ordinary action without the note", () => {
   const rows = describePermissions(
     app([
       { action: "use", description: "Use", scope: "project" },
@@ -44,6 +61,6 @@ test("reserved use and host-use carry the required-to-open note", () => {
   );
   assert.deepEqual(
     rows.map((row) => row.note),
-    ["Required to open this application", "Required to open this application"],
+    [undefined, undefined],
   );
 });

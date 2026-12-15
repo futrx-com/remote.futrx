@@ -29,8 +29,8 @@ func TestStrictManifestAcceptsPermissions(t *testing.T) {
 		"name": "Example", "version": "1", "scopes": ["project", "global"],
 		"backend": {},
 		"permissions": [
-			{"action": "use", "description": "Open it.", "scope": "project", "baseline": "project-member"},
-			{"action": "host-use", "description": "Open the host.", "scope": "platform"}
+			{"action": "project-use", "description": "Open it.", "scope": "project", "baseline": "project-member"},
+			{"action": "platform-use", "description": "Open the host.", "scope": "platform"}
 		]
 	}`)
 	application, ok := catalog.Get("example")
@@ -38,8 +38,8 @@ func TestStrictManifestAcceptsPermissions(t *testing.T) {
 		t.Fatal("application did not load")
 	}
 	want := []service.ApplicationPermission{
-		{Action: "use", Description: "Open it.", Scope: "project", Baseline: "project-member"},
-		{Action: "host-use", Description: "Open the host.", Scope: "platform"},
+		{Action: "project-use", Description: "Open it.", Scope: "project", Baseline: "project-member"},
+		{Action: "platform-use", Description: "Open the host.", Scope: "platform"},
 	}
 	if !reflect.DeepEqual(application.Permissions, want) {
 		t.Fatalf("permissions = %+v, want %+v", application.Permissions, want)
@@ -57,7 +57,7 @@ func TestLegacyManifestSchemaDoesNotGainPermissions(t *testing.T) {
 	catalog := catalogPersisted(t, map[string]string{
 		"legacy/application.json": `{"ID":"legacy","name":"Legacy","version":"1","scopes":["project"],
 			"oldUnknownField":true,
-			"permissions":[{"action":"use","description":"Open it.","scope":"project"}],
+			"permissions":[{"action":"project-use","description":"Open it.","scope":"project"}],
 			"ui":{"entry":"main.js"}}`,
 		"legacy/ui/main.js": "export default function () {}\n",
 	})
@@ -108,12 +108,12 @@ func TestValidatePermissionsRejections(t *testing.T) {
 			a.Permissions[0].Scope = "platform"
 			a.Permissions[0].Baseline = "project-member"
 		}, "permissions[0].baseline"},
-		{"use at platform scope", func(a *service.Application) {
-			a.Permissions[0].Action = "use"
+		{"project-use at platform scope", func(a *service.Application) {
+			a.Permissions[0].Action = "project-use"
 			a.Permissions[0].Scope = "platform"
 		}, "reserved action"},
-		{"host-use at project scope", func(a *service.Application) {
-			a.Permissions[0].Action = "host-use"
+		{"platform-use at project scope", func(a *service.Application) {
+			a.Permissions[0].Action = "platform-use"
 		}, "reserved action"},
 		{"id is not a key segment", func(a *service.Application) { a.ID = "1app" }, "valid permission key segment"},
 		{"key too long", func(a *service.Application) {
@@ -142,15 +142,33 @@ func TestValidatePermissionsAcceptsBoundaries(t *testing.T) {
 		})
 	}
 	application.Permissions = append(application.Permissions,
-		service.ApplicationPermission{Action: "host-use", Description: "Host.", Scope: "platform", Baseline: "admin"})
+		service.ApplicationPermission{Action: "platform-use", Description: "Host.", Scope: "platform", Baseline: "admin"})
 	application.Permissions = application.Permissions[1:]
 	if err := catalogValidate(t, application); err != nil {
 		t.Fatalf("validate = %v", err)
 	}
 }
 
+// A bare "use" or "host-use" is an ordinary action: valid at either scope. Only
+// project-use and platform-use are reserved.
+func TestBareUseAndHostUseAreOrdinaryActions(t *testing.T) {
+	for _, action := range []string{"use", "host-use"} {
+		for _, scope := range []string{"project", "platform"} {
+			t.Run(action+" at "+scope, func(t *testing.T) {
+				application := permissionApp()
+				application.Permissions = []service.ApplicationPermission{
+					{Action: action, Description: "Ordinary.", Scope: scope},
+				}
+				if err := catalogValidate(t, application); err != nil {
+					t.Fatalf("validate = %v, want accepted", err)
+				}
+			})
+		}
+	}
+}
+
 func TestPermissionKey(t *testing.T) {
-	if got := service.PermissionKey("example", "use"); got != "app.example.use" {
+	if got := service.PermissionKey("example", "project-use"); got != "app.example.project-use" {
 		t.Fatalf("key = %q", got)
 	}
 }
@@ -158,8 +176,8 @@ func TestPermissionKey(t *testing.T) {
 func TestPermissionDefinitionsMapping(t *testing.T) {
 	apps := []service.Application{
 		{ID: "zeta", Permissions: []service.ApplicationPermission{
-			{Action: "use", Description: "Use zeta.", Scope: "project", Baseline: "project-member"},
-			{Action: "host-use", Description: "Host zeta.", Scope: "platform", Baseline: "admin"},
+			{Action: "project-use", Description: "Use zeta.", Scope: "project", Baseline: "project-member"},
+			{Action: "platform-use", Description: "Host zeta.", Scope: "platform", Baseline: "admin"},
 		}},
 		{ID: "alpha", Permissions: []service.ApplicationPermission{
 			{Action: "write", Description: "Write.", Scope: "project"},
@@ -171,8 +189,8 @@ func TestPermissionDefinitionsMapping(t *testing.T) {
 	want := []coreaccess.Definition{
 		{Key: "app.alpha.read", Description: "Read.", Scopes: []coreaccess.ScopeKind{coreaccess.ScopeProject}, Baseline: coreaccess.BaselineAuthenticated},
 		{Key: "app.alpha.write", Description: "Write.", Scopes: []coreaccess.ScopeKind{coreaccess.ScopeProject}, Baseline: coreaccess.BaselineNone},
-		{Key: "app.zeta.host-use", Description: "Host zeta.", Scopes: []coreaccess.ScopeKind{coreaccess.ScopePlatform}, Baseline: coreaccess.BaselineAdmin},
-		{Key: "app.zeta.use", Description: "Use zeta.", Scopes: []coreaccess.ScopeKind{coreaccess.ScopeProject}, Baseline: coreaccess.BaselineProjectMember},
+		{Key: "app.zeta.platform-use", Description: "Host zeta.", Scopes: []coreaccess.ScopeKind{coreaccess.ScopePlatform}, Baseline: coreaccess.BaselineAdmin},
+		{Key: "app.zeta.project-use", Description: "Use zeta.", Scopes: []coreaccess.ScopeKind{coreaccess.ScopeProject}, Baseline: coreaccess.BaselineProjectMember},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("definitions:\n got: %+v\nwant: %+v", got, want)
@@ -274,10 +292,14 @@ func TestManifestValidationMatchesCoreRegistry(t *testing.T) {
 		{"platform scope on global-only app", "my-app", globalOnly, one("do", "platform", "admin")},
 		{"unknown scope", "my-app", both, one("do", "provider-account", "")},
 		{"empty scope", "my-app", both, one("do", "", "")},
-		{"reserved use project", "my-app", both, one("use", "project", "project-member")},
-		{"reserved use platform", "my-app", both, one("use", "platform", "")},
-		{"reserved host-use platform", "my-app", both, one("host-use", "platform", "admin")},
-		{"reserved host-use project", "my-app", both, one("host-use", "project", "")},
+		{"reserved project-use project", "my-app", both, one("project-use", "project", "project-member")},
+		{"reserved project-use platform", "my-app", both, one("project-use", "platform", "")},
+		{"reserved platform-use platform", "my-app", both, one("platform-use", "platform", "admin")},
+		{"reserved platform-use project", "my-app", both, one("platform-use", "project", "")},
+		{"bare use project", "my-app", both, one("use", "project", "")},
+		{"bare use platform", "my-app", both, one("use", "platform", "admin")},
+		{"bare host-use project", "my-app", both, one("host-use", "project", "")},
+		{"bare host-use platform", "my-app", both, one("host-use", "platform", "")},
 		{"two permissions", "my-app", both, append(one("a", "project", ""), one("b", "platform", "")...)},
 	} {
 		t.Run(test.name, func(t *testing.T) {

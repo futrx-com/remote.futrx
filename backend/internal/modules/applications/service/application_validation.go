@@ -374,10 +374,10 @@ func validateApplicationPermissions(application Application) error {
 		default:
 			return fmt.Errorf("%s.baseline %q must be none, admin, authenticated, or project-member", field, permission.Baseline)
 		}
-		if permission.Action == applications.ReservedActionUse && permission.Scope != applications.PermissionScopeProject {
+		if permission.Action == applications.ReservedActionProjectUse && permission.Scope != applications.PermissionScopeProject {
 			return fmt.Errorf("%s: reserved action %q must use scope %q", field, permission.Action, applications.PermissionScopeProject)
 		}
-		if permission.Action == applications.ReservedActionHostUse && permission.Scope != applications.PermissionScopePlatform {
+		if permission.Action == applications.ReservedActionPlatformUse && permission.Scope != applications.PermissionScopePlatform {
 			return fmt.Errorf("%s: reserved action %q must use scope %q", field, permission.Action, applications.PermissionScopePlatform)
 		}
 		if !PermissionKey(application.ID, permission.Action).Valid() {

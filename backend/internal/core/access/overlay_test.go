@@ -10,10 +10,10 @@ import (
 )
 
 const (
-	appUse    = Key("app.notes.use")
-	appExport = Key("app.notes.export")
-	appHost   = Key("app.notes.host-use")
-	appGone   = Key("app.removed.use")
+	appProjectUse  = Key("app.notes.project-use")
+	appExport      = Key("app.notes.export")
+	appPlatformUse = Key("app.notes.platform-use")
+	appGone        = Key("app.removed.project-use")
 )
 
 func appDefinition(key Key, scopes ...ScopeKind) Definition {
@@ -32,7 +32,7 @@ func keysOf(definitions []Definition) []Key {
 }
 
 func TestNewRegistryRejectsReservedApplicationNamespace(t *testing.T) {
-	_, err := NewRegistry([]Definition{validDefinition("app.notes.use")}, ManagementDefinitions())
+	_, err := NewRegistry([]Definition{validDefinition("app.notes.project-use")}, ManagementDefinitions())
 	requireError(t, err, ErrInvalidDefinition)
 }
 
@@ -41,7 +41,7 @@ func TestReplaceApplicationDefinitionsOverlaysAndClears(t *testing.T) {
 	codeOwned := keysOf(registry.Definitions())
 
 	if err := registry.ReplaceApplicationDefinitions([]Definition{
-		appDefinition(appUse), appDefinition(appHost, ScopePlatform), appDefinition(appExport),
+		appDefinition(appProjectUse), appDefinition(appPlatformUse, ScopePlatform), appDefinition(appExport),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -49,15 +49,15 @@ func TestReplaceApplicationDefinitionsOverlaysAndClears(t *testing.T) {
 	if !slices.IsSorted(got) || len(got) != len(codeOwned)+3 {
 		t.Fatalf("Definitions() keys = %v, want sorted code-owned plus 3", got)
 	}
-	definition, ok := registry.Lookup(appUse)
+	definition, ok := registry.Lookup(appProjectUse)
 	if !ok || definition.Baseline != BaselineNone || definition.Delegable {
-		t.Fatalf("Lookup(%s) = %#v, %v", appUse, definition, ok)
+		t.Fatalf("Lookup(%s) = %#v, %v", appProjectUse, definition, ok)
 	}
 	definition.Scopes[0] = ScopePlatform
-	if again, _ := registry.Lookup(appUse); again.Scopes[0] != ScopeProject {
+	if again, _ := registry.Lookup(appProjectUse); again.Scopes[0] != ScopeProject {
 		t.Fatal("Lookup returned an aliased scopes slice")
 	}
-	if _, err := registry.resolve(Check{Permission: appHost, Scope: PlatformScope()}); err != nil {
+	if _, err := registry.resolve(Check{Permission: appPlatformUse, Scope: PlatformScope()}); err != nil {
 		t.Fatalf("resolve overlay key: %v", err)
 	}
 
@@ -65,7 +65,7 @@ func TestReplaceApplicationDefinitionsOverlaysAndClears(t *testing.T) {
 	if err := registry.ReplaceApplicationDefinitions([]Definition{appDefinition(appExport)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := registry.Lookup(appUse); ok {
+	if _, ok := registry.Lookup(appProjectUse); ok {
 		t.Fatal("previous overlay key survived a replace")
 	}
 	if _, ok := registry.Lookup(appExport); !ok {
@@ -82,7 +82,7 @@ func TestReplaceApplicationDefinitionsOverlaysAndClears(t *testing.T) {
 
 func TestReplaceApplicationDefinitionsRejectsInvalidAndChangesNothing(t *testing.T) {
 	registry := testRegistry()
-	if err := registry.ReplaceApplicationDefinitions([]Definition{appDefinition(appUse)}); err != nil {
+	if err := registry.ReplaceApplicationDefinitions([]Definition{appDefinition(appProjectUse)}); err != nil {
 		t.Fatal(err)
 	}
 	mutate := func(edit func(*Definition)) Definition {
@@ -105,7 +105,7 @@ func TestReplaceApplicationDefinitionsRejectsInvalidAndChangesNothing(t *testing
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			requireError(t, registry.ReplaceApplicationDefinitions(test.defs), ErrInvalidDefinition)
-			if _, ok := registry.Lookup(appUse); !ok {
+			if _, ok := registry.Lookup(appProjectUse); !ok {
 				t.Fatal("a rejected replace changed the overlay")
 			}
 			if _, ok := registry.Lookup(appExport); ok {
@@ -134,16 +134,16 @@ func TestRegistryOverlayIsSafeForConcurrentReaders(t *testing.T) {
 					t.Error("Definitions() not sorted")
 					return
 				}
-				_, _ = registry.Lookup(appUse)
+				_, _ = registry.Lookup(appProjectUse)
 				_, _ = registry.Lookup(appExport)
-				_, _ = registry.resolve(Check{Permission: appUse, Scope: ProjectScope(projectA)})
+				_, _ = registry.resolve(Check{Permission: appProjectUse, Scope: ProjectScope(projectA)})
 			}
 		}()
 	}
 	for i := range 200 {
 		var defs []Definition
 		if i%2 == 0 {
-			defs = []Definition{appDefinition(appUse), appDefinition(appExport)}
+			defs = []Definition{appDefinition(appProjectUse), appDefinition(appExport)}
 		}
 		if err := registry.ReplaceApplicationDefinitions(defs); err != nil {
 			t.Error(err)
@@ -155,16 +155,16 @@ func TestRegistryOverlayIsSafeForConcurrentReaders(t *testing.T) {
 
 func TestValidateAgainstToleratesStaleApplicationKeysOnly(t *testing.T) {
 	registry := stateTestRegistry()
-	if err := registry.ReplaceApplicationDefinitions([]Definition{appDefinition(appUse)}); err != nil {
+	if err := registry.ReplaceApplicationDefinitions([]Definition{appDefinition(appProjectUse)}); err != nil {
 		t.Fatal(err)
 	}
 	staleRole := Role{ID: "r", Name: "R", Rules: []RoleRule{
-		{Permission: appGone, Effect: Allow}, {Permission: appUse, Effect: Allow},
+		{Permission: appGone, Effect: Allow}, {Permission: appProjectUse, Effect: Allow},
 	}}
 	inert := State{
 		Assignments: []Assignment{
 			{ID: "a1", UserEmail: "a@example.com", Permission: appGone, Effect: Allow, Scope: ProjectScope("abcd")},
-			{ID: "a2", UserEmail: "a@example.com", Permission: appUse, Effect: Allow, Scope: PlatformScope()},
+			{ID: "a2", UserEmail: "a@example.com", Permission: appProjectUse, Effect: Allow, Scope: PlatformScope()},
 		},
 		Roles:    []Role{staleRole},
 		Bindings: []RoleBinding{{ID: "b", RoleID: "r", UserEmail: "a@example.com", Scope: PlatformScope()}},
@@ -189,7 +189,7 @@ func newOverlayFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := newFixture(t)
 	if err := f.service.ReplaceApplicationDefinitions([]Definition{
-		appDefinition(appUse), appDefinition(appExport),
+		appDefinition(appProjectUse), appDefinition(appExport),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -198,17 +198,17 @@ func newOverlayFixture(t *testing.T) *fixture {
 
 func TestEvaluatingAnUnregisteredApplicationKeyFailsClosed(t *testing.T) {
 	f := newOverlayFixture(t)
-	mustSet(t, f.service, as(testAdmin), testAlice, appUse, Allow, ProjectScope(projectA))
+	mustSet(t, f.service, as(testAdmin), testAlice, appProjectUse, Allow, ProjectScope(projectA))
 	role := mustRole(t, f.service, "Notes", RoleRule{Permission: appExport, Effect: Allow})
 	mustBind(t, f.service, as(testAdmin), role.ID, testBob, ProjectScope(projectA))
-	requireAllowed(t, f.service, as(testAlice), appUse, ProjectScope(projectA), true)
+	requireAllowed(t, f.service, as(testAlice), appProjectUse, ProjectScope(projectA), true)
 	requireAllowed(t, f.service, as(testBob), appExport, ProjectScope(projectA), true)
 
 	if err := f.service.ReplaceApplicationDefinitions(nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, email := range []string{testAlice, testBob, testAdmin} {
-		allowed, err := f.service.Can(as(email), Check{Permission: appUse, Scope: ProjectScope(projectA)})
+		allowed, err := f.service.Can(as(email), Check{Permission: appProjectUse, Scope: ProjectScope(projectA)})
 		if allowed || !errors.Is(err, ErrUnknownPermission) {
 			t.Fatalf("%s: Can = %v, %v; want denied with ErrUnknownPermission", email, allowed, err)
 		}
@@ -226,28 +226,28 @@ func TestEffectiveAndPolicyIncludeOverlayKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !effective[appUse] || !effective[appExport] {
+	if !effective[appProjectUse] || !effective[appExport] {
 		t.Fatalf("admin effective = %v, want app keys allowed", effective)
 	}
 	effective, err = f.service.Effective(as(testAlice), ProjectScope(projectA))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if allowed, present := effective[appUse]; !present || allowed {
-		t.Fatalf("member effective[%s] = %v, %v; want present and false (baseline none)", appUse, allowed, present)
+	if allowed, present := effective[appProjectUse]; !present || allowed {
+		t.Fatalf("member effective[%s] = %v, %v; want present and false (baseline none)", appProjectUse, allowed, present)
 	}
 	_, definitions, err := f.service.Policy(as(testAdmin))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(keysOf(definitions), appUse) {
+	if !slices.Contains(keysOf(definitions), appProjectUse) {
 		t.Fatalf("Policy definitions = %v, want overlay key", keysOf(definitions))
 	}
 	if err := f.service.ReplaceApplicationDefinitions(nil); err != nil {
 		t.Fatal(err)
 	}
 	_, definitions, _ = f.service.Policy(as(testAdmin))
-	if slices.Contains(keysOf(definitions), appUse) {
+	if slices.Contains(keysOf(definitions), appProjectUse) {
 		t.Fatal("Policy still lists a cleared overlay key")
 	}
 }
@@ -258,11 +258,11 @@ func staleFixture(t *testing.T) (*fixture, Role) {
 	t.Helper()
 	f := newOverlayFixture(t)
 	role := mustRole(t, f.service, "Notes",
-		RoleRule{Permission: appUse, Effect: Allow}, RoleRule{Permission: appExport, Effect: Allow},
+		RoleRule{Permission: appProjectUse, Effect: Allow}, RoleRule{Permission: appExport, Effect: Allow},
 		RoleRule{Permission: permSecrets, Effect: Allow})
 	mustBind(t, f.service, as(testAdmin), role.ID, testBob, ProjectScope(projectA))
 	mustSet(t, f.service, as(testAdmin), testAlice, appExport, Deny, ProjectScope(projectA))
-	if err := f.service.ReplaceApplicationDefinitions([]Definition{appDefinition(appUse)}); err != nil {
+	if err := f.service.ReplaceApplicationDefinitions([]Definition{appDefinition(appProjectUse)}); err != nil {
 		t.Fatal(err) // appExport is now stale
 	}
 	return f, role
@@ -271,7 +271,7 @@ func staleFixture(t *testing.T) (*fixture, Role) {
 func TestUpdateRoleCarriesInertRulesAndRejectsNewOnes(t *testing.T) {
 	f, role := staleFixture(t)
 	rules := []RoleRule{
-		{Permission: appUse, Effect: Deny}, {Permission: appExport, Effect: Allow}, {Permission: permSecrets, Effect: Allow},
+		{Permission: appProjectUse, Effect: Deny}, {Permission: appExport, Effect: Allow}, {Permission: permSecrets, Effect: Allow},
 	}
 	updated, err := f.service.UpdateRole(as(testAdmin), role.ID, RoleInput{Name: "Notes", Rules: rules})
 	if err != nil {
@@ -345,8 +345,8 @@ func TestIsApplicationKeyMatchesTheReservedNamespaceOnly(t *testing.T) {
 }
 
 func TestBindRoleKeepsScopeChecksForRegisteredApplicationKeys(t *testing.T) {
-	f := newOverlayFixture(t) // app.notes.use is registered at project scope only
-	role := mustRole(t, f.service, "Notes", RoleRule{Permission: appUse, Effect: Allow})
+	f := newOverlayFixture(t) // app.notes.project-use is registered at project scope only
+	role := mustRole(t, f.service, "Notes", RoleRule{Permission: appProjectUse, Effect: Allow})
 	_, err := f.service.BindRole(as(testAdmin), BindingInput{RoleID: role.ID, UserEmail: testBob, Scope: PlatformScope()})
 	requireError(t, err, ErrInvalidScope)
 
@@ -359,10 +359,10 @@ func TestBindRoleKeepsScopeChecksForRegisteredApplicationKeys(t *testing.T) {
 
 func TestSkipStaleApplicationKeyOnlyForApplicationKeys(t *testing.T) {
 	stale := fmt.Errorf("x: %w", ErrUnknownPermission)
-	if !skipStaleApplicationKey(appUse, stale) || !skipStaleApplicationKey(appUse, ErrInvalidScope) {
+	if !skipStaleApplicationKey(appProjectUse, stale) || !skipStaleApplicationKey(appProjectUse, ErrInvalidScope) {
 		t.Fatal("stale application key should be skipped")
 	}
-	if skipStaleApplicationKey(permDocs, stale) || skipStaleApplicationKey(appUse, ErrDenied) {
+	if skipStaleApplicationKey(permDocs, stale) || skipStaleApplicationKey(appProjectUse, ErrDenied) {
 		t.Fatal("only unknown/scope errors on application keys may be skipped")
 	}
 }
@@ -381,7 +381,7 @@ func TestEffectiveSurvivesConcurrentOverlayReplacement(t *testing.T) {
 			}
 			var defs []Definition
 			if i%2 == 0 {
-				defs = []Definition{appDefinition(appUse)}
+				defs = []Definition{appDefinition(appProjectUse)}
 			}
 			_ = f.service.ReplaceApplicationDefinitions(defs)
 		}
@@ -400,11 +400,11 @@ func TestEffectiveSurvivesConcurrentOverlayReplacement(t *testing.T) {
 func TestApplicationRulesInRolesRequireAdministrator(t *testing.T) {
 	f := newOverlayFixture(t)
 	mustSet(t, f.service, as(testAdmin), testManager, PermissionRolesManage, Allow, PlatformScope())
-	_, err := f.service.CreateRole(as(testManager), RoleInput{Name: "Apps", Rules: []RoleRule{{Permission: appUse, Effect: Allow}}})
+	_, err := f.service.CreateRole(as(testManager), RoleInput{Name: "Apps", Rules: []RoleRule{{Permission: appProjectUse, Effect: Allow}}})
 	requireError(t, err, ErrDenied)
 
 	role := mustRole(t, f.service, "Plain", RoleRule{Permission: permDocs, Effect: Allow})
-	grow := []RoleRule{{Permission: permDocs, Effect: Allow}, {Permission: appUse, Effect: Allow}}
+	grow := []RoleRule{{Permission: permDocs, Effect: Allow}, {Permission: appProjectUse, Effect: Allow}}
 	_, err = f.service.UpdateRole(as(testManager), role.ID, RoleInput{Name: "Plain", Rules: grow})
 	requireError(t, err, ErrDenied)
 	if _, err := f.service.UpdateRole(as(testAdmin), role.ID, RoleInput{Name: "Plain", Rules: grow}); err != nil {

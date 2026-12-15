@@ -18,8 +18,8 @@ import (
 type backendRunner struct {
 	host      BackendHost
 	inventory *inventory
-	// permissions enforces the use and host-use actions an application
-	// declares and computes the actions stamped on the caller.
+	// permissions enforces the project-use and platform-use actions an
+	// application declares and computes the actions stamped on the caller.
 	permissions *permissionGate
 	// audit records the calls the permission gate refuses.
 	audit coreaudit.Recorder

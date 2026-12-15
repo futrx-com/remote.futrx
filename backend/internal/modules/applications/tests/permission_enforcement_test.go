@@ -100,11 +100,11 @@ func permService(registry svcMapRegistry, store *svcFakeStore, host service.Back
 }
 
 func TestWebAccessEnforcesDeclaredUseAtTheInstallationScope(t *testing.T) {
-	useCheck := permCheck("notes", "use", "p1")
-	hostCheck := permCheck("vault", "host-use", "")
+	useCheck := permCheck("notes", "project-use", "p1")
+	hostCheck := permCheck("vault", "platform-use", "")
 	registry := svcMapRegistry{
-		"notes": permApp("notes", "use"),
-		"vault": permApp("vault", "p:host-use"),
+		"notes": permApp("notes", "project-use"),
+		"vault": permApp("vault", "p:platform-use"),
 	}
 	store := &svcFakeStore{
 		global:    []applications.Instance{permInstance("notes-g", "notes", ""), permInstance("vault-g", "vault", "")},
@@ -152,12 +152,12 @@ func TestWebAccessEnforcesDeclaredUseAtTheInstallationScope(t *testing.T) {
 		t.Fatalf("vault-g = %v", err)
 	}
 	if got := auth.seen(); !reflect.DeepEqual(got, []coreaccess.Check{hostCheck}) {
-		t.Fatalf("checks = %v, want the platform host-use check", got)
+		t.Fatalf("checks = %v, want the platform-use check", got)
 	}
 }
 
 func TestWebAccessDecisionsOnDeclaredUseAreAudited(t *testing.T) {
-	registry := svcMapRegistry{"notes": permApp("notes", "use")}
+	registry := svcMapRegistry{"notes": permApp("notes", "project-use")}
 	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {permInstance("notes-p", "notes", "p1")}}}
 	audit := &svcAuditRecorder{}
 	s := permService(registry, store, &svcRecordingHost{}, &permAuthorizer{}, service.WithAudit(audit))
@@ -221,9 +221,43 @@ func TestApplicationsWithoutReservedActionsAreUnchanged(t *testing.T) {
 	}
 }
 
+// A bare "use" or "host-use" is an ordinary action, not a reserved one: an
+// application declaring only those is open even to a caller denied everything.
+func TestBareUseAndHostUseDoNotGate(t *testing.T) {
+	registry := svcMapRegistry{
+		"usey":  permApp("usey", "use", "p:host-use"),
+		"hosty": permApp("hosty", "host-use", "p:use"),
+	}
+	store := &svcFakeStore{
+		global: []applications.Instance{permInstance("usey-g", "usey", ""), permInstance("hosty-g", "hosty", "")},
+		byProject: map[string][]applications.Instance{"p1": {
+			permInstance("usey-p", "usey", "p1"), permInstance("hosty-p", "hosty", "p1"),
+		}},
+	}
+	auth := &permAuthorizer{}
+	s := permService(registry, store, &svcRecordingHost{}, auth)
+	ids := []string{"usey-g", "usey-p", "hosty-g", "hosty-p"}
+	for _, id := range ids {
+		if err := s.RequireWebAccess(permUser("u@example.com"), id); err != nil {
+			t.Fatalf("web %s = %v", id, err)
+		}
+	}
+	if got := auth.seen(); len(got) != 0 {
+		t.Fatalf("web access made checks %v, want none", got)
+	}
+	for _, id := range ids {
+		if _, err := s.CallBackend(permUser("u@example.com"), id, api.Request{Method: "GET", Path: "x"}, svcCaller("u@example.com", false)); err != nil {
+			t.Fatalf("backend %s = %v", id, err)
+		}
+		if _, err := s.DescribeBackend(permUser("u@example.com"), id, svcCaller("u@example.com", false)); err != nil {
+			t.Fatalf("describe %s = %v", id, err)
+		}
+	}
+}
+
 func TestBackendCallsRequireDeclaredUse(t *testing.T) {
-	useCheck := permCheck("notes", "use", "p1")
-	registry := svcMapRegistry{"notes": permApp("notes", "use")}
+	useCheck := permCheck("notes", "project-use", "p1")
+	registry := svcMapRegistry{"notes": permApp("notes", "project-use")}
 	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {permInstance("notes-p", "notes", "p1")}}}
 	request := api.Request{Method: "GET", Path: "x"}
 	caller := svcCaller("u@example.com", false)
@@ -254,7 +288,7 @@ func TestBackendCallsRequireDeclaredUse(t *testing.T) {
 	}
 
 	// backend.access still applies in front of the declared action.
-	locked := permApp("notes", "use")
+	locked := permApp("notes", "project-use")
 	locked.Backend.Access = applications.BackendAccessAdmin
 	auth := &permAuthorizer{allow: map[coreaccess.Check]bool{useCheck: true}}
 	s := permService(svcMapRegistry{"notes": locked}, store, &svcRecordingHost{}, auth)
@@ -266,20 +300,20 @@ func TestBackendCallsRequireDeclaredUse(t *testing.T) {
 // AP-8
 func TestCallerPermissionsAreTheCallersGrantsOfThisApplicationAtThisScope(t *testing.T) {
 	registry := svcMapRegistry{
-		"notes":  permApp("notes", "use", "share", "delete", "p:host-use", "p:audit"),
-		"others": permApp("others", "use", "share"),
+		"notes":  permApp("notes", "project-use", "share", "delete", "p:platform-use", "p:audit"),
+		"others": permApp("others", "project-use", "share"),
 	}
 	store := &svcFakeStore{
 		global:    []applications.Instance{permInstance("notes-g", "notes", "")},
 		byProject: map[string][]applications.Instance{"p1": {permInstance("notes-p", "notes", "p1")}},
 	}
 	auth := &permAuthorizer{allow: map[coreaccess.Check]bool{
-		permCheck("notes", "use", "p1"):       true,
-		permCheck("notes", "share", "p1"):     true,
-		permCheck("notes", "audit", ""):       true,
-		permCheck("notes", "host-use", ""):    true,
-		permCheck("others", "share", "p1"):    true, // another application's key
-		permCheck("notes", "delete", "other"): true, // another project
+		permCheck("notes", "project-use", "p1"): true,
+		permCheck("notes", "share", "p1"):       true,
+		permCheck("notes", "audit", ""):         true,
+		permCheck("notes", "platform-use", ""):  true,
+		permCheck("others", "share", "p1"):      true, // another application's key
+		permCheck("notes", "delete", "other"):   true, // another project
 	}}
 	host := &svcRecordingHost{}
 	s := permService(registry, store, host, auth)
@@ -295,10 +329,10 @@ func TestCallerPermissionsAreTheCallersGrantsOfThisApplicationAtThisScope(t *tes
 	host.mu.Lock()
 	got := []api.Caller{host.requests[0].Caller, host.requests[1].Caller}
 	host.mu.Unlock()
-	if want := []string{"share", "use"}; !reflect.DeepEqual(got[0].Permissions, want) || got[0].Email != "u@example.com" || got[0].IsAdmin {
+	if want := []string{"project-use", "share"}; !reflect.DeepEqual(got[0].Permissions, want) || got[0].Email != "u@example.com" || got[0].IsAdmin {
 		t.Fatalf("project caller = %+v, want permissions %v", got[0], want)
 	}
-	if want := []string{"audit", "host-use"}; !reflect.DeepEqual(got[1].Permissions, want) {
+	if want := []string{"audit", "platform-use"}; !reflect.DeepEqual(got[1].Permissions, want) {
 		t.Fatalf("global caller permissions = %v, want %v", got[1].Permissions, want)
 	}
 	if !got[0].Can("share") || got[0].Can("delete") || got[0].Can("app.notes.share") || got[1].Can("share") {
@@ -312,10 +346,10 @@ func TestCallerPermissionsAreTheCallersGrantsOfThisApplicationAtThisScope(t *tes
 }
 
 func TestAdministratorsHoldEveryApplicableDeclaredAction(t *testing.T) {
-	registry := svcMapRegistry{"notes": permApp("notes", "use", "share", "p:host-use")}
+	registry := svcMapRegistry{"notes": permApp("notes", "project-use", "share", "p:platform-use")}
 	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {permInstance("notes-p", "notes", "p1")}}}
 	allowAll := &permAuthorizer{allow: map[coreaccess.Check]bool{
-		permCheck("notes", "use", "p1"): true, permCheck("notes", "share", "p1"): true, permCheck("notes", "host-use", ""): true,
+		permCheck("notes", "project-use", "p1"): true, permCheck("notes", "share", "p1"): true, permCheck("notes", "platform-use", ""): true,
 	}}
 	host := &svcRecordingHost{}
 	s := permService(registry, store, host, allowAll)
@@ -324,7 +358,7 @@ func TestAdministratorsHoldEveryApplicableDeclaredAction(t *testing.T) {
 	}
 	host.mu.Lock()
 	defer host.mu.Unlock()
-	if want := []string{"share", "use"}; !reflect.DeepEqual(host.requests[0].Caller.Permissions, want) {
+	if want := []string{"project-use", "share"}; !reflect.DeepEqual(host.requests[0].Caller.Permissions, want) {
 		t.Fatalf("admin permissions = %v, want %v (project scope only)", host.requests[0].Caller.Permissions, want)
 	}
 }
@@ -332,8 +366,8 @@ func TestAdministratorsHoldEveryApplicableDeclaredAction(t *testing.T) {
 func TestVisibleUIExtensionsOmitInstallationsTheCallerMayNotUse(t *testing.T) {
 	accounts, projects := svcVisibilityFixture()
 	registry := svcMapRegistry{
-		"gated": permApp("gated", "use"),
-		"hosty": permApp("hosty", "p:host-use"),
+		"gated": permApp("gated", "project-use"),
+		"hosty": permApp("hosty", "p:platform-use"),
 		"open":  permApp("open"),
 	}
 	store := &svcFakeStore{
@@ -364,24 +398,24 @@ func TestVisibleUIExtensionsOmitInstallationsTheCallerMayNotUse(t *testing.T) {
 			t.Fatalf("the denied project installation still contributes: %+v", extension)
 		}
 		if extension.Application.ID == "hosty" {
-			t.Fatal("hosty global installation shown without host-use")
+			t.Fatal("hosty global installation shown without platform-use")
 		}
 	}
-	granted, err := build(&permAuthorizer{allow: map[coreaccess.Check]bool{permCheck("gated", "use", "p2"): true, permCheck("hosty", "host-use", ""): true}}).VisibleUIExtensions(ctx, member)
+	granted, err := build(&permAuthorizer{allow: map[coreaccess.Check]bool{permCheck("gated", "project-use", "p2"): true, permCheck("hosty", "platform-use", ""): true}}).VisibleUIExtensions(ctx, member)
 	if err != nil || !reflect.DeepEqual(ids(granted), []string{"gated", "hosty", "open"}) {
 		t.Fatalf("granted = %v, %v", ids(granted), err)
 	}
-	errored, err := build(&permAuthorizer{errs: map[coreaccess.Check]error{permCheck("hosty", "host-use", ""): coreaccess.ErrUnknownPermission}}).VisibleUIExtensions(ctx, member)
+	errored, err := build(&permAuthorizer{errs: map[coreaccess.Check]error{permCheck("hosty", "platform-use", ""): coreaccess.ErrUnknownPermission}}).VisibleUIExtensions(ctx, member)
 	if err != nil || len(ids(errored)) != 2 {
 		t.Fatalf("evaluation error must hide the installation, not fail the list: %v, %v", ids(errored), err)
 	}
 }
 
 func TestAgentToolsRequireDeclaredUseAndActAsTheTurnUser(t *testing.T) {
-	useCheck := permCheck("reminders", "use", "project")
+	useCheck := permCheck("reminders", "project-use", "project")
 	f := svcNewRuntimeFixture(t)
 	app := f.registry["reminders"]
-	app.Permissions = permDeclared("use", "share")
+	app.Permissions = permDeclared("project-use", "share")
 	f.registry["reminders"] = app
 	build := func(auth service.Authorizer) *service.Service {
 		s := service.New(f.registry, f.store, nil, nil, nil, service.WithBackendHost(f.host), service.WithAuthorizer(auth),
@@ -431,7 +465,7 @@ func TestAgentToolsRequireDeclaredUseAndActAsTheTurnUser(t *testing.T) {
 	grantAuth.mu.Unlock()
 	f.host.mu.Lock()
 	defer f.host.mu.Unlock()
-	if got := f.host.requests[0].Caller.Permissions; !reflect.DeepEqual(got, []string{"share", "use"}) {
+	if got := f.host.requests[0].Caller.Permissions; !reflect.DeepEqual(got, []string{"project-use", "share"}) {
 		t.Fatalf("agent caller permissions = %v", got)
 	}
 }
@@ -439,7 +473,7 @@ func TestAgentToolsRequireDeclaredUseAndActAsTheTurnUser(t *testing.T) {
 func TestAgentToolsAreNotExposedWhenUseIsDenied(t *testing.T) {
 	f := svcNewRuntimeFixture(t)
 	for id, app := range f.registry {
-		app.Permissions = permDeclared("use")
+		app.Permissions = permDeclared("project-use")
 		f.registry[id] = app
 	}
 	s := service.New(f.registry, f.store, nil, nil, nil, service.WithBackendHost(f.host), service.WithAuthorizer(&permAuthorizer{}),
@@ -457,7 +491,7 @@ func TestAgentToolsAreNotExposedWhenUseIsDenied(t *testing.T) {
 // on every entry point, and never 400 or 500.
 func TestDeclaredUseDenialsAreAnsweredForbidden(t *testing.T) {
 	scopes := []applications.Scope{applications.ScopeGlobal, applications.ScopeProject}
-	app := service.Application{ID: "kv", Name: "KV", Scopes: scopes, Backend: &service.ApplicationBackend{}, Permissions: permDeclared("use")}
+	app := service.Application{ID: "kv", Name: "KV", Scopes: scopes, Backend: &service.ApplicationBackend{}, Permissions: permDeclared("project-use")}
 	registry := httpNewRegistry(app)
 	store := httpNewStore(applications.Instance{ID: "pinst", ApplicationID: "kv", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning})
 	for _, tc := range []struct {
@@ -471,7 +505,7 @@ func TestDeclaredUseDenialsAreAnsweredForbidden(t *testing.T) {
 		{"no actor", coreaccess.ErrActorRequired, http.StatusUnauthorized},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			auth := &permAuthorizer{errs: map[coreaccess.Check]error{permCheck("kv", "use", "p1"): tc.err}}
+			auth := &permAuthorizer{errs: map[coreaccess.Check]error{permCheck("kv", "project-use", "p1"): tc.err}}
 			host := &httpBackendHost{response: api.Text(http.StatusOK, "ok")}
 			handler := transport.New(service.New(registry, store, nil, nil, nil, service.WithBackendHost(host), service.WithAuthorizer(auth)))
 			for _, target := range []string{"/api/projects/p1/applications/pinst/backend", "/api/projects/p1/applications/pinst/backend/kv/x"} {
@@ -522,7 +556,7 @@ func TestGatedWebApplicationIsGuardedOnEveryRoute(t *testing.T) {
 	}))
 	defer upstream.Close()
 	const gatedHost = "gated--project.remote.test"
-	useCheck := permCheck("gated", "use", "p")
+	useCheck := permCheck("gated", "project-use", "p")
 
 	upgrade := func() *http.Request {
 		r := httptest.NewRequest(http.MethodGet, "https://"+gatedHost+"/socket", nil)
@@ -553,7 +587,7 @@ func TestGatedWebApplicationIsGuardedOnEveryRoute(t *testing.T) {
 			t.Run(tc.name+"/"+route, func(t *testing.T) {
 				setup := webNewSetup(t, upstream)
 				gated := service.Application{ID: "gated", Scopes: []applications.Scope{applications.ScopeProject},
-					Web: &service.ApplicationWeb{Port: 8500, Subdomain: "gated"}, Permissions: permDeclared("use")}
+					Web: &service.ApplicationWeb{Port: 8500, Subdomain: "gated"}, Permissions: permDeclared("project-use")}
 				setup.registry = httpNewRegistry(gated)
 				_ = setup.store.Put(context.Background(), applications.Instance{ID: "g1", ApplicationID: "gated", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning})
 				auth := &permAuthorizer{allow: map[coreaccess.Check]bool{useCheck: tc.allow}}

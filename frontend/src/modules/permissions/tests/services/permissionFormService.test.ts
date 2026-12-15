@@ -364,7 +364,10 @@ test("a saved inert rule is kept on save and can be removed, but not newly added
       delegable: true,
     },
   ];
-  const inert: RbacRoleRule = { permission: "app.gone.use", effect: "deny" };
+  const inert: RbacRoleRule = {
+    permission: "app.gone.project-use",
+    effect: "deny",
+  };
   const live: RbacRoleRule = {
     permission: "projects.files.read",
     effect: "allow",
@@ -403,7 +406,7 @@ test("a saved inert rule is kept on save and can be removed, but not newly added
   assert.equal(removed.ok, true);
 
   const added = permissionFormService.validateRole(
-    draft([live, { permission: "app.other.use", effect: "allow" }]),
+    draft([live, { permission: "app.other.project-use", effect: "allow" }]),
     [role],
     defs,
     "r1",
@@ -437,7 +440,7 @@ test("inert rules do not narrow the scope kinds of a role", () => {
     description: "",
     rules: [
       { permission: "projects.files.read", effect: "allow" },
-      { permission: "app.gone.use", effect: "deny" },
+      { permission: "app.gone.project-use", effect: "deny" },
     ],
   } as RbacRole;
   assert.deepEqual(permissionFormService.scopeKindsForRole(defs, role), [

@@ -193,8 +193,9 @@ registered, because the application was removed or dropped the permission.
 | Return | If the key is registered again, the rule applies again. |
 | Settings | Shown as "Application not installed". |
 
-Each backend call evaluates one `use` check plus one check per declared action
-of the installation's scope, and each evaluation loads the full policy state.
+Each backend call evaluates the reserved-action check (`project-use` or
+`platform-use`) plus one check per declared action of the installation's
+scope, and each evaluation loads the full policy state.
 Batching them on one snapshot is a known follow-up.
 
 The member role is seeded once, before the overlay exists, so it never holds
