@@ -1,5 +1,17 @@
 export const DEFAULT_PERMISSION_CATEGORY = "general";
 
+/** Branch ids whose name reads better than the raw key segment. */
+export const PERMISSION_BRANCH_LABELS: Record<string, string> = {
+  app: "Applications",
+};
+
+/** Keys under this prefix come from installed applications and can outlive them. */
+export const APPLICATION_PERMISSION_PREFIX = "app.";
+
+export const INERT_PERMISSION_LABEL = "Application not installed";
+export const INERT_PERMISSION_HINT =
+  "No installed application defines this permission, so it has no effect. It can be removed.";
+
 export const PERMISSION_BASELINE_LABELS: Record<string, string> = {
   none: "no default access",
   admin: "administrators by default",

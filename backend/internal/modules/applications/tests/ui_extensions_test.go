@@ -8,6 +8,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
 func svcInstance(applicationID, projectID string, status applications.InstanceStatus) applications.Instance {
@@ -24,8 +25,16 @@ func svcInstance(applicationID, projectID string, status applications.InstanceSt
 	}
 }
 
-func svcServiceWith(store *svcFakeStore, registry *svcFakeRegistry) *service.Service {
-	return service.New(registry, store, nil, nil, nil)
+// svcUIExtensions lists the extensions an administrator who can see exactly
+// projectIDs loads.
+func svcUIExtensions(store *svcFakeStore, registry *svcFakeRegistry, projectIDs []string) ([]service.UIExtension, error) {
+	accounts := &svcAccounts{registered: map[string]bool{"admin@example.com": true}, admin: map[string]bool{"admin@example.com": true}}
+	directory := &svcProjectDirectory{}
+	for _, id := range projectIDs {
+		directory.all = append(directory.all, project.Meta{ID: project.ID(id), Slug: id})
+	}
+	s := service.New(registry, store, nil, nil, nil, service.WithProjectVisibility(accounts, directory))
+	return s.VisibleUIExtensions(context.Background(), svcCaller("admin@example.com", true))
 }
 
 func TestUIExtensionsReportsInstallScope(t *testing.T) {
@@ -38,7 +47,7 @@ func TestUIExtensionsReportsInstallScope(t *testing.T) {
 	}
 	registry := &svcFakeRegistry{withUI: []string{"global-app", "project-app", "other-app"}}
 
-	got, err := svcServiceWith(store, registry).UIExtensions(context.Background(), []string{"p1", "p2"})
+	got, err := svcUIExtensions(store, registry, []string{"p1", "p2"})
 	if err != nil {
 		t.Fatalf("UIExtensions: %v", err)
 	}
@@ -78,7 +87,7 @@ func TestUIExtensionsUnionsEveryInstallOfOneApplication(t *testing.T) {
 	}
 	registry := &svcFakeRegistry{withUI: []string{"app"}}
 
-	got, err := svcServiceWith(store, registry).UIExtensions(context.Background(), []string{"p1", "p2"})
+	got, err := svcUIExtensions(store, registry, []string{"p1", "p2"})
 	if err != nil {
 		t.Fatalf("UIExtensions: %v", err)
 	}
@@ -104,7 +113,7 @@ func TestUIExtensionsIgnoresProjectsNotAskedFor(t *testing.T) {
 	}
 	registry := &svcFakeRegistry{withUI: []string{"app", "secret-app"}}
 
-	got, err := svcServiceWith(store, registry).UIExtensions(context.Background(), []string{"mine"})
+	got, err := svcUIExtensions(store, registry, []string{"mine"})
 	if err != nil {
 		t.Fatalf("UIExtensions: %v", err)
 	}
@@ -128,7 +137,7 @@ func TestUIExtensionsSkipsStoppedAndUIlessApplications(t *testing.T) {
 		withoutUI: []string{"no-ui-app"},
 	}
 
-	got, err := svcServiceWith(store, registry).UIExtensions(context.Background(), nil)
+	got, err := svcUIExtensions(store, registry, nil)
 	if err != nil {
 		t.Fatalf("UIExtensions: %v", err)
 	}
@@ -149,7 +158,7 @@ func TestUIExtensionsListEachBackendInstanceOnce(t *testing.T) {
 	}
 	registry := &svcFakeRegistry{withBackend: []string{"app"}}
 
-	got, err := svcServiceWith(store, registry).UIExtensions(context.Background(), []string{"p1"})
+	got, err := svcUIExtensions(store, registry, []string{"p1"})
 	if err != nil {
 		t.Fatalf("UIExtensions: %v", err)
 	}
@@ -171,7 +180,7 @@ func TestUIExtensionsReportStoreFailures(t *testing.T) {
 		"global":  {listGlobalErr: svcErr},
 		"project": {listProjectErr: svcErr},
 	} {
-		if _, err := svcServiceWith(store, registry).UIExtensions(context.Background(), []string{"p1"}); !errors.Is(err, svcErr) {
+		if _, err := svcUIExtensions(store, registry, []string{"p1"}); !errors.Is(err, svcErr) {
 			t.Errorf("%s list failure = %v", name, err)
 		}
 	}

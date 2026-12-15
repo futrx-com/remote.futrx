@@ -25,12 +25,17 @@ type uiExtensionAccumulator struct {
 	registry      Registry
 	byApplication map[string]*UIExtension
 	order         []string
+	// allow, when set, decides whether the requesting user may use an instance
+	// of an application; an instance it refuses contributes nothing.
+	allow func(Application, applications.Instance) bool
 }
 
 // uiExtensions returns running extensions installed globally or in one of
-// the given projects. The caller supplies that visibility boundary.
-func uiExtensions(ctx context.Context, registry Registry, store Store, projectIDs []string) ([]UIExtension, error) {
+// the given projects. The caller supplies that visibility boundary; allow, if
+// set, further omits instances the requesting user may not use.
+func uiExtensions(ctx context.Context, registry Registry, store Store, projectIDs []string, allow func(Application, applications.Instance) bool) ([]UIExtension, error) {
 	accumulator := newUIExtensionAccumulator(registry)
+	accumulator.allow = allow
 
 	globals, err := store.ListGlobal(ctx)
 	if err != nil {
@@ -70,6 +75,9 @@ func (a *uiExtensionAccumulator) add(instance applications.Instance, projectID s
 	}
 	application, ok := a.registry.Get(instance.ApplicationID)
 	if !ok || application.UI == nil {
+		return
+	}
+	if a.allow != nil && !a.allow(application, instance) {
 		return
 	}
 	extension, exists := a.byApplication[instance.ApplicationID]

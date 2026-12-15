@@ -18,8 +18,10 @@ import (
 // reached its route. Each decision on a workspace application is audited.
 type webAccess struct {
 	store           Store
+	registry        Registry
 	audit           coreaudit.Recorder
 	workspaceAccess *workspaceaccessservice.Service
+	permissions     *permissionGate
 }
 
 // accessError is a permission failure marked with the module error the
@@ -39,12 +41,34 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 	if !ok {
 		return applications.ErrNotFound
 	}
-	if s.audit != nil && (instance.ApplicationID == "code-server" || instance.ApplicationID == "terminal" || instance.ApplicationID == "file-manager") {
+	builtin := instance.ApplicationID == "code-server" || instance.ApplicationID == "terminal" || instance.ApplicationID == "file-manager"
+	var declared Application
+	gated := false
+	if !builtin {
+		// An installation whose application the catalog cannot name may be one
+		// whose permissions were just removed; admitting it would fail open.
+		if s.registry == nil {
+			return applications.ErrNotFound
+		}
+		application, found := s.registry.Get(instance.ApplicationID)
+		if !found {
+			return applications.ErrNotFound
+		}
+		declared, gated = application, s.permissions.gates(application, instance)
+	}
+	if s.audit != nil && (builtin || gated) {
+		event := coreaudit.ActionWorkspaceApplicationOpen
+		if gated {
+			event = coreaudit.ActionApplicationOpen
+		}
 		defer func() {
-			entry := coreaudit.Success("workspace.application.open", coreaudit.Target{Type: coreaudit.TargetProject, ID: instance.ProjectID}, coreaudit.Meta{"applicationId": instance.ApplicationID, "instanceId": instance.ID})
+			entry := coreaudit.Success(event, openTarget(instance), coreaudit.Meta{"applicationId": instance.ApplicationID, "instanceId": instance.ID, "scope": string(instance.Scope)})
 			entry.OK = resultErr == nil
 			if resultErr != nil {
 				entry.Error = "workspace access denied"
+				if gated {
+					entry.Error = "application access denied"
+				}
 			}
 			if actor, ok := coreaccess.ActorFromContext(ctx); ok {
 				entry.Actor = coreaudit.Actor{Email: actor.Email}
@@ -68,7 +92,20 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 		// outside any project falls back to the host files permission.
 		return s.workspaceAccess.RequireTool(ctx, workspaceaccess.Files, instance.ProjectID)
 	}
+	if gated {
+		return s.permissions.require(ctx, declared, instance)
+	}
 	return nil
+}
+
+// openTarget is the audit target of opening an installation: the project for a
+// project installation, the application for a global one, which has no
+// project to name.
+func openTarget(instance applications.Instance) coreaudit.Target {
+	if instance.Scope == applications.ScopeProject && instance.ProjectID != "" {
+		return coreaudit.Target{Type: coreaudit.TargetProject, ID: instance.ProjectID}
+	}
+	return coreaudit.Target{Type: coreaudit.TargetApplication, ID: instance.ApplicationID}
 }
 
 // classifyAccessError marks a workspace access failure with the module's
