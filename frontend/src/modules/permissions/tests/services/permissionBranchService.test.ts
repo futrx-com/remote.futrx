@@ -154,3 +154,77 @@ test("permissions registered later (e.g. by a plugin) appear without code change
     "no default access",
   );
 });
+
+test("application permissions group under the Applications branch by application id", () => {
+  const branches = permissionBranchService.buildBranches(
+    [def("app.notes.project-use", true), def("app.notes.publish", true)],
+    [],
+    [],
+    false,
+  );
+  assert.equal(branches[0].id, "app");
+  assert.equal(permissionBranchService.branchLabel("app"), "Applications");
+  assert.equal(permissionBranchService.branchLabel("projects"), "projects");
+  assert.deepEqual(
+    branches[0].categories.map((category) => category.name),
+    ["notes"],
+  );
+});
+
+test("only app keys without a definition are inert", () => {
+  const defs = [
+    def("app.notes.project-use", true),
+    def("projects.files.read", true),
+  ];
+  assert.equal(
+    permissionBranchService.isInert(defs, "app.gone.project-use"),
+    true,
+  );
+  assert.equal(
+    permissionBranchService.isInert(defs, "app.notes.project-use"),
+    false,
+  );
+  assert.equal(permissionBranchService.isInert(defs, "other.gone.use"), false);
+  assert.deepEqual(
+    permissionBranchService.inertRules(defs, [
+      { permission: "app.gone.project-use", effect: "deny" },
+      { permission: "app.notes.project-use", effect: "allow" },
+    ]),
+    [{ permission: "app.gone.project-use", effect: "deny" }],
+  );
+});
+
+test("building branches with a rule on a missing definition does not throw", () => {
+  const branches = permissionBranchService.buildBranches(
+    [def("projects.files.read", true)],
+    [{ permission: "app.gone.project-use", effect: "deny" }],
+    [{ permission: "app.gone.project-use", effect: "deny" }],
+    true,
+  );
+  assert.equal(branches.length, 1);
+  assert.equal(branches[0].total, 1);
+});
+
+test("removing one inert rule keeps the other inert rules", () => {
+  const rules = [
+    { permission: "app.a.project-use", effect: "deny" as const },
+    { permission: "app.b.project-use", effect: "allow" as const },
+    { permission: "projects.files.read", effect: "allow" as const },
+  ];
+  const next = permissionBranchService.withState(
+    rules,
+    "app.a.project-use",
+    "inherit",
+  );
+  assert.deepEqual(next.map((rule) => rule.permission).sort(), [
+    "app.b.project-use",
+    "projects.files.read",
+  ]);
+  assert.deepEqual(
+    permissionBranchService.inertRules(
+      [def("projects.files.read", true)],
+      next,
+    ),
+    [{ permission: "app.b.project-use", effect: "allow" }],
+  );
+});

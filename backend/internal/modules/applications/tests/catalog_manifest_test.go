@@ -376,7 +376,8 @@ func catalogMinimalWithReferences() fstest.MapFS {
 			"ui": {"styles": ["styles/main.css"], "views": {"panel": "views/panel.html"}},
 			"backend": {"timeoutMs": 1234},
 			"publishers": [{"name": "greetings", "events": [{"name": "sent", "version": 1}]}],
-			"subscriptions": [{"publisher": "remote.applications", "events": ["installed"]}]
+			"subscriptions": [{"publisher": "remote.applications", "events": ["installed"]}],
+			"permissions": [{"action": "project-use", "description": "Open it.", "scope": "project"}]
 		}`),
 		"applications/cloned/ui/styles/main.css":                   catalogFile(".main{}\n"),
 		"applications/cloned/ui/views/panel.html":                  catalogFile("<p></p>\n"),
@@ -407,6 +408,7 @@ func mutateEveryApplicationReference(application *service.Application) {
 	application.Subscriptions[0].Events[0] = "changed"
 	application.Container.Commands[0] = "changed"
 	application.Skills[0] = "changed"
+	application.Permissions[0].Action = "changed"
 }
 
 func TestLegacyBackendDoesNotActivateNewRuntimeFlags(t *testing.T) {

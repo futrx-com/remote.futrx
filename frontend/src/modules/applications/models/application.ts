@@ -180,6 +180,16 @@ export interface AppApplication {
   publishers?: AppPublisherDeclaration[];
   /** Canonically named event families delivered to running backend instances. */
   subscriptions?: AppEventSubscription[];
+  /** Actions this application defines; each is registered as `app.<id>.<action>`. */
+  permissions?: AppApplicationPermission[];
+}
+
+/** One permission an application declares in its manifest. */
+export interface AppApplicationPermission {
+  action: string;
+  description: string;
+  scope: "project" | "platform";
+  baseline?: "none" | "admin" | "authenticated" | "project-member";
 }
 
 /**

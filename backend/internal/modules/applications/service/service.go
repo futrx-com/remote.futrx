@@ -238,8 +238,11 @@ type settings struct {
 	agentToolURL       *string
 	workspaceAccess    *workspaceaccessservice.Service
 	audit              coreaudit.Recorder
+	clock              func() time.Time
 	accounts           Accounts
 	projectDirectory   ProjectDirectory
+	permissions        ApplicationPermissionRegistry
+	authorizer         Authorizer
 }
 
 // WithBackendHost enables applications that ship a host backend. Without it,
@@ -330,6 +333,12 @@ func WithWorkspaceAccess(access *workspaceaccessservice.Service) Option {
 	return func(s *settings) { s.workspaceAccess = access }
 }
 
+// WithClock sets the clock the permission failure log limiter reads. It
+// defaults to time.Now.
+func WithClock(now func() time.Time) Option {
+	return func(s *settings) { s.clock = now }
+}
+
 // WithAudit records who opened a workspace application.
 func WithAudit(recorder coreaudit.Recorder) Option {
 	return func(s *settings) { s.audit = recorder }
@@ -344,6 +353,26 @@ func WithProjectVisibility(accounts Accounts, projects ProjectDirectory) Option 
 		s.accounts = accounts
 		s.projectDirectory = projects
 	}
+}
+
+// WithPermissionRegistry registers the permissions installed applications
+// declare. After every catalog change the service replaces the registry's
+// application definitions with the full set the catalog now declares. Without
+// it catalog changes register nothing.
+func WithPermissionRegistry(registry ApplicationPermissionRegistry) Option {
+	return func(s *settings) {
+		if registry != nil {
+			s.permissions = registry
+		}
+	}
+}
+
+// WithAuthorizer supplies the decisions on the permissions installed
+// applications declare: the reserved project-use and platform-use actions and
+// the granted actions stamped on a backend caller. Without it an application
+// that declares a reserved action is denied to everyone.
+func WithAuthorizer(authorizer Authorizer) Option {
+	return func(s *settings) { s.authorizer = authorizer }
 }
 
 var (
@@ -392,7 +421,9 @@ func New(
 	}
 	inv := &inventory{registry: registry, store: store, now: func() int64 { return time.Now().Unix() }}
 	events := &lifecycleEvents{publisher: config.publisher}
-	backends := &backendRunner{host: config.backendHost, inventory: inv}
+	gate := newPermissionGate(config.authorizer)
+	gate.now = config.clock
+	backends := &backendRunner{host: config.backendHost, inventory: inv, permissions: gate, audit: config.audit}
 	var runtime *agentRuntime
 	if config.agentDependencies != nil {
 		runtime = newAgentRuntime(config.agentContext, *config.agentDependencies, inv)
@@ -409,6 +440,7 @@ func New(
 	packages := &packageManager{
 		catalog: config.packageCatalog, inventory: inv, backends: backends,
 		lifecycle: lifecycle, upgrades: upgrades, events: events,
+		permissions: newPermissionSync(config.permissions, registry, config.audit),
 	}
 	s := &Service{
 		inventory:    inv,
@@ -424,11 +456,11 @@ func New(
 		agentRuntime: runtime,
 		agentTurns:   &agentTurns{inventory: inv, runtime: runtime},
 		webTargets:   &webTargets{registry: registry, store: store},
-		webAccess:    &webAccess{store: store, audit: config.audit, workspaceAccess: config.workspaceAccess},
+		webAccess:    &webAccess{store: store, registry: registry, audit: config.audit, workspaceAccess: config.workspaceAccess, permissions: gate},
 		visibility:   &projectVisibility{accounts: config.accounts, projects: config.projectDirectory},
 	}
 	if config.agentToolURL != nil {
-		s.agentTools = newApplicationTools(*config.agentToolURL, inv, runtime, backends)
+		s.agentTools = newApplicationTools(*config.agentToolURL, inv, runtime, backends, gate)
 	}
 	s.eventRouter = startEventRouter(config.eventContext, config.eventSource, inv, config.backendHost)
 	return s
@@ -659,12 +691,6 @@ func (s *Service) UIAsset(applicationID, assetPath string) ([]byte, bool) {
 	return s.inventory.registry.UIAsset(applicationID, assetPath)
 }
 
-// UIExtensions returns running extensions installed globally or in one of the
-// given projects.
-func (s *Service) UIExtensions(ctx context.Context, projectIDs []string) ([]UIExtension, error) {
-	return uiExtensions(ctx, s.inventory.registry, s.inventory.store, projectIDs)
-}
-
 // VisibleUIExtensions returns the running extensions caller should load: the
 // global ones and those of every project caller can see.
 func (s *Service) VisibleUIExtensions(ctx context.Context, caller coreaccess.Caller) ([]UIExtension, error) {
@@ -672,7 +698,9 @@ func (s *Service) VisibleUIExtensions(ctx context.Context, caller coreaccess.Cal
 	if err != nil {
 		return nil, err
 	}
-	return s.UIExtensions(ctx, projectIDs)
+	return uiExtensions(ctx, s.inventory.registry, s.inventory.store, projectIDs, func(application Application, instance applications.Instance) bool {
+		return s.backends.permissions.allowed(ctx, application, instance)
+	})
 }
 
 // ProjectWebTarget returns the running web installation of applicationID in

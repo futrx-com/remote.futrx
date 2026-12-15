@@ -7,6 +7,7 @@ import type {
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { useApplicationInstallForm } from "@/modules/applications/hooks/useApplicationInstallForm.ts";
 
+import { ApplicationPermissions } from "@/modules/applications/ui/ApplicationPermissions.tsx";
 import { ApplicationInstallRunCard } from "@/modules/applications/ui/ApplicationInstallRunCard.tsx";
 import { Check, Loader, Plus, RotateCcw, Server } from "@/core/ui/icons.tsx";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";
@@ -233,6 +234,9 @@ function InstallDialog({
                 </label>
               )}
             </fieldset>
+          )}
+          {!busy && !succeeded && (
+            <ApplicationPermissions application={application} />
           )}
           {run && <ApplicationInstallRunCard run={run} />}
           {run?.state === "running" && controller.error && (

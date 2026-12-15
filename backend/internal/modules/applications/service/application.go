@@ -81,6 +81,22 @@ type Application struct {
 	// skill, published into the project workspace when the application is installed
 	// and taken back when it is uninstalled.
 	Skills []string `json:"skills,omitempty"`
+	// Permissions are the application-defined actions an administrator can
+	// grant through the permission system. Remote registers each one as
+	// app.<id>.<action>; an application that declares none is unaffected.
+	Permissions []ApplicationPermission `json:"permissions,omitempty"`
+}
+
+// ApplicationPermission declares one action an application defines.
+type ApplicationPermission struct {
+	// Action is the last segment of the permission key.
+	Action      string `json:"action"`
+	Description string `json:"description"`
+	// Scope is "project" or "platform".
+	Scope string `json:"scope"`
+	// Baseline is the implicit access when nothing is assigned: "none" (also
+	// the default), "admin", "authenticated", or "project-member".
+	Baseline string `json:"baseline,omitempty"`
 }
 
 // Port describes how an application exposes itself.

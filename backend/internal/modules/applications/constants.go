@@ -350,3 +350,36 @@ const ContainerGoVersion = "1.24.7"
 // backend/container/ installation idempotent, without each application
 // binary implementing its own version command.
 const ContainerBuildMarkerDir = "/usr/local/lib/remote"
+
+// Application-declared permissions.
+const (
+	// PermissionScopeProject and PermissionScopePlatform are the scopes an
+	// application permission can declare.
+	PermissionScopeProject  = "project"
+	PermissionScopePlatform = "platform"
+
+	// ReservedActionProjectUse gates a project installation as a whole;
+	// ReservedActionPlatformUse gates a global installation.
+	ReservedActionProjectUse  = "project-use"
+	ReservedActionPlatformUse = "platform-use"
+
+	// MaxApplicationPermissions bounds the permissions one application declares.
+	MaxApplicationPermissions = 16
+	// MaxPermissionDescriptionRunes bounds one permission's description.
+	MaxPermissionDescriptionRunes = 200
+
+	// PermissionKeyPrefix is the registry namespace owned by applications.
+	PermissionKeyPrefix = "app"
+	// MaxPermissionKeyLength mirrors the core access key length limit.
+	MaxPermissionKeyLength = 100
+)
+
+const (
+	// EvaluationLogInterval is how long an identical permission evaluation
+	// failure is logged only once.
+	EvaluationLogInterval = time.Minute
+	// MaxLoggedFailures bounds the memory of logged evaluation failures.
+	MaxLoggedFailures = 256
+	// MaxLoggedErrorBytes bounds the error text of a logged evaluation failure.
+	MaxLoggedErrorBytes = 512
+)

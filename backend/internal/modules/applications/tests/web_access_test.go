@@ -84,7 +84,7 @@ func TestWorkspaceApplicationsAreCheckedAndAudited(t *testing.T) {
 	}
 	policy := &svcWorkspacePolicy{}
 	audit := &svcAuditRecorder{}
-	s := service.New(nil, store, nil, nil, nil,
+	s := service.New(svcMapRegistry{"db": {ID: "db"}}, store, nil, nil, nil,
 		service.WithWorkspaceAccess(workspaceaccessservice.New(policy)), service.WithAudit(audit))
 	ctx := coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("User@Example.com"))
 
@@ -113,7 +113,7 @@ func TestWorkspaceApplicationsAreCheckedAndAudited(t *testing.T) {
 	}
 	for index, entry := range audit.entries {
 		wantOK := index < 2
-		if entry.Action != "workspace.application.open" || entry.OK != wantOK || entry.Actor.Email != "user@example.com" {
+		if entry.Action != coreaudit.ActionWorkspaceApplicationOpen || entry.OK != wantOK || entry.Actor.Email != "user@example.com" {
 			t.Errorf("entry %d = %+v", index, entry)
 		}
 		if !wantOK && entry.Error != "workspace access denied" {

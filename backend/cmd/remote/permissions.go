@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"log"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
@@ -35,6 +37,27 @@ func permissionDefinitions() [][]rbac.Definition {
 		chatservice.PermissionDefinitions(),
 		harnessauth.PermissionDefinitions(),
 	}
+}
+
+// registerApplicationPermissions registers the permissions every application
+// in the catalog declares.
+func registerApplicationPermissions(
+	target applicationsservice.ApplicationPermissionRegistry,
+	catalog applicationsservice.Registry,
+) error {
+	list := catalog.List()
+	definitions := applicationsservice.PermissionDefinitions(list)
+	if err := target.ReplaceApplicationDefinitions(definitions); err != nil {
+		return err
+	}
+	declaring := 0
+	for _, application := range list {
+		if len(application.Permissions) > 0 {
+			declaring++
+		}
+	}
+	log.Printf("applications: registered %d permission keys from %d applications declaring permissions", len(definitions), declaring)
+	return nil
 }
 
 // newPermissionService builds the permission service from the code-owned

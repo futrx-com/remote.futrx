@@ -29,6 +29,7 @@ func cloneApplication(application Application) Application {
 	cloned.Subscriptions = cloneSubscriptions(application.Subscriptions)
 	cloned.Container = cloneApplicationContainer(application.Container)
 	cloned.Skills = cloneSlice(application.Skills)
+	cloned.Permissions = cloneSlice(application.Permissions)
 	return cloned
 }
 

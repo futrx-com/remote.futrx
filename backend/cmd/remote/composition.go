@@ -84,6 +84,9 @@ type serviceDependencies struct {
 	// of packages an administrator uploaded. Nil leaves the catalog to whatever
 	// the binary was built with.
 	AppPackages applicationsservice.PackageCatalog
+	// ApplicationPermissions receives the permissions installed applications
+	// declare each time the catalog changes. Optional.
+	ApplicationPermissions applicationsservice.ApplicationPermissionRegistry
 	// ApplicationLifecycle receives successful application catalog and
 	// installed-copy transitions. Subscribers are wired at the process root.
 	ApplicationLifecycle applicationsservice.ApplicationLifecyclePublisher
@@ -415,6 +418,8 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			applicationsservice.WithAgentToolURL(deps.AuthBaseURL),
 			applicationsservice.WithWorkspaceAccess(workspaceAccess),
 			applicationsservice.WithAudit(auditLog),
+			applicationsservice.WithPermissionRegistry(deps.ApplicationPermissions),
+			applicationsservice.WithAuthorizer(permissionService),
 			applicationsMarketplace(deps.DataDir, deps.AppSnapshotSHA256, deps.AppMarketplaceURL),
 		}
 		if authService != nil {
