@@ -26,16 +26,16 @@ Choose one stable ID matching `[a-z][a-z0-9-]*`. Provider IDs appear in chats,
 sessions, skills, settings, routes, and capability results, so changing one is
 a data migration, not a cosmetic rename. A built-in may add a named
 `harness.ProviderID` constant in
-[`model.go`](../../../backend/internal/features/harness/service/provider.go), but the catalog—not the
+[`model.go`](../../../backend/internal/modules/harness/service/provider.go), but the catalog—not the
 constant—registers it.
 
 ## Prefer the adapter contract
 
 A new harness should implement the harness adapter
-([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md))
+([`service/adapter`](../../../backend/internal/modules/harness/service/adapter/README.md))
 and register `runner.NewFactory(Adapter{}, host)` as its `NewFactory`, as
 every built-in harness does. The bridge in
-[`integration/runner`](../../../backend/internal/features/harness/integration/runner/bridge.go)
+[`integration/runner`](../../../backend/internal/modules/harness/integration/runner/bridge.go)
 then derives the descriptor and profile from the manifest and supplies the
 provider, its `Run`, and the sign-in binding. It runs external, pasted-code,
 device-code, and api-key sign-in, or none, with a file-based login in files
@@ -57,13 +57,13 @@ accounts of a login kept in a folder, and a key form other than one secret
 field, are not run yet. The rest of this page covers the decisions every
 harness makes.
 
-[`kimi/`](../../../backend/internal/features/harness/integration/kimi/) shows
+[`kimi/`](../../../backend/internal/modules/harness/integration/kimi/) shows
 the adapter's harder parts: a device-code login kept in a folder that runs
 refresh, a prompt too large for one argument (`LaunchSpec.Program`), failures
 classified from stderr, and a context export that holds a JSON-RPC
 conversation with its CLI (`adapter.Pusher`) and reads a local server the CLI
 starts (`Machine.Fetch`).
-[`claude/`](../../../backend/internal/features/harness/integration/claude/)
+[`claude/`](../../../backend/internal/modules/harness/integration/claude/)
 shows saved accounts (`AccountKeeper`), a login file kept beside the CLI
 home (`Home.Beside`), plan limits read over a two-way exchange, forks at a
 completed turn (`ForkAtCheckpoint`, with `Failure.Run` telling the
@@ -73,11 +73,11 @@ checkpoint the run named from another), and a compaction run through the
 ## Create the provider package
 
 Use the existing packages under
-[`backend/internal/features/harness/integration`](../../../backend/internal/features/harness/integration) as examples. A
+[`backend/internal/modules/harness/integration`](../../../backend/internal/modules/harness/integration) as examples. A
 typical integration looks like:
 
 ```text
-backend/internal/features/harness/integration/acme/
+backend/internal/modules/harness/integration/acme/
 ├── factory.go              complete module declaration and construction
 ├── provider.go             Provider implementation and dependencies
 ├── command.go              provider-native launch arguments and environment
@@ -150,7 +150,7 @@ CLI also needs one so the updater can converge the host binary. Declare:
   templates as needed.
 
 Add the version to
-[`provisioning/versions.env`](../../../backend/internal/features/harness/service/provisioning/versions.env)
+[`provisioning/versions.env`](../../../backend/internal/modules/harness/service/provisioning/versions.env)
 and read it through `provisioning.MustCLIVersion`; use `MustPin` for associated
 checksums. Do not duplicate literal pins in provider code, tests, or docs.
 
@@ -166,7 +166,7 @@ environment; the one agent setting it reads is the capability-probe deadline
 (`AGENT_CAPABILITY_TIMEOUT`). Fixed cross-provider policy, such as the host CLI
 version-probe deadline, the healthy, degraded, and transient capability-cache
 TTLs, and the post-run credential-sync timeout, is constants in the harness
-feature's [`constants.go`](../../../backend/internal/features/harness/constants.go).
+feature's [`constants.go`](../../../backend/internal/modules/harness/constants.go).
 The wiring injects both as service-owned option values; provider packages never
 read the environment.
 
@@ -281,7 +281,7 @@ the module supports `host`, because defaults must be usable for loose chats.
 ## Register it
 
 Add the package folder and its factory constructor to the ordered list in
-[`builtin.CLIs`](../../../backend/internal/features/harness/integration/builtin/builtin.go):
+[`builtin.CLIs`](../../../backend/internal/modules/harness/integration/builtin/builtin.go):
 
 ```go
 return []CLI{
@@ -292,7 +292,7 @@ return []CLI{
 }
 ```
 
-The [conformance suite](../../../backend/internal/features/harness/tests/conformance_test.go)
+The [conformance suite](../../../backend/internal/modules/harness/tests/conformance_test.go)
 runs every CLI in that list, and fails while a CLI package with a `factory.go`
 is missing from it.
 
@@ -311,7 +311,7 @@ providers use the shared provider-keyed session map. Do not add another legacy
 ## Test the complete module
 
 Every CLI first passes the conformance suite in
-[`internal/features/harness/tests/conformance_test.go`](../../../backend/internal/features/harness/tests/conformance_test.go),
+[`internal/modules/harness/tests/conformance_test.go`](../../../backend/internal/modules/harness/tests/conformance_test.go),
 which runs all of them through the same contract: descriptor and profile
 rules, host paths that follow the host environment, a provider built from its
 factory, history input, compaction, a fallback catalog when the CLI is
@@ -322,7 +322,7 @@ reason; never weaken the check. The suite fails when a listed divergence no
 longer applies, so remove the entry when you fix it.
 
 Then add focused tests for every provider-owned boundary. They live in
-`internal/features/harness/tests/` with the suite, test the provider through
+`internal/modules/harness/tests/` with the suite, test the provider through
 its exported API, and carry its name: `tests/<provider>_*_test.go`, with
 `Test<Provider>…` tests and `<provider>…` helpers.
 
@@ -380,7 +380,7 @@ network powers change.
 
 When a local/project provider adds a preinstalled CLI or durable provider home,
 also update the embedded
-[`provisioning/assets/AGENTS.md`](../../../backend/internal/features/harness/service/provisioning/assets/AGENTS.md)
+[`provisioning/assets/AGENTS.md`](../../../backend/internal/modules/harness/service/provisioning/assets/AGENTS.md)
 workspace instructions. That template currently enumerates the installed CLIs,
 provider-home paths, and durable-mount count; those human-facing details are not
 generated from the module catalog.

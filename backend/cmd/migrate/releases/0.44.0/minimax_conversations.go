@@ -15,7 +15,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 )
 
 // miniMaxConversationsLock is the file the chat store locks while the backend

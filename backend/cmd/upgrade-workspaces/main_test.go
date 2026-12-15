@@ -12,8 +12,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 )
 
 func TestUpgradeAllBudgetsEachWorkspaceIncludingAppRestoration(t *testing.T) {

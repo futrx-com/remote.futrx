@@ -28,7 +28,7 @@ npm run check:architecture
 
 ### Backend
 
-Read the [backend guardrails](guardrails/backend/README.md) before changing code in `backend/`. They cover where code goes, core, features and their import rules, and tests. After editing, run the check from `backend/`:
+Read the [backend guardrails](guardrails/backend/README.md) before changing code in `backend/`. They cover where code goes, core, modules and their import rules, and tests. After editing, run the check from `backend/`:
 
 ```sh
 go -C ../.development/guardrails/backend/architecture run .
@@ -36,4 +36,4 @@ go -C ../.development/guardrails/backend/architecture run .
 
 ### In CI
 
-On every pull request, CI runs both checks and comments on the line of each problem, quoting the guideline it breaks. Pull requests carry `architecture violation` and `rejected` while checks fail, and `ready to merge` once they all pass. The frontend guide has the details.
+On every pull request, CI runs both checks and comments on the line of each problem, quoting the guideline it breaks. Pull requests carry `architecture violation` and `rejected` while checks fail, and `ready for review` once they pass. Only an approved, mergeable commit can get `ready to merge`. The [frontend guide](guardrails/frontend/README.md#run-the-architecture-check) explains the review labels.

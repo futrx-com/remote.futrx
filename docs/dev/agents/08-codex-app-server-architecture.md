@@ -10,7 +10,7 @@ the original server request.
 
 This chapter describes the production path. Codex is an adapter on the
 harness adapter contract
-([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md)),
+([`service/adapter`](../../../backend/internal/modules/harness/service/adapter/README.md)),
 run through the `runner` bridge: the bridge owns processes, logins, saved
 accounts, and containers, and the adapter only describes Codex and translates
 its protocol. The `withcodex-*` adapters, one per vendor such as
@@ -50,11 +50,11 @@ flowchart LR
 | Component | Owns | Must not own |
 | --- | --- | --- |
 | Codex App Server | Native threads, turns, tools, approvals, questions, subagents, and terminal status | Remote chat persistence or UI rendering |
-| [`codex.Adapter`](../../../backend/internal/features/harness/integration/codex/adapter.go) | Codex's manifest (identity, device-code sign-in, saved accounts, home, skills, features), launch arguments, login check that refuses API keys, capabilities, plan limits, account descriptions, and handoff exports | Processes, files outside a `Machine`, or frontend state |
-| [`runner` bridge](../../../backend/internal/features/harness/integration/runner) | The login a turn runs on, host or project preparation, the process and its `Session`, the `Lifecycle`, interaction answers, interrupting a stopped turn, and credential copy-back | Codex's JSON-RPC rules |
-| [`codex` app-server protocol](../../../backend/internal/features/harness/integration/codex/protocol.go) | JSON-RPC framing, run state, pending requests, native interruption, event parsing (`NewProtocol`), the app server's queries (`Exchange`), and handoff exports (`Export`) | User policy decisions, processes, or chat storage |
-| [`runservice.Service`](../../../backend/internal/features/run/service/service.go) | One active run per chat, `RunRequest` construction, run-scoped interaction routing, and agent-to-chat projection | Provider-native JSON-RPC rules |
-| [`runservice.Hub`](../../../backend/internal/features/run/service/hub.go) | Append-before-broadcast ordering, event sequence numbers, subscriptions, and cancellation handle | Provider protocol state |
+| [`codex.Adapter`](../../../backend/internal/modules/harness/integration/codex/adapter.go) | Codex's manifest (identity, device-code sign-in, saved accounts, home, skills, features), launch arguments, login check that refuses API keys, capabilities, plan limits, account descriptions, and handoff exports | Processes, files outside a `Machine`, or frontend state |
+| [`runner` bridge](../../../backend/internal/modules/harness/integration/runner) | The login a turn runs on, host or project preparation, the process and its `Session`, the `Lifecycle`, interaction answers, interrupting a stopped turn, and credential copy-back | Codex's JSON-RPC rules |
+| [`codex` app-server protocol](../../../backend/internal/modules/harness/integration/codex/protocol.go) | JSON-RPC framing, run state, pending requests, native interruption, event parsing (`NewProtocol`), the app server's queries (`Exchange`), and handoff exports (`Export`) | User policy decisions, processes, or chat storage |
+| [`runservice.Service`](../../../backend/internal/modules/run/service/service.go) | One active run per chat, `RunRequest` construction, run-scoped interaction routing, and agent-to-chat projection | Provider-native JSON-RPC rules |
+| [`runservice.Hub`](../../../backend/internal/modules/run/service/hub.go) | Append-before-broadcast ordering, event sequence numbers, subscriptions, and cancellation handle | Provider protocol state |
 | Browser chat state | Rendering known parts, generic fallbacks, and collecting explicit user decisions | Inventing provider responses or native IDs |
 
 The app-server protocol in the `codex` package is shared by Codex and the
@@ -109,7 +109,7 @@ sequenceDiagram
 ```
 
 The prompt service builds a provider-neutral
-[`harness.RunRequest`](../../../backend/internal/features/harness/service/provider.go). In addition to
+[`harness.RunRequest`](../../../backend/internal/modules/harness/service/provider.go). In addition to
 the prompt, model, mode, session, project, and feature flags, it carries the
 selected reasoning effort, service tier, approval policy, sandbox policy, and
 a receive-only channel for interaction responses.
@@ -153,7 +153,7 @@ Several IDs coexist and are intentionally not interchangeable:
 | Native item ID | Correlates messages, tools, and collaboration updates | Typed event ID and `NativeEnvelope.ItemID` |
 | JSON-RPC request ID | Correlates one server request with exactly one client response | Pending-request map and `InteractionID` |
 
-[`harness.NativeEnvelope`](../../../backend/internal/features/harness/service/provider.go) is the
+[`harness.NativeEnvelope`](../../../backend/internal/modules/harness/service/provider.go) is the
 lossless correlation record. It carries a schema version, method, native IDs,
 and the original notification params. The request ID is stored as compact JSON
 so numeric `7` and string `"7"` remain different keys.
@@ -203,7 +203,7 @@ The main projections are:
 | `provider.native` | `provider_event` | Expandable generic provider card |
 | `session.updated` | `session` | Provider session metadata update |
 
-[`chatEventFromAgentEvent`](../../../backend/internal/features/run/service/agent_event.go)
+[`chatEventFromAgentEvent`](../../../backend/internal/modules/run/service/agent_event.go)
 copies native, interaction, and status fields into the chat event.
 [`sqlitechat.appendEventTx`](../../../backend/internal/stores/sqlitechat/events.go)
 persists the event payload. `Hub.Emit` appends before broadcasting, so replay
@@ -246,9 +246,9 @@ sequenceDiagram
 ```
 
 The browser response is not a new prompt and does not start another turn.
-[`ChatSocket`](../../../backend/internal/features/chat/transport/socket.go) accepts an
+[`ChatSocket`](../../../backend/internal/modules/chat/transport/socket.go) accepts an
 `interaction_response` message and passes it to
-[`runservice.Service.RespondInteraction`](../../../backend/internal/features/run/service/service.go).
+[`runservice.Service.RespondInteraction`](../../../backend/internal/modules/run/service/service.go).
 The service routes it to the active run through a bounded channel. The harness
 validates the JSON result/error and writes a response using the original raw
 JSON-RPC ID.
@@ -363,7 +363,7 @@ projection.
 Capability discovery does not reuse a chat turn or its harness state. The
 adapter runs a separate App Server conversation through the bridge's
 `Machine` with a `codex.Exchange`
-([`app_server_queries.go`](../../../backend/internal/features/harness/integration/codex/app_server_queries.go)):
+([`app_server_queries.go`](../../../backend/internal/modules/harness/integration/codex/app_server_queries.go)):
 
 1. send `initialize` and wait for success;
 2. send `initialized`;

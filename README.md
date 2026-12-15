@@ -326,6 +326,10 @@ for cadence and counting limitations.
    read that link on the server (not just visit the page) can do this, so a
    stranger who finds the URL cannot claim the server before you do.
 3. Open **Settings → Harnesses** and connect Codex, Claude Code, or Kimi.
+   Remote supplies saved logins when you run a chat. Fresh project terminals
+   do not automatically inherit these logins. Chats using the same Claude,
+   Codex, or Kimi subscription account take turns so the CLI can renew its
+   login safely. Different accounts can run in parallel.
 4. Select **New project**.
 5. To run Claude Code or Codex with another provider's models, such as MiniMax, open **Settings → Harnesses**, find **Other models with your API key**, pick the CLI and the provider, and save a named API key. MiniMax takes a pay-as-you-go or a Token Plan key. See [Use other models with Claude Code or Codex](docs/02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex).
 6. Start a chat and describe what you want in normal language.

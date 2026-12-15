@@ -11,9 +11,9 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
 // membershipAccess answers HasAccess from a fixed set of "<project>/<email>"

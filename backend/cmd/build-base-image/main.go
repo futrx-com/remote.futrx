@@ -24,8 +24,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/cmd/internal/containerstack"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
-	containerimage "github.com/futrx-com/remote.futrx.com/internal/features/container/service/image"
-	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
+	containerimage "github.com/futrx-com/remote.futrx.com/internal/modules/container/service/image"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/builtin"
 )
 
 func main() {

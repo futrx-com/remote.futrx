@@ -8,7 +8,7 @@ declare their small policy differences and still construct native host/project
 CLI arguments, prompt transport, and run/probe protocols.
 
 The contract is defined in
-[`provisioning/profile.go`](../../../backend/internal/features/harness/service/provisioning/profile.go).
+[`provisioning/profile.go`](../../../backend/internal/modules/harness/service/provisioning/profile.go).
 Each provider passes its profile separately from its public descriptor to
 `module.NewFactory` in `factory.go`. The factory validates and retains a
 defensive snapshot; consumers that only need metadata never receive
@@ -81,7 +81,7 @@ parallel provider list in infrastructure shell.
 ## Version pins and host convergence
 
 All external pins live in
-[`backend/internal/features/harness/service/provisioning/versions.env`](../../../backend/internal/features/harness/service/provisioning/versions.env).
+[`backend/internal/modules/harness/service/provisioning/versions.env`](../../../backend/internal/modules/harness/service/provisioning/versions.env).
 `infra/versions.env` is a symlink to it, while the backend embeds the same file
 through `versions.go`. `MustCLIVersion` fails fast on a missing or malformed
 strict semver pin.
@@ -141,7 +141,7 @@ provider state are added through project-specific mounts and provisioning.
 
 The base image is an optimization, not the only readiness check. Before a
 project run, each provider delegates to
-[`harness/service/execution.Preparer`](../../../backend/internal/features/harness/service/execution/preparer.go),
+[`harness/service/execution.Preparer`](../../../backend/internal/modules/harness/service/execution/preparer.go),
 constructed by the generic module factory with the validated profile and its
 declared `ProjectPreparationPolicy`. Provider callbacks receive the resulting
 `ProjectPreparer`; they do not receive `ProjectResolver` or full container
@@ -233,8 +233,7 @@ only to shared pre-run preparation, while `CredentialCollector.SyncFromContainer
 is the only credential operation projected into provider callbacks for
 optional post-success pull-back.
 
-For fixed files it first removes declared legacy credential devices, then
-validates all required host files before creating the provider directory or
+For fixed files it validates all required host files before creating the provider directory or
 pushing files. It creates that directory with mode `0700` and pushes a host
 file only when it is newer than the container copy, unless the file is
 `HostAuthoritative`, in which case the host file is pushed before every run. Optional missing files are
@@ -249,14 +248,15 @@ already exists.
 
 | Provider | Current credential policy |
 | --- | --- |
-| Claude | Seeds `/root/.claude/.credentials.json` and `/root/.claude.json` from the resolved host paths (`CLAUDE_CONFIG_DIR/.credentials.json` and `CLAUDE_CONFIG_DIR/.claude.json` when the server sets it, `~/.claude/.credentials.json` and `~/.claude.json` otherwise) when the host's copy is newer, each optional: a project with no Remote login keeps any login made inside it. Both are pulled back when present, and a pulled login reaches the [saved-account vault](04-authentication-and-access.md#saved-accounts) only after validation. Launch seeding is enabled, after the `claude-auth` device an earlier Remote shared the login with is removed. A run on a saved account seeds and pulls its isolated home instead. The adapter bridge builds this policy from the manifest's `Credentials` (`Files`, `Refreshed`, `SeedOnLaunch`, `LegacyDevices`) and `Home.Beside`. |
-| Codex | Seeds and pulls `auth.json` from the resolved host Codex home (`CODEX_HOME`, the Snap data directory, or `~/.codex`); explicitly detected API-key mode in the host record is rejected, and subscription auth is the intended flow. The file is host-authoritative, so the selected [saved account](04-authentication-and-access.md#saved-accounts) replaces the project copy before every run. Launch seeding is enabled. |
+| Claude | Seeds `/root/.claude/.credentials.json` and `/root/.claude.json` from the resolved host paths (`CLAUDE_CONFIG_DIR/.credentials.json` and `CLAUDE_CONFIG_DIR/.claude.json` when the server sets it, `~/.claude/.credentials.json` and `~/.claude.json` otherwise) when the host's copy is newer, each optional: a project with no Remote login keeps any login made inside it. Both are pulled back when present, and a pulled login reaches the [saved-account vault](04-authentication-and-access.md#saved-accounts) only after validation. Launch seeding is disabled. Remote prepares the login at run time. A run on a saved account seeds and pulls its isolated home instead. The adapter bridge builds this policy from the manifest's `Credentials` (`Files`, `Refreshed`, `SeedOnLaunch`) and `Home.Beside`. |
+| Codex | Seeds and pulls `auth.json` from the resolved host Codex home (`CODEX_HOME`, the Snap data directory, or `~/.codex`); explicitly detected API-key mode in the host record is rejected, and subscription auth is the intended flow. The file is host-authoritative, so the selected [saved account](04-authentication-and-access.md#saved-accounts) replaces the project copy before every run. Launch seeding is disabled. |
 | Kimi | Synchronizes regular files under `.kimi-code/credentials` (`$KIMI_CODE_HOME/credentials` on a server that sets it), newer copy winning; container-only login is allowed, launch seeding is disabled, and host-empty state remains project-local. The adapter bridge builds this policy from the manifest's `Credentials.Directory` and `Refreshed`. While the host holds the login, its `config.toml`, where `kimi login` records the provider and models, is also published into the container's Kimi home before each run (`Credentials.Settings`) and never copied back; without it Kimi stops with "No model configured". |
 | Antigravity | Pushes the host's `~/.gemini/antigravity-cli/antigravity-oauth-token` (optional, host-authoritative) into `/root/.gemini/antigravity-cli/` before every run, so Remote's login replaces a project-terminal login; with no host login the project's own login/state survives through the persistent directory. Nothing is pulled back: Google refresh tokens do not rotate, and a pull would let a project replace the host login. |
 
-Claude, Codex, and Kimi attempt a bounded pull after a **successful** project
-run; for Claude and Kimi the adapter bridge does it, one run at a time. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
-to 30 seconds. `app.NewServices` passes it through application-facing
+Claude, Codex and Kimi attempt a bounded pull after project execution.
+A rotating saved account also reconciles failed and canceled turns. A legacy
+login without a saved default only syncs after success. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
+to 30 seconds. `newServices` passes it through application-facing
 `module.BuildDependencies`; each module factory then projects the collector and
 timeout through provider-facing `module.Dependencies`. Providers that support
 pull-back retain those narrow dependencies. The
@@ -284,7 +284,7 @@ See [Versioned workspace migrations](../../04-operations/09-deployment-and-opera
 A one-time change to server state instead uses `host.sh`; see
 [Host migrations](../../04-operations/09-deployment-and-operations.md#host-migrations).
 
-The [`runtimeassets.Adapter`](../../../backend/internal/features/container/integration/runtimeassets/adapter.go)
+The [`runtimeassets.Adapter`](../../../backend/internal/modules/container/integration/runtimeassets/adapter.go)
 publishes the selected profile's `RuntimeAssets` and any provider-native
 instruction file for the project run. Keeping that adapter out of the shared workspace
 provisioner prevents provider-specific runtime configuration from being
@@ -353,11 +353,11 @@ not sufficient for a profile/toolchain change.
 Release classification rejects an application-only patch when changes touch
 protected infrastructure paths, including:
 
-- `backend/internal/features/harness/service/provisioning`;
+- `backend/internal/modules/harness/service/provisioning`;
 - provider `assets/`, `factory*.go`, `profile*.go`, `install*.go`, and
-  `provisioning*.go` under `backend/internal/features/harness/integration`;
-- `backend/internal/features/harness/integration/builtin` and
-  `backend/internal/features/harness/service/module`;
+  `provisioning*.go` under `backend/internal/modules/harness/integration`;
+- `backend/internal/modules/harness/integration/builtin` and
+  `backend/internal/modules/harness/service/module`;
 - host-agent installer/runtime and container-image services;
 - the relevant `infra/` installer/updater paths.
 
@@ -395,8 +395,8 @@ public descriptor shape changes, every `infra/tests/*-test.sh`, and
 
 A project container can be recreated while the host's installed-application
 records survive. After the missing-container start path recreates it and syncs
-secrets, `features/project/service.Service` invokes the application restorer wired in
-`app/composition.go`. `cmd/upgrade-workspaces` also invokes it after a
+secrets, `internal/modules/project/service.Service` invokes the application restorer wired in
+`cmd/remote/composition.go`. `cmd/upgrade-workspaces` also invokes it after a
 successful workspace upgrade, using both embedded catalog entries and stored packages.
 
 The restorer reinstalls only running applications with container capabilities.

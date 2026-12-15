@@ -21,30 +21,27 @@ import (
 	"time"
 
 	remote "github.com/futrx-com/remote.futrx.com"
+	"github.com/futrx-com/remote.futrx.com/cmd/internal/applicationstack"
 	"github.com/futrx-com/remote.futrx.com/cmd/internal/containerstack"
-	"github.com/futrx-com/remote.futrx.com/internal/app"
-	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
-	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
-	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/modules/auth/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
+	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/modules/user/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/workspacefiles"
 )
 
+// main opens the server's dependencies, starts the workers and serves HTTP.
 func main() {
 	// This executable is the process composition root. The sections below
 	// follow dependency direction from configuration and outbound adapters to
@@ -73,7 +70,7 @@ func main() {
 	// Container and workspace capabilities
 	////////////////////////////////////////
 	host := coreconfig.LoadHost()
-	harnessModules, err := harnessbuiltin.NewCatalog(host)
+	harnessModules, err := newHarnessCatalog(host)
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}
@@ -92,7 +89,7 @@ func main() {
 	// Application backends are compiled from the catalog's embedded Go source and
 	// run as child processes. Their binaries and per-instance data live beside
 	// the rest of the server's state so an uninstall leaves nothing behind.
-	appBackends := app.NewApplicationBackends(
+	appBackends := newApplicationBackends(
 		filepath.Join(cfg.DataDir, applications.StoreDir),
 		appRegistry,
 		cfg.ApplicationGoTool,
@@ -123,7 +120,7 @@ func main() {
 	// Applications are installed through the same lxc runner, and an
 	// application that needs a host-side executable has it installed beneath
 	// the server's state directory, never into the host's own package set.
-	appContainers := app.NewApplicationContainers(lxcRunner, appRegistry, cfg.DataDir)
+	appContainers := applicationstack.New(lxcRunner, appRegistry, cfg.DataDir)
 
 	////////////////////////////////////////
 	// Persistence
@@ -154,10 +151,10 @@ func main() {
 	// concrete type. Auth reads users through a view without removal cleanup:
 	// cleanup needs the project service, which needs authorization, which
 	// needs auth. Only removal differs between the two views, and auth never
-	// removes users; the user service that app.NewServices builds keeps cleanup.
+	// removes users; the user service that newServices builds keeps cleanup.
 	// The project service opens its files here because the permission service
 	// reads project membership through it, and every project-scoped check in
-	// the project service then goes through the permission service: app.NewServices
+	// the project service then goes through the permission service: newServices
 	// configures a sibling over the same files with that authorizer.
 	projects, err := projectservice.Open(cfg.DataDir, project.WorkspaceRoot, containerStack.ProjectDependencies())
 	if err != nil {
@@ -187,7 +184,7 @@ func main() {
 		log.Fatalf("register application permissions: %v", err)
 	}
 
-	serviceSet, err := app.NewServices(ctx, app.ServiceDependencies{
+	serviceSet, err := newServices(ctx, serviceDependencies{
 		PlatformInstructions:      string(harnessprovisioning.InstructionsTemplate(publicHostname)),
 		ReadWorkspaceInstructions: hostfs.ReadWorkspaceInstructions,
 
@@ -201,7 +198,7 @@ func main() {
 		HarnessContainers: containerStack.HarnessDependencies(),
 		ContainerStates:   containerStack.Lifecycle,
 		HarnessModules:    harnessModules,
-		HarnessOptions: app.HarnessOptions{
+		HarnessOptions: harnessOptions{
 			CapabilityTimeout:          cfg.AgentCapabilityTimeout,
 			CapabilityCacheTTL:         harness.CapabilityCacheTTL,
 			DegradedCapabilityCacheTTL: harness.DegradedCapabilityCacheTTL,
@@ -262,7 +259,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	handler, err := app.NewHTTPHandler(app.Dependencies{
+	handler, err := newHTTPHandler(httpDependencies{
 		Services:       serviceSet,
 		Static:         static,
 		DataDir:        cfg.DataDir,
@@ -310,12 +307,12 @@ const shutdownTimeout = 5 * time.Second
 // data directory and the deployment's account-security policy. It reads users through a view with no
 // removal cleanup; see the note where main calls it.
 func newAuthService(ctx context.Context, cfg coreconfig.Server, users *userservice.Service) (*authservice.Service, error) {
-	return app.NewAuth(
+	return newAuth(
 		ctx,
 		cfg.DataDir,
 		users,
 		cfg.BaseURL,
-		app.AuthOptions{
+		authOptions{
 			PendingLoginTTL:     auth.PendingLoginTTL,
 			EnrollmentTTL:       auth.EnrollmentTTL,
 			RecoveryCodeCount:   auth.RecoveryCodeCount,
@@ -323,82 +320,4 @@ func newAuthService(ctx context.Context, cfg coreconfig.Server, users *userservi
 			SetupTokenTTL:       cfg.SetupTokenTTL,
 		},
 	)
-}
-
-// permissionDefinitions is the complete code-owned permission catalog. Each
-// owning service exports its definitions from a permissions.go file; add its
-// group here so the registry validates them together.
-func permissionDefinitions() [][]rbac.Definition {
-	return [][]rbac.Definition{
-		rbac.ManagementDefinitions(),
-		projectservice.PermissionDefinitions(),
-		workspaceaccessservice.PermissionDefinitions(),
-		chatservice.PermissionDefinitions(),
-		harnessauth.PermissionDefinitions(),
-	}
-}
-
-// registerApplicationPermissions registers the permissions every application
-// in the catalog declares.
-func registerApplicationPermissions(
-	target applicationsservice.ApplicationPermissionRegistry,
-	catalog applicationsservice.Registry,
-) error {
-	list := catalog.List()
-	definitions := applicationsservice.PermissionDefinitions(list)
-	if err := target.ReplaceApplicationDefinitions(definitions); err != nil {
-		return err
-	}
-	declaring := 0
-	for _, application := range list {
-		if len(application.Permissions) > 0 {
-			declaring++
-		}
-	}
-	log.Printf("applications: registered %d permission keys from %d applications declaring permissions", len(definitions), declaring)
-	return nil
-}
-
-// newPermissionService builds the permission service from the code-owned
-// registry, the persisted policy, and the identity and membership ports. It
-// fails on a policy that is unreadable or names an unregistered permission.
-func newPermissionService(
-	ctx context.Context,
-	dataDir string,
-	identity rbac.IdentityDirectory,
-	members rbac.ProjectMembership,
-) (*rbac.Service, error) {
-	registry, err := rbac.NewRegistry(permissionDefinitions()...)
-	if err != nil {
-		return nil, err
-	}
-	return rbac.OpenService(
-		ctx, dataDir, registry, identity, members,
-		rbac.WithBuiltinAdminRole(),
-		rbac.WithBuiltinMemberRole(harnessauth.PermissionAccountUse),
-	)
-}
-
-// projectMembership adapts the project service's membership read to the
-// permission layer's membership port, so the evaluator does not import the
-// project service.
-type projectMembership struct {
-	projects projectMembers
-}
-
-// projectMembers says whether an email is on a project's membership list. The
-// project service implements it without an authorization check.
-type projectMembers interface {
-	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
-}
-
-func (m projectMembership) HasAccess(ctx context.Context, projectID string, email string) (bool, error) {
-	if m.projects == nil {
-		return false, nil
-	}
-	email = rbac.NormalizeEmail(email)
-	if email == "" {
-		return false, nil
-	}
-	return m.projects.HasAccess(ctx, project.ID(projectID), email)
 }

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/auth"
 )
 
 const testSetupTokenTTL = 30 * time.Minute

@@ -49,7 +49,7 @@ core/access/evaluator    pure Decide(definition, policy, facts, check); imports 
 core/access              registry, ports, orchestration, mutations, audit; facade in vocabulary.go;
                          FileStore: permissions.json + audit log, imports only its subpackages and core/storage
 core/access/handler      the /api/admin/permissions routes (accounts stay with the harness)
-cmd/remote/main.go       the only place that knows every concrete type
+cmd/remote/permissions.go  permission registry, service wiring and project membership adapter
 ```
 
 `Decide` does no I/O. `core/access` resolves the facts first (actor, administrator,
@@ -82,10 +82,10 @@ The structured `Decision` is for logs and tests.
 ## Add a permission
 
 1. Declare it in the owning service's `permissions.go`
-   ([example](../../backend/internal/features/project/service/permissions.go)). Default to
+   ([example](../../backend/internal/modules/project/service/permissions.go)). Default to
    `BaselineNone`; mark `Delegable` only if a holder may hand it on.
 2. Add the group to `permissionDefinitions()` in
-   [`cmd/remote/main.go`](../../backend/cmd/remote/main.go).
+   [`cmd/remote/permissions.go`](../../backend/cmd/remote/permissions.go).
 3. Enforce it. The service takes the narrow `Authorizer` port and binds the
    permission once in its constructor, after options are applied:
 
@@ -111,8 +111,8 @@ Renaming a key needs a stored-record migration first.
 
 ## Testing
 
-See [`permissions_test.go`](../../backend/internal/features/project/tests/permissions_test.go)
-and [`membership_routes_test.go`](../../backend/internal/features/project/tests/membership_routes_test.go)
+See [`permissions_test.go`](../../backend/internal/modules/project/tests/permissions_test.go)
+and [`membership_routes_test.go`](../../backend/internal/modules/project/tests/membership_routes_test.go)
 for working examples. Attach an actor with:
 
 ```go
@@ -136,10 +136,10 @@ in the user directory. Idempotent mutations write and audit nothing.
 
 ## Composition and persistence
 
-`main.go` builds auth, the adapters, then RBAC, then calls `app.NewServices` with
+`main.go` builds auth, the adapters, then RBAC, then calls `newServices` with
 both injected. Auth reads users through a view without removal cleanup (cleanup
 needs the project service, which needs authorization, which needs auth);
-`app.NewServices` builds the user service that keeps cleanup.
+`newServices` builds the user service that keeps cleanup.
 
 `DATA_DIR/permissions.json` (schema-versioned, atomic writes) holds the policy;
 `permission-audit.jsonl` records every mutation before it is published. At
@@ -175,7 +175,7 @@ They reach the registry as an overlay beside the code-owned definitions.
   service after each catalog change. The applications service runs "list
   catalog, map to definitions, replace" under one lock so the older listing
   cannot overwrite a newer one. It records `application.permissions.replaced`.
-- Mapping manifest to definition lives in `features/applications`, because
+- Mapping manifest to definition lives in `modules/applications`, because
   `core/access` must not import that feature.
 
 ### Inert rules
@@ -213,7 +213,7 @@ for action hints; services always enforce authorization again.
 
 The registry now also owns project and host-chat creation, project-chat creation
 and forks, project controls/secrets, workspace files/Git/browser/Terminal, IDE
-access (both in the [workspace access feature](../../backend/internal/features/workspaceaccess/README.md)),
+access (both in the [workspace access feature](../../backend/internal/modules/workspaceaccess/README.md)),
 provider account management and provider account use. The current
 Code Server and Terminal application gateway gates launch redirects, direct
 requests and WebSocket admission. Preview access to their ports (8842 and 8843),
