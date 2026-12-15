@@ -159,8 +159,15 @@ class AgentAuthRegistryService {
         entry.status.accounts?.defaultAllowed === false &&
         entry.status.accounts.items.length === 0
       ) {
-        unavailable[entry.provider] =
-          `Ask an administrator to grant access to a ${entry.label} account.`;
+        const managed = entry.status.managedAccounts;
+        if (managed) {
+          unavailable[entry.provider] = managed.items.length
+            ? `Assign yourself a ${entry.label} account in Settings → Users.`
+            : `Save a ${entry.label} account in Settings → Harnesses, then assign it in Settings → Users.`;
+        } else {
+          unavailable[entry.provider] =
+            `Ask an administrator to grant access to a ${entry.label} account.`;
+        }
         continue;
       }
       if (

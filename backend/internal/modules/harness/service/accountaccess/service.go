@@ -148,8 +148,7 @@ func (s *Service) Visible(ctx context.Context, provider service.ProviderID, snap
 	if manage {
 		visible = snapshot
 		visible.ManagedAccounts = snapshot.Accounts
-		// Keep "Save current login" available to managers before an
-		// unsaved host login can be assigned on a multi-user installation.
+		// Managers can save a host login before assigning it in Users.
 		visible.ManagedAuthenticated = snapshot.Authenticated
 	}
 	if owners := s.Owners(); owners != nil {

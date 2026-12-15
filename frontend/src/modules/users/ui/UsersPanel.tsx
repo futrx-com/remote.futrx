@@ -78,8 +78,8 @@ export function UsersPanel({
         <div class="flex-1 min-w-0">
           <div class="text-[14.5px] font-semibold text-ink-50">Users</div>
           <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
-            Anyone listed here can sign in. Admins manage users and delete
-            projects; members can be added to specific projects.
+            Assign saved harness accounts to each user, including yourself. Each
+            account can belong to one user at a time.
           </div>
         </div>
         {loading && <Loader class="w-4 h-4 mt-2 text-ink-300 animate-spin" />}

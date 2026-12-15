@@ -85,6 +85,7 @@ export interface HarnessAuthRegistryState {
   loading: boolean;
   checked: boolean;
   gateReady: boolean;
+  assignmentsSaved: (revision: number) => void;
   error: string | null;
   starting: Readonly<Record<string, boolean>>;
   actionErrors: Readonly<Record<string, string>>;

@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// AccountOwners is committed alongside the provider logins. A present
-// entry with no email means an administrator deliberately left it free.
+// AccountOwners stores explicit assignments alongside the provider logins.
+// A saved account without an entry is unassigned.
 type AccountOwners struct {
 	Revision uint64                  `json:"revision"`
 	Entries  map[string]AccountOwner `json:"entries"`

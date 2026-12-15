@@ -33,11 +33,9 @@ type Ownership struct {
 	active    map[string]map[*accountUse]struct{}
 }
 
-// OwnerDirectory resolves the registered user behind an email, and
-// identifies a single-user installation for initial account migration.
+// OwnerDirectory resolves the registered user behind an email.
 type OwnerDirectory interface {
 	Registration(context.Context, string) (int64, bool, error)
-	SoleAdmin(context.Context) (string, int64, error)
 }
 
 // AccountOption is one saved login in the administrator's assignment list.
@@ -81,8 +79,8 @@ func OpenOwnership(dir string, policy AccountAuthorizer, users OwnerDirectory, a
 	}, nil
 }
 
-// register migrates saved accounts once. Empty assignments are durable,
-// including if the server returns to a single user later.
+// register builds the in-memory list of saved accounts without changing
+// the account file. Only an explicit assignment grants access.
 func (o *Ownership) register(ctx context.Context, p service.ProviderID, identity func(json.RawMessage) AccountIdentity) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -117,15 +115,10 @@ func (o *Ownership) index(ctx context.Context, p service.ProviderID, set Account
 	if identity == nil {
 		return ErrAccountNotFound
 	}
-	next := o.owners
-	next.Entries = maps.Clone(next.Entries)
 	options := maps.Clone(o.options)
 	for key, option := range options {
 		if option.Provider == p {
 			delete(options, key)
-			if _, ok := set.Find(option.AccountID); !ok {
-				delete(next.Entries, key)
-			}
 		}
 	}
 	seen := make(map[string]AccountIdentity)
@@ -146,33 +139,26 @@ func (o *Ownership) index(ctx context.Context, p service.ProviderID, set Account
 			options[other] = duplicate
 		}
 		seen[key] = id
-		if _, known := next.Entries[key]; !known {
-			email, added, err := o.directory.SoleAdmin(ctx)
-			if err != nil {
-				return err
-			}
-			owner := harness.AccountOwner{}
-			if email != "" {
-				// Only a sole user's original grant can reuse pre-upgrade sessions.
-				owner = harness.AccountOwner{Email: email, AddedAt: added, Scope: originalHome}
-			}
-			next.Entries[key] = owner
-		}
 		options[key] = option
 	}
-	for key, option := range options {
-		if option.Duplicate {
-			next.Entries[key] = harness.AccountOwner{}
+	if opening {
+		o.options = options
+		return nil
+	}
+	next := o.owners
+	next.Entries = maps.Clone(next.Entries)
+	for key, previous := range o.options {
+		if previous.Provider == p {
+			if item, exists := options[key]; !exists || item.Duplicate {
+				delete(next.Entries, key)
+			}
 		}
 	}
-	changed := !maps.Equal(next.Entries, o.owners.Entries)
-	if changed || (!opening && !maps.Equal(options, o.options)) {
+	if !maps.Equal(options, o.options) || !maps.Equal(next.Entries, o.owners.Entries) {
 		next.Revision++
 	}
-	if !opening || changed {
-		if err := o.SaveOwners(ctx, next, p, &set); err != nil {
-			return err
-		}
+	if err := o.SaveOwners(ctx, next, p, &set); err != nil {
+		return err
 	}
 	o.options = options
 	o.publish(next)
@@ -213,22 +199,9 @@ func (o *Ownership) Require(ctx context.Context, check coreaccess.Check) error {
 	return o.check(ctx, actor.Email, check.Scope.ID)
 }
 
-// check requires a live registration and a specific grant. Only the sole
-// administrator can use an unsaved default login on an empty provider.
+// check requires an explicit grant to the caller's current registration.
 func (o *Ownership) check(ctx context.Context, email, key string) error {
-	if strings.HasSuffix(key, ":default") {
-		for _, item := range o.options {
-			if string(item.Provider)+":default" == key {
-				return coreaccess.ErrDenied
-			}
-		}
-		sole, _, err := o.directory.SoleAdmin(ctx)
-		if err != nil {
-			return err
-		}
-		if sole == email && email != "" {
-			return nil
-		}
+	if email == "" || strings.HasSuffix(key, ":default") {
 		return coreaccess.ErrDenied
 	}
 	owner := o.owners.Entries[key]
@@ -318,17 +291,21 @@ func (o *Ownership) replace(ctx context.Context, email string, added int64, want
 	next.Entries = maps.Clone(next.Entries)
 	var changed []string
 	for key, owner := range next.Entries {
-		if wanted[key] && (owner.Email != email || owner.AddedAt != added) {
-			scope, err := newAccountID()
-			if err != nil {
-				return AccountAssignments{}, err
-			}
-			next.Entries[key] = harness.AccountOwner{Email: email, AddedAt: added, Scope: scope}
-		} else if !wanted[key] && owner.Email == email && email != "" {
-			next.Entries[key] = harness.AccountOwner{}
-		} else {
+		if owner.Email == email && email != "" && !wanted[key] {
+			delete(next.Entries, key)
+			changed = append(changed, key)
+		}
+	}
+	for key := range wanted {
+		owner := next.Entries[key]
+		if owner.Email == email && owner.AddedAt == added && owner.Scope != "" {
 			continue
 		}
+		scope, err := newAccountID()
+		if err != nil {
+			return AccountAssignments{}, err
+		}
+		next.Entries[key] = harness.AccountOwner{Email: email, AddedAt: added, Scope: scope}
 		changed = append(changed, key)
 	}
 	if len(changed) == 0 {
@@ -401,11 +378,7 @@ func (o *Ownership) BeginUse(ctx context.Context, p service.ProviderID, id strin
 			delete(o.active, key)
 		}
 	})
-	scope := o.owners.Entries[key].Scope
-	if scope == originalHome {
-		scope = ""
-	}
-	return ctx, scope, end, nil
+	return ctx, o.owners.Entries[key].Scope, end, nil
 }
 
 // Revision lets clients refresh dormant harnesses when a grant changes.

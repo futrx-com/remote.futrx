@@ -324,6 +324,7 @@ test("a paired harness is listed for chats only once it has a saved key", () => 
 
 test("an administrator can open Users without selecting another person's account", () => {
   const entry = provider("claude", "managed-code", false, true);
+  entry.label = "Claude";
   entry.status.accounts = { defaultAllowed: false, items: [] };
   assert.equal(harnessAuthRegistryService.gateReady([entry]), false);
   entry.status.managedAccounts = {
@@ -332,8 +333,9 @@ test("an administrator can open Users without selecting another person's account
   };
   assert.equal(harnessAuthRegistryService.gateReady([entry]), true);
   assert.equal(harnessAuthRegistryService.hasSavedLogin(entry), false);
-  assert.ok(
+  assert.equal(
     harnessAuthRegistryService.unavailableReasons([entry], true).claude,
+    "Assign yourself a Claude account in Settings → Users.",
   );
   assert.deepEqual(entry.status.accounts.items, []);
 });

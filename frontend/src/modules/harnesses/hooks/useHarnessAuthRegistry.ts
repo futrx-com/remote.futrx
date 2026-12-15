@@ -15,6 +15,7 @@ export function useHarnessAuthRegistry(
   ////////////////
   const [providers, setProviders] = useState<AgentAuthProvider[]>([]);
   const [loading, setLoading] = useState(false);
+  const [savedRevision, assignmentsSaved] = useState(0);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState<Record<string, boolean>>({});
@@ -211,6 +212,7 @@ export function useHarnessAuthRegistry(
   useEffect(() => {
     if (!enabled) {
       setProviders([]);
+      assignmentsSaved(0);
       setLoading(false);
       setChecked(false);
       setError(null);
@@ -242,14 +244,15 @@ export function useHarnessAuthRegistry(
     };
   }, [enabled]);
 
-  // A newly assigned paired provider has no socket yet. An existing
-  // provider's status carries the new revision, so reload the catalog once.
+  // A local save should update the picker immediately. Other users
+  // learn the revision from a watched provider, even for a new pairing.
   const newest = Math.max(
-    0,
+    savedRevision,
     ...providers.map((entry) => entry.status.assignmentRevision ?? 0),
   );
   const stale = providers.some(
-    (entry) => entry.pairing && (entry.status.assignmentRevision ?? 0) < newest,
+    (entry) =>
+      entry.status.accounts && (entry.status.assignmentRevision ?? 0) < newest,
   );
   useEffect(() => {
     if (!enabled || !stale) return;
@@ -257,7 +260,10 @@ export function useHarnessAuthRegistry(
     harnessAuthService
       .fetchCatalog()
       .then((catalog) => {
-        if (!cancelled) setProviders(catalog.providers);
+        if (!cancelled) {
+          setProviders(catalog.providers);
+          setError(null);
+        }
       })
       .catch((caught) => {
         if (!cancelled) setError((caught as Error).message);
@@ -296,6 +302,7 @@ export function useHarnessAuthRegistry(
       loading,
       checked,
       gateReady: harnessAuthRegistryService.gateReady(providers),
+      assignmentsSaved,
       error,
       starting,
       actionErrors,

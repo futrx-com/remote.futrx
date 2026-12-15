@@ -6,12 +6,14 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/accountaccess"
@@ -37,13 +39,6 @@ func (u assignmentUsers) Require(ctx context.Context, check coreaccess.Check) er
 func (u assignmentUsers) Registration(_ context.Context, email string) (int64, bool, error) {
 	stamp, ok := u[email]
 	return stamp, ok, nil
-}
-
-func (u assignmentUsers) SoleAdmin(context.Context) (string, int64, error) {
-	if len(u) == 1 && u["iris@example.test"] != 0 {
-		return "iris@example.test", u["iris@example.test"], nil
-	}
-	return "", 0, nil
 }
 
 // assignmentFixture opens the production store with fake opaque credentials.
@@ -157,11 +152,70 @@ func TestOwnershipSharedProject(t *testing.T) {
 	delete(users, "bob@example.test")
 	_, _, access = assignmentFixture(t, dir, users)
 	if _, err := access.Resolve(iris, p, "home"); !errors.Is(err, coreaccess.ErrDenied) {
-		t.Fatal("empty assignment auto-migrated twice")
+		t.Fatal("removing another user restored a revoked assignment")
 	}
 }
 
-func TestOwnershipMigrationAndDuplicate(t *testing.T) {
+func TestOwnershipRequiresExplicitAssignment(t *testing.T) {
+	ctx := coreaccess.ContextWithActor(t.Context(), coreaccess.UserActor("iris@example.test"))
+	users := assignmentUsers{"iris@example.test": 1}
+	dir := t.TempDir()
+	set := authTwoAccounts()
+	if err := auth.OpenCredentials(dir).SaveHarnessAccounts(ctx, service.ProviderCodex, set); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, harness.AccountsFile)
+	before, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owners, svc, access := assignmentFixture(t, dir, users)
+	after, err := os.Stat(file)
+	if err != nil || !os.SameFile(before, after) {
+		t.Fatal("loading accounts rewrote the account file", err)
+	}
+	state, err := owners.Assignments(ctx)
+	if err != nil || len(state.Accounts) != 2 || state.Accounts[0].Owner != "" || state.Accounts[1].Owner != "" {
+		t.Fatal("accounts must start unassigned", err)
+	}
+	accounts := svc.AccountsSnapshot()
+	visible, err := access.Visible(ctx, service.ProviderCodex, auth.Snapshot{Authenticated: true, Accounts: &accounts})
+	if err != nil || visible.ManagedAccounts == nil || len(visible.ManagedAccounts.Items) != 2 || visible.Authenticated || len(visible.Accounts.Items) != 0 {
+		t.Fatal("admin must see saved accounts only in settings", err)
+	}
+	for _, id := range []string{"", "work", "home"} {
+		if _, err := access.Resolve(ctx, service.ProviderCodex, id); !errors.Is(err, coreaccess.ErrDenied) {
+			t.Fatal("unassigned account resolved", id, err)
+		}
+		if _, _, err := svc.CredentialForRun(ctx, id); !errors.Is(err, coreaccess.ErrDenied) {
+			t.Fatal("unassigned credential returned", id, err)
+		}
+	}
+	state, err = owners.Assign(ctx, "iris@example.test", state.Revision, []string{"codex:home"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owners, _, access = assignmentFixture(t, dir, users)
+	if id, err := access.Resolve(ctx, service.ProviderCodex, ""); err != nil || id != "home" {
+		t.Fatal("explicit assignment did not survive restart", err)
+	}
+	if _, err := access.Resolve(ctx, service.ProviderCodex, "work"); !errors.Is(err, coreaccess.ErrDenied) {
+		t.Fatal("active login bypassed assignment", err)
+	}
+	if _, err := owners.Assign(ctx, "iris@example.test", state.Revision, nil); err != nil {
+		t.Fatal(err)
+	}
+	owners, _, access = assignmentFixture(t, dir, users)
+	stored, err := owners.Owners()
+	if err != nil || len(stored.Entries) != 0 {
+		t.Fatal("removed assignment still persisted", err)
+	}
+	if _, err := access.Resolve(ctx, service.ProviderCodex, ""); !errors.Is(err, coreaccess.ErrDenied) {
+		t.Fatal("removing the last assignment restored a default")
+	}
+}
+
+func TestOwnershipDuplicateAndRegistration(t *testing.T) {
 	ctx := coreaccess.ContextWithActor(t.Context(), coreaccess.UserActor("iris@example.test"))
 	users := assignmentUsers{"iris@example.test": 1}
 	dir := t.TempDir()
@@ -170,14 +224,9 @@ func TestOwnershipMigrationAndDuplicate(t *testing.T) {
 		t.Fatal(err)
 	}
 	owners, _, access := assignmentFixture(t, dir, users)
-	if id, err := access.Resolve(ctx, service.ProviderCodex, ""); err != nil || id != "work" {
-		t.Fatal("sole owner lost default", err)
+	if _, err := owners.Assign(ctx, "iris@example.test", owners.Revision(), []string{"codex:work"}); err != nil {
+		t.Fatal(err)
 	}
-	_, initialScope, finish, err := owners.BeginUse(ctx, service.ProviderCodex, "work")
-	if err != nil || initialScope != "" {
-		t.Fatal("sole admin cannot resume pre-upgrade conversation")
-	}
-	finish()
 	set.Accounts[1].Credential = authTestCredential("w", "different-token")
 	if err := owners.SaveHarnessAccounts(ctx, service.ProviderCodex, set); !errors.Is(err, auth.ErrDuplicateLogin) {
 		t.Fatal("duplicate account accepted")
@@ -275,7 +324,7 @@ func TestOwnershipClaude(t *testing.T) {
 func TestOwnershipAPIKeyAndAdminRoute(t *testing.T) {
 	iris := coreaccess.ContextWithActor(t.Context(), coreaccess.UserActor("iris@example.test"))
 	bob := coreaccess.ContextWithActor(t.Context(), coreaccess.UserActor("bob@example.test"))
-	users := assignmentUsers{"iris@example.test": 1, "bob@example.test": 2}
+	users := assignmentUsers{"iris@example.test": 1}
 	o, err := auth.OpenOwnership(t.TempDir(), users, users, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -291,6 +340,10 @@ func TestOwnershipAPIKeyAndAdminRoute(t *testing.T) {
 	if err := keys.SetAccount(iris, "First", "", "test-only-key"); err != nil {
 		t.Fatal(err)
 	}
+	if _, _, err := keys.APIKeyForRun(iris, ""); !errors.Is(err, coreaccess.ErrDenied) {
+		t.Fatal("saving an API key granted the admin access", err)
+	}
+	users["bob@example.test"] = 2
 	if err := keys.SetAccount(iris, "Second", "", "test-only-key"); !errors.Is(err, auth.ErrDuplicateLogin) {
 		t.Fatal("duplicate key accepted", err)
 	}
@@ -425,14 +478,14 @@ func TestOwnershipClaudeProject(t *testing.T) {
 	}
 }
 
-func TestOwnershipLegacyImport(t *testing.T) {
+func TestOwnershipHostLoginRequiresAssignment(t *testing.T) {
 	iris := coreaccess.ContextWithActor(t.Context(), coreaccess.UserActor("iris@example.test"))
-	users := assignmentUsers{"iris@example.test": 1, "bob@example.test": 2}
+	users := assignmentUsers{"iris@example.test": 1}
 	owners, svc, access := assignmentFixture(t, t.TempDir(), users)
 	accounts := svc.AccountsSnapshot()
 	visible, err := access.Visible(iris, service.ProviderCodex, auth.Snapshot{Authenticated: true, Accounts: &accounts})
 	if err != nil || visible.Authenticated || !visible.ManagedAuthenticated || visible.ManagedAccounts == nil {
-		t.Fatal("legacy login should be available only for import", err)
+		t.Fatal("host login should be available only for import", err)
 	}
 	if _, err := access.Resolve(iris, service.ProviderCodex, ""); !errors.Is(err, coreaccess.ErrDenied) {
 		t.Fatal("default available before import")
@@ -442,6 +495,6 @@ func TestOwnershipLegacyImport(t *testing.T) {
 	}
 	state, err := owners.Assignments(iris)
 	if err != nil || len(state.Accounts) != 1 || state.Accounts[0].Owner != "" {
-		t.Fatal("legacy login assigned automatically", err)
+		t.Fatal("host login assigned automatically", err)
 	}
 }

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { HarnessAssignments, User } from "@/modules/users/models/user.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { userService } from "@/modules/users/services/userService.ts";
 
 export function useHarnessAssignments(users: User[]) {
+  const { agentAuth } = useAuthContext();
   const [data, setData] = useState<HarnessAssignments | null>(null);
   const [email, setEmail] = useState("");
   const [keys, setKeys] = useState<string[]>([]);
@@ -50,6 +52,7 @@ export function useHarnessAssignments(users: User[]) {
     setBusy(true);
     try {
       const snapshot = await userService.assign(email, data.revision, keys);
+      agentAuth.assignmentsSaved(snapshot.revision);
       if (epoch.current !== id) return;
       setData(snapshot);
       setEmail("");

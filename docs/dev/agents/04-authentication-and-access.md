@@ -128,17 +128,16 @@ WebSocket implementation, frontend card, or route constant.
 
 | Provider | Mode | Host login and readiness | Project behavior |
 | --- | --- | --- | --- |
-| Claude | `managed-code` | Runs `claude auth login --claudeai` in a PTY with `CLAUDE_CODE_FULL_SIGN_IN_LINK=1` (the adapter bridge's code sign-in, from Claude's manifest), reads the Anthropic URL, and accepts the pasted authorization code. Each login is a [saved-account](#saved-accounts) login in a private `CLAUDE_CONFIG_DIR`. A credential file under the CLI home (`.credentials.json`, or the older `credentials.json`) holding a subscription login with a refresh token or an unexpired access token marks it authenticated (the adapter's `CredentialChecker`). `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, and `CLAUDE_SECURESTORAGE_CONFIG_DIR` are removed from every login, run, and probe. | A saved account is materialized into a stable `CLAUDE_CONFIG_DIR` for the native session's original chat. Each chat gets access-only credentials. Remote renews the login on the host and replaces the access token in active homes. For a single-user legacy login, Remote copies the host login into the project at run time and synchronizes it back after the turn. |
+| Claude | `managed-code` | Runs `claude auth login --claudeai` in a PTY with `CLAUDE_CODE_FULL_SIGN_IN_LINK=1` (the adapter bridge's code sign-in, from Claude's manifest), reads the Anthropic URL, and accepts the pasted authorization code. Each login is a [saved-account](#saved-accounts) login in a private `CLAUDE_CONFIG_DIR`. A credential file under the CLI home (`.credentials.json`, or the older `credentials.json`) holding a subscription login with a refresh token or an unexpired access token marks it authenticated (the adapter's `CredentialChecker`). `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, and `CLAUDE_SECURESTORAGE_CONFIG_DIR` are removed from every login, run, and probe. | A saved account is materialized into a stable `CLAUDE_CONFIG_DIR` for the native session's original chat. Each chat gets access-only credentials. Remote renews the login on the host and replaces the access token in active homes. |
 | Codex | `managed-device` | Runs `codex login --device-auth` with `OPENAI_API_KEY` removed. Each login is a [saved-account](#saved-accounts) login in an isolated `CODEX_HOME`. A non-empty auth mode other than `apikey` is considered authenticated; a missing, malformed, or mode-less `auth.json` is not. API-key auth produces a warning and is not considered authenticated. | A saved account is materialized into a stable `CODEX_HOME` for the native session's original chat, with API-key environment variables cleared. The private `auth.json` has an empty refresh field. Remote renews the login on the host and updates running chats. |
 | Claude Code or Codex with another vendor's models (`withclaude-*`, `withcodex-*`) | `managed-api-key` | An admin saves one or more named, write-only API keys per vendor in Settings → Harnesses → **Model providers**. Remote rejects an empty key or one with spaces or control characters, then asks the vendor whether it takes the key before saving it (for MiniMax, a `GET /v1/models` with the key; MiniMax pay-as-you-go and Token Plan keys are both accepted). | Project-only. The account selected on the chat resolves to one key, which is injected as an environment variable into that run (`ANTHROPIC_AUTH_TOKEN` for `withclaude-*`, the vendor's key variable for `withcodex-*`), never on its command line. |
-| Kimi | `managed-device` | Runs `kimi login` (the adapter bridge's device sign-in, from Kimi's manifest), in `$KIMI_CODE_HOME` when the server sets it and `~/.kimi-code` otherwise; any regular file under its `credentials` folder marks it authenticated. Saved accounts keep the whole `credentials` folder, each run in its own `KIMI_CODE_HOME` with the user's `skills` linked in and the host's `config.toml` copied in. Every Kimi command, sign-in and runs on the host and in containers, gets `KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai` and `KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1` (the manifest's `Credentials.Env`), so Kimi uses its global region: sign-in on kimi.ai and the API at api.kimi.ai. Without them a server falls back to the mainland-China region (kimi.com), which asks for a Chinese phone number. | Saved Kimi accounts receive access-only files in the chat home. For a legacy login, the persistent project home can retain project-only credentials. Before each run the host login's files are copied in when newer than the container's; after each successful project run the container's are copied back, one run at a time, while the host has a login. With no login on the host or in the container, the run fails before kimi starts. |
-| Antigravity | `managed-code` | Runs `agy login --no-browser` in a PTY with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, reads the Google sign-in link, and accepts the code Google's Antigravity page shows (or the whole return address). The login file `~/.gemini/antigravity-cli/antigravity-oauth-token` marks it authenticated. Saved accounts keep that file; agy has no variable that moves its home, so each saved account runs with a `HOME` of its own holding its `.gemini`, with the default home's `config`, skills, settings, and instructions and the rest of the user home linked in. | The host login file is copied into the project's persistent Antigravity directory before every run, replacing any login made in the project terminal. Without a host login, a login made with `agy` in the project terminal keeps working. Nothing is copied back. |
+| Kimi | `managed-device` | Runs `kimi login` (the adapter bridge's device sign-in, from Kimi's manifest), in `$KIMI_CODE_HOME` when the server sets it and `~/.kimi-code` otherwise; any regular file under its `credentials` folder marks it authenticated. Saved accounts keep the whole `credentials` folder, each run in its own `KIMI_CODE_HOME` with the user's `skills` linked in and the host's `config.toml` copied in. Every Kimi command, sign-in and runs on the host and in containers, gets `KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai` and `KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1` (the manifest's `Credentials.Env`), so Kimi uses its global region: sign-in on kimi.ai and the API at api.kimi.ai. Without them a server falls back to the mainland-China region (kimi.com), which asks for a Chinese phone number. | Saved Kimi accounts receive access-only files in the chat home. |
+| Antigravity | `managed-code` | Runs `agy login --no-browser` in a PTY with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, reads the Google sign-in link, and accepts the code Google's Antigravity page shows (or the whole return address). The login file `~/.gemini/antigravity-cli/antigravity-oauth-token` marks it authenticated. Saved accounts keep that file; agy has no variable that moves its home, so each saved account runs with a `HOME` of its own holding its `.gemini`, with the default home's `config`, skills, settings, and instructions and the rest of the user home linked in. | The selected account's login file is copied to its project home. The terminal's login cannot substitute for an assigned account. |
 
-Claude, Codex, Kimi, and `withclaude-*`/`withcodex-*` identities are not per
-Remote user. Claude, Codex, and the `withclaude-*`/`withcodex-*` harnesses can
-keep several saved accounts and a chat can pin one account ID. Claude and Codex materialize that selection in a private home
-scoped to the account, project, and chat, so concurrent chats can run different
-accounts without changing the canonical host login. The one exception is the
+All built-in harnesses use explicit per-user assignments. A chat can pin
+one of the user's saved account IDs. Claude and Codex materialize the login
+in a home scoped to the assignment, project and chat. Concurrent chats can
+use different accounts without changing the canonical host login. The one exception is the
 active account: the canonical host login is that account's login, so when the
 credential manager, model discovery or a plan-usage read refreshes it in a private home, the checked login
 is also written to the host (or, while a legacy run or a host-writing login is
@@ -147,11 +146,8 @@ Refresh tokens rotate, so a host copy left behind would be signed out by the
 host CLI's next refresh. The `withclaude-*` and `withcodex-*` harnesses
 resolve the selected key directly and likewise support concurrent account use. Inactive
 credentials stay in `agent-accounts.json` and are never
-returned by the API. Kimi and Antigravity keep saved accounts like Claude and
-Codex. A sole administrator can run on a legacy login with no saved accounts.
-Antigravity's host login is copied into every project, where anyone with the
-project's terminal can read it; a login made in a project terminal stays
-project-local and is shared with everyone who can access that project.
+returned by the API. A project's terminal and its agents share container
+privileges.
 
 ## Saved accounts
 
@@ -166,7 +162,9 @@ role check and the assignment must both allow the selected account, even
 for administrators. The chat catalog uses the filtered `accounts` list.
 Account managers also receive `managedAccounts` for Harnesses. An omitted
 selection resolves to the active account if allowed, then the first
-permitted account. A multi-user installation requires a named account.
+permitted account. Without an assignment the runner denies access. Saving a
+login, marking it active or starting the server does not assign it. Only
+explicit grants appear in the ownership index.
 
 Revocation cancels active turns and the next assignment starts a fresh CLI
 home for saved file-based logins. The assignment controls Remote's runner.
@@ -316,9 +314,9 @@ one validated key. Changing a chat from one
 explicit account ID to another clears that provider's resumable session while
 keeping the visible Remote transcript.
 
-`BeginRunFor` remains a compatibility path only when no saved default exists.
-It reconciles and leases the canonical host login, retaining the older
-single-slot behavior until that login is imported.
+The assignment check prevents user chats from falling back to an unsaved
+host login. An administrator can save that login in Harnesses and then
+assign it in Users.
 
 An isolated run also stamps its saved account ID on every event it emits
 (`harnessruntime.EmitForAccount`), so what the provider reports about that
