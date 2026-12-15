@@ -259,20 +259,23 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			},
 		}),
 	)
-	harnessCredentials := harnessauth.OpenCredentials(deps.DataDir)
+	harnessCredentials, err := harnessauth.OpenOwnership(deps.DataDir, permissionService, deps.Users, auditLog)
+	if err != nil {
+		return serverServices{}, fmt.Errorf("open harness assignments: %w", err)
+	}
 	harnessRuntime, err := deps.HarnessModules.Build(harnessmodule.BuildDependencies{
 		Projects:              harnessProjectResolver{projects: projectService},
 		Containers:            deps.HarnessContainers,
 		APIKeys:               harnessCredentials,
-		Accounts:              harnessauth.NewAccountVault(harnessCredentials, permissionService).WithAudit(auditLog),
-		AccountAuthorizer:     permissionService,
+		Accounts:              harnessauth.NewAccountVault(harnessCredentials, harnessCredentials).WithAudit(auditLog),
+		AccountAuthorizer:     harnessCredentials,
 		CredentialSyncTimeout: deps.HarnessOptions.CredentialSyncTimeout,
 		Launcher:              newHarnessLauncher(deps.HarnessOptions.Environ),
 	})
 	if err != nil {
 		return serverServices{}, fmt.Errorf("build agent modules: %w", err)
 	}
-	accountAccess := harnessaccountaccess.New(permissionService, harnessRuntime.Bindings())
+	accountAccess := harnessaccountaccess.New(harnessCredentials, harnessRuntime.Bindings())
 	runs = runservice.NewHub(chats)
 	runs.SetRunningSubscriber(func(id chat.ID, _ bool) {
 		chats.publishChat(context.Background(), id)
@@ -304,6 +307,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	}
 	chatAccessService := chatservice.NewAccessService(chatService, projectService)
 	userService := newUsers(deps.Users, deps.Auth, auditLog, userservice.AccountCleanup{
+		Accounts:        harnessCredentials,
 		Projects:        projectService,
 		Permissions:     permissionService,
 		Subscriptions:   pushService,
@@ -357,6 +361,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			TransientCacheTTL: deps.HarnessOptions.TransientCapabilityCacheTTL,
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
+		harnesscapability.WithAccountScope(harnessCredentials.CacheScope),
 		harnesscapability.WithContainerStates(deps.ContainerStates),
 	)
 	// Handoffs save the images they take out of history in the chat's

@@ -44,6 +44,7 @@ and a folder, and a key form other than one secret field
 | `QuotaReader` | `Platform.Quota` is set (required) | One login's plan limits; the platform picks which logins and when |
 | `FailureReader` | The CLI may keep why a run failed only in its own files | After a failed run, reading the reason through the `Machine` the run ran on; a non-nil error replaces `ClassifyFailure`'s |
 | `CredentialChecker` | A file-based login needs more than "the files exist" | Sign-in status, the end of a login, and before and after copying a login into a container |
+| `ConcurrentLogin` | A managed login supports concurrent chats | Describe a private host renewal and produce access-only credentials for chat homes. |
 | `AccountKeeper` | A file-based sign-in method keeps `SavedAccounts` (required) | Which part of the credential files is one account's login (`ReadLogin`, `WriteLogin`), whose it is (`AccountIdentity`), whether the CLI accepts it (`DescribeAccount`, through the `Machine` of a private home), and where a session's files are (`SessionFiles`), for a resume that must stay in its account's home |
 | `KeyValidator` | A sign-in method is an API key (required) | The keys' format offline, and the keys with the vendor before saving them |
 | `ExtensionManager` | `Extensions.Kinds` lists kinds (required) | Listing, installing, removing, and turning on or off what is installed in a login's CLI home |
@@ -169,15 +170,19 @@ identity and validation in the adapter.
 | Independently renewable files | `adapter.FileOAuth()` |
 | Static files like Antigravity's, API keys, external or no login | Leave the policy at its zero value. The existing sign-in kind handles delivery. |
 
-Managed OAuth requires saved accounts and forbids launch seeding. It reserves
-the account before reading its credential, holds it through CLI execution and
-validation, and then wakes waiting runs. A CLI can renew during a failed or
-canceled turn. The runner checks a saved login after those exits too. A
-legacy login without a saved account still copies back only on success.
+Managed OAuth requires saved accounts and forbids launch seeding. Implement
+`ConcurrentLogin` to let independent chat homes share a login. `Renewal`
+describes the host command that refreshes the login in a temporary home.
+`AccessOnly` returns the files a chat needs, excluding refresh tokens and
+checking the lifetime of the access token. The manager saves each renewal
+once and updates live homes. Their files never sync back. Without this
+interface all turns on the same managed account take turns. Legacy logins
+copy back only on success.
 
 Model and quota probes use a temporary home while the saved account is idle.
-When it is busy, usage skips it and discovery requests the adapter's fallback
-catalog with a nil Machine. An adapter can set `policy.OfflineDiscovery = true`
+When it is busy, usage skips it and discovery reuses the last authorized
+catalog for the same login or calls the adapter with a nil Machine.
+An adapter can set `policy.OfflineDiscovery = true`
 to always use that fallback. Implement `Capabilities` for a nil Machine
 before selecting either option. Never start a second CLI in a project's
 default home to work around a busy login.

@@ -9,6 +9,7 @@ package codex
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
@@ -24,6 +25,7 @@ import (
 type Adapter struct{}
 
 var (
+	_ adapter.ConcurrentLogin      = Adapter{}
 	_ adapter.RemoteHarnessAdapter = Adapter{}
 	_ adapter.ContextExporter      = Adapter{}
 	_ adapter.Preparer             = Adapter{}
@@ -126,6 +128,45 @@ func (Adapter) WriteLogin(_ string, _ map[string][]byte, login json.RawMessage) 
 		return nil, ErrNotALogin
 	}
 	return map[string][]byte{credentialFile: append([]byte(nil), login...)}, nil
+}
+
+// Renewal asks the app server to renew the private host login without a turn.
+func (Adapter) Renewal(encoded json.RawMessage) (adapter.Renewal, bool) {
+	var login struct {
+		AuthMode string `json:"auth_mode"`
+		Tokens   struct {
+			RefreshToken string `json:"refresh_token"`
+		} `json:"tokens"`
+	}
+	if json.Unmarshal(encoded, &login) != nil || login.AuthMode != "chatgpt" || login.Tokens.RefreshToken == "" {
+		return adapter.Renewal{}, false
+	}
+	return adapter.Renewal{Run: func(ctx context.Context, m adapter.Machine) error {
+		_, err := describeAccount(ctx, m)
+		return err
+	}}, true
+}
+
+// AccessOnly emits a ChatGPT login with the empty refresh field required
+// by Codex's token format. Only the access token determines the expiry.
+func (Adapter) AccessOnly(encoded json.RawMessage, validThrough time.Time) (json.RawMessage, bool) {
+	var login struct {
+		AuthMode    string `json:"auth_mode"`
+		LastRefresh string `json:"last_refresh,omitempty"`
+		Tokens      struct {
+			IDToken      string `json:"id_token"`
+			AccountID    string `json:"account_id"`
+			AccessToken  string `json:"access_token"`
+			RefreshToken string `json:"refresh_token"`
+		} `json:"tokens"`
+	}
+	if json.Unmarshal(encoded, &login) != nil || login.AuthMode != "chatgpt" ||
+		parseCodexToken(login.Tokens.AccessToken).ExpiresAt <= validThrough.Unix() {
+		return nil, false
+	}
+	login.Tokens.RefreshToken = ""
+	out, err := json.Marshal(login)
+	return out, err == nil
 }
 
 // AccountIdentity returns the ChatGPT account and user login signs in as;

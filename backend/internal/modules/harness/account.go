@@ -6,6 +6,21 @@ import (
 	"time"
 )
 
+// AccountOwners stores explicit assignments alongside the provider logins.
+// A saved account without an entry is unassigned.
+type AccountOwners struct {
+	Revision uint64                  `json:"revision"`
+	Entries  map[string]AccountOwner `json:"entries"`
+}
+
+// AccountOwner binds a saved account to one registration of an email.
+// Scope changes with each grant, including reassignment to a former owner.
+type AccountOwner struct {
+	Email   string `json:"email,omitempty"`
+	AddedAt int64  `json:"addedAt,omitempty"`
+	Scope   string `json:"scope,omitempty"`
+}
+
 // AccountSet is one provider's persisted saved accounts and which of them is
 // active. It holds credentials and is never sent to clients; Snapshot gives the
 // redacted view.

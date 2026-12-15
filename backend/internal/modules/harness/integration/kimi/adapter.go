@@ -22,6 +22,7 @@ import (
 type Adapter struct{}
 
 var (
+	_ adapter.ConcurrentLogin      = Adapter{}
 	_ adapter.RemoteHarnessAdapter = Adapter{}
 	_ adapter.ContextExporter      = Adapter{}
 	_ adapter.FailureReader        = Adapter{}
@@ -173,6 +174,57 @@ func (Adapter) ReadLogin(_ string, files map[string][]byte) (json.RawMessage, er
 // WriteLogin returns files with login's credentials folder in their place.
 func (Adapter) WriteLogin(_ string, files map[string][]byte, login json.RawMessage) (map[string][]byte, error) {
 	return writeLogin(files, login)
+}
+
+// Renewal lets Kimi refresh its managed provider while listing models.
+// No prompt or new session is involved.
+func (Adapter) Renewal(_ json.RawMessage) (adapter.Renewal, bool) {
+	return adapter.Renewal{Run: func(ctx context.Context, m adapter.Machine) error {
+		_, err := m.Output(ctx, "provider", "list", "--json")
+		return err
+	}}, true
+}
+
+// AccessOnly rebuilds Kimi's regional files with usable access tokens only.
+// Omit expires_in because it schedules early renewal halfway through the
+// original token lifetime. Keep the absolute expiry.
+func (Adapter) AccessOnly(encoded json.RawMessage, validThrough time.Time) (json.RawMessage, bool) {
+	var login accountLogin
+	if json.Unmarshal(encoded, &login) != nil {
+		return nil, false
+	}
+	files := make(map[string][]byte)
+	_, global := login.Files[globalLoginFile]
+	for name, data := range login.Files {
+		if global && name != globalLoginFile {
+			continue
+		}
+		var token struct {
+			AccessToken string `json:"access_token"`
+			ExpiresAt   int64  `json:"expires_at"`
+			Scope       string `json:"scope,omitempty"`
+			TokenType   string `json:"token_type,omitempty"`
+		}
+		if !inCredentials(name) || json.Unmarshal(data, &token) != nil || token.AccessToken == "" {
+			continue
+		}
+		if exp := int64(parseToken(token.AccessToken).Expires); exp > 0 && (token.ExpiresAt == 0 || exp < token.ExpiresAt) {
+			token.ExpiresAt = exp
+		}
+		if token.ExpiresAt <= validThrough.Unix() {
+			continue
+		}
+		access, err := json.Marshal(token)
+		if err != nil {
+			return nil, false
+		}
+		files[name] = access
+	}
+	if len(files) == 0 {
+		return nil, false
+	}
+	out, err := json.Marshal(accountLogin{Files: files})
+	return out, err == nil
 }
 
 // AccountIdentity returns the Kimi user login signs in as; see

@@ -27,11 +27,9 @@ flows expose the appropriate controls; external providers show their sign-in
 instructions without a host-login button; a no-auth module is reported ready
 without login controls.
 
-Claude, Codex, and Kimi authentication is host-wide and administrator-managed.
-Sign in once on the parent host; Remote then seeds those provider credentials
-into project containers. Claude Code and Codex with other providers' models
-use API keys you save in Remote. Antigravity uses a project-local sign-in
-flow; both are described below.
+Administrators save logins and API keys in **Harnesses** and
+[assign accounts](#assign-saved-accounts) in **Users**. Every user,
+including the administrator, needs an assigned account to run a chat.
 
 ![Administrator view of Claude, Codex, and Kimi authentication](/assets/docs/screenshots/03-agent-authentication-01m05s.webp)
 
@@ -90,7 +88,8 @@ To add one:
 3. Follow the link to get a key from the provider, check the account label,
    paste the key, and choose **Add provider**. Remote asks the provider whether
    it takes the key before saving it.
-4. In a project chat, pick the new entry, such as **MiniMax (Claude)**, and one
+4. Assign the saved key to a user in **Settings → Users**.
+5. In a project chat, that user can pick the new entry, such as **MiniMax (Claude)**, and one
    of its models.
 
 You can save several keys for one provider and pick one per chat, as with
@@ -120,10 +119,9 @@ a pay-as-you-go key; for a Token Plan key, Remote shows the plan's limits in
 4. Return to Remote and wait for the account to appear under
    **Saved accounts**.
 
-Add as many Kimi Code accounts as you like and pick one per chat, as with
-Claude and Codex. A Kimi login made before saved accounts keeps working while
-no account is active; **Save current login** in the **Add account** form keeps
-it as a saved account.
+You can save several Kimi Code accounts. To add a login already on
+the host, choose **Add account** and then **Save current login**.
+Assign the saved account in **Settings → Users**.
 
 ### Use Antigravity
 
@@ -134,44 +132,35 @@ Antigravity signs in with a Google account from **Settings → Harnesses**:
 2. Choose **Authenticate new account** and open the Google sign-in link.
 3. Sign in, copy the code Google's Antigravity page shows, paste it into
    Remote, and choose **Submit code**.
-4. Wait for the account to appear under **Saved accounts**, then select
-   **Antigravity** and a model in a chat.
+4. Assign the saved account in **Settings → Users**.
 
-You can save several Google accounts and pick one per chat. Each account runs
-with a home of its own, so its conversations and tokens never mix with
-another account's; your Antigravity settings, rules, plugins, and skills are
-shared by every account. A login made before saved accounts keeps working
-while no account is active; **Save current login** keeps it as a saved
-account.
+Each Google account has its own home. Antigravity settings, rules, plugins
+and skills are shared. Signing in through a project terminal does not
+assign an account to a Remote user.
 
-Without a login in Remote, a login made by running `agy` in a project's
-**Terminal** keeps working in that project. Its files under
-`/root/.gemini/antigravity-cli` are a durable provider-home mount, shared with
-everyone who can access the project. Remote cannot observe that terminal
-login, so choose **Refresh models** after it.
+An administrator must still connect Claude, Codex or Kimi to complete
+initial setup.
 
-Antigravity does not satisfy Remote's initial provider gate because Remote
-cannot observe external auth authoritatively. A server administrator must still
-connect one of the current gate-eligible modules: Claude, Codex, or Kimi.
+### Assign saved accounts
 
-### Shared-provider implications
+1. Save each login or API key in **Settings → Harnesses**.
+2. In **Settings → Users**, choose **Harness accounts** under a user.
+3. Select one or more available accounts and choose **Save accounts**.
 
-- Every user and project shares the same host Claude, Codex, and Kimi accounts
-  and their quotas.
-- Those three provider credentials are copied into project credential
-  locations.
-- An agent that can read its project credential files can act with that provider authority.
-- Claude, Codex, and Kimi homes are durable but separate by provider format, not separate security principals.
-- Re-authentication can affect every project.
-- Antigravity is project-local rather than host-wide, but its credential state
-  is still readable by container root and shared by everyone with authority in
-  that project.
-- Claude Code and Codex with other providers' models run only in projects.
-  Their named API keys are installation-wide and administrator-managed; the
-  account selected in a chat determines which key is injected into that run
-  and whose quota it uses.
+Each saved account can belong to one email at a time. To move one, first
+remove it from its current user and save. This stops active turns on that
+account. Assign it to the next user once those turns finish. A duplicate
+login must be resolved in **Harnesses** before assignment.
 
-Non-admins can use connected providers but cannot connect or refresh them.
+Accounts start unassigned. Even if you are the only administrator, select
+your own email and assign yourself the accounts you want to use. Saving a
+login or marking it active does not grant access. Removing the last
+assignment leaves the account available for another user.
+
+The chat picker uses the signed-in user's assignments and role permissions.
+Sharing a project does not grant another person's account. Project terminals
+and agents still share a Linux environment and can read files accessible to
+container root. Share projects only with trusted collaborators.
 
 ## Users
 
@@ -273,6 +262,7 @@ Use the sign-out control in the account footer. This clears the platform session
 | Change own appearance | Yes | Yes |
 | View own account and server information | Yes | Yes |
 | Connect or refresh agent providers | Yes | No |
+| Assign saved harness accounts to users | Yes | No |
 | Add, replace, or remove other providers' API keys | Yes | No |
 | Sign in to Antigravity inside an assigned project | Yes | Yes |
 | Configure Google OAuth | Yes | No |

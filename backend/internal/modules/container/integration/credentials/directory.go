@@ -21,7 +21,8 @@ type directorySynchronizer struct {
 }
 
 // ensure pushes each regular file in the host credential directory into the
-// container when the host copy is newer, after creating the configured
+// container when the host copy is newer or owns the entire login folder.
+// Before transferring any files, create the configured
 // container directories. With no host files it succeeds only if the spec
 // allows container-only credentials and the container already has some.
 func (s *directorySynchronizer) ensure(ctx context.Context, containerName string, spec service.CredentialSpec) error {
@@ -47,11 +48,21 @@ func (s *directorySynchronizer) ensure(ctx context.Context, containerName string
 			return fmt.Errorf("mkdir %s in container: %w; output: %s", path, err, out)
 		}
 	}
+	if directory.ReplaceFiles {
+		// This folder only holds the run's private credential copies. A
+		// previous turn may have had a refresh token in an extra region
+		// file, or written a credential within the same timestamp second.
+		if out, err := s.runner.Run(pctx, "exec", containerName, "--", "find", directory.ContainerPath,
+			"-mindepth", "1", "-maxdepth", "1", "(", "-type", "f", "-o", "-type", "l", ")", "-delete"); err != nil {
+			return fmt.Errorf("replace the isolated credential files: %w; output: %s", err, out)
+		}
+	}
 	for _, name := range files {
 		file := service.CredentialFile{
-			HostPath:      filepath.Join(directory.HostPath, name),
-			ContainerPath: directory.ContainerPath + "/" + name,
-			Mode:          "600",
+			HostPath:          filepath.Join(directory.HostPath, name),
+			ContainerPath:     directory.ContainerPath + "/" + name,
+			Mode:              "600",
+			HostAuthoritative: directory.ReplaceFiles,
 		}
 		if err := s.files.pushIfNewer(pctx, file, containerName); err != nil {
 			return fmt.Errorf("push %s: %w", file.ContainerPath, err)

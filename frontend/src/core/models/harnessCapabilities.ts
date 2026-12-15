@@ -61,6 +61,7 @@ export interface AgentProviderCapabilities {
   version?: string;
   source: "live" | "fallback";
   warning?: string;
+  refreshPending?: boolean;
   unavailableReason?: string;
   models: AgentModelCapability[];
   modes: HarnessCapabilityOption[];
@@ -86,6 +87,7 @@ export interface ObservedHarnessCapabilityScope {
   /** Empty for the host scope, matching the project half of the key. */
   projectId: string;
   observers: number;
+  retryTimer?: ReturnType<typeof setTimeout>;
 }
 
 export type HarnessCapabilityCatalogRequester = (

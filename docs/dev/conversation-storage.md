@@ -266,9 +266,14 @@ and Remote applies the receiver's rules to every handoff:
   failures do not trigger compaction.
 - A giver that cannot compact now, because it is out of quota, signed out or
   rate-limited, passes its history to the next fallback. Any other failed
-  compaction, an incomplete or malformed export, or a giver account the
-  sender can no longer use stops the send (`run.ErrGiverAccountUnavailable`):
-  conversation material belongs to the account that produced it.
+  compaction or an incomplete or malformed export stops the send.
+- A giver's native context belongs to the account that produced it. When the
+  sender cannot use the giver's account, for example another member of a
+  shared chat or after access was revoked, that account is never exported or
+  compacted; the receiver gets Remote's records of the chat instead, which
+  every participant already reads. Only a receiver that must continue from
+  the giver's account home (an imported turn of unknown owner) stops the send
+  (`run.ErrGiverAccountUnavailable`).
 - A giver compaction is kept for its chat (the latest
   `run.CompactedExportsKept` chats) with the exact giver state it compacted.
   A later send from that same state reuses it, so a send retried after the

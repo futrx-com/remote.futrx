@@ -96,7 +96,11 @@ func accountIdentity(encoded json.RawMessage) map[string]string {
 	if json.Unmarshal(encoded, &login) != nil {
 		return identity
 	}
-	for _, name := range sortedNames(login.Files) {
+	names := sortedNames(login.Files)
+	if _, global := login.Files[globalLoginFile]; global {
+		names = []string{globalLoginFile}
+	}
+	for _, name := range names {
 		credential, ok := parseCredential(login.Files[name])
 		if !ok {
 			continue

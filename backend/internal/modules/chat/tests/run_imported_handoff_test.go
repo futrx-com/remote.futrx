@@ -87,7 +87,7 @@ func TestImportedHandoffOwnership(t *testing.T) {
 		{"import lacks fork cursor", "noImportCursor", "owner", "owner", "receiver", false, false},
 		{"cannot fork on receiver", "noFork", "owner", "owner", "receiver", false, false},
 		{"original owner cannot fork here", "noForkOriginal", "receiver", "owner", "receiver", true, false},
-		{"giver access revoked", "revoked", "owner", "owner", "receiver", true, false},
+		{"giver access revoked", "revoked", "owner", "owner", "receiver", false, false},
 		{"receiver access revoked", "receiverRevoked", "owner", "owner", "receiver", true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -162,16 +162,15 @@ func TestImportedHandoffOwnership(t *testing.T) {
 				if err == nil || len(r.requests) != 0 {
 					t.Fatalf("unsafe delivery: err=%v turns=%d", err, len(r.requests))
 				}
-				if tc.scenario == "revoked" && (len(r.exports) != 0 || !strings.Contains(err.Error(), "access denied")) {
-					t.Fatalf("giver access: err=%v exports=%d", err, len(r.exports))
-				}
 				return
 			}
 			count := 1
 			if tc.scenario == "overflow" {
 				count = 2
 			}
-			if tc.scenario == "noCursor" {
+			if tc.scenario == "noCursor" || tc.scenario == "revoked" {
+				// Without access to the giver's account nothing is exported
+				// from it; the receiver gets Remote's records of the chat.
 				count = 0
 			}
 			if err != nil || len(r.requests) != 1 || len(r.exports) != count {
@@ -192,7 +191,7 @@ func TestImportedHandoffOwnership(t *testing.T) {
 				}
 			}
 			want := "codex native history"
-			if tc.scenario == "noCursor" || tc.scenario == "missing" {
+			if tc.scenario == "noCursor" || tc.scenario == "missing" || tc.scenario == "revoked" {
 				want = "retained post-import question"
 			}
 			content := req.Prompt + req.HistoryPrefix

@@ -86,6 +86,11 @@ func (s *APIKeyService) EnableAccounts(ctx context.Context, vault *AccountVault,
 	}
 	s.mutationMu.Lock()
 	defer s.mutationMu.Unlock()
+	if owners, ok := vault.authorizer.(*Ownership); ok {
+		if err := owners.register(ctx, s.id, keyIdentity); err != nil {
+			return err
+		}
+	}
 	accounts, err := vault.store.HarnessAccounts(ctx, s.id)
 	if err != nil {
 		return err

@@ -9,7 +9,7 @@ type AuthPolicy struct {
 	// SeedOnLaunch makes a non-exclusive login available in project terminals.
 	SeedOnLaunch bool
 	// Exclusive means a refresh can invalidate every other copy of a token.
-	// All CLI operations for this account must use one owner at a time.
+	// Only one CLI at a time may receive the refresh token.
 	Exclusive bool
 	// OfflineDiscovery asks for the adapter's built-in catalog without a CLI.
 	OfflineDiscovery bool

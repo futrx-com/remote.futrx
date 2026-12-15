@@ -112,15 +112,20 @@ func TestClaudeFactoryOffersSavedAccountsOnlyWithAVault(t *testing.T) {
 	}
 }
 
-// A run may leave any Claude login in its isolated account home. Only a login
-// for the selected account is validated and saved; another account never
-// changes either the vault or the canonical host login.
-func TestClaudeRunSavesOnlyTheActiveAccountsRefreshedLogin(t *testing.T) {
+// Only the private renewal command may update Claude's saved login.
+func TestCentralClaudeLoginRejectsRunWrites(t *testing.T) {
 	claudeInstallFakeClaude(t, `
 case "$1" in
 auth)
-  printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max"}' ;;
+  test "$2 $3" = "login --claudeai" || exit 13
+  test "$CLAUDE_CODE_OAUTH_REFRESH_TOKEN" = saved || exit 14
+  test "$CLAUDE_CODE_OAUTH_SCOPES" = user:inference || exit 15
+  case "$CLAUDE_CONFIG_DIR" in */remote-claude-renew-*/*) ;; *) exit 16 ;; esac
+  printf '%s' '{"claudeAiOauth":{"refreshToken":"refreshed","accessToken":"fresh","expiresAt":4102444800000,"scopes":["user:inference"]}}' > "$CLAUDE_CONFIG_DIR/.credentials.json" ;;
 -p)
+  test -z "$CLAUDE_CODE_OAUTH_REFRESH_TOKEN$CLAUDE_CODE_OAUTH_SCOPES" || exit 17
+  grep -q fresh "$CLAUDE_CONFIG_DIR/.credentials.json" || exit 18
+  if grep -q refreshToken "$CLAUDE_CONFIG_DIR/.credentials.json"; then exit 19; fi
   printf '{"claudeAiOauth":{"refreshToken":"%s"},"mcpOAuth":{"server":"kept"}}' "$FAKE_CLAUDE_TOKEN" > "$CLAUDE_CONFIG_DIR/.credentials.json"
   printf '{"oauthAccount":{"accountUuid":"uuid-%s","emailAddress":"%s@example.test"}}' "$FAKE_CLAUDE_ACCOUNT" "$FAKE_CLAUDE_ACCOUNT" > "$CLAUDE_CONFIG_DIR/.claude.json"
   printf '%s\n' '`+claudeResult+`' ;;
@@ -135,7 +140,7 @@ esac
 	store := &claudeMemoryAccountStore{accounts: auth.AccountSet{
 		ActiveAccountID: "one",
 		Accounts: []auth.AccountRecord{
-			{ID: "one", Label: "One", Credential: claudeTestClaudeCredential("saved", "uuid-one", "one@example.test")},
+			{ID: "one", Label: "One", Credential: []byte(strings.Replace(string(claudeTestClaudeCredential("saved", "uuid-one", "one@example.test")), `"refreshToken"`, `"scopes":["user:inference"],"refreshToken"`, 1))},
 		},
 	}}
 	provider := claudeNewTestRuntime(module.BuildDependencies{
@@ -150,7 +155,7 @@ esac
 		}
 	}
 
-	run("refreshed", "one")
+	run("untrusted", "one")
 	if saved := string(store.accounts.Accounts[0].Credential); !strings.Contains(saved, `"refreshed"`) {
 		t.Fatalf("refreshed login for the active account was not saved: %s", saved)
 	}
@@ -190,7 +195,7 @@ esac
 	store := &claudeMemoryAccountStore{accounts: auth.AccountSet{
 		ActiveAccountID: "one",
 		Accounts: []auth.AccountRecord{
-			{ID: "one", Label: "One", Credential: claudeTestClaudeCredential("saved", "uuid-one", "one@example.test")},
+			{ID: "one", Label: "One", Credential: claudeChatLogin("uuid-one", "one@example.test")},
 		},
 	}}
 	for _, test := range []struct {
@@ -642,7 +647,7 @@ func claudeNewAccountProjectProvider(t *testing.T, accountID, accountUUID, email
 	store := &claudeMemoryAccountStore{accounts: auth.AccountSet{
 		ActiveAccountID: accountID,
 		Accounts: []auth.AccountRecord{
-			{ID: accountID, Label: "Account", Credential: claudeTestClaudeCredential("saved", accountUUID, email)},
+			{ID: accountID, Label: "Account", Credential: claudeChatLogin(accountUUID, email)},
 		},
 	}}
 	credentials := &claudeRecordingCredentials{}
