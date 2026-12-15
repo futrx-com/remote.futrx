@@ -154,6 +154,9 @@ remote_require_supported_host() {
         echo "this installer needs root; rerun with sudo" >&2
         exit 1
     fi
+    # cloud-init user-data and systemd-run start this without HOME; Go then
+    # has no module cache and npm no cache directory.
+    export HOME="${HOME:-/root}"
     if [ ! -r /etc/os-release ]; then
         echo "cannot detect distro — /etc/os-release missing" >&2
         exit 1

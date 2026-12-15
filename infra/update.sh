@@ -34,6 +34,8 @@ main() {
     # shellcheck source=lib/go-toolchain.sh
     . "$checkout/infra/lib/go-toolchain.sh"
     require_root "this updater"
+    # Started without HOME (systemd-run, cloud-init), Go has no module cache.
+    export HOME="${HOME:-/root}"
     export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
     ensure_checkout_go_toolchain "$checkout"
     build_infra_tool "$checkout" "$checkout/backend/remote-infra"
