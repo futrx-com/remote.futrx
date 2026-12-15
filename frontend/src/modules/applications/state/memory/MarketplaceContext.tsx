@@ -44,7 +44,8 @@ function useDiscovery(enabled: boolean) {
     };
   }, [enabled, refresh]);
   usePeriodicUpdateCheck(enabled, lastAttempt, refresh);
-  return { apps, loaded, error, refresh };
+  const updates = apps.filter((app) => app.installed && app.update);
+  return { apps, updates, loaded, error, refresh };
 }
 
 const Marketplace = createContext<ReturnType<typeof useDiscovery> | null>(null);

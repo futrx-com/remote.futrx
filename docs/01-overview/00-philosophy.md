@@ -571,4 +571,4 @@ If those questions have no concrete answers, the feature is not yet compatible w
 - Claude execution: [`backend/internal/modules/harness/integration/claude/command.go`](../../backend/internal/modules/harness/integration/claude/command.go)
 - Kimi execution: [`backend/internal/modules/harness/integration/kimi/command.go`](../../backend/internal/modules/harness/integration/kimi/command.go)
 - Project secrets and `.env`: [`backend/internal/modules/project/storage/secret_store.go`](../../backend/internal/modules/project/storage/secret_store.go)
-- Reverse-proxy boundary: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)
+- Reverse-proxy boundary: [`backend/cmd/infra/templates/Caddyfile.tmpl`](../../backend/cmd/infra/templates/Caddyfile.tmpl)

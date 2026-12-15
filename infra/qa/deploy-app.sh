@@ -87,11 +87,17 @@ git reset --hard "$candidate_sha"
 
 stage_dir="$(mktemp -d "$install_dir/backend/.qa-app-deploy.XXXXXX")"
 cleanup() {
-    rm -f "$stage_dir/remote" "$stage_dir/previous"
+    rm -f "$stage_dir/remote" "$stage_dir/previous" "$stage_dir/remote-infra"
     rmdir "$stage_dir" 2>/dev/null || true
 }
 trap cleanup EXIT
 cp -p "$binary" "$stage_dir/previous"
+
+# The candidate's host tool (backend/cmd/infra) owns its deployment steps.
+# shellcheck source=../lib/common.sh
+. infra/lib/common.sh
+infra="$stage_dir/remote-infra"
+build_infra_tool "$install_dir" "$infra"
 
 echo "==> Building frontend"
 (
@@ -101,9 +107,7 @@ echo "==> Building frontend"
 )
 
 echo "==> Building backend"
-# shellcheck source=../lib/release-version.sh
-. infra/lib/release-version.sh
-app_version="$(release_build_version "$install_dir" "$candidate_sha")"
+app_version="$("$infra" build-version "--checkout=$install_dir" "--ref=$candidate_sha")"
 (
     cd backend
     go build -trimpath \
@@ -112,12 +116,10 @@ app_version="$(release_build_version "$install_dir" "$candidate_sha")"
 )
 
 echo "==> Applying host migrations"
-# shellcheck source=../lib/host-migration.sh
-. infra/lib/host-migration.sh
-remote_run_host_migrations "$install_dir" "$install_dir/data" "$app_version"
+"$infra" host-migrations "--source=$install_dir" "--data-dir=$install_dir/data" "--version=$app_version"
 
 rollback() {
-    if ! remote_storage_rollback_safe "$binary" "$stage_dir/previous" "$install_dir/data"; then
+    if ! "$infra" rollback-safe "--candidate=$binary" "--previous=$stage_dir/previous" "--data-dir=$install_dir/data"; then
         systemctl stop "$service_name" || true
         return 1
     fi
@@ -127,11 +129,10 @@ rollback() {
     systemctl restart "$service_name" || true
 }
 
-# shellcheck source=../lib/chat-migration.sh
-. infra/lib/chat-migration.sh
-remote_check_storage_compatibility "$stage_dir/remote" "$install_dir/data"
+"$infra" check-storage "--binary=$stage_dir/remote" "--data-dir=$install_dir/data"
 install -m 0755 "$stage_dir/remote" "$binary"
-if ! remote_migrate_conversations "$binary" "$install_dir/data" "$service_name" "$install_dir" "$app_version"; then
+if ! "$infra" migrate-conversations "--binary=$binary" "--data-dir=$install_dir/data" \
+    "--service=$service_name" "--source=$install_dir" "--version=$app_version"; then
     if [ ! -d "$install_dir/data/conversation-migration" ]; then rollback; fi
     exit 1
 fi
@@ -140,14 +141,12 @@ if ! systemctl restart "$service_name"; then
     exit 1
 fi
 
-# shellcheck source=../lib/health-check.sh
-. infra/lib/health-check.sh
-if ! wait_for_http_health http://127.0.0.1:7682/ 30 "$install_dir/data/projects"; then
+if ! "$infra" wait-healthy --url=http://127.0.0.1:7682/ --timeout=30 "--projects-dir=$install_dir/data/projects"; then
     rollback
     exit 1
 fi
 
-remote_clear_upgrade_page
+"$infra" clear-upgrade-page
 deployed_sha="$(git rev-parse --verify 'HEAD^{commit}')"
 if [ "$deployed_sha" != "$candidate_sha" ]; then
     rollback

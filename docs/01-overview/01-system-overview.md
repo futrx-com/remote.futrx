@@ -168,4 +168,4 @@ The main shell switches between three views without browser routing:
 - Backend composition root: [`backend/cmd/remote/main.go`](../../backend/cmd/remote/main.go)
 - Service composition: [`backend/cmd/remote/composition.go`](../../backend/cmd/remote/composition.go)
 - Container composition: [`backend/cmd/internal/containerstack/stack.go`](../../backend/cmd/internal/containerstack/stack.go)
-- Reverse proxy template: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)
+- Reverse proxy template: [`backend/cmd/infra/templates/Caddyfile.tmpl`](../../backend/cmd/infra/templates/Caddyfile.tmpl)
