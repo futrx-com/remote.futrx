@@ -203,6 +203,7 @@ func main() {
 		},
 		AppRegistry:          appRegistry,
 		AppSnapshotSHA256:    cfg.AppSnapshotSHA256,
+		AppMarketplaceURL:    cfg.AppMarketplaceURL,
 		AppInstaller:         appContainers.Installer,
 		AppPorts:             appContainers.Ports,
 		AppBackends:          appBackends,

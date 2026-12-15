@@ -24,6 +24,8 @@ type Server struct {
 	DataDir string
 	// AppSnapshotSHA256 selects an operator-staged marketplace snapshot.
 	AppSnapshotSHA256 string
+	// AppMarketplaceURL opts into the signed binary distribution feed.
+	AppMarketplaceURL string
 	// InstallDir is $INSTALL_DIR, where Remote is installed
 	// (default /opt/remote.futrx).
 	InstallDir string
@@ -54,6 +56,7 @@ func LoadServer() Server {
 	return Server{
 		Host:                   envString("HOST", "127.0.0.1"),
 		Port:                   envString("PORT", "7682"),
+		AppMarketplaceURL:      envString("REMOTE_APP_MARKETPLACE_URL", ""),
 		AppSnapshotSHA256:      envString("REMOTE_APP_SNAPSHOT_SHA256", ""),
 		DataDir:                envString("DATA_DIR", "/opt/remote.futrx/data"),
 		InstallDir:             envString("INSTALL_DIR", "/opt/remote.futrx"),

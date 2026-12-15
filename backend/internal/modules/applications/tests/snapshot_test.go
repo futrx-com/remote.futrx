@@ -142,7 +142,8 @@ func TestBinaryAdmissionRefusals(t *testing.T) {
 	}
 }
 
-func TestSignedBinaryLifecycle(t *testing.T) {
+func staticBackendFixture(t *testing.T) []byte {
+	t.Helper()
 	if testing.Short() || runtime.GOOS != "linux" || (runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64") {
 		t.Skip("builds a static Linux fixture")
 	}
@@ -158,6 +159,11 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return data
+}
+
+func TestSignedBinaryLifecycle(t *testing.T) {
+	data := staticBackendFixture(t)
 	files := map[string]string{
 		"application.json":     strings.Replace(uploadedManifest, `"id":`, `"backend":{"access":"admin"},"preinstall":"infra/preinstall.sh","id":`, 1),
 		"infra/preinstall.sh":  "touch before",

@@ -23,21 +23,27 @@ type Snapshot struct {
 	key      []byte
 }
 
-// snapshotIndex contains the release and executable fields of staging v1.
-// The private build provenance has no role in the public listing.
+// binaryApp describes one executable set. Only distribution uses listing metadata.
+type binaryApp struct {
+	ID, Version, Name, Description string
+	Host                           bool
+	Commands                       []string
+	Predecessors                   []string
+}
+
+// binaryArchive binds an application and architecture to one verified ZIP.
+type binaryArchive struct {
+	ID, Target, File, SHA256 string
+	Size                     int64
+}
+
+// snapshotIndex contains the staging metadata used by the local client.
 type snapshotIndex struct {
 	Format string
 	Plan   struct {
-		Apps []struct {
-			ID, Version string
-			Host        bool
-			Commands    []string
-		}
+		Apps []binaryApp
 	}
-	Archives []struct {
-		ID, Target, File, SHA256 string
-		Size                     int64
-	}
+	Archives []binaryArchive
 }
 
 var snapshotHash = regexp.MustCompile("^[0-9a-f]{64}$")
@@ -71,7 +77,10 @@ func (s *Snapshot) Entries(ctx context.Context) (map[string]service.MarketplaceE
 	if err = json.Unmarshal(data, &index); err != nil {
 		return nil, err
 	}
-	return index.entries(runtime.GOOS + "/" + runtime.GOARCH)
+	if index.Format != "remote-private-staging/v1" {
+		return nil, fmt.Errorf("invalid marketplace snapshot")
+	}
+	return selectBinaries(index.Plan.Apps, index.Archives, runtime.GOOS+"/"+runtime.GOARCH)
 }
 
 // OpenArchive opens only a single local filename. The package store verifies
@@ -104,12 +113,10 @@ func (s *Snapshot) read(name string, limit int64) ([]byte, error) {
 	return data, err
 }
 
-// entries checks the complete ordered matrix. A v1 snapshot contains one
-// release per app and cannot establish which previous versions it replaces.
-func (i snapshotIndex) entries(target string) (map[string]service.MarketplaceEntry, error) {
-	apps := i.Plan.Apps
+// selectBinaries validates the entire matrix before selecting this server's release.
+func selectBinaries(apps []binaryApp, archives []binaryArchive, target string) (map[string]service.MarketplaceEntry, error) {
 	targets := []string{"linux/amd64", "linux/arm64"}
-	if i.Format != "remote-private-staging/v1" || len(apps) == 0 || len(i.Archives) != len(apps)*len(targets) {
+	if len(apps) == 0 || len(archives) != len(apps)*len(targets) {
 		return nil, fmt.Errorf("invalid marketplace snapshot")
 	}
 	entries := make(map[string]service.MarketplaceEntry, len(apps))
@@ -123,7 +130,7 @@ func (i snapshotIndex) entries(target string) (map[string]service.MarketplaceEnt
 			}
 		}
 		for j, t := range targets {
-			a := i.Archives[n*len(targets)+j]
+			a := archives[n*len(targets)+j]
 			name := app.ID + "@" + app.Version + "-" + strings.ReplaceAll(t, "/", "-") + ".zip"
 			if a.ID != app.ID || a.Target != t || a.File != name || a.Size <= 0 || a.Size > applications.MaxBinaryArchiveBytes || !snapshotHash.MatchString(a.SHA256) {
 				return nil, fmt.Errorf("invalid snapshot archive for %s/%s", app.ID, t)

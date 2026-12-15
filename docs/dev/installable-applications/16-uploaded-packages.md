@@ -12,6 +12,34 @@ Go backend is compiled when needed, and its container commands are installed.
 > on disk, keep loading, and stay installable until they are removed. Nothing
 > new can be uploaded.
 
+## Using a compiled release feed
+
+An operator can select a signed HTTPS feed without giving Remote access to
+source repositories. Use a trusted distribution service that can serve the
+catalog and ZIPs directly. The server requires no GitHub credentials.
+
+1. Obtain the distributor's Ed25519 public key through a trusted channel.
+   Save it as a PEM public key at `$DATA_DIR/marketplace-signing.pub` with
+   write access restricted to the operator.
+2. Set `REMOTE_APP_MARKETPLACE_URL` to the HTTPS directory containing
+   `catalog.json`. Keep credentials and query strings out of the URL.
+   Unset `REMOTE_APP_SNAPSHOT_SHA256` because an explicit QA pin takes priority.
+   Restart Remote.
+3. In **Settings → Applications → Marketplace**, add an app or select an
+   offered update. A signed list of predecessor labels must include the
+   locally stored version for an upgrade. Unknown versions stay installed.
+4. To return to the original feed, remove the URL setting and restart.
+   This changes future offers and leaves stored packages in place.
+
+Core verifies the Ed25519 signature over the decoded payload of
+`catalog.json` before using its `remote-binaries/v1` entries. The client
+selects a Linux amd64 or arm64 archive and downloads `<sha256>.zip` under
+the same directory. It rejects redirects. Signature, key and download
+failures leave the configured feed selected. A verified catalog is cached
+for one minute. Backends have the privileges described in the
+[security model](13-security-model.md). Verify the publisher before enabling
+the feed. This interface has no per-customer authentication or billing.
+
 ## Testing a precompiled snapshot
 
 Use an isolated QA server with a clean application store. The staging index

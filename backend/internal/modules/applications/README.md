@@ -155,7 +155,10 @@ longer registered.
 - `integration/marketplace` implements `Marketplace`: it downloads the release
   index from `MarketplaceReleasesURL`, verifies its Ed25519 signature with the
   embedded key, caches it for a minute, and opens release archives with an
-  idle timeout. With `REMOTE_APP_SNAPSHOT_SHA256` set, the wiring instead
+  idle timeout. Operators can select a [compiled release feed](../../../../docs/dev/installable-applications/16-uploaded-packages.md#using-a-compiled-release-feed)
+  with `REMOTE_APP_MARKETPLACE_URL` and an independent distribution key at
+  `$DATA_DIR/marketplace-signing.pub`. Only explicitly listed versions qualify
+  for upgrades. With `REMOTE_APP_SNAPSHOT_SHA256` set, the wiring instead
   selects a local snapshot under `DATA_DIR/marketplace-staging`. The QA
   signing key and index digest both have to match. See the
   [staging procedure](../../../../docs/dev/installable-applications/16-uploaded-packages.md#testing-a-precompiled-snapshot).

@@ -1,0 +1,196 @@
+package tests
+
+import (
+	"crypto/ed25519"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/marketplace"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
+)
+
+// TestDistribution verifies the HTTPS contract with temporary keys and a
+// static test backend. The staging key and legacy feed cannot authorize it.
+func TestDistribution(t *testing.T) {
+	public, private, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKIXPublicKey(public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})
+	files := uploadedPackage()
+	files["application.json"] = strings.Replace(uploadedManifest, `"id":`, `"backend":{"access":"admin"},"id":`, 1)
+	files["bin/host"] = string(staticBackendFixture(t))
+	archive, err := io.ReadAll(zipOf(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := snapshotDigest(archive)
+	var rows []string
+	for _, arch := range []string{"amd64", "arm64"} {
+		rows = append(rows, fmt.Sprintf(`{"id":"uploaded-app","target":"linux/%s","file":"uploaded-app@1.0.0-linux-%s.zip","size":%d,"sha256":%q}`, arch, arch, len(archive), hash))
+	}
+	payload := `{"format":"remote-binaries/v1","apps":[{"id":"uploaded-app","name":"Demo","description":"Example","version":"1.0.0","host":true,"commands":[],"predecessors":["15","4"]}],"archives":[` + strings.Join(rows, ",") + `]}`
+	for _, tc := range []string{"upgrade", "unknown", "tamper", "corrupt", "redirect", "history", "duplicate", "schema", "target", "missing-key"} {
+		t.Run(tc, func(t *testing.T) {
+			data := payload
+			switch tc {
+			case "history":
+				data = strings.Replace(data, `"15"`, `"1.0.0"`, 1)
+			case "duplicate":
+				data = strings.Replace(data, `"15"`, `"4"`, 1)
+			case "schema":
+				data = strings.Replace(data, "remote-binaries/v1", "remote-private-staging/v1", 1)
+			case "target":
+				data = strings.Replace(data, "linux/arm64", "linux/amd64", 1)
+			}
+			sig := ed25519.Sign(private, []byte(data))
+			if tc == "tamper" {
+				data += " "
+			}
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/feed/catalog.json":
+					if tc == "redirect" {
+						http.Redirect(w, r, "/other", http.StatusFound)
+						return
+					}
+					_ = json.NewEncoder(w).Encode(map[string][]byte{"payload": []byte(data), "signature": sig})
+				case "/feed/" + hash + ".zip":
+					if tc == "corrupt" {
+						_, _ = w.Write(make([]byte, len(archive)))
+						return
+					}
+					_, _ = w.Write(archive)
+				default:
+					t.Errorf("unexpected request %s", r.URL.Path)
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+			pub := key
+			if tc == "missing-key" {
+				pub = nil
+			}
+			client := marketplace.NewDistribution(server.URL+"/feed", pub, server.Client().Transport)
+			ctx := t.Context()
+			entries, err := client.Entries(ctx)
+			if tc != "upgrade" && tc != "unknown" && tc != "corrupt" {
+				if err == nil {
+					t.Fatal("invalid feed accepted")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			entry := entries["uploaded-app"]
+			if entry.Name != "Demo" || !entry.Updates("4") || entry.Updates("3") || entry.Latest().Binary == nil {
+				t.Fatal(entry)
+			}
+			catalog, store, _ := newTestRegistry(t)
+			old := uploadedPackage()
+			version := "4"
+			if tc == "unknown" {
+				version = "3"
+			}
+			old["application.json"] = strings.Replace(uploadedManifest, "1.0.0", version, 1)
+			upload(t, catalog, old)
+			svc := svcMarketplaceService(catalog, &svcFakeStore{}, nil, catalog, client)
+			_, err = svcApply(t, svc, "uploaded-app", "1.0.0")
+			if tc == "upgrade" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				version = "1.0.0"
+			} else if err == nil {
+				t.Fatal("unexpected upgrade")
+			}
+			reloaded, err := service.NewCatalog(fixtureCatalog(), store)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, ok := reloaded.Get("uploaded-app"); !ok || got.Version != version {
+				t.Fatal(got.Version)
+			}
+		})
+	}
+	for _, raw := range []string{"http://example.org", "https://user@example.org", "https://example.org?token=x"} {
+		if _, err := marketplace.NewDistribution(raw, key, nil).Entries(t.Context()); err == nil {
+			t.Fatal(raw)
+		}
+	}
+}
+
+// TestDistributionMigration uses an optional external fixture with a verified
+// source catalog and a freshly exported binary feed. No packages are committed.
+func TestDistributionMigration(t *testing.T) {
+	dir := os.Getenv("REMOTE_TEST_DISTRIBUTION")
+	if dir == "" {
+		t.Skip("requires an offline release fixture")
+	}
+	key, err := os.ReadFile(filepath.Join(dir, "feed.pub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewTLSServer(http.FileServer(http.Dir(filepath.Join(dir, "feed"))))
+	defer server.Close()
+	client := marketplace.NewDistribution(server.URL, key, server.Client().Transport)
+	entries, err := client.Entries(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, entry := range entries {
+		for _, prior := range append(entry.Predecessors(), "") {
+			t.Run(id+"/"+prior, func(t *testing.T) {
+				catalog, store, _ := newTestRegistry(t)
+				if prior != "" {
+					f, err := os.Open(filepath.Join(dir, "legacy", id+"@"+prior+".zip"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer f.Close()
+					if _, err = catalog.AddPackage(applications.PackageUpload{Filename: "legacy.zip", Archive: f, Actor: "admin@example.com"}); err != nil {
+						t.Fatal(err)
+					}
+					if old, ok := catalog.Get(id); !ok || old.Version != prior {
+						t.Fatal("incorrect legacy fixture")
+					}
+				}
+				svc := svcMarketplaceService(catalog, &svcFakeStore{}, nil, catalog, client)
+				version := entry.Latest().Version
+				for range 2 {
+					if _, err := svcApply(t, svc, id, version); err != nil {
+						t.Fatal(err)
+					}
+				}
+				reloaded, err := service.NewCatalog(fixtureCatalog(), store)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if app, ok := reloaded.Get(id); !ok || app.Version != version {
+					t.Fatal("upgrade lost after reload")
+				}
+				if _, ok := reloaded.BackendSource(id); ok {
+					t.Fatal("source backend still present")
+				}
+				if err = reloaded.RemovePackage(id); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
+}

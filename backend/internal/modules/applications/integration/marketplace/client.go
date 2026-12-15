@@ -23,10 +23,12 @@ import (
 // Client reads the release index under its base URL, caching a verified index
 // for a minute.
 type Client struct {
-	releases string
-	mu       sync.Mutex
-	entries  map[string]service.MarketplaceEntry
-	checked  time.Time
+	releases     string
+	http         *http.Client
+	distribution *distributionFeed
+	mu           sync.Mutex
+	entries      map[string]service.MarketplaceEntry
+	checked      time.Time
 }
 
 // archiveBody cancels a release download that stalls. The release may take
@@ -48,7 +50,7 @@ var _ service.Marketplace = (*Client)(nil)
 // New returns a client for the index and releases published under releases,
 // such as applications.MarketplaceReleasesURL.
 func New(releases string) *Client {
-	return &Client{releases: releases}
+	return &Client{releases: releases, http: http.DefaultClient}
 }
 
 // Entries returns the verified index, keyed by application id.
@@ -58,15 +60,7 @@ func (c *Client) Entries(ctx context.Context) (map[string]service.MarketplaceEnt
 	if c.entries != nil && time.Since(c.checked) < time.Minute {
 		return c.entries, nil
 	}
-	data, err := read(ctx, c.releases+"index/index.json", 8<<20)
-	if err != nil {
-		return nil, err
-	}
-	sig, err := read(ctx, c.releases+"index/index.json.sig", 1024)
-	if err != nil {
-		return nil, err
-	}
-	entries, err := decodeIndex(data, sig)
+	entries, err := c.fetch(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -74,12 +68,31 @@ func (c *Client) Entries(ctx context.Context) (map[string]service.MarketplaceEnt
 	return entries, nil
 }
 
+// fetch reads exactly the configured catalog, with no fallback on error.
+func (c *Client) fetch(ctx context.Context) (map[string]service.MarketplaceEntry, error) {
+	if c.distribution != nil {
+		return c.distribution.binaryEntries(ctx, c)
+	}
+	data, err := c.read(ctx, c.releases+"index/index.json", 8<<20)
+	if err != nil {
+		return nil, err
+	}
+	sig, err := c.read(ctx, c.releases+"index/index.json.sig", 1024)
+	if err != nil {
+		return nil, err
+	}
+	return decodeIndex(data, sig)
+}
+
 // OpenArchive opens the release body. The caller closes it after the package
 // store verifies the streamed bytes against the signed index.
 func (c *Client) OpenArchive(ctx context.Context, release service.MarketplaceRelease) (service.MarketplaceArchive, error) {
+	if c.distribution != nil && (release.Binary == nil || !snapshotHash.MatchString(release.SHA256) || release.URL != c.releases+release.SHA256+".zip") {
+		return service.MarketplaceArchive{}, fmt.Errorf("invalid distribution archive")
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	idle := time.AfterFunc(time.Minute, cancel)
-	resp, err := open(ctx, release.URL)
+	resp, err := c.open(ctx, release.URL)
 	if err != nil {
 		idle.Stop()
 		cancel()
@@ -103,12 +116,12 @@ func (b *archiveBody) Close() error {
 }
 
 // open sends a GET for url and returns the response when it is 200 OK.
-func open(ctx context.Context, url string) (*http.Response, error) {
+func (c *Client) open(ctx context.Context, url string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -120,10 +133,10 @@ func open(ctx context.Context, url string) (*http.Response, error) {
 }
 
 // read downloads url within a minute, refusing a body over limit bytes.
-func read(ctx context.Context, url string, limit int64) ([]byte, error) {
+func (c *Client) read(ctx context.Context, url string, limit int64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	resp, err := open(ctx, url)
+	resp, err := c.open(ctx, url)
 	if err != nil {
 		return nil, err
 	}

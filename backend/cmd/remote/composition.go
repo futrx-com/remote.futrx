@@ -73,6 +73,7 @@ type serviceDependencies struct {
 	// Applications service is enabled over the files in DataDir.
 	AppRegistry       applicationsservice.Registry
 	AppSnapshotSHA256 string
+	AppMarketplaceURL string
 	AppInstaller      applicationsservice.Installer
 	AppPorts          applicationsservice.PortAllocator
 	// AppBackends runs the application backends applications ship in their backend/ directory.
@@ -414,7 +415,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			applicationsservice.WithAgentToolURL(deps.AuthBaseURL),
 			applicationsservice.WithWorkspaceAccess(workspaceAccess),
 			applicationsservice.WithAudit(auditLog),
-			applicationsMarketplace(deps.DataDir, deps.AppSnapshotSHA256),
+			applicationsMarketplace(deps.DataDir, deps.AppSnapshotSHA256, deps.AppMarketplaceURL),
 		}
 		if authService != nil {
 			applicationOptions = append(applicationOptions, applicationsservice.WithProjectVisibility(authService, projectService))

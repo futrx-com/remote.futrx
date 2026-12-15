@@ -2,7 +2,9 @@ package main
 
 import (
 	_ "embed"
+	"log"
 	"net/http"
+	"os"
 	"path/filepath"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
@@ -56,10 +58,17 @@ func newApplicationBackends(
 //go:embed staging-signing.pub
 var stagingKey []byte
 
-// applicationsMarketplace keeps the public feed unless the operator pins a QA snapshot.
-func applicationsMarketplace(dataDir, pin string) applicationsservice.Option {
+// applicationsMarketplace gives an explicit local QA pin priority over the network feed.
+func applicationsMarketplace(dataDir, pin, base string) applicationsservice.Option {
 	if pin != "" {
 		return applicationsservice.WithMarketplace(marketplace.NewSnapshot(filepath.Join(dataDir, "marketplace-staging"), pin, stagingKey))
+	}
+	if base != "" {
+		key, err := os.ReadFile(filepath.Join(dataDir, "marketplace-signing.pub"))
+		if err != nil {
+			log.Printf("cannot load marketplace public key: %v", err)
+		}
+		return applicationsservice.WithMarketplace(marketplace.NewDistribution(base, key, nil))
 	}
 	return applicationsservice.WithMarketplace(marketplace.New(applications.MarketplaceReleasesURL))
 }
