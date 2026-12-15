@@ -37,32 +37,35 @@ func newCatalogCache(liveTTL, degradedTTL time.Duration) *catalogCache {
 	}
 }
 
-// load returns a copy of the unexpired catalogs stored under key and true. An
-// expired entry is deleted and, like a missing one, reported as false.
-func (c *catalogCache) load(key string) ([]service.Capabilities, bool) {
+// load returns unexpired catalogs and reports whether all are reusable.
+// A partial hit lets the next read retry only providers with busy logins.
+func (c *catalogCache) load(key string) (catalogCacheEntry, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry, ok := c.entries[key]
 	if !ok || !c.now().Before(entry.expiresAt) {
 		delete(c.entries, key)
-		return nil, false
+		return catalogCacheEntry{}, false
 	}
-	return cloneCapabilities(entry.result), true
+	entry.result = cloneCapabilities(entry.result)
+	for _, caps := range entry.result {
+		if caps.RefreshPending {
+			return entry, false
+		}
+	}
+	return entry, true
 }
 
-// store saves a copy of result under key, replacing any previous entry, with an
-// expiry chosen by ttl.
-func (c *catalogCache) store(key string, result []service.Capabilities) {
-	c.storeFor(key, result, c.ttl(result))
-}
-
-// storeFor saves a copy of result under key, replacing any previous entry,
-// for ttl.
-func (c *catalogCache) storeFor(key string, result []service.Capabilities, ttl time.Duration) {
+// store replaces a scope without extending the life of any reused catalogs.
+func (c *catalogCache) store(key string, result []service.Capabilities, ttl time.Duration, previousExpiry time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	expiresAt := c.now().Add(ttl)
+	if !previousExpiry.IsZero() && previousExpiry.Before(expiresAt) {
+		expiresAt = previousExpiry
+	}
 	c.entries[key] = catalogCacheEntry{
-		expiresAt: c.now().Add(ttl),
+		expiresAt: expiresAt,
 		result:    cloneCapabilities(result),
 	}
 }

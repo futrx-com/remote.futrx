@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
+import { BUSY_CATALOG_RETRY_MS } from "@/core/constants/harnessCapabilityCatalog.ts";
 import type { HarnessCapabilitiesCatalog } from "@/core/models/harnessCapabilities.ts";
 import {
   createHarnessCapabilityCatalogStore,
@@ -115,4 +116,63 @@ test("catalog rendering state remains isolated by user and project", async () =>
   );
   assert.equal(read(store, "other@example.com", "project-1").catalog, null);
   assert.equal(read(store, "user@example.com", "project-2").catalog, null);
+});
+
+test("a busy refresh retries once per observed scope and stops on recovery", async () => {
+  vi.useFakeTimers();
+  try {
+    const requests: boolean[] = [];
+    const store = createHarnessCapabilityCatalogStore(
+      async (project, options) => {
+        assert.equal(project, "project");
+        requests.push(!!options?.refresh);
+        const result = catalog("model list");
+        if (requests.length < 3) result.providers[0]!.refreshPending = true;
+        return result;
+      },
+    );
+    const { load, observe } = store.getState();
+    const unsubscribe = observe("user", "project");
+    const other = observe("user", "project");
+    await load("user", "project", { force: true });
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(BUSY_CATALOG_RETRY_MS * 5);
+    assert.deepEqual(requests, [true, false, false]);
+    assert.equal(
+      read(store, "user", "project").catalog?.providers[0]?.refreshPending,
+      undefined,
+    );
+    other();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("manual refresh, closing the last chat or removing a project cancels a pending retry", async () => {
+  vi.useFakeTimers();
+  try {
+    let calls = 0;
+    const store = createHarnessCapabilityCatalogStore(async () => {
+      const result = catalog("model list");
+      if (++calls !== 2) result.providers[0]!.refreshPending = true;
+      return result;
+    });
+    const { load, observe, removeProject } = store.getState();
+    const close = observe("user", "project");
+    await load("user", "project");
+    await load("user", "project", { force: true });
+    await vi.advanceTimersByTimeAsync(BUSY_CATALOG_RETRY_MS);
+    assert.equal(calls, 2);
+    await load("user", "project");
+    close();
+    const closeOther = observe("user", "other");
+    await load("user", "other");
+    removeProject("user", "other");
+    await load("user", "unobserved");
+    await vi.advanceTimersByTimeAsync(BUSY_CATALOG_RETRY_MS * 2);
+    assert.equal(calls, 5);
+    closeOther();
+  } finally {
+    vi.useRealTimers();
+  }
 });

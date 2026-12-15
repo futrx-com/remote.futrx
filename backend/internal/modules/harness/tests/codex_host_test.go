@@ -23,6 +23,7 @@ import (
 //   - account/rateLimits/read reports plan limits as Codex's /status would:
 //     acct-personal's login is refreshed while reading, acct-work fails, and
 //     acct-host reports one weekly window.
+//   - model/list names a model after the account so a stale list is visible.
 //   - thread/start, thread/resume, thread/fork, and turn/start run one turn.
 //     The turn touches FAKE_CODEX_TURN_STARTED and waits for
 //     FAKE_CODEX_TURN_RELEASE to exist, when they are set, before completing.
@@ -41,6 +42,10 @@ while IFS= read -r line; do
   [ -z "$FAKE_CODEX_REQUESTS" ] || printf '%s\n' "$line" >> "$FAKE_CODEX_REQUESTS"
   case "$line" in
     *'"method":"initialize"'*) printf '%s\n' '{"id":1,"result":{}}' ;;
+    *'"method":"model/list"'*)
+      printf '{"id":2,"result":{"data":[{"id":"%s-model","displayName":"Demo model","contextWindow":100000,"effectiveContextWindowPercent":100}]}}\n' "$account" ;;
+    *'"method":"collaborationMode/list"'*)
+      printf '%s\n' '{"id":3,"result":{"data":[{"name":"Plan","mode":"plan"}]}}' ;;
     *'"method":"account/read"'*)
       [ -z "$FAKE_CODEX_VALIDATED" ] || { cat "$auth"; echo; } >> "$FAKE_CODEX_VALIDATED"
       if [ -n "$FAKE_CODEX_VALIDATE_ERROR" ]; then

@@ -11,7 +11,10 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/capability"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
 func TestCodexReadAppServerCapabilitiesPaginatesModelCatalog(t *testing.T) {
@@ -126,6 +129,89 @@ func TestCodexCapabilitiesWarnWhenContextWindowsAreMissing(t *testing.T) {
 		!strings.Contains(caps.Warning, "context windows could not be read") {
 		t.Fatalf("capabilities = source %q, %d models, warning %q; want the live catalog with a context-window warning",
 			caps.Source, len(caps.Models), caps.Warning)
+	}
+}
+
+// Simulate a refresh in a project while the saved login is held by a host
+// chat. The fake app-server records every probe and identifies each login.
+func TestCodexBusyModelRefresh(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	codexInstallFakeCodex(t, "exit 2")
+	requests := filepath.Join(t.TempDir(), "requests")
+	t.Setenv("FAKE_CODEX_REQUESTS", requests)
+	store := &codexMemoryAccountStore{accounts: auth.AccountSet{
+		ActiveAccountID: "one",
+		Accounts: []auth.AccountRecord{
+			{ID: "one", Label: "One", Credential: codexTestCredential("one", "test")},
+			{ID: "two", Label: "Two", Credential: codexTestCredential("two", "test")},
+		},
+	}}
+	runtime := codexBuildRuntime(t, codexRuntimeOptions{store: store})
+	other := &capabilityCatalogTestProvider{id: "other"}
+	catalog := capability.New(
+		capabilityCatalogTestRegistry{providers: []service.CapabilityProvider{runtime.provider, other}},
+		capabilityCatalogTestProjects{project: project.Meta{ID: "project", ContainerName: "container"}},
+		nil, capabilityTestSettings())
+	list := func(projectID string, refresh bool) service.Capabilities {
+		t.Helper()
+		items, err := catalog.List(t.Context(), capability.ListQuery{ProjectID: projectID, Refresh: refresh})
+		if err != nil || len(items) != 2 {
+			t.Fatalf("catalog: %v, %v", items, err)
+		}
+		return items[0]
+	}
+	probes := func() int {
+		t.Helper()
+		data, err := os.ReadFile(requests)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Count(string(data), `"method":"model/list"`)
+	}
+	first := list("", false)
+	if first.Source != service.CapabilitySourceLive || len(first.Models) != 2 || first.Models[1].ID != "acct-one-model" {
+		t.Fatalf("initial catalog: %+v", first)
+	}
+	first.Models[1].ID = "mutated"
+
+	release := codexHoldHostRun(t, runtime.provider)
+	defer release()
+	for _, force := range []bool{false, true, true, false} {
+		busy := list("project", force)
+		if !busy.RefreshPending || !strings.Contains(busy.Warning, "busy") || busy.Source != service.CapabilitySourceFallback ||
+			len(busy.Models) != 2 || busy.Models[1].ID != "acct-one-model" || busy.Models[1].ContextWindowTokens != 100000 ||
+			len(busy.Modes) != 1 || busy.Modes[0].Value != "plan" {
+			t.Fatalf("busy catalog: %+v", busy)
+		}
+		busy.Models[1].ID = "mutated"
+	}
+	if probes() != 1 {
+		t.Fatal("refresh opened the login while a chat owned it")
+	}
+	calls := other.callCount()
+	release()
+	recovered := list("project", false)
+	if recovered.RefreshPending || recovered.Warning != "" || recovered.Source != service.CapabilitySourceLive || probes() != 2 || other.callCount() != calls {
+		t.Fatalf("expected only Codex to refresh after release: %+v", recovered)
+	}
+	list("project", false)
+	if probes() != 2 {
+		t.Fatal("recovered catalog was not cached")
+	}
+
+	if err := runtime.binding.ActivateAccount(t.Context(), "two"); err != nil {
+		t.Fatal(err)
+	}
+	releaseTwo := codexHoldHostRun(t, runtime.provider)
+	defer releaseTwo()
+	cold := list("project", true)
+	if !cold.RefreshPending || len(cold.Models) != 1 || cold.Models[0].ID != "" || probes() != 2 {
+		t.Fatalf("new login reused another account's models or started a probe: %+v", cold)
+	}
+	releaseTwo()
+	live := list("project", false)
+	if live.RefreshPending || len(live.Models) != 2 || live.Models[1].ID != "acct-two-model" || probes() != 3 {
+		t.Fatalf("cold catalog did not recover: %+v", live)
 	}
 }
 

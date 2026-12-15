@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/runtime"
@@ -43,6 +44,8 @@ type provider struct {
 	access   access
 	// store keeps the saved accounts' logins, or is nil without them.
 	store *accountStore
+	// lastCatalog holds one immutable snapshot from the managed host probe.
+	lastCatalog atomic.Pointer[accountCatalog]
 	// keys are an api-key method's keys, or nil.
 	keys *auth.APIKeyService
 	// binary is the CLI command inside a project container.
@@ -58,6 +61,13 @@ type provider struct {
 	// or is nil when it has none or loading failed.
 	loadTokens sync.Once
 	tokens     compaction.TokenCounter
+}
+
+// accountCatalog binds the last live model list to the saved login that
+// produced it. Managed discovery uses the same host login across projects.
+type accountCatalog struct {
+	accountID string
+	caps      service.Capabilities
 }
 
 // turn is one run from its grant to its copy-back.
@@ -198,12 +208,17 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 }
 
 // managedCatalog never starts a probe inside a project with an independent
-// copy of a rotating login. Busy accounts use the adapter's offline catalog.
+// copy of a rotating login. A busy saved login can reuse its last model list.
 func (p *provider) managedCatalog(ctx context.Context) (service.Capabilities, error) {
 	id := p.store.accounts.AccountsSnapshot().ActiveAccountID
 	var caps service.Capabilities
 	var err error
-	read := func(login adapter.Login) { caps, err = p.harness.Capabilities(ctx, login) }
+	read := func(login adapter.Login) {
+		caps, err = p.harness.Capabilities(ctx, login)
+		if id != "" && err == nil && caps.Source == service.CapabilitySourceLive {
+			p.lastCatalog.Store(&accountCatalog{accountID: id, caps: caps.Clone()})
+		}
+	}
 	var started bool
 	if id == "" {
 		started = p.store.accounts.WithIdleHostLogin("", func() {
@@ -217,12 +232,32 @@ func (p *provider) managedCatalog(ctx context.Context) (service.Capabilities, er
 		})
 	}
 	if !started {
-		return p.fallbackCatalog(ctx, auth.ErrAccountInUse)
+		return p.busyCatalog(ctx, id)
 	}
 	if caps.Provider == "" {
 		caps.Provider = p.manifest.ID
 	}
 	return caps, err
+}
+
+// busyCatalog keeps the login reserved for its current owner. Never offer
+// another account's models or let a stale list correct saved preferences.
+func (p *provider) busyCatalog(ctx context.Context, id string) (service.Capabilities, error) {
+	var caps service.Capabilities
+	if last := p.lastCatalog.Load(); last != nil && last.accountID == id {
+		if err := p.store.accounts.RequireRunAccess(ctx, id); err != nil {
+			return p.fallbackCatalog(ctx, err)
+		}
+		caps = last.caps.Clone()
+		caps.Warning = "Account busy. Using saved models and retrying."
+	} else {
+		caps, _ = p.fallbackCatalog(ctx, auth.ErrAccountInUse)
+		caps.Warning = "Account busy. Retrying automatically."
+	}
+	caps.Provider = p.manifest.ID
+	caps.Source = service.CapabilitySourceFallback
+	caps.RefreshPending = true
+	return caps, auth.ErrAccountInUse
 }
 
 // fallbackCatalog gives the adapter no CLI to start. Keep its built-in

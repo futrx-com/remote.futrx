@@ -239,16 +239,19 @@ func (c *Service) ContextWindow(ctx context.Context, projectID, container string
 func (c *Service) listScope(ctx context.Context, containerName, flightKey string, scope module.ExecutionScope, refresh bool) ([]service.Capabilities, error) {
 	if !refresh {
 		if cached, ok := c.cache.load(flightKey); ok {
-			return cached, nil
+			return cached.result, nil
 		}
 	}
 
 	return c.flights.do(ctx, flightKey, func(discoveryCtx context.Context) ([]service.Capabilities, error) {
 		// A catalog may have completed between the optimistic cache check and
 		// this caller becoming the flight leader.
+		var cached catalogCacheEntry
 		if !refresh {
-			if cached, ok := c.cache.load(flightKey); ok {
-				return cached, nil
+			var complete bool
+			cached, complete = c.cache.load(flightKey)
+			if complete {
+				return cached.result, nil
 			}
 		}
 		running := c.containerRunning(discoveryCtx, scope, containerName)
@@ -257,6 +260,13 @@ func (c *Service) listScope(ctx context.Context, containerName, flightKey string
 		timedOut := make([]bool, len(providers))
 		var wait sync.WaitGroup
 		for index, provider := range providers {
+			if index < len(cached.result) {
+				prior := cached.result[index]
+				if prior.Provider == provider.ID() && !prior.RefreshPending {
+					result[index] = prior
+					continue
+				}
+			}
 			wait.Add(1)
 			go func() {
 				defer wait.Done()
@@ -289,11 +299,11 @@ func (c *Service) listScope(ctx context.Context, containerName, flightKey string
 			}()
 		}
 		wait.Wait()
-		if running && !slices.Contains(timedOut, true) && c.containerRunning(discoveryCtx, scope, containerName) {
-			c.cache.store(flightKey, result)
-		} else {
-			c.cache.storeFor(flightKey, result, c.transientTTL)
+		ttl := c.cache.ttl(result)
+		if !running || slices.Contains(timedOut, true) || !c.containerRunning(discoveryCtx, scope, containerName) {
+			ttl = c.transientTTL
 		}
+		c.cache.store(flightKey, result, ttl, cached.expiresAt)
 		return result, nil
 	})
 }

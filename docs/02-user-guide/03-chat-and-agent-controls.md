@@ -94,8 +94,16 @@ CLI, CLI configuration, signed-in account, or account entitlements have
 changed. Remote keeps the previous choices visible while it asks the backend to
 probe the current host or project container again.
 
-The shared backend result is normally reused for 24 hours. If any provider
-returned fallback data or a warning, Remote retries after 2 hours instead.
+If you see **Account busy**, another chat or account check is using the
+login. Remote keeps the last model list for that account when available.
+Otherwise the picker shows the default choices and your current selection.
+Leave the chat open and Remote will retry every 15 seconds until the account
+is free. You can also choose **Refresh** to try again sooner.
+
+![The model picker retains a demo account’s model during an automatic retry](../assets/model-picker-busy.png)
+
+The shared backend result is normally reused for 24 hours. For other warnings
+or fallback data, Remote normally checks again on the next read after 2 hours.
 Successful managed-provider authentication changes request a refresh for
 catalog scopes currently open in the browser, and using the UI's project
 **Start** action in the sidebar requests a refresh for that project. Starting
