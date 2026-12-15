@@ -102,6 +102,11 @@ export function AddBindingForm({
           {submitting ? "Binding…" : "Bind role"}
         </button>
       </div>
+      {roleId && offered.length === 0 && (
+        <div class="text-[11.5px] text-ink-300">
+          This role only has rules for applications that are not installed.
+        </div>
+      )}
       {err && <div class="text-[11.5px] text-accent-red">{err}</div>}
     </form>
   );

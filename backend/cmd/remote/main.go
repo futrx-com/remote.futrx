@@ -177,6 +177,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("init permissions: %v", err)
 	}
+	// The catalog's declared permissions are registered before anything serves
+	// a request; later catalog changes keep them current through the
+	// applications service.
+	if err := registerApplicationPermissions(permissionService, appRegistry); err != nil {
+		log.Fatalf("register application permissions: %v", err)
+	}
 
 	serviceSet, err := newServices(ctx, serviceDependencies{
 		PlatformInstructions:      string(harnessprovisioning.InstructionsTemplate(publicHostname)),
@@ -201,19 +207,20 @@ func main() {
 			TransientCapabilityCacheTTL: harness.TransientCapabilityCacheTTL,
 			Environ:                     host.Environ,
 		},
-		AppRegistry:          appRegistry,
-		AppInstaller:         appContainers.Installer,
-		AppPorts:             appContainers.Ports,
-		AppBackends:          appBackends,
-		AppPackages:          appRegistry,
-		ApplicationLifecycle: applicationLifecycle,
-		ApplicationEvents:    applicationEvents,
-		CurrentVersion:       buildVersion,
-		InstallDir:           cfg.InstallDir,
-		DataDir:              cfg.DataDir,
-		WorkspaceRoot:        project.WorkspaceRoot,
-		UpdateLifecycle:      updateLifecycle,
-		Home:                 host.Home,
+		AppRegistry:            appRegistry,
+		AppInstaller:           appContainers.Installer,
+		AppPorts:               appContainers.Ports,
+		AppBackends:            appBackends,
+		AppPackages:            appRegistry,
+		ApplicationPermissions: permissionService,
+		ApplicationLifecycle:   applicationLifecycle,
+		ApplicationEvents:      applicationEvents,
+		CurrentVersion:         buildVersion,
+		InstallDir:             cfg.InstallDir,
+		DataDir:                cfg.DataDir,
+		WorkspaceRoot:          project.WorkspaceRoot,
+		UpdateLifecycle:        updateLifecycle,
+		Home:                   host.Home,
 	})
 	if err != nil {
 		log.Fatalf("init services: %v", err)

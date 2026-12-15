@@ -36,7 +36,12 @@ class PermissionFormService {
     role: RbacRole | undefined,
   ): RbacScopeKind[] {
     if (!role || role.rules.length === 0) return [];
-    const [first, ...rest] = role.rules.map((rule) =>
+    // Inert rules have no definition and no scope; they must not empty the intersection.
+    const live = role.rules.filter(
+      (rule) => !permissionBranchService.isInert(definitions, rule.permission),
+    );
+    if (live.length === 0) return [];
+    const [first, ...rest] = live.map((rule) =>
       this.scopeKindsForPermission(definitions, rule.permission),
     );
     return first.filter((kind) => rest.every((kinds) => kinds.includes(kind)));
@@ -164,6 +169,24 @@ class PermissionFormService {
         (candidate) => candidate.key === rule.permission,
       );
       if (!definition) {
+        // An unchanged inert rule is kept as saved; adding a new one is not allowed.
+        const keptInert =
+          permissionBranchService.isInert(definitions, rule.permission) &&
+          savedRules.some(
+            (saved) =>
+              saved.permission === rule.permission &&
+              saved.effect === rule.effect,
+          );
+        if (keptInert) {
+          if (seen.has(rule.permission)) {
+            return {
+              ok: false,
+              message: `${rule.permission} appears more than once.`,
+            };
+          }
+          seen.add(rule.permission);
+          continue;
+        }
         return {
           ok: false,
           message: `${rule.permission} is not a registered permission.`,
