@@ -299,8 +299,8 @@
     font-variant-numeric: tabular-nums;
   }
   .data-table-scroll {
-    overflow: auto;
-    max-height: min(30rem, 70vh);
+    overflow-x: auto;
+    overflow-y: hidden;
   }
   .data-table table {
     width: 100%;
@@ -391,8 +391,9 @@
     box-shadow: var(--shadow-modal);
   }
   .data-table[data-expanded="true"] .data-table-scroll {
+    min-height: 0;
     flex: 1;
-    max-height: none;
+    overflow-y: auto;
   }
   .data-table-backdrop {
     position: fixed;

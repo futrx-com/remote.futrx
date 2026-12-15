@@ -55,7 +55,6 @@ export function Sidebar({
   onOpenProjectContainers,
   updateTag,
   appUpdates,
-  onOpenApplications,
   onOpenUpdates,
   accountItems,
   onNewChat,
@@ -88,7 +87,6 @@ export function Sidebar({
   onOpenProjectContainers: (projectId: string, tab?: "general") => void;
   updateTag: string | null;
   appUpdates?: number;
-  onOpenApplications?: () => void;
   onOpenUpdates: () => void;
   accountItems: RowMenuItem[];
   /** Starts a chat in whichever project the user is working in. */
@@ -109,26 +107,6 @@ export function Sidebar({
   const [projectsExpanded, setProjectsExpanded] = useState(true);
   const projectsListId = useId();
 
-  const updateNotices = (compact = false) => (
-    <>
-      {updateTag && (
-        <UpdateNotice
-          tag={updateTag}
-          compact={compact}
-          onOpen={onOpenUpdates}
-        />
-      )}
-      {!!appUpdates && onOpenApplications && (
-        <UpdateNotice
-          tag={String(appUpdates)}
-          applications
-          compact={compact}
-          onOpen={onOpenApplications}
-        />
-      )}
-    </>
-  );
-
   return (
     <>
       <div
@@ -148,7 +126,12 @@ export function Sidebar({
           account={
             account?.authenticated && (
               <div class="flex flex-col items-center gap-1">
-                {updateNotices(true)}
+                <UpdateNotice
+                  coreTag={updateTag}
+                  appCount={appUpdates}
+                  compact
+                  onOpen={onOpenUpdates}
+                />
                 <AccountMenu
                   email={account.email}
                   items={accountItems}
@@ -346,7 +329,11 @@ export function Sidebar({
         {account?.authenticated && (
           <div class="sidebar-expanded">
             <div class="max-h-[45dvh] overflow-y-auto touch-scroll scrollbar-thin">
-              {updateNotices()}
+              <UpdateNotice
+                coreTag={updateTag}
+                appCount={appUpdates}
+                onOpen={onOpenUpdates}
+              />
             </div>
             <div class="safe-bottom-control flex-none border-t border-line px-3 pt-2">
               <AccountMenu email={account.email} items={accountItems} />

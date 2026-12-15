@@ -2,23 +2,35 @@ import { Download } from "@/core/ui/icons.tsx";
 
 /** The card above the account row when something can be updated. */
 export function UpdateNotice({
-  tag,
-  applications,
+  coreTag,
+  appCount = 0,
   onOpen,
   compact,
 }: {
-  tag: string;
-  applications?: boolean;
+  coreTag: string | null;
+  appCount?: number;
   onOpen: () => void;
   compact?: boolean;
 }) {
-  const title =
-    applications && tag !== "1" ? "Updates available" : "Update available";
-  const description = applications
-    ? tag === "1"
-      ? "1 application has a new version"
-      : `${tag} applications have new versions`
-    : `Release ${tag} is ready to install`;
+  const hasAppUpdates = appCount > 0;
+  if (!coreTag && !hasAppUpdates) return null;
+
+  const title = coreTag
+    ? hasAppUpdates
+      ? "Remote and app updates available"
+      : "Remote update available"
+    : appCount === 1
+      ? "App update available"
+      : "App updates available";
+  const coreMessage = coreTag
+    ? `Remote release ${coreTag} is ready to install.`
+    : "";
+  const appMessage = hasAppUpdates
+    ? appCount === 1
+      ? "1 app has a new version."
+      : `${appCount} apps have new versions.`
+    : "";
+  const description = [coreMessage, appMessage].filter(Boolean).join(" ");
   if (compact) {
     return (
       <button
@@ -42,7 +54,7 @@ export function UpdateNotice({
           <Download class="h-4 w-4" aria-hidden="true" />
         </span>
         <div class="min-w-0">
-          <h2 class="truncate text-sm font-semibold text-ink-50">{title}</h2>
+          <h2 class="text-sm font-semibold text-ink-50">{title}</h2>
           <p class="text-xs leading-4 text-ink-300">{description}</p>
         </div>
       </div>
@@ -51,7 +63,7 @@ export function UpdateNotice({
         onClick={onOpen}
         class="pressable mt-3 h-9 w-full rounded-full bg-accent-blue text-[13px] font-semibold text-on-accent hover:brightness-110 max-md:h-11"
       >
-        {applications ? "Review updates" : "Update now"}
+        Review updates
       </button>
     </section>
   );

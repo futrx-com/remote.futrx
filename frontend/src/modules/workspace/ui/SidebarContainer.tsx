@@ -32,10 +32,7 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
 
   const { auth } = useAuthContext();
   const marketplace = useMarketplace();
-  const appUpdates = auth.isAdmin
-    ? (marketplace?.apps.filter((app) => app.installed && app.update).length ??
-      0)
-    : 0;
+  const appUpdates = auth.isAdmin ? (marketplace?.updates.length ?? 0) : 0;
   const workspace = useWorkspaceContext();
   const sidebar = useSidebarState(
     workspace.ui.sidebarOpen,
@@ -145,7 +142,6 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
       onReorderProjects={commands.reorderProjects}
       onOpenProjectContainers={workspace.showProjectSettings}
       appUpdates={appUpdates}
-      onOpenApplications={() => workspace.showSettings("applications")}
       updateTag={updateTag}
       onOpenUpdates={() => workspace.showSettings("updates")}
       accountItems={accountItems}
