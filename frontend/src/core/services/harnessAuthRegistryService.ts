@@ -94,6 +94,12 @@ class AgentAuthRegistryService {
 
   gateReady(providers: AgentAuthProvider[]): boolean {
     return providers.some((entry) => {
+      // Administrators must be able to reach Users to assign a saved login.
+      if (
+        entry.authentication.satisfiesAccessGate &&
+        entry.status.managedAccounts?.items.length
+      )
+        return true;
       const accounts = entry.status.accounts;
       if (accounts?.defaultAllowed !== undefined) {
         // A member's filtered catalog answers whether they can use an agent.

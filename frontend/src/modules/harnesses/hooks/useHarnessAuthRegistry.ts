@@ -242,6 +242,31 @@ export function useHarnessAuthRegistry(
     };
   }, [enabled]);
 
+  // A newly assigned paired provider has no socket yet. An existing
+  // provider's status carries the new revision, so reload the catalog once.
+  const newest = Math.max(
+    0,
+    ...providers.map((entry) => entry.status.assignmentRevision ?? 0),
+  );
+  const stale = providers.some(
+    (entry) => entry.pairing && (entry.status.assignmentRevision ?? 0) < newest,
+  );
+  useEffect(() => {
+    if (!enabled || !stale) return;
+    let cancelled = false;
+    harnessAuthService
+      .fetchCatalog()
+      .then((catalog) => {
+        if (!cancelled) setProviders(catalog.providers);
+      })
+      .catch((caught) => {
+        if (!cancelled) setError((caught as Error).message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, newest, stale]);
+
   // Live status for each managed login. A paired harness without a saved
   // key has none to watch, so it opens no socket until it gets one.
   const watched = useMemo(

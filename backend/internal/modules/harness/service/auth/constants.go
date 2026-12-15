@@ -5,6 +5,9 @@ import (
 	"time"
 )
 
+// originalHome retains the initial account's native conversation directory.
+const originalHome = "original"
+
 // accessCheckInterval bounds polling while a chat is active. A committed
 // replacement wakes all active chats immediately.
 const accessCheckInterval = 20 * time.Second

@@ -158,6 +158,11 @@ func (v *AccountVault) Open(ctx context.Context, config AccountConfig) (*Account
 	if config.Provider == "" || config.Label == "" || config.Credentials == nil || config.Login == nil {
 		return nil, errors.New("saved accounts need a provider, label, credentials, and login flow")
 	}
+	if owners, ok := v.authorizer.(*Ownership); ok {
+		if err := owners.register(ctx, config.Provider, config.Credentials.Identity); err != nil {
+			return nil, err
+		}
+	}
 	accounts, err := v.store.HarnessAccounts(ctx, config.Provider)
 	if err != nil {
 		return nil, err
@@ -317,6 +322,15 @@ func (s *AccountService) ImportCurrent(ctx context.Context, label string) (resul
 	}
 	if err := ensureUniqueLabel(next, label, ""); err != nil {
 		return err
+	}
+	// A validator can rotate a refresh token. Avoid an independent renewal
+	// of the active login when it is already in the account manager.
+	if _, managed := s.authorizer.(*Ownership); managed {
+		for _, existing := range next.Accounts {
+			if s.sameAccount(existing.Credential, credential) {
+				return ErrDuplicateLogin
+			}
+		}
 	}
 	validated, err := s.validate(ctx, credential)
 	if err != nil {

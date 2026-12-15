@@ -31,10 +31,13 @@ type LoginSnapshot struct {
 // Snapshot is the stable auth shape consumed by provider-neutral clients.
 // Raw provider status remains available on the legacy routes.
 type Snapshot struct {
-	Authenticated bool              `json:"authenticated"`
-	Warning       string            `json:"warning,omitempty"`
-	Login         LoginSnapshot     `json:"login"`
-	Accounts      *AccountsSnapshot `json:"accounts,omitempty"`
+	ManagedAuthenticated bool              `json:"managedAuthenticated,omitempty"`
+	AssignmentRevision   uint64            `json:"assignmentRevision,omitempty"`
+	ManagedAccounts      *AccountsSnapshot `json:"managedAccounts,omitempty"`
+	Authenticated        bool              `json:"authenticated"`
+	Warning              string            `json:"warning,omitempty"`
+	Login                LoginSnapshot     `json:"login"`
+	Accounts             *AccountsSnapshot `json:"accounts,omitempty"`
 }
 
 // Binding is the transport-neutral view of one configured harness auth caller.

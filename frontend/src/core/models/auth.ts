@@ -21,6 +21,9 @@ export interface AgentAuthSnapshot {
   warning?: string;
   login: AgentAuthLoginSnapshot;
   accounts?: AgentAuthAccountsSnapshot;
+  assignmentRevision?: number;
+  managedAuthenticated?: boolean;
+  managedAccounts?: AgentAuthAccountsSnapshot;
 }
 
 export interface AgentAuthAccount {

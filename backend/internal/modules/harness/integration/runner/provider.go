@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/runtime"
@@ -45,8 +44,9 @@ type provider struct {
 	access   access
 	// store keeps the saved accounts' logins, or is nil without them.
 	store *accountStore
-	// lastCatalog holds one immutable snapshot from the managed host probe.
-	lastCatalog atomic.Pointer[accountCatalog]
+	// lastCatalog holds an immutable probe per saved login. A second
+	// user's discovery must not evict the first user's busy fallback.
+	lastCatalog sync.Map // account ID -> accountCatalog
 	// keys are an api-key method's keys, or nil.
 	keys *auth.APIKeyService
 	// binary is the CLI command inside a project container.
@@ -67,12 +67,13 @@ type provider struct {
 // accountCatalog binds the last live model list to the saved login that
 // produced it. Managed discovery uses the same host login across projects.
 type accountCatalog struct {
-	accountID string
-	caps      service.Capabilities
+	scope string
+	caps  service.Capabilities
 }
 
 // turn is one run from its grant to its copy-back.
 type turn struct {
+	scope string
 	req   service.RunRequest
 	emit  func(service.Event)
 	grant grant
@@ -151,12 +152,29 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 	if req.Provider == "" {
 		req.Provider = p.manifest.ID
 	}
+	// Resolve and pin the actual assignment before touching a credential.
+	var scope string
+	if owners, ok := p.access.authorizer.(*auth.Ownership); ok && (p.store != nil || p.keys != nil) {
+		if req.AccountID == "" {
+			id, err := owners.Select(ctx, p.manifest.ID, p.savedAccounts())
+			if err != nil {
+				return err
+			}
+			req.AccountID = id
+		}
+		runCtx, assigned, end, err := owners.BeginUse(ctx, p.manifest.ID, req.AccountID)
+		if err != nil {
+			return err
+		}
+		defer end()
+		ctx, scope = runCtx, assigned
+	}
 	granted, err := p.access.acquire(ctx, &req)
 	if err != nil {
 		return err
 	}
 	defer granted.release()
-	t := &turn{req: req, emit: harnessruntime.EmitForAccount(emit, granted.accountID), grant: granted}
+	t := &turn{scope: scope, req: req, emit: harnessruntime.EmitForAccount(emit, granted.accountID), grant: granted}
 	defer t.removeTempDir(ctx)
 	if err := p.prepare(ctx, t); err != nil {
 		return err
@@ -185,6 +203,18 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 	return err
 }
 
+// savedAccounts returns the snapshot used by this harness for both
+// discovery and chat defaults. The runner rechecks the actual grant.
+func (p *provider) savedAccounts() auth.AccountsSnapshot {
+	if p.store != nil {
+		return p.store.accounts.AccountsSnapshot()
+	}
+	if p.keys != nil {
+		return p.keys.AccountsSnapshot()
+	}
+	return auth.AccountsSnapshot{}
+}
+
 // Capabilities asks the adapter for the catalog of the host or the container
 // req names, giving it a Machine there. A project whose runs use the host's
 // login (projectsUseHostLogin) gets the host's catalog.
@@ -192,8 +222,20 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 	if p.method.Credentials.OfflineDiscovery {
 		return p.fallbackCatalog(ctx, nil)
 	}
-	if p.method.Credentials.Exclusive && p.store != nil {
-		return p.managedCatalog(ctx)
+	var selected string
+	owners, managed := p.access.authorizer.(*auth.Ownership)
+	if managed && (p.store != nil || p.keys != nil) {
+		var err error
+		selected, err = owners.Select(ctx, p.manifest.ID, p.savedAccounts())
+		if err != nil {
+			return p.fallbackCatalog(ctx, nil)
+		}
+	}
+	if p.store != nil && (p.method.Credentials.Exclusive || managed) {
+		if !managed {
+			selected = p.store.accounts.AccountsSnapshot().ActiveAccountID
+		}
+		return p.managedCatalog(ctx, selected)
 	}
 	var machine *Machine
 	if strings.TrimSpace(req.ContainerName) == "" || p.projectsUseHostLogin() {
@@ -207,8 +249,17 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 	}
 	login := adapter.Login{Method: p.method.ID, Machine: machine}
 	if p.keys != nil {
-		key, _ := p.keys.APIKey()
-		login.Keys = methodKeys(p.method, key)
+		if managed {
+			credential, ok, err := p.keys.APIKeyForRun(ctx, selected)
+			if err != nil || !ok {
+				return p.fallbackCatalog(ctx, nil)
+			}
+			login.AccountID = credential.AccountID
+			login.Keys = methodKeys(p.method, credential.Key)
+		} else {
+			key, _ := p.keys.APIKey()
+			login.Keys = methodKeys(p.method, key)
+		}
 	}
 	caps, err := p.harness.Capabilities(ctx, login)
 	if caps.Provider == "" {
@@ -219,14 +270,14 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 
 // managedCatalog never starts a probe inside a project with an independent
 // copy of a rotating login. A busy saved login can reuse its last model list.
-func (p *provider) managedCatalog(ctx context.Context) (service.Capabilities, error) {
-	id := p.store.accounts.AccountsSnapshot().ActiveAccountID
+func (p *provider) managedCatalog(ctx context.Context, id string) (service.Capabilities, error) {
 	var caps service.Capabilities
 	var err error
+	scope := p.catalogScope(ctx)
 	read := func(login adapter.Login) {
 		caps, err = p.harness.Capabilities(ctx, login)
 		if id != "" && err == nil && caps.Source == service.CapabilitySourceLive {
-			p.lastCatalog.Store(&accountCatalog{accountID: id, caps: caps.Clone()})
+			p.lastCatalog.Store(id, accountCatalog{scope: scope, caps: caps.Clone()})
 		}
 	}
 	var started bool
@@ -250,11 +301,20 @@ func (p *provider) managedCatalog(ctx context.Context) (service.Capabilities, er
 	return caps, err
 }
 
+// catalogScope invalidates a previous grantee's catalog on reassignment.
+func (p *provider) catalogScope(ctx context.Context) string {
+	if owners, ok := p.access.authorizer.(*auth.Ownership); ok {
+		return owners.CacheScope(ctx)
+	}
+	return ""
+}
+
 // busyCatalog keeps the login reserved for its current owner. Never offer
 // another account's models or let a stale list correct saved preferences.
 func (p *provider) busyCatalog(ctx context.Context, id string) (service.Capabilities, error) {
 	var caps service.Capabilities
-	if last := p.lastCatalog.Load(); last != nil && last.accountID == id {
+	entry, _ := p.lastCatalog.Load(id)
+	if last, ok := entry.(accountCatalog); ok && last.scope == p.catalogScope(ctx) {
 		if err := p.store.accounts.RequireRunAccess(ctx, id); err != nil {
 			return p.fallbackCatalog(ctx, err)
 		}
@@ -510,7 +570,7 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 		return fmt.Errorf("%w: %s takes at most %d bytes in one message, and this one is %d", service.ErrPromptTransportLimit, p.manifest.Label, limit, len(req.Prompt))
 	}
 	if t.grant.account != nil {
-		if t.home, err = p.store.homeFor(*req, *t.grant.account); err != nil {
+		if t.home, err = p.store.homeFor(*req, *t.grant.account, t.scope); err != nil {
 			return err
 		}
 	}

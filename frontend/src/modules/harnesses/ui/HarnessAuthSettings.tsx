@@ -34,11 +34,25 @@ export function HarnessAuthSettingsList({
 }) {
   const { agentAuth } = useAuthContext();
   const { harnessAuthRegistryService } = useHarnessAuthRegistry();
+  const managed = agentAuth.providers.map((entry) => {
+    const accounts = entry.status.managedAccounts;
+    return accounts
+      ? {
+          ...entry,
+          status: {
+            ...entry.status,
+            accounts,
+            authenticated:
+              entry.status.managedAuthenticated ||
+              entry.status.authenticated ||
+              accounts.items.length > 0,
+          },
+        }
+      : entry;
+  });
   const providers = gateOnly
-    ? agentAuth.providers.filter(
-        (entry) => entry.authentication.satisfiesAccessGate,
-      )
-    : agentAuth.providers;
+    ? managed.filter((entry) => entry.authentication.satisfiesAccessGate)
+    : managed;
   const families = gateOnly
     ? []
     : harnessAuthRegistryService.pairedFamilies(providers);

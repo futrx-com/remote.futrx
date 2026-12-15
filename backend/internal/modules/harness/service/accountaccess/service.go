@@ -41,6 +41,15 @@ func New(authorizer auth.AccountAuthorizer, bindings []auth.Binding) *Service {
 	return s
 }
 
+// Owners exposes the assignment service when configured by the server.
+func (s *Service) Owners() *auth.Ownership {
+	if s == nil {
+		return nil
+	}
+	owners, _ := s.authorizer.(*auth.Ownership)
+	return owners
+}
+
 // CanManage reports whether the caller holds the platform-wide permission to
 // manage provider accounts. A denial gives false with no error; other
 // authorizer errors are returned, and a nil Service or authorizer gives
@@ -97,6 +106,9 @@ func (s *Service) Resolve(ctx context.Context, provider service.ProviderID, id s
 	snapshot := binding.Snapshot()
 	selected := id
 	if selected == "" && snapshot.Accounts != nil {
+		if owners := s.Owners(); owners != nil {
+			return owners.Select(ctx, provider, *snapshot.Accounts)
+		}
 		selected = snapshot.Accounts.ActiveAccountID
 	}
 	allowed, err := s.canUse(ctx, provider, selected)
@@ -129,10 +141,20 @@ func (s *Service) Visible(ctx context.Context, provider service.ProviderID, snap
 	if err != nil {
 		return auth.Snapshot{}, err
 	}
-	if manage {
+	if manage && (s.Owners() == nil || snapshot.Accounts == nil) {
 		return snapshot, nil
 	}
 	visible := auth.Snapshot{}
+	if manage {
+		visible = snapshot
+		visible.ManagedAccounts = snapshot.Accounts
+		// Keep "Save current login" available to managers before an
+		// unsaved host login can be assigned on a multi-user installation.
+		visible.ManagedAuthenticated = snapshot.Authenticated
+	}
+	if owners := s.Owners(); owners != nil {
+		visible.AssignmentRevision = owners.Revision()
+	}
 	defaultID := ""
 	if snapshot.Accounts != nil {
 		defaultID = snapshot.Accounts.ActiveAccountID
@@ -157,6 +179,11 @@ func (s *Service) Visible(ctx context.Context, provider service.ProviderID, snap
 				accounts.Items = append(accounts.Items, account)
 				visible.Authenticated = true
 			}
+		}
+		if s.Owners() != nil && !defaultAllowed && len(accounts.Items) > 0 {
+			defaultID = accounts.Items[0].ID
+			defaultAllowed = true
+			accounts.Items[0].Active = true
 		}
 		if defaultAllowed {
 			accounts.ActiveAccountID = defaultID

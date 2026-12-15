@@ -60,7 +60,14 @@ func (c *catalogCache) load(key string) (catalogCacheEntry, bool) {
 func (c *catalogCache) store(key string, result []service.Capabilities, ttl time.Duration, previousExpiry time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	expiresAt := c.now().Add(ttl)
+	// Old grant revisions will never be looked up again.
+	now := c.now()
+	for k, entry := range c.entries {
+		if !now.Before(entry.expiresAt) {
+			delete(c.entries, k)
+		}
+	}
+	expiresAt := now.Add(ttl)
 	if !previousExpiry.IsZero() && previousExpiry.Before(expiresAt) {
 		expiresAt = previousExpiry
 	}

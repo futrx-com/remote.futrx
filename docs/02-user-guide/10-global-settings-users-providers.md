@@ -154,24 +154,27 @@ Antigravity does not satisfy Remote's initial provider gate because Remote
 cannot observe external auth authoritatively. A server administrator must still
 connect one of the current gate-eligible modules: Claude, Codex, or Kimi.
 
-### Shared-provider implications
+### Assign saved accounts
 
-- Every user and project shares the same host Claude, Codex, and Kimi accounts
-  and their quotas.
-- Those three provider credentials are copied into project credential
-  locations.
-- An agent that can read its project credential files can act with that provider authority.
-- Claude, Codex, and Kimi homes are durable but separate by provider format, not separate security principals.
-- Re-authentication can affect every project.
-- Antigravity is project-local rather than host-wide, but its credential state
-  is still readable by container root and shared by everyone with authority in
-  that project.
-- Claude Code and Codex with other providers' models run only in projects.
-  Their named API keys are installation-wide and administrator-managed; the
-  account selected in a chat determines which key is injected into that run
-  and whose quota it uses.
+1. Save each login or API key in **Settings → Harnesses**.
+2. In **Settings → Users**, choose **Harness accounts** under a user.
+3. Select one or more available accounts and choose **Save accounts**.
 
-Non-admins can use connected providers but cannot connect or refresh them.
+Each saved account can belong to one email at a time. To move one, first
+remove it from its current user and save. This stops active turns on that
+account. Assign it to the next user once those turns finish. A duplicate
+login must be resolved in **Harnesses** before assignment.
+
+On upgrade, an installation with just one registered administrator and no
+other users keeps its saved accounts assigned to that administrator. On a
+multi-user installation, an administrator must assign existing accounts
+before they can be used, including the administrator's own. Save legacy
+host logins as named accounts before assigning them.
+
+The chat picker uses the signed-in user's assignments and role permissions.
+Sharing a project does not grant another person's account. Project terminals
+and agents still share a Linux environment and can read files accessible to
+container root. Share projects only with trusted collaborators.
 
 ## Users
 
@@ -273,6 +276,7 @@ Use the sign-out control in the account footer. This clears the platform session
 | Change own appearance | Yes | Yes |
 | View own account and server information | Yes | Yes |
 | Connect or refresh agent providers | Yes | No |
+| Assign saved harness accounts to users | Yes | No |
 | Add, replace, or remove other providers' API keys | Yes | No |
 | Sign in to Antigravity inside an assigned project | Yes | Yes |
 | Configure Google OAuth | Yes | No |

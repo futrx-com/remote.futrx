@@ -227,8 +227,12 @@ func accountScope(id string, req service.RunRequest) string {
 // down, named Home.Dir, with the login and the conversation's sessions in
 // it; where that folder holds the login it is the home, so the
 // conversation goes on in it.
-func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential) (*accountHome, error) {
-	scope := accountScope(saved.AccountID, req)
+func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential, grant string) (*accountHome, error) {
+	id := saved.AccountID
+	if grant != "" {
+		id += ":" + grant
+	}
+	scope := accountScope(id, req)
 	sharedHome := hostCLIHome(s.manifest, s.host)
 	home := &accountHome{
 		host:      filepath.Join(sharedHome, accountHomesDir, scope),
