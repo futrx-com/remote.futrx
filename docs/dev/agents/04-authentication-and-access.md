@@ -128,32 +128,47 @@ WebSocket implementation, frontend card, or route constant.
 
 | Provider | Mode | Host login and readiness | Project behavior |
 | --- | --- | --- | --- |
-| Claude | `managed-code` | Runs `claude auth login --claudeai` in a PTY with `CLAUDE_CODE_FULL_SIGN_IN_LINK=1` (the adapter bridge's code sign-in, from Claude's manifest), reads the Anthropic URL, and accepts the pasted authorization code. Each login is a [saved-account](#saved-accounts) login in a private `CLAUDE_CONFIG_DIR`. A credential file under the CLI home (`.credentials.json`, or the older `credentials.json`) holding a subscription login with a refresh token or an unexpired access token marks it authenticated (the adapter's `CredentialChecker`). `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, and `CLAUDE_SECURESTORAGE_CONFIG_DIR` are removed from every login, run, and probe. | A saved account is materialized into a stable `CLAUDE_CONFIG_DIR` for the native session's original chat. Only that private credential bundle is seeded and pulled for the run; refreshed credentials enter the matching vault record only after validation and an identity match. Without a saved account, the host's `.credentials.json` and `.claude.json` are copied in when newer, also when the container starts, and back after each run. |
-| Codex | `managed-device` | Runs `codex login --device-auth` with `OPENAI_API_KEY` removed. Each login is a [saved-account](#saved-accounts) login in an isolated `CODEX_HOME`. A non-empty auth mode other than `apikey` is considered authenticated; a missing, malformed, or mode-less `auth.json` is not. API-key auth produces a warning and is not considered authenticated. | A saved account is materialized into a stable `CODEX_HOME` for the native session's original chat, with API-key environment variables cleared. Only that private `auth.json` is seeded and pulled; refreshed credentials enter the matching vault record only after validation and an identity match. |
+| Claude | `managed-code` | Runs `claude auth login --claudeai` in a PTY with `CLAUDE_CODE_FULL_SIGN_IN_LINK=1` (the adapter bridge's code sign-in, from Claude's manifest), reads the Anthropic URL, and accepts the pasted authorization code. Each login is a [saved-account](#saved-accounts) login in a private `CLAUDE_CONFIG_DIR`. A credential file under the CLI home (`.credentials.json`, or the older `credentials.json`) holding a subscription login with a refresh token or an unexpired access token marks it authenticated (the adapter's `CredentialChecker`). `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, and `CLAUDE_SECURESTORAGE_CONFIG_DIR` are removed from every login, run, and probe. | A saved account is materialized into a stable `CLAUDE_CONFIG_DIR` for the native session's original chat. Each chat gets access-only credentials. Remote renews the login on the host and replaces the access token in active homes. |
+| Codex | `managed-device` | Runs `codex login --device-auth` with `OPENAI_API_KEY` removed. Each login is a [saved-account](#saved-accounts) login in an isolated `CODEX_HOME`. A non-empty auth mode other than `apikey` is considered authenticated; a missing, malformed, or mode-less `auth.json` is not. API-key auth produces a warning and is not considered authenticated. | A saved account is materialized into a stable `CODEX_HOME` for the native session's original chat, with API-key environment variables cleared. The private `auth.json` has an empty refresh field. Remote renews the login on the host and updates running chats. |
 | Claude Code or Codex with another vendor's models (`withclaude-*`, `withcodex-*`) | `managed-api-key` | An admin saves one or more named, write-only API keys per vendor in Settings → Harnesses → **Model providers**. Remote rejects an empty key or one with spaces or control characters, then asks the vendor whether it takes the key before saving it (for MiniMax, a `GET /v1/models` with the key; MiniMax pay-as-you-go and Token Plan keys are both accepted). | Project-only. The account selected on the chat resolves to one key, which is injected as an environment variable into that run (`ANTHROPIC_AUTH_TOKEN` for `withclaude-*`, the vendor's key variable for `withcodex-*`), never on its command line. |
-| Kimi | `managed-device` | Runs `kimi login` (the adapter bridge's device sign-in, from Kimi's manifest), in `$KIMI_CODE_HOME` when the server sets it and `~/.kimi-code` otherwise; any regular file under its `credentials` folder marks it authenticated. Saved accounts keep the whole `credentials` folder, each run in its own `KIMI_CODE_HOME` with the user's `skills` linked in and the host's `config.toml` copied in. Every Kimi command, sign-in and runs on the host and in containers, gets `KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai` and `KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1` (the manifest's `Credentials.Env`), so Kimi uses its global region: sign-in on kimi.ai and the API at api.kimi.ai. Without them a server falls back to the mainland-China region (kimi.com), which asks for a Chinese phone number. | The persistent project home can retain project-only credentials. Before each run the host login's files are copied in when newer than the container's; after each successful project run the container's are copied back, one run at a time, while the host has a login. With no login on the host or in the container, the run fails before kimi starts. |
-| Antigravity | `managed-code` | Runs `agy login --no-browser` in a PTY with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, reads the Google sign-in link, and accepts the code Google's Antigravity page shows (or the whole return address). The login file `~/.gemini/antigravity-cli/antigravity-oauth-token` marks it authenticated. Saved accounts keep that file; agy has no variable that moves its home, so each saved account runs with a `HOME` of its own holding its `.gemini`, with the default home's `config`, skills, settings, and instructions and the rest of the user home linked in. | The host login file is copied into the project's persistent Antigravity directory before every run, replacing any login made in the project terminal. Without a host login, a login made with `agy` in the project terminal keeps working. Nothing is copied back. |
+| Kimi | `managed-device` | Runs `kimi login` (the adapter bridge's device sign-in, from Kimi's manifest), in `$KIMI_CODE_HOME` when the server sets it and `~/.kimi-code` otherwise; any regular file under its `credentials` folder marks it authenticated. Saved accounts keep the whole `credentials` folder, each run in its own `KIMI_CODE_HOME` with the user's `skills` linked in and the host's `config.toml` copied in. Every Kimi command, sign-in and runs on the host and in containers, gets `KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai` and `KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1` (the manifest's `Credentials.Env`), so Kimi uses its global region: sign-in on kimi.ai and the API at api.kimi.ai. Without them a server falls back to the mainland-China region (kimi.com), which asks for a Chinese phone number. | Saved Kimi accounts receive access-only files in the chat home. |
+| Antigravity | `managed-code` | Runs `agy login --no-browser` in a PTY with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, reads the Google sign-in link, and accepts the code Google's Antigravity page shows (or the whole return address). The login file `~/.gemini/antigravity-cli/antigravity-oauth-token` marks it authenticated. Saved accounts keep that file; agy has no variable that moves its home, so each saved account runs with a `HOME` of its own holding its `.gemini`, with the default home's `config`, skills, settings, and instructions and the rest of the user home linked in. | The selected account's login file is copied to its project home. The terminal's login cannot substitute for an assigned account. |
 
-Claude, Codex, Kimi, and `withclaude-*`/`withcodex-*` identities are not per
-Remote user. Claude, Codex, and the `withclaude-*`/`withcodex-*` harnesses can
-keep several saved accounts and a chat can pin one account ID. Claude and Codex materialize that selection in a private home
-scoped to the account, project, and chat, so concurrent chats can run different
-accounts without changing the canonical host login. The one exception is the
-active account: the canonical host login is that account's login, so when a
-run, model discovery or a plan-usage read refreshes it in a private home, the validated refresh
+All built-in harnesses use explicit per-user assignments. A chat can pin
+one of the user's saved account IDs. Claude and Codex materialize the login
+in a home scoped to the assignment, project and chat. Concurrent chats can
+use different accounts without changing the canonical host login. The one exception is the
+active account: the canonical host login is that account's login, so when the
+credential manager, model discovery or a plan-usage read refreshes it in a private home, the checked login
 is also written to the host (or, while a legacy run or a host-writing login is
 in progress, the host is marked stale and receives it before the next run).
 Refresh tokens rotate, so a host copy left behind would be signed out by the
 host CLI's next refresh. The `withclaude-*` and `withcodex-*` harnesses
 resolve the selected key directly and likewise support concurrent account use. Inactive
 credentials stay in `agent-accounts.json` and are never
-returned by the API. Kimi and Antigravity keep saved accounts like Claude and
-Codex, and run on the host login while no account is active.
-Antigravity's host login is copied into every project, where anyone with the
-project's terminal can read it; a login made in a project terminal stays
-project-local and is shared with everyone who can access that project.
+returned by the API. A project's terminal and its agents share container
+privileges.
 
 ## Saved accounts
+
+`GET /api/admin/harness-accounts` returns a revision and a list of saved
+account labels, provider IDs, account IDs and assigned emails. An admin can
+replace one user's selection with a `PUT` carrying `email`, `revision` and
+`keys` (each key has the form `provider:accountId`). A stale revision, another
+user's account or a transfer that is still draining returns HTTP 409.
+
+The account store commits grants and credentials together. The ordinary
+role check and the assignment must both allow the selected account, even
+for administrators. The chat catalog uses the filtered `accounts` list.
+Account managers also receive `managedAccounts` for Harnesses. An omitted
+selection resolves to the active account if allowed, then the first
+permitted account. Without an assignment the runner denies access. Saving a
+login, marking it active or starting the server does not assign it. Only
+explicit grants appear in the ownership index.
+
+Revocation cancels active turns and the next assignment starts a fresh CLI
+home for saved file-based logins. The assignment controls Remote's runner.
+Project processes and the terminal still share the container's privileges.
 
 Claude, Codex, Kimi, Antigravity, and the `withclaude-*` and `withcodex-*`
 harnesses keep named credentials in a saved-account vault.
@@ -250,17 +265,36 @@ pending.
 ### Isolated account runs
 
 Claude, Codex and Kimi select [managed OAuth](../../../backend/internal/modules/harness/service/adapter/README.md#choosing-a-credential-policy).
-The CLI controls renewal and can rotate a token at any point. Remote reserves
-the provider account before reading it. A second chat on the same account
-waits and can cancel without starting a CLI. Chats on other accounts continue.
-Model discovery uses a temporary host home for the active saved account and
-falls back to the built-in catalog while that account is busy. Quota reads
-skip busy accounts. Both probes offer a changed credential back for validation
-before releasing their reservation, even on failure.
+Remote keeps the refresh token on the host. Every chat gets a copy containing
+only its access token and the metadata its CLI needs. These files never sync
+back to the vault.
 
-For a saved account, `AcquireRun` returns an immutable
-credential snapshot without changing the active account or canonical host
-login. The provider (for Claude, the `runner` bridge) derives a
+`AcquireRunInHome` checks permissions and requires more than five minutes
+of known access token lifetime. When necessary, chats for the same account
+share a single renewal in a temporary host directory. Claude Code uses
+`auth login --claudeai` with the saved refresh token and scopes in the
+command environment. Codex uses `account/read` with `refreshToken` enabled.
+Kimi uses `provider list --json`. These commands send no chat prompt.
+
+The manager checks the account identity and saves the replacement only
+if the starting login still matches. Cancelling a chat stops its wait.
+An exchange already in progress can finish and save its result. If the save
+fails, the replacement stays in memory for a later save attempt. A server
+restart before that save can require reconnecting the account.
+
+`WatchAccess` checks again after preparation, every 20 seconds during a
+turn and when a saved login changes. After checking permissions it replaces
+changed files atomically in the running home. An expired or undated login
+that cannot be renewed fails with a retry or reconnect message. Remote
+does not replay prompts when a provider rejects a token.
+
+A native fork writing the same home waits for that home and can cancel.
+Probes still require an idle account. While it is busy, discovery can
+reuse [the previous catalog](03-capabilities-cache-and-refresh.md) and
+quota reads skip it.
+
+For a saved account, `AcquireRunInHome` returns an immutable
+credential snapshot without switching the active account. The provider (for Claude, the `runner` bridge) derives a
 filesystem-safe scope from the account, project, and original native
 conversation IDs, writes the snapshot into that stable private home, and
 overrides the run's credential spec and CLI home. Independent
@@ -270,7 +304,8 @@ scope across future resumes; its new native session ID remains distinct from
 the source. Canonical instructions, settings, and skills are linked into the
 private home rather than duplicated.
 
-Only the saved account’s private credential files are pulled back.
+For adapters that still allow a turn to renew its own login, the runner
+pulls back only that account’s private credential files.
 `CaptureRunCredential` validates the result and requires it to identify the
 same saved account. If that account was reconnected after the run began, the
 newer vault value wins and the stale result is ignored. The `withclaude-*` and
@@ -279,9 +314,9 @@ one validated key. Changing a chat from one
 explicit account ID to another clears that provider's resumable session while
 keeping the visible Remote transcript.
 
-`BeginRunFor` remains a compatibility path only when no saved default exists.
-It reconciles and leases the canonical host login, retaining the older
-single-slot behavior until that login is imported.
+The assignment check prevents user chats from falling back to an unsaved
+host login. An administrator can save that login in Harnesses and then
+assign it in Users.
 
 An isolated run also stamps its saved account ID on every event it emits
 (`harnessruntime.EmitForAccount`), so what the provider reports about that
@@ -297,7 +332,8 @@ percentages; a pay-as-you-go key has no plan limits to read. See
 
 ### Capture after runs
 
-After a saved-account run, including a failed or canceled run with renewable credentials, the provider calls
+Saved Claude Code, Codex and Kimi chats skip capture.
+After a turn that can renew a saved login, even on failure or cancellation, the provider calls
 `CaptureRunCredential` so a login the CLI refreshed is kept. It does so even
 when sync-back reported an error, because one file may already have been
 copied. The isolated run copy enters the vault only after validation and an

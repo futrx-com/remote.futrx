@@ -8,10 +8,11 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
 )
 
-// codexIDTokenClaims are the id_token claims that name a ChatGPT account.
-type codexIDTokenClaims struct {
-	Email string `json:"email"`
-	Auth  struct {
+// codexTokenClaims include identity from the ID token and expiry from the access token.
+type codexTokenClaims struct {
+	ExpiresAt int64  `json:"exp"`
+	Email     string `json:"email"`
+	Auth      struct {
 		ChatGPTAccountID string `json:"chatgpt_account_id"`
 		ChatGPTUserID    string `json:"chatgpt_user_id"`
 		UserID           string `json:"user_id"`
@@ -37,7 +38,7 @@ func AccountIdentity(credential json.RawMessage) auth.AccountIdentity {
 		strings.EqualFold(strings.TrimSpace(file.AuthMode), "apikey") {
 		return nil
 	}
-	claims := parseCodexIDToken(file.Tokens.IDToken)
+	claims := parseCodexToken(file.Tokens.IDToken)
 	identity := auth.AccountIdentity{}
 	// set records the first non-empty candidate for key.
 	set := func(key string, candidates ...string) {
@@ -58,21 +59,21 @@ func AccountIdentity(credential json.RawMessage) auth.AccountIdentity {
 	return identity
 }
 
-// parseCodexIDToken decodes the claims of a JWT without verifying it. A
+// parseCodexToken decodes the claims of a JWT without verifying it. A
 // malformed token yields no claims.
-func parseCodexIDToken(token string) codexIDTokenClaims {
+func parseCodexToken(token string) codexTokenClaims {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
-		return codexIDTokenClaims{}
+		return codexTokenClaims{}
 	}
 	// JWTs omit base64 padding, but tolerate a token that kept it.
 	payload, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(parts[1], "="))
 	if err != nil {
-		return codexIDTokenClaims{}
+		return codexTokenClaims{}
 	}
-	var claims codexIDTokenClaims
+	var claims codexTokenClaims
 	if err := json.Unmarshal(payload, &claims); err != nil {
-		return codexIDTokenClaims{}
+		return codexTokenClaims{}
 	}
 	return claims
 }

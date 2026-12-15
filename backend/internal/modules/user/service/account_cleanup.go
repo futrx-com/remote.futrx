@@ -32,6 +32,9 @@ type removedUserSubscriptions interface {
 // Each operation is idempotent, allowing a failed removal to be retried
 // without restoring already-revoked access.
 type AccountCleanup struct {
+	Accounts interface {
+		RemoveUserAccounts(context.Context, string) error
+	}
 	Projects        removedUserProjectAccess
 	Permissions     removedUserPermissions
 	Subscriptions   removedUserSubscriptions
@@ -48,6 +51,11 @@ func (c AccountCleanup) CleanupRemovedUser(ctx context.Context, email string) er
 	// manage, so cleanup is trusted internal work.
 	ctx = coreaccess.ContextWithSystemActor(ctx)
 	var cleanupErrors []error
+	if c.Accounts != nil {
+		if err := c.Accounts.RemoveUserAccounts(ctx, email); err != nil {
+			cleanupErrors = append(cleanupErrors, fmt.Errorf("release harness accounts: %w", err))
+		}
+	}
 	if c.Projects != nil {
 		projects, err := c.Projects.List(ctx)
 		if err != nil {

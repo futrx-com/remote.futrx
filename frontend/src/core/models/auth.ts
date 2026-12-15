@@ -21,6 +21,9 @@ export interface AgentAuthSnapshot {
   warning?: string;
   login: AgentAuthLoginSnapshot;
   accounts?: AgentAuthAccountsSnapshot;
+  assignmentRevision?: number;
+  managedAuthenticated?: boolean;
+  managedAccounts?: AgentAuthAccountsSnapshot;
 }
 
 export interface AgentAuthAccount {
@@ -82,6 +85,7 @@ export interface HarnessAuthRegistryState {
   loading: boolean;
   checked: boolean;
   gateReady: boolean;
+  assignmentsSaved: (revision: number) => void;
   error: string | null;
   starting: Readonly<Record<string, boolean>>;
   actionErrors: Readonly<Record<string, string>>;

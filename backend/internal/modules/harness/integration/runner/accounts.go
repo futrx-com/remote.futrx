@@ -118,6 +118,36 @@ func (s *accountStore) Validate(ctx context.Context, login json.RawMessage) (aut
 	return auth.ValidatedAccount{Email: profile.Email, PlanType: profile.Plan, Credential: refreshed}, nil
 }
 
+// renew runs the native renewal command in a temporary host home. Even if
+// the command fails after renewal, keep the new files for identity checks.
+// Neither CLI output nor the renewal environment can reach a chat error.
+func (s *accountStore) renew(ctx context.Context, saved json.RawMessage) (json.RawMessage, error) {
+	request, ok := s.keeper.(adapter.ConcurrentLogin).Renewal(saved)
+	if !ok {
+		return nil, auth.ErrRenewalRequired
+	}
+	root, home, err := s.privateHome("renew")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(root)
+	files := homeLoginFiles(s.method, home)
+	if err := s.writeLogin(files, saved); err != nil {
+		return nil, err
+	}
+	if err := s.placeSettings(home); err != nil {
+		return nil, err
+	}
+	machine := s.machine(home, root)
+	for _, entry := range request.Env {
+		machine.target.Env = setVariable(machine.target.Env, entry)
+	}
+	// A CLI may write the next refresh token before a subsequent request
+	// fails. Read its files in either case. The manager checks freshness.
+	_ = request.Run(ctx, machine)
+	return s.readLogin(files)
+}
+
 // Identity returns the identifiers the adapter reads from login.
 func (s *accountStore) Identity(login json.RawMessage) auth.AccountIdentity {
 	return auth.AccountIdentity(s.keeper.AccountIdentity(s.method.ID, login))
@@ -173,6 +203,16 @@ func (s *accountStore) machine(home, workDir string) *Machine {
 	return machine
 }
 
+// accountScope uses the same project and conversation for reserving a home
+// and placing the login in it. Reservations already group by account.
+func accountScope(id string, req service.RunRequest) string {
+	conversation := req.NativeConversationID
+	if conversation == "" {
+		conversation = req.ConversationID
+	}
+	return harnessruntime.AccountHomeScope(id, req.ProjectID, conversation)
+}
+
 // homeFor creates, or reuses, the isolated home of saved for req, which is
 // one per account, project, and native conversation, so a fork resumes the
 // home its source session is in. It writes the saved login into it, keeping
@@ -187,12 +227,12 @@ func (s *accountStore) machine(home, workDir string) *Machine {
 // down, named Home.Dir, with the login and the conversation's sessions in
 // it; where that folder holds the login it is the home, so the
 // conversation goes on in it.
-func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential) (*accountHome, error) {
-	conversation := req.NativeConversationID
-	if conversation == "" {
-		conversation = req.ConversationID
+func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential, grant string) (*accountHome, error) {
+	id := saved.AccountID
+	if grant != "" {
+		id += ":" + grant
 	}
-	scope := harnessruntime.AccountHomeScope(saved.AccountID, req.ProjectID, conversation)
+	scope := accountScope(id, req)
 	sharedHome := hostCLIHome(s.manifest, s.host)
 	home := &accountHome{
 		host:      filepath.Join(sharedHome, accountHomesDir, scope),
@@ -247,10 +287,10 @@ func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential)
 		})
 	}
 	if folder := s.method.Credentials.Directory; folder != "" {
-		// The account's folder is written before every run, so it is newer
-		// than the container's and replaces it; the run's refreshed copy
-		// comes back after it.
+		// Equal timestamps must not leave a previous turn's renewable
+		// credential in the private container home.
 		home.credentials.Directory = &provisioning.CredentialDirectory{
+			ReplaceFiles:       s.method.Credentials.Exclusive,
 			HostPath:           home.files.folderPath,
 			ContainerPath:      path.Join(home.container, folder),
 			ContainerDirs:      foldersDownTo(home.container, folder),

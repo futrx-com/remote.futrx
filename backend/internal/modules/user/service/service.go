@@ -84,6 +84,16 @@ func New(repo Repository, options ...Option) *Service {
 	return service
 }
 
+// Registration returns the creation time of this registration. Removing
+// and inviting the same email again must not restore old account grants.
+func (s *Service) Registration(ctx context.Context, email string) (int64, bool, error) {
+	row, err := s.Get(ctx, email)
+	if err != nil || row == nil {
+		return 0, false, err
+	}
+	return row.AddedAt, true, nil
+}
+
 // With returns a copy of s over the same store with options applied on top
 // of the ones it already has.
 func (s *Service) With(options ...Option) *Service {

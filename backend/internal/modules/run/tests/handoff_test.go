@@ -360,8 +360,9 @@ func TestGiverHistoryNeedsAVerifiedSource(t *testing.T) {
 		want     string
 		wantErr  error
 	}{
-		{name: "account check fails", accounts: fixedAccount{err: errors.New("revoked")}, want: "revoked", wantErr: run.ErrGiverAccountUnavailable},
-		{name: "account changed", accounts: fixedAccount{account: "other"}, want: "original handoff account is unavailable", wantErr: run.ErrGiverAccountUnavailable},
+		{name: "account check fails for the account home", accounts: fixedAccount{err: errors.New("revoked")}, mutate: func(_ *chat.PreparedRun, dst *harnessservice.RunRequest) { dst.RequireAccountHome = true }, want: "revoked", wantErr: run.ErrGiverAccountUnavailable},
+		{name: "account changed for the account home", accounts: fixedAccount{account: "other"}, mutate: func(_ *chat.PreparedRun, dst *harnessservice.RunRequest) { dst.RequireAccountHome = true }, want: "original handoff account is unavailable", wantErr: run.ErrGiverAccountUnavailable},
+		{name: "unusable giver account and no retained turns", accounts: fixedAccount{err: errors.New("revoked")}, want: "no verified conversation history"},
 		{name: "no export and no retained turns", giver: giverAgent{noExport: true}, want: "no verified conversation history"},
 		{name: "no export for the account home", giver: giverAgent{noExport: true}, mutate: func(_ *chat.PreparedRun, dst *harnessservice.RunRequest) { dst.RequireAccountHome = true }, wantErr: harness.ErrUnverifiedSession},
 		{name: "tail for the account home", mutate: func(p *chat.PreparedRun, dst *harnessservice.RunRequest) {
@@ -433,6 +434,75 @@ func TestMissingGiverExportFallsBackToTheRetainedRange(t *testing.T) {
 				t.Fatalf("fallback: %q %v", input, err)
 			}
 		})
+	}
+}
+
+// A sender who cannot use the giver's account, such as another member of a
+// shared chat, hands over Remote's records of the chat and never the giver's
+// native context.
+func TestUnusableGiverAccountHandsOverRetainedRecordsOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		accounts service.AccountAccess
+	}{
+		{"access denied", fixedAccount{err: errors.New("permission denied")}},
+		{"another account resolved", fixedAccount{account: "other"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			giver := &giverAgent{id: harnessservice.ProviderClaude, rows: json.RawMessage(`[{"role":"user","content":"private native context"}]`)}
+			handoff := newGiverCompaction(t, giver, service.CompactionDependencies{Accounts: tc.accounts}).NewHandoff(nil)
+			prepared := fromGiver(giver)
+			prepared.Source.NativeThroughSeq, prepared.Source.EvidenceSeq = 7, 9
+			prepared.ReadRetained = func(_ context.Context, after int64) ([]harness.HistoryRecord, error) {
+				if after != 0 {
+					t.Fatalf("read retained after %d, want the whole chat", after)
+				}
+				return []harness.HistoryRecord{{Kind: "user", Text: "retained shared question"}, {Kind: "assistant", Text: "retained shared answer"}}, nil
+			}
+			dst := toReceiver()
+			input, _, err := handoff.Prepare(context.Background(), prepared, &dst, &receiverAgent{})
+			if err != nil || !strings.Contains(input, "retained shared answer") || strings.Contains(input, "private native context") {
+				t.Fatalf("handoff: %q %v", input, err)
+			}
+			if len(giver.reads) != 0 || len(giver.compacts) != 0 {
+				t.Fatalf("used the giver's account: reads=%d compacts=%d", len(giver.reads), len(giver.compacts))
+			}
+		})
+	}
+}
+
+// Retained records that do not fit skip compaction on the giver, which would
+// use its account, and go to the receiver's own fallbacks.
+func TestUnusableGiverAccountCompactsOnTheReceiver(t *testing.T) {
+	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: json.RawMessage(`[{"role":"user","content":"private native context"}]`)}
+	handoff := newGiverCompaction(t, giver, service.CompactionDependencies{Accounts: fixedAccount{err: errors.New("permission denied")}}).NewHandoff(nil)
+	prepared := fromGiver(giver)
+	prepared.Source.EvidenceSeq = 9
+	prepared.ReadRetained = func(context.Context, int64) ([]harness.HistoryRecord, error) {
+		return []harness.HistoryRecord{{Kind: "user", Text: "retained shared question"}}, nil
+	}
+	var probes []harnessservice.RunRequest
+	receiver := &receiverAgent{cfg: harnesscompaction.Config{ProbeIncoming: func(_ context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+		probes = append(probes, req)
+		emit(harnessservice.Event{Type: harnessservice.EventNativeContext, SessionID: "trial", Data: json.RawMessage(`[{"type":"compaction"}]`)})
+		emit(harnessservice.Event{Type: harnessservice.EventRunCompleted})
+		return nil
+	}}, render: func(history harness.History, prompt string) (string, string, error) {
+		if len(history.Records) > 0 {
+			return "", "", harnessservice.ErrContextLimit
+		}
+		return prompt, "", nil
+	}}
+	dst := toReceiver()
+	_, method, err := handoff.Prepare(context.Background(), prepared, &dst, receiver)
+	if err != nil || method != harnessservice.StagedContextDelivery || dst.ResumeID != "trial" {
+		t.Fatalf("receiver compaction: %q %+v %v", method, dst, err)
+	}
+	if len(probes) != 1 || !strings.Contains(probes[0].HistoryPrefix, "retained shared question") || strings.Contains(probes[0].HistoryPrefix, "private native context") {
+		t.Fatalf("probes: %+v", probes)
+	}
+	if len(giver.reads) != 0 || len(giver.compacts) != 0 {
+		t.Fatalf("used the giver's account: reads=%d compacts=%d", len(giver.reads), len(giver.compacts))
 	}
 }
 

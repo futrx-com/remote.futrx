@@ -109,7 +109,7 @@ func TestClaudeIsolatedClaudeAuthEnvOverridesInheritedCredentials(t *testing.T) 
 	store := &claudeMemoryAccountStore{accounts: auth.AccountSet{
 		ActiveAccountID: "one",
 		Accounts: []auth.AccountRecord{
-			{ID: "one", Label: "One", Credential: claudeTestClaudeCredential("saved", "uuid-one", "one@example.test")},
+			{ID: "one", Label: "One", Credential: claudeChatLogin("uuid-one", "one@example.test")},
 		},
 	}}
 	provider := claudeNewTestRuntime(module.BuildDependencies{

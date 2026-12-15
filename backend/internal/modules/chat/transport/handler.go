@@ -200,7 +200,10 @@ func int64Query(r *http.Request, key string, fallback int64) int64 {
 
 // sendChatError answers a chat service error with its status.
 func sendChatError(w http.ResponseWriter, err error) {
+	var unavailable *chat.AccountUnavailableError
 	switch {
+	case errors.As(err, &unavailable):
+		coretransport.SendErr(w, http.StatusForbidden, unavailable.Error())
 	case service.IsPermissionDenied(err):
 		coretransport.SendErr(w, http.StatusForbidden, "permission denied")
 	case errors.Is(err, chat.ErrInvalidID),

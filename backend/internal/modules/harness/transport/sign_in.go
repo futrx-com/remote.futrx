@@ -306,6 +306,8 @@ func (s *signInRoutes) handleAPIKey(binding auth.Binding, w http.ResponseWriter,
 		status := http.StatusInternalServerError
 		if auth.IsPermissionDenied(err) {
 			status = http.StatusForbidden
+		} else if errors.Is(err, auth.ErrDuplicateLogin) {
+			status = http.StatusConflict
 		} else if errors.Is(err, auth.ErrAPIKeyRequired) || errors.Is(err, auth.ErrAPIKeyRejected) ||
 			errors.Is(err, auth.ErrAccountLabelRequired) || errors.Is(err, auth.ErrAccountLabelInvalid) ||
 			errors.Is(err, auth.ErrAccountLabelConflict) || errors.Is(err, auth.ErrAccountNotFound) {
@@ -314,7 +316,7 @@ func (s *signInRoutes) handleAPIKey(binding auth.Binding, w http.ResponseWriter,
 		coretransport.SendErr(w, status, err.Error())
 		return
 	}
-	coretransport.SendJSON(w, http.StatusOK, binding.Snapshot())
+	s.sendSnapshot(w, r, binding)
 }
 
 // handleAccountImport saves the provider's current host login as a new saved
@@ -334,7 +336,7 @@ func (s *signInRoutes) handleAccountImport(binding auth.Binding, w http.Response
 		sendAccountError(w, err)
 		return
 	}
-	coretransport.SendJSON(w, http.StatusOK, binding.Snapshot())
+	s.sendSnapshot(w, r, binding)
 }
 
 // handleAccountLoginStart starts a login for a new saved account, or to
@@ -375,7 +377,7 @@ func (s *signInRoutes) handleAccountActivate(binding auth.Binding, w http.Respon
 		sendAccountError(w, err)
 		return
 	}
-	coretransport.SendJSON(w, http.StatusOK, binding.Snapshot())
+	s.sendSnapshot(w, r, binding)
 }
 
 // handleAccountDelete removes a saved account (DELETE).
@@ -398,7 +400,22 @@ func (s *signInRoutes) handleAccountDelete(binding auth.Binding, w http.Response
 		sendAccountError(w, err)
 		return
 	}
-	coretransport.SendJSON(w, http.StatusOK, binding.Snapshot())
+	s.sendSnapshot(w, r, binding)
+}
+
+// sendSnapshot gives the chat registry the same filtered selection on a
+// management response as on the catalog and status socket.
+func (s *signInRoutes) sendSnapshot(w http.ResponseWriter, r *http.Request, binding auth.Binding) {
+	snapshot := binding.Snapshot()
+	if s.accountAccess != nil {
+		var err error
+		snapshot, err = s.accountAccess.Visible(r.Context(), binding.ID(), snapshot)
+		if err != nil {
+			sendAccessError(w, err)
+			return
+		}
+	}
+	coretransport.SendJSON(w, http.StatusOK, snapshot)
 }
 
 // requireMutationAccess lets only an administrator's POST through.
@@ -422,7 +439,7 @@ func sendAccountError(w http.ResponseWriter, err error) {
 		status = http.StatusBadRequest
 	case errors.Is(err, auth.ErrAccountNotFound):
 		status = http.StatusNotFound
-	case errors.Is(err, auth.ErrAccountInUse), errors.Is(err, auth.ErrActiveAccountDelete),
+	case errors.Is(err, auth.ErrDuplicateLogin), errors.Is(err, auth.ErrAccountInUse), errors.Is(err, auth.ErrActiveAccountDelete),
 		errors.Is(err, auth.ErrAccountLoginInProgress), errors.Is(err, auth.ErrAccountIdentityMismatch):
 		status = http.StatusConflict
 	}

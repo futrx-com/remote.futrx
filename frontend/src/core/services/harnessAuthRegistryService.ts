@@ -94,6 +94,12 @@ class AgentAuthRegistryService {
 
   gateReady(providers: AgentAuthProvider[]): boolean {
     return providers.some((entry) => {
+      // Administrators must be able to reach Users to assign a saved login.
+      if (
+        entry.authentication.satisfiesAccessGate &&
+        entry.status.managedAccounts?.items.length
+      )
+        return true;
       const accounts = entry.status.accounts;
       if (accounts?.defaultAllowed !== undefined) {
         // A member's filtered catalog answers whether they can use an agent.
@@ -153,8 +159,15 @@ class AgentAuthRegistryService {
         entry.status.accounts?.defaultAllowed === false &&
         entry.status.accounts.items.length === 0
       ) {
-        unavailable[entry.provider] =
-          `Ask an administrator to grant access to a ${entry.label} account.`;
+        const managed = entry.status.managedAccounts;
+        if (managed) {
+          unavailable[entry.provider] = managed.items.length
+            ? `Assign yourself a ${entry.label} account in Settings → Users.`
+            : `Save a ${entry.label} account in Settings → Harnesses, then assign it in Settings → Users.`;
+        } else {
+          unavailable[entry.provider] =
+            `Ask an administrator to grant access to a ${entry.label} account.`;
+        }
         continue;
       }
       if (

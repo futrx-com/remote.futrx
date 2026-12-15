@@ -60,10 +60,13 @@ type AccountLogin interface {
 
 // AccountConfig describes one provider's saved accounts.
 type AccountConfig struct {
-	// ExclusiveRotation reserves one account for the CLI's entire lifetime
-	// when it can spend a single-use refresh token at any point.
+	// ExclusiveRotation permits a single writer for a rotating login.
 	ExclusiveRotation bool
-	Provider          service.ProviderID
+	// Renew exchanges a login in a private host CLI home.
+	Renew func(context.Context, json.RawMessage) (json.RawMessage, error)
+	// AccessOnly builds a non-renewable copy for each isolated chat.
+	AccessOnly func(json.RawMessage, time.Time) (json.RawMessage, bool)
+	Provider   service.ProviderID
 	// Label names the provider in user-facing errors, such as "Codex".
 	Label       string
 	Credentials AccountCredentials
@@ -134,6 +137,8 @@ type pendingAccountLogin struct {
 // provider adapter for an isolated run. Credential is never exposed through a
 // transport; the adapter materializes it only in that run's private home.
 type RunCredential struct {
+	// AccessOnly credentials cannot be offered back to the account store.
+	AccessOnly bool
 	AccountID  string
 	Credential json.RawMessage
 }
@@ -152,6 +157,11 @@ func NewAccountVault(store AccountStore, authorizer AccountAuthorizer) *AccountV
 func (v *AccountVault) Open(ctx context.Context, config AccountConfig) (*AccountService, error) {
 	if config.Provider == "" || config.Label == "" || config.Credentials == nil || config.Login == nil {
 		return nil, errors.New("saved accounts need a provider, label, credentials, and login flow")
+	}
+	if owners, ok := v.authorizer.(*Ownership); ok {
+		if err := owners.register(ctx, config.Provider, config.Credentials.Identity); err != nil {
+			return nil, err
+		}
 	}
 	accounts, err := v.store.HarnessAccounts(ctx, config.Provider)
 	if err != nil {
@@ -217,7 +227,7 @@ func (s *AccountService) RequireRunAccess(ctx context.Context, accountID string)
 // ignored.
 func (s *AccountService) CaptureRunCredential(ctx context.Context, run RunCredential, credential json.RawMessage) error {
 	credential = append(json.RawMessage(nil), credential...)
-	if run.AccountID == "" || len(credential) == 0 || bytes.Equal(run.Credential, credential) {
+	if run.AccessOnly || run.AccountID == "" || len(credential) == 0 || bytes.Equal(run.Credential, credential) {
 		return nil
 	}
 	s.mutationMu.Lock()
@@ -312,6 +322,15 @@ func (s *AccountService) ImportCurrent(ctx context.Context, label string) (resul
 	}
 	if err := ensureUniqueLabel(next, label, ""); err != nil {
 		return err
+	}
+	// A validator can rotate a refresh token. Avoid an independent renewal
+	// of the active login when it is already in the account manager.
+	if _, managed := s.authorizer.(*Ownership); managed {
+		for _, existing := range next.Accounts {
+			if s.sameAccount(existing.Credential, credential) {
+				return ErrDuplicateLogin
+			}
+		}
 	}
 	validated, err := s.validate(ctx, credential)
 	if err != nil {
@@ -674,13 +693,24 @@ func (s *AccountService) leaseRunLocked() func() {
 // A probe or previous turn may replace its credentials while this run waits.
 // The caller must release after capturing any rotation, even on failure.
 func (s *AccountService) AcquireRun(ctx context.Context, id string) (RunCredential, func(), error) {
+	return s.AcquireRunInHome(ctx, id, "")
+}
+
+// AcquireRunInHome allows concurrent runs in distinct isolated homes when
+// the provider can issue an access-only login. Callers without a private
+// home still wait for exclusive use of a rotating credential.
+func (s *AccountService) AcquireRunInHome(ctx context.Context, id, home string) (RunCredential, func(), error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		s.mu.Lock()
 		id = s.accounts.ActiveAccountID
 		s.mu.Unlock()
 	}
-	release, err := s.credentials.reserve(ctx, &s.mu, id, s.config.ExclusiveRotation)
+	requestedHome := home
+	if id == "" || s.config.AccessOnly == nil {
+		home = ""
+	}
+	release, err := s.credentials.reserve(ctx, &s.mu, id, s.config.ExclusiveRotation, home)
 	if err != nil {
 		return RunCredential{}, nil, err
 	}
@@ -698,11 +728,17 @@ func (s *AccountService) AcquireRun(ctx context.Context, id string) (RunCredenti
 		if active != "" {
 			end()
 			release()
-			return s.AcquireRun(ctx, active)
+			return s.AcquireRunInHome(ctx, active, requestedHome)
 		}
 		return RunCredential{}, func() { end(); release() }, nil
 	}
-	saved, _, err := s.CredentialForRun(ctx, id)
+	var saved RunCredential
+	if s.config.ExclusiveRotation && home != "" {
+		saved, _, err = s.currentAccess(ctx, id)
+		s.recordAccount(ctx, "harness.credential.acquire", id, err)
+	} else {
+		saved, _, err = s.CredentialForRun(ctx, id)
+	}
 	if err != nil {
 		release()
 		return RunCredential{}, nil, err
@@ -710,9 +746,177 @@ func (s *AccountService) AcquireRun(ctx context.Context, id string) (RunCredenti
 	return saved, release, nil
 }
 
+// currentAccess hands out only a projected credential. Waiting is local to
+// this account and a cancelled caller leaves a started exchange intact.
+func (s *AccountService) currentAccess(ctx context.Context, id string) (RunCredential, <-chan struct{}, error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return RunCredential{}, nil, err
+		}
+		if err := s.RequireRunAccess(ctx, id); err != nil {
+			return RunCredential{}, nil, err
+		}
+		s.mu.Lock()
+		record, ok := s.accounts.Find(id)
+		runs := s.credentials.runs[id]
+		if !ok || runs == nil {
+			s.mu.Unlock()
+			return RunCredential{}, nil, ErrAccountNotFound
+		}
+		updated := runs.updated
+		access, ok := s.config.AccessOnly(record.Credential, time.Now().Add(minAccessLifetime))
+		if ok && len(access) > 0 {
+			s.mu.Unlock()
+			return RunCredential{AccountID: id, AccessOnly: true, Credential: access}, updated, nil
+		}
+		if s.config.Renew == nil || time.Now().Before(runs.retryAt) {
+			s.mu.Unlock()
+			return RunCredential{}, updated, ErrRenewalRequired
+		}
+		work, start := s.credentials.renewal(id, record.Credential)
+		s.mu.Unlock()
+		if start {
+			go s.renewLogin(context.WithoutCancel(ctx), id, work)
+		}
+		select {
+		case <-ctx.Done():
+			return RunCredential{}, nil, ctx.Err()
+		case <-updated: // The vault changed, possibly through a reconnect.
+		case <-work.done:
+			if work.err != nil {
+				return RunCredential{}, updated, work.err
+			}
+		}
+	}
+}
+
+// renewLogin owns one exchange even when all waiting chats disconnect.
+// A CLI may already have consumed the previous token. Retain a verified
+// replacement across transient save failures and retry saving it first.
+func (s *AccountService) renewLogin(parent context.Context, id string, work *loginRenewal) {
+	ctx, cancel := context.WithTimeout(parent, accountValidationTimeout)
+	defer cancel()
+	if len(work.candidate) == 0 {
+		candidate, err := s.config.Renew(ctx, bytes.Clone(work.source))
+		if err == nil && !bytes.Equal(candidate, work.source) && s.sameAccount(work.source, candidate) {
+			work.candidate = bytes.Clone(candidate)
+		}
+	}
+	changed, err := s.saveRenewal(parent, id, work)
+	s.mu.Lock()
+	m := &s.credentials
+	delete(m.renewals, id)
+	if err != nil {
+		if runs := m.runs[id]; runs != nil {
+			runs.retryAt = time.Now().Add(accessCheckInterval)
+		}
+		if !changed && len(work.candidate) > 0 {
+			if m.pending == nil {
+				m.pending = make(map[string]json.RawMessage)
+			}
+			if current, ok := s.accounts.Find(id); ok && bytes.Equal(current.Credential, work.source) {
+				m.pending[id] = work.candidate
+			}
+		}
+	}
+	work.err = err
+	close(work.done)
+	m.notify()
+	s.mu.Unlock()
+	if changed {
+		s.changed()
+	}
+}
+
+// saveRenewal compares with the original login under the mutation lock.
+// No second validation call is made here. The private CLI just performed
+// the exchange and another validation could consume the new token.
+func (s *AccountService) saveRenewal(parent context.Context, id string, work *loginRenewal) (bool, error) {
+	s.mutationMu.Lock()
+	defer s.mutationMu.Unlock()
+	s.mu.Lock()
+	current, ok := s.accounts.Find(id)
+	next := s.accounts.Clone()
+	active := next.ActiveAccountID == id
+	apply := active && s.hostWritableLocked() == nil
+	s.mu.Unlock()
+	if !ok {
+		return false, ErrAccountNotFound
+	}
+	if !bytes.Equal(current.Credential, work.source) {
+		return false, nil
+	}
+	if len(work.candidate) == 0 {
+		return false, ErrRenewalRequired
+	}
+	current.Credential = work.candidate
+	next.Replace(current)
+	ctx, cancel := context.WithTimeout(parent, accountValidationTimeout)
+	defer cancel()
+	if err := s.commit(ctx, next, apply); err != nil && !errors.Is(err, ErrAccountNotApplied) {
+		return false, ErrRenewalRequired
+	}
+	if active && !apply {
+		s.mu.Lock()
+		s.hostStale = true
+		s.mu.Unlock()
+	}
+	if access, usable := s.config.AccessOnly(work.candidate, time.Now().Add(minAccessLifetime)); !usable || len(access) == 0 {
+		return true, ErrRenewalRequired
+	}
+	return true, nil
+}
+
+// WatchAccess keeps a live home up to date. Check after preparation, on
+// each saved change, and as expiry approaches. Stop joins the writer before
+// the caller can release or reuse this home.
+func (s *AccountService) WatchAccess(ctx context.Context, run RunCredential, deliver func(context.Context, RunCredential, RunCredential) error) (stop func(), err error) {
+	if !run.AccessOnly {
+		return func() {}, nil
+	}
+	refresh := func(ctx context.Context) (<-chan struct{}, error) {
+		next, updated, err := s.currentAccess(ctx, run.AccountID)
+		if err != nil {
+			return updated, err
+		}
+		if !bytes.Equal(next.Credential, run.Credential) {
+			if err := deliver(ctx, run, next); err != nil {
+				return updated, ErrRenewalRequired
+			}
+			run = next
+		}
+		return updated, nil
+	}
+	updated, err := refresh(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(accessCheckInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-updated:
+			case <-ticker.C:
+			}
+			var err error
+			updated, err = refresh(ctx)
+			if err != nil && !errors.Is(err, ErrRenewalRequired) {
+				return
+			}
+		}
+	}()
+	return func() { cancel(); <-done }, nil
+}
+
 // BeginIsolatedRun shares an independent login with other isolated runs.
 func (s *AccountService) BeginIsolatedRun(accountID string) func() {
-	release, _ := s.credentials.reserve(context.Background(), &s.mu, accountID, s.config.ExclusiveRotation)
+	release, _ := s.credentials.reserve(context.Background(), &s.mu, accountID, s.config.ExclusiveRotation, "")
 	return release
 }
 
@@ -863,6 +1067,7 @@ func (s *AccountService) commit(ctx context.Context, next AccountSet, apply bool
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.credentials.committed(s.accounts, next)
 	s.accounts = next
 	if !apply {
 		return nil

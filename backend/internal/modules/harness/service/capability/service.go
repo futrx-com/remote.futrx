@@ -78,6 +78,7 @@ type ListQuery struct {
 // registered harness providers for the host or a project container. It is safe
 // for concurrent use.
 type Service struct {
+	accountScope      func(context.Context) string
 	agents            CapabilityRegistry
 	projects          ProjectCatalog
 	auth              Authorizer
@@ -112,6 +113,12 @@ type ModulePolicy interface {
 
 // Option sets an optional policy on the Service built by New.
 type Option func(*Service)
+
+// WithAccountScope separates cached catalogs and concurrent discoveries by
+// signed-in user and grant revision, including when the project is shared.
+func WithAccountScope(scope func(context.Context) string) Option {
+	return func(c *Service) { c.accountScope = scope }
+}
 
 // WithScopePolicy limits discovery to the providers that policy allows in the
 // requested scope. Unlike WithModulePolicy it sets no descriptor policy.
@@ -237,18 +244,24 @@ func (c *Service) ContextWindow(ctx context.Context, projectID, container string
 // for one key share a discovery. Provider failures become warnings; only an ended ctx makes it
 // return an error.
 func (c *Service) listScope(ctx context.Context, containerName, flightKey string, scope module.ExecutionScope, refresh bool) ([]service.Capabilities, error) {
+	if c.accountScope != nil {
+		flightKey += ":" + c.accountScope(ctx)
+	}
 	if !refresh {
 		if cached, ok := c.cache.load(flightKey); ok {
-			return cached, nil
+			return cached.result, nil
 		}
 	}
 
 	return c.flights.do(ctx, flightKey, func(discoveryCtx context.Context) ([]service.Capabilities, error) {
 		// A catalog may have completed between the optimistic cache check and
 		// this caller becoming the flight leader.
+		var cached catalogCacheEntry
 		if !refresh {
-			if cached, ok := c.cache.load(flightKey); ok {
-				return cached, nil
+			var complete bool
+			cached, complete = c.cache.load(flightKey)
+			if complete {
+				return cached.result, nil
 			}
 		}
 		running := c.containerRunning(discoveryCtx, scope, containerName)
@@ -257,6 +270,13 @@ func (c *Service) listScope(ctx context.Context, containerName, flightKey string
 		timedOut := make([]bool, len(providers))
 		var wait sync.WaitGroup
 		for index, provider := range providers {
+			if index < len(cached.result) {
+				prior := cached.result[index]
+				if prior.Provider == provider.ID() && !prior.RefreshPending {
+					result[index] = prior
+					continue
+				}
+			}
 			wait.Add(1)
 			go func() {
 				defer wait.Done()
@@ -289,11 +309,11 @@ func (c *Service) listScope(ctx context.Context, containerName, flightKey string
 			}()
 		}
 		wait.Wait()
-		if running && !slices.Contains(timedOut, true) && c.containerRunning(discoveryCtx, scope, containerName) {
-			c.cache.store(flightKey, result)
-		} else {
-			c.cache.storeFor(flightKey, result, c.transientTTL)
+		ttl := c.cache.ttl(result)
+		if !running || slices.Contains(timedOut, true) || !c.containerRunning(discoveryCtx, scope, containerName) {
+			ttl = c.transientTTL
 		}
+		c.cache.store(flightKey, result, ttl, cached.expiresAt)
 		return result, nil
 	})
 }

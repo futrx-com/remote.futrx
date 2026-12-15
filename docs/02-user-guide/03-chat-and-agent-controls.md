@@ -37,9 +37,14 @@ pinned accounts keeps the visible transcript but starts a fresh provider
 session. The last provider, account, and model selection becomes that user's
 starting preference for new chats in the same host or project scope. If the
 remembered account has since been removed, a new chat falls back to the
-provider's current default account. A running chat does not block another chat that selects a
-different saved Codex or Claude account, or another provider's API key; their credential and session
-state is isolated per chat. Account, provider, model, thinking, and speed
+provider's current default account.
+
+Independent chats can use the same saved Claude Code, Codex or Kimi account
+at the same time, even in different projects. Remote renews the login on the
+server and updates running chats automatically. If renewal fails, retry
+or reconnect the account in Settings. Forks that share a session folder still take turns.
+
+Account, provider, model, thinking, and speed
 cannot be changed while that chat is streaming. See the Kimi exception under
 [Thinking and speed](#thinking-and-speed).
 
@@ -94,8 +99,16 @@ CLI, CLI configuration, signed-in account, or account entitlements have
 changed. Remote keeps the previous choices visible while it asks the backend to
 probe the current host or project container again.
 
-The shared backend result is normally reused for 24 hours. If any provider
-returned fallback data or a warning, Remote retries after 2 hours instead.
+If you see **Account busy**, another chat or account check is using the
+login. Remote keeps the last model list for that account when available.
+Otherwise the picker shows the default choices and your current selection.
+Leave the chat open and Remote will retry every 15 seconds until the account
+is free. You can also choose **Refresh** to try again sooner.
+
+![The model picker retains a demo account’s model during an automatic retry](../assets/model-picker-busy.png)
+
+The shared backend result is normally reused for 24 hours. For other warnings
+or fallback data, Remote normally checks again on the next read after 2 hours.
 Successful managed-provider authentication changes request a refresh for
 catalog scopes currently open in the browser, and using the UI's project
 **Start** action in the sidebar requests a refresh for that project. Starting

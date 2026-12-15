@@ -34,11 +34,11 @@ sequenceDiagram
     API->>Catalog: List(scope, session, refresh)
     Catalog->>Catalog: Resolve and authorize project scope
     Catalog->>Cache: Read host/project entry unless refresh
-    alt Fresh completed entry
+    alt Fresh entry without pending providers
         Cache-->>Catalog: Defensive copy
-    else Miss, expiry, or refresh
+    else Miss, expiry, refresh, or pending providers
         Catalog->>Cache: Start or join one scope flight
-        par One goroutine per compatible provider
+        par One goroutine per provider needing discovery
             Catalog->>Provider: Capabilities(ctx, containerName)
             Provider->>CLI: Provider-specific probes
             CLI-->>Provider: CLI output
@@ -82,14 +82,16 @@ label authoritative, attaches descriptor metadata, changes missing sources to
 `fallback`, and turns nil model/mode slices into JSON arrays. Top-level errors
 are reserved for request failures such as a missing project or denied access.
 
-A project's catalog is read in its container, except for a harness on the
-adapter bridge whose runs copy the host's login in before they start (not
-when the container starts, as Claude's is): while the host holds that login,
-the project's catalog is read on the host. Before a run, the container has no
-login, so reading there would show the harness as signed out in every project,
-and an unavailable harness cannot start the run that would copy the login in.
-Nothing is copied into the container to read the catalog; runs keep the
-permission check that guards copying. Antigravity and Kimi work this way.
+A project normally reads its catalog in the container. Harnesses that use the
+host login for discovery probe the host directly. Claude Code, Codex and Kimi
+reserve the active managed login during discovery because the CLI can rotate
+its credentials. The same reservation protects chats and quota checks.
+
+If the login is busy, the provider returns `refreshPending: true` with a short
+warning. Each managed provider keeps its most recent live catalog in memory
+across projects. It reuses a copy only for the same saved account after an
+access check. Otherwise it returns the adapter defaults. Both responses use
+`source: "fallback"` so the composer preserves saved preferences.
 
 ## Provider-specific parsing
 
@@ -192,6 +194,11 @@ The composer asks for models when it opens on the host or in a project.
 keeps the old list on screen while the request runs. If two parts of the app
 ask for the same catalog at once, they share the request. Reloading the page
 clears the browser's copy. Cache expiry is handled by the server.
+
+While any provider has `refreshPending`, the browser schedules one ordinary
+read every 15 seconds per observed scope. The backend retries only pending
+providers while the scope entry is fresh. Reusing the other results keeps
+their original expiry. Recovery or closing the last observer stops the timer.
 
 **Refresh models** sends `refresh=1` to replace the backend's cached answer.
 Remote also requests a fresh catalog for open scopes when a managed provider's
