@@ -135,6 +135,7 @@ func TestConvergeInstallsSnapOnFreshHost(t *testing.T) {
 	runner.On("systemctl enable --now snapd.socket")
 	seeded := runner.On("snap wait system seed.loaded")
 	runner.On("snap wait system seed.loaded").Fail(1, "not seeded").Once()
+	runner.On("snap install snapd")
 	runner.On("snap install lxd")
 	runner.On("lxc network show lxdbr0").Fail(1, "not found")
 	var initPath string
@@ -149,6 +150,9 @@ func TestConvergeInstallsSnapOnFreshHost(t *testing.T) {
 	}
 	if seeded.Times() != 1 {
 		t.Fatalf("snap seed wait did not retry until seeded (%d successes)", seeded.Times())
+	}
+	if calls := runner.Calls(); !ranBefore(calls, "snap install snapd", "snap install lxd") {
+		t.Fatalf("snapd was not refreshed before installing lxd:\n%s", strings.Join(calls, "\n"))
 	}
 	if initPath != "/snap/bin:/usr/bin" {
 		t.Fatalf("PATH during lxd init = %q, want the snap's commands first", initPath)
@@ -190,4 +194,18 @@ func TestConvergeIsQuietWhenInstalledAndInitialized(t *testing.T) {
 	if got := os.Getenv("PATH"); got != "/usr/bin" {
 		t.Fatalf("PATH after Converge = %q, want the caller's", got)
 	}
+}
+
+// ranBefore reports whether a call starting with first ran, and ran before
+// any call starting with second.
+func ranBefore(calls []string, first, second string) bool {
+	for _, call := range calls {
+		if strings.HasPrefix(call, second) {
+			return false
+		}
+		if strings.HasPrefix(call, first) {
+			return true
+		}
+	}
+	return false
 }

@@ -158,7 +158,7 @@ func TestInstallConvergesAFreshHost(t *testing.T) {
 		"systemctl daemon-reload", "systemctl enable --now futrx-lxd-forward.service",
 		"/usr/bin/apt-get -o APT::Update::Error-Mode=any update -qq",
 		"/usr/bin/apt-get install -y -qq " + strings.Join(basePackages, " "),
-		"node -p", "ss -tln", "snap list lxd", "iptables -S FORWARD", "lxc network set lxdbr0 raw.dnsmasq",
+		"node -p", "ss -tln", "loginctl enable-linger root", "snap list lxd", "iptables -S FORWARD", "lxc network set lxdbr0 raw.dnsmasq",
 		"go run ./cmd/install-host-agents --prefix " + filepath.Join(f.install, "data", "host-clis"),
 		"npm install", "go build -trimpath -ldflags=-s -w -X main.buildVersion=0.30.0",
 		"caddy validate", "go build -o", "systemctl enable --now remote.futrx.service",

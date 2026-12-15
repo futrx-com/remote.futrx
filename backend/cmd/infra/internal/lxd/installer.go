@@ -169,6 +169,14 @@ func (i Installer) installSnap(ctx context.Context) error {
 				}
 			}
 		}
+		// Debian's packaged snapd (2.57 on 12, 2.68 on 13) is older than the
+		// lxd snap requires ("assumes unsupported features: snapd2.75").
+		// The snapd snap lets the packaged snapd re-exec into a current one;
+		// where it is already installed (Ubuntu) this is a no-op. A failure
+		// only warns: snap install lxd below reports the real error.
+		if err := i.Runner.Run(ctx, host.Cmd("snap", "install", "snapd")); err != nil {
+			i.Console.Warn("Could not install the snapd snap; continuing with the packaged snapd: %v", err)
+		}
 		if err := i.Runner.Run(ctx, host.Cmd("snap", "install", "lxd")); err != nil {
 			return err
 		}

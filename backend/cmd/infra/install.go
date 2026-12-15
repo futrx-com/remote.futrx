@@ -433,6 +433,11 @@ func (i *installer) convergeHostDependencies(ctx context.Context) (templateValue
 	}
 	i.console.OK("%s", firstLine(caddyVersion))
 
+	// Snap runs root's lxc and lxd commands in a scope under root's user
+	// manager when one is running. Without linger that manager stops when the
+	// last root login session ends, killing an in-flight `lxd init` with it,
+	// so linger must be on before LXD is installed or initialized.
+	systemd.EnableRootLinger(ctx, i.runner, i.console)
 	if err := i.lxd.Converge(ctx); err != nil {
 		if errors.Is(err, lxd.ErrNestedIDMapUnavailable) {
 			return values, exitStatus(1)
@@ -603,7 +608,6 @@ func (i *installer) applyCaddyfile(ctx context.Context, values templateValues) e
 // starts or restarts the service and waits for it. A failed start rolls back
 // to the legacy unit when the conversation store allows it.
 func (i *installer) startBackend(ctx context.Context, values templateValues) error {
-	systemd.EnableRootLinger(ctx, i.runner, i.console)
 	binary := filepath.Join(i.options.installDir, "backend", "remote")
 	unitPath := filepath.Join(systemdUnitDir, defaultServiceName)
 	legacyUnitPath := filepath.Join(systemdUnitDir, legacyServiceName)
