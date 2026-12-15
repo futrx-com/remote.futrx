@@ -32,14 +32,16 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
 
   const { auth } = useAuthContext();
   const marketplace = useMarketplace();
-  const outdatedApps = auth.isAdmin
-    ? (marketplace?.apps.filter((app) => app.installed && app.update) ?? [])
-    : [];
-  const appUpdates = outdatedApps.length;
+  const appUpdates = auth.isAdmin
+    ? (marketplace?.apps.filter((app) => app.installed && app.update).length ??
+      0)
+    : 0;
   const workspace = useWorkspaceContext();
   const sidebar = useSidebarState(
     workspace.ui.sidebarOpen,
     workspace.closeSidebar,
+    workspace.projects,
+    workspace.chats,
   );
   const commands = useWorkspaceCommands();
   const signOut = useAccountSignOut(auth.email || auth.adminEmail);
@@ -143,11 +145,6 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
       onReorderProjects={commands.reorderProjects}
       onOpenProjectContainers={workspace.showProjectSettings}
       appUpdates={appUpdates}
-      appUpdatesKey={outdatedApps
-        .map((app) => `${app.id}@${app.version}`)
-        .join()}
-      dismissedNotice={sidebar.dismissedNotice}
-      onDismissNotice={sidebar.dismissNotice}
       onOpenApplications={() => workspace.showSettings("applications")}
       updateTag={updateTag}
       onOpenUpdates={() => workspace.showSettings("updates")}

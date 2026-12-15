@@ -1,5 +1,5 @@
 import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
-import { useId, useState } from "preact/hooks";
+import { useId } from "preact/hooks";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { DropPosition } from "@/modules/workspace/models/workspace.ts";
@@ -25,9 +25,6 @@ const projectStatusLabel: Record<ProjectMeta["status"], string> = {
   missing: "Container missing",
   "": "Status unknown",
 };
-
-const CHATS_PER_PROJECT = 5;
-const CHATS_PAGE = 20;
 
 const projectActionClass =
   "grid h-7 w-7 max-md:size-11 place-items-center rounded-lg text-ink-400 transition-colors " +
@@ -80,21 +77,11 @@ export function ProjectGroup({
   const canCreateChat =
     useEffectivePermissions(project.id)["chats.project.create"] === true;
   const provisioning = project.status === "provisioning";
-  // Chats that are working or waiting to be read are never folded out of sight.
   const needsAttention = (chat: ChatMeta) =>
     chat.running ||
     (chat.id !== activeChatId &&
       (chat.lastMessageAt || 0) > (chat.lastReadAt || 0));
   const hasActivity = chats.some(needsAttention);
-  // The list grows in place instead of scrolling inside the scrolling
-  // sidebar. The open chat is always among the rows shown.
-  const [limit, setLimit] = useState(CHATS_PER_PROJECT);
-  const shown = chats.filter(
-    (chat, index) =>
-      index < limit || chat.id === activeChatId || needsAttention(chat),
-  );
-  const remaining = chats.length - shown.length;
-
   return (
     <div
       class={`sidebar-project relative min-h-0 ${dragging ? "opacity-40" : ""}`}
@@ -209,7 +196,7 @@ export function ProjectGroup({
 
       {!collapsed && (
         <div class="project-chats">
-          <div>
+          <div class="sidebar-project-chat-list overflow-y-auto touch-scroll scrollbar-thin">
             {chats.length === 0 ? (
               <button
                 type="button"
@@ -222,7 +209,7 @@ export function ProjectGroup({
                 <Plus class="h-3.5 w-3.5" /> New chat
               </button>
             ) : (
-              shown.map((chat) => (
+              chats.map((chat) => (
                 <ChatRow
                   key={chat.id}
                   chat={chat}
@@ -236,19 +223,6 @@ export function ProjectGroup({
               ))
             )}
           </div>
-          {(remaining > 0 || limit > CHATS_PER_PROJECT) && (
-            <button
-              type="button"
-              onClick={() =>
-                setLimit((current) =>
-                  remaining > 0 ? current + CHATS_PAGE : CHATS_PER_PROJECT,
-                )
-              }
-              class="min-h-8 w-full rounded-lg ps-4 pe-2 text-start text-sm text-ink-300 transition-colors hover:bg-tint hover:text-ink-100"
-            >
-              {remaining > 0 ? "Show more" : "Show less"}
-            </button>
-          )}
         </div>
       )}
     </div>

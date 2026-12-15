@@ -55,9 +55,6 @@ export function Sidebar({
   onOpenProjectContainers,
   updateTag,
   appUpdates,
-  appUpdatesKey,
-  dismissedNotice,
-  onDismissNotice,
   onOpenApplications,
   onOpenUpdates,
   accountItems,
@@ -91,10 +88,6 @@ export function Sidebar({
   onOpenProjectContainers: (projectId: string, tab?: "general") => void;
   updateTag: string | null;
   appUpdates?: number;
-  /** Which application versions are waiting; a new one reopens the card. */
-  appUpdatesKey: string;
-  dismissedNotice: string | null;
-  onDismissNotice: (notice: string) => void;
   onOpenApplications?: () => void;
   onOpenUpdates: () => void;
   accountItems: RowMenuItem[];
@@ -105,8 +98,6 @@ export function Sidebar({
     useEffectivePermissions()["projects.project.create"] === true;
   const searching = search.isSearching;
   const results = search.outcome.hits;
-  const releaseNotice = `release:${updateTag}`;
-  const appsNotice = `apps:${appUpdatesKey}`;
   // Reordering edits the project order, which only has meaning in the tree.
   const canReorderProjects = !searching && model.visibleProjects.length > 1;
   const drag = useProjectDragReorder({
@@ -117,6 +108,26 @@ export function Sidebar({
 
   const [projectsExpanded, setProjectsExpanded] = useState(true);
   const projectsListId = useId();
+
+  const updateNotices = (compact = false) => (
+    <>
+      {updateTag && (
+        <UpdateNotice
+          tag={updateTag}
+          compact={compact}
+          onOpen={onOpenUpdates}
+        />
+      )}
+      {!!appUpdates && onOpenApplications && (
+        <UpdateNotice
+          tag={String(appUpdates)}
+          applications
+          compact={compact}
+          onOpen={onOpenApplications}
+        />
+      )}
+    </>
+  );
 
   return (
     <>
@@ -136,7 +147,14 @@ export function Sidebar({
           onExpand={onToggleSidebar}
           account={
             account?.authenticated && (
-              <AccountMenu email={account.email} items={accountItems} compact />
+              <div class="flex flex-col items-center gap-1">
+                {updateNotices(true)}
+                <AccountMenu
+                  email={account.email}
+                  items={accountItems}
+                  compact
+                />
+              </div>
             )
           }
         />
@@ -325,28 +343,11 @@ export function Sidebar({
           )}
         </div>
 
-        {/* One card at most: a server release outranks application updates,
-            which the Applications row already counts. */}
         {account?.authenticated && (
           <div class="sidebar-expanded">
-            {updateTag && dismissedNotice !== releaseNotice ? (
-              <UpdateNotice
-                tag={updateTag}
-                onOpen={onOpenUpdates}
-                onDismiss={() => onDismissNotice(releaseNotice)}
-              />
-            ) : (
-              !!appUpdates &&
-              onOpenApplications &&
-              dismissedNotice !== appsNotice && (
-                <UpdateNotice
-                  tag={String(appUpdates)}
-                  applications
-                  onOpen={onOpenApplications}
-                  onDismiss={() => onDismissNotice(appsNotice)}
-                />
-              )
-            )}
+            <div class="max-h-[45dvh] overflow-y-auto touch-scroll scrollbar-thin">
+              {updateNotices()}
+            </div>
             <div class="safe-bottom-control flex-none border-t border-line px-3 pt-2">
               <AccountMenu email={account.email} items={accountItems} />
             </div>
