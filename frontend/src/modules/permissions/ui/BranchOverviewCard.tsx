@@ -1,3 +1,4 @@
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
 import type { PermissionBranch } from "@/modules/permissions/models/rbac.ts";
 
 export function BranchOverviewCard({
@@ -7,6 +8,8 @@ export function BranchOverviewCard({
   branch: PermissionBranch;
   onOpen: () => void;
 }) {
+  const { branches } = usePermissionEditor();
+  const label = branches.branchLabel(branch.id);
   const enabledShare =
     branch.total === 0 ? 0 : (branch.allowed / branch.total) * 100;
   const deniedShare =
@@ -15,12 +18,12 @@ export function BranchOverviewCard({
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`Configure ${branch.id} permissions`}
+      aria-label={`Configure ${label} permissions`}
       class="group flex flex-col gap-3 rounded-card border border-line bg-surface p-3.5 text-left transition-[border-color,transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-accent-blue/50 hover:shadow-[0_8px_24px_rgba(0,0,0,.25)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue"
     >
       <div class="flex items-center justify-between gap-2">
         <span class="text-[14px] font-semibold capitalize text-ink-50">
-          {branch.id}
+          {label}
         </span>
         {branch.customized > 0 && (
           <span class="inline-flex h-5 items-center rounded bg-accent-blue/15 px-1.5 text-[11px] font-medium text-accent-blue">

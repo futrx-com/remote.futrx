@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 )
 
 func TestWorkspaceServicesWorkWhileBackendOwnsConversationStorage(t *testing.T) {

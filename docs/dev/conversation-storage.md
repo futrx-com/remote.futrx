@@ -10,8 +10,8 @@ files, or the harness's compaction state.
 ## Ownership and schema
 
 `internal/stores/sqlitechat` implements the chat repository and run persistence
-ports. `internal/service/harness` owns common runtime contracts;
-`internal/integration/harnesses/<provider>` owns native protocol translation.
+ports. `internal/modules/harness/service` owns common runtime contracts;
+`internal/modules/harness/integration/<provider>` owns native protocol translation.
 The prompt service coordinates history delivery, without putting SQL inside
 harness adapters.
 
@@ -48,7 +48,7 @@ missing authoritative table fails closed instead of recreating history.
 ## Transcript reads and search
 
 The chat service's
-[`TranscriptReader`](../../backend/internal/service/chat/ports.go) port reads
+[`TranscriptReader`](../../backend/internal/modules/chat/service/service.go) port reads
 pages and expanded content. Its SQLite implementation in
 [`transcript_reader.go`](../../backend/internal/stores/sqlitechat/transcript_reader.go)
 locates the requested items through event indexes and assembles them on demand;
@@ -70,8 +70,9 @@ chat. Project-wide search can do this for each selected chat.
 The production installer/updater and QA deployers stop the backend before
 running migration. This prevents new runs and chat writes during the offline
 phase, but does not drain active runs before stopping; those runs can be
-interrupted. The 30-second HTTP health deadline begins only after this separate
-migration phase finishes.
+interrupted. The backend HTTP health check starts after migration finishes.
+It allows 30 seconds plus 2 seconds per registered project and returns as soon
+as the backend responds.
 The migration command is also available for stopped-service recovery:
 
 ```bash
@@ -174,6 +175,9 @@ Handoffs read the prepared event fields directly.
 
 ## Existing native sessions
 
+For a short list of the supported handoff cases, with diagrams, see
+[Handoff scenarios](../../backend/internal/modules/harness/service/compaction/README.md).
+
 The migration keeps the native session of the chat's last selected provider
 and marks its bookmark at the imported history tail as `legacy_assumed`.
 This is an explicitly accepted baseline, not evidence that this harness saw
@@ -210,7 +214,7 @@ covers that turn. A completed session on the active branch can also supply
 its current head. A failed destination attempt cannot become the giver
 merely by appending a user message.
 
-The `Compaction` service in `backend/internal/features/run/service` owns handoff policy.
+The `Compaction` service in `backend/internal/modules/run/service` owns handoff policy; each harness declares how it takes part through the contract in `backend/internal/modules/harness/service/compaction`.
 It creates a child compactor bound to the giver's account, session and checkpoint.
 Each harness declares its `NewCompactor` factory, optional model `Tokenizer` and
 `IsContextLimit` error recognizer in its integration's `compaction.go`.
@@ -220,16 +224,74 @@ Remote first reads the giver’s retained native context without invoking compac
 When a returning receiver’s bookmark covers the handoff embedded in the giver’s
 first unseen user turn, Remote transfers that turn and the native records that
 follow it. It verifies the branch, sequence, original provider and user prompt.
-A fresh receiver receives the full readable snapshot. Where the selected
-Codex model advertises a window and its tokenizer is known, Remote checks
-the serialized input against that window minus the receiver’s recorded occupancy.
-With an unknown window or tokenizer, it tries direct delivery. A terminal native
-context-limit rejection before assistant output or tool work permits one retry
-from a safe checkpoint or a fresh receiver. Other failures do not trigger compaction.
+When the giver's context instead repeats history the returning receiver
+already holds, in a handoff the giver received from a third harness
+(Claude → Antigravity → Kimi → Claude), Remote hands over its own retained
+records of the turns after the receiver's bookmark. A fresh receiver
+receives the full readable snapshot. Each harness declares its
+compaction rules in its adapter manifest (`Compaction`, defined once as
+`compaction.Rules` in `backend/internal/modules/harness/service/compaction`),
+and Remote applies the receiver's rules to every handoff:
+
+- The input must fit the receiver's handoff budget, a share of its model's
+  context window (`Handoff.BudgetPercent`, 100 by default). Tokens are counted
+  with the official tokenizer the receiver's manifest declares (`Tokenizer`:
+  Kimi's; Codex counts GPT models with tiktoken), which Remote ships, and
+  otherwise estimated at `Handoff.BytesPerToken` (3 by default; Claude and
+  Gemini 4 publish no offline tokenizer); an estimate of 0, or a
+  model without a reported window, leaves the input unmeasured and it is
+  delivered directly.
+- What the receiver's session already holds counts only for a CLI that does
+  not compact its own context (`Auto.Enabled` off); one that does is measured
+  on what is handed over.
+- The input never exceeds the most the receiver's CLI takes in one message
+  (`MaxMessageBytes`: 192,000 bytes for agy, which silently cuts a longer one),
+  even when nothing else is measured.
+- History that does not fit goes through the receiver's `Handoff.Fallbacks`
+  in order (by default `compact-giver`, `compact-receiver`, `trim`), each
+  only where the CLIs can. `compact-giver` has the giver compact a fork, as
+  below. `compact-receiver` compacts the history on a trial session of a
+  receiver that declares `Features.Handoff.ProbeIncoming` (Codex), and
+  restores the largest compacted suffix that fits. `trim` keeps the newest
+  whole turns that fit, dropping tool results but keeping each call
+  (`Handoff.OmitToolOutput`); when not even the newest turn fits, it hands
+  over the end of the newest message (`Handoff.ExcerptNewest`). A fallback
+  that finds nothing that fits passes to the next. The current request is
+  always sent whole, and one that does not fit alone is refused; history
+  still too large after every fallback fails the run with
+  `run.ErrNoHistoryFits`.
+- A terminal native context-limit rejection before assistant output or tool
+  work permits one retry from a safe checkpoint or a fresh receiver, when the
+  receiver's rules allow it (`Handoff.RetryOnOverflow`, on by default). Other
+  failures do not trigger compaction.
+- A giver that cannot compact now, because it is out of quota, signed out or
+  rate-limited, passes its history to the next fallback. Any other failed
+  compaction, an incomplete or malformed export, or a giver account the
+  sender can no longer use stops the send (`run.ErrGiverAccountUnavailable`):
+  conversation material belongs to the account that produced it.
+- A giver compaction is kept for its chat (the latest
+  `run.CompactedExportsKept` chats) with the exact giver state it compacted.
+  A later send from that same state reuses it, so a send retried after the
+  receiver failed, for example out of quota, does not compact the giver again.
+- Encoded media in handed-over history (Anthropic base64 sources, data URLs,
+  Google inline data) is taken out, since a receiver gets history as text
+  and cannot see it there. Each image is saved in the chat's uploads folder
+  (`/workspace/.uploads/handoff-<content hash>.<ext>` in a project), and the
+  note names the file, which the receiver opens with its own tool only when
+  it needs it: Claude Code's Read, Kimi Code's ReadMediaFile, Codex's
+  view_image, or agy's file reading, the way each documents for images in
+  headless runs (agy takes only text there). A receiving model that cannot
+  view images, such as GLM-5.3 in GLM (Codex)
+  (`compaction.Config.ViewsImages`), gets no file, only a note of what was
+  left out.
+- Claude's models are measured against the windows Anthropic publishes for
+  them (1M tokens for current models), because Claude Code's model labels no
+  longer name a window.
 
 Only an oversized handoff triggers native compaction on a fork.
-Codex and MiniMax use the app-server's `thread/compact/start` and copy the
-new checkpoint's ordered `replacement_history`. Claude Code runs `/compact`
+Codex and the `withcodex-*` harnesses use the app-server's `thread/compact/start` and copy the
+new checkpoint's ordered `replacement_history`. Claude Code, also in the
+`withclaude-*` harnesses, runs `/compact`
 on a fork, verifies its manual `PostCompact` receipt and follows the active
 fork transcript chain, including explicitly retained messages and attachments.
 Kimi forks through ACP, waits for the new compaction to finish, then exports
@@ -271,8 +333,8 @@ session instead of destructively truncating it.
 
 | Harness | Native boundary operation |
 | --- | --- |
-| Claude | Resume the source with `--fork-session` and `--resume-session-at=<assistant UUID>`. Only a completed main-thread assistant boundary is saved. |
-| Codex / MiniMax | Call `thread/fork` with `lastTurnId`, then verify the fork's latest completed turn before sending `turn/start`. |
+| Claude / `withclaude-*` | Resume the source with `--fork-session` and `--resume-session-at=<assistant UUID>`. Only a completed main-thread assistant boundary is saved. |
+| Codex / `withcodex-*` | Call `thread/fork` with `lastTurnId`, then verify the fork's latest completed turn before sending `turn/start`. |
 | Kimi / Antigravity | Use same-provider recovery for a historical branch. Neither adapter supports forking at a specific past turn. |
 
 For a same-provider continuation, Remote transfers the retained events after the

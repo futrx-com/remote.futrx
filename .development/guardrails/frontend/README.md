@@ -15,7 +15,17 @@ The UI and hook import rules apply to type imports as well.
 
 The check covers the import rules between layers, and checks for module layout, state placement, store structure, and case-insensitive file names.
 
-CI runs the same check on every pull request and comments on the line of each problem: what is wrong, why, how to fix it, and the guideline on this page that it breaks. The bot resolves its own comments once their problem is gone, and reopens any it finds resolved while the problem is still there. Problems on lines the pull request does not change are listed in one comment instead, which goes away once none are left. Some sentences on this page are quoted in those comments. If you reword one, the check fails and names the quote to update. While problems remain, the pull request carries the `architecture violation` label, and `rejected` while any CI check fails. Both come off once the checks pass, and the pull request gets `ready to merge` instead. That label comes off whenever a new push starts CI, and returns only if the new commit passes too. It reflects CI only, not reviews or merge conflicts.
+CI runs the same check on every pull request and comments on the line of each problem: what is wrong, why, how to fix it, and the guideline on this page that it breaks. The bot resolves its own comments once their problem is gone, and reopens any it finds resolved while the problem is still there. Problems on lines the pull request does not change are listed in one comment instead, which goes away once none are left. Some sentences on this page are quoted in those comments. If you reword one, the check fails and names the quote to update. While problems remain, the pull request carries the `architecture violation` label, and `rejected` while any CI check fails. Both come off once the checks pass.
+
+CI, formal reviews and pushes to `qa` refresh three mutually exclusive labels.
+
+- `ready for review` means the current commit passed CI and awaits review. A clean revision returns here after a change request.
+- `revision requested` means a reviewer with write access requested changes. It stays during a new CI run and through a failing revision. Ordinary comments leave the decision alone.
+- `ready to merge` requires passing CI, a human approval from another writer on the current commit, no outstanding change requests, any required GitHub approvals and a confirmed clean merge. A push clears positive readiness labels while CI runs. A new commit needs fresh approval.
+
+Drafts and conflicting PRs cannot be marked ready. The QA scan marks PRs open longer than 21 days as `stale`, clears all three review labels and skips their conflict checks. Labels describe review status. GitHub branch rules control whether a merge is allowed.
+
+For forks, the reporting workflow runs from the default branch (currently `qa`) with the repository token. Jobs that update PR labels need `pull-requests: write` even when using the issues API. Run the label tests with `node --test .github/scripts/pr-labels.test.cjs` from the repository root.
 
 ## Entry points and pages
 

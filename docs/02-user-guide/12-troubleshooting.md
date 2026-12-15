@@ -127,9 +127,11 @@ open, use [Scheduled tasks](09-scheduled-tasks.md).
 
 Rewinds and forks prefer a native fork at a saved checkpoint. Missing or
 unsupported checkpoints and missing sessions use a fresh provider session.
-A provider or account switch uses a native compacted fork and passes its
-retained context to the receiver. Check the error for an unavailable giver
-export or a receiver input limit. Restate crucial
+A provider or account switch passes the previous provider's retained context
+to the receiver. Context larger than the receiver's window is compacted by the
+previous provider, or trimmed from the oldest turn when it cannot compact
+(Antigravity), so early details can be lost. Check the error for an
+unavailable giver export or a receiver input limit. Restate crucial
 requirements when needed, or keep them in project files such as `README.md`
 or `AGENTS.md`.
 
@@ -137,22 +139,23 @@ or `AGENTS.md`.
 
 Runs execute under the current backend process and cannot be reattached after it restarts. Review the durable files and chat events, then start a new prompt. Verify partial changes before continuing.
 
-### Kimi behaves differently from Claude, Codex, or MiniMax
+### Kimi behaves differently from Claude or Codex
 
 Kimi currently has no usage telemetry, its fork starts fresh, and it does not
-receive the equivalent Browser MCP plumbing. Selected skills are injected as
-instructions to read their canonical `SKILL.md` paths rather than as native
-provider triggers.
+receive the equivalent Browser MCP plumbing. Selected skills are invoked
+natively with `/skill:name`.
 
-### MiniMax says its Token Plan subscription key is not configured
+### MiniMax (Claude) or MiniMax (Codex) is missing from the agent list
 
-MiniMax is available only in project chats and requires a Token Plan
-subscription. Open **Settings → Harnesses**, choose the MiniMax sign-in action,
-follow the Token Plan link if needed, and save a named `sk-cp-…` subscription key.
-Standard pay-as-you-go API keys are rejected. The locked MiniMax row then moves
-from **Sign in to use** to **Connected**, and its model list becomes available.
-If MiniMax rejects the subscription key, the form remains open and the existing
-saved accounts, if any, remain unchanged.
+Claude Code or Codex with another provider's models, such as MiniMax, is
+available only in project chats, and the chat's agent list shows a provider
+only once an administrator has saved an API key for it. Open **Settings →
+Harnesses**, switch to the **Model providers** tab, choose **Add provider**,
+pick **Claude Code** or **Codex**, then the provider, and save a named key; MiniMax takes a
+pay-as-you-go or a Token Plan (`sk-cp-…`) key. See
+[Use other models with Claude Code or Codex](10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex).
+If the provider rejects the key, Remote does not save it, and any keys already
+saved for that provider remain unchanged.
 
 ### Antigravity says it is not signed in
 
@@ -163,7 +166,7 @@ flow, exit the CLI, and choose **Refresh models** in the chat picker before
 retrying the prompt. Its `/root/.gemini/antigravity-cli` state is durable
 across container replacement.
 
-Antigravity also differs from Claude, Codex, and MiniMax: it streams plain text rather
+Antigravity also differs from Claude and Codex: it streams plain text rather
 than structured tool/usage events, the `browser` skill is not installed, and a fork
 starts fresh. Selected skills are injected as canonical `SKILL.md` instruction
 paths, and Scheduled Tasks also receives its scoped capability.

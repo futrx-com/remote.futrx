@@ -49,7 +49,7 @@ core/access/evaluator    pure Decide(definition, policy, facts, check); imports 
 core/access              registry, ports, orchestration, mutations, audit; facade in vocabulary.go;
                          FileStore: permissions.json + audit log, imports only its subpackages and core/storage
 core/access/handler      the /api/admin/permissions routes (accounts stay with the harness)
-cmd/remote/main.go       the only place that knows every concrete type
+cmd/remote/permissions.go  permission registry, service wiring and project membership adapter
 ```
 
 `Decide` does no I/O. `core/access` resolves the facts first (actor, administrator,
@@ -82,10 +82,10 @@ The structured `Decision` is for logs and tests.
 ## Add a permission
 
 1. Declare it in the owning service's `permissions.go`
-   ([example](../../backend/internal/features/project/service/permissions.go)). Default to
+   ([example](../../backend/internal/modules/project/service/permissions.go)). Default to
    `BaselineNone`; mark `Delegable` only if a holder may hand it on.
 2. Add the group to `permissionDefinitions()` in
-   [`cmd/remote/main.go`](../../backend/cmd/remote/main.go).
+   [`cmd/remote/permissions.go`](../../backend/cmd/remote/permissions.go).
 3. Enforce it. The service takes the narrow `Authorizer` port and binds the
    permission once in its constructor, after options are applied:
 
@@ -111,8 +111,8 @@ Renaming a key needs a stored-record migration first.
 
 ## Testing
 
-See [`permissions_test.go`](../../backend/internal/features/project/tests/permissions_test.go)
-and [`membership_routes_test.go`](../../backend/internal/features/project/tests/membership_routes_test.go)
+See [`permissions_test.go`](../../backend/internal/modules/project/tests/permissions_test.go)
+and [`membership_routes_test.go`](../../backend/internal/modules/project/tests/membership_routes_test.go)
 for working examples. Attach an actor with:
 
 ```go
@@ -136,10 +136,10 @@ in the user directory. Idempotent mutations write and audit nothing.
 
 ## Composition and persistence
 
-`main.go` builds auth, the adapters, then RBAC, then calls `service.New` with
+`main.go` builds auth, the adapters, then RBAC, then calls `newServices` with
 both injected. Auth reads users through a view without removal cleanup (cleanup
 needs the project service, which needs authorization, which needs auth);
-`service.New` builds the user service that keeps cleanup.
+`newServices` builds the user service that keeps cleanup.
 
 `DATA_DIR/permissions.json` (schema-versioned, atomic writes) holds the policy;
 `permission-audit.jsonl` records every mutation before it is published. At
@@ -153,7 +153,54 @@ asserts that policy imports no RBAC parent, the evaluator imports only policy,
 core/access, file store included, imports only its subpackages and core/storage, the permission domain does not
 import auth, user, project, chat, stores, or transport, enforcing services do
 not import concrete auth, transport, or stores, only allowlisted files mint
-actors, and nothing creates a permission definition at runtime.
+actors, and nothing creates a permission definition at runtime. The one allowed
+exception is `ReplaceApplicationDefinitions` (on `Registry` and `Service`),
+named in an allowlist in that test. Only that function may store the overlay.
+`ContextWithActor` is also allowlisted for the application agent tools, which
+act as the user an agent grant was issued to.
+
+## Application permissions (`app.` overlay)
+
+Installed applications declare permissions in their manifest
+([26 — Application permissions](installable-applications/26-application-permissions.md)).
+They reach the registry as an overlay beside the code-owned definitions.
+
+- The reserved prefix is `app.`. Code-owned definitions may not use it, and the
+  overlay may hold nothing else. Overlay keys are non-delegable, project or
+  platform scope only, and may not duplicate a code-owned key.
+- The single runtime mutation is `ReplaceApplicationDefinitions`. It swaps the
+  whole overlay atomically, validates everything first, and changes nothing on
+  error. It takes no actor: it is a composition-time operation, called by
+  `main.go` at boot (before the server starts serving) and by the applications
+  service after each catalog change. The applications service runs "list
+  catalog, map to definitions, replace" under one lock so the older listing
+  cannot overwrite a newer one. It records `application.permissions.replaced`.
+- Mapping manifest to definition lives in `modules/applications`, because
+  `core/access` must not import that feature.
+
+### Inert rules
+
+A stored rule or assignment can name an `app.` key that is no longer
+registered, because the application was removed or dropped the permission.
+
+| Case | Behaviour |
+|---|---|
+| Load | Tolerated for `app.` keys only, and for an `app.` key applied at a scope kind it no longer supports. Any other unknown key or scope still refuses to start. |
+| Evaluation | Fails closed. The unregistered key returns `ErrUnknownPermission`, and enforcing code treats any error for an application key as a denial. |
+| Editing a role | A stale rule is accepted only when carried unchanged from the stored role. A new one is rejected. |
+| Who may add or change `app.` rules | Administrators only. A delegated holder of `permissions.roles.manage` is refused, which keeps application keys non-delegable even in roles without bindings. |
+| Removal | Stale assignments and rules stay removable. |
+| Return | If the key is registered again, the rule applies again. |
+| Settings | Shown as "Application not installed". |
+
+Each backend call evaluates the reserved-action check (`project-use` or
+`platform-use`) plus one check per declared action of the installation's
+scope, and each evaluation loads the full policy state.
+Batching them on one snapshot is a known follow-up.
+
+The member role is seeded once, before the overlay exists, so it never holds
+`app.` rules. Members get application keys through the baseline, or through
+rules an administrator adds.
 
 ## Integrated capabilities and administration
 
@@ -167,7 +214,7 @@ for action hints; services always enforce authorization again.
 
 The registry now also owns project and host-chat creation, project-chat creation
 and forks, project controls/secrets, workspace files/Git/browser/Terminal, IDE
-access (both in the [workspace access feature](../../backend/internal/features/workspaceaccess/README.md)),
+access (both in the [workspace access feature](../../backend/internal/modules/workspaceaccess/README.md)),
 provider account management and provider account use. The current
 Code Server and Terminal application gateway gates launch redirects, direct
 requests and WebSocket admission. Preview access to their ports (8842 and 8843),
@@ -181,12 +228,13 @@ The removed core host shell and core scheduler are not restored.
 built-in `member` role (below); users with another platform role, and every
 user once that rule is removed, need explicit assignments or role bindings for
 exact `provider-account` scopes such as `claude:work`, `codex:team`,
-`minimax:team`, `kimi:default`, or `antigravity:default`. Administrators retain
+`withclaude-minimax:team`, `kimi:default`, or `antigravity:default`. Administrators retain
 recovery access. Every registered
 provider follows the same account policy, independently of its harness.
-Claude, Codex, and MiniMax support saved accounts; Kimi and Antigravity use
+Claude, Codex, and the `withclaude-*` and `withcodex-*` harnesses support
+saved accounts; Kimi and Antigravity use
 their default login. `default` means the provider's existing login when no
-saved default exists; Antigravity's login remains external to Remote.
+saved default exists; Antigravity's default is the Google login made in Remote's harness settings.
 When a saved active account exists, an empty account selection resolves to that
 account's ID and requires its grant; granting `default` does not grant every
 account. A denied explicit account never falls back to another login. Denies
@@ -195,8 +243,9 @@ administrator recovery rule. The administration form lists available account
 scopes and accepts validated scope identifiers.
 
 Account checks apply to chat selection, prompt admission, each run/retry, and
-credential acquisition or provider launch. MiniMax resolves and authorizes
-the active saved account under the credential lock before releasing its key.
+credential acquisition or provider launch. The `withclaude-*` and
+`withcodex-*` harnesses resolve and authorize the active saved account under
+the credential lock before releasing its key.
 Raw login status requires account-management permission; normalized HTTP and
 WebSocket snapshots and quota responses expose only authorized accounts.
 
@@ -231,7 +280,9 @@ assignments/bindings and affected role rules using a binary that understands
 them. Confirm that every remaining key and scope exists in the target binary.
 Do not hand-edit a live policy or weaken validation to force an old binary to
 start. Restoring an older policy snapshot also discards subsequent revocations;
-reconcile those revocations before restoration.
+reconcile those revocations before restoration. Application-declared `app.*`
+keys carry the same hazard; see Compatibility in
+[chapter 26](installable-applications/26-application-permissions.md).
 
 ## Audit contracts
 
@@ -242,6 +293,15 @@ required audit-before-publication contract: failure rejects the policy mutation.
 Operational audit filtering and export support actor, action, target, time and
 project. Instrumentation records identifiers and outcomes rather than prompt
 content or credential bytes; agent/account errors use fixed audit messages.
+
+Application permissions add `application.backend.denied` (any refused backend or
+agent-tool call, by permission or `backend.access`, including a request with no
+actor, recorded with an empty actor; allowed calls are not audited; target is
+the application, with the project id on the entry for project installations) and
+record `application.open` against the project, or against the application for a
+global installation. Evaluation failures of `app.` keys are logged, not
+audited. See
+[chapter 26](installable-applications/26-application-permissions.md).
 
 ## Known limitations
 

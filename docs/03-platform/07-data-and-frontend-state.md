@@ -38,10 +38,11 @@ harness state live in separate persistent host trees.
 │   └── ...                              user source and generated files
 └── agent-home/                         durable provider-owned state
     ├── codex/                           mounted at /root/.codex
-    ├── minimax/                         mounted at /root/.minimax
     ├── claude/                          mounted at /root/.claude
     ├── kimi/                            mounted at /root/.kimi-code
-    └── antigravity/                     mounted at /root/.gemini/antigravity-cli
+    ├── antigravity/                     mounted at /root/.gemini/antigravity-cli
+    ├── withclaude/                      mounted at /root/.withclaude; a home per provider, such as minimax/
+    └── withcodex/                       mounted at /root/.withcodex; a home per provider, such as minimax/
 ```
 
 Application `DataDir` holds workflow state: Scheduled Tasks stores its own
@@ -144,7 +145,7 @@ flowchart LR
     Matches --> Client
 ```
 
-Chat metadata includes title, provider, provider session IDs, working directory, project ID, read markers, model/mode controls, selected skills, and fork state. The `running` flag and cancellation handle are computed from the in-memory run hub and are not persisted. Provider child processes may survive a backend restart, so the restarted control plane cannot automatically rediscover or cancel them.
+Chat metadata includes title, provider, provider session IDs, working directory, project ID, read markers, model/mode controls, skills selected for the next message, skills already loaded in the conversation, and fork state. The `running` flag and cancellation handle are computed from the in-memory run hub and are not persisted. Provider child processes may survive a backend restart, so the restarted control plane cannot automatically rediscover or cancel them.
 
 Ordered SQLite events supply live reconnects. Indexed fields on each event
 locate its turn and display item, using `turnId` or legacy `user` boundaries.
@@ -179,7 +180,7 @@ records; historical branches required by another fork must remain reachable.
 
 Subscription windows follow a separate path from the usage ledger. Claude's
 adapter owns its stream normalization in `claude/quota.go`. Live Codex runs
-use `codexharness/app_server_quota.go` for the `account/rateLimits/updated`
+use `codex/app_server_quota.go` for the `account/rateLimits/updated`
 notifications the app server sends with every token count that carries rate
 limits. Only the Codex product's recognized five-hour and seven-day durations
 become plan windows; other products and durations are ignored, and a window
@@ -197,8 +198,11 @@ read in a private CLI home made from its vault credential, one account at a
 time, and a login the CLI refreshed is offered back through
 `CaptureRunCredential`. The host login is read in place, and only while the
 provider has no active saved account. No prompt or turn is sent.
-MiniMax's reader calls `/v1/token_plan/remains` once for each saved Token Plan
-key and uses the coding bucket's explicit remaining percentages. It does not
+MiniMax (Claude) and MiniMax (Codex) share one reader,
+`vendors.TokenPlanQuota` in `vendors/minimax_token_plan.go`, which calls
+`/v1/token_plan/remains` once for each saved Token Plan (`sk-cp-…`) key and
+uses the coding bucket's explicit remaining percentages; a pay-as-you-go key
+has no plan limits to read. It does not
 infer a percentage from the API's ambiguous count fields.
 
 A plan belongs to one provider account. For a saved-account run, the Claude
@@ -210,7 +214,7 @@ empty. The prompt service's run event relay
 records `EventQuotaUpdated` through its `QuotaRecorder` contract with the
 provider and account; quota events are not chat transcript events, and a
 cancelled prompt still records readings that arrived before the cancel.
-`service/harness/quota` owns the latest session and weekly readings per
+`harness/service/quota` owns the latest session and weekly readings per
 provider account and lists them by provider and then account ID. It keys
 readings only by account ID; which saved accounts exist and what they are
 called stays with the saved-account service. Its `Refresh` asks every plan
@@ -220,7 +224,7 @@ bounded by `PlanUsageReadTimeout`, after a caller stops waiting. A live answer
 replaces the account's windows. A failed read keeps them and records why; that
 error is kept in memory only and returned beside the account.
 
-`stores/fileagentquota` persists `{"accounts": [...]}` to
+The harness's `storage.QuotaStore` persists `{"accounts": [...]}` to
 `DATA_DIR/agent-quota.json` using a mode-`0600` temporary file and rename.
 Updates and their synchronous, best-effort writes are serialized so an older
 save cannot overwrite a newer snapshot. Reads use a separate lock and do not
@@ -245,8 +249,8 @@ active status. The provider's current login appears while no saved account is
 active. When it appears beside saved accounts, Usage labels it **Current
 login**. Removing an account also removes it from the view.
 
-Claude displays the percentage used, rounded down. Codex and MiniMax display
-the percentage left, rounded to the nearest whole number. A window with no
+Claude displays the percentage used, rounded down. Codex, MiniMax (Claude),
+and MiniMax (Codex) display the percentage left, rounded to the nearest whole number. A window with no
 percentage has no bar. A reported zero has an empty bar, and anything over
 100 fills the bar. Reset times use the viewer's time zone, with the date added
 for resets outside today. After the reset time passes, Usage waits for a new
@@ -260,9 +264,11 @@ Project metadata and workspaces are separate:
 - `data/projects/<id>/meta.json` stores identity, slug, container name, status, order, resource overrides, and timestamps.
 - `/var/lib/remote/projects/<slug>/workspace` stores durable project content.
 - `/var/lib/remote/projects/<slug>/agent-home/*` stores durable provider configuration, authentication, and session state.
-- `/var/lib/remote/projects/<slug>/agent-home/minimax` stores the isolated
-  Codex-harness catalog and MiniMax sessions; the host injects the managed key
-  only when starting MiniMax.
+- `/var/lib/remote/projects/<slug>/agent-home/withclaude` and
+  `agent-home/withcodex` store a home per provider used through Claude Code or
+  Codex, such as `withclaude/minimax`, with its sessions and, for Codex, its
+  model catalog; the host injects the chat's managed API key only when
+  starting that provider's run.
 - `/var/lib/remote/projects/<slug>/agent-home/antigravity` stores durable
   Antigravity state and is mounted at `/root/.gemini/antigravity-cli`.
 - Access and secrets use separate mode-`0600` files.
@@ -275,8 +281,8 @@ Project metadata and workspaces are separate:
 | `local-admin.json` | Local administrator email and password hash |
 | `oauth.json` | Google OAuth client ID and secret |
 | `smtp.json` | Provider-neutral SMTP configuration (host/port/TLS/auth, sender address); mode `0600` |
-| `agent-api-keys.json` | Legacy singleton provider API keys; MiniMax entries are migrated into named accounts; mode `0600` |
-| `agent-accounts.json` | Saved Claude/Codex subscription credentials and MiniMax Token Plan keys, grouped by provider with an active/default account ID; mode `0600`; credentials are never returned by the API |
+| `agent-api-keys.json` | Legacy singleton provider API keys; an API-key provider migrates its entry into a named account on first use; mode `0600` |
+| `agent-accounts.json` | Saved Claude/Codex subscription credentials and named API keys for other providers' models, such as MiniMax's, grouped by provider with an active/default account ID; mode `0600`; credentials are never returned by the API |
 | `session.key` | Random key used to sign platform sessions |
 | `users.json` | Registered emails, roles, inviter, and timestamps |
 | `user-settings/sha256-*.json` | Theme and default chat provider/model/mode/reasoning/tier |
@@ -388,8 +394,8 @@ The initial snapshot is filtered to permitted projects for members. Current live
 ## Code map
 
 - Store composition: each feature's service opens its own storage (`Open`); see [Backend guardrails](../../.development/guardrails/backend/README.md)
-- Chat store: [`backend/internal/features/chat/storage/store.go`](../../backend/internal/features/chat/storage/store.go)
-- Project store: [`backend/internal/features/project/storage/store.go`](../../backend/internal/features/project/storage/store.go)
+- Chat store: [`backend/internal/modules/chat/storage/store.go`](../../backend/internal/modules/chat/storage/store.go)
+- Project store: [`backend/internal/modules/project/storage/store.go`](../../backend/internal/modules/project/storage/store.go)
 - Scheduled-task persistence and clock: [`applications/scheduled-tasks/backend/api/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/backend/api/)
 - Workspace context: [`frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx`](../../frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx)
 - Workspace data hook: [`frontend/src/modules/workspace/hooks/useWorkspaceData.ts`](../../frontend/src/modules/workspace/hooks/useWorkspaceData.ts)

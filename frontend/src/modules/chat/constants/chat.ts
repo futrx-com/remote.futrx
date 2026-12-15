@@ -69,6 +69,13 @@ export function modelShortLabel(model?: string): string {
   return model || "auto";
 }
 
+/** The short names of the CLI families paired harnesses belong to, by the
+ *  family that starts their IDs. */
+const PAIRED_FAMILY_LABELS: Record<string, string> = {
+  withclaude: "Claude",
+  withcodex: "Codex",
+};
+
 export function providerDisplayLabel(provider?: string): string {
   if (!provider) return "Codex";
   const knownLabels: Record<string, string> = {
@@ -76,16 +83,17 @@ export function providerDisplayLabel(provider?: string): string {
     claude: "Claude",
     codex: "Codex",
     kimi: "Kimi",
-    minimax: "MiniMax",
   };
-  return (
-    knownLabels[provider] ??
-    provider
-      .split("-")
-      .filter(Boolean)
-      .map(textFormatService.capitalize)
-      .join(" ")
-  );
+  if (knownLabels[provider]) return knownLabels[provider];
+  // A paired harness's ID names its CLI family and vendor, such as
+  // "withclaude-minimax"; the catalog's label is preferred when loaded.
+  const [family, ...vendor] = provider.split("-");
+  const pairedFamily = PAIRED_FAMILY_LABELS[family];
+  const words = (pairedFamily ? vendor : provider.split("-"))
+    .filter(Boolean)
+    .map(textFormatService.capitalize)
+    .join(" ");
+  return pairedFamily && words ? `${words} (${pairedFamily})` : words;
 }
 
 /**

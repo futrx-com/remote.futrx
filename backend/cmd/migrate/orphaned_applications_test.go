@@ -10,7 +10,7 @@ func TestRemoveOrphanedProjectApplications(t *testing.T) {
 	dir := t.TempDir()
 	runner := func(target string) error {
 		t.Helper()
-		r, err := newHostRunner(runHostScript, target, dir)
+		r, err := newHostRunner(runHostScript, target, dir, false)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,7 +1,7 @@
 # Features and platform consumers
 
 An agent factory does more than construct a runtime. Its
-[`module.Descriptor`](../../../backend/internal/service/harness/module/factory.go)
+[`module.Descriptor`](../../../backend/internal/modules/harness/service/module/factory.go)
 is the shared metadata and feature-policy record used by chat creation, prompt
 orchestration, authentication, capabilities, skills, user settings, and the
 frontend. Its separate provisioning profile drives host installation,
@@ -15,14 +15,13 @@ runtime: each provider still has to implement the behavior it advertises.
 | Descriptor field | Main consumers | Effect |
 | --- | --- | --- |
 | `ID` | module, runtime, and auth registries; chats; settings; API routes | Stable lowercase identity for lookup, persistence, and URLs. |
-| `Label` | auth/capability APIs, frontend, instruction-style skill prompts | Human-readable name; descriptor value overrides a label returned by capability probing. |
+| `Label` | auth/capability APIs, frontend | Human-readable name; descriptor value overrides a label returned by capability probing. |
 | `Default` | chat and user-settings services | Preferred default in every compatible scope. The catalog rejects multiple defaults and a default without host scope. If none is declared, the first compatible module wins. |
 | `ExecutionScopes` | chat create/update/run, capability discovery, skills, profile selection | Controls whether the provider may be used for loose host chats, project chats, or both. |
 | `Auth`, `AuthInstructions`, and optional `APIKeyAuth` | auth registry, HTTP/WebSocket routes, onboarding and Settings | Selects `managed-code`, `managed-device`, `managed-api-key`, `external`, or `none` behavior and supplies an HTTPS key-creation URL when required. |
 | `SatisfiesAccessGate` | startup validation and auth middleware | Allows an authenticated deployment to open after a managed binding authenticates, or immediately for `none`. External auth cannot satisfy the gate. |
-| `LegacySkillRoots` | skill catalog | Adds provider-specific host skill locations behind the canonical `.agents/skills` root. |
 | `Features.Sessions` | prompt service and chat forking | Enables saved-session resume and, separately, native fork. Fork requires resume. |
-| `Features.Skills` | skill catalog and prompt preparation | Chooses no selected-skill injection, slash-style skill triggers, dollar mentions, or `SKILL.md` instructions. `slash-command` describes skill delivery; it is not a general composer-command system. |
+| `Features.Skills` | skill catalog, prompt service, frontend | Whether the CLI has skills (`none` hides the picker and passes none) and how it invokes them. The harness itself invokes the selected skills; `slash-command` describes skill delivery, not a general composer-command system. |
 | `Features.ApplicationTools` | skill catalog, prompt service, capability API/frontend | Permits scoped application tools and application-owned skill injection. |
 | `Features.ExecutionPolicies` | capability API and frontend composer | Exposes approval and sandbox policy controls for providers whose harness accepts both normalized policies. |
 
@@ -32,10 +31,10 @@ policy to host/container composition. During runtime construction, the factory
 uses one validated clone for its project preparer and injects an independent
 clone into the provider build callback.
 
-`Runtime.WorkspaceSkillHome(provider)` is a narrow projection derived from the
-validated private profile. It lets the project skill catalog find the
-provider's compatibility root without putting filesystem policy into the
-public descriptor.
+Where a provider's CLI reads skills is not descriptor metadata either: the
+provider implements `service.SkillSource`, whose `SkillFolders` returns the
+folders on the server for a host or project chat. The adapter bridge derives
+them from the manifest's `Skills.Folders`, for every built-in harness.
 
 All descriptor and profile snapshots are defensive copies. Mutating a value
 returned by `Descriptor()`, `Descriptors()`, `Profiles()`, or `HostProfiles()`
@@ -47,12 +46,19 @@ does not change the catalog.
 | --- | ---: | --- | --- | --- | --- | ---: | ---: | ---: |
 | Claude | No | host, project | managed code | resume, fork | slash-style skill trigger | Yes | Yes | No |
 | Codex | Yes | host, project | managed device | resume, fork | dollar mention | Yes | Yes | Yes |
-| MiniMax | No | project | managed API key | resume, fork | dollar mention | Yes | Yes | Yes |
+| `withclaude-*` (one per vendor) | No | project | managed API key | resume, fork | slash-style skill trigger | No | Yes | No |
+| `withcodex-*` (one per vendor) | No | project | managed API key | resume, fork | dollar mention | No | Yes | Yes |
 | Kimi | No | host, project | managed device | resume | instructions | No | Yes | No |
-| Antigravity | No | host, project | external | resume | instructions | No | Yes | No |
+| Antigravity | No | host, project | managed code | resume | instructions | No | Yes | No |
 
-All five current modules run local CLIs and attach provisioning profiles. MiniMax
-reuses Codex's app-server harness with a separate home and provider config. The
+All current modules run local CLIs and attach provisioning profiles. The
+`withclaude-*` and `withcodex-*` modules, one per vendor in the shared
+[`vendors/`](../../../backend/internal/modules/harness/integration/vendors/)
+catalog (such as `withclaude-minimax` and `withcodex-minimax`), reuse Claude
+Code's and Codex's launch and protocol with the vendor's endpoint, key, and
+fixed models, each in its own home under `/root/.withclaude` or
+`/root/.withcodex`. Every module declares these in its adapter manifest, from
+which the `runner` bridge derives the descriptor and profile. The
 contract also permits a host-only remote integration with no profile and a
 no-auth module with no binding.
 
@@ -104,10 +110,10 @@ flowchart TD
     Caps --> Frontend
 ```
 
-[`cmd/remote/main.go`](../../../backend/cmd/remote/main.go) calls the explicit
-composition root once. Project profiles configure
-[`config.NewContainerStack`](../../../backend/internal/config/containers.go),
-and [`service.New`](../../../backend/internal/service/services.go) builds one
+[`cmd/remote/main.go`](../../../backend/cmd/remote/main.go) calls
+[`newHarnessCatalog`](../../../backend/cmd/remote/harness.go) once. Project profiles configure
+[`containerstack.New`](../../../backend/cmd/internal/containerstack/stack.go),
+and [`newServices`](../../../backend/cmd/remote/composition.go) builds one
 `module.Runtime` and injects it through each consumer's narrow interface. This
 keeps registration order, identity, auth, and metadata consistent across all
 views.
@@ -123,7 +129,7 @@ The same compiled catalog is also used outside the server:
   eligible containers.
 
 A provider added only to its local package but not to
-[`config.NewHarnessModules`](../../../backend/internal/config/harnesses.go) is
+[`builtin.CLIs`](../../../backend/internal/modules/harness/integration/builtin/builtin.go) is
 inert: it will not be installed, discovered, authenticated, selected, or run.
 
 ## Identity, order, defaults, and scope
@@ -131,12 +137,12 @@ inert: it will not be installed, discovered, authenticated, selected, or run.
 Incoming chat/settings IDs are normalized with `strings.TrimSpace` plus
 lowercase. A factory's descriptor ID is not rewritten: it must already match
 the grammar implemented by
-[`harness.ValidProviderID`](../../../backend/internal/service/harness/identity.go), beginning
+[`harness.ValidProviderID`](../../../backend/internal/modules/harness/service/identity.go), beginning
 with `a-z` and followed only by `a-z`, `0-9`, or `-`. IDs are used in route
 segments and persisted maps, so changing an ID is a data migration, not a
 cosmetic rename.
 
-[`module.NewCatalog`](../../../backend/internal/service/harness/module/catalog.go)
+[`module.NewCatalog`](../../../backend/internal/modules/harness/service/module/catalog.go)
 preserves the order from the explicit configuration builder list. That order is
 used by descriptors, provisioning profiles, runtime registration, auth
 bindings, capability responses, and default fallback. The catalog rejects an
@@ -164,7 +170,7 @@ validate it. This protects old or manually edited stored chat records.
 ## Authentication and access
 
 Factories build the provider runtime and auth binding in one callback.
-[`Factory.buildComponents`](../../../backend/internal/service/harness/module/factory.go)
+[`Factory.buildComponents`](../../../backend/internal/modules/harness/service/module/factory.go)
 checks that provider ID, auth binding ID, declared auth mode, and actual auth
 flow agree.
 
@@ -182,8 +188,9 @@ The normalized catalog is `GET /api/agent-auth`. Every non-`none` binding gets
 provider-ID-derived legacy status routes; an external binding has no usable
 status stream. Managed bindings additionally receive their flow-specific action
 routes and `/ws/agent-auth/<provider>`. Route construction is generic in
-[`AgentAuthHandler`](../../../backend/internal/transport/http/handlers/agent_auth_handler.go)
-and [`AgentAuthSocket`](../../../backend/internal/transport/ws/agent_auth_socket.go).
+the harness module's
+[sign-in routes](../../../backend/internal/modules/harness/transport/sign_in.go)
+and [`Socket`](../../../backend/internal/modules/harness/transport/socket.go).
 
 An authenticated deployment calls `ValidateAccessGate` at service startup. At
 least one module must declare `SatisfiesAccessGate`; managed providers are
@@ -201,7 +208,7 @@ contract, handlers, frontend types and state, and UI.
 ## How the composer gets its options
 
 Provider adapters discover models and their controls.
-[The capability service](../../../backend/internal/service/harness/capability/service.go)
+[The capability service](../../../backend/internal/modules/harness/service/capability/service.go)
 adds the registered provider's identity, label, default flag, execution scopes,
 and support for sign-in, sessions, skills, browsing, and application tools.
 It returns providers in catalog order for the requested host or project.
@@ -235,18 +242,23 @@ adapter can use them.
   switching back may resume it. Rewind clears current mappings; next-run
   preparation can inherit a safe checkpoint from retained branch history.
 
-See [`chat.Meta`](../../../backend/internal/service/chat/model.go),
-[`chat.Service.Fork`](../../../backend/internal/service/chat/service.go), and
-[`emitAgentEvent`](../../../backend/internal/features/run/service/relay.go).
+See [`chat.Meta`](../../../backend/internal/modules/chat/chat.go),
+[`chat.Service.Fork`](../../../backend/internal/modules/chat/service/service.go), and
+[`emitAgentEvent`](../../../backend/internal/modules/run/service/relay.go).
 
 ## Skill consumers
 
-[`skills.Service`](../../../backend/internal/service/skills/service.go) reads
-the canonical host/project `.agents/skills` roots plus any declared legacy
-roots. `Runtime.WorkspaceSkillHome` derives the provider compatibility root
-from the validated profile; the skill service uses it only when it resolves
-safely below `/workspace`. Hidden subdirectories are skipped and duplicate
-provider/source/command entries are removed.
+The harness module owns skills. Its
+[`skills.Catalog`](../../../backend/internal/modules/harness/service/skills/skills.go)
+lists, for one harness, the skills in the folders its provider reads them
+from (`service.SkillSource`): for a host chat the CLI's own folders on the
+server; for a project chat the project's `.agents/skills`, the CLI's other
+workspace folders, its portable folders (skills that follow the login, such
+as Claude's synced account skills), and the skills Remote ships, marked
+`remote`. The [`skillfolders`](../../../backend/internal/modules/harness/integration/skillfolders/scanner.go)
+scanner reads them from disk, following links and skipping hidden folders;
+duplicate source/command entries are removed, the CLI's first folder
+winning.
 
 Remote does not semantically infer a skill from prompt text. Catalog discovery
 is a deterministic filesystem operation, and activation is an explicit chat
@@ -283,25 +295,31 @@ location, not by metadata embedded in `SKILL.md`.
 The frontend loads this catalog through
 [`skillApi`](../../../frontend/src/modules/chat/transport/http/skillApi.ts), and the picker
 performs only a text filter over catalog metadata. Selecting an entry stores a
-normalized `SkillRef` on the chat. The prompt WebSocket still carries prompt
-text only; the prompt service reads the durable selection from chat metadata.
-Changing providers clears the selection. Remote does not automatically select
+normalized `SkillRef` on the chat (`SelectedSkills`). The prompt WebSocket
+still carries prompt text only; the prompt service reads the selection from
+chat metadata when the message starts, moves it to the chat's `LoadedSkills`
+and clears it, and gives it back if the run fails. A CLI keeps a skill it
+loaded for the rest of its session, so a run continuing that native session
+invokes only the skills picked now, while a new or forked session invokes the
+chat's loaded skills for the provider again. The picker shows loaded and
+selected skills as such and does not offer them. Changing providers clears
+the selection. Remote does not automatically select
 a skill because its name or description resembles the current prompt. Any
 additional automatic matching performed after launch is provider-native and
 outside this catalog.
 
-`Features.Skills=none` returns an empty provider skill list. Other strategies
-control how an already selected skill reaches the provider:
+`Features.Skills=none` returns an empty provider skill list and passes no
+skills to runs. Otherwise the run service passes the selected skills as
+`RunRequest.Skills`, and the harness invokes them as its CLI documents:
+Claude starts the message with the first as `/name` and names the others,
+Kimi names each as `/skill:name`, Antigravity starts the message with `/name`
+for each, and Codex mentions each as `$name`. The `withclaude-*` and
+`withcodex-*` harnesses invoke skills as Claude and Codex do.
 
-- `slash-command` prefixes `/skill-name` lines (currently Claude);
-- `dollar-mention` adds a `$skill-name` instruction (currently Codex);
-- `instructions` tells the provider to read the canonical host/project
-  `SKILL.md` path (currently Kimi and Antigravity).
-
-These are selected-skill delivery strategies, not a general-purpose user
-command parser. They do not install or translate provider-native skills by
-themselves. The profile declares required workspace/home links, and the
-factory's preparation policy plus the shared preparer must make them usable.
+These are selected-skill invocations, not a general-purpose user command
+parser. A project's skills reach a CLI that does not read `.agents/skills`
+itself (Claude, Codex, and the `withclaude-*` harnesses) through a link the profile declares, which
+project preparation makes before such a run, failing it when it cannot.
 
 With `ApplicationTools=true`, eligible running applications supply their own
 skills and scoped runtime access through the applications service. The
@@ -355,8 +373,8 @@ cross several layers, but each piece still has one role:
 | --- | --- |
 | Must generic consumers know a stable provider promise before execution? | Add the smallest precise field or strategy to `module.Descriptor.Features`. |
 | Does support vary with CLI version, account, project, or environment? | Add normalized data to `harness.Capabilities` and discover it in each provider capability adapter. |
-| Does Remote own a workflow, authorization decision, state transition, or lifecycle? | Add an application service under `internal/service`; depend on a narrow provider-neutral port when native work is required. |
-| Is this native CLI syntax, protocol, input translation, or output translation? | Keep it in `internal/integration/harnesses/<provider>`. Output parsers translate native output only. |
+| Does Remote own a workflow, authorization decision, state transition, or lifecycle? | Add it to a module's `service/` under `internal`; depend on a narrow provider-neutral port when native work is required. |
+| Is this native CLI syntax, protocol, input translation, or output translation? | Keep it in `internal/modules/harness/integration/<provider>`. Output parsers translate native output only. |
 | Does a run require files, packages, credentials, durable directories, or container preparation? | Extend the provisioning profile or shared preparer policy instead of copying setup into provider command code. |
 | Must the frontend list or invoke it? | Expose a normalized HTTP/WebSocket contract and implement generic frontend state/UI against that contract. |
 
@@ -373,7 +391,7 @@ Use this sequence:
    types; for example, do not represent a one-turn action as a durable chat
    preference.
 2. **Choose the neutral contract.** Put shared request/result data in
-   `internal/service/harness` only when application policy and concrete adapters both need
+   `internal/modules/harness/service` only when application policy and concrete adapters both need
    it. Introduce a role-specific interface rather than adding unrelated methods
    to `harness.Provider`. An interface needs a real policy/detail boundary, test
    seam, or multiple implementations.
@@ -385,7 +403,8 @@ Use this sequence:
    orchestration, persistence, cancellation, and errors. Add behavior to the
    prompt service only when it is genuinely part of assembling or supervising
    every agent run; otherwise give the capability its own service. Shared
-   services must not import or switch on Claude, Codex, MiniMax, Kimi, or Antigravity.
+   services must not import or switch on Claude, Codex, Kimi, Antigravity, or a
+   `withclaude-*`/`withcodex-*` vendor.
 5. **Implement provider adapters.** Translate the neutral operation into each
    native CLI/protocol, and translate native results back into neutral types.
    Keep provider command builders and protocol deadlines local. Change an
@@ -427,7 +446,7 @@ If general commands are added, model the semantic capability as **chat
 commands**. “Slash command” is only the composer syntax—the same operation may
 later be invoked by a button, shortcut, API client, or automation. The
 recommended application owner is a dedicated `chatcommand.Service`, separate
-from `skills.Service` and provider event parsers.
+from the harness skills catalog and provider event parsers.
 
 The presentation catalog may combine three sources while preserving their
 different execution semantics:
@@ -469,9 +488,8 @@ the command as ordinary prompt input, no extra interface is earned.
 Decide namespace precedence before implementation. A Remote command, a native
 provider command, and a skill may share the same visible name; silently choosing
 one is unsafe. The normalized descriptor should retain source/kind identity,
-and the UI should label ambiguous entries. Likewise, do not store a one-shot
-command in `chat.SelectedSkills`: selected skills currently persist across
-future prompts and have a different lifecycle.
+and the UI should label ambiguous entries. A command also has a different
+lifecycle from a skill: it does not become one of the chat's `LoadedSkills`.
 
 The existing provider event parser remains downstream. It changes only if a
 native command produces a previously unsupported output event. Command

@@ -66,6 +66,24 @@ type Runtime struct {
 type Caller struct {
 	Email   string `json:"email"`
 	IsAdmin bool   `json:"isAdmin"`
+	// Permissions lists the actions this application declared in its manifest
+	// that the caller holds at this installation's scope: project actions for
+	// a project installation, platform actions for a global one. Actions are
+	// bare ("share", not "app.<id>.share"); other applications' and Remote's
+	// own permissions are never listed. The host overwrites it on every
+	// request. A backend built before the field existed ignores it.
+	Permissions []string `json:"permissions,omitempty"`
+}
+
+// Can reports whether the caller holds action, one of this application's
+// declared permission actions, at this installation's scope.
+func (c Caller) Can(action string) bool {
+	for _, granted := range c.Permissions {
+		if granted == action {
+			return true
+		}
+	}
+	return false
 }
 
 // Instance is the installed copy of the application this backend process belongs to.

@@ -4,7 +4,7 @@
 //
 //	go -C ../.development/guardrails/backend/architecture run .                       fail on new violations
 //	go -C ../.development/guardrails/backend/architecture run . --all                 also list known violations
-//	go -C ../.development/guardrails/backend/architecture run . --all --feature chat  only that feature
+//	go -C ../.development/guardrails/backend/architecture run . --all --module chat  only that module
 //	go -C ../.development/guardrails/backend/architecture run . --prune               drop fixed baseline entries
 //	go -C ../.development/guardrails/backend/architecture run . --report out.json     also write every failure as JSON
 //
@@ -48,7 +48,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	guide := flags.String("guide", defaultGuide, "backend guardrails README, whose sentences the rules quote")
 	reportPath := flags.String("report", "", "also write every failure as JSON to this file, for CI")
 	listAll := flags.Bool("all", false, "also list violations already in the baseline")
-	feature := flags.String("feature", "", "with --all, list only this feature's violations")
+	module := flags.String("module", "", "with --all, list only this module's violations")
+	flags.StringVar(module, "feature", "", "alias for --module")
 	prune := flags.Bool("prune", false, "remove fixed violations from the baseline")
 	if err := flags.Parse(args); err != nil {
 		return 2
@@ -87,7 +88,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	report(stdout, fresh, known, stale, missingQuotes, *listAll, *feature)
+	report(stdout, fresh, known, stale, missingQuotes, *listAll, *module)
 	problems := failures(*root, fresh, stale, missingQuotes)
 	if os.Getenv("GITHUB_ACTIONS") == "true" {
 		annotate(stdout, problems)
@@ -104,7 +105,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func report(w io.Writer, fresh, known, stale []Violation, missingQuotes []string, listAll bool, feature string) {
+func report(w io.Writer, fresh, known, stale []Violation, missingQuotes []string, listAll bool, module string) {
 	if len(fresh) > 0 {
 		fmt.Fprintf(w, "%d new architecture violation(s). Fix them; the baseline does not accept new entries.\n\n", len(fresh))
 		printGrouped(w, fresh)
@@ -118,9 +119,9 @@ func report(w io.Writer, fresh, known, stale []Violation, missingQuotes []string
 	}
 	if listAll {
 		listed := known
-		if feature != "" {
+		if module != "" {
 			listed = nil
-			prefix := featuresDir + "/" + feature + "/"
+			prefix := modulesDir + "/" + module + "/"
 			for _, v := range known {
 				if strings.HasPrefix(v.Path, prefix) {
 					listed = append(listed, v)
@@ -148,7 +149,7 @@ func report(w io.Writer, fresh, known, stale []Violation, missingQuotes []string
 	}
 	fmt.Fprintf(w, " %s\n", baselineSummary(known))
 	if !listAll && len(known) > 0 {
-		fmt.Fprintln(w, "Add --all to list known violations, --feature <name> to narrow.")
+		fmt.Fprintln(w, "Add --all to list known violations, --module <name> to narrow.")
 	}
 }
 

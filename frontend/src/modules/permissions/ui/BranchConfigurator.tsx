@@ -129,6 +129,8 @@ export function BranchConfigurator({
   onSetEntry: (key: string, state: RuleState) => void;
   onSetBranch: (state: RuleState) => void;
 }) {
+  const { branches: permissionBranches } = usePermissionEditor();
+  const label = permissionBranches.branchLabel(branch.id);
   const [query, setQuery] = useState("");
   const categories = branch.categories
     .map((category) => ({
@@ -148,7 +150,7 @@ export function BranchConfigurator({
           <ChevronLeft class="h-3.5 w-3.5" /> All branches
         </button>
         <h3 class="text-[14.5px] font-semibold capitalize text-ink-50">
-          {branch.id}
+          {label}
         </h3>
         <span class="text-[12px] text-ink-300">
           {branch.allowed} allowed · {branch.denied} denied · {branch.total}{" "}
@@ -178,7 +180,7 @@ export function BranchConfigurator({
         <input
           value={query}
           onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
-          placeholder={`Filter ${branch.id} permissions`}
+          placeholder={`Filter ${label} permissions`}
           aria-label="Filter permissions"
           autocomplete="off"
           spellcheck={false}

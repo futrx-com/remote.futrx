@@ -1,3 +1,4 @@
+import { MediaPreview } from "@/modules/chat/ui/files/MediaPreview.tsx";
 import { useFile } from "@/core/hooks/useFile.ts";
 import { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.ts";
 import type { ComponentChildren } from "preact";
@@ -9,10 +10,6 @@ import { API_ROUTES, isChatMediaOpenUrl } from "@/core/constants/routes.ts";
 import { useWorkspaceFileUrl } from "@/modules/applications/hooks/useWorkspaceFileUrl.ts";
 import { File as FileIcon } from "@/core/ui/icons.tsx";
 
-// Renders the file attachments that the chat composer tucked into a user
-// message. Images render as thumbnails and other viewable media (video, audio,
-// PDF) as chips; both open the in-app media viewer. The rest render as
-// file chips that use an installed opener when available.
 export function AttachmentPreviews({
   paths,
   chatId,
@@ -53,8 +50,16 @@ function AttachmentPreview({
 
   const name = path.split("/").pop() || path;
   const mediaKind = chatId ? fileService.viewableMediaKind(name) : null;
-  if (mediaKind === "image" && chatId) {
-    return <AttachmentImage path={path} name={name} chatId={chatId} />;
+  if ((mediaKind === "image" || mediaKind === "video") && chatId) {
+    return (
+      <MediaPreview
+        title={path}
+        name={name}
+        url={API_ROUTES.chats.mediaOpen(chatId, path)}
+        kind={mediaKind}
+        attachment
+      />
+    );
   }
   return (
     <AttachmentFile
@@ -64,43 +69,6 @@ function AttachmentPreview({
       cwd={cwd}
       mediaKind={mediaKind}
     />
-  );
-}
-
-function AttachmentImage({
-  path,
-  name,
-  chatId,
-}: {
-  path: string;
-  name: string;
-  chatId: string;
-}) {
-  // Chat-scoped media-open URL; clicking opens the in-app viewer with the
-  // original filename as the label so the viewer header reads it correctly.
-  const url = API_ROUTES.chats.mediaOpen(chatId, path);
-  const kind: MediaKind = "image";
-  return (
-    <button
-      type="button"
-      onClick={(event) => {
-        event.preventDefault();
-        openMediaViewer({ url, name, kind });
-      }}
-      class="relative w-20 h-20 rounded-lg overflow-hidden bg-surface border border-line group hover:ring-2 hover:ring-accent-blue/55 transition-shadow"
-      title={path}
-      aria-label={`Open ${name} in viewer`}
-    >
-      <img
-        src={url}
-        alt={name}
-        loading="lazy"
-        class="w-full h-full object-cover"
-      />
-      <div class="absolute bottom-0 left-0 right-0 px-1.5 py-0.5 bg-gradient-to-t from-black/85 to-transparent text-white text-[9.5px] truncate">
-        {name}
-      </div>
-    </button>
   );
 }
 

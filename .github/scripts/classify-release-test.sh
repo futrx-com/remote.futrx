@@ -58,44 +58,44 @@ fi
 grep -Fq "backend/cmd/install-host-agents/main.go" <<<"$error" || \
     fail "host installer rejection did not identify the protected path"
 
-commit_file backend/internal/integration/harnesses/future/profile.go future-profile protected-future-profile
+commit_file backend/internal/modules/harness/integration/future/profile.go future-profile protected-future-profile
 git -C "$TEST_REPO" tag 0.3.5
 if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.3.5 2>&1)"; then
     fail "future agent profile was accepted as an application release"
 fi
-grep -Fq "backend/internal/integration/harnesses/future/profile.go" <<<"$error" || \
+grep -Fq "backend/internal/modules/harness/integration/future/profile.go" <<<"$error" || \
     fail "future agent profile rejection did not identify the protected path"
 
-commit_file backend/internal/integration/harnesses/future/install_linux.go future-installer protected-future-installer
+commit_file backend/internal/modules/harness/integration/future/install_linux.go future-installer protected-future-installer
 git -C "$TEST_REPO" tag 0.3.6
 if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.3.6 2>&1)"; then
     fail "future agent install helper was accepted as an application release"
 fi
-grep -Fq "backend/internal/integration/harnesses/future/install_linux.go" <<<"$error" || \
+grep -Fq "backend/internal/modules/harness/integration/future/install_linux.go" <<<"$error" || \
     fail "future agent install-helper rejection did not identify the protected path"
 
-commit_file backend/internal/integration/harnesses/future/factory.go future-factory protected-future-factory
+commit_file backend/internal/modules/harness/integration/future/factory.go future-factory protected-future-factory
 git -C "$TEST_REPO" tag 0.3.7
 if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.3.7 2>&1)"; then
     fail "future agent factory was accepted as an application release"
 fi
-grep -Fq "backend/internal/integration/harnesses/future/factory.go" <<<"$error" || \
+grep -Fq "backend/internal/modules/harness/integration/future/factory.go" <<<"$error" || \
     fail "future agent factory rejection did not identify the protected path"
 
-commit_file backend/internal/service/harness/module/catalog.go module-contract protected-module-contract
+commit_file backend/internal/modules/harness/service/module/catalog.go module-contract protected-module-contract
 git -C "$TEST_REPO" tag 0.3.8
 if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.3.8 2>&1)"; then
     fail "agent module contract was accepted as an application release"
 fi
-grep -Fq "backend/internal/service/harness/module/catalog.go" <<<"$error" || \
+grep -Fq "backend/internal/modules/harness/service/module/catalog.go" <<<"$error" || \
     fail "agent module rejection did not identify the protected path"
 
-commit_file backend/internal/config/harnesses.go agent-composition protected-agent-composition
+commit_file backend/internal/modules/harness/integration/builtin/builtin.go agent-composition protected-agent-composition
 git -C "$TEST_REPO" tag 0.3.9
 if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.3.9 2>&1)"; then
     fail "agent composition was accepted as an application release"
 fi
-grep -Fq "backend/internal/config/harnesses.go" <<<"$error" || \
+grep -Fq "backend/internal/modules/harness/integration/builtin/builtin.go" <<<"$error" || \
     fail "agent composition rejection did not identify the protected path"
 
 commit_file README.md next-minor minor
@@ -141,6 +141,33 @@ if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.16.2 2>&1)"; then
 fi
 grep -Fq "infra/update.sh" <<<"$error" || \
     fail "later patch rejection did not identify the updater change"
+
+# A CLI package keeps its provisioning paths and download URLs in constants.go.
+commit_file backend/internal/modules/harness/integration/future/constants.go future-constants protected-future-constants
+git -C "$TEST_REPO" tag 0.16.3
+if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.16.3 2>&1)"; then
+    fail "future agent constants were accepted as an application release"
+fi
+grep -Fq "backend/internal/modules/harness/integration/future/constants.go" <<<"$error" || \
+    fail "future agent constants rejection did not identify the protected path"
+
+# An adapter declares its install and persistent paths in its manifest,
+# which the bridge turns into the provisioning profile.
+commit_file backend/internal/modules/harness/integration/future/manifest.go future-manifest protected-future-manifest
+git -C "$TEST_REPO" tag 0.16.4
+if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.16.4 2>&1)"; then
+    fail "future agent manifest was accepted as an application release"
+fi
+grep -Fq "backend/internal/modules/harness/integration/future/manifest.go" <<<"$error" || \
+    fail "future agent manifest rejection did not identify the protected path"
+
+commit_file backend/internal/modules/harness/integration/runner/bridge.go bridge-profile protected-bridge-profile
+git -C "$TEST_REPO" tag 0.16.5
+if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.16.5 2>&1)"; then
+    fail "adapter bridge change was accepted as an application release"
+fi
+grep -Fq "backend/internal/modules/harness/integration/runner/bridge.go" <<<"$error" || \
+    fail "adapter bridge rejection did not identify the protected path"
 
 if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.4 2>&1)"; then
     fail "malformed release tag was accepted"

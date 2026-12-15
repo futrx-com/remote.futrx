@@ -1,0 +1,36 @@
+name: PR review
+
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+  pull_request:
+    types: [converted_to_draft, ready_for_review]
+
+permissions: {}
+
+jobs:
+  # For forks the read-only run signals ci-report.yml on the default branch.
+  review:
+    if: github.event.review.state != 'commented'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      issues: write
+    concurrency: review-${{ github.event.pull_request.number }}
+    steps:
+      - name: Use only the base branch's label script
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Refresh review status
+        if: github.event.pull_request.head.repo.full_name == github.repository && hashFiles('.github/scripts/pr-labels.cjs') != ''
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { refreshReadiness } = require("./.github/scripts/pr-labels.cjs");
+            await refreshReadiness({ github, core, context, number: context.payload.pull_request.number });

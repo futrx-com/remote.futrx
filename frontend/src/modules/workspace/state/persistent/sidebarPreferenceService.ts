@@ -13,15 +13,29 @@ class SidebarPreferenceService {
     browserStorageService.writeBool(STORAGE_KEYS.sidebarCollapsed, collapsed);
   }
 
-  /** The update card last closed, so it stays closed until something newer. */
-  readDismissedNotice(): string | null {
-    return browserStorageService.readString(STORAGE_KEYS.dismissedUpdateNotice);
+  readDismissedNotices() {
+    // Older builds stored only the last dismissal, prefixed by its type.
+    const legacy = browserStorageService.readString(
+      STORAGE_KEYS.dismissedUpdateNotice,
+    );
+    return {
+      core:
+        browserStorageService.readString(STORAGE_KEYS.dismissedCoreUpdate) ??
+        (legacy?.startsWith("release:")
+          ? legacy.slice("release:".length)
+          : null),
+      apps:
+        browserStorageService.readString(STORAGE_KEYS.dismissedAppUpdates) ??
+        (legacy?.startsWith("apps:") ? legacy.slice("apps:".length) : null),
+    };
   }
 
-  writeDismissedNotice(notice: string): void {
+  writeDismissedNotice(kind: "core" | "apps", version: string): void {
     browserStorageService.writeString(
-      STORAGE_KEYS.dismissedUpdateNotice,
-      notice,
+      kind === "core"
+        ? STORAGE_KEYS.dismissedCoreUpdate
+        : STORAGE_KEYS.dismissedAppUpdates,
+      version,
     );
   }
 
@@ -42,8 +56,12 @@ class SidebarPreferenceService {
     return collapsed;
   }
 
-  writeCollapsedProjects(collapsed: Record<string, boolean>): void {
-    browserStorageService.writeJson(STORAGE_KEYS.collapsedProjects, collapsed);
+  setProjectCollapsed(id: string, collapsed: boolean): void {
+    // Merge at click time so another tab's project choices survive.
+    const projects = this.readCollapsedProjects();
+    if (collapsed) projects[id] = true;
+    else delete projects[id];
+    browserStorageService.writeJson(STORAGE_KEYS.collapsedProjects, projects);
   }
 }
 

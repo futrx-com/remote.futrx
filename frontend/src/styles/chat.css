@@ -287,6 +287,7 @@
     border-radius: 0.625rem;
   }
   .data-table-bar {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -381,23 +382,25 @@
     width: 1%;
   }
   .data-table[data-expanded="true"] {
-    position: fixed;
-    inset: max(1rem, 4vh) max(1rem, 4vw);
-    z-index: 70;
-    margin: 0;
+    min-height: 0;
+    min-width: 0;
+    flex: 1;
+    margin: 4dvh 4vw;
     display: flex;
     flex-direction: column;
     background: rgb(var(--bg-surface-rgb));
     box-shadow: var(--shadow-modal);
   }
   .data-table[data-expanded="true"] .data-table-scroll {
+    min-height: 0;
     flex: 1;
     max-height: none;
   }
   .data-table-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 69;
+    display: flex;
+    z-index: 70;
     background: rgba(0, 0, 0, 0.6);
   }
 

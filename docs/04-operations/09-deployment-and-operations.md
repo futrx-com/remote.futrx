@@ -14,7 +14,7 @@ flowchart TD
     Agents --> Build["Build frontend and Go backend"]
     Build --> Proxy["Render, validate, and reload Caddy"]
     Proxy --> Service["Install and start systemd backend service"]
-    Service --> Health["Poll backend health for up to 30 seconds"]
+    Service --> Health["Poll backend health for up to 30 seconds plus 2 seconds per registered project"]
     Health --> Image["Build reusable LXD workspace image"]
     Image --> SSH["Disable SSH password authentication"]
     SSH --> Heal["Enable minutely LXD IPv4 repair timer"]
@@ -338,8 +338,14 @@ previous service running; rerunning the update resumes at that script, so
 scripts must be retry-safe and must do nothing on a fresh installation.
 
 `host.sh` may ship only in a `MAJOR.MINOR.0` release folder. Every minor
-release reaches a server through the infrastructure updater, while patch-only
-deployments skip this step.
+release reaches a server through the infrastructure updater. Set `"offline": true`
+in the release's `meta.json` when the script needs exclusive access to conversations.
+The updater runs these scripts after the chat import while the “Updating conversations”
+page is serving. A failure keeps that page up for a retry. The application startup
+health check begins after all offline scripts succeed.
+
+**0.44.0** uses the offline phase to move legacy MiniMax data and project homes
+to MiniMax (Codex). Installations with the original startup migration receipt skip the move.
 
 **0.42.0** uses it to move installed applications out of the binary. Remote
 no longer builds in Browser, Code Server, File Manager, Hello Remote, Scheduled
@@ -581,4 +587,4 @@ sudo bash /opt/remote.futrx/infra/upgrade-workspaces.sh --dry-run
 - Updater: [`infra/update.sh`](../../infra/update.sh)
 - Workspace upgrade: [`infra/upgrade-workspaces.sh`](../../infra/upgrade-workspaces.sh)
 - Systemd template: [`infra/templates/remote.futrx.service.tmpl`](../../infra/templates/remote.futrx.service.tmpl)
-- Base-image builder: [`backend/internal/service/container/image/builder.go`](../../backend/internal/service/container/image/builder.go)
+- Base-image builder: [`backend/internal/modules/container/service/image/builder.go`](../../backend/internal/modules/container/service/image/builder.go)

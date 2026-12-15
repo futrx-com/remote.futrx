@@ -4,7 +4,8 @@ The application separates three concerns:
 
 1. Platform identity: who may open `remote.futrx`.
 2. Agent credentials: whether a provider can run, with host-wide onboarding
-   for Claude, Codex, Kimi, and MiniMax, plus a supported project-local sign-in
+   for Claude, Codex, Kimi, and Claude Code or Codex with other providers'
+   models (such as MiniMax), plus a supported project-local sign-in
    flow for Antigravity.
 3. Project membership: which registered users may access a project.
 
@@ -46,7 +47,7 @@ have opted into TOTP 2FA (see below); every other account skips straight from
 
 | Identity | Sign-in | Scope |
 | --- | --- | --- |
-| Local administrator | Email and a password of 12–1024 characters | Cannot be removed or demoted; manages host-wide setup |
+| Local administrator | Email and a password of at least 12 Unicode characters, at most 1024 UTF-8 bytes | Cannot be removed or demoted; manages host-wide setup |
 | Invited administrator | Google OAuth | Admin routes and all projects |
 | Invited member | Google OAuth | Only projects where their email is a member, plus loose chats |
 
@@ -88,6 +89,33 @@ Enrollment issues a TOTP secret (shown as a QR code and as text for manual entry
 
 An account that leaves all four toggles off — the default for every account, including ones that predate this feature — sees byte-for-byte the same login flow, session cookie, and `/auth/me` response as before any of this existed.
 
+## Change a password
+
+In Settings → Security, accounts with a password see a Password card. Enter the
+current password, a different new password, and its confirmation. If 2FA is on,
+also enter an authenticator code or an unused recovery code; a recovery code is
+consumed. Google-only accounts do not see this card.
+
+`POST /api/me/security/password` verifies the current password and required
+second factor before revoking sessions and atomically replacing the password
+hash. The new password must have at least 12 Unicode characters and fit within
+1024 UTF-8 bytes, with no composition rules. Other sessions issued before the
+persisted `sessionsValidAfter` cut-off stop working on their next authenticated
+request; the changing browser receives a fresh session and stays signed in.
+The server compares issue times in nanoseconds. Cookies from older versions
+expire on the first password change. Existing WebSocket connections remain
+open until disconnected. New connections must pass the session check.
+
+Incorrect password or 2FA proof returns 403 without clearing the current browser
+session. Five failed proofs per client IP/account in five minutes block further
+attempts with 429. A failed credential save after revocation leaves the old
+password valid and reports that other sessions were signed out. If only session
+renewal fails after the save, the message says to sign in with the new password.
+
+**Rollback note:** older binaries ignore `sessionsValidAfter`. Rolling back can
+make previously revoked cookies valid again until their original expiry. No
+credential-format migration is needed; `local-admin.json` keeps its shape.
+
 ## Invited user flow
 
 ```mermaid
@@ -112,7 +140,8 @@ User guardrails:
 
 The frontend obtains ordered auth policy and normalized status from
 `GET /api/agent-auth`. Onboarding renders only gate-eligible module cards;
-**Settings → Harnesses** renders every compiled-in module. Managed bindings receive
+**Settings → Harnesses** renders every compiled-in module, with paired
+providers on a separate **Model providers** tab beside **Built-in**. Managed bindings receive
 live normalized status through `/ws/agent-auth/<provider>`, so the UI chooses
 authorization-code, device-code, external-instructions, or no-auth rendering
 from the descriptor rather than provider-specific components. No-auth modules
@@ -138,15 +167,18 @@ flowchart TD
 
 Claude uses an interactive authorization URL plus a pasted code. Codex and Kimi use device-code flows. Credential files are later synchronized into project containers before agent execution.
 
-MiniMax is project-only but uses a host-managed API-key binding for named Token Plan
-subscription keys only. Its global card opens write-only label and key fields, states
-that pay-as-you-go keys are unsupported, and links only to MiniMax's Token Plan
-subscription page. The backend requires the documented `sk-cp-…` prefix and
-validates each submitted key against MiniMax's non-generation Token Plan quota
-endpoint before storing it; rejected keys remain unconfigured. The status
-stream publishes account metadata but never the stored keys. Before setup, the project
-picker lists MiniMax as locked under **Sign in to use** and does not expose its
-models. MiniMax does not satisfy the initial provider gate.
+[Claude Code or Codex with other providers' models](../02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
+such as MiniMax (Claude) and MiniMax (Codex), is project-only but uses a
+host-managed API-key binding for named keys. On the **Model providers** tab of
+**Settings → Harnesses**, an administrator picks Claude Code or
+Codex, then a provider, and enters a write-only label and key; the form links
+to the provider's key page. MiniMax takes a pay-as-you-go or a Token Plan
+(`sk-cp-…`) key. The backend rejects an empty key or one with spaces or
+control characters, then asks the provider whether it takes the key, with a request that generates
+nothing, before storing it; rejected keys remain unconfigured. The status
+stream publishes account metadata but never the stored keys. Until a provider
+has a saved key, the project picker does not list it. These harnesses do not
+satisfy the initial provider gate.
 
 Antigravity is deliberately outside this host-wide flow. Its global card shows
 the module's provider-managed instructions but has no managed login action or
@@ -208,15 +240,15 @@ sequenceDiagram
 
 - Frontend gate: [`frontend/src/modules/auth/ui/AuthGate.tsx`](../../frontend/src/modules/auth/ui/AuthGate.tsx)
 - Frontend harness-auth registry: [`frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts`](../../frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts)
-- Harness module contract and runtime: [`backend/internal/service/harness/module/`](../../backend/internal/service/harness/module/)
-- Harness authentication bindings and lifecycle: [`backend/internal/service/harness/auth/`](../../backend/internal/service/harness/auth/)
-- Harness composition root: [`backend/internal/config/harnesses.go`](../../backend/internal/config/harnesses.go)
-- Agent-auth handler: [`backend/internal/transport/http/handlers/agent_auth_handler.go`](../../backend/internal/transport/http/handlers/agent_auth_handler.go)
+- Harness module contract and runtime: [`backend/internal/modules/harness/service/module/`](../../backend/internal/modules/harness/service/module/)
+- Harness authentication bindings and lifecycle: [`backend/internal/modules/harness/service/auth/`](../../backend/internal/modules/harness/service/auth/)
+- Harness registration: [`backend/internal/modules/harness/integration/builtin/builtin.go`](../../backend/internal/modules/harness/integration/builtin/builtin.go)
+- Agent-auth routes: [`backend/internal/modules/harness/transport/sign_in.go`](../../backend/internal/modules/harness/transport/sign_in.go)
 - Auth middleware: [`backend/internal/core/transport/middleware/auth.go`](../../backend/internal/core/transport/middleware/auth.go)
-- Auth service: [`backend/internal/features/auth/service/service.go`](../../backend/internal/features/auth/service/service.go)
-- TOTP/recovery-code sub-component: [`backend/internal/features/auth/service/twofactor.go`](../../backend/internal/features/auth/service/twofactor.go)
-- Session registry (single-session, history, alert): [`backend/internal/features/auth/service/session_registry.go`](../../backend/internal/features/auth/service/session_registry.go)
-- 2FA challenge and Security-tab handlers: [`backend/internal/features/auth/transport/twofactor.go`](../../backend/internal/features/auth/transport/twofactor.go), [`backend/internal/features/auth/transport/security.go`](../../backend/internal/features/auth/transport/security.go)
-- User directory: [`backend/internal/features/user/`](../../backend/internal/features/user/)
-- Access adapter: [`backend/internal/app/app.go`](../../backend/internal/app/app.go)
+- Auth service: [`backend/internal/modules/auth/service/service.go`](../../backend/internal/modules/auth/service/service.go)
+- TOTP/recovery-code sub-component: [`backend/internal/modules/auth/service/twofactor.go`](../../backend/internal/modules/auth/service/twofactor.go)
+- Session registry (single-session, history, alert): [`backend/internal/modules/auth/service/session_registry.go`](../../backend/internal/modules/auth/service/session_registry.go)
+- 2FA challenge and Security-tab handlers: [`backend/internal/modules/auth/transport/twofactor.go`](../../backend/internal/modules/auth/transport/twofactor.go), [`backend/internal/modules/auth/transport/security.go`](../../backend/internal/modules/auth/transport/security.go)
+- User directory: [`backend/internal/modules/user/`](../../backend/internal/modules/user/)
+- Access adapter: [`backend/cmd/remote/http.go`](../../backend/cmd/remote/http.go)
 - Permissions (registry, evaluator, roles, delegation; see the [developer guide](../dev/permissions.md)): [`backend/internal/core/access/`](../../backend/internal/core/access/)

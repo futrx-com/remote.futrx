@@ -32,7 +32,7 @@ type HostRunner struct {
 // selects every script in this build, which is what an untagged QA or
 // development checkout needs: its binary already contains every change the
 // scripts prepare for.
-func newHostRunner(run hostScript, targetVersion, dataDir string) (*HostRunner, error) {
+func newHostRunner(run hostScript, targetVersion, dataDir string, offline bool) (*HostRunner, error) {
 	var target coreversion.Release
 	if targetVersion != "" {
 		var ok bool
@@ -47,7 +47,7 @@ func newHostRunner(run hostScript, targetVersion, dataDir string) (*HostRunner, 
 	if err != nil {
 		return nil, err
 	}
-	migrations = slices.DeleteFunc(migrations, func(m migration) bool { return m.host == "" })
+	migrations = slices.DeleteFunc(migrations, func(m migration) bool { return m.host == "" || m.offline != offline })
 	return &HostRunner{run, dataDir, filepath.Join(dataDir, "host-migrations"), migrations}, nil
 }
 

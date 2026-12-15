@@ -46,8 +46,9 @@ flowchart LR
 
     Workspace --> Mount["Bind-mounted at /workspace"]
     Homes --> Codex["Mounted at /root/.codex"]
-    Homes --> MiniMax["Mounted at /root/.minimax"]
     Homes --> Claude["Mounted at /root/.claude"]
+    Homes --> WithClaude["Mounted at /root/.withclaude"]
+    Homes --> WithCodex["Mounted at /root/.withcodex"]
     Homes --> Kimi["Mounted at /root/.kimi-code"]
     Homes --> Antigravity["Mounted at /root/.gemini/antigravity-cli"]
     Container --> RootFS["Replaceable root filesystem"]
@@ -102,14 +103,17 @@ instruction and skill targets rather than only the currently selected
 provider's target.
 
 Profiles may also publish non-secret runtime assets for the selected agent.
-MiniMax uses this path for its Codex model catalog; the selected named Token Plan
-subscription key is injected only into that run and is never written into the template.
+Codex with other providers' models (`withcodex-*`, such as MiniMax (Codex))
+uses this path for each provider's Codex model catalog; the selected named API
+key is injected only into that run and is never written into the catalog.
 
 The reusable Ubuntu 24.04 base image contains:
 
-- Node.js 22, Git, SSH client, `jq`, build tools, Python, and GitHub CLI.
-- Claude Code, Codex, Kimi Code, and Antigravity at pinned versions. MiniMax
-  reuses the pinned Codex CLI with an isolated provider configuration.
+- Node.js 24, Git, SSH client, `jq`, build tools, Python, and GitHub CLI.
+- Claude Code, Codex, Kimi Code, and Antigravity at pinned versions. Claude
+  Code and Codex with other providers' models, such as MiniMax (Claude) and
+  MiniMax (Codex), reuse the pinned Claude Code and Codex CLIs with an
+  isolated home per provider.
 
 Launch-time provisioning then:
 
@@ -207,7 +211,7 @@ The current backend deletion path removes the LXD container, project metadata, t
 
 ## Code map
 
-- Project policy: [`backend/internal/features/project/service/service.go`](../../backend/internal/features/project/service/service.go)
-- Container lifecycle: [`backend/internal/service/container/lifecycle/service.go`](../../backend/internal/service/container/lifecycle/service.go)
-- Project handler: [`backend/internal/features/project/transport/handler.go`](../../backend/internal/features/project/transport/handler.go)
+- Project policy: [`backend/internal/modules/project/service/service.go`](../../backend/internal/modules/project/service/service.go)
+- Container lifecycle: [`backend/internal/modules/container/service/lifecycle/service.go`](../../backend/internal/modules/container/service/lifecycle/service.go)
+- Project handler: [`backend/internal/modules/project/transport/handler.go`](../../backend/internal/modules/project/transport/handler.go)
 - Project UI: [`frontend/src/pages/projects/settings`](../../frontend/src/pages/projects/settings)

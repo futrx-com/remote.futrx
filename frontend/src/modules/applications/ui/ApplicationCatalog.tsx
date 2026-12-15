@@ -7,6 +7,7 @@ import type {
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { useApplicationInstallForm } from "@/modules/applications/hooks/useApplicationInstallForm.ts";
 
+import { ApplicationPermissions } from "@/modules/applications/ui/ApplicationPermissions.tsx";
 import { ApplicationInstallRunCard } from "@/modules/applications/ui/ApplicationInstallRunCard.tsx";
 import { Check, Loader, Plus, RotateCcw, Server } from "@/core/ui/icons.tsx";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";
@@ -114,7 +115,7 @@ function InstallDialog({
 
   return (
     <div
-      class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"
+      class="fixed inset-0 z-50 grid grid-rows-[minmax(0,1fr)] place-items-center bg-black/60 safe-dialog"
       onClick={onClose}
     >
       {/* The field list is as long as the application's env[] makes it, so the
@@ -127,7 +128,7 @@ function InstallDialog({
           else void submit(event);
         }}
         onClick={(event) => event.stopPropagation()}
-        class={`${application.env?.some((variable) => variable.format === "json") ? "max-w-2xl" : "max-w-md"} w-full min-w-0 max-h-[calc(100dvh-2rem)] flex flex-col rounded-lg border border-line bg-surface shadow-xl`}
+        class={`${application.env?.some((variable) => variable.format === "json") ? "max-w-2xl" : "max-w-md"} w-full min-w-0 max-h-full flex flex-col rounded-lg border border-line bg-surface shadow-xl`}
       >
         <div class="flex-none flex items-center gap-2 px-4 pt-4 pb-3">
           <Server class="w-4 h-4 text-ink-200" />
@@ -233,6 +234,9 @@ function InstallDialog({
                 </label>
               )}
             </fieldset>
+          )}
+          {!busy && !succeeded && (
+            <ApplicationPermissions application={application} />
           )}
           {run && <ApplicationInstallRunCard run={run} />}
           {run?.state === "running" && controller.error && (

@@ -1,3 +1,5 @@
+import type { AgentPairing } from "@/core/models/auth.ts";
+
 export interface HarnessCapabilityOption {
   value: string;
   label: string;
@@ -48,6 +50,7 @@ export interface AgentProviderCapabilities {
       credentialLabel: string;
     };
   };
+  pairing?: AgentPairing;
   features?: {
     sessions: { resume: boolean; fork: boolean };
     skills: "none" | "slash-command" | "dollar-mention" | "instructions";

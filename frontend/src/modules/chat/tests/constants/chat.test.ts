@@ -4,7 +4,17 @@ import { providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
 
 test("providerDisplayLabel preserves known provider branding", () => {
   assert.equal(providerDisplayLabel("codex"), "Codex");
-  assert.equal(providerDisplayLabel("minimax"), "MiniMax");
+});
+
+test("providerDisplayLabel names a paired harness's vendor and CLI", () => {
+  assert.equal(
+    providerDisplayLabel("withclaude-deepseek"),
+    "Deepseek (Claude)",
+  );
+  assert.equal(
+    providerDisplayLabel("withcodex-openrouter"),
+    "Openrouter (Codex)",
+  );
 });
 
 test("providerDisplayLabel formats future provider identifiers", () => {

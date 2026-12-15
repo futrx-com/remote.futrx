@@ -1,0 +1,5 @@
+{
+  "id": "minimax-to-withcodex",
+  "description": "Move legacy MiniMax accounts, conversations and project homes to MiniMax (Codex).",
+  "offline": true
+}

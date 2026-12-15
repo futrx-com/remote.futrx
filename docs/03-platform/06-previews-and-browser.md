@@ -111,9 +111,9 @@ Preview apps may set and receive their own cookies. Caddy removes only the platf
 
 ## Code map
 
-- App scanning: [`backend/internal/integration/containers/listeners/scanner.go`](../../backend/internal/integration/containers/listeners/scanner.go)
+- App scanning: [`backend/internal/modules/container/integration/listeners/scanner.go`](../../backend/internal/modules/container/integration/listeners/scanner.go)
 - Browser application: [`applications/browser`](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser/)
 - Caddy routes: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)
-- Share links service: [`backend/internal/features/projectshare/service/service.go`](../../backend/internal/features/projectshare/service/service.go)
-- Share links store: [`backend/internal/features/projectshare/storage/store.go`](../../backend/internal/features/projectshare/storage/store.go)
-- Edge share check: [`backend/internal/features/previewaccess/transport/handler.go`](../../backend/internal/features/previewaccess/transport/handler.go)
+- Share links service: [`backend/internal/modules/projectshare/service/service.go`](../../backend/internal/modules/projectshare/service/service.go)
+- Share links store: [`backend/internal/modules/projectshare/storage/store.go`](../../backend/internal/modules/projectshare/storage/store.go)
+- Edge share check: [`backend/internal/modules/previewaccess/transport/handler.go`](../../backend/internal/modules/previewaccess/transport/handler.go)

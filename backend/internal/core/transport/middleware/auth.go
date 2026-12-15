@@ -16,7 +16,7 @@ import (
 )
 
 // Auth gates the API and the WebSockets behind a registered browser session
-// and records who is calling: the caller features read with
+// and records who is calling: the caller modules read with
 // coretransport.RequireCaller, the audit caller, and the permission actor.
 // It can also hold the API closed until the local administrator is set up
 // and an AI provider is signed in.
@@ -27,7 +27,7 @@ type Auth struct {
 	providerAuthPrefixes  []string
 }
 
-// Sessions is the auth feature as the middleware sees it: the browser
+// Sessions is the auth module as the middleware sees it: the browser
 // session a request carries, and who is an administrator or registered.
 type Sessions interface {
 	// Session returns the email and subject of the session r carries, or an
@@ -107,7 +107,7 @@ func (m *Auth) Wrap(next http.Handler) http.Handler {
 			IsAdmin: isAdmin,
 		}
 		r = coreaudit.WithRequestCaller(r, caller)
-		// Feature handlers read who is calling from the context instead of
+		// Module handlers read who is calling from the context instead of
 		// looking the session up again.
 		r = r.WithContext(coretransport.WithCaller(r.Context(), coreaccess.Caller{
 			Email:   strings.ToLower(strings.TrimSpace(email)),

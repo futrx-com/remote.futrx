@@ -7,7 +7,7 @@ import (
 )
 
 // applicationLabel is a DNS label: lowercase letters, digits, and inner
-// hyphens, at most 63 characters. It is the applications feature's rule for a
+// hyphens, at most 63 characters. It is the applications module's rule for a
 // manifest's web subdomain and a project slug, which core may not import.
 var applicationLabel = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
 
