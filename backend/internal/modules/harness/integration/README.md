@@ -14,11 +14,27 @@ and errors) stays in its folder here.
 | [`withcodex/`](withcodex/) | Codex with other vendors' models, on the adapter contract: one paired harness per vendor, such as "DeepSeek (Codex)", running the app-server protocol from `codex/` against the vendor's Responses endpoint with the vendor's key, a published model catalog that leaves reasoning to the vendor, and a home of its own inside the family's one persistent folder, `/root/.withcodex`. |
 | [`vendors/`](vendors/) | The catalog of model vendors users run with their own API key: each vendor's key page and check, its Anthropic-compatible endpoint for `withclaude/`, its Responses endpoint for `withcodex/`, and the models at each. Adding a vendor here adds its harnesses |
 | [`kimi/`](kimi/) | Kimi Code, on the adapter contract: print-mode runs through the `runner` bridge, device-code sign-in with saved accounts whose login is a folder, context export over ACP and `kimi vis` |
+| [`opencode/`](opencode/) | OpenCode via [ACP](https://opencode.ai/docs/cli/acp/), with streamed replies, tool approvals, plan mode, usage and session resume |
 | [`antigravity/`](antigravity/) | Antigravity (`agy`), the first harness on the adapter contract: stream-json runs through the `runner` bridge, Google sign-in from the browser with saved accounts, each run with a `HOME` of its own, plugins |
 | [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
 | [`runtime/`](runtime/) | The process and container command mechanics the bridge uses: `Target`, container commands, `Converse`, and account home scopes |
 | [`runner/`](runner/) | Runs a CLI through its `service/adapter` contract: `NewFactory`, the bridge to a `module.Factory`; a `Session` per process; and a `Machine` for work outside a run. Antigravity, Claude, and Kimi run through it |
 | [`process/`](process/) | Starts the CLIs' login commands on the host, on a pseudo-terminal when needed |
+
+## Using OpenCode
+
+Choose OpenCode in a host or project chat. For models that need a provider
+login, run `opencode auth login` on the host for loose chats or in the
+project terminal for that project. Use `opencode models` there to check
+the available model IDs. Auto uses the session's configured model.
+OpenCode reads the workspace's `AGENTS.md` and Remote supplies platform
+instructions and the names of selected skills with the prompt.
+
+Each project keeps its own OpenCode data in `/root/.local/share/opencode`
+across container replacements. Remote leaves sign-in to the CLI and does
+not copy host credentials into projects or use this login for onboarding.
+An approval applies to one tool request, including when the UI offers a
+session grant. OpenCode's persistent approval would extend beyond that scope.
 
 ## How a harness works
 

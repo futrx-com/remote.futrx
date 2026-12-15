@@ -31,7 +31,7 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 			t.Fatalf("descriptor %q has no aligned profile", descriptor.ID)
 		}
 	}
-	want := []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderKimi, service.ProviderAntigravity}
+	want := []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderKimi, service.ProviderOpenCode, service.ProviderAntigravity}
 	for _, vendor := range withclaude.Vendors() {
 		want = append(want, service.ProviderID("withclaude-"+vendor.ID))
 	}
@@ -59,7 +59,7 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 	for index, profile := range hostProfiles {
 		hostIDs[index] = profile.ID
 	}
-	if !slices.Equal(hostIDs, []string{"claude", "codex", "kimi", "antigravity"}) {
+	if !slices.Equal(hostIDs, []string{"claude", "codex", "kimi", "opencode", "antigravity"}) {
 		t.Fatalf("host profile order = %v", hostIDs)
 	}
 	antigravityCLI := hostProfiles[len(hostProfiles)-1].CLI
