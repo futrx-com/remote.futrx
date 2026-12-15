@@ -33,8 +33,9 @@ var (
 )
 
 // ErrGiverAccountUnavailable is returned when the account that holds a
-// chat's history is gone or no longer usable by the sender, so the history
-// cannot be handed to another harness or account.
+// chat's history is gone or not usable by the sender and the receiver must
+// continue from that account's home, which Remote's records cannot rebuild.
+// Any other handoff falls back to Remote's records of the chat.
 var ErrGiverAccountUnavailable = errors.New("the original handoff account is unavailable: this chat's history belongs to an account you can no longer use; restore access to it, or start a new chat")
 
 // ErrHandoffKeptOverflowing is returned when a receiver rejected a handoff

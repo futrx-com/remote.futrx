@@ -269,27 +269,44 @@ func (h *Handoff) RetryAfterOverflow(err error) bool {
 	return true
 }
 
+// giverUnavailable reports why the sender may not use the giver's account,
+// or nil when it may.
+func (h *Handoff) giverUnavailable(ctx context.Context, src chat.NativeSource) error {
+	if h.compaction.deps.Accounts == nil {
+		return nil
+	}
+	account, err := h.compaction.deps.Accounts.Resolve(ctx, src.Provider, src.AccountID)
+	if err != nil {
+		return fmt.Errorf("%w: %w", run.ErrGiverAccountUnavailable, err)
+	}
+	if account != src.AccountID {
+		return run.ErrGiverAccountUnavailable
+	}
+	return nil
+}
+
 // giverHistory reads the giver's native context and the retained turns after
 // it. A completed checkpoint covers only a prefix when the giver accepted or
 // produced more data before an interruption. Read the remainder on demand.
 func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, dst harnessservice.RunRequest) (json.RawMessage, error) {
 	src := *prepared.Source
-	// Conversation material belongs to the account that produced it: without
-	// access to the giver's account, none of its history is handed over.
-	if h.compaction.deps.Accounts != nil {
-		account, err := h.compaction.deps.Accounts.Resolve(ctx, src.Provider, src.AccountID)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %w", run.ErrGiverAccountUnavailable, err)
-		}
-		if account != src.AccountID {
-			return nil, run.ErrGiverAccountUnavailable
-		}
+	// The giver's native context belongs to the account that produced it. A
+	// sender who cannot use that account, such as another member of a shared
+	// chat, gets none of it: no export, no giver compaction. The receiver gets
+	// Remote's records of the chat instead, which every participant already
+	// reads. An account home cannot be rebuilt from those records.
+	unavailable := h.giverUnavailable(ctx, src)
+	if unavailable != nil && dst.RequireAccountHome {
+		return nil, unavailable
 	}
 	if h.source != src {
 		h.source = src
 		h.child = h.compaction.newCompactor(dst, src)
 		h.direct, h.compacted, h.incoming, h.tail, h.unseen = nil, nil, nil, nil, nil
 		h.retryCompacted, h.triedGiver = false, false
+	}
+	if unavailable != nil {
+		h.child, h.direct, h.compacted = nil, nil, nil
 	}
 	if h.child != nil && h.direct == nil {
 		snapshot, err := readExport(ctx, src, h.child.Read, nil)

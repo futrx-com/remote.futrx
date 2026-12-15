@@ -1097,13 +1097,17 @@ func TestMissingNativeSourceUsesVerifiedBranchRange(t *testing.T) {
 			case "no export":
 				f.claude.noExport = true
 			case "access denied":
-				f.claude.noExport = true
+				// Another chat member's giver account: its native
+				// context is never read, Remote's records are handed over.
 				f.compaction = runservice.NewCompaction(runservice.CompactionDependencies{Providers: f.harnesses, Accounts: unavailableGiverAccount{}})
 			case "invalid export":
 				f.claude.directRows = json.RawMessage(`[{}]`)
 			}
 			err := f.run(t, f.codex.id, "receiver", "resume here")
-			if problem == "access denied" || problem == "invalid export" {
+			if problem == "access denied" && len(f.claude.exports) != 0 {
+				t.Fatal("read the native context of an account the sender cannot use")
+			}
+			if problem == "invalid export" {
 				if err == nil || len(f.codex.requests) != 1 {
 					t.Fatal("untrusted source reached the receiver")
 				}
