@@ -16,7 +16,7 @@ Use `useGlobalApplications` for platform administration or `useProjectApplicatio
 
 - [`useExtensions`](hooks/useExtensions.ts) starts the host when the signed-in workspace is enabled. [`extensionHost.ts`](state/memory/extensionHost.ts) fetches installed extensions through the applications API, loads each entry module and stylesheet, and calls the entry's default export or `activate` function. It syncs again when the tab becomes visible and drops registrations when an application disappears.
 - [`extensionStore.ts`](state/memory/extensionStore.ts) holds slot contributions, drawer registrations, and application visibility in memory. [`useActiveProjectExtensions`](hooks/useActiveProjectExtensions.ts) updates the active project. Global contributions can appear across the workspace, while project contributions follow the active project.
-- [`useExtensionContributions`](hooks/useExtensionContributions.ts) and [`useExtensionDrawers`](hooks/useExtensionDrawers.ts) expose the registry to Remote's UI. [`ExtensionSlot`](ui/ExtensionSlot.tsx) mounts a contribution in a host DOM node. The host also clears app-owned file openers and event handlers when an extension unloads.
+- [`useExtensionContributions`](hooks/useExtensionContributions.ts) and [`useExtensionDrawers`](hooks/useExtensionDrawers.ts) expose the registry to Remote's UI. [`ExtensionSlot`](ui/web/ExtensionSlot.tsx) mounts a contribution in a host DOM node. The host also clears app-owned file openers and event handlers when an extension unloads.
 
 ## Extension interface
 

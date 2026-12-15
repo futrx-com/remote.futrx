@@ -18,29 +18,19 @@
 --------------------------------------------------------------------------- */
 :root,
 html[data-theme="dark"] {
+  @remote-theme dark;
   color-scheme: dark;
 
   /* Keep the application mark blue. Use muted teal for interactive accents. */
   --brand-text: 142 204 187;
 
-  --bg-app-rgb: 12 13 15;
-  --bg-sidebar-rgb: 12 13 15;
-  --bg-canvas-rgb: 16 17 20;
-  --bg-surface-rgb: 23 24 28;
-  --bg-raised-rgb: 34 36 41;
   --bg-inset-rgb: 13 14 17;
 
-  --fg-bright: 241 243 246;
-  --fg: 222 225 230;
   --fg-dim: 197 202 209;
-  --fg-muted: 169 175 185;
-  --fg-subtle: 149 156 168;
   --fg-faint: 68 73 82;
 
-  --line: rgba(255, 255, 255, 0.065);
   --line-strong: rgba(255, 255, 255, 0.11);
   --tint: rgba(255, 255, 255, 0.03);
-  --tint-strong: rgba(255, 255, 255, 0.06);
   --tint-active: rgba(255, 255, 255, 0.09);
 
   /* Placeholder material. The base is the resting fill; the sheen is the light
@@ -51,29 +41,21 @@ html[data-theme="dark"] {
   --skeleton-sheen: rgba(255, 255, 255, 0.3);
   --skeleton-sheen-soft: rgba(255, 255, 255, 0.09);
 
-  --accent-blue: 32 112 94;
   --accent-green: 123 216 143;
-  --accent-red: 255 128 120;
   --accent-yellow: 232 192 118;
   --accent-orange: 240 164 93;
   --accent-purple: 184 168 255;
-  /* Text/iconography that sits on top of a filled accent. */
-  --on-accent: 255 255 255;
 
   /* Translucent material for chrome that content scrolls beneath. */
   --material: rgb(var(--bg-canvas-rgb) / 0.85);
   --material-solid: rgb(var(--bg-canvas-rgb));
   --bubble: #25272c;
-  --link: #8eccbb;
-  --composer-bg: #1b1d21;
-  --composer-edge: rgba(255, 255, 255, 0.1);
   --composer-highlight: rgba(255, 255, 255, 0);
 
   --shadow-pop:
     0 12px 32px -8px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.04);
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-composer: 0 12px 32px -18px rgba(0, 0, 0, 0.9);
 
   --scrollbar-thumb: rgba(255, 255, 255, 0.14);
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.24);
@@ -99,28 +81,18 @@ html[data-theme="dark"] {
 }
 
 html[data-theme="light"] {
+  @remote-theme light;
   color-scheme: light;
 
   --brand-text: 30 99 84;
 
-  --bg-app-rgb: 223 227 230;
-  --bg-sidebar-rgb: var(--bg-app-rgb);
-  --bg-canvas-rgb: 233 235 237;
-  --bg-surface-rgb: 238 240 242;
-  --bg-raised-rgb: 243 245 246;
   --bg-inset-rgb: 226 229 232;
 
-  --fg-bright: 40 45 51;
-  --fg: 51 57 64;
   --fg-dim: 65 72 80;
-  --fg-muted: 79 87 96;
-  --fg-subtle: 87 95 105;
   --fg-faint: 163 170 178;
 
-  --line: rgba(0, 0, 0, 0.075);
   --line-strong: rgba(0, 0, 0, 0.13);
   --tint: rgba(0, 0, 0, 0.025);
-  --tint-strong: rgba(0, 0, 0, 0.045);
   --tint-active: rgba(0, 0, 0, 0.075);
 
   /* Same idea inverted: the fill darkens the page, the sheen lifts back toward
@@ -130,20 +102,14 @@ html[data-theme="light"] {
   --skeleton-sheen: rgba(255, 255, 255, 0.6);
   --skeleton-sheen-soft: rgba(255, 255, 255, 0.18);
 
-  --accent-blue: 32 112 94;
   --accent-green: 23 116 52;
-  --accent-red: 194 30 42;
   --accent-yellow: 138 90 0;
   --accent-orange: 188 76 0;
   --accent-purple: 102 57 186;
-  --on-accent: 255 255 255;
 
   --material: rgb(var(--bg-canvas-rgb) / 0.84);
   --material-solid: rgb(var(--bg-canvas-rgb));
   --bubble: #dce1e5;
-  --link: #1e6354;
-  --composer-bg: rgb(var(--bg-raised-rgb));
-  --composer-edge: rgba(0, 0, 0, 0.11);
   --composer-highlight: rgba(255, 255, 255, 0.45);
 
   --shadow-pop:
@@ -151,7 +117,6 @@ html[data-theme="light"] {
   --shadow-modal:
     0 24px 64px rgba(15, 20, 28, 0.18), 0 2px 8px rgba(15, 20, 28, 0.08);
   --shadow-card: 0 1px 2px rgba(15, 20, 28, 0.05);
-  --shadow-composer: 0 10px 28px -18px rgba(0, 0, 0, 0.22);
 
   --scrollbar-thumb: rgba(15, 20, 28, 0.18);
   --scrollbar-thumb-hover: rgba(15, 20, 28, 0.3);

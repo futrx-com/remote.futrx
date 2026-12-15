@@ -1,7 +1,7 @@
 import { createContext } from "preact";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { ProjectContainersController } from "@/modules/projects/hooks/useProjectContainersController.ts";
-import type { SecretDraft } from "@/modules/projects/ui/project-containers/ProjectSecretsSection.tsx";
+import type { SecretDraft } from "@/modules/projects/ui/web/project-containers/ProjectSecretsSection.tsx";
 
 /** What every project settings page shares, owned by the layout. */
 export interface ProjectSettingsContextValue {

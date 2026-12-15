@@ -33,6 +33,9 @@ const MaxRequestBytes = 1 << 16
 const (
 	SignInMethodPassword             = "password"
 	SignInMethodGoogle               = "google"
+	SignInMethodApple                = "apple"
+	SignInMethodAppleTOTP            = "apple+totp"
+	SignInMethodAppleRecoveryCode    = "apple+recovery-code"
 	SignInMethodPasswordTOTP         = "password+totp"
 	SignInMethodGoogleTOTP           = "google+totp"
 	SignInMethodPasswordRecoveryCode = "password+recovery-code"

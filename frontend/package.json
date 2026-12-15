@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "dev:mobile": "node scripts/mobile.mjs start",
+    "build:mobile": "node scripts/mobile.mjs export",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -144,7 +144,7 @@ const ENTRIES: Entry[] = [
     pattern: /^ui\/ holds only \.tsx$/,
     section: "Modules",
     quote:
-      "Preact markup and effects tied to a component's own rendering or lifecycle. Use `.tsx` files.",
+      "Reusable Preact components and effects tied to their rendering or lifecycle. Use `.tsx` files.",
     explain: () => ({
       title: "Non-component file in `ui/`",
       why: "`ui/` holds only `.tsx` components.",
@@ -204,13 +204,13 @@ const ENTRIES: Entry[] = [
     }),
   },
   {
-    pattern: /^module layout: (\S+) belongs in src\/pages\/$/,
+    pattern: /^module layout: (\S+) belongs in src\/screens\/(web|mobile)\/$/,
     section: "Entry points and pages",
-    quote: "Give every top-level page area a folder under `src/pages/`.",
+    quote: "Give every top-level page area a folder under `src/screens/web/`.",
     explain: ([, path]) => ({
       title: `Pages inside a module: \`${path}\``,
-      why: "Route screens live in `src/pages/`, not inside a module.",
-      fix: "Move them to `src/pages/` and render the module's UI from there.",
+      why: "Route screens are grouped by platform under `src/screens/`.",
+      fix: "Move the screen to its platform directory under `src/screens/` and render the module's UI from there.",
     }),
   },
 

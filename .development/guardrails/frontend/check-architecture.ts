@@ -101,7 +101,7 @@ const color = process.stdout.isTTY
       bold: (s: string) => s,
     };
 
-/** "modules/chat/ui/X.tsx: rule (target)" → file and the rest. */
+/** "modules/chat/ui/web/X.tsx: rule (target)" → file and the rest. */
 function split(entry: string): { file: string; rule: string } {
   const at = entry.indexOf(": ");
   return { file: entry.slice(0, at), rule: entry.slice(at + 2) };

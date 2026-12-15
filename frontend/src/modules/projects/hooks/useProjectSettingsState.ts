@@ -4,7 +4,7 @@ import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { useProjectContainersController } from "@/modules/projects/hooks/useProjectContainersController.ts";
 import { projectService } from "@/modules/projects/services/projectService.ts";
-import type { SecretDraft } from "@/modules/projects/ui/project-containers/ProjectSecretsSection.tsx";
+import type { SecretDraft } from "@/modules/projects/ui/web/project-containers/ProjectSecretsSection.tsx";
 import type { ProjectSettingsContextValue } from "@/modules/projects/state/memory/ProjectSettingsContext.ts";
 
 /**

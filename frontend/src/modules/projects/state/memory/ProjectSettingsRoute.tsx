@@ -1,7 +1,7 @@
 import type { VNode } from "preact";
 import { ProjectSettingsContext } from "@/modules/projects/state/memory/ProjectSettingsContext.ts";
 import { useProjectSettingsState } from "@/modules/projects/hooks/useProjectSettingsState.ts";
-import { ProjectSettingsLayout } from "@/modules/projects/ui/settings/ProjectSettingsLayout.tsx";
+import { ProjectSettingsLayout } from "@/modules/projects/ui/web/settings/ProjectSettingsLayout.tsx";
 
 /** `/projects/:projectId/settings/*`: the shared project state around its frame. */
 export function ProjectSettingsRoute({ children }: { children?: VNode[] }) {

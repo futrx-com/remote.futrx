@@ -25,7 +25,7 @@ const LAYERS = [
   "models",
   "constants",
 ];
-const ui = ["module-ui", "core-ui", "core-layouts", "pages"];
+const ui = ["module-ui", "core-ui", "core-layouts", "screens"];
 const services = ["module-services", "core-services"];
 const state = ["module-state", "core-state"];
 const transport = ["module-transport", "core-transport"];
@@ -59,7 +59,7 @@ export default tseslint.config(
         ...LAYERS.flatMap(layer),
         { type: "core-errors", pattern: "src/core/errors" },
         { type: "core-layouts", pattern: "src/core/layouts" },
-        { type: "pages", pattern: "src/pages" },
+        { type: "screens", pattern: "src/screens" },
       ],
     },
     rules: {

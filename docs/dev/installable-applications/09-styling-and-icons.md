@@ -139,7 +139,7 @@ this a non-issue.
 
 Anything unrecognised falls back to a generic server mark. The mapping is
 `BUILT_IN` in
-[`frontend/src/modules/applications/ui/AppIcon.tsx`](../../../frontend/src/modules/applications/ui/AppIcon.tsx).
+[`frontend/src/modules/applications/ui/web/AppIcon.tsx`](../../../frontend/src/modules/applications/ui/web/AppIcon.tsx).
 
 ### Shipping your own
 

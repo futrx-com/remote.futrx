@@ -27,7 +27,9 @@ export const BASELINE_PATH = fileURLToPath(
   new URL("./architecture-baseline.json", import.meta.url),
 );
 const REQUIRED_LAYERS = [
-  "ui",
+  "ui/web",
+  "ui/mobile",
+  "ui/desktop",
   "hooks",
   "services",
   "state",
@@ -81,8 +83,12 @@ export async function layoutProblems(): Promise<string[]> {
       if (!ALLOWED_TOP_LEVEL.has(entry))
         problems.push(`modules/${name}/${entry} is not a layer`);
     }
-    if (existsSync(join(base, "ui", "pages")))
-      problems.push(`modules/${name}/ui/pages belongs in src/pages/`);
+    if (existsSync(join(base, "ui", "web", "pages")))
+      problems.push(`modules/${name}/ui/web/pages belongs in src/screens/web/`);
+    if (existsSync(join(base, "ui", "mobile", "Screen.tsx")))
+      problems.push(
+        `modules/${name}/ui/mobile/Screen.tsx belongs in src/screens/mobile/`,
+      );
   }
   return problems;
 }
@@ -129,7 +135,11 @@ export async function locatedViolations(): Promise<
         line: node ? lineOf(file.module, node) : null,
       });
 
-    if (layer === "ui" && !file.path.endsWith(".tsx"))
+    if (
+      layer === "ui" &&
+      file.segments[3] !== "mobile" &&
+      !file.path.endsWith(".tsx")
+    )
       add("ui/ holds only .tsx");
     if (layer === "hooks" && !basename(file.path).startsWith("use"))
       add("hooks/ holds only use* hooks");
@@ -228,7 +238,7 @@ function serviceState(
 function layerOf(file: Source): string | null {
   if (file.segments[0] === "modules") return file.segments[2] ?? null;
   if (file.segments[0] === "core") return file.segments[1] ?? null;
-  if (file.segments[0] === "pages") return "ui";
+  if (file.segments[0] === "screens") return "ui";
   return null;
 }
 

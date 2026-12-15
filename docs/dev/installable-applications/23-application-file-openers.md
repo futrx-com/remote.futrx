@@ -30,7 +30,7 @@ The destination HTTP route enforces filesystem containment and membership.
 
 - [applications/file-manager/](https://github.com/futrx-com/remote-applications/tree/main/applications/f/file-manager/)
 - [frontend/src/core/state/memory/openWorkspaceFile.ts](../../../frontend/src/core/state/memory/openWorkspaceFile.ts)
-- [frontend/src/modules/chat/ui/ChatContainer.tsx](../../../frontend/src/modules/chat/ui/ChatContainer.tsx)
+- [frontend/src/modules/chat/ui/web/ChatContainer.tsx](../../../frontend/src/modules/chat/ui/web/ChatContainer.tsx)
 - [frontend/src/modules/applications/state/memory/extensionApi.ts](../../../frontend/src/modules/applications/state/memory/extensionApi.ts)
 - [frontend/src/modules/applications/state/memory/extensionHost.ts](../../../frontend/src/modules/applications/state/memory/extensionHost.ts)
 - [frontend/src/modules/workspace/constants/workspace.ts](../../../frontend/src/modules/workspace/constants/workspace.ts)
@@ -41,10 +41,10 @@ The destination HTTP route enforces filesystem containment and membership.
 - [frontend/src/modules/chat/tests/services/workspaceLinkService.test.ts](../../../frontend/src/modules/chat/tests/services/workspaceLinkService.test.ts)
 - [frontend/src/modules/chat/services/workspaceLinkService.ts](../../../frontend/src/modules/chat/services/workspaceLinkService.ts)
 - [frontend/src/modules/applications/hooks/useWorkspaceFileUrl.ts](../../../frontend/src/modules/applications/hooks/useWorkspaceFileUrl.ts)
-- [frontend/src/modules/chat/ui/header/WorkspaceActions.tsx](../../../frontend/src/modules/chat/ui/header/WorkspaceActions.tsx)
-- [frontend/src/modules/chat/ui/markdown/Markdown.tsx](../../../frontend/src/modules/chat/ui/markdown/Markdown.tsx)
-- [frontend/src/modules/chat/ui/markdown/inlineParser.tsx](../../../frontend/src/modules/chat/ui/markdown/inlineParser.tsx)
-- [frontend/src/modules/chat/ui/messages/AttachmentPreviews.tsx](../../../frontend/src/modules/chat/ui/messages/AttachmentPreviews.tsx)
+- [frontend/src/modules/chat/ui/web/header/WorkspaceActions.tsx](../../../frontend/src/modules/chat/ui/web/header/WorkspaceActions.tsx)
+- [frontend/src/modules/chat/ui/web/markdown/Markdown.tsx](../../../frontend/src/modules/chat/ui/web/markdown/Markdown.tsx)
+- [frontend/src/modules/chat/ui/web/markdown/inlineParser.tsx](../../../frontend/src/modules/chat/ui/web/markdown/inlineParser.tsx)
+- [frontend/src/modules/chat/ui/web/messages/AttachmentPreviews.tsx](../../../frontend/src/modules/chat/ui/web/messages/AttachmentPreviews.tsx)
 
 The included unit tests verify decisions and generated requests/commands.
 No live container installation, authenticated browser flow, or QA deployment

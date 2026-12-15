@@ -3,7 +3,7 @@ import { Route, Router, lazy } from "preact-iso";
 // Pages load lazily so the sign-in screens stay small; AuthGate fetches them
 // alongside the workspace shell once the gate opens.
 const ChatPage = lazy(() =>
-  import("@/pages/chat/page.tsx").then((m) => m.ChatPage),
+  import("@/screens/web/chat/screen.tsx").then((m) => m.ChatPage),
 );
 
 const GlobalSettingsLayout = lazy(() =>
@@ -12,48 +12,54 @@ const GlobalSettingsLayout = lazy(() =>
   ),
 );
 const AppearanceSettingsPage = lazy(() =>
-  import("@/pages/settings/appearance.tsx").then(
+  import("@/screens/web/settings/appearance.tsx").then(
     (m) => m.AppearanceSettingsPage,
   ),
 );
 const NotificationsSettingsPage = lazy(() =>
-  import("@/pages/settings/notifications.tsx").then(
+  import("@/screens/web/settings/notifications.tsx").then(
     (m) => m.NotificationsSettingsPage,
   ),
 );
 const HarnessesSettingsPage = lazy(() =>
-  import("@/pages/settings/harnesses.tsx").then((m) => m.HarnessesSettingsPage),
+  import("@/screens/web/settings/harnesses.tsx").then(
+    (m) => m.HarnessesSettingsPage,
+  ),
 );
 const UsageSettingsPage = lazy(() =>
-  import("@/pages/settings/usage.tsx").then((m) => m.UsageSettingsPage),
+  import("@/screens/web/settings/usage.tsx").then((m) => m.UsageSettingsPage),
 );
 const UsersSettingsPage = lazy(() =>
-  import("@/pages/settings/users.tsx").then((m) => m.UsersSettingsPage),
+  import("@/screens/web/settings/users.tsx").then((m) => m.UsersSettingsPage),
 );
 const PermissionsSettingsPage = lazy(() =>
-  import("@/pages/settings/permissions.tsx").then(
+  import("@/screens/web/settings/permissions.tsx").then(
     (m) => m.PermissionsSettingsPage,
   ),
 );
 const AuditSettingsPage = lazy(() =>
-  import("@/pages/settings/audit.tsx").then((m) => m.AuditSettingsPage),
+  import("@/screens/web/settings/audit.tsx").then((m) => m.AuditSettingsPage),
 );
 const SecuritySettingsPage = lazy(() =>
-  import("@/pages/settings/security.tsx").then((m) => m.SecuritySettingsPage),
+  import("@/screens/web/settings/security.tsx").then(
+    (m) => m.SecuritySettingsPage,
+  ),
 );
 const ApplicationsSettingsPage = lazy(() =>
-  import("@/pages/settings/applications.tsx").then(
+  import("@/screens/web/settings/applications.tsx").then(
     (m) => m.ApplicationsSettingsPage,
   ),
 );
 const UpdatesSettingsPage = lazy(() =>
-  import("@/pages/settings/updates.tsx").then((m) => m.UpdatesSettingsPage),
+  import("@/screens/web/settings/updates.tsx").then(
+    (m) => m.UpdatesSettingsPage,
+  ),
 );
 const InfoSettingsPage = lazy(() =>
-  import("@/pages/settings/info.tsx").then((m) => m.InfoSettingsPage),
+  import("@/screens/web/settings/info.tsx").then((m) => m.InfoSettingsPage),
 );
 const EmailSettingsPage = lazy(() =>
-  import("@/pages/settings/email.tsx").then((m) => m.EmailSettingsPage),
+  import("@/screens/web/settings/email.tsx").then((m) => m.EmailSettingsPage),
 );
 
 const ProjectSettingsRoute = lazy(() =>
@@ -62,25 +68,27 @@ const ProjectSettingsRoute = lazy(() =>
   ),
 );
 const ProjectInfoPage = lazy(() =>
-  import("@/pages/projects/settings/info.tsx").then((m) => m.ProjectInfoPage),
+  import("@/screens/web/projects/settings/info.tsx").then(
+    (m) => m.ProjectInfoPage,
+  ),
 );
 const ProjectGeneralPage = lazy(() =>
-  import("@/pages/projects/settings/general.tsx").then(
+  import("@/screens/web/projects/settings/general.tsx").then(
     (m) => m.ProjectGeneralPage,
   ),
 );
 const ProjectSecretsPage = lazy(() =>
-  import("@/pages/projects/settings/secrets.tsx").then(
+  import("@/screens/web/projects/settings/secrets.tsx").then(
     (m) => m.ProjectSecretsPage,
   ),
 );
 const ProjectApplicationsPage = lazy(() =>
-  import("@/pages/projects/settings/applications.tsx").then(
+  import("@/screens/web/projects/settings/applications.tsx").then(
     (m) => m.ProjectApplicationsPage,
   ),
 );
 const ProjectSharingPage = lazy(() =>
-  import("@/pages/projects/settings/sharing.tsx").then(
+  import("@/screens/web/projects/settings/sharing.tsx").then(
     (m) => m.ProjectSharingPage,
   ),
 );

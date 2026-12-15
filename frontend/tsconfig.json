@@ -29,6 +29,13 @@
       "react-dom": ["./node_modules/preact/compat/"]
     }
   },
+  "exclude": [
+    "src/modules/*/ui/mobile",
+    "src/modules/*/ui/desktop",
+    "src/screens/mobile",
+    "src/screens/desktop",
+    "src/modules/auth/hooks/useMobileLogin.ts"
+  ],
   "include": [
     "src",
     "scripts",

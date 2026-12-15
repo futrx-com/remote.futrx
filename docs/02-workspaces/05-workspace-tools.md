@@ -98,7 +98,7 @@ line and column. Without one, the file downloads.
 - File Manager application: [`applications/file-manager/`](https://github.com/futrx-com/remote-applications/tree/main/applications/f/file-manager/)
 - Shared chat file retrieval: [`backend/internal/modules/workspacefiles/service/service.go`](../../backend/internal/modules/workspacefiles/service/service.go)
 - Terminal application: [`applications/terminal/`](https://github.com/futrx-com/remote-applications/tree/main/applications/t/terminal/)
-- Extension drawer host: [`frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx`](../../frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx)
+- Extension drawer host: [`frontend/src/modules/chat/ui/web/extensions/ExtensionDrawer.tsx`](../../frontend/src/modules/chat/ui/web/extensions/ExtensionDrawer.tsx)
 - Git History application: [`applications/git-history/`](https://github.com/futrx-com/remote-applications/tree/main/applications/g/git-history/)
 - Application web routes: [`backend/internal/modules/applications/transport/web.go`](../../backend/internal/modules/applications/transport/web.go)
 - Schedules UI: [`applications/scheduled-tasks/ui/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/ui/)

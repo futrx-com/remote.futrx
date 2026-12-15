@@ -146,10 +146,10 @@ limits, and restart behavior.
 ```mermaid
 flowchart TB
     subgraph Frontend["frontend/src"]
-        FE_Section["modules/applications/ui/ApplicationsSection.tsx"]
-        FE_Catalog["modules/applications/ui/ApplicationCatalog.tsx"]
-        FE_Installed["modules/applications/ui/InstalledApplications.tsx"]
-        FE_Packages["modules/applications/ui/ApplicationPackages.tsx"]
+        FE_Section["modules/applications/ui/web/ApplicationsSection.tsx"]
+        FE_Catalog["modules/applications/ui/web/ApplicationCatalog.tsx"]
+        FE_Installed["modules/applications/ui/web/InstalledApplications.tsx"]
+        FE_Packages["modules/applications/ui/web/ApplicationPackages.tsx"]
         FE_Hook["modules/applications/hooks/useApplications.ts"]
         FE_Api["modules/applications/transport/http/applicationsApi.ts<br/>modules/applications/transport/http/projectApplicationsApi.ts"]
         FE_ExtHost["modules/applications/state/memory/extensionHost.ts"]
@@ -257,7 +257,7 @@ and call its application's backend.
 
 The [extension store](../../../frontend/src/modules/applications/state/memory/extensionStore.ts)
 keeps track of what each extension registered. When the chat header or another
-part of the app opens a [slot](../../../frontend/src/modules/applications/ui/ExtensionSlot.tsx),
+part of the app opens a [slot](../../../frontend/src/modules/applications/ui/web/ExtensionSlot.tsx),
 it adds the matching buttons or other controls to the DOM.
 The [slot reference](05-slots.md) lists the available locations.
 Drawer contributions open alongside chat and remember their width.
