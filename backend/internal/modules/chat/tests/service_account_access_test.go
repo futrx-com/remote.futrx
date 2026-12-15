@@ -165,3 +165,27 @@ func TestChatAccountSelectionDeniesCreateForkAndChangesBeforeWrites(t *testing.T
 		}
 	}
 }
+
+func TestChatCreateExplainsAnUnassignedAgentAccount(t *testing.T) {
+	repo := &forkRepository{}
+	policy := &deniedAccountSelection{}
+	svc := service.New(repo, nil, nil, service.WithAccountAccess(policy))
+	ctx := coreaccess.ContextWithSystemActor(context.Background())
+	_, err := svc.Create(ctx, service.CreateInput{Provider: chat.ProviderCodex})
+	var unavailable *chat.AccountUnavailableError
+	if !errors.As(err, &unavailable) {
+		t.Fatalf("create = %v, want an AccountUnavailableError", err)
+	}
+	if unavailable.Provider != chat.ProviderCodex {
+		t.Fatalf("provider = %q", unavailable.Provider)
+	}
+	if !errors.Is(err, coreaccess.ErrDenied) || !service.IsPermissionDenied(err) {
+		t.Fatal("the explained refusal no longer reads as a permission denial")
+	}
+	if want := "no codex account is assigned to you; connect one in Settings or choose another agent"; err.Error() != want {
+		t.Fatalf("message = %q, want %q", err.Error(), want)
+	}
+	if repo.created.ID != "" {
+		t.Fatal("refused create wrote a chat")
+	}
+}

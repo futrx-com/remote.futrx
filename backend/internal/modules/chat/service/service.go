@@ -896,6 +896,9 @@ func (s *Service) requireAccount(ctx context.Context, provider chat.Provider, id
 		return nil
 	}
 	_, err := s.accountAccess.Resolve(ctx, harnessservice.ProviderID(provider), id)
+	if errors.Is(err, coreaccess.ErrDenied) {
+		return &chat.AccountUnavailableError{Provider: provider, Err: err}
+	}
 	return err
 }
 
