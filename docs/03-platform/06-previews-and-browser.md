@@ -77,7 +77,7 @@ Endpoints (project membership required; admins reach every project):
 
 Operators create and revoke links under **Project settings → Sharing → Public preview links**, which lists each discovered port with a lifetime selector and a Share action.
 
-Changing the cookie-strip list means the Caddyfile template changed, so an existing box needs `sudo bash infra/install.sh` (step `03-caddy.sh`) or `infra/update.sh` before share cookies stop reaching containers.
+Changing the cookie-strip list means the Caddyfile template changed, so an existing box needs `sudo bash infra/install.sh` (which re-renders the Caddyfile) or `infra/update.sh` before share cookies stop reaching containers.
 
 ## Browser application architecture
 
@@ -113,7 +113,7 @@ Preview apps may set and receive their own cookies. Caddy removes only the platf
 
 - App scanning: [`backend/internal/modules/container/integration/listeners/scanner.go`](../../backend/internal/modules/container/integration/listeners/scanner.go)
 - Browser application: [`applications/browser`](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser/)
-- Caddy routes: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)
+- Caddy routes: [`backend/cmd/infra/templates/Caddyfile.tmpl`](../../backend/cmd/infra/templates/Caddyfile.tmpl)
 - Share links service: [`backend/internal/modules/projectshare/service/service.go`](../../backend/internal/modules/projectshare/service/service.go)
 - Share links store: [`backend/internal/modules/projectshare/storage/store.go`](../../backend/internal/modules/projectshare/storage/store.go)
 - Edge share check: [`backend/internal/modules/previewaccess/transport/handler.go`](../../backend/internal/modules/previewaccess/transport/handler.go)

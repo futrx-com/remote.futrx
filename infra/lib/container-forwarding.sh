@@ -1,3 +1,19 @@
+# LEGACY COMPATIBILITY COPY — do not edit, do not remove.
+#
+# This file exists only so futrx-lxd-forward.service units rendered by
+# releases <= 0.47.0 keep working until the new installer rewrites them. Those
+# units run `/bin/bash <install dir>/infra/lib/container-forwarding.sh --apply
+# <bridge>`. During an upgrade from 0.47.0 the backend resets the checkout to
+# the new release before remote-infra's first convergence step renders the
+# unit that runs `remote-infra forward-containers` instead; if the Go build
+# fails in between and a Docker host reboots, the old unit would find no
+# script, FORWARD would stay DROP and every container would lose IPv4.
+#
+# It must not be removed while hosts with such units can exist. It is the
+# shell implementation from 0.47.0, verbatim below this header, and sources
+# nothing. Current releases apply the same rules from
+# backend/cmd/infra/internal/network/forwarding.go.
+#
 # Container IPv4 forwarding through a restricted FORWARD chain.
 #
 # Docker sets `iptables -P FORWARD DROP` and adds ACCEPT rules only for its own

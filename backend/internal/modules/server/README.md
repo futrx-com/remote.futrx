@@ -35,7 +35,7 @@ Updating the installed server to a newer release from its checkout's origin:
 - The notes of a release, read from its tagged commit's body. Reading notes
   never changes whether an update is available.
 - The maintenance window. While an infrastructure update recycles
-  workspaces, `infra/upgrade-workspaces.sh` holds the window through a marker
+  workspaces, `remote-infra` (`backend/cmd/infra`) holds the window through a marker
   naming its process and start time. `Blocked` reports it held, so new agent
   runs and setup repairs wait, only while that process is alive and the
   marker is at most two hours old (`MaintenanceMaxAge`). A missing,
@@ -78,12 +78,12 @@ The self-update run state is under `DATA_DIR/self-update/` (mode 0700):
   service.
 - `run.log`: the updater's output. A status reports its last 16 KiB with
   terminal escapes removed.
-- `progress.json`: the updater's structured phase, which the release scripts
-  update through `FUTRX_UPDATE_PROGRESS_PATH`.
+- `progress.json`: the updater's structured phase, which `remote-infra
+  update` writes through `FUTRX_UPDATE_PROGRESS_PATH`.
 - `done.json`: the exit code and finish time, which the updater writes when
   it finishes.
 - `maintenance.json`: `{"pid":...,"startedAt":...}` (Unix seconds), the
-  maintenance marker. `infra/upgrade-workspaces.sh` writes it when it starts
+  maintenance marker. `remote-infra`'s workspace upgrade writes it when it starts
   recycling workspaces and removes it when it exits. The module only reads
   it.
 
@@ -125,10 +125,12 @@ credentials already in its git config. It lists tags (peeling annotated tags
 to their commit), finds the tags of a commit prefix, and reads a release's
 notes by fetching only that tag, without touching the checkout, index, or
 `FETCH_HEAD`. It starts the updater in its own session with values passed as
-positional parameters. Application updates run `infra/deploy-app.sh`.
-Infrastructure updates first reset the checkout to the target tag and then
-run that release's `infra/update.sh`, so a fixed release can recover from a
-broken updater. It also reports whether a process is alive, for the updater
+positional parameters. Application updates run the installed checkout's
+`backend/remote-infra update --kind=application`, and fail with a clear
+message when that binary is missing. Infrastructure updates first reset the
+checkout to the target tag and then run that release's `infra/update.sh`, so a
+fixed release can recover from a broken updater; that invocation is a
+cross-release contract every newer `update.sh` keeps accepting. It also reports whether a process is alive, for the updater
 and for the maintenance marker's owner. It implements the service's
 `HostClient`.
 

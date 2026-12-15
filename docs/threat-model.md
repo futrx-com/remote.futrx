@@ -285,7 +285,8 @@ runners and does not deploy production.
 **Elevation of privilege.** Production is not deployed automatically from a
 push. An operator explicitly invokes the in-app updater or `infra/update.sh`,
 but that root-run updater fetches and hard-resets to a requested tag/ref (or
-`origin/main`) and re-executes the selected script without
+the latest release tag), then builds and execs the selected release's
+`remote-infra` without
 **`git verify-commit` / `verify-tag` / `merge.verifySignatures`**. A malicious
 selected commit or tag can therefore own every container, provider token, and
 project secret once an operator applies it.

@@ -5,7 +5,7 @@
 // Usage:
 //
 //	go run ./cmd/build-base-image                 # build into the default alias
-//	go run ./cmd/build-base-image -overwrite      # delete the existing alias first
+//	go run ./cmd/build-base-image -overwrite      # replace the existing alias once built
 //	go run ./cmd/build-base-image -alias mybase   # publish under a custom alias
 //
 // This binary is self-contained: it requires only the `lxc` CLI on PATH and
@@ -30,7 +30,7 @@ import (
 
 func main() {
 	alias := flag.String("alias", containerimage.Alias, "image alias to publish under")
-	overwrite := flag.Bool("overwrite", false, "delete any existing image at -alias before publishing")
+	overwrite := flag.Bool("overwrite", false, "replace any existing image at -alias once the new one has built")
 	flag.Parse()
 
 	log.SetFlags(log.Ltime)
@@ -40,8 +40,12 @@ func main() {
 	}
 }
 
-// run builds and publishes the base image under alias, optionally deleting
-// any existing image at that alias first.
+// stagingSuffix names the alias an -overwrite build publishes to before it
+// replaces the image at the real alias.
+const stagingSuffix = "-staging"
+
+// run builds and publishes the base image under alias. With overwrite, it
+// replaces any existing image at alias only once the new one has built.
 func run(alias string, overwrite bool) error {
 	lxcClient := corelxd.New()
 	if !lxcClient.Available() {
@@ -63,21 +67,43 @@ func run(alias string, overwrite bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer cancel()
 
+	// With -overwrite the new image is built under a staging alias and
+	// swapped in only after it built: deleting the published image first
+	// left a host unable to create projects whenever the rebuild failed (a
+	// slow mirror hitting the timeout was enough).
+	target := alias
 	if overwrite {
-		log.Printf("removing existing image %q (if any)...", alias)
-		// Best-effort: ignore the error so a missing alias is fine.
-		if out, err := lxcClient.Run(ctx, "image", "delete", alias); err != nil {
-			log.Printf("note: image delete returned: %v; output: %s", err, out)
-		}
+		target = alias + stagingSuffix
+		deleteImage(ctx, lxcClient, target)
 	}
 
-	log.Printf("building %q from %q...", alias, containerimage.SourceImage)
+	log.Printf("building %q from %q...", target, containerimage.SourceImage)
 	log.Printf("(the first build can take up to 10 minutes; progress is reported every 30 seconds)")
 
-	if err := containerStack.Images.Build(ctx, alias); err != nil {
+	if err := containerStack.Images.Build(ctx, target); err != nil {
+		if overwrite {
+			deleteImage(ctx, lxcClient, target)
+			log.Printf("kept the existing %q image", alias)
+		}
 		return fmt.Errorf("build failed: %w", err)
+	}
+
+	if overwrite {
+		log.Printf("replacing existing image %q (if any)...", alias)
+		deleteImage(ctx, lxcClient, alias)
+		if out, err := lxcClient.Run(ctx, "image", "alias", "rename", target, alias); err != nil {
+			return fmt.Errorf("publish %q as %q: %w; output: %s", target, alias, err, out)
+		}
 	}
 
 	log.Printf("done. published %q. new project containers will launch from this image.", alias)
 	return nil
+}
+
+// deleteImage removes the image at alias, best effort: a missing alias is
+// fine.
+func deleteImage(ctx context.Context, lxcClient *corelxd.Client, alias string) {
+	if out, err := lxcClient.Run(ctx, "image", "delete", alias); err != nil {
+		log.Printf("note: image delete %q returned: %v; output: %s", alias, err, out)
+	}
 }

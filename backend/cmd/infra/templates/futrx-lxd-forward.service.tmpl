@@ -1,0 +1,16 @@
+[Unit]
+Description=Allow futrx container traffic through the FORWARD chain
+# iptables rules do not survive a reboot, and Docker reinstates its FORWARD
+# DROP policy every time it starts — so re-apply once both are up. The command
+# checks whether anything is actually restricting FORWARD and does nothing on
+# hosts where it is not, which is why this unit is installed unconditionally.
+After=network-online.target docker.service snap.lxd.daemon.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart={{.InstallDir}}/backend/remote-infra forward-containers --bridge={{.Bridge}}
+
+[Install]
+WantedBy=multi-user.target

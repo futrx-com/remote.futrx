@@ -88,7 +88,7 @@ bridge are isolated from one another.
 - [web.go](../../../backend/internal/modules/applications/transport/web.go) owns host dispatch, launch redirects and caller/project authorization.
 - [proxy.go](../../../backend/internal/modules/applications/transport/proxy.go) forwards to containers and filters credentials/response headers.
 - [browser.go](../../../backend/internal/core/transport/middleware/browser.go) enforces browser request origins.
-- [Caddyfile.tmpl](../../../infra/templates/Caddyfile.tmpl) routes application hostnames to the gateway.
+- [Caddyfile.tmpl](../../../backend/cmd/infra/templates/Caddyfile.tmpl) routes application hostnames to the gateway.
 
 Go tests cover launch redirects, escaped paths/queries, access denial,
 stopped/missing apps, host isolation, credential stripping, TLS admission,

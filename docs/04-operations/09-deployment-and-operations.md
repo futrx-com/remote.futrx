@@ -6,10 +6,17 @@ The supported deployment is a root-managed Ubuntu or Debian server with DNS poin
 
 ```mermaid
 flowchart TD
-    Start["Run infra/install.sh with hostname"] --> Root["Validate root and options"]
-    Root --> Checkout["Select target checkout and re-execute its installer"]
-    Checkout --> Validate["Validate distro and DNS"]
-    Validate --> Deps["Install pinned host dependencies"]
+    Start["Run infra/install.sh with hostname"] --> Parse["Validate options, root, and distro"]
+    Parse --> Packages["Install git, curl, ca-certificates if missing"]
+    Packages --> Clone["Clone main, or move the existing checkout to main or the --ref candidate"]
+    Clone --> Go["Install that checkout's pinned Go and build backend/remote-infra"]
+    Go --> Exec["exec remote-infra install"]
+    Exec --> Select["Select the latest release tag, or --ref"]
+    Select --> Moved{"Checkout moved?"}
+    Moved -->|"Yes"| Handoff["Install the release's Go pin, build its remote-infra, exec it with --selected"]
+    Handoff --> Select
+    Moved -->|"No"| DNS["Check public DNS"]
+    DNS --> Deps["Install base packages and pinned host dependencies"]
     Deps --> Agents["Converge catalog-declared host agent CLIs"]
     Agents --> Build["Build frontend and Go backend"]
     Build --> Proxy["Render, validate, and reload Caddy"]
@@ -21,16 +28,45 @@ flowchart TD
     Heal --> Ready["Open app and claim administrator"]
 ```
 
-The curl bootstrap installs Git if needed, clones into `/opt/remote.futrx`, and
-re-executes the checked-out installer. Direct repair runs follow the same
-select-and-re-execute rule before reading version pins or the agent catalog, so
-one convergence cannot mix policy from two commits.
+The shell installer does only what must happen before Go exists. It installs
+`git`, `curl`, and `ca-certificates` when they are missing, shallow-clones
+`main` into `/opt/remote.futrx` (or moves an existing checkout to `main`, or to
+the `--ref` candidate), installs the Go release that checkout's
+`infra/versions.env` pins, builds `backend/remote-infra` from
+[`backend/cmd/infra`](../../backend/cmd/infra), and execs
+`remote-infra install`. A pre-rename `/opt/remote.futrx.dev` checkout is
+prepared in place; `remote-infra` moves it to the canonical path.
+
+`remote-infra install` selects the release: the highest complete numeric
+release tag, or the `--ref` candidate. When the selection moves the checkout to
+other code, it installs that release's Go pin, builds that release's
+`remote-infra`, and execs it with `--selected`, so the host is always converged
+by the selected release's own code and never by a mix of two commits. Install
+and update share this one hand-off. The boot-time forwarding unit, the IPv4
+repair timer, and the in-app application updater run the same binary.
+
+### Cross-release contracts
+
+Several releases' code meets on one host, so these interfaces must stay
+backward compatible:
+
+| Contract | Caller | Guarded by |
+| --- | --- | --- |
+| `bash <install-dir>/infra/update.sh --ref=<tag>` after the checkout is reset to `<tag>`, with `FUTRX_INSTALL_DIR`, `FUTRX_LEGACY_INSTALL_DIR`, `FUTRX_UPDATE_REEXECED=1`, and `FUTRX_UPDATE_PROGRESS_PATH` | Older backends' in-app updater | `infra/tests/release-entrypoints-test.sh`, `updatecli_client_test.go` |
+| `sudo bash infra/update.sh [hostname] [--ref=X] [--include-busy] [--skip-workspaces] [-h]`; `FUTRX_UPDATE_SELECTED_REF` is the ref when `--ref` is absent | Operators, older updaters' re-exec | `release-entrypoints-test.sh`, `update_test.go` |
+| `remote-infra install … --selected` and `remote-infra update … --selected` accept every flag an earlier release passes | An older `remote-infra` handing over to a newer one | `handoff_test.go` |
+| `infra/install.sh` re-executed with `FUTRX_INSTALL_REEXEC_SECRETS_FD` (NUL-separated GitHub token and Google client secret), `FUTRX_INSTALL_CHECKOUT_SELECTED=1`, `FUTRX_CHECKOUT_REF`, and `FORCE_REBUILD_BASE_IMAGE=1`, mapped to `--selected`, `--checkout-ref`, and `--rebuild-base-image` | Older installers after selecting a release | `release-entrypoints-test.sh` |
+
+Credentials never appear in a long-lived command line: the GitHub token is used
+only for the clone and stays in the owner-only `.git/config`, and the Google
+client secret reaches `remote-infra` in `FUTRX_GOOGLE_CLIENT_SECRET`, which it
+removes from its environment before starting any child process.
 
 ## Installed components
 
 | Component | Purpose |
 | --- | --- |
-| `/opt/remote.futrx` | Application checkout, built binary, frontend assets, infrastructure scripts, and data |
+| `/opt/remote.futrx` | Application checkout, built binaries (`backend/remote`, `backend/remote-infra`), frontend assets, infrastructure scripts, and data |
 | `remote.futrx.service` | Go backend on loopback port `7682` by default |
 | Caddy | Public HTTPS, compression, authentication, and proxy routing |
 | LXD | Project-container runtime and base-image store |
@@ -38,7 +74,8 @@ one convergence cannot mix policy from two commits.
 | `futrx-remote-dev-base` | Reusable Ubuntu workspace image |
 | `.lxd` DNS integration | Resolves container names through the LXD bridge |
 | Container API DNS pin | Resolves the installation's public hostname to the LXD gateway for container-to-host HTTPS |
-| `lxc-ipv4-heal.timer` | Repairs running containers that lose IPv4 |
+| `futrx-lxd-forward.service` | Re-allows `lxdbr0` through a restricted `FORWARD` chain (Docker's `DROP` policy) at boot; rewritten first on every install and update |
+| `lxc-ipv4-heal.timer` | Every minute, re-applies the container forwarding rules and repairs running containers that lose IPv4 (`journalctl -t lxc-ipv4-heal`) |
 | Main application PWA | Installable chat/control surface, Web Push, and a network-failure offline page |
 
 ## Package repository failures
@@ -47,20 +84,25 @@ Host package refreshes use APT's strict error mode: unavailable required
 repositories and signature verification errors stop installation or updates.
 
 If Caddy is already usable and its stable Cloudsmith repository returns
-HTTP 402, the updater retries with temporary copies of the APT source files
+HTTP 402, `remote-infra` retries with temporary copies of the APT source files
 that omit only that repository. Ubuntu/Debian, NodeSource, and custom sources
-retain their signature settings and must refresh successfully. The updater
-logs the recovery; it does not edit the host's source files or disable APT
+retain their signature settings and must refresh successfully. It logs the
+recovery; it does not edit the host's source files or disable APT
 signature verification. Genuine Caddy signature errors do not qualify for
-this recovery. The same behavior applies to NodeSource's setup refreshes.
+this recovery. The same behavior applies to NodeSource's setup refreshes,
+which run `remote-infra apt-get` as their `apt-get`. `remote-infra` refreshes
+APT on every install and update, before installing missing packages. The
+shell bootstrap refreshes APT, without the recovery, only on a host that
+lacks `git`, `curl`, `ca-certificates`, or `jq`, which a host with Caddy
+installed already has.
 
 Fresh installations download the official Caddy Debian package from its
 latest stable GitHub release, check its published SHA-512 checksum and package
 metadata, then install it through APT. They do not add a Cloudsmith source.
 Existing Caddy binaries and administrator-managed package sources are kept.
 
-Regression tests: `bash infra/tests/host-apt-test.sh` and
-`bash infra/tests/caddy-package-test.sh`. Validate the full updater on QA with
+Regression tests: `go test ./cmd/infra/internal/apt ./cmd/infra/internal/caddy`
+in `backend/`. Validate the full updater on QA with
 the failing repository still configured; manually disabling it does not test
 the production recovery path.
 
@@ -149,10 +191,11 @@ Application tools in project containers call the public installation origin at
 hostname to `127.0.1.1`, the bridge's dnsmasq can expose the loopback answer to
 containers. A container then connects to itself instead of the host API.
 
-During host dependency convergence, `infra/steps/01-host-deps.sh` installs
-`dnsutils` for `dig`, detects the `lxdbr0` IPv4 gateway, and invokes
-`infra/lib/container-api-dns.sh`. The helper preserves custom `raw.dnsmasq`
-settings outside its marked block and writes:
+The installer's bootstrap step installs `dnsutils` for `dig`. During host
+dependency convergence, `remote-infra install` detects the `lxdbr0` IPv4
+gateway and applies the container API DNS pin
+([`backend/cmd/infra/internal/network`](../../backend/cmd/infra/internal/network)).
+It preserves custom `raw.dnsmasq` settings outside its marked block and writes:
 
 ```text
 # BEGIN remote.futrx container API DNS
@@ -218,11 +261,11 @@ host's original hosts file after testing. Test both fresh installation and
 full update paths separately; copying and invoking the helper alone does not
 verify installer integration.
 
-The hermetic regression suite is `bash infra/tests/container-api-dns-test.sh`,
-also run by CI. It covers configuration preservation, repeat runs, replacing
-an old pin, invalid input, configuration errors, wrong DNS answers, rollback,
-and both updater modes. Its LXD and DNS commands are simulated; a real host
-test is still required to verify network reloads and container HTTPS.
+The hermetic regression suite is `go test ./cmd/infra/internal/network` in
+`backend/`. It covers configuration preservation, repeat runs, replacing an old
+pin, invalid input, configuration errors, wrong DNS answers, and rollback. Its
+LXD and DNS commands are simulated; a real host test is still required to
+verify network reloads and container HTTPS.
 
 ## Base-image build
 
@@ -251,14 +294,16 @@ environments.
 ```mermaid
 flowchart TD
     Check["In-app updater finds newest release tag"] --> Line{"Installed and target major/minor match?"}
-    Line -->|"Yes: patch release"| App["Run infra/deploy-app.sh"]
+    Line -->|"Yes: patch release"| App["Run backend/remote-infra update --kind=application"]
     App --> AppBuild["Build frontend/backend into a staged binary"]
     AppBuild --> AppRestart["Replace binary, restart, and health-check"]
     AppRestart --> AppDone["Keep host, base image, and containers unchanged"]
-    Line -->|"No: major/minor release"| Update["Run infra/update.sh"]
-    Update --> Pull["Fetch and reset installed checkout to release tag"]
-    Pull --> Reexec["Re-execute the new updater"]
-    Reexec --> Install["Converge dependencies, rebuild, restart, and health-check"]
+    Line -->|"No: major/minor release"| Reset["Fetch and reset installed checkout to release tag"]
+    Reset --> Script["Run the release's infra/update.sh"]
+    Script --> Go["Install its Go pin, build its remote-infra"]
+    Go --> Update["remote-infra update --kind=infrastructure"]
+    Update --> Select["Select the release; hand over if the checkout moved"]
+    Select --> Install["Converge dependencies, rebuild, restart, and health-check"]
     Install --> Rebuild["Rebuild base image"]
     Rebuild --> Scan["Read project container names from metadata"]
     Scan --> Busy{"Active lxc exec agent process?"}
@@ -268,6 +313,15 @@ flowchart TD
     Relaunch --> Mount["Reattach persistent workspace and provider homes"]
     Mount --> Provision["Reprovision tools and compatibility links"]
 ```
+
+`infra/update.sh` is a thin forwarder: it installs the Go release its own
+checkout pins, builds that checkout's `backend/remote-infra`, and execs
+`remote-infra update --kind=infrastructure` with its arguments. The Go updater
+selects the release exactly as `remote-infra install` does and hands over the
+same way when a manual run moves the checkout, then converges the host in the
+same process as an install would, rebuilds the base image, and recycles
+workspaces. Run without `--kind`, `remote-infra update` classifies the update
+from the installed and target versions.
 
 Release tags use `MAJOR.MINOR.PATCH`. Crossing a major or minor boundary runs
 the full infrastructure updater; movement within one major/minor line runs the
@@ -285,13 +339,13 @@ and binary when restart or health verification fails, and refuses to cross a
 major/minor boundary. Unknown and legacy two-component installed versions take
 the conservative infrastructure path.
 
-`--include-busy` forces busy workspace recycling. `--skip-workspaces` updates only the host and application. `upgrade-workspaces.sh --dry-run` shows the workspace plan without changing it.
+`--include-busy` forces busy workspace recycling. `--skip-workspaces` updates only the host and application. `remote-infra upgrade-workspaces --dry-run` shows the workspace plan without changing it.
 
 The intended default is to skip active agent containers. The current busy-process matcher expects a different `lxc exec` argument order than the provider commands use, so it may classify an active run as idle. Until that detector is corrected, treat workspace recycling as disruptive: coordinate a maintenance window or use `--skip-workspaces` while runs are active.
 
 The updater intentionally resets the installed application checkout to the
-requested tag/ref, defaulting to `origin/main` when none is supplied. The
-in-app updater supplies its selected release tag. Persistent application data
+requested tag/ref, defaulting to the highest complete numeric release tag when
+none is supplied. The in-app updater supplies its selected release tag. Persistent application data
 and project workspaces live outside the tracked source tree.
 
 ### Versioned workspace migrations
@@ -317,12 +371,12 @@ Projects created by a release build skip scripts at or before their creation
 release. Older projects have no recorded baseline and apply outstanding scripts
 through the target release. Untagged development checkouts skip versioned
 scripts by default. To exercise one on a QA checkout, pass
-`--target-version=X.Y.Z` to `infra/upgrade-workspaces.sh`.
+`--target-version=X.Y.Z` to `backend/remote-infra upgrade-workspaces`.
 
 ### Host migrations
 
 A release folder may also carry `host.sh`: a one-time script for the server
-itself rather than for each project. Step 04 of the installer builds
+itself rather than for each project. `remote-infra install` builds
 `backend/cmd/migrate` and runs `migrate --host` after the new binary is built
 and before `remote.futrx.service` restarts onto it, so the new release finds the
 state it expects on its first start, and so does the workspace phase that
@@ -574,17 +628,18 @@ systemctl status remote.futrx
 systemctl status caddy
 journalctl -u remote.futrx -f
 sudo bash /opt/remote.futrx/infra/update.sh
-sudo bash /opt/remote.futrx/infra/deploy-app.sh --ref=0.4.2
-sudo bash /opt/remote.futrx/infra/upgrade-workspaces.sh --dry-run
+sudo /opt/remote.futrx/backend/remote-infra update --kind=application --ref=0.4.2
+sudo /opt/remote.futrx/backend/remote-infra upgrade-workspaces --dry-run
 ```
 
 ## Code map
 
 - Installer: [`infra/install.sh`](../../infra/install.sh)
-- Container API DNS: [`infra/lib/container-api-dns.sh`](../../infra/lib/container-api-dns.sh)
-- Container API DNS tests: [`infra/tests/container-api-dns-test.sh`](../../infra/tests/container-api-dns-test.sh)
-- Application deployer: [`infra/deploy-app.sh`](../../infra/deploy-app.sh)
-- Updater: [`infra/update.sh`](../../infra/update.sh)
-- Workspace upgrade: [`infra/upgrade-workspaces.sh`](../../infra/upgrade-workspaces.sh)
-- Systemd template: [`infra/templates/remote.futrx.service.tmpl`](../../infra/templates/remote.futrx.service.tmpl)
+- Host convergence command: [`backend/cmd/infra`](../../backend/cmd/infra)
+- Container API DNS: [`backend/cmd/infra/internal/network/bridge_dns.go`](../../backend/cmd/infra/internal/network/bridge_dns.go)
+- Release selection and hand-off: [`backend/cmd/infra/handoff.go`](../../backend/cmd/infra/handoff.go)
+- Updater: [`infra/update.sh`](../../infra/update.sh), [`backend/cmd/infra/update.go`](../../backend/cmd/infra/update.go)
+- Application deployer: [`backend/cmd/infra/deploy.go`](../../backend/cmd/infra/deploy.go)
+- Workspace upgrade: [`backend/cmd/infra/workspaces.go`](../../backend/cmd/infra/workspaces.go)
+- Systemd template: [`backend/cmd/infra/templates/remote.futrx.service.tmpl`](../../backend/cmd/infra/templates/remote.futrx.service.tmpl)
 - Base-image builder: [`backend/internal/modules/container/service/image/builder.go`](../../backend/internal/modules/container/service/image/builder.go)

@@ -117,7 +117,9 @@ export function DataTable({
           </button>
         </span>
       </div>
-      <div class="data-table-scroll touch-scroll scrollbar-thin">
+      <div
+        class={`data-table-scroll scrollbar-thin ${expanded ? "touch-scroll" : "touch-scroll-x"}`}
+      >
         <table class="md-table">
           <thead>
             <tr>
