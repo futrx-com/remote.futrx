@@ -4,13 +4,13 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Scale and availability
 
-- **Single server, single process.** The backend is one systemd unit bound to `127.0.0.1:7682` on the same host as Caddy and LXD. Conversations live in authoritative SQLite with an exclusive backend/importer lease; other platform stores remain local files. A second backend is unsupported and cannot acquire the conversation store lease. There is no clustering, load balancing, failover, or multi-node support. If the server dies, everything (app, workspaces, previews, IDEs) is down. *(`infra/templates/remote.futrx.service.tmpl`, `backend/internal/stores/`)*
+- **Single server, single process.** The backend is one systemd unit bound to `127.0.0.1:7682` on the same host as Caddy and LXD. Conversations live in authoritative SQLite with an exclusive backend/importer lease; other platform stores remain local files. A second backend is unsupported and cannot acquire the conversation store lease. There is no clustering, load balancing, failover, or multi-node support. If the server dies, everything (app, workspaces, previews, IDEs) is down. *(`infra/templates/remote.futrx.service.tmpl`, `backend/internal/*/storage/`)*
 - **Capacity is bounded by the one host.** Projects, chats, and exposed ports all consume resources on a single box. The "unlimited projects/chats/ports" framing is a server-bound statement, not a product guarantee.
 - **No horizontal scaling of any runtime component.** The run hub, workspace hub, tus upload store, login limiter, and archive-download semaphore are all in-process. Slow WebSocket subscribers are dropped once their buffer fills.
 
 ## Data, durability, and backups
 
-- **No external database service.** Conversations use `DATA_DIR/conversations.sqlite` with WAL transactions, full synchronous durability and an exclusive process lease. Other JSON stores retain their own durability behavior and do not participate in the conversation transaction. SQLite permits one writer at a time per database; large concurrent workloads need measurement. *(`backend/internal/stores/`)*
+- **No external database service.** Conversations use `DATA_DIR/conversations.sqlite` with WAL transactions, full synchronous durability and an exclusive process lease. Other JSON stores retain their own durability behavior and do not participate in the conversation transaction. SQLite permits one writer at a time per database; large concurrent workloads need measurement. *(`backend/internal/modules/chat/storage/`)*
 - **Backups remain operator-managed.** Use a supported SQLite online backup for the conversation database, and separately protect other Remote state, native provider homes and workspaces. Copying only the live SQLite main file can omit WAL changes. Git safety checkpoints protect code rather than chat or harness state. See [conversation backup and recovery](dev/conversation-storage.md#backup-recovery-and-rollback).
 - **Conversation history grows without automatic retention.** Event payloads, indexes and retained branch history consume host disk. Native harness stores also retain their own data. The authoritative SQLite database must never be deleted as a cache. Large history handoffs are not silently truncated, but can exceed native input limits.
 - **No cross-store transactions.** Project metadata, membership, and secrets are three separate files that can go out of sync. Deleting a project does not cascade-delete chats that reference it; deleting a user does not sweep their project-access records.
@@ -36,32 +36,33 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Resource management
 
-- **Default per-container caps are fixed in the binary and applied best-effort.** The backend-managed LXD profile targets 4 GiB memory, 6 CPUs, and 2000 processes (added after two real host takedowns — an ffmpeg CPU peg and a Node OOM). Changing the fleet default means editing source and redeploying. Launch attempts to restore the profile, but default-convergence errors are swallowed; explicit project overrides fail launch when they cannot be applied. Heavier workloads need a per-project override. *(`backend/internal/integration/containers/resources/manager.go`)*
+- **Default per-container caps are fixed in the binary and applied best-effort.** The backend-managed LXD profile targets 4 GiB memory, 6 CPUs, and 2000 processes (added after two real host takedowns — an ffmpeg CPU peg and a Node OOM). Changing the fleet default means editing source and redeploying. Launch attempts to restore the profile, but default-convergence errors are swallowed; explicit project overrides fail launch when they cannot be applied. Heavier workloads need a per-project override. *(`backend/internal/modules/container/integration/resources/manager.go`)*
 - **No default disk quota, and no cap on project count.** A single workspace can fill the host disk, and any invited user can create unlimited projects/containers (each `boot.autostart=true`, so a host reboot starts them all at once). The per-container caps bound one container, not the aggregate. See the [threat model](threat-model.md) for the DoS implications.
-- **No rate limiting except on local login.** Chat/agent runs, project creation, terminal/IDE sessions, and uploads (up to 10 GiB) have no per-user request-rate or quota limit.
+- **Local sign-in and password changes limit failed attempts.** Chat/agent runs, project creation, terminal/IDE sessions, and uploads (up to 10 GiB) have no per-user request-rate or quota limit.
 - **No audit logging and no metrics endpoint.** There is no record of who created/deleted projects, read or changed secrets, ran agents, or invited users (the code has a placeholder comment where caller identity is discarded). Forensics rely on generic journald output. There is no Prometheus/OpenTelemetry instrumentation.
 
 ## Authentication and access
 
-- **One password account.** Only the first-claimed local admin uses a password; every other user must sign in through Google OAuth. Until an admin configures Google client credentials, the box is effectively single-user, and users without a Google account can never log in. *(`backend/internal/features/auth/`)*
+- **One password account.** Only the first-claimed local admin uses a password; every other user must sign in through Google OAuth. Until an admin configures Google client credentials, the box is effectively single-user, and users without a Google account can never log in. *(`backend/internal/modules/auth/`)*
 - **No password reset flow.** Recovering a lost owner password requires manually deleting `local-admin.json` on the host, then running `sudo remote setup-token` to print a fresh setup link (deleting the credential alone leaves the claim gated).
-- **TOTP 2FA, single-active-session enforcement, sign-in history, and recovery-code alerting exist but are opt-in per account, off by default, and each independently toggleable** from Settings → Security. An account that leaves all four off is unaffected by any of them: no server-side session lookup, no history file, no alert field, and its sessions remain the plain 30-day stateless tokens described below. There is still no admin-facing "force disable 2FA" affordance for a member who has lost both their authenticator and all recovery codes — the local admin's only lever today is manually deleting that account's `DATA_DIR/twofactor/<hash>.json` file on the host, mirroring the existing `local-admin.json` recovery path above. Note also that TOTP codes are single-use: signing in twice inside the same 30-second step requires waiting for the authenticator to roll to the next code.
-- **Sessions remain stateless by default; single-session revocation is opt-in, not universal.** A session that never turned on "single active session" (the vast majority) still cannot be individually revoked — the only levers for it are deleting the user or rotating the global session key. Turning that preference on makes a new login on any device immediately invalidate the account's previous session.
+- **TOTP 2FA, single-active-session enforcement, sign-in history, and recovery-code alerting exist but are opt-in per account, off by default, and each independently toggleable** from Settings → Security. An account that leaves all four off is unaffected by any of them: no history or recovery-code alert. The server still checks the password-change cutoff. There is still no admin-facing "force disable 2FA" affordance for a member who has lost both their authenticator and all recovery codes — the local admin's only lever today is manually deleting that account's `DATA_DIR/twofactor/<hash>.json` file on the host, mirroring the existing `local-admin.json` recovery path above. Note also that TOTP codes are single-use: signing in twice inside the same 30-second step requires waiting for the authenticator to roll to the next code.
+- **Individual sessions cannot be revoked on demand.** Changing a local password invalidates the account’s previous sessions. Single active session enforcement is optional. Turning that preference on makes a new login on any device immediately invalidate the account's previous session.
 - **Flat admin/member roles.** There is no per-project "owner" tier. Any project member can read and change that project's secrets and edit its membership. Sharing a project shares its secrets.
-- **Public sharing covers app previews only, and is bearer-token access.** A project member can hand out a time-boxed public link to one `<slug>--<port>.dev.<host>` preview (default 24h, max 30 days, revocable, SHA-256-hashed at rest). Everything else — application web routes, Chromium's DevTools port, and the main application — still requires an invited account, and there is still no way to give an outsider read-only access to chats or files. Anyone who obtains a link is the viewer: there is no per-recipient identity, no password on the link, and no audit trail of who opened it. *(`backend/internal/features/projectshare/service/`)*
+- **Public sharing covers app previews only, and is bearer-token access.** A project member can hand out a time-boxed public link to one `<slug>--<port>.dev.<host>` preview (default 24h, max 30 days, revocable, SHA-256-hashed at rest). Everything else — application web routes, Chromium's DevTools port, and the main application — still requires an invited account, and there is still no way to give an outsider read-only access to chats or files. Anyone who obtains a link is the viewer: there is no per-recipient identity, no password on the link, and no audit trail of who opened it. *(`backend/internal/modules/projectshare/service/`)*
 
 ## Agents
 
 - **Agent modules are compiled in, not runtime plugins.** Each provider package
   owns a validated factory combining its adapter, auth, feature policy, and
   provisioning profile. A new integration still requires an explicit reviewed
-  factory entry in `internal/config/harnesses.go`, followed by a rebuild and
+  factory entry in `builtin.CLIs` (`internal/modules/harness/integration/builtin`), followed by a rebuild and
   deployment.
   Remote does not load third-party provider modules from configuration or
   shared objects.
 
-- **Kimi identity and the Claude/Codex saved-account vault are host-wide.**
-  Claude and Codex can each retain several named subscription logins. A chat
+- **The saved-account vault is host-wide.**
+  Claude, Codex, Kimi, and Antigravity can each retain several named
+  subscription logins. A chat
   selects one account, and Remote materializes it in a stable private provider
   home keyed by account, project, and chat; concurrent chats may therefore use
   different accounts without switching one shared credential file. The vault
@@ -78,12 +79,22 @@ These are the constraints worth understanding before you deploy or rely on remot
   is selected. Claude's account identity also comes from the locally stored
   profile, so Remote cannot tell when a project container keeps that profile
   but swaps the tokens it syncs back (see
-  [threat model](threat-model.md) finding 8). Kimi still retains only one host
-  login.
-- **MiniMax identities are installation-wide named Token Plan subscription keys.** Each key is stored in a
+  [threat model](threat-model.md) finding 8). Kimi validation only checks that
+  the saved refresh token has not expired, because Kimi has no headless account
+  check; a Kimi account revoked upstream is detected on its next run.
+  Antigravity validation asks `agy models`, which needs a working Google login.
+  Kimi and Antigravity tokens name no plan, so their saved accounts show no
+  plan. An Antigravity account's runs get a `HOME` of their own that links the
+  rest of the user home, so a tool that resolves `~` sees those links rather
+  than the real folder.
+- **Keys for other providers' models are installation-wide named API keys.**
+  [Claude Code or Codex with another provider's models](02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
+  such as MiniMax (Claude) or MiniMax (Codex), use administrator-managed keys.
+  Each key is stored in a
   mode-`0600` control-plane file without application-level encryption, and only
-  the chat's selected key is injected into that MiniMax run. MiniMax uses a separate `/root/.minimax`
-  runtime home, but container root can also read the other mounted provider
+  the chat's selected key is injected into that run. Each provider uses a
+  separate runtime home under `/root/.withclaude` or `/root/.withcodex`, but
+  container root can also read the other mounted provider
   homes; that separation is not a security boundary.
 - **Codex's API-key guard inspects only the host record.** Remote rejects a
   host `auth.json` explicitly marked `apikey`, clears `OPENAI_API_KEY`, and
@@ -109,12 +120,15 @@ These are the constraints worth understanding before you deploy or rely on remot
   prefer native forks at saved checkpoints. Missing or unsupported checkpoints,
   including older history without them, and missing-session recovery start
   fresh with retained user and assistant messages, tool calls/results and
-  attachments. A harness switch delivers the native context exposed after the
-  giver compacts a fork. Antigravity currently supports receiving only.
-  A receiver can reject an export that exceeds its input capacity.
+  attachments. A harness switch delivers the giver's native context, which
+  the giver compacts on a fork when it does not fit the receiver. Antigravity
+  cannot compact as a giver, so its history is trimmed from the oldest turn
+  instead, losing early details. A receiver can reject an export that exceeds
+  its input capacity.
 - **Provider Plan modes differ.** Remote forwards provider-native Default and
   Plan modes instead of adding workflow prompts. Claude Plan is read-only;
-  Codex and MiniMax Plan use a Codex-harness collaboration-instruction preset
+  Codex Plan, also in Codex with other providers' models, uses a Codex-harness
+  collaboration-instruction preset
   rather than an OS-level read-only sandbox. Default project runs bypass provider approvals,
   and Remote has no human-confirmation gate for irreversible or external
   actions.
@@ -122,9 +136,8 @@ These are the constraints worth understanding before you deploy or rely on remot
   Thinking choice is displayed and saved but is not forwarded to the Kimi run,
   and the currently pinned Kimi CLI rejects its advertised Plan flag with the
   prompt mode Remote requires. Antigravity print mode exposes plain streamed
-  text rather than structured tool/usage events, selected skills use explicit
-  `SKILL.md` instruction paths
-  rather than native triggers, and Browser MCP is unavailable. Model catalogs
+  text rather than structured tool/usage events, and Browser MCP is
+  unavailable. Model catalogs
   reflect the installed CLI, its configuration,
   the signed-in account, and current entitlements; they are not a promise that
   every provider model in existence is available to that account. Claude Fast

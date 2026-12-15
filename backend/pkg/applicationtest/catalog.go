@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	service "github.com/futrx-com/remote.futrx.com/internal/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/backendhost"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -55,7 +55,7 @@ func BackendRoutes(t *testing.T, id string, want []string) {
 	if !ok || app.Backend == nil {
 		t.Fatalf("%s has no backend", id)
 	}
-	host := service.NewApplicationBackends(t.TempDir(), registry, goTool, nil)
+	host := backendhost.New(t.TempDir(), registry, backendhost.Options{GoTool: goTool, Environ: os.Environ})
 	t.Cleanup(host.Shutdown)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()

@@ -179,3 +179,22 @@
     transform: rotate(360deg);
   }
 }
+
+@keyframes jump-dot-lift {
+  0%,
+  40%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.65;
+  }
+  20% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jump-dot {
+    animation: jump-dot-lift 1.2s ease-in-out infinite;
+  }
+}

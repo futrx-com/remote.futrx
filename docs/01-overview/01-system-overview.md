@@ -3,7 +3,8 @@
 ## What the application is
 
 `remote.futrx` is a self-hosted browser workspace for Claude Code, Codex,
-MiniMax, Kimi Code, and Antigravity. Users create project-scoped containers, run interactive
+Kimi Code, and Antigravity, and for Claude Code or Codex with other providers'
+models, such as MiniMax, through your own API key. Users create project-scoped containers, run interactive
 or scheduled agent turns against those projects, and inspect the result through
 chat, files, Git, a terminal, installed applications, or a live app preview.
 
@@ -142,13 +143,16 @@ The main shell switches between three views without browser routing:
   order and application-wide policy; the catalog builds one runtime containing
   matching provider and auth registries.
 - Each project owns its `/workspace` files and processes.
-- Each project also has durable Codex, MiniMax, Claude, Kimi, and Antigravity
+- Each project also has durable Codex, Claude, Kimi, and Antigravity
   homes mounted at their provider-native paths. Antigravity mounts only
-  `/root/.gemini/antigravity-cli`.
+  `/root/.gemini/antigravity-cli`. Claude Code and Codex with other providers'
+  models keep a home per provider under the shared `/root/.withclaude` and
+  `/root/.withcodex` mounts.
 - Claude, Codex, and Kimi credentials are host-managed and synchronized into
   project credential locations, primarily those homes; Claude also uses
-  `/root/.claude.json` outside its mounted home. Remote injects MiniMax's
-  host-managed Token Plan subscription key only into MiniMax runs.
+  `/root/.claude.json` outside its mounted home. Remote injects the
+  host-managed API key of another provider, such as MiniMax, only into runs
+  that use that provider.
 - Remote's supported Antigravity flow authenticates inside each project and
   stores its current state in the durable
   `/root/.gemini/antigravity-cli` provider mount.
@@ -162,6 +166,6 @@ The main shell switches between three views without browser routing:
 
 - Frontend entry: [`frontend/src/App.tsx`](../../frontend/src/App.tsx)
 - Backend composition root: [`backend/cmd/remote/main.go`](../../backend/cmd/remote/main.go)
-- Service composition: [`backend/internal/service/services.go`](../../backend/internal/service/services.go)
-- Container composition: [`backend/internal/config/containers.go`](../../backend/internal/config/containers.go)
+- Service composition: [`backend/cmd/remote/composition.go`](../../backend/cmd/remote/composition.go)
+- Container composition: [`backend/cmd/internal/containerstack/stack.go`](../../backend/cmd/internal/containerstack/stack.go)
 - Reverse proxy template: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)

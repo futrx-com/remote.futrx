@@ -20,8 +20,8 @@ connected explicitly by the wiring.
 | [application_bus.go](application_bus.go) | `ApplicationBus`, the bus of public application events, built by `NewApplicationBus` |
 | [application_bridge.go](application_bridge.go) | `ApplicationEventBridge`: turns application lifecycle events into public application events |
 
-Import the package as `coreevents` inside a feature, because the feature's own
-layers share common names. A feature's `service/` and `integration/` may import
+Import the package as `coreevents` inside a module, because the module's own
+layers share common names. A module's `service/` and `integration/` may import
 it, and so may the wiring; `transport/` and `storage/` may not.
 
 ## Choosing a Dispatcher or a Bus

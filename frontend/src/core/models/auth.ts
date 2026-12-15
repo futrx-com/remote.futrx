@@ -39,11 +39,27 @@ export interface AgentAuthAccountsSnapshot {
   items: AgentAuthAccount[];
 }
 
+/** Set on a harness that runs one CLI (its family, such as Claude Code)
+ *  against another vendor's models, such as MiniMax's. */
+export interface AgentPairing {
+  family: string;
+  familyLabel: string;
+  vendor: string;
+}
+
+/** The paired harnesses of one CLI family, in catalog order. */
+export interface PairedHarnessFamily {
+  family: string;
+  familyLabel: string;
+  providers: AgentAuthProvider[];
+}
+
 export interface AgentAuthProvider {
   provider: string;
   label: string;
   default?: boolean;
   executionScopes: Array<"host" | "project">;
+  pairing?: AgentPairing;
   authentication: {
     mode: AgentAuthMode;
     instructions?: string;

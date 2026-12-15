@@ -6,24 +6,24 @@ import (
 	"testing"
 	"time"
 
-	serviceimage "github.com/futrx-com/remote.futrx.com/internal/service/container/image"
+	containerimage "github.com/futrx-com/remote.futrx.com/internal/modules/container/service/image"
 )
 
 func TestLogBuildProgressReporterPreservesMessages(t *testing.T) {
 	var output bytes.Buffer
 	reporter := newLogBuildProgressReporter(log.New(&output, "", 0))
-	base := serviceimage.Progress{
+	base := containerimage.Progress{
 		Stage:       2,
 		StageCount:  6,
 		Description: "Installing tools",
 		Elapsed:     62 * time.Second,
 	}
 
-	for _, state := range []serviceimage.ProgressState{
-		serviceimage.ProgressStarted,
-		serviceimage.ProgressRunning,
-		serviceimage.ProgressSucceeded,
-		serviceimage.ProgressFailed,
+	for _, state := range []containerimage.ProgressState{
+		containerimage.ProgressStarted,
+		containerimage.ProgressRunning,
+		containerimage.ProgressSucceeded,
+		containerimage.ProgressFailed,
 	} {
 		progress := base
 		progress.State = state

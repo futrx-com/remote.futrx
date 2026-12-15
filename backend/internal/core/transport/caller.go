@@ -1,8 +1,8 @@
-// Package transport is the HTTP plumbing the features and the server share:
+// Package transport is the HTTP plumbing the modules and the server share:
 // who is calling, reading a JSON request body, and writing JSON responses;
 // the HTTP server, the WebSocket upgrader, and the static frontend; the
 // hostnames of application origins; and safe sign-in redirects. It holds no
-// feature's rules.
+// module's rules.
 package transport
 
 import (

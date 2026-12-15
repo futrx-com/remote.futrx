@@ -180,8 +180,8 @@ export function ModelPickerPanel({
 
   return (
     <div
-      class="model-picker menu-pop-up fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex flex-col md:absolute md:inset-x-auto md:bottom-full md:left-0 md:mb-2 md:w-[min(26rem,calc(100vw-1.5rem))]"
-      style={{ height: `${height}px`, maxHeight: "calc(100dvh - 1.5rem)" }}
+      class="model-picker menu-pop-up fixed md:max-h-[calc(100dvh-1.5rem)] z-50 flex flex-col md:absolute md:inset-x-auto md:bottom-full md:left-0 md:mb-2 md:w-[min(26rem,calc(100vw-1.5rem))]"
+      style={{ height: `${height}px` }}
       role="dialog"
       aria-label="Choose a model"
       onKeyDown={onKeyDown}

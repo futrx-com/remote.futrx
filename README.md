@@ -7,7 +7,7 @@
 <h1 align="center">Give every AI project its own computer.</h1>
 
 <p align="center">
-  Run Codex, MiniMax, Claude Code, Kimi, and Antigravity in separate, always-on Linux workspaces on your own server.
+  Run Codex, Claude Code, Kimi, and Antigravity, or Claude Code and Codex with models such as MiniMax, in separate, always-on Linux workspaces on your own server.
   Use everything from one browser: chat, terminal, files, Git, live previews, and a shared browser.
 </p>
 
@@ -30,7 +30,7 @@ Remote is an open-source, self-hosted home for AI coding agents.
 Think of every project as its own server-side computer:
 
 - It has a durable workspace, processes, ports, settings, and agent sessions.
-- Codex, MiniMax, Claude Code, Kimi, and Antigravity can work in the same project without moving files between tools.
+- Codex, Claude Code, Kimi, and Antigravity, including Claude Code and Codex with other providers' models such as MiniMax, can work in the same project without moving files between tools.
 - The work keeps running on your server when you close your laptop.
 - You can watch, review, edit, restart, or take over from any browser.
 
@@ -76,8 +76,8 @@ mark it read or unread, fork its history, or delete it.
     <td width="33%" valign="top">
       <img src="docs/assets/readme/feature-model-picker.webp" alt="Remote provider and model picker showing Codex, Claude, MiniMax, Kimi, and Antigravity">
       <br>
-      <strong>Five agent integrations</strong><br>
-      Switch among Codex, MiniMax, Claude Code, Kimi, and Antigravity. Model choices come from the provider tooling installed in the current project.
+      <strong>Agent integrations</strong><br>
+      Switch among Codex, Claude Code, Kimi, and Antigravity, or run Claude Code or Codex with other providers' models, such as MiniMax, on your own API key. Model choices come from the provider tooling installed in the current project.
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/readme/feature-skills-and-controls.webp" alt="Remote skill picker and per-run controls">
@@ -211,7 +211,7 @@ lets you pause, resume, run and delete tasks.
       <img src="docs/assets/readme/feature-security.webp" alt="Remote two-factor authentication and session security settings">
       <br>
       <strong>Account security</strong><br>
-      Manage two-factor authentication, recovery codes, active-session policy, and sign-in history.
+      Change your password and manage two-factor authentication, recovery codes, active-session policy, and sign-in history.
     </td>
   </tr>
 </table>
@@ -229,7 +229,7 @@ See the continuous five-step product tour at [remote.futrx.com](https://remote.f
 ## What you get
 
 - **One project computer per project** — an unprivileged LXC container with durable files and agent homes.
-- **Your choice of agent** — use Codex, MiniMax, Claude Code, Kimi, or Antigravity with provider-specific models, thinking, speed, mode, approval, and sandbox controls where supported.
+- **Your choice of agent** — use Codex, Claude Code, Kimi, or Antigravity, or Claude Code or Codex with other providers' models such as MiniMax, with provider-specific models, thinking, speed, mode, approval, and sandbox controls where supported.
 - **Durable, inspectable conversations** — stream Markdown, reasoning, tools, questions, errors, and usage; queue, cancel, rewind, fork, mark unread, or continue later.
 - **A complete development surface** — chat, files, uploads, reusable skills, and optional terminal, Git history, and editor applications.
 - **Live applications** — Remote finds listening ports, creates project URLs, adds HTTPS, and shows the app beside the conversation.
@@ -243,7 +243,7 @@ See the continuous five-step product tour at [remote.futrx.com](https://remote.f
 flowchart LR
     A["You<br>any browser"] --> B["Remote host<br>identity, routing, lifecycle"]
     B --> C["Project computer<br>one unprivileged LXC container"]
-    C --> D["Codex · MiniMax · Claude · Kimi · Antigravity"]
+    C --> D["Codex · Claude · Kimi · Antigravity<br>MiniMax and other models via Claude Code or Codex"]
     C --> E["Terminal · Git · files · optional editors"]
     C --> F["Browser · apps · HTTPS previews"]
 ```
@@ -326,8 +326,12 @@ for cadence and counting limitations.
    read that link on the server (not just visit the page) can do this, so a
    stranger who finds the URL cannot claim the server before you do.
 3. Open **Settings → Harnesses** and connect Codex, Claude Code, or Kimi.
+   Remote supplies saved logins when you run a chat. Fresh project terminals
+   do not automatically inherit these logins. Chats using the same Claude,
+   Codex, or Kimi subscription account take turns so the CLI can renew its
+   login safely. Different accounts can run in parallel.
 4. Select **New project**.
-5. To use MiniMax, open **Settings → Harnesses**, add a named MiniMax account, and save its Token Plan subscription key. Pay-as-you-go MiniMax API keys are not supported.
+5. To run Claude Code or Codex with another provider's models, such as MiniMax, open **Settings → Harnesses**, find **Other models with your API key**, pick the CLI and the provider, and save a named API key. MiniMax takes a pay-as-you-go or a Token Plan key. See [Use other models with Claude Code or Codex](docs/02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex).
 6. Start a chat and describe what you want in normal language.
 7. To send email from this server, open **Settings → Email** and choose the Gmail preset
    (address plus an app password; the Google account needs 2-Step Verification
@@ -343,6 +347,8 @@ Remote is designed to reduce the blast radius of agent work, not to promise an a
 - The host administrator can access project data and controls.
 - Secrets given to a project are readable by agents working in that project.
 - Durable storage survives routine container replacement, but it is not a backup.
+
+To change a password, open **Settings → Security → Password**. Enter your current password, a different new password and its confirmation, plus an authenticator or recovery code if two-factor authentication is enabled. Other sessions are signed out and this browser stays signed in. Google-only accounts do not show this card.
 
 Before using Remote with valuable code or credentials, read the [threat model](docs/threat-model.md), [known limitations](docs/known-limitations.md), and [security policy](SECURITY.md).
 

@@ -142,7 +142,7 @@ export function Sidebar({
           }
         />
         <header class="sidebar-expanded flex-none px-3 pt-3">
-          <div class="flex min-h-9 items-center gap-1">
+          <div class="mobile-fixed-header flex min-h-9 items-center gap-1">
             <a
               href="/"
               aria-label="Remote chat home"

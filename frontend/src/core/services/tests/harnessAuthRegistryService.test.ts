@@ -248,3 +248,76 @@ test("saved-account management requires a managed provider's real account capabi
   );
   assert.equal(harnessAuthRegistryService.statusKind(external), "external");
 });
+
+function paired(
+  id: string,
+  family: string,
+  vendor: string,
+  status: AgentAuthProvider["status"],
+): AgentAuthProvider {
+  return {
+    ...provider(id, "managed-api-key", status.authenticated),
+    label: `${vendor} (${family === "withclaude" ? "Claude" : "Codex"})`,
+    pairing: {
+      family,
+      familyLabel: family === "withclaude" ? "Claude Code" : "Codex",
+      vendor,
+    },
+    status,
+  };
+}
+
+test("a paired harness is listed for chats only once it has a saved key", () => {
+  const providers = [
+    provider("codex", "managed-device", false),
+    paired("withclaude-minimax", "withclaude", "MiniMax", {
+      authenticated: true,
+      login: { active: false },
+      accounts: { items: [{ id: "a1", label: "MiniMax", active: true }] },
+    }),
+    paired("withclaude-glm", "withclaude", "GLM", {
+      authenticated: false,
+      login: { active: false },
+      accounts: { items: [] },
+    }),
+    // A member who may use a saved key sees it, though the default is not theirs.
+    paired("minimax", "withcodex", "MiniMax", {
+      authenticated: false,
+      login: { active: false },
+      accounts: {
+        defaultAllowed: false,
+        items: [{ id: "a2", label: "Team", active: false }],
+      },
+    }),
+  ];
+  assert.deepEqual(
+    [...harnessAuthRegistryService.listedProviders(providers)],
+    ["codex", "withclaude-minimax", "minimax"],
+  );
+  assert.deepEqual(harnessAuthRegistryService.watchedProviders(providers), [
+    "codex",
+    "withclaude-minimax",
+    "minimax",
+  ]);
+  assert.deepEqual(
+    harnessAuthRegistryService
+      .unpairedProviders(providers)
+      .map((entry) => entry.provider),
+    ["codex"],
+  );
+  assert.deepEqual(
+    harnessAuthRegistryService.pairedFamilies(providers).map((family) => ({
+      family: family.family,
+      familyLabel: family.familyLabel,
+      providers: family.providers.map((entry) => entry.provider),
+    })),
+    [
+      {
+        family: "withclaude",
+        familyLabel: "Claude Code",
+        providers: ["withclaude-minimax", "withclaude-glm"],
+      },
+      { family: "withcodex", familyLabel: "Codex", providers: ["minimax"] },
+    ],
+  );
+});

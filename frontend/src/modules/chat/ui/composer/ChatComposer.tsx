@@ -1,3 +1,5 @@
+import { BackgroundTasks } from "@/modules/chat/ui/composer/BackgroundTasks.tsx";
+import type { BackgroundActivity } from "@/modules/chat/models/backgroundTask.ts";
 import type { RefObject } from "preact";
 import { useMemo, useRef, useState } from "preact/hooks";
 import {
@@ -38,6 +40,8 @@ import type {
 } from "@/modules/chat/models/composerPreferences.ts";
 
 export interface ChatComposerProps {
+  chatId?: string;
+  background?: BackgroundActivity;
   projectId?: string;
   streaming: boolean;
   canSendPrompt: boolean;
@@ -45,6 +49,7 @@ export interface ChatComposerProps {
   preferenceActions: ComposerPreferenceActions;
   queuedPrompts: QueuedPrompt[];
   selectedSkills: SelectedSkill[];
+  loadedSkills: SelectedSkill[];
   attachments: Attachment[];
   uploading: boolean;
   dragging: boolean;
@@ -63,6 +68,8 @@ export interface ChatComposerProps {
 }
 
 export function ChatComposer({
+  chatId,
+  background,
   projectId,
   streaming,
   canSendPrompt,
@@ -70,6 +77,7 @@ export function ChatComposer({
   preferenceActions,
   queuedPrompts,
   selectedSkills,
+  loadedSkills,
   attachments,
   uploading,
   dragging,
@@ -180,7 +188,7 @@ export function ChatComposer({
 
   return (
     <div class="codex-composer-shell relative z-20 flex-none bg-canvas">
-      <div class="mx-auto w-full max-w-[54rem]">
+      <div class="relative mx-auto w-full max-w-[54rem]">
         {dragging && <ComposerDropOverlay />}
 
         {skillsEnabled && command.query !== null && (
@@ -194,6 +202,9 @@ export function ChatComposer({
           />
         )}
 
+        {background && (
+          <BackgroundTasks chatId={chatId} tasks={background.tasks} />
+        )}
         <SelectedSkillChips
           skills={selectedSkills}
           onRemove={onRemoveSelectedSkill}
@@ -212,7 +223,7 @@ export function ChatComposer({
           ref={cardRef}
           data-narrow={narrow ? "true" : "false"}
           class="codex-composer-card mx-3 mb-3 overflow-visible"
-          data-working={streaming ? "true" : "false"}
+          data-working={streaming && !background?.waiting ? "true" : "false"}
         >
           <form
             onSubmit={(event) => {
@@ -258,6 +269,7 @@ export function ChatComposer({
                   modelsRefreshing={refreshing}
                   modelError={capabilityNotice}
                   selectedSkills={selectedSkills}
+                  loadedSkills={loadedSkills}
                   providerLabel={providerLabel}
                   skillsEnabled={skillsEnabled}
                   onSelectSkill={onSelectSkill}
@@ -337,6 +349,7 @@ export function ChatComposer({
                 modelsRefreshing={refreshing}
                 modelError={capabilityNotice}
                 selectedSkills={selectedSkills}
+                loadedSkills={loadedSkills}
                 providerLabel={providerLabel}
                 skillsEnabled={skillsEnabled}
                 onSelectSkill={onSelectSkill}

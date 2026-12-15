@@ -22,7 +22,7 @@ export function ThreadHeader({
   onHamburger: () => void;
 }) {
   return (
-    <header class="codex-header top-chrome z-20 flex min-h-[3.25rem] flex-none items-center gap-2 px-4 pb-2 md:px-5">
+    <header class="codex-header top-chrome mobile-fixed-header z-20 flex min-h-[3.25rem] flex-none items-center gap-2 px-4 pb-2 md:px-5">
       <button
         type="button"
         onClick={onHamburger}
@@ -70,7 +70,7 @@ export function ThreadHeader({
         onClick={(event) =>
           find.open ? find.close() : find.show(event.currentTarget)
         }
-        class="grid h-11 w-11 flex-none place-items-center rounded-control text-ink-300 transition-colors hover:bg-tint-strong hover:text-ink-50 md:hidden"
+        class="grid h-11 w-11 flex-none place-items-center rounded-control text-ink-300 transition-colors active:bg-tint-strong active:text-ink-50 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-tint-strong [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink-50 md:hidden"
       >
         <Search aria-hidden="true" class="h-4 w-4" />
       </button>

@@ -2,20 +2,30 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 export function useDragUpload(onFiles: (files: File[]) => void) {
   const [dragging, setDragging] = useState(false);
+  const dropRef = useRef<HTMLDivElement>(null);
   const dragCounter = useRef(0);
 
   useEffect(() => {
+    function overChat(event: DragEvent) {
+      return (
+        event.target instanceof Node &&
+        !!dropRef.current?.contains(event.target)
+      );
+    }
+
     function onDragEnter(event: DragEvent) {
       if (!hasFiles(event)) return;
       event.preventDefault();
       dragCounter.current++;
-      setDragging(true);
+      setDragging(overChat(event));
     }
 
     function onDragOver(event: DragEvent) {
       if (!hasFiles(event)) return;
       event.preventDefault();
-      event.dataTransfer!.dropEffect = "copy";
+      const inside = overChat(event);
+      setDragging(inside);
+      event.dataTransfer!.dropEffect = inside ? "copy" : "none";
     }
 
     function onDragLeave(event: DragEvent) {
@@ -27,11 +37,11 @@ export function useDragUpload(onFiles: (files: File[]) => void) {
     function onDrop(event: DragEvent) {
       if (!event.dataTransfer) return;
       const files = Array.from(event.dataTransfer.files);
-      if (!files.length) return;
+      if (!files.length && !hasFiles(event)) return;
       event.preventDefault();
       dragCounter.current = 0;
       setDragging(false);
-      onFiles(files);
+      if (files.length && overChat(event)) onFiles(files);
     }
 
     window.addEventListener("dragenter", onDragEnter);
@@ -46,7 +56,7 @@ export function useDragUpload(onFiles: (files: File[]) => void) {
     };
   }, [onFiles]);
 
-  return { dragging };
+  return { dragging, dropRef };
 }
 
 function hasFiles(event: DragEvent): boolean {

@@ -35,6 +35,10 @@ export function useChatPreferences({
   const displayModel = displayMeta.model;
   const displayMode = displayMeta.mode;
   const selectedSkills = displayMeta.selectedSkills || [];
+  const loadedSkills = chatPreferenceState.loadedFor(
+    displayMeta.loadedSkills || [],
+    displayProvider,
+  );
   const metaActions = useChatMetaActions({ chatId: chat.id, refreshMeta });
 
   function changeAgent(
@@ -68,7 +72,12 @@ export function useChatPreferences({
   function selectSkill(skill: RegisteredSkill) {
     const next = chatPreferenceState.selectedSkill(skill, displayProvider);
     if (
-      chatPreferenceState.includesSkill(selectedSkills, next, displayProvider)
+      chatPreferenceState.includesSkill(
+        selectedSkills,
+        next,
+        displayProvider,
+      ) ||
+      chatPreferenceState.isLoaded(loadedSkills, next, displayProvider)
     )
       return;
     metaActions.applyMeta({ selectedSkills: [...selectedSkills, next] });
@@ -122,6 +131,7 @@ export function useChatPreferences({
     displayMeta,
     displayMode,
     selectedSkills,
+    loadedSkills,
     changeAgent,
     changeMode,
     changeReasoningEffort,

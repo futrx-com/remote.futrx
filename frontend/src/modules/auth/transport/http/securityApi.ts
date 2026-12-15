@@ -1,5 +1,6 @@
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
 import type {
+  PasswordChangeInput,
   SecurityPreferencesInput,
   SecuritySettings,
   TwoFactorEnrollment,
@@ -7,6 +8,8 @@ import type {
 import { API_ROUTES } from "@/core/constants/routes.ts";
 
 export const securityApi = {
+  changePassword: (input: PasswordChangeInput) =>
+    requestJson<void>("POST", API_ROUTES.security.password, input),
   fetchSettings: () =>
     requestJson<SecuritySettings>("GET", API_ROUTES.security.summary),
   beginTwoFactorEnrollment: () =>

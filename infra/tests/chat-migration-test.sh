@@ -6,6 +6,8 @@ INFRA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEST_DIR="$(mktemp -d)"
 trap 'rm -rf -- "$TEST_DIR"' EXIT
 export TEST_DIR
+export FUTRX_UPGRADE_PAGE_DIR="$TEST_DIR/public"
+source_dir="$(dirname "$INFRA_DIR")"
 mkdir -p "$TEST_DIR/data"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
@@ -38,9 +40,9 @@ chmod +x "$TEST_DIR/v1"
 systemctl() { printf '%s\n' "$*" >> "$TEST_DIR/calls"; }
 
 # Legacy deployments without a database retain their pre-migration behavior.
-remote_migrate_conversations "$TEST_DIR/previous" "$TEST_DIR/data" test.service
+remote_migrate_conversations "$TEST_DIR/previous" "$TEST_DIR/data" test.service "$source_dir" dev
 [ ! -e "$TEST_DIR/calls" ] || fail "legacy candidate unexpectedly stopped service"
-remote_migrate_conversations "$TEST_DIR/current" "$TEST_DIR/data" test.service
+remote_migrate_conversations "$TEST_DIR/current" "$TEST_DIR/data" test.service "$source_dir" dev
 printf 'stop test.service\nmigration\n' > "$TEST_DIR/expected"
 cmp "$TEST_DIR/expected" "$TEST_DIR/calls" || fail "migration ran before backend stop"
 
@@ -65,9 +67,14 @@ rm "$TEST_DIR/data/status"
 if remote_storage_rollback_safe "$TEST_DIR/current" "$TEST_DIR/previous" "$TEST_DIR/data" 2>"$TEST_DIR/error"; then
  fail "uncertain status allowed JSONL rollback"
 fi
-if MIGRATION_FAIL=1 remote_migrate_conversations "$TEST_DIR/current" "$TEST_DIR/data" test.service; then
+if MIGRATION_FAIL=1 remote_migrate_conversations "$TEST_DIR/current" "$TEST_DIR/data" test.service "$source_dir" dev; then
  fail "migration failure swallowed"
 fi
+remote_run_host_migrations() {
+ [ "$1" = "$source_dir" ] && [ "$2" = "$TEST_DIR/data" ] && [ "$3" = dev ] && [ "$4" = --offline ] || return 1
+ [ -f "$TEST_DIR/data/conversation-migration/ready" ] && [ -f "$FUTRX_UPGRADE_PAGE_DIR/updating.html" ] || return 1
+ [ "${OFFLINE_FAIL:-0}" = 0 ]
+}
 # A screen-capable binary enters maintenance before the importer starts.
 sed -e '/case "\$1" in/a\ migration-screen-version) echo 1 ;;' \
     -e "s/stop test.service/restart test.service/" "$TEST_DIR/current" > "$TEST_DIR/with-screen"
@@ -77,12 +84,19 @@ systemctl() {
  [ -d "$TEST_DIR/data/conversation-migration" ] || fail "screen missing at restart"
  touch "$TEST_DIR/data/conversation-migration/ready"
 }
-if MIGRATION_FAIL=1 remote_migrate_conversations "$TEST_DIR/with-screen" "$TEST_DIR/data" test.service; then
+if MIGRATION_FAIL=1 remote_migrate_conversations "$TEST_DIR/with-screen" "$TEST_DIR/data" test.service "$source_dir" dev; then
  fail "screen hid an import failure"
 fi
 [ "$(cat "$TEST_DIR/data/conversation-migration/progress")" = failed ] || fail "missing failure screen"
-remote_migrate_conversations "$TEST_DIR/with-screen" "$TEST_DIR/data" test.service
+if OFFLINE_FAIL=1 remote_migrate_conversations "$TEST_DIR/with-screen" "$TEST_DIR/data" test.service "$source_dir" dev; then
+ fail "failed offline release migration was accepted"
+fi
+[ "$(cat "$TEST_DIR/data/conversation-migration/progress")" = failed ] || fail "offline failure lost its screen"
+remote_migrate_conversations "$TEST_DIR/with-screen" "$TEST_DIR/data" test.service "$source_dir" dev
 [ ! -d "$TEST_DIR/data/conversation-migration" ] || fail "retry left application frozen"
+cmp "$source_dir/backend/cmd/remote/migration_screen.html" "$FUTRX_UPGRADE_PAGE_DIR/updating.html" || fail "missing restart fallback"
+remote_clear_upgrade_page
+[ ! -e "$FUTRX_UPGRADE_PAGE_DIR/updating.html" ] || fail "healthy backend left the restart fallback active"
 
 echo 3 > "$TEST_DIR/data/schema"
 if remote_check_storage_compatibility "$TEST_DIR/current" "$TEST_DIR/data" 2>"$TEST_DIR/error"; then

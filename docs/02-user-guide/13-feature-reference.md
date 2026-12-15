@@ -29,16 +29,16 @@ This is the compact inventory of current Remote behavior. “Page” means the l
 
 | Feature | How to use it | Important behavior |
 | --- | --- | --- |
-| Provider | Choose **Codex**, **MiniMax**, **Claude**, **Kimi**, or **Antigravity** | MiniMax is project-only; cannot change while streaming |
+| Provider | Choose **Codex**, **Claude**, **Kimi**, **Antigravity**, or a provider added for Claude Code or Codex, such as **MiniMax (Claude)** | Providers added for Claude Code or Codex are project-only and listed once they have a saved key; cannot change while streaming |
 | Model | Open the provider/model picker and select a discovered model or Auto | Stored per chat; choices come from the current host/project CLI catalog |
 | Refresh models | Use the refresh action at the bottom of the provider/model picker | Force-probes the current scope; use after CLI, configuration, account, entitlement, or terminal-login changes |
 | Thinking | Select one of the efforts reported for the current provider/model | Hidden when no effort control is advertised; Kimi currently stores but does not forward the selection |
 | Speed | Select a service tier reported for the current provider/model | Codex tiers and eligible Claude Fast are supported; account/provider may gate them |
 | Mode | Choose Default or provider-native Plan | Hidden when Plan is unavailable |
-| Approvals | Choose when the agent must ask before an action | Available for Codex and MiniMax; disabled while a turn is streaming |
-| Sandbox | Choose Read only, Workspace write, or Full access | Available for Codex and MiniMax; controls filesystem/process isolation for the next turn |
+| Approvals | Choose when the agent must ask before an action | Available for Codex, also with another provider's models; disabled while a turn is streaming |
+| Sandbox | Choose Read only, Workspace write, or Full access | Available for Codex, also with another provider's models; controls filesystem/process isolation for the next turn |
 | Skill picker | Open **Skill set**, search, and select | Catalog depends on provider/project |
-| Skill chips | Review or remove selected skills | Cleared when provider changes |
+| Skill chips | Review or remove skills selected for the next message | Cleared when the message is sent or the provider changes; loaded skills show as **Loaded** in the list |
 | Attach picker | Choose **+** and select one or more files | Project chats; resumable uploads |
 | Drag attachment | Drag files over the composer | Same upload path |
 | Paste image | Paste image clipboard data into the composer | Same upload path |
@@ -74,23 +74,23 @@ The placeholder mentions `@` files and `/` commands, but the current source has 
 | Error block | Run and transport failures render in the thread |
 | Scheduled Tasks application | Optional project app remembers work and wakes the same chat; its clock action manages tasks |
 
-Codex and MiniMax use the shared app-server interaction transport for approval,
+Codex, also with another provider's models, uses the shared app-server interaction transport for approval,
 permission, and user-input requests. The selected approval and sandbox policies
 are sent when the harness starts or resumes a thread and again for each turn.
 
 ## Providers and current differences
 
-| Capability | Claude | Codex | MiniMax | Kimi | Antigravity |
+| Capability | Claude | Codex | Other providers via Claude Code or Codex | Kimi | Antigravity |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Sign-in | Host authorization URL and pasted code | Host device flow | Host-managed write-only API-key form | Host device flow | Run `agy` in each project Terminal |
-| Model picker | Live `/model` list with attempted version resolution | Live paginated app-server list | Provider-owned `MiniMax-M3` catalog | Configured models from the provider catalog | Models/variants returned by signed-in `agy` |
-| Thinking control | Forwarded | Forwarded | Think-Off or Adaptive | Displayed/stored per model, not yet forwarded | Forwarded as Auto, Low, Medium, or High |
+| Sign-in | Host authorization URL and pasted code | Host device flow | Host-managed write-only API-key form, one or more named keys per provider | Host device flow | Run `agy` in each project Terminal |
+| Model picker | Live `/model` list with attempted version resolution | Live paginated app-server list | Fixed list per provider from Remote's catalog, such as `MiniMax-M4` | Configured models from the provider catalog | Models/variants returned by signed-in `agy` |
+| Thinking control | Forwarded | Forwarded | No | Displayed/stored per model, not yet forwarded | Forwarded as Auto, Low, Medium, or High |
 | Speed/service tier | Fast for Auto and Opus | Yes | No | No | No |
-| Plan mode | Declared native mode | Discovered app-server mode | Codex-harness native mode | Advertised but incompatible with Remote prompt mode in the currently pinned Kimi CLI | Discovered native mode |
-| Approval and sandbox controls | No | Yes | Yes | No | No |
+| Plan mode | Declared native mode | Discovered app-server mode | Native mode, as Claude Code or Codex | Advertised but incompatible with Remote prompt mode in the currently pinned Kimi CLI | Discovered native mode |
+| Approval and sandbox controls | No | Yes | With Codex only | No | No |
 | Usage telemetry | Yes | Yes | Yes | No | No |
-| Provider session fork / rewind | Native fork at a saved assistant checkpoint | Native fork at a verified completed turn | Native fork at a verified completed turn | Starts fresh with retained history | Starts fresh with retained history |
-| Selected skill trigger | Slash command | Dollar mention | Dollar mention | Canonical `SKILL.md` instruction | Canonical `SKILL.md` instruction |
+| Provider session fork / rewind | Native fork at a saved assistant checkpoint | Native fork at a verified completed turn | Native fork, as Claude Code or Codex | Starts fresh with retained history | Starts fresh with retained history |
+| Selected skill trigger | Slash command | Dollar mention | As Claude Code or Codex | Canonical `SKILL.md` instruction | Canonical `SKILL.md` instruction |
 | Structured tool stream | Yes | Yes | Yes | Yes | No; plain streamed text |
 
 Antigravity's project-local `/root/.gemini/antigravity-cli` state survives
@@ -98,8 +98,11 @@ stop/start and container replacement. After signing in with `agy` in the
 project Terminal, choose **Refresh models** so the picker replaces any
 signed-out fallback.
 
-MiniMax's `/root/.minimax` model catalog and sessions also survive replacement,
-separately from `/root/.codex`. Its key remains in the project secret store.
+Claude Code and Codex with another provider's models keep a home per
+provider, such as `/root/.withclaude/minimax` or `/root/.withcodex/minimax`,
+whose sessions also survive replacement, separately from `/root/.claude` and
+`/root/.codex`. Their keys stay in the host control plane and reach only the
+run that uses them.
 
 ## Workspace tools
 

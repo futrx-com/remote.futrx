@@ -71,15 +71,17 @@ export function UserMessage({
         {hasAttachments && (
           <AttachmentPreviews paths={paths} chatId={chatId} cwd={cwd} />
         )}
-        <div
-          dir={dir}
-          class={`codex-user-bubble max-w-full rounded-2xl bg-[var(--bubble)] px-4 py-2.5
+        {displayText && (
+          <div
+            dir={dir}
+            class={`codex-user-bubble max-w-full rounded-2xl bg-[var(--bubble)] px-4 py-2.5
                     text-[15px] leading-relaxed text-ink-100
                     whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${align}`}
-          style={{ unicodeBidi: "plaintext" }}
-        >
-          {messageWithSkills(displayText)}
-        </div>
+            style={{ unicodeBidi: "plaintext" }}
+          >
+            {messageWithSkills(displayText)}
+          </div>
+        )}
         {/* Who sent it and what can be done with it stay quiet until asked
             for; touch screens, with no hover, always show them. */}
         <div
@@ -89,7 +91,9 @@ export function UserMessage({
           <span class="min-w-0 break-all pr-1 text-xs text-ink-400">
             {userEmail || "Unknown user"}
           </span>
-          <CopyButton text={() => displayText} label="Copy message" />
+          {displayText && (
+            <CopyButton text={() => displayText} label="Copy message" />
+          )}
           {onRewind && (
             <button
               type="button"

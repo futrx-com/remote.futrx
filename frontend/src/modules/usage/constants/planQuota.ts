@@ -32,7 +32,12 @@ export const PLAN_QUOTA_PRESENTATIONS: Readonly<
     windows: { session: "5h limit", weekly: "Weekly limit" },
     measure: "left",
   },
-  minimax: {
+  // MiniMax's Token Plan, read for either CLI run with MiniMax's models.
+  "withclaude-minimax": {
+    windows: { session: "5h limit", weekly: "Weekly limit" },
+    measure: "left",
+  },
+  "withcodex-minimax": {
     windows: { session: "5h limit", weekly: "Weekly limit" },
     measure: "left",
   },

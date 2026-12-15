@@ -59,6 +59,7 @@ SCRIPT_INFRA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 . "$SCRIPT_INFRA_DIR/config/defaults.sh"
 # shellcheck source=lib/chat-migration.sh
 . "$SCRIPT_INFRA_DIR/lib/chat-migration.sh"
+. "$SCRIPT_INFRA_DIR/lib/host-migration.sh"
 
 DEFAULT_INSTALL_DIR="${INSTALL_DIR:-$FUTRX_DEFAULT_INSTALL_DIR}"
 INSTALL_DIR="${FUTRX_INSTALL_DIR:-$DEFAULT_INSTALL_DIR}"
@@ -177,13 +178,14 @@ BINARY_REPLACED=1
 
 remote_verify_deployment() {
 write_update_progress "conversation-migration" "Migrating conversation storage"
-remote_migrate_conversations "$BINARY" "$INSTALL_DIR/data" "$SERVICE_NAME"
+remote_migrate_conversations "$BINARY" "$INSTALL_DIR/data" "$SERVICE_NAME" "$INSTALL_DIR" "$APP_VERSION"
 write_update_progress "application-restart" "Restarting the application"
 systemctl restart "$SERVICE_NAME"
 
 # shellcheck source=lib/health-check.sh
 . "$INSTALL_DIR/infra/lib/health-check.sh"
-wait_for_http_health "http://127.0.0.1:${SERVICE_PORT}/" 30
+wait_for_http_health "http://127.0.0.1:${SERVICE_PORT}/" 30 "$INSTALL_DIR/data/projects"
+remote_clear_upgrade_page
 systemctl is-active --quiet "$SERVICE_NAME"
 write_update_progress "finishing" "Verifying the application update"
 

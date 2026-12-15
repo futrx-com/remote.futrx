@@ -78,7 +78,7 @@ func importsAny(imports []string, forbidden ...string) (string, bool) {
 // through ports: identity, membership, and persistence.
 func TestPermissionPackageDependsOnlyOnItsOwnPorts(t *testing.T) {
 	forbidden := []string{
-		"service/auth", "features/user", "features/project", "service/chat",
+		"modules/auth", "modules/user", "modules/project", "modules/chat",
 		"stores", "transport",
 	}
 	for _, source := range productionSources(t) {
@@ -154,18 +154,18 @@ func TestPermissionPackageImportsOnlyItsSubpackagesAndStorage(t *testing.T) {
 // the permission vocabulary. It must not reach for concrete auth, handlers,
 // or persistence to make an authorization decision.
 func TestEnforcingServicesDoNotDependOnAuthTransportOrStores(t *testing.T) {
-	forbidden := []string{"service/auth", "transport", "stores"}
+	forbidden := []string{"modules/auth", "transport", "stores"}
 	enforcing := map[string]bool{}
 	sources := productionSources(t)
 	for _, source := range sources {
-		if !strings.HasPrefix(source.dir, "internal/service/") && source.dir != "internal/features/project/service" {
+		if source.dir != "internal/modules/project/service" {
 			continue
 		}
 		if slices.Contains(source.imports, "core/access") {
 			enforcing[source.dir] = true
 		}
 	}
-	if !enforcing["internal/features/project/service"] {
+	if !enforcing["internal/modules/project/service"] {
 		t.Fatal("expected the project service to be an enforcing service; the scan is not seeing the imports")
 	}
 	for _, source := range sources {
@@ -183,22 +183,22 @@ func TestEnforcingServicesDoNotDependOnAuthTransportOrStores(t *testing.T) {
 func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 	allowed := map[string][]string{
 		"ContextWithSystemActor": {
-			"cmd/upgrade-workspaces/main.go",                      // root-run fleet maintenance has no user actor
-			"internal/features/push/service/audience.go",          // notification fan-out reads members
-			"internal/integration/harnesses/claude/plan_usage.go", // internal quota sampling, outward reads are filtered
-			"internal/integration/harnesses/codex/plan_usage.go",  // internal quota sampling, outward reads are filtered
-			"internal/service/harness_project_resolver.go",        // agent runs start containers from background contexts
-			"internal/service/services.go",                        // application container readiness
-			"internal/service/user_removal_cleanup.go",            // removing a user revokes their access
-			"internal/core/access/service.go",                     // RemoveUserPolicy cleanup
+			"cmd/upgrade-workspaces/main.go",                       // root-run fleet maintenance has no user actor
+			"internal/modules/push/service/audience.go",            // notification fan-out reads members
+			"internal/modules/harness/integration/runner/quota.go", // internal quota sampling, outward reads are filtered
+			"cmd/remote/harness_project_resolver.go",               // agent runs start containers from background contexts
+			"cmd/remote/composition.go",                            // application container readiness
+			"internal/modules/user/service/account_cleanup.go",     // removing a user revokes their access
+			"internal/core/access/service.go",                      // RemoveUserPolicy cleanup
 		},
 		"SystemActor": {
 			"internal/core/access/actor.go",
 		},
 		"ContextWithActor": {
-			"internal/features/run/service/run.go",               // authenticated transport or persisted application owner
-			"internal/features/previewaccess/service/service.go", // validates the forward-auth session
-			"internal/core/transport/middleware/auth.go",         // attaches the authenticated session's actor, also on application origins
+			"internal/modules/run/service/run.go",                 // authenticated transport or persisted application owner
+			"internal/modules/applications/service/agent_tool.go", // acts as the user an agent grant was issued to, authenticated by agentRuntime.authorize
+			"internal/modules/previewaccess/service/service.go",   // validates the forward-auth session
+			"internal/core/transport/middleware/auth.go",          // attaches the authenticated session's actor, also on application origins
 			"internal/core/access/actor.go",
 		},
 	}
@@ -242,8 +242,29 @@ func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 	}
 }
 
-// There is deliberately no runtime way to create a permission definition.
+// runtimeDefinitionMutations is the reviewed allowlist of operations that
+// change the permission catalog at runtime. ReplaceApplicationDefinitions is
+// the only one: it swaps the application overlay, and
+// TestReplaceApplicationDefinitionsRejectsInvalidAndChangesNothing in
+// overlay_test.go proves it accepts nothing outside the "app." namespace.
+var runtimeDefinitionMutations = []string{"ReplaceApplicationDefinitions"}
+
+// hasMutatingVerb reports whether a method name starts with a verb that
+// changes state, as opposed to reading definitions.
+func hasMutatingVerb(name string) bool {
+	for _, verb := range []string{"Replace", "Set", "Add", "Put", "Register", "Create", "Define", "Update", "Delete", "Remove", "Clear", "Reset", "Load"} {
+		if strings.HasPrefix(name, verb) {
+			return true
+		}
+	}
+	return false
+}
+
+// There is deliberately no runtime way to create a code-owned permission
+// definition. The one runtime catalog mutation is the allowlisted application
+// overlay replacement.
 func TestNoRuntimeOperationCreatesPermissionDefinitions(t *testing.T) {
+	foundMutations := map[string]int{}
 	for _, source := range productionSources(t) {
 		if !strings.HasPrefix(source.path, "internal/core/access/") &&
 			!strings.HasPrefix(source.path, "internal/stores/filepermissions/") {
@@ -254,6 +275,15 @@ func TestNoRuntimeOperationCreatesPermissionDefinitions(t *testing.T) {
 			if !ok {
 				return true
 			}
+			if decl.Recv != nil && strings.Contains(strings.ToLower(decl.Name.Name), "definition") &&
+				hasMutatingVerb(decl.Name.Name) {
+				foundMutations[decl.Name.Name]++
+				if !slices.Contains(runtimeDefinitionMutations, decl.Name.Name) {
+					t.Errorf("%s declares %s; the only runtime definition mutation is %v",
+						source.path, decl.Name.Name, runtimeDefinitionMutations)
+				}
+				return true
+			}
 			name := strings.ToLower(decl.Name.Name)
 			if (strings.Contains(name, "create") || strings.Contains(name, "register") || strings.Contains(name, "define")) &&
 				strings.Contains(name, "permission") {
@@ -261,5 +291,46 @@ func TestNoRuntimeOperationCreatesPermissionDefinitions(t *testing.T) {
 			}
 			return true
 		})
+	}
+	// Registry and Service each expose the allowlisted mutation once.
+	for _, name := range runtimeDefinitionMutations {
+		if foundMutations[name] != 2 {
+			t.Errorf("%s declared %d times in core/access, want 2 (Registry and Service)", name, foundMutations[name])
+		}
+	}
+}
+
+// The overlay pointer is swapped in exactly one place, so no other code can
+// publish application definitions that skipped validation.
+func TestApplicationOverlayIsStoredOnlyByReplaceApplicationDefinitions(t *testing.T) {
+	stores := 0
+	for _, source := range productionSources(t) {
+		for _, decl := range source.file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			ast.Inspect(fn.Body, func(node ast.Node) bool {
+				call, ok := node.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				sel, ok := call.Fun.(*ast.SelectorExpr)
+				if !ok || sel.Sel.Name != "Store" {
+					return true
+				}
+				if inner, ok := sel.X.(*ast.SelectorExpr); !ok || inner.Sel.Name != "overlay" {
+					return true
+				}
+				stores++
+				if fn.Name.Name != "ReplaceApplicationDefinitions" || !strings.HasPrefix(source.path, "internal/core/access/") {
+					t.Errorf("%s stores the application overlay in %s; only Registry.ReplaceApplicationDefinitions may", source.path, fn.Name.Name)
+				}
+				return true
+			})
+		}
+	}
+	if stores != 1 {
+		t.Errorf("overlay.Store called %d times, want exactly 1", stores)
 	}
 }

@@ -44,7 +44,9 @@ export function useSidebarState(
   }, [sidebarCollapsed]);
 
   function toggleCollapsed(id: string) {
-    setCollapsed((current) => ({ ...current, [id]: !current[id] }));
+    const next = !collapsed[id];
+    sidebarPreferenceService.setProjectCollapsed(id, next);
+    setCollapsed((current) => ({ ...current, [id]: next }));
   }
 
   function toggleSidebarCollapsed() {

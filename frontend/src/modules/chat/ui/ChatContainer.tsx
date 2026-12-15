@@ -41,6 +41,7 @@ export function ChatContainer({
 
   const {
     meta,
+    background,
     blocks,
     hydratedTextPart,
     eventCount,
@@ -70,7 +71,8 @@ export function ChatContainer({
     loadedMeta: meta,
     refreshMeta,
   });
-  const { displayMeta, displayMode, selectedSkills } = preferences;
+  const { displayMeta, displayMode, selectedSkills, loadedSkills } =
+    preferences;
   const agentCapabilities = useAgentCapabilities(displayMeta.projectId);
   const streamingPresentation = streamingPresentationFor(
     agentCapabilities.catalog,
@@ -252,6 +254,8 @@ export function ChatContainer({
   }, [activePane]);
 
   const composerView: ChatComposerProps = {
+    chatId: chat.id,
+    background,
     projectId: displayMeta.projectId,
     streaming: status === "streaming",
     canSendPrompt,
@@ -275,6 +279,7 @@ export function ChatContainer({
     },
     queuedPrompts: composer.queue.queuedPrompts,
     selectedSkills,
+    loadedSkills,
     attachments: composer.upload.attachments,
     uploading: composer.upload.uploading,
     dragging: composer.drag.dragging,
@@ -299,6 +304,7 @@ export function ChatContainer({
         data-extension-open={docked}
       >
         <div
+          ref={composer.drag.dropRef}
           class="workspace-chat min-w-0 flex-1 h-full"
           data-pane-open={!!activePane}
         >
@@ -309,7 +315,7 @@ export function ChatContainer({
             hydratedTextPart={hydratedTextPart}
             hasOlder={hasOlder}
             loadingOlder={loadingOlder}
-            status={status}
+            status={background.waiting ? "ready" : status}
             locallyStartedTurn={locallyStartedTurn}
             handoff={handoff}
             streamingPresentation={streamingPresentation}

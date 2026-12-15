@@ -220,7 +220,6 @@ export function useHarnessAuthRegistry(
     }
 
     let cancelled = false;
-    const subscriptions: Array<() => void> = [];
     setLoading(true);
     harnessAuthService
       .fetchCatalog()
@@ -230,26 +229,6 @@ export function useHarnessAuthRegistry(
         setError(null);
         setChecked(true);
         setLoading(false);
-        for (const entry of catalog.providers) {
-          if (
-            entry.authentication.mode !== "managed-code" &&
-            entry.authentication.mode !== "managed-device" &&
-            entry.authentication.mode !== "managed-api-key"
-          )
-            continue;
-          subscriptions.push(
-            harnessAuthService.subscribe(entry.provider, (status) => {
-              if (cancelled) return;
-              setProviders((current) =>
-                harnessAuthRegistryService.updateProvider(
-                  current,
-                  entry.provider,
-                  status,
-                ),
-              );
-            }),
-          );
-        }
       })
       .catch((caught) => {
         if (cancelled) return;
@@ -260,9 +239,31 @@ export function useHarnessAuthRegistry(
 
     return () => {
       cancelled = true;
-      for (const unsubscribe of subscriptions) unsubscribe();
     };
   }, [enabled]);
+
+  // Live status for each managed login. A paired harness without a saved
+  // key has none to watch, so it opens no socket until it gets one.
+  const watched = useMemo(
+    () => harnessAuthRegistryService.watchedProviders(providers).join("\n"),
+    [providers],
+  );
+  useEffect(() => {
+    if (!enabled || !watched) return;
+    let cancelled = false;
+    const subscriptions = watched.split("\n").map((provider) =>
+      harnessAuthService.subscribe(provider, (status) => {
+        if (cancelled) return;
+        setProviders((current) =>
+          harnessAuthRegistryService.updateProvider(current, provider, status),
+        );
+      }),
+    );
+    return () => {
+      cancelled = true;
+      for (const unsubscribe of subscriptions) unsubscribe();
+    };
+  }, [enabled, watched]);
 
   return useMemo(
     () => ({

@@ -1,3 +1,4 @@
+import type { AgentTool as SubagentTool } from "@/modules/chat/models/backgroundTask.ts";
 import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import type { AssistantMessagePart } from "@/modules/chat/models/chatMessage.ts";
@@ -11,20 +12,6 @@ type CollaborationPart = Extract<
   AssistantMessagePart,
   { kind: "collaboration" }
 >;
-type SubagentTool = {
-  id: string;
-  name: string;
-  status: string;
-  isError: boolean;
-  input?: unknown;
-  output?: string;
-  outputRef?: string;
-  outputBytes?: number;
-  startedAt?: number;
-  completedAt?: number;
-  durationMs?: number;
-};
-
 export function CollaborationCard({
   part,
   chatId,
@@ -208,19 +195,29 @@ function SubagentTools({
           </span>
         )}
       </button>
-      {expanded && (
-        <ol class="divide-y divide-line border-t border-line bg-inset">
-          {tools.map((tool, index) => (
-            <SubagentToolDetails
-              key={tool.id || `${tool.name}-${index}`}
-              tool={tool}
-              index={index}
-              chatId={chatId}
-            />
-          ))}
-        </ol>
-      )}
+      {expanded && <AgentToolList tools={tools} chatId={chatId} />}
     </div>
+  );
+}
+
+export function AgentToolList({
+  tools,
+  chatId,
+}: {
+  tools: SubagentTool[];
+  chatId?: string;
+}) {
+  return (
+    <ol class="divide-y divide-line border-t border-line bg-inset">
+      {subagentTools(tools).map((tool, index) => (
+        <SubagentToolDetails
+          key={tool.id || `${tool.name}-${index}`}
+          tool={tool}
+          index={index}
+          chatId={chatId}
+        />
+      ))}
+    </ol>
   );
 }
 
@@ -247,6 +244,27 @@ function SubagentToolDetails({
     tool.output !== undefined ||
     tool.outputRef !== undefined;
   const timing = toolTiming(formatElapsed, tool);
+  const command =
+    isObject(tool.input) && typeof tool.input.command === "string"
+      ? tool.input.command
+      : "";
+  const preview =
+    isObject(tool.input) &&
+    tool.input.truncated === true &&
+    typeof tool.input.preview === "string"
+      ? tool.input.preview
+      : "";
+  const fullInput = useTranscriptContent({
+    chatId,
+    content: preview,
+    contentRef:
+      preview &&
+      isObject(tool.input) &&
+      typeof tool.input.contentRef === "string"
+        ? tool.input.contentRef
+        : undefined,
+  });
+
   return (
     <li>
       <button
@@ -257,6 +275,8 @@ function SubagentToolDetails({
           if (!hasDetails) return;
           if (!expanded && response.canExpand && !response.disabled)
             void response.load();
+          if (!expanded && fullInput.canExpand && !fullInput.disabled)
+            void fullInput.load();
           setExpanded((current) => !current);
         }}
         class="flex w-full items-center gap-2 px-3 py-1.5 text-left enabled:hover:bg-tint disabled:cursor-default"
@@ -280,10 +300,10 @@ function SubagentToolDetails({
           {index + 1}
         </span>
         <span
-          class="min-w-0 flex-1 truncate font-mono text-[10px] text-ink-300"
-          title={tool.id}
+          class="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-200"
+          title={command || tool.name}
         >
-          {tool.name}
+          {command || tool.name}
         </span>
         {timing.label && (
           <span
@@ -307,9 +327,14 @@ function SubagentToolDetails({
           {tool.input !== undefined && (
             <div>
               <div class="bg-tint px-3 py-1 text-[10px] font-medium text-ink-400">
-                Input
+                {command ? "Command" : "Input"}
               </div>
-              <CodeBlock text={formatToolInput(tool.input)} lang="json" />
+              <pre class="whitespace-pre-wrap break-words p-3 font-mono text-[12px]">
+                {command || fullInput.content || formatToolInput(tool.input)}
+              </pre>
+              {fullInput.error && (
+                <p class="text-accent-red">{fullInput.error}</p>
+              )}
             </div>
           )}
           {(tool.output !== undefined || tool.outputRef !== undefined) && (

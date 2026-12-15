@@ -33,7 +33,7 @@ session.
 | Only validated catalog applications exist | embedded catalog or an admin-only marketplace release through `Registry` | No loose runtime source directory, unvalidated package path, or upload route |
 | A malformed application cannot enter the catalog | `registry.go:validate`, `registry_ui.go:loadApplicationUI` | Fails the marketplace check, compiled-in startup/tests, or storing the release |
 | Assets stay inside one application's `ui/` | `registry.go:cleanUIPath` | The only path out of the package |
-| Only signed-in users fetch assets | `features/applications/transport/handler.go` | Same gate as the catalog |
+| Only signed-in users fetch assets | `internal/modules/applications/transport/handler.go` | Same gate as the catalog |
 | Responses are not sniffable | `Content-Type` from extension + `nosniff` | Types are pinned, never guessed |
 | Uninstalled extensions do not load | `Service.UIExtensions` | Installation is the gate |
 | Project extensions stay in their project | `ExtensionRegistry.isInScope` | Frontend, per contribution, per render |
@@ -42,8 +42,8 @@ session.
 | A project member cannot touch another project's app | `ensureProject` | Ownership re-checked per request |
 | Secrets are not echoed to the UI | `View` / `envPublic` | Secret env values are redacted outside the credentials route |
 | Only validated catalog source becomes a backend | `registry_backend.go` for compiled-in applications and stored packages | the `backend/` root must be `package main`; child host packages share Remote's generated module; host `go.mod`, `go.sum`, `go.work`, and `go.work.sum` files are refused; `backend/container/` is excluded |
-| A backend cannot act as its caller | `features/applications/transport/backend.go:forwardableHeaders` | `Cookie` and `Authorization` are withheld; the caller is supplied separately |
-| A backend's caller cannot be forged | `features/applications/service/service.go:CallBackend` | `Request.Caller` is overwritten with the session's identity |
+| A backend cannot act as its caller | `internal/modules/applications/transport/backend.go:forwardableHeaders` | `Cookie` and `Authorization` are withheld; the caller is supplied separately |
+| A backend's caller cannot be forged | `internal/modules/applications/service/service.go:CallBackend` | `Request.Caller` is overwritten with the session's identity |
 | A stopped app's backend is unreachable | `Service.backendSpec` | `409` rather than a silent start |
 | An admin-only backend stays admin-only | `ApplicationBackend.Audience` + the service | Enforced before the process is reached |
 | A backend cannot write the session | `writeBackendResponse` | `Set-Cookie` is dropped; every response is `nosniff` |
@@ -257,8 +257,21 @@ install extensions or to accept packages from an untrusted registry:
 - **Isolation.** An iframe on a separate origin with a `postMessage` bridge,
   rather than direct DOM and `fetch` access. Slots would post render intents
   instead of receiving elements.
-- **A capability model.** Explicit, reviewable permissions per extension rather
-  than the ambient authority of the signed-in session.
+- **A complete capability model.** Part of it now exists. An application can
+  declare permissions in `application.json`. Remote registers them as
+  `app.<id>.*` keys that administrators grant or deny, gates opening the
+  application with the reserved `project-use` and `platform-use` actions, and
+  tells the backend which of its own actions the caller holds. See
+  [26 — Application permissions](26-application-permissions.md). Still missing:
+  - consent before a marketplace download, because the signed index does not
+    carry `permissions` yet;
+  - batched evaluation, because each backend call evaluates one key per
+    declared action against freshly loaded policy;
+  - a smaller audit volume, because every proxied request to a gated
+    application writes an `application.open` entry;
+  - any limit on what an extension's code can do once it is allowed to run.
+    Permissions decide who may use an application, not what its code may
+    reach.
 - **CSP.** A policy that stops an extension reaching arbitrary third-party
   origins.
 - **Authorship.** The signed index proves a release is what the marketplace

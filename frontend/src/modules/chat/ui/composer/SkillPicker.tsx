@@ -1,5 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { ChatProvider } from "@/modules/chat/models/chat.ts";
+import type {
+  ChatProvider,
+  SelectedSkill,
+} from "@/modules/chat/models/chat.ts";
+import { useSkillState } from "@/modules/chat/hooks/useSkillState.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import { useFilteredSkills } from "@/modules/chat/hooks/useFilteredSkills.ts";
 import { useAvailableSkills } from "@/modules/chat/hooks/useAvailableSkills.ts";
@@ -22,12 +26,16 @@ export function SkillPicker({
   providerLabel,
   projectId,
   selectedCount,
+  selectedSkills,
+  loadedSkills,
   onSelect,
 }: {
   provider: ChatProvider;
   providerLabel: string;
   projectId?: string;
   selectedCount: number;
+  selectedSkills: SelectedSkill[];
+  loadedSkills: SelectedSkill[];
   onSelect: (skill: RegisteredSkill) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -93,7 +101,10 @@ export function SkillPicker({
 
   const filteredSkills = useFilteredSkills(skills, query);
 
+  const stateOf = useSkillState(provider, selectedSkills, loadedSkills);
+
   function choose(skill: RegisteredSkill) {
+    if (stateOf(skill)) return;
     onSelect(skill);
     setOpen(false);
     setQuery("");
@@ -167,31 +178,49 @@ export function SkillPicker({
                   : "No matching skills"}
               </div>
             ) : (
-              filteredSkills.map((skill) => (
-                <button
-                  key={`${skill.source || "skill"}:${skill.name}`}
-                  type="button"
-                  onClick={() => choose(skill)}
-                  class="block w-full rounded-lg px-2.5 py-2 text-start hover:bg-tint-strong focus-visible:bg-tint-strong"
-                  role="option"
-                >
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="truncate text-[13px] font-medium text-ink-100">
-                      {skill.name}
-                    </span>
-                    {skill.source && (
-                      <span class="flex-none rounded bg-tint-strong px-1.5 py-0.5 text-[10px] uppercase text-ink-400">
-                        {skill.source}
+              filteredSkills.map((skill) => {
+                const state = stateOf(skill);
+                return (
+                  <button
+                    key={`${skill.source || "skill"}:${skill.name}`}
+                    type="button"
+                    onClick={() => choose(skill)}
+                    disabled={state !== null}
+                    aria-disabled={state !== null}
+                    title={
+                      state === "loaded"
+                        ? "Already loaded in this conversation"
+                        : state === "selected"
+                          ? "Selected for the next message"
+                          : undefined
+                    }
+                    class={`block w-full rounded-lg px-2.5 py-2 text-start ${state ? "cursor-default opacity-60" : "hover:bg-tint-strong focus-visible:bg-tint-strong"}`}
+                    role="option"
+                    aria-selected={state === "selected"}
+                  >
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="truncate text-[13px] font-medium text-ink-100">
+                        {skill.name}
                       </span>
-                    )}
-                  </div>
-                  {skill.description && (
-                    <div class="mt-0.5 line-clamp-2 text-xs leading-4 text-ink-300">
-                      {skill.description}
+                      {skill.source && (
+                        <span class="flex-none rounded bg-tint-strong px-1.5 py-0.5 text-[10px] uppercase text-ink-400">
+                          {skill.source}
+                        </span>
+                      )}
+                      {state && (
+                        <span class="ml-auto flex-none rounded bg-accent-blue/[0.12] px-1.5 py-0.5 text-[10px] text-accent-blue">
+                          {state === "loaded" ? "Loaded" : "Selected"}
+                        </span>
+                      )}
                     </div>
-                  )}
-                </button>
-              ))
+                    {skill.description && (
+                      <div class="mt-0.5 line-clamp-2 text-xs leading-4 text-ink-300">
+                        {skill.description}
+                      </div>
+                    )}
+                  </button>
+                );
+              })
             )}
           </div>
         </div>

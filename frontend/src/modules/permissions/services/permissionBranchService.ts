@@ -1,6 +1,8 @@
 import {
+  APPLICATION_PERMISSION_PREFIX,
   DEFAULT_PERMISSION_CATEGORY,
   PERMISSION_BASELINE_LABELS,
+  PERMISSION_BRANCH_LABELS,
 } from "@/modules/permissions/constants/permissions.ts";
 import type {
   PermissionBranch,
@@ -22,6 +24,31 @@ class PermissionBranchService {
   /** Registered baselines get friendly copy; one added later still renders as its own name. */
   baselineLabel(baseline: string): string {
     return PERMISSION_BASELINE_LABELS[baseline] ?? baseline;
+  }
+
+  /** Branch heading; ids without a registered label render as their own name. */
+  branchLabel(branchId: string): string {
+    return PERMISSION_BRANCH_LABELS[branchId] ?? branchId;
+  }
+
+  /**
+   * True for an `app.` key no definition covers: the application that declared
+   * it is not installed, so the rule or assignment is kept but has no effect.
+   * Other unknown keys are not inert; they stay ordinary unregistered keys.
+   */
+  isInert(definitions: RbacDefinition[], key: string): boolean {
+    return (
+      key.startsWith(APPLICATION_PERMISSION_PREFIX) &&
+      !definitions.some((definition) => definition.key === key)
+    );
+  }
+
+  /** Rules whose application is not installed; removable, never editable. */
+  inertRules(
+    definitions: RbacDefinition[],
+    rules: RbacRoleRule[],
+  ): RbacRoleRule[] {
+    return rules.filter((rule) => this.isInert(definitions, rule.permission));
   }
 
   private stateOf(rules: RbacRoleRule[], key: string): RuleState {

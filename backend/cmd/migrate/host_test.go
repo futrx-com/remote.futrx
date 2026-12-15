@@ -87,7 +87,7 @@ func TestHostRunnerAppliesEachScriptOnceInOrder(t *testing.T) {
 	}
 	runner := func(target string) *HostRunner {
 		t.Helper()
-		r, err := newHostRunner(run, target, dataDir)
+		r, err := newHostRunner(run, target, dataDir, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,8 +117,30 @@ func TestHostRunnerAppliesEachScriptOnceInOrder(t *testing.T) {
 	}
 }
 
+func TestMiniMaxRunsOnlyInItsReleaseOfflinePhase(t *testing.T) {
+	for _, tc := range []struct {
+		version string
+		offline bool
+		want    bool
+	}{
+		{"0.43.3", true, false},
+		{"0.44.0", false, false},
+		{"0.44.0", true, true},
+		{"", true, true},
+	} {
+		r, err := newHostRunner(nil, tc.version, t.TempDir(), tc.offline)
+		if err != nil {
+			t.Fatal(err)
+		}
+		selected := slices.ContainsFunc(r.migrations, func(m migration) bool { return m.id == "minimax-to-withcodex" })
+		if selected != tc.want {
+			t.Errorf("version=%q offline=%t: selected=%t, want %t", tc.version, tc.offline, selected, tc.want)
+		}
+	}
+}
+
 func TestHostRunnerSkipsWorkspaceOnlyFolders(t *testing.T) {
-	r, err := newHostRunner(nil, "", t.TempDir())
+	r, err := newHostRunner(nil, "", t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
 	}

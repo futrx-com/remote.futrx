@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -80,6 +81,10 @@ func (m *mutation) requireDelegable(by authority, key Key, scope Scope) error {
 	}
 	definition, ok := m.registry.Lookup(key)
 	if !ok {
+		if IsApplicationKey(key) {
+			// A stale application permission is never delegable.
+			return ErrDenied
+		}
 		return ErrUnknownPermission
 	}
 	if !definition.Delegable {
@@ -122,6 +127,22 @@ func (m *mutation) requireRoleContentHeld(by authority, rules []RoleRule) error 
 			return err
 		}
 		if !decision.Allowed {
+			return ErrDenied
+		}
+	}
+	return nil
+}
+
+// requireApplicationRulesRoot keeps application permissions non-delegable
+// even through roles that have no bindings (such as the member role, which
+// applies to everyone): a non-root actor may not add or change a rule for an
+// application key. Rules carried unchanged from the stored role are fine.
+func requireApplicationRulesRoot(by authority, rules, carried []RoleRule) error {
+	if by.root {
+		return nil
+	}
+	for _, rule := range rules {
+		if IsApplicationKey(rule.Permission) && !slices.Contains(carried, rule) {
 			return ErrDenied
 		}
 	}

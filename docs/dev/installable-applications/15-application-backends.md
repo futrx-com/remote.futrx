@@ -321,7 +321,7 @@ The complete namespace, routing, lifecycle, queue, and delivery contract is in
 | Field | Notes |
 |---|---|
 | `Method`, `Path`, `Query`, `Headers`, `Body` | the forwarded browser or agent call. `Path` is relative to the backend and has no leading slash. Agent calls forward no incoming headers. |
-| `Caller` | `{ Email, IsAdmin }`, resolved by the server |
+| `Caller` | `{ Email, IsAdmin, Permissions }`, resolved by the server |
 | `Agent` | optional Remote-stamped `{ ChatID, Background, RequestID, Context }` on grant-authenticated agent calls; `nil` on ordinary browser calls |
 
 **`Caller` is stamped by the server, not read from the request.** A browser
@@ -334,6 +334,28 @@ Application code must authorize its own routes using these trusted fields.
 
 Browser bodies are capped at 1 MiB; agent tool bodies at 64 KiB. See the
 [agent HTTP routes](12-http-api.md#agent-to-application-routes).
+
+### Caller permissions
+
+An application that declares `permissions` in `application.json` gets the
+actions the caller holds on `Request.Caller`. See
+[26 — Application permissions](26-application-permissions.md).
+
+```go
+if !req.Caller.Can("share") { // app.<id>.share at this installation's scope
+	return applications.Response{Status: http.StatusForbidden}, nil
+}
+```
+
+- `Caller.Permissions` is `[]string` (`permissions` on the wire, omitted when
+  empty). Entries are bare action names, not `app.<id>.<action>`.
+- It lists only this application's declared actions that apply at this
+  installation's scope, and that the caller holds. Administrators hold all of
+  them.
+- `Caller.Can(action)` is true when the action is in the list.
+- Remote sets it on every request, browser or agent, and overwrites anything
+  the request carried.
+- An application that declares none gets an empty list.
 
 ### `Response`
 

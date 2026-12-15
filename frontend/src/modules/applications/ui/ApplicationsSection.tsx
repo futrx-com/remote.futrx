@@ -6,6 +6,7 @@ import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts"
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
 import { ExtensionSlot } from "./ExtensionSlot.tsx";
+import { ApplicationPermissions } from "./ApplicationPermissions.tsx";
 import { InstallControl } from "./ApplicationCatalog.tsx";
 import { InstalledRow } from "./InstalledApplications.tsx";
 import { ReleaseButton } from "./MarketplaceApplications.tsx";
@@ -220,6 +221,9 @@ function ApplicationCard({
       {!installedView && description && (
         <p class="mt-1.5 text-xs text-ink-300">{description}</p>
       )}
+      {!installedView && (
+        <ApplicationPermissions application={application} class="mt-2" />
+      )}
       {installedView && expanded && (
         <div class="mt-3 space-y-3 border-t border-line pt-3">
           {description && <p class="text-xs text-ink-300">{description}</p>}
@@ -241,6 +245,7 @@ function ApplicationCard({
               )}
             </div>
           )}
+          <ApplicationPermissions application={application} />
           {installControl}
           {instances.map((instance) => (
             <InstalledRow

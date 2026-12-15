@@ -33,8 +33,12 @@ class SidebarPreferenceService {
     return collapsed;
   }
 
-  writeCollapsedProjects(collapsed: Record<string, boolean>): void {
-    browserStorageService.writeJson(STORAGE_KEYS.collapsedProjects, collapsed);
+  setProjectCollapsed(id: string, collapsed: boolean): void {
+    // Merge at click time so another tab's project choices survive.
+    const projects = this.readCollapsedProjects();
+    if (collapsed) projects[id] = true;
+    else delete projects[id];
+    browserStorageService.writeJson(STORAGE_KEYS.collapsedProjects, projects);
   }
 
   /** Seeds collapse state for projects we have not seen yet; an existing entry is

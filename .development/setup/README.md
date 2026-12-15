@@ -8,7 +8,7 @@ server, see [QA workflows](../qa/README.md).
 ## Prerequisites
 
 - Go 1.25+
-- Node.js 22.14+
+- Node.js 24 (`NODE_MAJOR` in `versions.env`)
 - Linux with LXD only when running the complete application; builds and most
   tests also work without LXD
 

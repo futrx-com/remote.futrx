@@ -23,13 +23,26 @@ health_check_seconds_for_ms() {
 # Polls an HTTP endpoint without allowing an individual request or retry sleep
 # to extend past the overall wall-clock deadline.
 wait_for_http_health() {
-    local url="$1" timeout_seconds="$2"
+    local url="$1" timeout_seconds="$2" projects_dir="${3:-}"
     local now_ms deadline_ms remaining_ms request_ms sleep_ms
     local request_seconds sleep_seconds
 
     case "$timeout_seconds" in
         ''|0|*[!0-9]*) return 2 ;;
     esac
+
+    # Backend startup reconciles registered project containers sequentially.
+    # Count their metadata locally, including projects with stopped containers.
+    if [ -n "$projects_dir" ]; then
+        local project_dir project_count=0
+        for project_dir in "$projects_dir"/*; do
+            if [ ! -L "$project_dir" ] && [ -f "$project_dir/meta.json" ]; then
+                project_count=$((project_count + 1))
+            fi
+        done
+        timeout_seconds=$((timeout_seconds + 2 * project_count))
+        printf 'Waiting up to %ss for backend HTTP (%s registered projects)\n' "$timeout_seconds" "$project_count" >&2
+    fi
 
     now_ms="$(health_check_now_ms)"
     deadline_ms="$((now_ms + timeout_seconds * 1000))"
