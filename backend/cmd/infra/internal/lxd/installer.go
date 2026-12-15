@@ -44,32 +44,6 @@ const (
 	snapBin = "/snap/bin"
 )
 
-// nativePreseed is what `lxd init --auto` creates, with raw.dnsmasq set so
-// nested native LXD runs dnsmasq outside its AppArmor profile (see
-// Installer.initialize).
-const nativePreseed = `storage_pools:
-- name: default
-  driver: dir
-networks:
-- name: ` + Bridge + `
-  type: bridge
-  config:
-    ipv4.address: auto
-    ipv6.address: auto
-    raw.dnsmasq: "# remote.futrx: run dnsmasq unconfined (nested AppArmor)"
-profiles:
-- name: default
-  devices:
-    root:
-      path: /
-      pool: default
-      type: disk
-    eth0:
-      name: eth0
-      network: ` + Bridge + `
-      type: nic
-`
-
 // ErrNestedIDMapUnavailable is returned when an unprivileged LXC host does not
 // delegate the ID range unprivileged project containers need.
 var ErrNestedIDMapUnavailable = errors.New("unprivileged LXC host without Remote's nested UID/GID allocation")
@@ -128,7 +102,8 @@ func (i Installer) Converge(ctx context.Context) error {
 
 	// `lxc network show lxdbr0` is the "initialized" probe.
 	if _, err := i.Runner.Output(ctx, host.Cmd("lxc", "network", "show", Bridge)); err != nil {
-		if err := i.initialize(ctx, nested && i.OSID == "debian"); err != nil {
+		i.Console.Step("lxd init --auto")
+		if err := i.Runner.Run(ctx, host.Cmd("lxd", "init", "--auto")); err != nil {
 			return err
 		}
 	}
@@ -144,23 +119,6 @@ func (i Installer) Converge(ctx context.Context) error {
 	}
 	i.Console.OK("lxd %s", i.version(ctx))
 	return nil
-}
-
-// initialize creates LXD's storage pool, bridge and default profile on a
-// fresh host. The snap uses `lxd init --auto`. Native nested LXD is preseeded
-// with the same pool, bridge and profile plus a raw.dnsmasq comment: when
-// the outer host exposes an AppArmor namespace (LXD on Ubuntu, Proxmox's
-// Ubuntu-based kernels), Debian's lxd_dnsmasq profile denies the Unix socket
-// dnsmasq logs through, so dnsmasq exits with "cannot open log" and the
-// bridge is never created. LXD runs dnsmasq unconfined when raw.dnsmasq is
-// set, as it already does on every host once the bridge DNS block is added.
-func (i Installer) initialize(ctx context.Context, native bool) error {
-	if !native {
-		i.Console.Step("lxd init --auto")
-		return i.Runner.Run(ctx, host.Cmd("lxd", "init", "--auto"))
-	}
-	i.Console.Step("lxd init --preseed (dir pool, %s with unconfined dnsmasq)", Bridge)
-	return i.Runner.Run(ctx, host.Cmd("lxd", "init", "--preseed").WithStdin(strings.NewReader(nativePreseed)))
 }
 
 // installNative installs Debian's LXD packages. Snap packages need SquashFS

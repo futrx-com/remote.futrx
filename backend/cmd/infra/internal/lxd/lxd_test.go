@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,12 +109,7 @@ func TestConvergeNestedDebianUsesNativePackagesAndPinsIDMap(t *testing.T) {
 	runner.On("apt-get install -y -qq lxd lxd-client")
 	runner.On("systemctl enable --now lxd.socket")
 	runner.On("lxc network show lxdbr0").Fail(1, "not found")
-	var preseed string
-	runner.On("lxd init --preseed").Do(func(c host.Command) (string, error) {
-		b, err := io.ReadAll(c.Stdin)
-		preseed = string(b)
-		return "", err
-	})
+	runner.On("lxd init --auto")
 	runner.On("lxc profile set default security.idmap.base 1000000")
 	runner.On("lxc version --format=csv").Return("5.0.2,5.0.2\n")
 	var out bytes.Buffer
@@ -124,14 +118,6 @@ func TestConvergeNestedDebianUsesNativePackagesAndPinsIDMap(t *testing.T) {
 	}
 	if runner.Ran("snap") {
 		t.Fatal("nested Debian host used snap")
-	}
-	if runner.Ran("lxd init --auto") {
-		t.Fatal("nested Debian host used lxd init --auto, whose dnsmasq AppArmor profile fails nested")
-	}
-	for _, want := range []string{"raw.dnsmasq:", "driver: dir", "network: lxdbr0", "pool: default"} {
-		if !strings.Contains(preseed, want) {
-			t.Errorf("preseed lacks %q:\n%s", want, preseed)
-		}
 	}
 	for _, want := range []string{"nested LXD uses unprivileged idmap 1000000-1065535", "lxd 5.0.2"} {
 		if !strings.Contains(out.String(), want) {
