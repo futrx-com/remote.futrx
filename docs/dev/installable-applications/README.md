@@ -6,7 +6,9 @@ review reports, a command to search a collection, or a recurring check
 that sends the results back to a chat.
 
 Try an existing app in the [directory](https://remote.futrx.com/apps/).
-If you want to make one, start with the smallest capability your task needs.
+To build your own, [create a private repository](https://remote.futrx.com/apps/create/)
+and follow [Publish and update a Remote app](27-publishing.md) from the
+first branch through review and future versions.
 
 ## Start here
 
@@ -79,8 +81,8 @@ together. Use a test project for your first run.
 
 ## Conventions in these documents
 
-Publish apps in [remote-applications](https://github.com/futrx-com/remote-applications)
-under `applications/<first letter>/<id>/`. For a local test, use
+Submit changes in your private app repository under
+`applications/<first character>/<id>/`. For a local test, use
 `applications/<id>/` inside a Remote checkout. The
 [embedded catalog](../../../catalog.go) includes that directory when
 you compile the test server. Keep app source out of the core repository

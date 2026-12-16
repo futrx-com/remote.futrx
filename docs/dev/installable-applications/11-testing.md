@@ -8,21 +8,24 @@ relevant backend or frontend tests below.
 
 ## Validate an application with the marketplace check
 
-Applications live in
-[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications).
-From a checkout of it, with a Remote checkout in `.core`:
+From your [private app repository](27-publishing.md), run `tools/check`
+to include local edits. After committing, compare your release against main.
 
 ```bash
-git clone https://github.com/futrx-com/remote.futrx .core
-tools/marketplace check <id>
+git fetch origin main --tags
+tools/check origin/main
 ```
+
+The helper downloads pinned validation tools and Remote into a temporary
+directory. Follow [the review steps](27-publishing.md#submit-for-review)
+to submit the checked commit.
 
 The check uses Remote’s own catalog loader. It catches invalid IDs,
 missing fields, unsupported scopes, broken UI paths, invalid service
 commands, ports declared without infrastructure, and host backends with
 a missing executable or conflicting Go module files.
 
-It then copies the application into `.core/applications/<id>/` and runs
+It then copies the application into the temporary catalog at `applications/<id>/` and runs
 `go vet` and `go test` for it in Remote's catalog module. There `backend/` is
 the executable package and child host directories such as `backend/api/` and
 `backend/lifecycle/` are normal importable packages, so a backend or one of its

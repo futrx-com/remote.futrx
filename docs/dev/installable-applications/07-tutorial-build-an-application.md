@@ -14,7 +14,7 @@ that container. For remote editing in the browser, use
 
 ## 1. Create the directory
 
-Use a local Remote checkout so the test server embeds your changes. Publish the app from the separate marketplace repository in [step 10](#10-ship-it).
+Use a local Remote checkout so the test server embeds your changes. Publish the app from the private app repository in [step 10](#10-ship-it).
 
 From the repository root:
 
@@ -33,7 +33,7 @@ cat > applications/open-in-cursor/application.json <<'JSON'
   "name": "Open in Cursor",
   "description": "Adds a chat-header action that opens the current workspace in Cursor.",
   "category": "development",
-  "version": "1",
+  "version": "1.0.0",
   "icon": "ui/assets/logo.svg",
   "scopes": ["global", "project"]
 }
@@ -220,24 +220,21 @@ If that is not what you see, [14 — Troubleshooting](14-troubleshooting.md).
 
 ## 10. Ship it
 
-Add a `README.md` explaining the local path requirement. Move the app
-from your Remote checkout into your fork of
-[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
-and run the marketplace check.
+[Create an app repository](27-publishing.md#get-your-repository) and
+clone the starter branch. Use your own unique ID throughout the example.
+The commands below assume the ID is `open-in-cursor` and the local Remote
+checkout sits next to your private app repository.
 
 ```bash
-# in a fork of remote-applications, with a Remote checkout in .core
-mkdir -p applications/o
-mv /path/to/remote.futrx/applications/open-in-cursor applications/o/open-in-cursor
-tools/marketplace check open-in-cursor
-git add applications/o/open-in-cursor
-git commit -m "Add Open in Cursor v1 to the application catalog"
+git switch release/1.0.0
+cp -R ../remote.futrx/applications/open-in-cursor/ui applications/o/open-in-cursor/
 ```
 
-Open a pull request that changes only this app. After it is merged and
-released, an administrator adds it from **Settings → Applications →
-Marketplace**. Until then, try it the way sections 6–9 do, in a local
-checkout, or deploy that working tree to QA with `npm run qa:deploy-local`.
+Merge the tutorial’s manifest fields into the generated manifest, keeping
+your ID and version `1.0.0`. Document the local path requirement, add
+tests and complete the changelog. [Submit the release](27-publishing.md#submit-for-review)
+in your private repository. After publication an administrator adds it
+from **Settings → Applications → Marketplace**.
 
 Remember that a `ui/` directory is frontend code running on the main origin
 with the SPA's privileges — it gets the same review as any other frontend

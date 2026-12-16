@@ -1,5 +1,9 @@
 # Versions and upgrades
 
+For the developer workflow, see [Prepare an update](27-publishing.md#prepare-an-update).
+The release helper uses numeric versions. The runtime can also encounter older
+versions with other formats.
+
 Give every published app version a new `version` string in
 `application.json`. Remote compares it with the version recorded on each
 installed copy. A difference tells Remote to update the container setup

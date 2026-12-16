@@ -46,8 +46,8 @@ named after the application ID, or `cmd/<binary>/` for explicitly named or
 multiple binaries. Once a `cmd/*` program exists, Remote builds the discovered
 command packages rather than the root as an executable.
 
-Remote ships with an empty app catalog. Publish apps to
-[remote-applications](https://github.com/futrx-com/remote-applications).
+Remote ships with an empty app catalog. [Submit each version](27-publishing.md)
+through a pull request in your private app repository.
 An administrator adds a release in **Settings → Applications → Marketplace**.
 The [server catalog](../../../backend/internal/modules/applications/service/catalog.go)
 validates packages and loads them from the server’s package store under

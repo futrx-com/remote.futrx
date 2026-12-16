@@ -3,8 +3,7 @@
 An administrator adds an app to a server once. A team then installs
 it in the projects that need it. These are separate actions.
 
-1. Publish the app through
-   [remote-applications](https://github.com/futrx-com/remote-applications).
+1. [Submit your app for private review](27-publishing.md). FutrX publishes approved releases.
 2. In **Settings → Applications → Marketplace**, choose **Add to server**.
    Remote validates the release and stores the package on the host.
 3. For a project installation, open that project’s **Applications → Available**
@@ -72,7 +71,7 @@ Expand an app to see its project names, installed versions and statuses. The tra
 To try an application before it is released, put it in `applications/<id>/` of
 a local Remote checkout, where it is compiled into that build, and run it
 locally or deploy that working tree to QA with `npm run qa:deploy-local`. Never
-commit it to Remote; publish it with a pull request to remote-applications. See
+commit it to Remote. Submit changes in the private app repository. See
 [11 — Testing](11-testing.md).
 
 ## What a release archive holds

@@ -20,7 +20,7 @@ There is no sandbox, and none is implied. A `ui/` directory can:
 
 What it cannot do is get there without trusted package admission. Remote
 ships no applications; each one is a marketplace release, reviewed in a pull
-request to `futrx-com/remote-applications`, published in a signed index, and
+request in the [private app repository](27-publishing.md), published in a signed index, and
 added to a server only by an administrator, an account that is already allowed
 to install server-wide infrastructure and admit application code. Assets
 compiled into a local or QA build by `//go:embed` come from that build. Someone
