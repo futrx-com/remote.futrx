@@ -207,12 +207,14 @@ func TestProjectHomeCompatibility(t *testing.T) {
 	if err := os.MkdirAll(old, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(old, "auth.json"), codexChatLogin("one"), 0600); err != nil {
-		t.Fatal(err)
-	}
+	// The offline cleanup leaves the session directory but removes auth.json.
+	// Both a resume and a fork must rediscover it and seed fresh access.
 	original := codexRunAccountHome(t, provider, creds, req)
 	if original.HostDir != old {
 		t.Fatalf("lost original session home %q", original.HostDir)
+	}
+	if err := os.Remove(filepath.Join(old, "auth.json")); err != nil {
+		t.Fatal(err)
 	}
 	req.NativeConversationID = "original"
 	req.ConversationID = "child"

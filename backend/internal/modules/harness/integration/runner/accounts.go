@@ -230,6 +230,28 @@ func (s *accountStore) homeScope(req service.RunRequest, id, grant string) strin
 	return "project-" + harnessruntime.AccountHomeScope(id, req.ProjectID, "")
 }
 
+// nestedHome recognizes older CLI layouts even after offline token cleanup.
+// A flat login still takes precedence over an empty nested directory.
+func (s *accountStore) nestedHome(root string, legacyProject bool) bool {
+	if s.manifest.Home.Dir == "" || len(s.method.Credentials.Files) == 0 {
+		return false
+	}
+	nested := filepath.Join(root, s.manifest.Home.Dir)
+	if info, err := os.Lstat(nested); err != nil || !info.IsDir() {
+		return false
+	}
+	file := s.method.Credentials.Files[0]
+	info, err := os.Lstat(filepath.Join(nested, file))
+	if err == nil {
+		return info.Mode().IsRegular()
+	}
+	if !legacyProject || !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	_, err = os.Lstat(filepath.Join(root, file))
+	return errors.Is(err, os.ErrNotExist)
+}
+
 // homeFor prepares the selected account directory for the first writer.
 func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential, scope string) (*accountHome, error) {
 	sharedHome := hostCLIHome(s.manifest, s.host)
@@ -241,10 +263,9 @@ func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential,
 	if s.manifest.Home.ViaHOME {
 		home.host = filepath.Join(home.host, filepath.FromSlash(s.manifest.Home.Dir))
 		home.container = path.Join(home.container, s.manifest.Home.Dir)
-	} else if legacy := filepath.Join(home.host, s.manifest.Home.Dir); s.manifest.Home.Dir != "" && len(s.method.Credentials.Files) > 0 {
-		if info, err := os.Lstat(filepath.Join(legacy, s.method.Credentials.Files[0])); err == nil && info.Mode().IsRegular() {
-			home.host, home.container = legacy, path.Join(home.container, s.manifest.Home.Dir)
-		}
+	} else if s.nestedHome(home.host, req.ProjectID != "" && !strings.HasPrefix(scope, "project-")) {
+		home.host = filepath.Join(home.host, s.manifest.Home.Dir)
+		home.container = path.Join(home.container, s.manifest.Home.Dir)
 	}
 	if err := os.MkdirAll(home.host, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create isolated %s account home: %w", s.manifest.Label, err)

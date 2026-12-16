@@ -398,7 +398,29 @@ The updater runs these scripts after the chat import while the “Updating conve
 page is serving. A failure keeps that page up for a retry. The application startup
 health check begins after all offline scripts succeed.
 
-**0.50.0** runs the one-time [precompiled application migration](../dev/installable-applications/16-uploaded-packages.md#one-time-upgrade-from-source-packages)
+A release may also include a subdirectory per additional step, each with its
+own `meta.json`, script and receipt. The main step runs first, followed by
+additional steps in directory name order.
+
+**0.50.0** removes old subscription token copies once during the offline
+upgrade. The `legacy-chat-tokens` step checks for matching per-chat homes
+in the host and project storage for Codex, Claude and Kimi. It keeps the
+directories, native sessions, memory, settings, unrelated logins, shared
+project homes and the saved account store. It skips unknown credential
+formats, links and unpaired homes. Resuming an older chat can place fresh
+credentials in its original directory.
+
+To preview counts without writing files, run this from the repository root
+with `DATA_DIR` and the same CLI home settings as the service on the host.
+
+```sh
+go -C backend run ./cmd/migrate/releases/0.50.0/legacy-chat-tokens
+```
+
+The updater supplies `--apply` while the backend is stopped and records
+`DATA_DIR/host-migrations/legacy-chat-tokens.done` on success.
+
+**0.50.0** also runs the one-time [precompiled application migration](../dev/installable-applications/16-uploaded-packages.md#one-time-upgrade-from-source-packages)
 in the offline phase. On servers with source packages, ensure the updater can reach
 the [production catalog and downloads](../dev/installable-applications/16-uploaded-packages.md#using-a-compiled-release-feed)
 before upgrading. The endpoints and public key are built in.

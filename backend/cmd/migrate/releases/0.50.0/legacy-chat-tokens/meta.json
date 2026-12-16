@@ -1,0 +1,5 @@
+{
+  "id": "legacy-chat-tokens",
+  "description": "Remove obsolete subscription token copies from legacy project chat homes.",
+  "offline": true
+}
