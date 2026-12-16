@@ -16,9 +16,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
-// catalogLoadError loads files as applications/example of a built-in catalog
-// with a minimal project manifest, unless files carries its own, and returns
-// the load error.
+// catalogLoadError validates an example source tree, supplying a minimal
+// project manifest when the fixture omits it.
 func catalogLoadError(t *testing.T, files map[string]*fstest.MapFile) error {
 	t.Helper()
 	catalog := minimalCatalog(`{"name": "Example", "version": "1", "scopes": ["project"]}`)

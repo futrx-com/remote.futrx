@@ -1,0 +1,5 @@
+{
+  "id": "precompiled-applications",
+  "description": "Replace stored source applications with signed precompiled releases.",
+  "offline": true
+}

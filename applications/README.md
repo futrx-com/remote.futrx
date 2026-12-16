@@ -1,50 +1,31 @@
 # Applications
 
-Remote ships no applications. Terminal, File Manager, Browser, Code Server,
-Scheduled Tasks, Hello Remote, and every other installable application are
-published from
-[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
-and reach a server one way: an administrator adds a signed release from
-**Settings → Applications → Marketplace releases**. The release lands in the
-server's package store under `$DATA_DIR`, loads through the same validator, and
-survives Remote updates. See
-[Application packages](../docs/dev/installable-applications/16-uploaded-packages.md).
+Remote ships without applications. An administrator adds a signed, compiled
+package from **Settings → Applications → Marketplace**. Remote verifies the
+catalog and archive and stores the package under `$DATA_DIR/app-packages`.
+See [Application packages](../docs/dev/installable-applications/16-uploaded-packages.md)
+for verification and the one-time upgrade from source packages.
 
 ## Why this directory still exists
 
-It is intentionally empty apart from this file, and it has to stay:
-
-- [`../catalog.go`](../catalog.go) embeds it (`//go:embed applications`) in the
-  `futrx.local/catalog` module. The loader still supports entries compiled into
-  the binary; there are just none.
-- The marketplace validates an application inside a Remote checkout:
-  `tools/marketplace check <id>` copies it to `applications/<id>/` here, loads
-  it with Remote's own registry, and runs `go vet` and `go test` for it in this
-  module against [`backend/pkg/applicationtest`](../backend/pkg/applicationtest/catalog.go).
-- It is where you try an application before it is released: put it in
-  `applications/<id>/` of a local checkout, and that build compiles it in. Run
-  it locally, or deploy the working tree to QA with `npm run qa:deploy-local`.
-
-Do not commit applications here. Submit them to the marketplace instead.
+[`catalog.go`](../catalog.go) embeds this directory in the catalog module.
+Keep this README so the embed works. A local development build can include
+an author fixture under `applications/<id>/`. Keep fixtures out of commits
+and release builds.
 
 ## Publish or update an application
 
-Follow the
-[remote-applications README](https://github.com/futrx-com/remote-applications#readme):
-
-1. Add the application under `applications/<first letter>/<id>/`, for example
-   `applications/h/hello-remote/`. Change one application per pull request.
-2. To update an application, change its files and bump `version` in
-   `application.json`. A published version is immutable, and a new version is
-   what re-provisions copies people already installed. See
+1. Work in the private `remote-app-<id>` repository. Store the source and
+   tests under `applications/<first letter>/<id>/`.
+2. Give each release a new `version` in `application.json`. Run `tools/check`
+   in the app repository and open a pull request there. See
+   [Testing](../docs/dev/installable-applications/11-testing.md).
+3. Maintainers select the reviewed commit for the private marketplace build.
+   After validation, they publish the compiled archives and signed catalog
+   through [the distribution repository](https://github.com/futrx-com/remote-applications).
+   Keep source and build inputs private.
+4. Administrators can add the package or apply an offered update. See
    [Versions and upgrades](../docs/dev/installable-applications/17-versions-and-upgrades.md).
-3. After review and merge, the release workflow publishes the version and
-   signs the index. Administrators then see it, or an update to it, under
-   **Marketplace releases**.
-
-To run the same checks as the marketplace pull-request job, clone this
-repository into `.core` of a remote-applications checkout and run
-`tools/marketplace check <id>`.
 
 ## The format
 
@@ -116,7 +97,7 @@ Keep package checks in the application's `tests/` package, using
   command with Remote's pinned container Go toolchain. Call it for every command
   supplied by `backend/container/`. It does not run provisioning scripts.
 
-`tools/marketplace check <id>` runs them. They verify package loading and
+`tools/check` runs them. They verify package loading and
 builds; testing installation, services, and browser interactions requires the
 corresponding integration checks.
 

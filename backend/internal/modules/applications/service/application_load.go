@@ -10,41 +10,45 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
-// LoadApplication loads and validates applications/<id> in catalog the way
-// the catalog loads a built-in application, under the strict manifest
-// decoder. The package store runs every new upload through it before
-// publishing it, so an upload is judged by the loader itself rather than by a
-// parallel set of checks that could drift from it.
+// manifestPolicy separates runtime verification from source validation.
+type manifestPolicy struct {
+	binaryOnly bool
+	legacyJSON bool
+}
+
+// LoadApplication validates a staged package or development tree with the
+// strict manifest decoder. Runtime reloads use loadBinaryApplication to
+// require verified programs.
 func LoadApplication(catalog fs.FS, id string) (Application, error) {
 	application, _, err := loadApplication(catalog, id)
 	return application, err
 }
 
-// loadApplication loads applications/<id> in catalog under the strict
-// manifest decoder, returning the application and its install script.
+// loadApplication validates a staged release or developer fixture.
 func loadApplication(catalog fs.FS, id string) (Application, []byte, error) {
-	return loadApplicationManifest(catalog, id, false)
+	return loadApplicationManifest(catalog, id, manifestPolicy{})
 }
 
-// loadPersistedApplication preserves the decoder behavior that was in force
-// when an older uploaded package was accepted. Recognized values still pass
-// all current semantic validation and every derived field is recomputed below.
+// loadBinaryApplication requires a verified executable set on every runtime reload.
+func loadBinaryApplication(catalog fs.FS, id string) (Application, []byte, error) {
+	return loadApplicationManifest(catalog, id, manifestPolicy{binaryOnly: true})
+}
+
+// loadPersistedApplication reads old test fixtures with the historical decoder.
 func loadPersistedApplication(catalog fs.FS, id string) (Application, []byte, error) {
-	return loadApplicationManifest(catalog, id, true)
+	return loadApplicationManifest(catalog, id, manifestPolicy{legacyJSON: true})
 }
 
-// loadApplicationManifest loads and validates applications/<id> in catalog:
-// its manifest, the capabilities derived from its directories, and its
-// install script. legacyJSONCompatibility selects the decoder stored uploads
-// were accepted under.
-func loadApplicationManifest(
-	catalog fs.FS,
-	id string,
-	legacyJSONCompatibility bool,
-) (Application, []byte, error) {
+// loadApplicationManifest validates the manifest and derives the capabilities
+// and installation script from the admitted package files.
+func loadApplicationManifest(catalog fs.FS, id string, policy manifestPolicy) (Application, []byte, error) {
 	root := path.Join(applications.CatalogDir, id)
+	programs, err := loadPrograms(catalog, root, policy.binaryOnly)
+	if err != nil {
+		return Application{}, nil, fmt.Errorf("precompiled programs: %w", err)
+	}
 	readManifest := ReadApplicationManifest
-	if legacyJSONCompatibility {
+	if policy.legacyJSON {
 		readManifest = readPersistedApplicationManifest
 	}
 	raw, err := readManifest(catalog, path.Join(root, "application.json"))
@@ -52,7 +56,7 @@ func loadApplicationManifest(
 		return Application{}, nil, fmt.Errorf("read application.json: %w", err)
 	}
 	var application Application
-	if legacyJSONCompatibility {
+	if policy.legacyJSON {
 		err = decodePersistedApplicationManifest(raw, &application)
 	} else {
 		err = decodeApplicationManifest(raw, &application)
@@ -75,7 +79,7 @@ func loadApplicationManifest(
 	if err := resolveEnvironmentDefaults(catalog, root, application.Env); err != nil {
 		return Application{}, nil, err
 	}
-	// Container metadata is derived from backend/container/ below. A manifest
+	// Container metadata is derived from the package below. A manifest
 	// cannot claim a build identity or commands that the package does not carry.
 	application.Container = nil
 	if err := validateInfraScriptPath(application.Preinstall, "preinstall"); err != nil {
@@ -104,7 +108,8 @@ func loadApplicationManifest(
 	}
 	application.UI = ui
 
-	backend, err := loadApplicationBackend(catalog, path.Join(root, applications.BackendDir), application.Backend)
+	application.hostBinary = programs.host
+	backend, err := loadApplicationBackend(catalog, path.Join(root, applications.BackendDir), application.Backend, programs.host != nil)
 	if err != nil {
 		return Application{}, nil, fmt.Errorf("backend: %w", err)
 	}
@@ -117,7 +122,7 @@ func loadApplicationManifest(
 	application.Skills = skills
 
 	infrastructure, err := loadApplicationInfrastructure(
-		catalog, root, application.ID, application.Version, application.Install, preinstall)
+		catalog, root, application.ID, application.Version, application.Install, preinstall, programs.commands)
 	if err != nil {
 		return Application{}, nil, err
 	}

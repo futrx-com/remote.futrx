@@ -398,6 +398,12 @@ The updater runs these scripts after the chat import while the “Updating conve
 page is serving. A failure keeps that page up for a retry. The application startup
 health check begins after all offline scripts succeed.
 
+**0.50.0** runs the one-time [precompiled application migration](../dev/installable-applications/16-uploaded-packages.md#one-time-upgrade-from-source-packages)
+in the offline phase. On servers with source packages, ensure the updater can reach
+the [production catalog and downloads](../dev/installable-applications/16-uploaded-packages.md#using-a-compiled-release-feed)
+before upgrading. The endpoints and public key are built in.
+Keep a backup of the old package store for rollback to a source-only server.
+
 **0.44.0** uses the offline phase to move legacy MiniMax data and project homes
 to MiniMax (Codex). Installations with the original startup migration receipt skip the move.
 
@@ -593,7 +599,7 @@ uninstall. Scheduled work uses the shared application agent runtime and its
 admission limits. Each Scheduled Tasks installation keeps at most 100
 definitions. Use `maxRuns` for bounded monitoring. The retired core scheduler’s
 deployment environment settings are no longer used. See the
-[application README](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/README.md).
+[application guide](../02-user-guide/marketplace-apps.md#scheduled-tasks).
 
 ## Health and recovery
 

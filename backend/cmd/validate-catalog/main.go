@@ -1,15 +1,9 @@
-// validate-catalog loads a catalog directory through Remote's application
-// loader and exits non-zero when it rejects any application in it.
+// validate-catalog checks application source trees with the development
+// catalog loader. It exits with 0 for success, 1 for validation errors or 2
+// for incorrect usage.
 //
-//	go run ./cmd/validate-catalog <dir>
-//
-// <dir> holds applications/<id>/application.json for each application: the
-// layout of the built-in catalog and of an uploaded package.
-//
-// futrx-com/remote-applications runs this from its marketplace check
-// (tools/marketplace) against Remote's main branch before it publishes an
-// application. Its name, its single argument, and its exit status (0 valid,
-// 1 rejected, 2 usage) are therefore a contract with that repository.
+// Run go run ./cmd/validate-catalog <dir> with application manifests at
+// <dir>/applications/<id>/application.json.
 package main
 
 import (
