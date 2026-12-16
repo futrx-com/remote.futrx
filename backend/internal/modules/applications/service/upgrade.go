@@ -17,37 +17,17 @@ type upgrader struct {
 	backends  *backendRunner
 }
 
-// Upgrading an installed app to a new version of its application.
+// An instance records the manifest version and, for managed container
+// commands, a build identity derived from the version and content digest.
+// Compare these values for equality. The signed catalog determines which
+// releases may replace earlier versions.
 //
-// An instance records the `version` from the application.json it was installed
-// from and, when present, the build identity derived from backend/container/.
-// When either no longer matches the catalog, the container side is stale.
-// Re-running the install script is what makes it current.
-//
-// The comparison is equality, not ordering. Versions are free text — "8.0",
-// "16", "1.2.3-rc1" — so there is no ordering to read, and none is invented:
-// a version that *differs* re-installs, whether that is forward or back. An
-// author who changes neither the manifest version nor container source keeps
-// the same identities and nothing is re-run.
-//
-// What is deliberately not re-run: nothing at all for a UI-only or host-
-// backend-only application, because neither provisions anything into a
-// container. Their new code is picked up by reloading the catalog and
-// restarting the backend, which happens on every package replacement regardless
-// of version.
+// Only instances that provision a container need reinstallation. Catalog
+// reload and backend invalidation refresh UI assets and host programs.
 
-// instances re-runs the install script for every instance whose recorded
-// application version or container build identity differs from the catalog's.
-//
-// Stopped instances are left alone: re-running an install script also brings
-// the app up, and resurrecting an app an operator deliberately stopped is not
-// something an upload should do. They are upgraded when they are next started
-// — see Start.
-//
-// A failure upgrades no further than that one instance: the others are still
-// attempted, and each carries its own result. The upload that triggered this
-// already succeeded, and reporting a per-instance failure is more useful than
-// pretending the package was never stored.
+// instances attempts each outdated running copy independently and reports
+// per-instance results. A failed install does not undo package publication.
+// Stopped instances wait for their next start.
 func (u *upgrader) instances(ctx context.Context, applicationID string, instances []applications.Instance) []UpgradeOutcome {
 	if _, ok := u.inventory.registry.Get(applicationID); !ok {
 		return nil
@@ -125,9 +105,8 @@ func (u *upgrader) reinstall(ctx context.Context, application Application, inst 
 			return err
 		}
 	}
-	// The backend is stopped first so the install script is not running
-	// alongside a process holding the software it is replacing. It comes back
-	// on the next call to it, compiled from the source the new package shipped.
+	// Stop the old backend before replacing the software it talks to. Its next
+	// launch uses the current package executable.
 	if err := u.backends.stop(ctx, application, *inst); err != nil {
 		return err
 	}
@@ -192,9 +171,8 @@ func (u *upgrader) project(ctx context.Context, projectID string) []UpgradeOutco
 	return outcomes
 }
 
-// logUpgrade records an upgrade nobody asked for. An upload reports its
-// outcomes to the administrator; these happen on their own, so the log is
-// where they are read.
+// logUpgrade reports automatic upgrades. Marketplace requests return the
+// per-instance results directly to the administrator.
 func logUpgrade(outcome UpgradeOutcome) {
 	if outcome.Error != "" {
 		log.Printf("applications: upgrade %s (%s) from %q to %q failed: %s",

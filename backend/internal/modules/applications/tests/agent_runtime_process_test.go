@@ -47,8 +47,7 @@ func (c svcSourceCatalog) BackendSource(id string) (fs.FS, bool) {
 	return c.source, id == c.application.ID
 }
 
-// svcGoTool locates the toolchain the backend host would compile with, or
-// reports that there is none.
+// svcGoTool finds the compiler for the development host used by these tests.
 func svcGoTool() (string, error) {
 	if configured := strings.TrimSpace(os.Getenv("REMOTE_APPLICATION_GO")); configured != "" {
 		if _, err := os.Stat(configured); err != nil {

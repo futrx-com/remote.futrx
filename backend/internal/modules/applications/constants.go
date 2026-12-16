@@ -24,10 +24,11 @@ const (
 
 // Where a catalog entry came from. Their type is service.ApplicationSource.
 const (
-	// SourceBuiltin marks an application compiled into the server binary.
+	// SourceBuiltin marks an entry from the base catalog. Production ships an
+	// empty base. Development catalogs can supply fixtures here.
 	SourceBuiltin = "builtin"
-	// SourceUploaded marks an application that came from a package an
-	// administrator uploaded, and that can therefore be removed again.
+	// SourceUploaded is the existing API label for a removable package in the
+	// server store, including releases added by the marketplace.
 	SourceUploaded = "uploaded"
 )
 
@@ -59,18 +60,18 @@ const (
 	DefaultBackendTimeoutMS = 15000
 	// MaxBackendTimeoutMS is the largest effective per-call timeout. Manifests
 	// may contain a larger legacy value, but runtime operations cap it here so a
-	// typo or hostile uploaded package cannot retain request and process
+	// typo or malformed package cannot retain request and process
 	// resources indefinitely.
 	MaxBackendTimeoutMS = 300000
 	// MaxEventDeliveryTimeoutMS limits one subscriber's share of the single
 	// ordered event-delivery worker. A manifest may allow longer browser calls,
 	// but it may not stall all later event recipients for that long.
 	MaxEventDeliveryTimeoutMS = 30000
-	// BackendStartTimeout allows the ten-minute cold build and its startup
-	// handshake.
+	// BackendStartTimeout bounds backend startup, including compilation for
+	// development hosts that build fixtures from source.
 	BackendStartTimeout = 11 * time.Minute
-	// BackendBuildTimeout bounds one compile, including any module download it
-	// makes.
+	// BackendBuildTimeout bounds a development build and its dependency
+	// downloads.
 	BackendBuildTimeout = 10 * time.Minute
 	// BackendHandshakeTimeout bounds a backend's startup. A backend that has
 	// not completed go-plugin's handshake by then is not going to.
@@ -85,7 +86,7 @@ const (
 	LeftoverBackendGrace = 3 * time.Second
 )
 
-// Go modules a generated backend go.mod requires.
+// Go modules used by the development backend builder.
 const (
 	// GoPluginModule is the RPC transport between the host and a backend.
 	GoPluginModule = "github.com/hashicorp/go-plugin"
@@ -119,8 +120,8 @@ const BackgroundRestoreInterval = 15 * time.Second
 
 // Storage locations under DATA_DIR.
 const (
-	// StoreDir holds the instance records: global.json and projects/<id>.json.
-	// Compiled backends and their per-instance data live in it too.
+	// StoreDir holds instance records, backend data and cached host
+	// executables.
 	StoreDir = "applications"
 	// StoreProjectsDir is the folder in StoreDir with one file per project.
 	StoreProjectsDir = "projects"
@@ -168,15 +169,13 @@ const (
 	MaxAgentRequestBytes = 64 << 10
 )
 
-// Catalog layout. A catalog filesystem, built in or uploaded, holds every
-// application at CatalogDir/<id>.
+// Catalog filesystems expose each application under applications/<id>/.
 const (
 	// CatalogDir is the directory every catalog filesystem holds its
 	// applications in.
 	CatalogDir = "applications"
-	// ReleaseMarkerFile lists, inside a verified marketplace release, the
-	// built-in versions the release replaces. Archive extraction discards ._
-	// files, so only a verified release can carry it.
+	// ReleaseMarkerFile records the versions this release may replace. The
+	// store writes it after extraction, which discards the reserved ._ prefix.
 	ReleaseMarkerFile = "._remote-marketplace-replaces"
 	// BinaryMarkerFile records admitted executables and their hashes for reload.
 	BinaryMarkerFile = "._remote-binaries"
@@ -184,10 +183,10 @@ const (
 	MaxBinaryArchiveBytes = 64 << 20
 	// MaxBinaryExpandedBytes bounds extracted snapshot contents.
 	MaxBinaryExpandedBytes = 192 << 20
-	// MaxBinaryFiles bounds the number of members in a snapshot archive.
+	// MaxBinaryFiles bounds the number of members in a precompiled archive.
 	MaxBinaryFiles = 8192
 	// MaxManifestBytes bounds application.json. It describes metadata and small
-	// declarative contracts, not application payloads, so an uploaded package
+	// declarative contracts, not application payloads, so a stored package
 	// cannot turn a catalog reload into an unexpectedly large allocation.
 	MaxManifestBytes = 256 << 10
 	// GloballyInstalledInsideContainersDefault is what a manifest that omits
@@ -199,17 +198,14 @@ const (
 // Directories and files of an application package, relative to its
 // CatalogDir/<id> directory.
 const (
-	// BackendDir is the fixed directory an application ships its Go backend
-	// in. Like ui/, the directory is the opt-in: application.json's backend
-	// block only overrides defaults, so an application cannot be declared
-	// without shipping one.
+	// BackendDir holds Go source in author trees. Runtime packages use
+	// bin/host and bin/container/ for executable files.
 	BackendDir = "backend"
-	// BackendAPIDir is the legacy executable entry point under BackendDir. The
-	// root is the host executable and composition layer; api/, lifecycle/, and
-	// other siblings are importable host packages.
+	// BackendAPIDir is the legacy host entry point for source trees without a
+	// root program. Current projects may use it for an importable package.
 	BackendAPIDir = "api"
-	// BackendContainerDir is the one directory under BackendDir that is packed
-	// and built inside the target LXD container rather than on the host.
+	// BackendContainerDir holds container program sources in development
+	// trees.
 	BackendContainerDir = "container"
 	// DefaultInstallScript is the install script an application ships when
 	// application.json names none.
@@ -260,9 +256,8 @@ const (
 	MaxEventDescriptionBytes       = 2 << 10
 )
 
-// The Go toolchain the generated container build installs. Update the module
-// ZIP digests with ContainerGoVersion; they were
-// calculated after go mod download verified the toolchain modules against
+// Go toolchain for development container builds. Update the ZIP digests with
+// ContainerGoVersion after verifying the toolchain modules against
 // sum.golang.org.
 const (
 	// ContainerGoRoot is where the toolchain is installed inside a container.
@@ -273,20 +268,17 @@ const (
 	ContainerGoModuleSHA256ARM64 = "67d836d2f0e17ce538757ba43439fa8f77eb00fe9798e0b0920d94925184e7a6"
 )
 
-// Uploaded application packages live in the server's state directory, laid
-// out so the store is itself a catalog filesystem:
-//
-//	DATA_DIR/PackageStoreDir/applications/<id>/…  the extracted package
-//	DATA_DIR/PackageStoreDir/meta/<id>.json      who uploaded it, when, and from which archive
-//	DATA_DIR/PackageStoreDir/staging/…           half-written uploads, never visible to a reader
+// Package storage under DATA_DIR is separate from installed instances. Only
+// the applications directory contributes entries to the runtime catalog.
 const (
 	// PackageStoreDir is the package store's folder under DATA_DIR.
 	PackageStoreDir = "app-packages"
 	// PackageApplicationsDir holds the committed packages, one per id.
 	PackageApplicationsDir = CatalogDir
-	// PackageMetaDir holds each package's upload record.
+	// PackageMetaDir holds a JSON record for each stored package.
 	PackageMetaDir = "meta"
-	// PackageStagingDir holds uploads that are still being written.
+	// PackageStagingDir holds temporary downloads and extracted files during
+	// validation.
 	PackageStagingDir = "staging"
 )
 
@@ -340,14 +332,12 @@ const (
 	HostToolDownloadIdleTimeout = 30 * time.Second
 )
 
-// ContainerGoVersion is the Go version of the toolchain that builds an
-// application's backend/container/ programs. The generated module directive
-// and the downloaded toolchain both use it, so builds are reproducible.
+// ContainerGoVersion pins the toolchain and generated module for development
+// builds of container commands.
 const ContainerGoVersion = "1.24.7"
 
-// ContainerBuildMarkerDir holds the source-version markers that make
-// backend/container/ installation idempotent, without each application
-// binary implementing its own version command.
+// ContainerBuildMarkerDir holds the version and content markers used to skip
+// installation of unchanged container commands.
 const ContainerBuildMarkerDir = "/usr/local/lib/remote"
 
 // Application-declared permissions.

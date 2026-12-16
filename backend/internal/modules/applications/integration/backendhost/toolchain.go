@@ -11,22 +11,18 @@ import (
 	"strings"
 )
 
-// modulePins is the exact set of module versions the server itself was built
-// with. Generating a backend's go.mod from it is what lets a backend build
-// offline: minimal version selection then resolves to modules the server's own
-// build already put in the module cache, instead of picking older ones that
-// would have to be downloaded.
+// modulePins captures dependency versions for the development builder.
+// Generated modules reuse versions already in the local module cache.
 type modulePins struct {
-	// goVersion is the "go" directive, e.g. "1.25.13". Taken from the running
-	// binary so a backend is compiled by the same toolchain as its host.
+	// goVersion sets the generated fixture module’s Go directive from the
+	// development host’s build information.
 	goVersion string
 	// requires maps module path to version, excluding the server's own module.
 	requires map[string]string
 }
 
-// findGoTool locates the Go toolchain used to compile backends. A server
-// without one can still run everything else, so the error is reported to the
-// instance that needed it rather than failing startup.
+// findGoTool locates the compiler for development builds. A production backend
+// launch never calls it.
 func findGoTool(configured string) (string, error) {
 	if configured = strings.TrimSpace(configured); configured != "" {
 		if _, err := os.Stat(configured); err == nil {
@@ -118,10 +114,8 @@ func goEnv(environ func() []string, workRoot string, offline bool) []string {
 		env = append(env, "HOME="+filepath.Join(workRoot, "home"))
 	}
 	if offline {
-		// The first attempt refuses the network: the server's own build
-		// already populated the module cache with every version the generated
-		// go.mod pins, so a successful offline build is the normal path and a
-		// fast one.
+		// Try the local module cache first. The builder can retry online if a
+		// required dependency is missing.
 		env = append(env, "GOPROXY=off")
 	}
 	return env

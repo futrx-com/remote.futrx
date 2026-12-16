@@ -265,8 +265,9 @@ func (in *Installer) ensureContainer(ctx context.Context, spec service.InstallSp
 	}
 }
 
-// runInstallScript pipes the generated container build and optional custom
-// installer into `bash -s` inside the container with the resolved env applied.
+// runInstallScript pipes the catalog’s provisioning script to bash inside the
+// container with the resolved environment. It can install packaged commands
+// and run application hooks.
 func (in *Installer) runInstallScript(ctx context.Context, spec service.InstallSpec) error {
 	if spec.Application.Install == "" && spec.Application.Container == nil {
 		return nil

@@ -12,10 +12,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
-// svcPackageService builds a service whose package store is catalog and whose
-// marketplace publishes release "1" of uploaded-app. The service stores a
-// package only when an administrator applies a marketplace release, so that
-// is how these tests upload one.
+// svcPackageService wires a fake marketplace release to the supplied package
+// catalog. Tests use ApplyMarketplace to store the release.
 func svcPackageService(store *svcFakeStore, catalog service.PackageCatalog, host service.BackendHost) *service.Service {
 	return service.New(
 		&svcFakeRegistry{},
@@ -187,8 +185,8 @@ func TestRemovePackageDeletesItWhenNothingUsesIt(t *testing.T) {
 	}
 }
 
-// A server built without a package store still serves its catalog; it just
-// says so rather than pretending an upload worked.
+// A service without a package store must report that package management is
+// unavailable.
 func TestPackageRoutesReportUnavailableWithoutAStore(t *testing.T) {
 	s := service.New(&svcFakeRegistry{}, &svcFakeStore{}, nil, nil, nil,
 		service.WithMarketplace(svcPackageMarketplace("uploaded-app")))
@@ -390,11 +388,8 @@ func TestPackagesReportWhereTheyAreInstalled(t *testing.T) {
 	}
 }
 
-// A release that builds in an application people had been uploading leaves
-// their package on disk, shadowed by the application that replaced it. What is
-// installed under that id belongs to the built-in application from then on, so the
-// stored files are inert — and deleting inert files must not offer, let alone
-// agree, to take down the applications still running under that name.
+// A base catalog fixture shadows the stored package with the same ID. Removing
+// the hidden package must leave the active instances alone.
 func TestRemovingASupersededPackageLeavesItsInstallsAlone(t *testing.T) {
 	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: applications.Package{ID: "s3disk"}, Error: "superseded"}}}
 	store := &svcFakeStore{global: []applications.Instance{svcInstance("s3disk", "", applications.StatusRunning)}}

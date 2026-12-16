@@ -69,10 +69,8 @@ func TestUIAssetContentType(t *testing.T) {
 	}
 }
 
-// Extension assets are embedded in the binary, so a timed cache would serve a
-// stale extension for its whole lifetime after a rebuild — with no URL change
-// to signal it. Revalidation is what makes an edit to ui/ visible on reload,
-// so the conditional-request handling is worth pinning.
+// Replacing a package can change UI bytes at a stable URL. Clients must
+// revalidate cached assets against the content ETag.
 func TestUIAssetETagMatching(t *testing.T) {
 	mux, _ := httpUIMux(map[string][]byte{"main.js": []byte("console.log(1)")})
 	status, header, _ := httpAsset(mux, http.MethodGet, "main.js", "")
@@ -106,7 +104,7 @@ func TestUIAssetETagMatching(t *testing.T) {
 	}
 }
 
-// The validator has to follow the bytes, or a rebuild would keep answering 304.
+// Changing the asset bytes must change the validator.
 func TestUIAssetETagFollowsContent(t *testing.T) {
 	mux, registry := httpUIMux(map[string][]byte{"main.js": []byte("export default function () {}")})
 	etagOf := func() string {
@@ -130,7 +128,7 @@ func TestUIAssetETagFollowsContent(t *testing.T) {
 	if len(before) < 3 || before[0] != '"' || before[len(before)-1] != '"' {
 		t.Errorf("ETag %s is not a quoted strong validator", before)
 	}
-	// A rebuild is visible on reload: the old validator no longer matches.
+	// The previous validator must miss after an asset changes.
 	if status, _, body := httpAsset(mux, http.MethodGet, "main.js", after); status != http.StatusOK || body != "export default function () {}" {
 		t.Errorf("stale validator: status %d body %q", status, body)
 	}

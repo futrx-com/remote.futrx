@@ -163,10 +163,8 @@ describe("application presentation", () => {
   });
 });
 
-// The uploader is shown wherever an admin manages applications — Settings and
-// every project — but one catalog serves both, and a package installs only
-// where it says it does. These two lines are what stop the page a package is
-// listed on from implying an answer the app never gave.
+// Settings and project views share a server catalog. Scope labels must
+// describe where a package can be installed regardless of the current view.
 describe("package scope", () => {
   function pkg(scopes: AppPackage["scopes"]): AppPackage {
     return { id: "p", name: "P", scopes, size: 0, sha256: "", uploadedAt: 0 };

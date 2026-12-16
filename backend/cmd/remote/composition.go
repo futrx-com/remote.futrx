@@ -75,13 +75,11 @@ type serviceDependencies struct {
 	AppSnapshotSHA256 string
 	AppInstaller      applicationsservice.Installer
 	AppPorts          applicationsservice.PortAllocator
-	// AppBackends runs the application backends applications ship in their backend/ directory.
-	// Leaving it nil keeps every other application capability working and
-	// reports backend calls as unavailable.
+	// AppBackends runs verified bin/host executables. Without a host, backend
+	// calls are unavailable.
 	AppBackends applicationsservice.BackendHost
-	// AppPackages is the writable half of the application catalog: the store
-	// of packages an administrator uploaded. Nil leaves the catalog to whatever
-	// the binary was built with.
+	// AppPackages manages the releases stored on this server. Leave it nil to
+	// disable package management.
 	AppPackages applicationsservice.PackageCatalog
 	// ApplicationPermissions receives the permissions installed applications
 	// declare each time the catalog changes. Optional.

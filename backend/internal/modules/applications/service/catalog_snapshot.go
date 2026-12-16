@@ -14,9 +14,8 @@ import (
 // an application whose script or asset filesystem has not landed yet.
 type catalogSnapshot struct {
 	byID map[string]Application
-	// sources maps application ID -> the filesystem it was loaded from, so
-	// assets and backend source are read from the right catalog once more than
-	// one is in play.
+	// sources records the filesystem for each entry so asset and development
+	// source lookups use the same files that supplied its manifest.
 	sources map[string]fs.FS
 	// scripts maps application ID -> install script bytes, including payload
 	// staging when needed.
@@ -36,12 +35,9 @@ func newCatalogSnapshot() catalogSnapshot {
 	}
 }
 
-// load reads every applications/<id> in catalog and adds it to the snapshot.
-// It returns the reason each application was left out, keyed by id.
-//
-// reserve is nil for the built-in catalog and non-nil for uploaded packages:
-// when it is set, an application it rejects — or one that fails validation —
-// is skipped with its reason reported instead of failing the whole load.
+// load reads applications/<id>/ using the selected binary policy. Base entries
+// must all load. For stored packages, reserve checks ID conflicts and
+// validation failures are reported by ID.
 func (s *catalogSnapshot) load(catalog fs.FS, source ApplicationSource, reserve func(string) error, binaryOnly bool) (map[string]string, error) {
 	entries, err := fs.ReadDir(catalog, applications.CatalogDir)
 	if err != nil {

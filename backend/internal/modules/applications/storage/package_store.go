@@ -14,41 +14,32 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
-// An uploaded application package is a ZIP of exactly what an applications/<id>/
-// directory holds. Unpacked, it is indistinguishable from an application the binary
-// was built with: the same application.json, the same install.sh, the same ui/ and
-// backend/ conventions, and the same loader validating all of it.
+// The server and the offline migration store precompiled releases under
+// DATA_DIR/app-packages. The marketplace client verifies the signed catalog
+// and supplies the expected archive digest and executable layout. The store
+// checks the archive against that metadata before publishing it.
 //
-// It lives in the server's state directory rather than in the binary, which is
-// the whole point: updating Remote replaces the program and its built-in
-// catalog, and leaves this directory — with every uploaded application, every
-// installed instance and every setting — untouched.
-//
-// The on-disk layout (see applications.PackageStoreDir) is chosen so the store
-// *is* a catalog filesystem: os.DirFS(<root>) loads through the same code path
-// as the embedded catalog, with no second implementation to keep in step.
+// applications/<id>/ holds the extracted release and server-written receipts.
+// meta/<id>.json records the package details. Instance records, settings and
+// backend data live separately under DATA_DIR/applications.
 
-// PackageStore keeps uploaded application packages on disk and exposes them as
-// a catalog filesystem.
+// PackageStore exposes committed packages to the catalog and stages changes
+// under the same filesystem root.
 type PackageStore struct {
 	root string
-	// mu serializes writers. A catalog reader goes through FS on the
-	// committed application directories, which a writer only ever replaces by
-	// rename, so it never observes a half-written package. List is the
-	// exception: it reads the directory and the metadata files unlocked, and
-	// those are written in place, so a listing taken during an upload can
-	// show a package's previous metadata or none at all.
+	// mu serializes publication and removal. Staging and validation can run
+	// concurrently. Readers take no lock. The package directory and metadata
+	// are renamed separately, so a listing can briefly miss an entry or see
+	// its previous metadata.
 	mu sync.Mutex
-	// now is injectable so tests can pin upload timestamps.
+	// now lets tests pin the time a package was added.
 	now func() time.Time
-	// reader judges each upload with the catalog's own loader.
+	// reader validates staged contents with the catalog loader.
 	reader PackageReader
 }
 
-// PackageReader reads an uploaded package the way the application catalog
-// will at install time. The applications service implements it, so the store
-// validates a package with the catalog's own loader rather than a parallel
-// set of checks that could drift from it.
+// PackageReader lets storage check a staged package using the same manifest
+// and application validation as the catalog.
 type PackageReader interface {
 	// ReadManifest returns the application.json at name in fsys, bounded to
 	// applications.MaxManifestBytes.
@@ -58,8 +49,8 @@ type PackageReader interface {
 	Describe(fsys fs.FS, id string) (applications.Package, error)
 }
 
-// NewPackageStore prepares the store rooted at dir, creating it if needed.
-// reader judges every upload before it is published.
+// NewPackageStore creates the package directories and clears abandoned staging
+// files. Open it before starting any writers.
 func NewPackageStore(dir string, reader PackageReader) (*PackageStore, error) {
 	store := &PackageStore{root: dir, now: time.Now, reader: reader}
 	for _, sub := range []string{applications.PackageApplicationsDir, applications.PackageMetaDir, applications.PackageStagingDir} {
@@ -67,25 +58,19 @@ func NewPackageStore(dir string, reader PackageReader) (*PackageStore, error) {
 			return nil, fmt.Errorf("prepare package store: %w", err)
 		}
 	}
-	// A staging directory left behind by a crash holds no committed state, so
-	// clearing it on start is safe and keeps failed uploads from accumulating.
+	// Staged files can be discarded because the catalog never reads them.
 	store.clearStaging()
 	return store, nil
 }
 
-// FS exposes the committed packages as a catalog filesystem, with the same
-// applications/<id>/ shape the embedded catalog has.
+// FS exposes the store root. The catalog reads applications/<id>/ and ignores
+// the staging and metadata directories.
 func (s *PackageStore) FS() fs.FS { return os.DirFS(s.root) }
 
-// Add validates an uploaded archive and publishes it, replacing any earlier
-// upload with the same id.
-//
-// reserve checks the ID in the staged manifest before the package is published.
-//
-// Nothing reaches the live catalog until the archive has been unpacked into a
-// staging directory *and* loaded by the same validator the built-in catalog
-// goes through. An upload that would not have produced a working application
-// leaves the previous one exactly as it was.
+// Add stages an archive, checks the manifest ID with reserve and validates the
+// package before replacing the stored release. For binary releases it records
+// the hashes of the extracted executables for verification on reload.
+// Development fixtures may omit binary metadata.
 func (s *PackageStore) Add(
 	upload applications.PackageUpload,
 	reserve func(string) error,
@@ -129,9 +114,7 @@ func (s *PackageStore) Add(
 			return applications.PackageMutation{}, fmt.Errorf("%w: %w", applications.ErrPackageInvalid, err)
 		}
 	}
-	// The staged tree is laid out as a catalog of one, so the package is
-	// validated by the catalog's loader itself — not by a parallel set of checks that
-	// could drift from what the server will actually accept at install time.
+	// Describe expects a catalog root containing applications/<id>/.
 	application, err := s.reader.Describe(os.DirFS(staged), id)
 	if err != nil {
 		return applications.PackageMutation{}, fmt.Errorf("%w: %s", applications.ErrPackageInvalid, err)
@@ -141,8 +124,8 @@ func (s *PackageStore) Add(
 		if application.Version != upload.ReleaseVersion {
 			return applications.PackageMutation{}, fmt.Errorf("%w: release version mismatch", applications.ErrPackageInvalid)
 		}
-		// Archive extraction always discards ._ files. Only verified releases can
-		// carry this marker, and it is swapped atomically with the application.
+		// Record the signed predecessor list alongside the package. Extraction
+		// discards archive entries with the reserved ._ prefix.
 		marker, err := json.Marshal(upload.Predecessors)
 		if err != nil {
 			return applications.PackageMutation{}, err
@@ -179,10 +162,9 @@ func (s *PackageStore) Add(
 	return applications.PackageMutation{Package: pkg, Replaced: replaced}, nil
 }
 
-// publish swaps a staged application directory into the committed catalog. The
-// previous copy is moved aside first and only deleted once the new one is in
-// place, so a failure mid-swap restores what was there rather than leaving the
-// id with no directory at all.
+// publish moves the previous package aside, then renames the staged directory
+// and metadata into place. If either rename fails, it attempts to restore the
+// previous package.
 func (s *PackageStore) publish(id, stagedDir, stagedMeta string) (bool, error) {
 	live := filepath.Join(s.root, applications.PackageApplicationsDir, id)
 	previous := live + ".replaced"
@@ -214,7 +196,7 @@ func (s *PackageStore) publish(id, stagedDir, stagedMeta string) (bool, error) {
 	return hadPrevious, nil
 }
 
-// Remove deletes a stored package and its metadata.
+// Remove deletes the package directory and attempts to remove its metadata.
 func (s *PackageStore) Remove(id string) error {
 	if !applications.ValidApplicationID(id) {
 		return applications.ErrPackageNotFound
@@ -233,9 +215,8 @@ func (s *PackageStore) Remove(id string) error {
 	return nil
 }
 
-// List returns every stored package, newest upload first. A package whose
-// directory exists but whose metadata does not is still listed: the catalog
-// entry it produces is real, and hiding it would make it unremovable.
+// List returns stored packages newest first. Even a directory with missing or
+// unreadable metadata remains visible by ID so an administrator can remove it.
 func (s *PackageStore) List() []applications.Package {
 	entries, err := os.ReadDir(filepath.Join(s.root, applications.PackageApplicationsDir))
 	if err != nil {
@@ -261,12 +242,12 @@ func (s *PackageStore) List() []applications.Package {
 	return out
 }
 
-// metaPath is where the upload record of package id is kept.
+// metaPath locates the stored metadata for id.
 func (s *PackageStore) metaPath(id string) string {
 	return filepath.Join(s.root, applications.PackageMetaDir, id+".json")
 }
 
-// readMeta reads the upload record of package id.
+// readMeta reads the stored package metadata for id.
 func (s *PackageStore) readMeta(id string) (applications.Package, error) {
 	raw, err := os.ReadFile(s.metaPath(id))
 	if err != nil {
@@ -280,7 +261,7 @@ func (s *PackageStore) readMeta(id string) (applications.Package, error) {
 	return pkg, nil
 }
 
-// clearStaging removes whatever a crashed upload left in staging.
+// clearStaging removes files left by interrupted package writes.
 func (s *PackageStore) clearStaging() {
 	staging := filepath.Join(s.root, applications.PackageStagingDir)
 	entries, err := os.ReadDir(staging)

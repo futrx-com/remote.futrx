@@ -32,8 +32,8 @@ func validateInfraScriptPath(scriptPath, operation string) error {
 
 // loadApplicationInfrastructure discovers and prepares an application's
 // container-side capability. An explicit manifest path is required to exist.
-// Source builds and verified binary installs may stand alone or run before
-// a custom infra script. A preinstall script runs before both.
+// Preinstall runs first, followed by managed command installation and then
+// the optional custom script. Only development trees build from source.
 func loadApplicationInfrastructure(catalog fs.FS, root, applicationID, applicationVersion, configuredPath string, preinstall []byte, programs map[string][]byte) (applicationInfrastructure, error) {
 	installPath := configuredPath
 	if installPath == "" {
@@ -102,8 +102,8 @@ func loadApplicationInfrastructure(catalog fs.FS, root, applicationID, applicati
 	}, nil
 }
 
-// deriveContainerBuildVersion names a container build after the application
-// version and the first 16 hex digits of the source digest.
+// deriveContainerBuildVersion combines the optional manifest version with the
+// first 16 hex digits of the container payload input digest.
 func deriveContainerBuildVersion(applicationVersion, digest string) string {
 	if applicationVersion == "" {
 		return digest[:16]

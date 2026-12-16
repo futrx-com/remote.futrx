@@ -191,16 +191,9 @@ func (l *lifecycle) transitionLocked(
 	return l.inventory.view(inst), inst, previousStatus, nil
 }
 
-// moveContainer applies the requested lifecycle state to the container half
-// of an application. The transition workflow deliberately runs this before moving a
-// backend and recording the final status.
-//
-// Starting an instance whose application has moved on installs rather than starts.
-// An upload upgrades the copies that are running and leaves stopped ones
-// alone — bringing an app back up is not something an upload should decide —
-// so this is where a stopped copy catches up, at the moment its owner asks for
-// it. It is also how a built-in application upgraded by a Remote release reaches an
-// app that was down when the release landed.
+// moveContainer applies the container transition before changing the backend
+// and recording status. Starting an outdated copy runs installation so stopped
+// instances can catch up without being started by package updates.
 func (l *lifecycle) moveContainer(ctx context.Context, spec InstallSpec, target applications.InstanceStatus) error {
 	if target != applications.StatusRunning {
 		return l.installer.Stop(ctx, spec)

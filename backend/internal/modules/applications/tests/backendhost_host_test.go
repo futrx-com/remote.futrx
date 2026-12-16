@@ -27,8 +27,8 @@ import (
 // removed with the test, and every root shares the Go toolchain's own build
 // cache, so only the first compile of a dependency ever pays for it.
 
-// hostTestBackendSource is a complete backend, held as source because that is
-// what the catalog ships and what the host consumes.
+// hostTestBackendSource is a Go fixture for the development builder and
+// process host.
 const hostTestBackendSource = `package main
 
 import (
@@ -886,13 +886,9 @@ func TestConcurrentCallsDoNotCrossResponses(t *testing.T) {
 	}
 }
 
-// Serving a request must not touch the builder. The catalog is embedded, so
-// nothing about an application can change while the server runs — re-reading and
-// re-hashing the backend per call would be pure overhead, and it would funnel
-// concurrent calls to one application through the builder's lock.
-//
-// The builder is observed through its output: with the compiled binaries
-// deleted, any build would compile again and put one back.
+// Once a backend process is running, ordinary calls should reuse it. Deleting
+// the cached executable makes an unexpected development build observable
+// because it would recreate the file.
 func TestServingARequestDoesNotRebuild(t *testing.T) {
 	host, root := hostNewHost(t, hostCatalogOf(map[string]fs.FS{"test-application": hostSourceFS(hostTestBackendSource)}), backendhost.Options{})
 	spec := hostInstance("test-application", "instance-nobuild")

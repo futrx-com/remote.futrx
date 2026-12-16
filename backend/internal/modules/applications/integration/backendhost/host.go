@@ -42,8 +42,8 @@ type Host struct {
 
 	mu      sync.Mutex
 	running map[string]*backendProcess
-	// generations prevent work built from a pre-replacement catalog snapshot
-	// from being launched after the application's source or manifest changes.
+	// generations prevent launches from using a stale executable or manifest
+	// after package replacement.
 	generations map[string]uint64
 	// closed is set by Shutdown. A closed host launches nothing, so neither a
 	// late request nor the background restorer can start a backend that
@@ -297,8 +297,8 @@ func (h *Host) ensure(ctx context.Context, instance api.Instance) (*backendProce
 			return current, nil
 		}
 
-		// Building stays outside the launch lock so two instances of the same
-		// application share one build instead of queueing behind each other's launches.
+		// Resolve the executable outside the launch lock so instances can
+		// share the cached program without serializing their launches.
 		binary, err := h.executable(ctx, applicationID)
 		if err != nil {
 			return nil, err
@@ -311,9 +311,9 @@ func (h *Host) ensure(ctx context.Context, instance api.Instance) (*backendProce
 		unlockApplication := h.applicationChanges.lock(applicationID)
 		unlock := h.launches.lock(instanceID)
 
-		// Re-check under the lock: another caller may have launched it while this
-		// one was building, or package replacement may have advanced the
-		// generation. Retrying after replacement re-reads the current source.
+		// Recheck after acquiring the locks. Another caller may have launched
+		// the instance or replaced its package while the executable was being
+		// prepared. A new generation requires a fresh lookup.
 		currentGeneration, current := h.snapshot(applicationID, instanceID)
 		if currentGeneration != generation {
 			unlock()
@@ -542,9 +542,8 @@ func (h *Host) dataDir(instanceID string) string {
 	return filepath.Join(h.root, "data", instanceID)
 }
 
-// RemoveApplicationCache runs after catalog removal. Serialize the entire
-// catalog lookup and build with eviction so an older lookup cannot write
-// another executable after removal.
+// RemoveApplicationCache retires old processes and serializes cache eviction
+// with executable lookup so a stale lookup cannot repopulate the cache.
 func (h *Host) RemoveApplicationCache(id string) error {
 	h.InvalidateApplication(id)
 	unlock := h.builds.lock(id)

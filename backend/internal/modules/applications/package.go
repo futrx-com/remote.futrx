@@ -2,33 +2,21 @@ package applications
 
 import "io"
 
-// Package is one uploaded application package: a ZIP holding exactly what an
-// applications/<id>/ directory holds — application.json, an optional install.sh, an
-// optional ui/, an optional backend/. Uploading one adds a catalog entry that
-// installs, runs and renders like any entry the server was built with.
-//
-// A package is stored outside the binary, in the server's state directory, so
-// updating Remote replaces the program and leaves uploaded applications, their
-// installed instances and their settings exactly where they were.
-//
-// Every field below is part of that stored record: this struct is what the
-// metadata file on disk holds, which is why what the API reports is a separate
-// type. Changing a tag here migrates stored metadata, and adding a field to
-// PackageView cannot.
+// Package is the on-disk metadata record for a catalog package. The server
+// stores the extracted files separately from this record and from installed
+// instances. Keep the JSON tags compatible with existing records. PackageView
+// adds the current installation and upgrade status for the API.
 type Package struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Version string `json:"version,omitempty"`
-	// Scopes are the scopes the packaged application declares. Uploading a package
-	// adds it to a server-wide catalog, which is not the same as making it
-	// installable everywhere: a project-only app is listed for every admin and
-	// installable only inside a project. Carrying the scopes here is what lets
-	// the management list say so instead of implying otherwise.
+	// Scopes lists where the release can be installed. Adding a package to the
+	// server catalog does not install an instance.
 	Scopes []Scope `json:"scopes,omitempty"`
-	// Filename is the name of the uploaded archive, kept for recognition only.
+	// Filename is a display label. The manifest supplies the package ID.
 	Filename string `json:"filename,omitempty"`
-	// Size and SHA256 describe the uploaded archive, so an operator can tell
-	// two uploads of the same id apart.
+	// Size and SHA256 identify the original archive. UploadedAt and UploadedBy
+	// retain their historical JSON names for stored metadata and API clients.
 	Size       int64  `json:"size"`
 	SHA256     string `json:"sha256"`
 	UploadedAt int64  `json:"uploadedAt"`
@@ -44,25 +32,26 @@ type BinaryRelease struct {
 	Commands []string
 }
 
-// PackageUpload is one archive submitted for installation into the catalog.
+// PackageUpload carries an archive to the package store. Runtime callers
+// supply verified release metadata from the marketplace client. Development
+// fixtures can supply source archives.
 type PackageUpload struct {
-	// Set by ApplyMarketplace from the verified release index.
+	// Release identity, upgrade history and executable layout from the
+	// catalog.
 	ReleaseID, ReleaseVersion string
 	Predecessors              []string
 	Binary                    *BinaryRelease
-	// Filename is the client's name for the archive. It is recorded, never
-	// used to derive the application id: the id comes from application.json.
+	// Filename labels the archive in the stored record.
 	Filename       string
 	Archive        io.Reader
 	ContentLength  int64 // Optional download size for disk-space preflight.
 	ExpectedSHA256 string
-	// Actor is the email of the administrator who uploaded it.
+	// Actor identifies the administrator or migration that added the release.
 	Actor string
 }
 
-// PackageMutation is the atomic result of writing one uploaded package.
-// Replaced distinguishes a first addition from replacing an existing package
-// without a racy list-before-write check in the service layer.
+// PackageMutation reports the stored package and whether it replaced a
+// previous copy. The store determines this while holding the writer lock.
 type PackageMutation struct {
 	Package
 	Replaced bool

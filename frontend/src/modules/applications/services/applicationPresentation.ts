@@ -102,13 +102,8 @@ export function instanceSummary(
 }
 
 /**
- * A stopped copy whose app has since moved to a new version. An upload
- * re-provisions the copies that are running and leaves stopped ones alone, so
- * this is the one state where the version an instance holds and the version
- * the catalog offers can drift — and starting it is what closes the gap.
- *
- * Only apps that reach a container can be stale: a UI or backend extension
- * provisions nothing, so a version bump changes nothing to re-run.
+ * A stopped container copy catches up on its next start. Show the pending
+ * version when the catalog has changed since that copy was provisioned.
  */
 export function pendingUpgradeVersion(
   instance: AppInstance,

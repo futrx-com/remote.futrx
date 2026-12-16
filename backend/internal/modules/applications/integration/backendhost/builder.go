@@ -26,14 +26,9 @@ type SourceCatalog interface {
 	BackendSource(applicationID string) (fs.FS, bool)
 }
 
-// Builder turns an application's backend/ composition root and its host
-// packages into an executable, caching the result by a fingerprint of
-// everything that went into it.
-//
-// Embedded source stays portable across server architectures. Signed binary
-// releases use the same cache directory without invoking the compiler.
-// Compiling once per application build and caching by fingerprint keeps the cost off
-// every install: a cold build takes seconds, a warm one is a stat.
+// Builder manages the executable cache. The runtime materializes verified
+// bin/host bytes. Only development hosts invoke Build to compile author source
+// and cache the result by input fingerprint.
 type Builder struct {
 	root    string
 	goTool  string
@@ -167,8 +162,8 @@ func (b *Builder) Build(ctx context.Context, applicationID string, source fs.FS)
 	return binary, nil
 }
 
-// backendEntry selects the canonical root executable when root Go source is
-// present. api/ remains a compatibility entry point for older uploaded apps.
+// backendEntry selects the root Go program for development builds and supports
+// api/ as a legacy entry point.
 func backendEntry(source fs.FS) string {
 	entries, err := fs.ReadDir(source, ".")
 	if err == nil {
@@ -224,14 +219,8 @@ func (b *Builder) compile(ctx context.Context, plan buildPlan) error {
 		return fmt.Errorf("create binary directory: %w", err)
 	}
 
-	// -trimpath keeps the fingerprint honest: without it the binary would
-	// embed the build directory's name, which contains the fingerprint.
-	//
-	// -buildvcs=false because this tree is generated, never checked out: there
-	// is no revision to stamp. Left on, the toolchain probes for a repository
-	// anyway and fails the whole build on a host where that probe errors
-	// instead of reporting "no repository" — which would make every backend
-	// uninstallable for a reason that has nothing to do with the backend.
+	// The generated tree has no revision. Omit VCS stamping and strip the
+	// fingerprinted build path for reproducible fixture binaries.
 	arguments := []string{"build", "-v", "-trimpath", "-buildvcs=false", "-o", plan.binary + ".tmp", plan.entry}
 	offlineOutput, offlineErr := runGo(ctx, goTool, source, goEnv(b.environ, b.root, true), arguments)
 	if offlineErr != nil {

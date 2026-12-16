@@ -32,16 +32,16 @@ type MarketplaceListing struct {
 	Installed    bool   `json:"installed"`
 }
 
-// MarketplaceEntry is one application in the release index, with its
-// releases in the order they were published.
+// MarketplaceEntry holds the explicit predecessor labels followed by the
+// current release for this platform.
 type MarketplaceEntry struct {
 	Name        string               `json:"name"`
 	Description string               `json:"description"`
 	Versions    []MarketplaceRelease `json:"versions"`
 }
 
-// MarketplaceRelease is one published release of an application: its version
-// label, the SHA-256 of its archive, and where to download it.
+// MarketplaceRelease describes a version. Only the current release needs a
+// downloadable archive. Predecessors carry version labels for upgrade checks.
 type MarketplaceRelease struct {
 	Version string                      `json:"version"`
 	SHA256  string                      `json:"sha256"`
@@ -143,11 +143,12 @@ func (m *marketplace) apply(ctx context.Context, id, version, actor string) (Pac
 	})
 }
 
-// Latest returns the newest release. The publisher appends versions in
-// release order; version labels are opaque.
+// Latest returns the final entry, which the catalog loader reserves for the
+// current release. Version labels are opaque.
 func (e MarketplaceEntry) Latest() MarketplaceRelease { return e.Versions[len(e.Versions)-1] }
 
-// Predecessors returns the version labels published before the latest.
+// Predecessors lists the versions authorized to upgrade to the current
+// release.
 func (e MarketplaceEntry) Predecessors() []string {
 	var versions []string
 	for _, v := range e.Versions[:len(e.Versions)-1] {

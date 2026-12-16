@@ -16,11 +16,9 @@ type manifestPolicy struct {
 	legacyJSON bool
 }
 
-// LoadApplication loads and validates applications/<id> in catalog the way
-// the catalog loads a built-in application, under the strict manifest
-// decoder. The package store runs every new upload through it before
-// publishing it, so an upload is judged by the loader itself rather than by a
-// parallel set of checks that could drift from it.
+// LoadApplication validates a staged package or development tree with the
+// strict manifest decoder. Runtime reloads use loadBinaryApplication to
+// require verified programs.
 func LoadApplication(catalog fs.FS, id string) (Application, error) {
 	application, _, err := loadApplication(catalog, id)
 	return application, err

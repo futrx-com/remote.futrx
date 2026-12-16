@@ -27,15 +27,9 @@ type hostBackendRoot struct {
 	directory fs.ReadDirFile
 }
 
-// resolveBackendSource resolves which directory under backend/ the host
-// compiles and reports whether the application carries host source at all.
-//
-// backend/ is the current layout. A package main under backend/api/ remains a
-// legacy fallback so uploaded packages created before the composition root
-// moved keep building across a server update.
-//
-// backend/container/ is an independent capability and does not, by itself,
-// opt the application into a host RPC process.
+// resolveBackendSource selects the host program for development builds. A root
+// program takes precedence over the legacy api/ entry point. Container
+// commands are built separately.
 func resolveBackendSource(fsys fs.FS, root string) (string, bool) {
 	entries, err := fs.ReadDir(fsys, root)
 	if err != nil {
@@ -61,11 +55,8 @@ func resolveBackendSource(fsys fs.FS, root string) (string, bool) {
 	return "", false
 }
 
-// loadApplicationBackend resolves an application's backend/ directory into a validated
-// descriptor. It checks the shape the build depends on — that there is Go
-// source, that it is a program rather than a library, and that it does not
-// carry its own module — because every one of those failures would otherwise
-// surface as a compiler error on a production server at install time.
+// loadApplicationBackend resolves settings for a verified host program. For
+// author trees it first validates the Go entry point and module layout.
 func loadApplicationBackend(fsys fs.FS, root string, declared *ApplicationBackend, precompiled bool) (*ApplicationBackend, error) {
 	if precompiled {
 		return backendSettings(declared)
@@ -177,9 +168,8 @@ func rejectStrayBackendRoot(fsys fs.FS, root string) error {
 	return nil
 }
 
-// validateBackendSource enforces what the build directory the server generates
-// can actually compile: package main at the root of the compiled directory, and
-// no module file of its own, since the server writes one that pins the SDK.
+// validateBackendSource checks that the development builder can use the
+// selected entry point in a generated module.
 func validateBackendSource(fsys fs.FS, root string) error {
 	entries, err := fs.ReadDir(fsys, root)
 	if err != nil {
@@ -226,17 +216,9 @@ func packageName(fsys fs.FS, name string) (string, error) {
 	return file.Name.Name, nil
 }
 
-// readBackendSource returns the Go source the application backend host
-// compiles, rooted at backend/. The root is the current executable
-// composition layer and its child directories are importable support
-// packages. A legacy api/ executable remains accepted. Unlike ui/ assets these
-// bytes are never served, so there is no path-traversal surface here: a caller
-// gets the host subtree or nothing.
-//
-// backend/container/ is deliberately outside whatever this returns. That
-// source is built inside the target container, so handing it to the host
-// compiler would be wrong, and including it would make the build fingerprint
-// change whenever container-only code changed.
+// readBackendSource exposes the author’s host tree to the development builder.
+// Excluding backend/container/ keeps independent container changes out of the
+// host build fingerprint.
 func readBackendSource(catalog fs.FS, applicationID string) (fs.FS, bool) {
 	root := path.Join(applications.CatalogDir, applicationID, applications.BackendDir)
 	_, ok := resolveBackendSource(catalog, root)

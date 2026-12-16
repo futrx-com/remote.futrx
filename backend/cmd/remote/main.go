@@ -74,11 +74,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}
-	// Application packages — marketplace releases an administrator added —
-	// live in the server's state directory, not in the binary and not in the
-	// checkout. That is what makes them survive an
-	// update: updating replaces the program and its built-in catalog, and never
-	// touches this directory or the instances installed from it.
+	// Open the persistent package store after offline migrations have
+	// completed. The runtime catalog checks each release against its binary
+	// receipt.
 	appRegistry, err := applicationsservice.OpenCatalog(applicationsservice.EmbeddedCatalog(), cfg.DataDir)
 	if err != nil {
 		log.Fatalf("load application catalog: %v", err)

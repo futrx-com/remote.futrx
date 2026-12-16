@@ -23,9 +23,8 @@ type Application struct {
 	// "cache", …) or a path to an image inside the application's own ui/ directory
 	// ("ui/assets/logo.svg"), which lets an application ship its own mark.
 	Icon string `json:"icon,omitempty"`
-	// Source is filled in by the registry, not accepted from application.json:
-	// it says whether this entry is built into the server or came from an
-	// uploaded package, which is what tells the UI whether it can be removed.
+	// Source is assigned by the catalog. Stored releases retain the API label
+	// "uploaded" so clients can identify removable entries.
 	Source ApplicationSource    `json:"source,omitempty"`
 	Scopes []applications.Scope `json:"scopes"`
 	Port   Port                 `json:"port"`
@@ -43,9 +42,8 @@ type Application struct {
 	Web     *ApplicationWeb     `json:"web,omitempty"`
 	// Socket declares the service port Remote relays browser WebSockets to.
 	Socket *ApplicationSocket `json:"socket,omitempty"`
-	// Preinstall optionally runs before everything else an install does,
-	// including the build of backend/container/, so it can retire what an
-	// earlier version left in the container before the new version lands.
+	// Preinstall runs before managed container commands and custom
+	// installation steps. It can retire resources from an earlier release.
 	Preinstall string `json:"preinstall,omitempty"`
 	// Install is the install-script filename relative to the application directory.
 	Install string `json:"install"`
@@ -60,10 +58,8 @@ type Application struct {
 	// UI is set when the application ships a ui/ directory. Nil means the application has
 	// no browser-side extension and the SPA loads nothing for it.
 	UI *ApplicationUI `json:"ui,omitempty"`
-	// Backend is set when the application ships a backend/ executable. The
-	// current layout uses backend/main.go; backend/api/ remains a legacy entry.
-	// Nil means the
-	// application has no Go backend and nothing is compiled or run for it.
+	// Backend describes the verified bin/host program when present. Source
+	// validation derives the same settings from the author tree.
 	Backend *ApplicationBackend `json:"backend,omitempty"`
 	// Publishers are the event families this application's backend may emit.
 	// Their names are local to the application; Remote qualifies them with the
@@ -72,8 +68,8 @@ type Application struct {
 	// Subscriptions are the canonical event families delivered to this
 	// application's backend while an installed copy is running.
 	Subscriptions []api.Subscription `json:"subscriptions,omitempty"`
-	// Container is set when the application ships backend/container/. Nil means
-	// it has no core-built container program.
+	// Container describes managed container commands. A package that
+	// provisions only through a custom script has no command metadata.
 	Container *ApplicationContainer `json:"container,omitempty"`
 	// Skills names the agent skills this application ships. Like UI, it is filled in
 	// by the registry from the application's own skills/ directory rather than
@@ -221,23 +217,21 @@ type ApplicationWeb struct {
 	Subdomain string `json:"subdomain,omitempty"`
 }
 
-// ApplicationSource says where a catalog entry came from. It is decided by the
-// registry that loaded the entry; application.json cannot declare it, so a
-// package cannot describe itself as built in.
+// ApplicationSource identifies the catalog layer that supplied the entry. The
+// manifest cannot set it.
 type ApplicationSource string
 
-// ApplicationContainer describes Go source shipped in backend/container/ and
-// built inside the target container. The registry derives it from the source;
-// application.json never declares it.
+// ApplicationContainer describes the managed commands and their installation
+// identity. SourceDigest hashes the verified bin/container files in production
+// and the build inputs in development.
 type ApplicationContainer struct {
 	Commands     []string `json:"commands,omitempty"`
 	SourceDigest string   `json:"sourceDigest"`
 	BuildVersion string   `json:"buildVersion"`
 }
 
-// ApplicationBackend describes the Go backend an application ships in its backend/
-// directory. Like ApplicationUI, the directory is what opts the application in; this block
-// only overrides the defaults. It is nil when the application ships no backend.
+// ApplicationBackend holds settings for the host program. The manifest may
+// override defaults only when the application supplies a host backend.
 type ApplicationBackend struct {
 	// Background restores a running installation after host restarts and child crashes.
 	Background bool `json:"background,omitempty"`
@@ -259,7 +253,7 @@ type ApplicationBackend struct {
 type BackendAccess string
 
 // NeedsContainer reports whether this application has a declarative service,
-// custom infrastructure, or a core-built container program to provision.
+// custom infrastructure, or a managed container program to provision.
 func (application Application) NeedsContainer() bool {
 	return application.Install != "" || application.Container != nil || application.Service != nil
 }
@@ -273,7 +267,7 @@ func (application Application) ServiceName() string {
 	return application.Service.Name
 }
 
-// containerBuildVersion returns the identity of the core-built container
+// containerBuildVersion returns the identity of the managed container
 // programs carried by this catalog entry. Applications with only a custom
 // install script have no independently tracked container build.
 func (application Application) containerBuildVersion() string {

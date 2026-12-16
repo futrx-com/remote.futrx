@@ -327,7 +327,7 @@ func (p *httpPolicy) set(err error) {
 	p.err = err
 }
 
-// httpPackages is an uploaded-package catalog.
+// httpPackages supplies a package catalog for transport tests.
 type httpPackages struct {
 	mu        sync.Mutex
 	packages  []service.PackageView
