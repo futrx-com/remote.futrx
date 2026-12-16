@@ -1,4 +1,5 @@
 @font-face { font-family: Geist; src: url(/assets/geist.woff2); font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url(/assets/instrument-serif-italic.woff2) format("woff2"); font-style: italic; font-weight: 400; font-display: swap; }
 :root {
   color-scheme: dark;
   --accent: #8ab4ff;
@@ -253,7 +254,7 @@ button { color: inherit; }
 .docs-home .article-tools { margin-bottom: 12px; }
 .home-label { font-size: 14px; color: var(--accent); font-weight: 590; }
 .docs-home h1 { font-size: clamp(43px, 4.3vw, 66px); font-weight: 570; line-height: 1.02; letter-spacing: -.055em; }
-.docs-home h1 em { font-family: 'Times New Roman','Liberation Serif',serif; font-size: 1.09em; font-weight: 400; color: var(--accent); letter-spacing: -.052em; white-space: nowrap; }
+.docs-home h1 em { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-size: 1.09em; font-weight: 400; color: var(--accent); letter-spacing: -.025em; white-space: nowrap; }
 .docs-home h1 .heading-link { display: none; }
 .docs-home .doc-content > p:first-of-type { max-width: 59ch; font-size: 18px; line-height: 1.55; }
 .docs-home .doc-content > ul:first-of-type { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 28px 0 44px; list-style: none; padding: 0; }
