@@ -65,6 +65,8 @@ export const API_ROUTES = {
       `/api/chats/${encodeURIComponent(id)}/transcript/content?${query}`,
     rewind: (id: string) => `/api/chats/${encodeURIComponent(id)}/rewind`,
   },
+  harnessOptions: (provider: string) =>
+    `/api/harness-options/${encodeURIComponent(provider)}`,
   agentAuth: {
     catalog: "/api/agent-auth",
     startCodeLogin: (provider: string) =>

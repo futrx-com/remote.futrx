@@ -234,8 +234,29 @@ leaves the CLI's own), and whether a change needs a new native session
 - **Custom IDs** are `<harness ID>.<name>`, such as `claude.strict_mcp_config`,
   for anything only one CLI has.
 
-The platform stores the values users choose as JSON (`OptionValues`), checks
-them with `Manifest().Options.Resolve`, and passes the result in `Run.Options`.
+The catalog exposes an independent copy of each schema in
+`module.Descriptor.Options`. Use it to discover controls by harness ID.
+The runner reads JSON values from the optional `BuildDependencies.GlobalOptions`
+callback before each normal launch, validates them with `Manifest().Options.Resolve`,
+and passes the result in `Run.Options`. A read or validation failure stops the
+launch. Context maintenance uses manifest defaults. The server uses
+`service/options.Global` to load per-harness overrides from the data directory.
+Set `Global` only on reviewed non-secret controls. The UI supports booleans,
+numbers, choices and single-line strings. Keep string patterns compatible with
+both Go and HTML validation. Never use an unvalidated value as a CLI flag.
+
+| Harness | Control | Behavior when unset |
+| --- | --- | --- |
+| Claude and WithClaude | Background task wait after a reply | [Claude Code default](https://code.claude.com/docs/en/env-vars) |
+| Claude | Fallback model and estimated USD budget | Omit both flags |
+| Codex and WithCodex | [Cached web search](https://developers.openai.com/codex/config-reference) or disabled search | Inherit app-server configuration |
+| Antigravity | Print timeout and sandbox | Four hours and CLI sandbox default |
+| Kimi | Default model alias for new sessions without an explicit selection | Account default |
+
+Kimi rejects `--plan` with the `--prompt` mode used here. Only declare options
+supported by the actual launch path. Keep transport and authentication under
+adapter control.
+
 The adapter reads it with `Bool`, `Number`, `String`, or `List`, which report
 whether the option has a value, and turns it into the CLI's arguments,
 configuration, or protocol fields:

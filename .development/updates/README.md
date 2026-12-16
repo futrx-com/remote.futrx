@@ -119,3 +119,15 @@ tests and the architecture check, and deploy with the full updater.
 A pin change touches protected infrastructure paths, so it needs a minor or
 major release; see [deployment and release
 implications](../../docs/dev/agents/05-provisioning-and-updates.md#deployment-and-release-implications).
+
+## Automated launch flag review
+
+On a pull request changing a CLI pin, **Harness flag review** compares the
+base and proposed versions. Its Actions summary lists added and removed flag
+names, including aliases, for the launch command (`codex app-server` for
+Codex). The same report appears in `cli-diff.sh`. To run only that check on
+Linux, use `CLI_DIFF_FLAGS_ONLY=1 bash .development/updates/cli-diff.sh claude`.
+
+Review each change against the adapter. Declare a global manifest option only
+after verifying headless support, validation, defaults and account scope.
+Help output does not enumerate environment variables or protocol fields.

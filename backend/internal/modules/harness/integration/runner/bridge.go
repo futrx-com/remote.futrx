@@ -129,6 +129,7 @@ func openKeys(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, m
 func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 	descriptor := module.Descriptor{
 		ID:                  manifest.ID,
+		Options:             manifest.Options,
 		Label:               manifest.Label,
 		Default:             manifest.Default,
 		SatisfiesAccessGate: manifest.UnlocksOnboarding,

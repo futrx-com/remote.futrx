@@ -71,7 +71,7 @@ export function HarnessTabList<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onSelect(tab.id)}
             onKeyDown={(event) => move(event, index)}
-            class={`inline-flex flex-none items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
+            class={`inline-flex flex-none items-center gap-2 whitespace-nowrap rounded-md px-2 py-1.5 text-[12px] sm:px-3 sm:text-[13px] font-medium transition-colors ${
               active
                 ? "bg-tint-strong text-ink-50"
                 : "text-ink-300 hover:text-ink-100"
@@ -79,7 +79,7 @@ export function HarnessTabList<T extends string>({
           >
             {tab.label}
             <span
-              class={`rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums ${
+              class={`hidden sm:block rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums ${
                 active ? "bg-tint-active text-ink-100" : "bg-tint text-ink-400"
               }`}
             >

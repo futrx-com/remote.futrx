@@ -4,12 +4,15 @@
 package module
 
 import (
+	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/execution"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
@@ -82,10 +85,17 @@ type Descriptor struct {
 	APIKeyAuth          *APIKeyAuth
 	SatisfiesAccessGate bool
 	Features            Features
+	// Options describes supported controls. Never serialize the internal
+	// descriptor directly to clients, especially secret environment names.
+	Options adapter.OptionSet `json:"-"`
 	// Pairing is set for a module that runs one harness's CLI against a
 	// third-party vendor's models.
 	Pairing *Pairing
 }
+
+// GlobalOptions reads the current non-secret values for one harness at
+// launch. A nil reader leaves all settings at their manifest defaults.
+type GlobalOptions func(context.Context, service.ProviderID) (adapter.OptionValues, error)
 
 // BuildDependencies are application-owned collaborators supplied once when a
 // catalog builds its runtime. Factory owns their provider-specific projection.
@@ -96,6 +106,7 @@ type BuildDependencies struct {
 	Accounts              *auth.AccountVault
 	AccountAuthorizer     auth.AccountAuthorizer
 	CredentialSyncTimeout time.Duration
+	GlobalOptions         GlobalOptions
 	// Launcher runs the providers' login commands.
 	Launcher auth.Launcher
 }
@@ -111,6 +122,7 @@ type Dependencies struct {
 	Accounts              *auth.AccountVault
 	AccountAuthorizer     auth.AccountAuthorizer
 	CredentialSyncTimeout time.Duration
+	GlobalOptions         GlobalOptions
 	// Launcher runs the provider's login commands.
 	Launcher auth.Launcher
 }
@@ -231,6 +243,7 @@ func (f Factory) buildComponents(deps BuildDependencies) (Components, error) {
 		AccountAuthorizer:     deps.AccountAuthorizer,
 		CredentialSyncTimeout: deps.CredentialSyncTimeout,
 		Launcher:              deps.Launcher,
+		GlobalOptions:         deps.GlobalOptions,
 	}
 	if supportsExecutionScope(f.descriptor, ScopeProject) {
 		providerDependencies.ProjectPreparer = execution.New(
@@ -518,6 +531,20 @@ func validateAuth(descriptor Descriptor, binding *auth.Binding) error {
 // cloneDescriptor returns a copy of descriptor that shares no slices or
 // pointers with it.
 func cloneDescriptor(descriptor Descriptor) Descriptor {
+	descriptor.Options = slices.Clone(descriptor.Options)
+	for i := range descriptor.Options {
+		o := &descriptor.Options[i]
+		o.Choices = slices.Clone(o.Choices)
+		o.Default = slices.Clone(o.Default)
+		if o.Min != nil {
+			min := *o.Min
+			o.Min = &min
+		}
+		if o.Max != nil {
+			max := *o.Max
+			o.Max = &max
+		}
+	}
 	descriptor.ExecutionScopes = append([]ExecutionScope(nil), descriptor.ExecutionScopes...)
 	if descriptor.APIKeyAuth != nil {
 		apiKeyAuth := *descriptor.APIKeyAuth

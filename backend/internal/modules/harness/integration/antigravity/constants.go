@@ -51,9 +51,10 @@ const fileLoginStorage = "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1"
 
 // Option IDs of Antigravity's own controls.
 const (
-	optionSandbox = "antigravity.sandbox"
-	optionAgent   = "antigravity.agent"
-	optionAddDirs = "antigravity.add_dirs"
+	optionPrintTimeout = "antigravity.print_timeout"
+	optionSandbox      = "antigravity.sandbox"
+	optionAgent        = "antigravity.agent"
+	optionAddDirs      = "antigravity.add_dirs"
 )
 
 // inputAcceptedStatus marks the delivery evidence of agy's user_input step.
