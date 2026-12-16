@@ -363,7 +363,7 @@ func TestCommandCleanupRetriesCustomHook(t *testing.T) {
 	}
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "example.build")
-	snapshotWrite(t, dir, "example.build", []byte("fixture"))
+	writeBinaryFixture(t, dir, "example.build", []byte("fixture"))
 	run := func() error {
 		cmd := exec.CommandContext(t.Context(), "bash", "-s")
 		cmd.Dir = dir
@@ -376,7 +376,7 @@ func TestCommandCleanupRetriesCustomHook(t *testing.T) {
 	if _, err := os.Stat(marker); err != nil {
 		t.Fatal("cleanup ran before successful hook")
 	}
-	snapshotWrite(t, dir, "allow", nil)
+	writeBinaryFixture(t, dir, "allow", nil)
 	if err := run(); err != nil {
 		t.Fatal(err)
 	}

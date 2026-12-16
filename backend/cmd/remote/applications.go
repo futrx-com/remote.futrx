@@ -1,9 +1,7 @@
 package main
 
 import (
-	_ "embed"
 	"net/http"
-	"path/filepath"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/backendhost"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/marketplace"
@@ -39,15 +37,7 @@ func newApplicationBackends(root string, catalog backendhost.Catalog, events bac
 	return backendhost.New(root, catalog, backendhost.Options{Events: events})
 }
 
-// stagingKey is used only for explicitly pinned, local QA snapshots.
-//
-//go:embed staging-signing.pub
-var stagingKey []byte
-
-// applicationsMarketplace gives an explicit local QA pin priority over the network feed.
-func applicationsMarketplace(dataDir, pin string) applicationsservice.Option {
-	if pin != "" {
-		return applicationsservice.WithMarketplace(marketplace.NewSnapshot(filepath.Join(dataDir, "marketplace-staging"), pin, stagingKey))
-	}
+// applicationsMarketplace uses the same fixed feed and key as the host migration.
+func applicationsMarketplace() applicationsservice.Option {
 	return applicationsservice.WithMarketplace(marketplace.New())
 }

@@ -46,8 +46,8 @@ session.
 ## Application backends
 
 A backend runs as a **child of the server process**. Remote runs a verified
-`bin/host` from the distribution feed or a [pinned QA snapshot](16-uploaded-packages.md#testing-a-precompiled-snapshot).
-Review the source and build pipeline before approving the snapshot. A signature
+`bin/host` from the [signed marketplace](16-uploaded-packages.md#using-a-compiled-release-feed).
+Review the source and build pipeline before approving the release. A signature
 authenticates what the publisher shipped and cannot establish that it is safe.
 
 ### What a backend can do
@@ -66,7 +66,7 @@ backend costs one call — not for containment.
 ### What admits it
 
 A maintainer reviews the application source and publisher build. The server
-accepts the signed distribution or a pinned QA snapshot. It rejects packages
+accepts only signed marketplace releases. It rejects packages
 with backend source and has no compiler fallback.
 
 **Therefore: review a new or edited `backend/` exactly as you would review
@@ -225,8 +225,7 @@ further:
   Adding a release is inside that authority, not beyond it. There is no upload
   route.
 - **Reviewed and signed.** Remote checks the catalog against the embedded
-  Ed25519 distribution key and verifies the archive digest. QA snapshots
-  require the separate staging key and an operator-pinned index digest.
+  Ed25519 distribution key and verifies the archive digest.
 - **Executable verification.** The server checks the executable set and
   architecture and records hashes for subsequent catalog loads.
 - **Same privileges, and no more.** The `ui/` runs on the main origin, the

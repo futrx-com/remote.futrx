@@ -58,7 +58,7 @@ func (c *Client) Entries(ctx context.Context) (map[string]service.MarketplaceEnt
 // OpenArchive opens the release body. The caller closes it after the package
 // store verifies the streamed bytes against the signed index.
 func (c *Client) OpenArchive(ctx context.Context, release service.MarketplaceRelease) (service.MarketplaceArchive, error) {
-	if release.Binary == nil || !snapshotHash.MatchString(release.SHA256) || release.URL != c.releases+release.SHA256+".zip" {
+	if release.Binary == nil || !catalogHash.MatchString(release.SHA256) || release.URL != c.releases+release.SHA256+".zip" {
 		return service.MarketplaceArchive{}, fmt.Errorf("invalid distribution archive")
 	}
 	ctx, cancel := context.WithCancel(ctx)

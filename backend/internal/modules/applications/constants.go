@@ -181,7 +181,7 @@ const (
 	BinaryMarkerFile = "._remote-binaries"
 	// MaxBinaryArchiveBytes is the publisher's compressed size ceiling.
 	MaxBinaryArchiveBytes = 64 << 20
-	// MaxBinaryExpandedBytes bounds extracted snapshot contents.
+	// MaxBinaryExpandedBytes bounds extracted package contents.
 	MaxBinaryExpandedBytes = 192 << 20
 	// MaxBinaryFiles bounds the number of members in a precompiled archive.
 	MaxBinaryFiles = 8192

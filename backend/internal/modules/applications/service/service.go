@@ -185,7 +185,6 @@ type PackageCatalog interface {
 }
 
 // Marketplace reads a verified release catalog and opens its archives.
-// Production uses HTTPS and pinned QA snapshots use local files.
 type Marketplace interface {
 	// Entries returns the verified index, keyed by application id.
 	Entries(ctx context.Context) (map[string]MarketplaceEntry, error)

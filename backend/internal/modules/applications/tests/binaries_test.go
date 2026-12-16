@@ -2,11 +2,7 @@ package tests
 
 import (
 	"bytes"
-	"crypto/ed25519"
 	"crypto/sha256"
-	"crypto/x509"
-	"encoding/base64"
-	"encoding/pem"
 	"fmt"
 	"io"
 	"os"
@@ -18,66 +14,17 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/backendhost"
-	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/marketplace"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
-func snapshotWrite(t *testing.T, dir, name string, data []byte) {
+func writeBinaryFixture(t *testing.T, dir, name string, data []byte) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func snapshotDigest(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
-
-func snapshotClient(t *testing.T, dir string, archive []byte, change func(string) string) *marketplace.Snapshot {
-	t.Helper()
-	public, private, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pk, err := x509.MarshalPKIXPublicKey(public)
-	if err != nil {
-		t.Fatal(err)
-	}
-	key := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pk})
-	var rows []string
-	for _, arch := range []string{"amd64", "arm64"} {
-		name := "uploaded-app@1.0.0-linux-" + arch + ".zip"
-		rows = append(rows, fmt.Sprintf(`{"id":"uploaded-app","target":"linux/%s","file":%q,"size":%d,"sha256":%q}`, arch, name, len(archive), snapshotDigest(archive)))
-		if arch == runtime.GOARCH {
-			snapshotWrite(t, dir, name, archive)
-		}
-	}
-	index := `{"format":"remote-private-staging/v1","plan":{"apps":[{"id":"uploaded-app","version":"1.0.0","host":true,"commands":["sample"]}]},"archives":[` + strings.Join(rows, ",") + `]}`
-	if change != nil {
-		index = change(index)
-	}
-	data := []byte(index)
-	snapshotWrite(t, dir, "index.json", data)
-	snapshotWrite(t, dir, "index.json.sig", []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(private, data))))
-	return marketplace.NewSnapshot(dir, snapshotDigest(data), key)
-}
-
-func TestSnapshotVerification(t *testing.T) {
-	for _, bad := range []string{"remote-private-staging/v1", "linux/arm64", "uploaded-app@1.0.0-linux-amd64.zip", "1.0.0"} {
-		client := snapshotClient(t, t.TempDir(), []byte("zip"), func(s string) string { return strings.Replace(s, bad, "../invalid", 1) })
-		if _, err := client.Entries(t.Context()); err == nil {
-			t.Fatalf("accepted malformed %q", bad)
-		}
-	}
-	dir := t.TempDir()
-	client := snapshotClient(t, dir, []byte("zip"), nil)
-	snapshotWrite(t, dir, "index.json.sig", []byte("invalid"))
-	if _, err := client.Entries(t.Context()); err == nil || !strings.Contains(err.Error(), "signature") {
-		t.Fatalf("signature: %v", err)
-	}
-	snapshotWrite(t, dir, "index.json", []byte("{}"))
-	if _, err := client.Entries(t.Context()); err == nil || !strings.Contains(err.Error(), "digest") {
-		t.Fatalf("pin: %v", err)
-	}
-}
+func binaryDigest(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 
 func TestBinaryAdmissionRefusals(t *testing.T) {
 	catalog, _, _ := newTestRegistry(t)
@@ -117,7 +64,7 @@ func TestBinaryAdmissionRefusals(t *testing.T) {
 			}
 			b.Size = int64(len(archive))
 			upload := applications.PackageUpload{
-				Archive: bytes.NewReader(archive), Binary: b, ExpectedSHA256: snapshotDigest(archive),
+				Archive: bytes.NewReader(archive), Binary: b, ExpectedSHA256: binaryDigest(archive),
 				ReleaseID: "uploaded-app", ReleaseVersion: "1.0.0",
 			}
 			switch tc {
@@ -148,7 +95,7 @@ func staticBackendFixture(t *testing.T) []byte {
 		t.Skip("builds a static Linux fixture")
 	}
 	build := t.TempDir()
-	snapshotWrite(t, build, "main.go", []byte(hostTestBackendSource))
+	writeBinaryFixture(t, build, "main.go", []byte(hostTestBackendSource))
 	executable := filepath.Join(build, "host")
 	cmd := exec.CommandContext(t.Context(), catalogGoTool(t), "build", "-trimpath", "-ldflags=-s -w", "-o", executable, filepath.Join(build, "main.go"))
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
@@ -175,8 +122,7 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	client := snapshotClient(t, dir, archive, nil)
+	client := distributionFixture(t, archive, []string{"sample"}, "install")
 	catalog, store, root := newTestRegistry(t)
 	svc := svcMarketplaceService(catalog, &svcFakeStore{}, nil, catalog, client)
 	if _, err := svcApply(t, svc, "uploaded-app", "1.0.0"); err != nil {
@@ -204,7 +150,7 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 	installDir := t.TempDir()
 	script = bytes.ReplaceAll(script, []byte("/usr/local/bin/"), []byte(installDir+"/"))
 	script = bytes.ReplaceAll(script, []byte(applications.ContainerBuildMarkerDir), []byte(installDir))
-	snapshotWrite(t, installDir, "install.sh", script)
+	writeBinaryFixture(t, installDir, "install.sh", script)
 	command := exec.CommandContext(t.Context(), "bash", "install.sh")
 	command.Dir = installDir
 	if output, err := command.CombinedOutput(); err != nil {
@@ -234,7 +180,7 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 			t.Fatalf("%s: %v %s", name, err, output)
 		}
 	}
-	snapshotWrite(t, installDir, "cleanup.sh", cleanup)
+	writeBinaryFixture(t, installDir, "cleanup.sh", cleanup)
 	run("cleanup.sh")
 	run("cleanup.sh")
 	for _, file := range []string{"uploaded-app.commands", "uploaded-app.build", "sample"} {
@@ -243,7 +189,7 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 		}
 	}
 	run("install.sh")
-	snapshotWrite(t, installDir, "sample", []byte("replacement"))
+	writeBinaryFixture(t, installDir, "sample", []byte("replacement"))
 	run("cleanup.sh")
 	if got, err := os.ReadFile(filepath.Join(installDir, "sample")); err != nil || string(got) != "replacement" {
 		t.Fatal("removed a replacement command")
@@ -259,7 +205,7 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 	}
 	replacement := applications.PackageUpload{
 		Archive: bytes.NewReader(broken), ReleaseID: app.ID, ReleaseVersion: app.Version,
-		ExpectedSHA256: snapshotDigest(broken),
+		ExpectedSHA256: binaryDigest(broken),
 		Binary: &applications.BinaryRelease{
 			Target: "linux/" + runtime.GOARCH, Host: true, Commands: []string{"sample"}, Size: int64(len(broken)),
 		},
@@ -274,7 +220,7 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 		t.Fatal("lost previous package")
 	}
 	other := app.ID + "-extra-" + strings.Repeat("a", 64)
-	snapshotWrite(t, filepath.Join(hostDir, "bin"), other, []byte("unrelated"))
+	writeBinaryFixture(t, filepath.Join(hostDir, "bin"), other, []byte("unrelated"))
 	removal := service.New(catalog, &svcFakeStore{}, nil, nil, nil, service.WithPackageCatalog(catalog), service.WithBackendHost(host))
 	defer removal.Close()
 	if _, err := removal.RemovePackage(t.Context(), service.RemovePackageRequest{ID: app.ID}); err != nil {
@@ -286,7 +232,7 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 	if _, err := svcApply(t, svcMarketplaceService(catalog, &svcFakeStore{}, nil, catalog, client), "uploaded-app", "1.0.0"); err != nil {
 		t.Fatal(err)
 	}
-	snapshotWrite(t, filepath.Join(root, applications.PackageApplicationsDir, app.ID, "bin"), "host", []byte("changed"))
+	writeBinaryFixture(t, filepath.Join(root, applications.PackageApplicationsDir, app.ID, "bin"), "host", []byte("changed"))
 	if err := catalog.Reload(); err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +254,7 @@ func TestRuntimeRequiresBinaryOnAdmissionAndReload(t *testing.T) {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		t.Fatal(err)
 	}
-	snapshotWrite(t, root, "application.json", []byte(uploadedManifest))
+	writeBinaryFixture(t, root, "application.json", []byte(uploadedManifest))
 	if err := catalog.Reload(); err != nil {
 		t.Fatal(err)
 	}

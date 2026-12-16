@@ -71,10 +71,9 @@ type serviceDependencies struct {
 
 	// Installable-application capabilities. When AppRegistry is set the
 	// Applications service is enabled over the files in DataDir.
-	AppRegistry       applicationsservice.Registry
-	AppSnapshotSHA256 string
-	AppInstaller      applicationsservice.Installer
-	AppPorts          applicationsservice.PortAllocator
+	AppRegistry  applicationsservice.Registry
+	AppInstaller applicationsservice.Installer
+	AppPorts     applicationsservice.PortAllocator
 	// AppBackends runs verified bin/host executables. Without a host, backend
 	// calls are unavailable.
 	AppBackends applicationsservice.BackendHost
@@ -417,7 +416,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			applicationsservice.WithAudit(auditLog),
 			applicationsservice.WithPermissionRegistry(deps.ApplicationPermissions),
 			applicationsservice.WithAuthorizer(permissionService),
-			applicationsMarketplace(deps.DataDir, deps.AppSnapshotSHA256),
+			applicationsMarketplace(),
 		}
 		if authService != nil {
 			applicationOptions = append(applicationOptions, applicationsservice.WithProjectVisibility(authService, projectService))

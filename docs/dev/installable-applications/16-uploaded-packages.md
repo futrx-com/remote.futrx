@@ -23,8 +23,7 @@ go run ./cmd/migrate --host --offline --target-version 0.50.0
 This applies all pending offline host migrations through that version.
 The application step reads the IDs and versions of stored source packages.
 Each needs an explicit predecessor entry in the signed distribution catalog.
-QA snapshots lack upgrade history. A fresh server or one already using
-binaries skips downloads. An unknown version, unavailable feed or invalid
+A fresh server or one already using binaries skips downloads. An unknown version, unavailable feed or invalid
 archive stops the conversion before the live store changes. Fix the issue
 and retry the upgrade. The command never runs old app code.
 
@@ -59,30 +58,8 @@ offered update. A signed list of predecessor labels must include the
 locally stored version for an upgrade. Review the privileges described in
 the [security model](13-security-model.md) before installing an app.
 
-## Testing a precompiled snapshot
+## Verifying and running a package
 
-Use an isolated QA server with a clean application store. The staging index
-contains exactly one version per app. It has no signed release history, so
-Remote cannot infer an upgrade from an existing version. Reapplying the same
-version retries stale instances using the already stored package. A different
-archive needs a new version and an authorized upgrade path.
-
-1. Copy the approved staging export into `$DATA_DIR/marketplace-staging/`
-   outside the web root. Keep the directory writable only by the operator.
-   Place `index.json`, `index.json.sig` and the ZIP files directly inside it.
-2. Set `REMOTE_APP_SNAPSHOT_SHA256` in the server environment to the approved
-   lowercase SHA-256 digest of the index from the release review. Restart
-   Remote. A bad pin or signature fails the marketplace request. There is no
-   fallback to the public feed while the setting is present.
-3. As an administrator, add a release from **Settings → Applications →
-   Marketplace**. Install an instance, exercise its UI and backend, restart
-   Remote and verify the same instance works. Uninstall the instance and
-   remove the package before resetting the QA environment.
-4. Unset the variable and restart to use the production distribution feed. Changing
-   the feed alone leaves stored packages and installed instances in place.
-
-The staging client checks the separate Ed25519 key embedded in
-`cmd/remote/staging-signing.pub` and selects Linux amd64 or arm64.
 The store verifies the archive length and SHA-256 before extraction.
 The catalog checks the declared executable set, static ELF format and CPU,
 and rejects a mixed source and binary package. A server-written
@@ -96,17 +73,6 @@ the architecture before running preinstall, installs `bin/container/<command>`
 under `/usr/local/bin`, records the build version, then runs the app installer.
 Precompiled backends run with the server's privileges. The
 [security model](13-security-model.md) still applies.
-
-To exercise an approved export without a live server, run the following
-from `backend/`. This test starts the native host executables with temporary
-data directories. It checks generated install scripts without provisioning
-a project container.
-
-```sh
-REMOTE_TEST_APP_SNAPSHOT=/absolute/path/to/export \
-REMOTE_APP_SNAPSHOT_SHA256="$approved_digest" \
-go test ./internal/modules/applications/tests -run '^TestStagedMarketplace$' -count=1 -v
-```
 
 ## Where a package lives, and why it survives an update
 
@@ -141,9 +107,6 @@ action retries it without downloading again.
 
 The **Installed** list shows the version on the server and any available update.
 Expand an app to see its project names, installed versions and statuses. The trash icon opens a confirmation before removing the package.
-
-Use a pinned staging snapshot for QA. Source validation and development
-tests run separately from the server.
 
 ## What a release archive holds
 
@@ -244,7 +207,7 @@ Refusing to boot over one stored package would turn it into an outage. Deleting
 it silently would destroy the only copy.
 
 **Superseded packages** are the one case that is not a breakage. When the
-binary compiles in an application under the same id — a local or QA build with
+binary compiles in an application under the same id — a development build with
 that application in `applications/<id>/` — the stored package is shadowed unless
 it is a marketplace release that names the compiled-in version as one it
 replaces. The compiled-in application is what the catalog serves, what the
@@ -359,7 +322,7 @@ catalog.
 `uploaded` means the entry comes from the package store — a marketplace
 release. The value is kept
 for API compatibility. `builtin` means it is compiled into the binary, which
-only a local or QA build with something in `applications/` produces. It is
+only a development build with something in `applications/` produces. It is
 decided by the registry; declaring `source` in `application.json` is rejected,
 so a package cannot describe itself as compiled in. The UI uses it to offer
 removing packages.

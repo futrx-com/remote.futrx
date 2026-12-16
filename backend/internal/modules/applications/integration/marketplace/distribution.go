@@ -99,7 +99,7 @@ func binaryEntries(ctx context.Context, c *Client) (map[string]service.Marketpla
 		entry := service.MarketplaceEntry{Name: app.Name, Description: app.Description}
 		seen := map[string]bool{app.Version: true}
 		for _, prior := range app.Predecessors {
-			if !snapshotVersion.MatchString(prior) || seen[prior] {
+			if !catalogVersion.MatchString(prior) || seen[prior] {
 				return nil, fmt.Errorf("invalid upgrade history for %s", app.ID)
 			}
 			seen[prior] = true

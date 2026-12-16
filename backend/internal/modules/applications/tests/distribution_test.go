@@ -19,9 +19,10 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
-// TestDistribution verifies the HTTPS contract with temporary keys and a
-// static test backend. The staging key and legacy feed cannot authorize it.
-func TestDistribution(t *testing.T) {
+// distributionFixture serves a signed catalog and archive through the same
+// HTTPS client used by the server and the offline migration.
+func distributionFixture(t *testing.T, archive []byte, commands []string, tc string) *marketplace.Client {
+	t.Helper()
 	public, private, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -31,6 +32,64 @@ func TestDistribution(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})
+	hash := binaryDigest(archive)
+	commandList, err := json.Marshal(commands)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []string
+	for _, arch := range []string{"amd64", "arm64"} {
+		rows = append(rows, fmt.Sprintf(`{"id":"uploaded-app","target":"linux/%s","file":"uploaded-app@1.0.0-linux-%s.zip","size":%d,"sha256":%q}`, arch, arch, len(archive), hash))
+	}
+	data := `{"format":"remote-binaries/v1","apps":[{"id":"uploaded-app","name":"Demo","description":"Example","version":"1.0.0","host":true,"commands":` + string(commandList) + `,"predecessors":["15","4"]}],"archives":[` + strings.Join(rows, ",") + `]}`
+	switch tc {
+	case "history":
+		data = strings.Replace(data, `"15"`, `"1.0.0"`, 1)
+	case "duplicate":
+		data = strings.Replace(data, `"15"`, `"4"`, 1)
+	case "schema":
+		data = strings.Replace(data, "remote-binaries/v1", "remote-private-staging/v1", 1)
+	case "filename":
+		data = strings.Replace(data, "uploaded-app@1.0.0-linux-amd64.zip", "../invalid", 1)
+	case "version":
+		data = strings.Replace(data, "1.0.0", "../invalid", 1)
+	case "target":
+		data = strings.Replace(data, "linux/arm64", "linux/amd64", 1)
+	}
+	sig := ed25519.Sign(private, []byte(data))
+	if tc == "tamper" {
+		data += " "
+	}
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/feed/catalog.json":
+			if tc == "redirect" {
+				http.Redirect(w, r, "/other", http.StatusFound)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string][]byte{"payload": []byte(data), "signature": sig})
+		case "/feed/" + hash + ".zip":
+			if tc == "corrupt" {
+				_, _ = w.Write(make([]byte, len(archive)))
+				return
+			}
+			_, _ = w.Write(archive)
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	pub := key
+	if tc == "missing-key" {
+		pub = nil
+	}
+	return marketplace.NewDistribution(server.URL+"/feed", pub, server.Client().Transport)
+}
+
+// TestDistribution verifies the HTTPS contract with temporary keys and a
+// static test backend.
+func TestDistribution(t *testing.T) {
 	files := uploadedPackage()
 	files["application.json"] = strings.Replace(uploadedManifest, `"id":`, `"backend":{"access":"admin"},"id":`, 1)
 	files["bin/host"] = string(staticBackendFixture(t))
@@ -38,54 +97,9 @@ func TestDistribution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hash := snapshotDigest(archive)
-	var rows []string
-	for _, arch := range []string{"amd64", "arm64"} {
-		rows = append(rows, fmt.Sprintf(`{"id":"uploaded-app","target":"linux/%s","file":"uploaded-app@1.0.0-linux-%s.zip","size":%d,"sha256":%q}`, arch, arch, len(archive), hash))
-	}
-	payload := `{"format":"remote-binaries/v1","apps":[{"id":"uploaded-app","name":"Demo","description":"Example","version":"1.0.0","host":true,"commands":[],"predecessors":["15","4"]}],"archives":[` + strings.Join(rows, ",") + `]}`
-	for _, tc := range []string{"upgrade", "unknown", "tamper", "corrupt", "redirect", "history", "duplicate", "schema", "target", "missing-key"} {
+	for _, tc := range []string{"upgrade", "unknown", "tamper", "corrupt", "redirect", "history", "duplicate", "schema", "target", "filename", "version", "missing-key"} {
 		t.Run(tc, func(t *testing.T) {
-			data := payload
-			switch tc {
-			case "history":
-				data = strings.Replace(data, `"15"`, `"1.0.0"`, 1)
-			case "duplicate":
-				data = strings.Replace(data, `"15"`, `"4"`, 1)
-			case "schema":
-				data = strings.Replace(data, "remote-binaries/v1", "remote-private-staging/v1", 1)
-			case "target":
-				data = strings.Replace(data, "linux/arm64", "linux/amd64", 1)
-			}
-			sig := ed25519.Sign(private, []byte(data))
-			if tc == "tamper" {
-				data += " "
-			}
-			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				switch r.URL.Path {
-				case "/feed/catalog.json":
-					if tc == "redirect" {
-						http.Redirect(w, r, "/other", http.StatusFound)
-						return
-					}
-					_ = json.NewEncoder(w).Encode(map[string][]byte{"payload": []byte(data), "signature": sig})
-				case "/feed/" + hash + ".zip":
-					if tc == "corrupt" {
-						_, _ = w.Write(make([]byte, len(archive)))
-						return
-					}
-					_, _ = w.Write(archive)
-				default:
-					t.Errorf("unexpected request %s", r.URL.Path)
-					http.NotFound(w, r)
-				}
-			}))
-			defer server.Close()
-			pub := key
-			if tc == "missing-key" {
-				pub = nil
-			}
-			client := marketplace.NewDistribution(server.URL+"/feed", pub, server.Client().Transport)
+			client := distributionFixture(t, archive, []string{}, tc)
 			ctx := t.Context()
 			entries, err := client.Entries(ctx)
 			if tc != "upgrade" && tc != "unknown" && tc != "corrupt" {
@@ -129,7 +143,7 @@ func TestDistribution(t *testing.T) {
 		})
 	}
 	for _, raw := range []string{"http://example.org", "https://user@example.org", "https://example.org?token=x"} {
-		if _, err := marketplace.NewDistribution(raw, key, nil).Entries(t.Context()); err == nil {
+		if _, err := marketplace.NewDistribution(raw, []byte("unused"), nil).Entries(t.Context()); err == nil {
 			t.Fatal(raw)
 		}
 	}

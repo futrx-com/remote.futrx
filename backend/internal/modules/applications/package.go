@@ -24,7 +24,7 @@ type Package struct {
 }
 
 // BinaryRelease describes the executables in one architecture-specific archive.
-// Only the verified snapshot client supplies this metadata.
+// Only the signed marketplace client supplies this metadata.
 type BinaryRelease struct {
 	Target   string
 	Size     int64
