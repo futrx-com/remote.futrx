@@ -70,10 +70,11 @@ func manifest() adapter.Manifest {
 			SavedAccounts: true,
 		}}},
 		Home: adapter.Home{
-			Dir:    homeDir,
-			EnvVar: homeVariable,
-			Shared: []string{"CLAUDE.md", "settings.json", "settings.local.json", "commands", "skills", "plugins"},
-			Beside: []string{globalConfigFile},
+			ProjectScoped: true,
+			Dir:           homeDir,
+			EnvVar:        homeVariable,
+			Shared:        []string{"CLAUDE.md", "settings.json", "settings.local.json", "commands", "skills", "plugins"},
+			Beside:        []string{globalConfigFile},
 		},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{

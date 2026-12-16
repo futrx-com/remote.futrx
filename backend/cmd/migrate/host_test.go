@@ -195,6 +195,8 @@ func TestPrecompiledApplicationsRunOnceDuringOfflineUpgrade(t *testing.T) {
 		if !tc.want {
 			continue
 		}
+		// This retry test exercises only the application step.
+		r.migrations = slices.DeleteFunc(r.migrations, func(m migration) bool { return m.id != id })
 		if calls == 0 {
 			if err := r.Apply(t.Context()); err == nil {
 				t.Fatal("failed migration marked complete")
@@ -206,5 +208,41 @@ func TestPrecompiledApplicationsRunOnceDuringOfflineUpgrade(t *testing.T) {
 	}
 	if calls != 2 {
 		t.Fatalf("expected one failure and one success, got %d calls", calls)
+	}
+}
+
+func TestLegacyChatTokensHaveIndependentOfflineReceipt(t *testing.T) {
+	dir := t.TempDir()
+	receipts := filepath.Join(dir, "host-migrations")
+	if err := os.Mkdir(receipts, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"minimax-to-withcodex", "precompiled-applications"} {
+		if err := os.WriteFile(filepath.Join(receipts, name+".done"), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	calls := 0
+	run := func(_ context.Context, script string, env []string) error {
+		if !strings.Contains(script, "./cmd/migrate/releases/0.50.0/legacy-chat-tokens --apply") {
+			t.Fatal(script)
+		}
+		calls++
+		return nil
+	}
+	for _, version := range []string{"0.49.9", "0.50.0", ""} {
+		r, err := newHostRunner(run, version, dir, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Apply(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if (version == "0.49.9" && calls != 0) || (version != "0.49.9" && calls != 1) {
+			t.Fatal("wrong release or repeated migration")
+		}
+	}
+	if _, err := os.Stat(filepath.Join(receipts, "legacy-chat-tokens.done")); err != nil {
+		t.Fatal(err)
 	}
 }
