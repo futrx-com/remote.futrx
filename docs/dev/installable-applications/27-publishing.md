@@ -42,6 +42,64 @@ Skip `tools/start` because the portal already created the starter.
 - In the repository’s `CHANGELOG.md`, replace the placeholder under
   `## 1.0.0` with what users can do and any setup they need.
 
+## Try a development build
+
+Work on your release branch. Open `.development/local-development.md` in
+your app repository for a complete example with a command and a test.
+From Linux on AMD64 or ARM64, run the following in your app clone.
+
+```sh
+tools/check
+tools/dev check
+```
+
+The first command runs the checks and tests. The second compiles the app,
+embeds the programs and runtime files in a temporary catalog, and verifies
+that Remote can load it. You need a Go host backend or container command.
+Both commands work before the first commit and without a server.
+
+### First installation
+
+**Use a disposable server with test data only.** A push rebuilds and
+restarts Remote itself and can migrate its data. It runs your unpublished
+code with server, container or browser privileges. Use a fresh Remote
+installation with the same CPU architecture, a compatible Core version,
+a test project, HTTPS, Git, npm, Go and root SSH access. Check the SSH
+host fingerprint against your provider's records before connecting.
+
+On the test server, as root, enable previews for one app by its ID.
+Substitute your app ID for `my-tool`. Use a machine without a stored
+marketplace package for that ID.
+
+```sh
+printf '%s\n' my-tool > /etc/remote-app-preview
+```
+
+Back in your local app clone, substitute your development hostname.
+
+```sh
+tools/dev push dev.example.com
+```
+
+The default key is `~/.ssh/id_ed25519`. You can append a different key
+path to push or reset. After the health checks pass, open **Project settings
+→ Applications → Available** and choose **Install in project**. The build
+already includes the app. No marketplace publication or pull request is
+needed for this step.
+
+### Test an update
+
+Save an edit and repeat `tools/check` and `tools/dev push dev.example.com`.
+Refresh the same project and start the app if stopped. Verify the new
+behavior and confirm that existing test data survived. Each push generates
+a temporary development version. Your manifest stays at `1.0.0` throughout
+the first review. Only `git push` sends commits to your GitHub repository.
+
+Uninstall the app in every scope before running `tools/dev reset dev.example.com`.
+Reset rebuilds the pinned Core without your app. It cannot undo migrations
+or restore the previous server version. Remove `/etc/remote-app-preview`
+when finished or discard the server.
+
 ## Submit for review
 
 From the repository root, run the checks on your working files, review

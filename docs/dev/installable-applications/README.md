@@ -82,11 +82,9 @@ together. Use a test project for your first run.
 ## Conventions in these documents
 
 Submit changes in your private app repository under
-`applications/<first character>/<id>/`. For a local test, use
-`applications/<id>/` inside a Remote checkout. The
-[embedded catalog](../../../catalog.go) includes that directory when
-you compile the test server. Keep app source out of the core repository
-when you submit your changes.
+`applications/<first character>/<id>/`. Follow [Try a development build](27-publishing.md#try-a-development-build)
+to check local changes and install them on your own test server. Keep
+private application source in the app repository.
 
 Other source paths are relative to the Remote repository root unless a
 guide specifies a different working directory.

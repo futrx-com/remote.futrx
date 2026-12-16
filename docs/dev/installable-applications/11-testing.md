@@ -16,8 +16,8 @@ git fetch origin main --tags
 tools/check origin/main
 ```
 
-The helper downloads pinned validation tools and Remote into a temporary
-directory. Follow [the review steps](27-publishing.md#submit-for-review)
+The repository includes the validation tools. The helper fetches the
+pinned Remote revision into a temporary directory. Follow [the review steps](27-publishing.md#submit-for-review)
 to submit the checked commit.
 
 The check uses Remote’s own catalog loader. It catches invalid IDs,
@@ -148,22 +148,12 @@ to generate `coverage/lcov.info`. For checks in a running app, see [manual verif
 
 ## Manual verification
 
-Use [Hello Remote](https://github.com/futrx-com/remote-applications/blob/main/applications/h/hello-remote/README.md), the reference
-application published in the marketplace. It needs a working LXD host and a Go
-toolchain on the server.
+For your own app, follow [Try a development build](27-publishing.md#try-a-development-build).
+The SDK builds a preview from your working files, including uncommitted edits.
+Run `tools/dev push` again with your server hostname after each change.
 
-To test local frontend or backend changes in a browser on the QA server,
-copy [`.qa.env.example`](../../../.qa.env.example) to `.qa.env` in the
-repository root and fill in the QA connection settings. Then run this from
-the repository root.
-
-```bash
-npm run qa:deploy-local
-```
-
-The command deploys your working tree to an existing QA installation. You
-can run it before committing or pushing. Open the QA URL after it finishes
-and follow the steps below.
+To check the published Hello Remote example on a separate server with LXD,
+follow these steps.
 
 1. If Hello Remote is not in the catalog yet, add it from **Settings →
    Applications → Marketplace**. Then install it from **Settings →
@@ -177,16 +167,6 @@ and follow the steps below.
    Check the greeting, port mapping, and container name against the
    installation you selected. This exercises the path from the browser
    through the host backend to the container.
-
-Remember: **an application's `ui/` and `backend/` come from its package, not
-from the Remote build.** To test an edited or unreleased application, copy its
-directory to `applications/<id>/` of your Remote checkout and bump its
-`version`, then deploy with `npm run qa:deploy-local` (it ships untracked
-files). That build compiles it in, and it shadows a stored release of the same
-id unless that release lists your version as one it replaces. Restart or
-redeploy after each edit: compiled-in assets are embedded in the binary, so
-`npm run dev` will not pick them up. Do not commit the directory. See
-[16 — Application packages](16-uploaded-packages.md#when-a-stored-package-no-longer-loads).
 
 ### What is worth checking by hand
 

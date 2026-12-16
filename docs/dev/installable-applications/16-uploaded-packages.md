@@ -68,11 +68,10 @@ action retries it without downloading again.
 The **Installed** list shows the version on the server and any available update.
 Expand an app to see its project names, installed versions and statuses. The trash icon opens a confirmation before removing the package.
 
-To try an application before it is released, put it in `applications/<id>/` of
-a local Remote checkout, where it is compiled into that build, and run it
-locally or deploy that working tree to QA with `npm run qa:deploy-local`. Never
-commit it to Remote. Submit changes in the private app repository. See
-[11 — Testing](11-testing.md).
+To preview an unreleased application, use the [SDK development commands](27-publishing.md#try-a-development-build)
+from your private app clone. The runtime validates compiled programs and
+their hashes, including in development builds. A source folder on its own
+cannot load in the server.
 
 ## What a release archive holds
 
