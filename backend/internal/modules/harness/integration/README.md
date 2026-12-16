@@ -15,6 +15,7 @@ and errors) stays in its folder here.
 | [`vendors/`](vendors/) | The catalog of model vendors users run with their own API key: each vendor's key page and check, its Anthropic-compatible endpoint for `withclaude/`, its Responses endpoint for `withcodex/`, and the models at each. Adding a vendor here adds its harnesses |
 | [`kimi/`](kimi/) | Kimi Code, on the adapter contract: print-mode runs through the `runner` bridge, device-code sign-in with saved accounts whose login is a folder, context export over ACP and `kimi vis` |
 | [`deepseek/`](deepseek/) | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) via `dsh --profile headless --json`, with managed DeepSeek API keys and per-project session storage |
+| [`pi/`](pi/) | [Pi](https://docs.pi.dev/latest/rpc) over JSONL RPC, with provider-qualified models, images, tool events, cancellation and session resume |
 | [`opencode/`](opencode/) | OpenCode via [ACP](https://opencode.ai/docs/cli/acp/), with streamed replies, tool approvals, plan mode, usage and session resume |
 | [`antigravity/`](antigravity/) | Antigravity (`agy`), the first harness on the adapter contract: stream-json runs through the `runner` bridge, Google sign-in from the browser with saved accounts, each run with a `HOME` of its own, plugins |
 | [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
@@ -48,6 +49,22 @@ Remote passes the selected key in the process environment and selects
 the model in a temporary overlay. The headless profile takes text on
 stdin. Its workspace-write policy rejects actions that require interactive
 approval. A follow-up turn reopens the session with `--session-id`.
+
+## Using Pi
+
+Run `pi` in the project terminal and use `/login` to connect a provider.
+Choose a default with `/model`. For loose chats, do this on the host as
+the user running Remote. The picker lists models Pi reports as available.
+Auto uses the session's current model. A compatible endpoint can also be
+configured in `~/.pi/agent/models.json`.
+
+Each project persists its own `/root/.pi/agent` directory, including
+credentials and sessions. Pi's login is external and cannot unlock Remote
+onboarding. Remote starts Pi with its built-in tools and disables extensions,
+MCP and trust-gated project configuration. Pi tools run with the permissions
+of the host or project process. Remote supplies project instructions and
+selected skills. Pi reports when automatic retries and follow-ups have
+settled, which ends the turn.
 
 ## How a harness works
 

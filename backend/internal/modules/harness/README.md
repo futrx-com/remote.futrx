@@ -2,7 +2,7 @@
 
 ## Owns
 
-The agent CLIs Remote runs prompts through (Claude Code, Codex, Kimi, OpenCode, DeepSeek Harness, and
+The agent CLIs Remote runs prompts through (Claude Code, Codex, Kimi, OpenCode, DeepSeek Harness, Pi, and
 Antigravity, and Claude Code or Codex with other vendors' models, such as
 "MiniMax (Claude)" and "MiniMax (Codex)") behind one provider-neutral contract: what a run request
 and its events look like, which providers are configured and in what order,
@@ -51,6 +51,7 @@ there. The module root holds the types other modules and `storage/` share:
 | `integration/claude/` | `NewFactory`, `Adapter` | Claude Code's adapter: its manifest with the pasted-code sign-in and saved accounts, stream-json launch arguments, protocol, failure classification, capabilities, plan usage, login check, saved accounts' logins, and context export (a transcript read, or `/compact` in a fork). `NewFactory` hands it to `runner.NewFactory` |
 | `integration/antigravity/` | `NewFactory`, `Adapter` | Antigravity's adapter: its manifest with the pasted-code sign-in and saved accounts, each run with a `HOME` of its own (`Home.ViaHOME`), launch arguments, stream-json protocol, failure classification, capabilities, and plugins. `NewFactory` hands it to `runner.NewFactory` |
 | `integration/deepseek/` | `NewFactory`, `Adapter` | Native DeepSeek Harness project chats using the headless profile, saved keys and persistent sessions. |
+| `integration/pi/` | `NewFactory`, `Adapter` | Pi RPC host and project chats with provider login, model discovery and persistent session resume. |
 | `integration/opencode/` | `NewFactory`, `Adapter` | OpenCode host and project chats over ACP, with external sign-in, model discovery, session resume, plan mode and tool approvals. |
 | `integration/kimi/` | `NewFactory`, `Adapter` | Kimi Code's adapter: its manifest with the device-code sign-in and saved accounts, whose login is the whole credentials folder, print-mode launch arguments and project agent, stream-json protocol, failure classification, capabilities, and context export over ACP and `kimi vis`. `NewFactory` hands it to `runner.NewFactory` |
 | `integration/builtin/` | `NewCatalog`, `CLIs` | The CLIs compiled into Remote, in registration order, and the catalog built from them. Only the commands under `cmd/` and tests import it |

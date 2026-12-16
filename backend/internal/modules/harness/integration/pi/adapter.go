@@ -1,0 +1,125 @@
+// Package pi runs the Pi coding agent via its JSONL RPC interface.
+package pi
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/compaction"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
+)
+
+// Adapter lets Pi manage its own provider credentials and session store.
+type Adapter struct{}
+
+// Manifest keeps Pi's agent directory in the environment where the user
+// signed in. Project runs never copy the host's provider logins.
+func (Adapter) Manifest() adapter.Manifest {
+	return adapter.Manifest{
+		ID:     service.ProviderPi,
+		Label:  "Pi",
+		Scopes: []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
+		Install: provisioning.CLISpec{
+			Name:               "Pi",
+			ImageLabel:         "pi",
+			Binary:             "pi",
+			VersionArgs:        []string{"--version"},
+			PackageName:        "@earendil-works/pi-coding-agent",
+			Version:            provisioning.MustCLIVersion("PI_CODING_AGENT_VERSION"),
+			ReportVersion:      true,
+			CheckVersion:       true,
+			VerifyAfterInstall: true,
+			InstallMode:        provisioning.InstallWithNPM,
+			InstallTimeout:     5 * time.Minute,
+			WaitTimeout:        2 * time.Minute,
+		},
+		Features: adapter.Features{
+			Sessions: adapter.SessionFeatures{Resume: true},
+			Platform: adapter.PlatformFeatures{Streaming: adapter.StreamBlocks},
+		},
+		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
+			ID: "external", Label: "Pi provider", Kind: adapter.AuthExternal,
+			Instructions: "Run `pi` and use `/login` in the project terminal for project chats or on the host for loose chats. Choose a default with `/model`.",
+		}}},
+		Home: adapter.Home{Dir: ".pi/agent", EnvVar: "PI_CODING_AGENT_DIR"},
+		PersistentState: []provisioning.PersistentDirectory{{
+			Device: "pi-home", HostDirectory: "pi", ContainerPath: "/root/.pi/agent",
+		}},
+		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill, adapter.PartImage}, MediaTypes: []string{"image/png", "image/jpeg", "image/webp", "image/gif"}},
+		Skills: adapter.Skills{Invocation: adapter.SkillsInstructions, Folders: []adapter.SkillFolder{
+			{Root: adapter.SkillRootWorkspace, Path: adapter.ProjectSkillsFolder},
+			{Root: adapter.SkillRootCLIHome, Path: "skills"},
+		}},
+		Compaction: adapter.Compaction{Rules: compaction.DefaultRules()},
+	}
+}
+
+// rpcArgs keeps model discovery and turns on the same built-in providers.
+// Leave trust-gated project configuration and interactive extensions off.
+func rpcArgs() []string {
+	return []string{"--mode", "rpc", "--offline", "--no-approve", "--no-extensions", "--no-mcp"}
+}
+
+// Launch accepts only full native session IDs. Pi also accepts arbitrary
+// files and partial matches on --session, which Remote never requests.
+func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
+	args := rpcArgs()
+	if id := run.Request.ResumeID; id != "" {
+		parsed, err := uuid.Parse(id)
+		if err != nil || parsed.String() != id {
+			return adapter.LaunchSpec{}, service.ErrSessionNotFound
+		}
+		args = append(args, "--session", id)
+	}
+	if at.Scope == adapter.ScopeProject {
+		// Remote supplies the workspace guidance and the selected skills.
+		args = append(args, "--no-context-files")
+		if len(run.Message.Skills()) > 0 {
+			args = append(args, "--skill", adapter.ProjectSkillsFolder)
+		}
+	}
+	return adapter.LaunchSpec{Args: args}, nil
+}
+
+// NewProtocol starts a fresh client for each user turn.
+func (Adapter) NewProtocol(run adapter.Run) adapter.Protocol {
+	return &protocol{run: run}
+}
+
+// ClassifyFailure recognizes CLI errors emitted before RPC startup.
+func (Adapter) ClassifyFailure(f adapter.Failure) error {
+	if id := f.Run.Request.ResumeID; id != "" && !f.Started && strings.Contains(f.Stderr, "No session found matching '"+id+"'") {
+		return service.ErrSessionNotFound
+	}
+	return nil
+}
+
+// Capabilities asks Pi for models with usable credentials only, without
+// creating a session. No provider URLs, keys or headers enter the catalog.
+func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.Capabilities, error) {
+	caps := service.Capabilities{
+		Provider: service.ProviderPi, Label: "Pi", Source: service.CapabilitySourceFallback,
+		Modes: service.ProviderModes(false), DefaultMode: service.RunModeDefault,
+		Models:  service.WithAutoModel(nil, "Pi default model"),
+		Warning: "Run pi and use /login to configure a provider.",
+	}
+	probe := &modelProbe{}
+	if login.Machine != nil {
+		if err := login.Machine.Converse(ctx, probe, append(rpcArgs(), "--no-session")...); err != nil {
+			caps.Warning = "Could not read the Pi model catalog."
+			return caps, err
+		}
+	}
+	if len(probe.models) == 0 {
+		return caps, adapter.ErrNotSignedIn
+	}
+	caps.Source = service.CapabilitySourceLive
+	caps.Warning = ""
+	caps.Models = service.WithAutoModel(probe.models, "Pi default model")
+	return caps, nil
+}

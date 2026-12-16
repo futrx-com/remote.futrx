@@ -52,4 +52,7 @@ grep -Fxq $'antigravity\tagy\t'"$ANTIGRAVITY_CLI_VERSION"$'\tscript\t-' <<<"$pla
 grep -Fxq $'opencode\topencode\t'"$OPENCODE_VERSION"$'\tnpm\topencode-ai' <<<"$plan" || \
     fail "host plan is missing OpenCode"
 
+grep -Fxq $'pi\tpi\t'"$PI_CODING_AGENT_VERSION"$'\tnpm\t@earendil-works/pi-coding-agent' <<<"$plan" || \
+    fail "host plan is missing Pi"
+
 echo "host agent install tests passed"
