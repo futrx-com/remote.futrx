@@ -12,7 +12,9 @@ A paired harness runs one CLI against another vendor's models, such as "MiniMax 
 
 ## Run settings
 
-`HarnessRunSettings` lists connected harnesses once per provider ID. The
+`HarnessRunSettings` lists each provider with a saved account or key once.
+It uses the administrator’s managed account list, independent of their own
+assignments. A host login alone stays in **Built-in** until saved. The
 `useRunSettings` hook loads fields when selected and keeps independent drafts
 until saved, discarded or unmounted. The server decides which settings can
 be edited globally. Empty overrides restore harness defaults.

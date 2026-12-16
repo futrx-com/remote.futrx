@@ -81,12 +81,14 @@ export function HarnessAuthSettingsList({
   if (gateOnly) {
     return <div class="space-y-3">{builtIn}</div>;
   }
+  // Use the server's saved accounts, including those assigned to other users.
+  // A host login can still be waiting for import in the Built-in tab.
   return (
     <HarnessSettingsTabs
       builtIn={builtIn}
       families={families}
-      connected={providers.filter((entry) =>
-        harnessAuthRegistryService.hasSavedLogin(entry),
+      configured={providers.filter(
+        (entry) => entry.status.accounts?.items.length,
       )}
     />
   );
@@ -99,11 +101,11 @@ type HarnessSettingsTab = "built-in" | "model-providers" | "run-settings";
 // key or sign-in code survives a switch to the other tab.
 function HarnessSettingsTabs({
   builtIn,
-  connected,
+  configured,
   families,
 }: {
   builtIn: JSX.Element[];
-  connected: AgentAuthProvider[];
+  configured: AgentAuthProvider[];
   families: PairedHarnessFamily[];
 }) {
   const { harnessAuthRegistryService } = useHarnessAuthRegistry();
@@ -122,7 +124,7 @@ function HarnessSettingsTabs({
           },
         ]
       : []),
-    { id: "run-settings", label: "Run settings", count: connected.length },
+    { id: "run-settings", label: "Run settings", count: configured.length },
   ];
 
   return (
@@ -147,7 +149,7 @@ function HarnessSettingsTabs({
             {id === "built-in" ? (
               builtIn
             ) : id === "run-settings" ? (
-              <HarnessRunSettings providers={connected} active={id === tab} />
+              <HarnessRunSettings providers={configured} active={id === tab} />
             ) : (
               <PairedProvidersSettings families={families} saved={saved} />
             )}

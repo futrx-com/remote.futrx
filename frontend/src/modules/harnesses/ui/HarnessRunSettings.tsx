@@ -5,11 +5,13 @@ import { Check, RotateCcw, SlidersHorizontal } from "@/core/ui/icons.tsx";
 import { useRunSettings } from "../hooks/useRunSettings.ts";
 import type { RunField } from "../models/options.ts";
 
+type Harness = Pick<AgentAuthProvider, "provider" | "label">;
+
 export function HarnessRunSettings({
   providers,
   active,
 }: {
-  providers: AgentAuthProvider[];
+  providers: Harness[];
   active: boolean;
 }) {
   const [selected, setSelected] = useState("");
@@ -19,42 +21,38 @@ export function HarnessRunSettings({
     return (
       <div class="space-y-2 px-4 py-9 text-center text-[13px] text-ink-300">
         <SlidersHorizontal class="mx-auto h-6 w-6 text-ink-400" />
-        <p class="font-semibold text-ink-100">No connected harnesses</p>
+        <p class="font-semibold text-ink-100">No saved harness accounts</p>
         <p>
-          Sign in under Built-in or add a key under Model providers to configure
-          run settings.
+          Save an account under Built-in or add an API key under Model providers
+          to configure run settings.
         </p>
       </div>
     );
   return (
     <div class="space-y-3">
       <p class="px-1 text-[13px] leading-5 text-ink-300">
-        Changes apply to all users, projects and accounts for the selected
-        harness. Running tasks keep their current settings.
+        These defaults apply to future runs across all projects. Manage who can
+        use each account in Settings → Users.
       </p>
       <div class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(155px,1fr)_minmax(0,2.6fr)]">
         <select
           class="w-full rounded-md border border-line bg-surface p-2 text-[13px] text-ink-100 md:hidden"
-          aria-label="Connected harness"
+          aria-label="Configured harness"
           value={current.provider}
           onChange={(event) => setSelected(event.currentTarget.value)}
         >
-          {providers.map((p) => {
-            const count = p.status.accounts?.items.length || 1;
-            return (
-              <option key={p.provider} value={p.provider}>
-                {p.label} · {count} {count === 1 ? "account" : "accounts"}
-              </option>
-            );
-          })}
+          {providers.map((p) => (
+            <option key={p.provider} value={p.provider}>
+              {p.label}
+            </option>
+          ))}
         </select>
         <div
           class="hidden gap-1 overflow-auto md:flex md:max-h-[32rem] md:flex-col"
           role="group"
-          aria-label="Connected harnesses"
+          aria-label="Configured harnesses"
         >
           {providers.map((p) => {
-            const count = p.status.accounts?.items.length || 1;
             const chosen = current.provider === p.provider;
             return (
               <button
@@ -65,13 +63,8 @@ export function HarnessRunSettings({
                 class={`flex shrink-0 items-center gap-2.5 rounded-md border px-3 py-2.5 text-left ${chosen ? "border-accent-blue/30 bg-accent-blue/10 text-ink-50" : "border-transparent text-ink-200 hover:bg-tint"}`}
               >
                 <ProviderIcon provider={p.provider} class="h-5 w-5 shrink-0" />
-                <span class="min-w-0">
-                  <span class="block break-words text-[13px] font-medium">
-                    {p.label}
-                  </span>
-                  <span class="block text-[11px] text-ink-400">
-                    {count} {count === 1 ? "account" : "accounts"}
-                  </span>
+                <span class="min-w-0 break-words text-[13px] font-medium">
+                  {p.label}
                 </span>
               </button>
             );
@@ -96,7 +89,7 @@ function RunEditor({
   provider,
   active,
 }: {
-  provider: AgentAuthProvider;
+  provider: Harness;
   active: boolean;
 }) {
   const form = useRunSettings(provider.provider, active);

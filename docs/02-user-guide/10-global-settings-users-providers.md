@@ -20,7 +20,8 @@ For an administrator, the **Harnesses** list is generated from the server's
 ordered harness catalog. **Built-in** opens first and
 lists the harnesses Remote ships with (Claude, Codex, Kimi, Antigravity).
 **Model providers** lists the providers you have added to run Claude Code
-or Codex with other models. **Run settings** lists harnesses with a saved account or a signed-in host.
+or Codex with other models. **Run settings** lists each harness with a saved
+account or API key once.
 Each card uses the module label, authentication mode, current normalized
 status, and provider-owned instructions. Managed authorization-code and device
 flows expose the appropriate controls; external providers show their sign-in
@@ -35,16 +36,20 @@ including the administrator, needs an assigned account to run a chat.
 
 ### Set harness defaults
 
-Open **Settings → Harnesses → Run settings** and select a connected harness.
-Each harness appears once, even when it has several accounts. Vendor pairings
-have their own settings. You need the `agents.options.manage` permission,
-which administrators have by default.
+Open **Settings → Harnesses → Run settings** and select a harness.
+If you signed in on the host, use **Add account → Save current login** under
+**Built-in** first. You can configure defaults before assigning the account
+in **Settings → Users**. Each saved account can have one owner at a time.
+Changing run settings leaves those assignments unchanged.
+
+Vendor pairings have their own settings. You need the `agents.options.manage`
+permission, which administrators have by default.
 
 For example, select **Claude**, set **Background task wait** to **30 minutes**,
 then select **Save changes**. That gives background tasks longer to finish
 after Claude replies. Other run limits still apply.
 
-![Run settings for two Claude accounts](/assets/docs/screenshots/harness-run-settings.webp)
+![Global run settings for Claude](/assets/docs/screenshots/harness-run-settings.webp)
 
 Changes apply to future launches for every user and project. Kimi's default
 model only applies to new sessions without a selected model. Use **Discard**
