@@ -1,0 +1,45 @@
+name: Harness flag review
+on:
+  pull_request:
+    paths:
+      - backend/internal/modules/harness/service/provisioning/versions.env
+      - .development/updates/launch-flags*.mjs
+      - .development/updates/cli-diff.sh
+      - .github/workflows/harness-flags.yml
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test .development/updates/launch-flags.test.mjs
+      - name: Compare changed harness versions
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          CLI_DIFF_FLAGS_ONLY: "1"
+        run: |
+          set -euo pipefail
+          pins=backend/internal/modules/harness/service/provisioning/versions.env
+          git show "$BASE:$pins" > "$RUNNER_TEMP/base.env"
+          while read -r cli key; do
+            old=$(sed -n "s/^$key=//p" "$RUNNER_TEMP/base.env")
+            new=$(sed -n "s/^$key=//p" "$pins")
+            [[ "$old" != "$new" ]] || continue
+            for version in "$old" "$new"; do
+              [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            done
+            bash .development/updates/cli-diff.sh "$cli" "$old" "$new" | tee -a "$GITHUB_STEP_SUMMARY"
+          done <<'PINS'
+          claude CLAUDE_CODE_VERSION
+          codex CODEX_CLI_VERSION
+          kimi KIMI_CODE_VERSION
+          antigravity ANTIGRAVITY_CLI_VERSION
+          PINS

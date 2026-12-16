@@ -52,6 +52,11 @@ case "$cli" in
     *) usage ;;
 esac
 
+# Codex launches app-server, whose flags differ from the interactive CLI.
+launch=""
+if [ "$cli" = codex ]; then launch="app-server"; fi
+if [ "${CLI_DIFF_FLAGS_ONLY:-0}" = 1 ]; then commands=("$launch"); fi
+
 latest() {
     if [ -n "$package" ]; then
         npm view "$package" version
@@ -100,6 +105,7 @@ capture() {
         HOME="$home" CODEX_HOME="$home/.codex" CLAUDE_CONFIG_DIR="$home/.claude" \
             timeout 60 "$bin" $command --help 2>&1 </dev/null | sed "s|$work/$version|<scratch>|g" >"$out/help ${command:-(top level)}.txt" || true
     done
+    if [ "${CLI_DIFF_FLAGS_ONLY:-0}" = 1 ]; then return; fi
     case "$cli" in
         codex)
             HOME="$home" CODEX_HOME="$home/.codex" timeout 120 "$bin" app-server generate-json-schema --out "$out/schema" >/dev/null 2>&1 ||
@@ -132,6 +138,10 @@ echo "## Versions reported"
 echo "$old: $("$old_bin" --version 2>&1 | tail -1)"
 echo "$new: $("$new_bin" --version 2>&1 | tail -1)"
 
+echo
+name="help ${launch:-(top level)}.txt"
+node "$here/launch-flags.mjs" "$work/$old.out/$name" "$work/$new.out/$name"
+if [ "${CLI_DIFF_FLAGS_ONLY:-0}" = 1 ]; then exit 0; fi
 echo
 echo "## Help of the commands Remote runs"
 for command in "${commands[@]}"; do

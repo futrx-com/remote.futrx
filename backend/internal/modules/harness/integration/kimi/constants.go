@@ -245,3 +245,5 @@ const (
 	visAttempts  = 2
 	visExitCheck = time.Second
 )
+
+const optionDefaultModel = "kimi.default_model"

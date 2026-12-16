@@ -27,6 +27,7 @@ export interface AgentAuthSnapshot {
 }
 
 export interface AgentAuthAccount {
+  modelProvider?: string;
   id: string;
   label: string;
   email?: string;

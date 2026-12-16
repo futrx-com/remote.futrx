@@ -20,7 +20,7 @@ for options, MCP servers, extensions, and input are `service/options/`,
 externally, with a pasted code, with a device code, with an API key, or not at
 all, with the login in files or in a folder, refreshed by runs or not; saved
 accounts of a pasted-code or device-code login kept in files or a folder,
-each run in its own isolated home, and named API keys; with every login's plan
+each account in an isolated home, and named API keys; with every login's plan
 limits read for a harness that has them. It refuses a login kept in both files
 and a folder, and a key form other than one secret field
 (`ErrUnsupportedSignIn`).
@@ -31,7 +31,7 @@ and a folder, and a key form other than one secret field
 | --- | --- | --- |
 | `Manifest()` | `Manifest` | Plain data, see below |
 | `Launch(run, at)` | `LaunchSpec` | Arguments, extra environment, files kept across runs (`Assets`), files for this run only (`TempFiles`, in `at.TempDir`), and a helper `Program` that starts in place of the binary when needed, such as `sh` handing a CLI a prompt too large for one argument. `run` is the request plus its resolved `Options`, its `MCPServers`, and its compaction rules (`Compaction`) |
-| `NewProtocol(run)` | `Protocol` | Per-process state that turns stdout lines into `Event`s and Remote's input into stdin bytes |
+| `NewProtocol(run)` | `Protocol` | Per-run state that turns stdout lines into `Event`s and Remote's input into stdin bytes |
 | `ClassifyFailure(f)` | `error` | Native errors mapped to typed ones: `service.ErrSessionNotFound`, `service.ErrNativeCheckpointUnavailable`, `service.ErrContextLimit`, `ErrNotSignedIn`, `ErrRateLimited`. `f.Started` says whether a turn began, and `f.Run` is the run, so the session or checkpoint it named can be told from another |
 | `Capabilities(ctx, login)` | `service.Capabilities` | Models, efforts, and modes, through `login.Machine` or the vendor with `login.Keys`; the fallback catalog with an error when that fails |
 
@@ -44,7 +44,8 @@ and a folder, and a key form other than one secret field
 | `QuotaReader` | `Platform.Quota` is set (required) | One login's plan limits; the platform picks which logins and when |
 | `FailureReader` | The CLI may keep why a run failed only in its own files | After a failed run, reading the reason through the `Machine` the run ran on; a non-nil error replaces `ClassifyFailure`'s |
 | `CredentialChecker` | A file-based login needs more than "the files exist" | Sign-in status, the end of a login, and before and after copying a login into a container |
-| `ConcurrentLogin` | A managed login supports concurrent chats | Describe a private host renewal and produce access-only credentials for chat homes. |
+| `ConcurrentLogin` | A managed login supports concurrent chats | Describe a private host renewal and produce access-only credentials for runs. |
+| `Multiplexer` | One CLI process can serve multiple threads | Route responses, events and approvals to the owning run. The runner owns process lifetime. |
 | `AccountKeeper` | A file-based sign-in method keeps `SavedAccounts` (required) | Which part of the credential files is one account's login (`ReadLogin`, `WriteLogin`), whose it is (`AccountIdentity`), whether the CLI accepts it (`DescribeAccount`, through the `Machine` of a private home), and where a session's files are (`SessionFiles`), for a resume that must stay in its account's home |
 | `KeyValidator` | A sign-in method is an API key (required) | The keys' format offline, and the keys with the vendor before saving them |
 | `ExtensionManager` | `Extensions.Kinds` lists kinds (required) | Listing, installing, removing, and turning on or off what is installed in a login's CLI home |
@@ -109,6 +110,7 @@ instructions, and a kind:
 | `AuthDeviceCode` | Runs `Login.Args` and shows the link and code it prints | Files in the CLI home (`Credentials`) |
 | `AuthPastedCode` | Runs `Login.Args`, shows the link, and passes back the code the user pastes | Files in the CLI home |
 | `AuthAPIKey` | Shows `Key`: one or more fields, such as a key and a region | Each field in its own variable for every run, plus fixed `Key.Env` variables |
+| `AuthImported` | Accepts one native provider credential through the write-only account form | The account store owns the login. `ImportedLogin` supplies the vendor, access-only files and renewal. |
 | `AuthExternal` | Shows the instructions; the user signs in inside the CLI | Wherever the CLI keeps it |
 
 Each method also says which variables would override it (`StripEnv`), which
@@ -137,11 +139,15 @@ login file next to its default home rather than in it, such as Claude's
 server's home to beside the container's. A run uses one method, named in
 `LaunchContext.Method` and `Login.Method`.
 
-With `SavedAccounts` on a pasted-code or device-code login, the platform
-keeps each account's login in its account store and runs it in an isolated
-copy of the CLI home, one per account, project, and native conversation,
-with the default home's `Home.Shared` entries linked in and the server's
-`Credentials.Settings` files copied in (published as assets in a project).
+With `SavedAccounts` on a pasted-code, device-code or imported login, the platform
+keeps each account's login in its account store. With `Home.ProjectScoped`,
+new project chats share a CLI home per project and account assignment.
+Existing conversation homes remain available for resumes and forks.
+Independent sessions can run concurrently. A second writer to the same
+native session waits. Host runs and adapters without this option retain
+conversation homes. The runner links the default home's `Home.Shared`
+entries into each home and copies the server's `Credentials.Settings` files
+(published as assets in a project).
 A login kept in a folder (`Credentials.Directory`) is the whole folder: the
 account's home holds exactly its files. The home is moved with
 `Home.EnvVar`; a CLI that has no such variable and finds its home only in
@@ -228,8 +234,29 @@ leaves the CLI's own), and whether a change needs a new native session
 - **Custom IDs** are `<harness ID>.<name>`, such as `claude.strict_mcp_config`,
   for anything only one CLI has.
 
-The platform stores the values users choose as JSON (`OptionValues`), checks
-them with `Manifest().Options.Resolve`, and passes the result in `Run.Options`.
+The catalog exposes an independent copy of each schema in
+`module.Descriptor.Options`. Use it to discover controls by harness ID.
+The runner reads JSON values from the optional `BuildDependencies.GlobalOptions`
+callback before each normal launch, validates them with `Manifest().Options.Resolve`,
+and passes the result in `Run.Options`. A read or validation failure stops the
+launch. Context maintenance uses manifest defaults. The server uses
+`service/options.Global` to load per-harness overrides from the data directory.
+Set `Global` only on reviewed non-secret controls. The UI supports booleans,
+numbers, choices and single-line strings. Keep string patterns compatible with
+both Go and HTML validation. Never use an unvalidated value as a CLI flag.
+
+| Harness | Control | Behavior when unset |
+| --- | --- | --- |
+| Claude and WithClaude | Background task wait after a reply | [Claude Code default](https://code.claude.com/docs/en/env-vars) |
+| Claude | Fallback model and estimated USD budget | Omit both flags |
+| Codex and WithCodex | [Cached web search](https://developers.openai.com/codex/config-reference) or disabled search | Inherit app-server configuration |
+| Antigravity | Print timeout and sandbox | Four hours and CLI sandbox default |
+| Kimi | Default model alias for new sessions without an explicit selection | Account default |
+
+Kimi rejects `--plan` with the `--prompt` mode used here. Only declare options
+supported by the actual launch path. Keep transport and authentication under
+adapter control.
+
 The adapter reads it with `Bool`, `Number`, `String`, or `List`, which report
 whether the option has a value, and turns it into the CLI's arguments,
 configuration, or protocol fields:

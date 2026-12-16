@@ -31,6 +31,7 @@ func manifest(vendor vendor) adapter.Manifest {
 	install := claude.CLISpec()
 	install.Name = vendor.harnessLabel()
 	return adapter.Manifest{
+		Options: adapter.OptionSet{claude.BackgroundWaitOption(vendor.providerID())},
 		ID:      vendor.providerID(),
 		Label:   vendor.harnessLabel(),
 		Scopes:  []adapter.Scope{adapter.ScopeProject},

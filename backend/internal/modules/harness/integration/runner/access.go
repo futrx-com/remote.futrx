@@ -16,8 +16,9 @@ import (
 // active saved account, in that account's isolated CLI home, or on the
 // default login while no account is active.
 type access struct {
-	provider   service.ProviderID
-	authorizer auth.AccountAuthorizer
+	projectScoped bool
+	provider      service.ProviderID
+	authorizer    auth.AccountAuthorizer
 	// accounts is nil without saved accounts.
 	accounts *auth.AccountService
 	// keys are an api-key method's keys, or nil; method is that method,
@@ -54,7 +55,14 @@ func (a access) acquire(ctx context.Context, req *service.RunRequest) (grant, er
 	if a.accounts == nil {
 		return a.defaultLogin(ctx, req)
 	}
-	saved, release, err := a.accounts.AcquireRunInHome(ctx, req.AccountID, accountScope("", *req))
+	var saved auth.RunCredential
+	var release func()
+	var err error
+	if a.projectScoped && req.ProjectID != "" {
+		saved, release, err = a.accounts.AcquireSession(ctx, req.AccountID, sessionScope(*req))
+	} else {
+		saved, release, err = a.accounts.AcquireRunInHome(ctx, req.AccountID, accountScope("", *req))
+	}
 	if err != nil {
 		return grant{}, err
 	}

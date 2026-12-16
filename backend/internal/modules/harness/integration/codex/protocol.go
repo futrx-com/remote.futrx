@@ -85,7 +85,16 @@ func LaunchArgs(providerConfig []string, run adapter.Run) ([]string, error) {
 	if req.NativeCheckpoint != "" && (!req.Fork || req.ResumeID == "") {
 		return nil, fmt.Errorf("%w: native checkpoint requires a source session and fork", service.ErrNativeCheckpointUnavailable)
 	}
-	return AppServerArgs(providerConfig, req), nil
+	args := AppServerArgs(providerConfig, req)
+	// Context maintenance has its own tool policy.
+	if enabled, ok := run.Options.Bool(adapter.StandardWebSearch); ok && !req.ExportsContext() {
+		setting := `web_search="disabled"`
+		if enabled {
+			setting = `web_search="cached"`
+		}
+		args = append(args, "-c", setting)
+	}
+	return args, nil
 }
 
 // Start sends the initialize request; the handshake goes on when the

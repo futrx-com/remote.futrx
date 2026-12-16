@@ -50,6 +50,18 @@ class ModelPickerService {
     });
   }
 
+  /** Restrict every view, including search and favorites, to the selected
+   * account's vendor. Auto and single-provider harnesses stay available. */
+  forAccounts(
+    entries: ModelPickerEntry[],
+    vendorFor: (provider: string) => string | undefined,
+  ): ModelPickerEntry[] {
+    return entries.filter((entry) => {
+      const vendor = vendorFor(entry.provider);
+      return !vendor || !entry.value || entry.value.startsWith(vendor + "/");
+    });
+  }
+
   /** A search looks across every usable agent, whichever view is open. */
   visible(
     entries: ModelPickerEntry[],

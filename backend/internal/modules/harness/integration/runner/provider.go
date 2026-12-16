@@ -34,8 +34,9 @@ import (
 // run through a Session; a login it refreshed is copied back afterwards.
 // Capabilities, history, and compaction come from the adapter.
 type provider struct {
-	harness  adapter.RemoteHarnessAdapter
-	manifest adapter.Manifest
+	harness       adapter.RemoteHarnessAdapter
+	manifest      adapter.Manifest
+	globalOptions module.GlobalOptions
 	// method is the first sign-in method, the one runs use, or none.
 	method   adapter.SignInMethod
 	host     service.HostEnvironment
@@ -58,6 +59,7 @@ type provider struct {
 	syncTimeout time.Duration
 	// writing lets one run at a time copy a login back.
 	writing sync.Mutex
+	homes   projectHomes
 	// tokens counts the manifest tokenizer's tokens once loading has run,
 	// or is nil when it has none or loading failed.
 	loadTokens sync.Once
@@ -73,10 +75,11 @@ type accountCatalog struct {
 
 // turn is one run from its grant to its copy-back.
 type turn struct {
-	scope string
-	req   service.RunRequest
-	emit  func(service.Event)
-	grant grant
+	scope  string
+	shared *projectHome
+	req    service.RunRequest
+	emit   func(service.Event)
+	grant  grant
 	// home is the saved account's isolated CLI home, or nil on the default
 	// login.
 	home    *accountHome
@@ -106,18 +109,19 @@ var sessionIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 // saved accounts' logins, or is nil without them.
 func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, deps module.Dependencies, profile provisioning.Profile, store *accountStore, keys *auth.APIKeyService) *provider {
 	p := &provider{
-		keys:        keys,
-		harness:     harness,
-		manifest:    manifest,
-		host:        host,
-		projects:    deps.ProjectPreparer,
-		assets:      deps.RuntimeAssets,
-		access:      access{provider: manifest.ID, authorizer: deps.AccountAuthorizer},
-		store:       store,
-		binary:      profile.CLI.Binary,
-		collector:   deps.CredentialCollector,
-		credentials: profile.Credentials.Clone(),
-		syncTimeout: deps.CredentialSyncTimeout,
+		keys:          keys,
+		harness:       harness,
+		manifest:      manifest,
+		globalOptions: deps.GlobalOptions,
+		host:          host,
+		projects:      deps.ProjectPreparer,
+		assets:        deps.RuntimeAssets,
+		access:        access{projectScoped: manifest.Home.ProjectScoped, provider: manifest.ID, authorizer: deps.AccountAuthorizer},
+		store:         store,
+		binary:        profile.CLI.Binary,
+		collector:     deps.CredentialCollector,
+		credentials:   profile.Credentials.Clone(),
+		syncTimeout:   deps.CredentialSyncTimeout,
 	}
 	if len(manifest.Auth.Methods) > 0 {
 		p.method = manifest.Auth.Methods[0]
@@ -176,7 +180,15 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 	defer granted.release()
 	t := &turn{scope: scope, req: req, emit: harnessruntime.EmitForAccount(emit, granted.accountID), grant: granted}
 	defer t.removeTempDir(ctx)
-	if err := p.prepare(ctx, t); err != nil {
+	if granted.account != nil {
+		t.scope = p.store.homeScope(req, granted.accountID, scope)
+		if p.manifest.Home.ProjectScoped && req.ProjectID != "" {
+			var releaseHome func()
+			t.shared, releaseHome = p.homes.acquire(t.scope)
+			defer releaseHome()
+		}
+	}
+	if err := t.shared.prepare(ctx, p, t); err != nil {
 		return err
 	}
 	if err := granted.recheck(ctx); err != nil {
@@ -189,6 +201,9 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 	}
 	if t.home != nil && granted.account.AccessOnly {
 		stop, err := p.store.accounts.WatchAccess(ctx, *granted.account, func(ctx context.Context, previous, next auth.RunCredential) error {
+			if t.shared != nil {
+				return t.shared.publishAccess(ctx, p, t)
+			}
 			return p.updateAccess(ctx, t, previous, next)
 		})
 		if err != nil {
@@ -231,9 +246,15 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 			return p.fallbackCatalog(ctx, nil)
 		}
 	}
+	if p.method.Kind == adapter.AuthImported && p.store == nil {
+		return p.fallbackCatalog(ctx, adapter.ErrNotSignedIn)
+	}
 	if p.store != nil && (p.method.Credentials.Exclusive || managed) {
 		if !managed {
 			selected = p.store.accounts.AccountsSnapshot().ActiveAccountID
+		}
+		if p.method.Kind == adapter.AuthImported {
+			return p.importedCatalog(ctx, selected)
 		}
 		return p.managedCatalog(ctx, selected)
 	}
@@ -266,6 +287,50 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 		caps.Provider = p.manifest.ID
 	}
 	return caps, err
+}
+
+// importedCatalog discovers each assigned vendor once, starting with the
+// caller's default. The picker filters the combined list on account changes.
+// Every probe uses its own access-only home and can overlap active chats.
+func (p *provider) importedCatalog(ctx context.Context, selected string) (service.Capabilities, error) {
+	if selected == "" {
+		return p.fallbackCatalog(ctx, adapter.ErrNotSignedIn)
+	}
+	accounts := p.savedAccounts().Items
+	if i := slices.IndexFunc(accounts, func(a auth.Account) bool { return a.ID == selected }); i > 0 {
+		accounts[i], accounts[0] = accounts[0], accounts[i]
+	}
+	seen := map[string]bool{}
+	var merged service.Capabilities
+	var failure error
+	for _, item := range accounts {
+		if item.ModelProvider == "" || seen[item.ModelProvider] || p.store.accounts.RequireRunAccess(ctx, item.ID) != nil {
+			continue
+		}
+		var caps service.Capabilities
+		var err error
+		if setupErr := p.probeAccount(ctx, item.ID, "catalog", func(l adapter.Login) { caps, err = p.harness.Capabilities(ctx, l) }); setupErr != nil {
+			err = setupErr
+		}
+		if err != nil || caps.Source != service.CapabilitySourceLive {
+			failure = err
+			continue
+		}
+		seen[item.ModelProvider] = true
+		if merged.Provider == "" {
+			merged = caps
+			continue
+		}
+		for _, model := range caps.Models {
+			if model.ID != "" {
+				merged.Models = append(merged.Models, model)
+			}
+		}
+	}
+	if merged.Provider == "" {
+		return p.fallbackCatalog(ctx, failure)
+	}
+	return merged, nil
 }
 
 // managedCatalog never starts a probe inside a project with an independent
@@ -345,9 +410,25 @@ func (p *provider) fallbackCatalog(ctx context.Context, reason error) (service.C
 // caller's idle-account reservation. Reconcile before removing the home,
 // including when a probe fails after the CLI renewed its token.
 func (p *provider) probeAccount(ctx context.Context, id, purpose string, read func(adapter.Login)) error {
-	saved, _, err := p.store.accounts.CredentialForRun(ctx, id)
-	if err != nil {
-		return err
+	var saved auth.RunCredential
+	var err error
+	var vendor string
+	if p.method.Kind == adapter.AuthImported {
+		var release func()
+		saved, release, err = p.store.accounts.AcquireRunInHome(ctx, id, "catalog-"+randomSuffix())
+		if err != nil {
+			return err
+		}
+		defer release()
+		vendor = p.harness.(adapter.ImportedLogin).ModelProvider(saved.Credential)
+		if vendor == "" {
+			return adapter.ErrNotSignedIn
+		}
+	} else {
+		saved, _, err = p.store.accounts.CredentialForRun(ctx, id)
+		if err != nil {
+			return err
+		}
 	}
 	root, home, err := p.store.privateHome(purpose)
 	if err != nil {
@@ -361,8 +442,10 @@ func (p *provider) probeAccount(ctx context.Context, id, purpose string, read fu
 	if err := p.store.placeSettings(home); err != nil {
 		return err
 	}
-	read(adapter.Login{Method: p.method.ID, AccountID: id, Machine: p.store.machine(home, root)})
-	p.captureLogin(saved, files, purpose)
+	read(adapter.Login{Method: p.method.ID, AccountID: id, Machine: p.store.machine(home, root), ModelProvider: vendor})
+	if !saved.AccessOnly {
+		p.captureLogin(saved, files, purpose)
+	}
 	return nil
 }
 
@@ -560,16 +643,38 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 		// Without native forks, a forked chat starts a fresh session.
 		req.ResumeID = ""
 	}
-	options, err := p.manifest.Options.Resolve(nil)
+	// Context maintenance uses the adapter's own tool and budget policy.
+	var values adapter.OptionValues
+	if p.globalOptions != nil && len(p.manifest.Options) > 0 && !req.ExportsContext() {
+		chosen, err := p.globalOptions(ctx, p.manifest.ID)
+		if err != nil {
+			return fmt.Errorf("read %s options: %w", p.manifest.ID, err)
+		}
+		values = chosen
+	}
+	options, err := p.manifest.Options.Resolve(values)
 	if err != nil {
 		return err
 	}
 	t.run = adapter.Run{Request: *req, Message: p.message(*req), Options: options, Compaction: p.rules()}
+	if p.method.Kind == adapter.AuthImported {
+		if t.grant.account == nil || !t.grant.account.AccessOnly {
+			return adapter.ErrNotSignedIn
+		}
+		vendor := p.harness.(adapter.ImportedLogin).ModelProvider(t.grant.account.Credential)
+		if vendor == "" {
+			return adapter.ErrNotSignedIn
+		}
+		if req.Model != "" && !strings.HasPrefix(req.Model, vendor+"/") {
+			return adapter.ErrInvalidInput
+		}
+		t.run.ModelProvider = vendor
+	}
 	if limit := p.manifest.Compaction.MaxMessageBytes; limit > 0 && len(req.Prompt) > limit {
 		// The CLI would cut the message, losing its end: the user's request.
 		return fmt.Errorf("%w: %s takes at most %d bytes in one message, and this one is %d", service.ErrPromptTransportLimit, p.manifest.Label, limit, len(req.Prompt))
 	}
-	if t.grant.account != nil {
+	if t.grant.account != nil && t.home == nil {
 		if t.home, err = p.store.homeFor(*req, *t.grant.account, t.scope); err != nil {
 			return err
 		}
@@ -675,8 +780,17 @@ func (p *provider) giveKeys(t *turn) {
 func (p *provider) prepareProject(ctx context.Context, t *turn, at *adapter.LaunchContext) error {
 	request := service.ProjectPreparationRequest{ProjectID: service.ProjectID(t.req.ProjectID), ConversationID: t.req.ConversationID}
 	home := containerHome(p.manifest)
+	if p.keys != nil && p.manifest.Home.ProjectScoped && t.grant.accountID != "" {
+		scope := harnessruntime.AccountHomeScope(t.grant.accountID+":"+t.scope, t.req.ProjectID, "")
+		home = path.Join(home, accountHomesDir, "project-"+scope)
+	}
 	if t.home != nil {
 		credentials := t.home.credentials.Clone()
+		// An empty override skips credential seeding, including the default
+		// profile. An active home must never be truncated by a second launch.
+		if t.shared != nil && t.shared.home != nil {
+			credentials = provisioning.CredentialSpec{}
+		}
 		request.Credentials = &credentials
 		home = t.home.container
 	}
@@ -766,7 +880,18 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 	// The session stops the process when ctx ends, after letting a CLI that
 	// takes interrupts end its turn.
 	command := t.target.Command(context.WithoutCancel(ctx), program, t.spec.Args...)
-	session, err := Start(ctx, command, p.harness, t.run, events.update)
+	var options []StartOption
+	// A backend-issued application grant is scoped to one turn. Never
+	// retain it in a server shared with a different run.
+	if mux, ok := p.harness.(adapter.Multiplexer); ok && t.shared != nil && t.target.Container != nil && len(t.req.RuntimeEnv) == 0 {
+		client, err := t.shared.servers.connect(command, mux)
+		if err != nil {
+			return err
+		}
+		defer client.Close()
+		options = append(options, func(s *Session) { s.client = client })
+	}
+	session, err := Start(ctx, command, p.harness, t.run, events.update, options...)
 	if err != nil {
 		return err
 	}
@@ -872,6 +997,12 @@ func (p *provider) copyBack(t *turn) {
 	// changed its credential file while the CLI was running.
 	if t.grant.account != nil && t.grant.account.AccessOnly {
 		return
+	}
+	// A file-based login may need validation after the pull. Keep the
+	// staging files stable through both steps when several runs finish.
+	if t.shared != nil {
+		_ = t.shared.lock(context.Background())
+		defer t.shared.unlock()
 	}
 	container := t.target.ContainerName()
 	if t.home != nil {

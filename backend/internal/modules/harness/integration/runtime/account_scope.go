@@ -7,9 +7,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 )
 
-// AccountHomeScope returns a stable filesystem-safe name for one chat's
-// provider account home. Including the execution scope prevents a host chat
-// and project chat with the same conversation identifier from sharing state.
+// AccountHomeScope returns a stable filesystem-safe scope. Project homes
+// omit conversationID. Host and project sessions always use distinct paths.
 func AccountHomeScope(accountID, projectID, conversationID string) string {
 	sum := sha256.Sum256([]byte(accountID + "\x00" + projectID + "\x00" + conversationID))
 	return hex.EncodeToString(sum[:16])

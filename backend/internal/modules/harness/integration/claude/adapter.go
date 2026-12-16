@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -48,6 +49,19 @@ func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Launch
 	}
 	args, instructions := runArgs(req)
 	spec := adapter.LaunchSpec{Env: append([]string{sandboxEnv}, autoCompactionEnv(run.Compaction.OrDefault().Auto)...)}
+	id := req.Provider
+	if id == "" {
+		id = service.ProviderClaude
+	}
+	if wait, ok := run.Options.String(string(id) + backgroundWaitSuffix); ok {
+		spec.Env = append(spec.Env, "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="+wait)
+	}
+	if model, ok := run.Options.String(optionFallbackModel); ok {
+		args = append(args, "--fallback-model", model)
+	}
+	if budget, ok := run.Options.Number(adapter.StandardMaxBudgetUSD); ok {
+		args = append(args, "--max-budget-usd", strconv.FormatFloat(budget, 'f', -1, 64))
+	}
 	if instructions != "" {
 		spec.TempFiles = []adapter.TempFile{{Name: instructionsFile, Content: []byte(instructions)}}
 		args = append(args, "--append-system-prompt-file", at.TempDir+"/"+instructionsFile)

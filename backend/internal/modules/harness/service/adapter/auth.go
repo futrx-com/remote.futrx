@@ -33,7 +33,7 @@ type SignInMethod struct {
 	// Login is the CLI's login command, for AuthDeviceCode and
 	// AuthPastedCode.
 	Login LoginCommand
-	// Key is the form, for AuthAPIKey.
+	// Key describes an API key form or the help link for an imported login.
 	Key         KeyForm
 	Credentials Credentials
 	// SavedAccounts lets users keep several logins of this method, each run
@@ -179,7 +179,7 @@ func (m SignInMethod) problems() []string {
 	if strings.TrimSpace(m.Label) == "" || strings.TrimSpace(m.Instructions) == "" {
 		problems = append(problems, name+" needs a Label and Instructions")
 	}
-	if m.Kind != AuthAPIKey && m.Key.set() {
+	if m.Kind != AuthAPIKey && m.Kind != AuthImported && m.Key.set() {
 		problems = append(problems, fmt.Sprintf("%s: a %s method has no key form", name, m.Kind))
 	}
 	switch m.Kind {
@@ -196,6 +196,10 @@ func (m SignInMethod) problems() []string {
 		if m.Credentials.storedInHome() || m.Credentials.Refreshed {
 			problems = append(problems, name+": an api-key method keeps no credential files")
 		}
+	case AuthImported:
+		if m.Login.set() || !m.SavedAccounts || !m.Credentials.Exclusive || len(m.Credentials.Files) != 1 || m.Credentials.Directory != "" || len(m.Key.Fields) != 0 || len(m.Key.Env) != 0 {
+			problems = append(problems, name+": importing needs one managed account file and no command or environment keys")
+		}
 	case AuthExternal:
 		if m.Login.set() || m.SavedAccounts {
 			problems = append(problems, name+": an external method has no login command or saved accounts")
@@ -206,10 +210,9 @@ func (m SignInMethod) problems() []string {
 	return append(problems, m.Credentials.problems(name)...)
 }
 
-// fileBased reports whether m's login is kept in files a login command
-// writes.
+// fileBased reports whether m uses a native CLI login file.
 func (m SignInMethod) fileBased() bool {
-	return m.Kind == AuthDeviceCode || m.Kind == AuthPastedCode
+	return m.Kind == AuthDeviceCode || m.Kind == AuthPastedCode || m.Kind == AuthImported
 }
 
 // set reports whether any field of c is filled in.

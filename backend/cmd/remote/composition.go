@@ -17,6 +17,7 @@ import (
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
 	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/capability"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
+	harnessoptions "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/options"
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/quota"
 	harnessskills "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/skills"
@@ -142,6 +143,7 @@ type serverServices struct {
 	Shares              *projectshareservice.Service
 	Prompt              *runservice.Service
 	Harnesses           *harnessmodule.Runtime
+	GlobalOptions       *harnessoptions.Global
 	HarnessCapabilities *harnesscapability.Service
 	Runs                *runservice.Hub
 	Workspace           *workspacehubservice.Service
@@ -261,7 +263,9 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	if err != nil {
 		return serverServices{}, fmt.Errorf("open harness assignments: %w", err)
 	}
+	globalOptions := harnessoptions.OpenGlobal(deps.DataDir, deps.HarnessModules, permissionService)
 	harnessRuntime, err := deps.HarnessModules.Build(harnessmodule.BuildDependencies{
+		GlobalOptions:         globalOptions.LaunchValues,
 		Projects:              harnessProjectResolver{projects: projectService},
 		Containers:            deps.HarnessContainers,
 		APIKeys:               harnessCredentials,
@@ -471,6 +475,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		Shares:              shareService,
 		Prompt:              promptService,
 		Harnesses:           harnessRuntime,
+		GlobalOptions:       globalOptions,
 		HarnessCapabilities: harnessCapabilities,
 		Runs:                runs,
 		Workspace:           workspacehubservice.New(workspace, chatService, projectService),

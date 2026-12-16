@@ -8,3 +8,6 @@ var ErrSecretInValues = errors.New("a secret option's value goes through SetSecr
 
 // ErrNotSecret means SetSecret named an option that is not a secret.
 var ErrNotSecret = errors.New("option is not a secret")
+
+// ErrUnknownHarness identifies an unregistered provider.
+var ErrUnknownHarness = errors.New("unknown harness")

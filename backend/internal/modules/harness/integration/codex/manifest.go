@@ -26,13 +26,14 @@ import (
 //
 // Not claimed, and why:
 //   - Steering: Remote sends one turn per run.
-//   - Input beyond text and skills, MCP servers, extensions, and options:
+//   - Input beyond text and skills, MCP servers, and extensions:
 //     Remote sends Codex text and skills alone, and its preferences
 //     (effort, service tier, approval and sandbox policies) arrive with the
 //     request.
 //   - An API key: Remote offers only the subscription.
 func manifest() adapter.Manifest {
 	return adapter.Manifest{
+		Options:           adapter.OptionSet{WebSearchOption()},
 		ID:                service.ProviderCodex,
 		Label:             label,
 		Default:           true,
@@ -66,9 +67,10 @@ func manifest() adapter.Manifest {
 			SavedAccounts: true,
 		}}},
 		Home: adapter.Home{
-			Dir:    homeDir,
-			EnvVar: homeVariable,
-			Shared: []string{"AGENTS.md", "config.toml", "skills"},
+			ProjectScoped: true,
+			Dir:           homeDir,
+			EnvVar:        homeVariable,
+			Shared:        []string{"AGENTS.md", "config.toml", "skills"},
 		},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsDollarMention, Folders: []adapter.SkillFolder{
@@ -85,4 +87,10 @@ func manifest() adapter.Manifest {
 			ContainerPath: containerCodexDir,
 		}},
 	}
+}
+
+// WebSearchOption controls the app server's built-in search tool.
+func WebSearchOption() adapter.Option {
+	return adapter.Option{Global: true, ID: adapter.StandardWebSearch, Label: "Cached web search", Type: adapter.OptionBool,
+		Description: "Enable cached web search or disable built-in search. Leave unset to inherit Codex configuration. Availability depends on the model provider."}
 }

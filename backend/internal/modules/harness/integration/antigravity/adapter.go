@@ -36,7 +36,11 @@ func (Adapter) Manifest() adapter.Manifest {
 // with platform instructions also places them as an always-on rule file.
 func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	req := run.Request
-	args := []string{"--input-format", "stream-json", "--output-format", "stream-json", "--print-timeout", printTimeout}
+	timeout, ok := run.Options.String(optionPrintTimeout)
+	if !ok {
+		timeout = printTimeout
+	}
+	args := []string{"--input-format", "stream-json", "--output-format", "stream-json", "--print-timeout", timeout}
 	if req.Mode == service.RunModePlan {
 		// Plan uses agy's native mode and keeps its permission prompts.
 		args = append(args, "--mode", string(service.RunModePlan))

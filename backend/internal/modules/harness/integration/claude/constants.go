@@ -151,3 +151,8 @@ const (
 	longContextWindow     = 1_000_000
 	standardContextWindow = 200_000
 )
+
+const (
+	optionFallbackModel  = "claude.fallback_model"
+	backgroundWaitSuffix = ".background_wait_ms"
+)

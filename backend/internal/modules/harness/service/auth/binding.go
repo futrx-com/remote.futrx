@@ -171,6 +171,31 @@ func NewAPIKeyBinding(id service.ProviderID, svc *APIKeyService) Binding {
 	return binding
 }
 
+// NewImportBinding uses the write-only key form for a named native login.
+// No singleton key or interactive host login exists for these providers.
+func NewImportBinding(id service.ProviderID, s *AccountService) Binding {
+	b := Binding{id: id, flow: FlowAPIKey}
+	if s == nil {
+		// Catalog-only builds have no account vault.
+		s = &AccountService{}
+	} else {
+		b.accounts = s
+		b.setAPIKeyAccount = s.importAccount
+	}
+	b.authenticated = func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.importStatusLocked().Authenticated
+	}
+	b.status = func() any { return APIKeyStatus{Authenticated: b.authenticated()} }
+	b.snapshot = func() Snapshot { return Snapshot{Authenticated: b.authenticated()} }
+	b.subscribe = statusSubscription(func() (<-chan APIKeyStatus, func()) {
+		return s.imports.subscribe(&s.mu, subscriptionBuffer, s.importStatusLocked)
+	})
+	b.snapshotSub = b.subscribe
+	return b
+}
+
 // WithWarning adds a live provider-specific diagnostic to the normalized
 // snapshot without leaking the provider's raw status shape to clients.
 func (b Binding) WithWarning(warning func() string) Binding {
