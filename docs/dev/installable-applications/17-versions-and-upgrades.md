@@ -81,8 +81,28 @@ applications with container capabilities after project container recreation,
 even when their version is unchanged. The project start path calls it after
 recreating a missing container; `cmd/upgrade-workspaces` calls it after a
 successful workspace upgrade and loads stored packages as well as the
-embedded catalog. Stopped/error/installing instances and apps without container
-capabilities are skipped.
+embedded catalog. If startup failed to apply a newer version or build to the
+old container, restore retries that upgrade in the new container. Stopped
+copies, installations in progress and errors on the current build are skipped.
+
+### Moving from source releases
+
+The offline command in `backend/cmd/migrate/releases/0.50.0` converts
+the package store once. It uses each installed instance's version and build
+to select the expected commands and skills from the release inventory.
+The command stages these checks under `app-packages/pending-ownership/`
+and activates them in the same directory exchange as the signed packages.
+A record contains file names, digests and build markers. Instance settings
+and credentials stay in their original store.
+
+A stopped project or app may first reach its container much later. Once
+the container is available, the installer runs the pending migration before
+checking managed files. The migration verifies the original build or skill
+marker and file digest before creating a missing ownership receipt. It leaves
+existing receipts alone and removes the pending record after all checks
+succeed. A local edit, symlink or conflicting owner blocks replacement.
+Move the conflicting file aside and retry the upgrade. The migration can
+resume even if it already created some receipts.
 
 Recovery rechecks each instance under a nonblocking lifecycle lock. A busy
 instance is skipped without queuing a retry. It reconciles saved env values
