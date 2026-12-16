@@ -3,8 +3,8 @@ import {
   TLS_MODE_OPTIONS,
   type AuthenticationMode,
   type TLSMode,
-} from "@/modules/email/constants/web/email-providers.web.ts";
-import type { SMTPFormInput } from "@/modules/email/models/web/application/smtpSettingsForm.web.ts";
+} from "@/modules/email/constants/email-providers.web.ts";
+import type { SMTPFormInput } from "@/modules/email/models/smtpSettingsForm.web.ts";
 import { ExternalLink } from "@/core/ui/web/icons.web.tsx";
 import { Select } from "@/core/ui/web/Select.web.tsx";
 

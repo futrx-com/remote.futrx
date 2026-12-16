@@ -8,18 +8,6 @@
       "@/core/state/persistent/storage": [
         "../../src/core/state/persistent/mobile/storage"
       ],
-      "@/modules/auth/services/authService": [
-        "../../src/modules/auth/services/mobile/authService"
-      ],
-      "@/modules/chat/services/chatSession": [
-        "../../src/modules/chat/services/mobile/chatSession"
-      ],
-      "@/modules/chat/state/persistent/restoreChatDraft": [
-        "../../src/modules/chat/state/persistent/mobile/restoreChatDraft"
-      ],
-      "@/modules/workspace/services/workspaceService": [
-        "../../src/modules/workspace/services/mobile/workspaceService"
-      ],
       "@/*": ["../../src/*"]
     },
     "moduleSuffixes": [".mobile", ""]

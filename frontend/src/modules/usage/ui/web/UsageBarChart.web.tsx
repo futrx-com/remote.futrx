@@ -1,6 +1,6 @@
-import { useUsageChart } from "@/modules/usage/hooks/web/useUsageChart.web.ts";
+import { useUsageChart } from "@/modules/usage/hooks/useUsageChart.web.ts";
 
-import type { UsageDayPoint } from "@/modules/usage/models/web/usage.web.ts";
+import type { UsageDayPoint } from "@/modules/usage/models/usage.web.ts";
 
 const VIEW_WIDTH = 720;
 const VIEW_HEIGHT = 120;

@@ -1,12 +1,12 @@
 import type { VNode } from "preact";
 import { Router } from "preact-iso";
 import type { ProjectSettingsTab } from "@/core/models/routes.ts";
-import { useWorkspaceContext } from "@/modules/workspace/hooks/web/useWorkspaceContext.web.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.web.ts";
 import { EmptyState } from "@/core/ui/web/EmptyState.web.tsx";
 import { Loader, RotateCcw } from "@/core/ui/web/icons.web.tsx";
 import { SettingsShell } from "@/core/ui/web/SettingsShell.web.tsx";
-import type { ProjectSettingsState } from "@/modules/projects/hooks/web/useProjectSettingsState.web.ts";
-import { PROJECT_SETTINGS_TABS } from "@/modules/projects/constants/web/projectSettingsTabs.web.ts";
+import type { ProjectSettingsState } from "@/modules/projects/hooks/useProjectSettingsState.web.ts";
+import { PROJECT_SETTINGS_TABS } from "@/modules/projects/constants/projectSettingsTabs.web.ts";
 
 /** `/projects/:projectId/settings/*`: the settings frame around the active tab's page. */
 export function ProjectSettingsLayout({

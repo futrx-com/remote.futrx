@@ -1,4 +1,4 @@
-import { useEmailSettingsController } from "@/modules/email/hooks/web/useEmailSettingsController.web.ts";
+import { useEmailSettingsController } from "@/modules/email/hooks/useEmailSettingsController.web.ts";
 import { Check, Loader, Mail } from "@/core/ui/web/icons.web.tsx";
 import { EmailProviderSelector } from "@/modules/email/ui/web/EmailProviderSelector.web.tsx";
 import { SMTPConnectionFields } from "@/modules/email/ui/web/SMTPConnectionFields.web.tsx";

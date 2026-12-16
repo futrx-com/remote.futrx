@@ -1,7 +1,7 @@
 import { createPortal } from "preact/compat";
 import { SafeArea } from "@/core/ui/web/SafeArea.web.tsx";
-import { useBidi } from "@/modules/chat/hooks/web/useBidi.web.ts";
-import { useTableData } from "@/modules/chat/hooks/web/useTableData.web.ts";
+import { useBidi } from "@/modules/chat/hooks/useBidi.web.ts";
+import { useTableData } from "@/modules/chat/hooks/useTableData.web.ts";
 import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
@@ -16,7 +16,7 @@ import { CopyButton } from "@/modules/chat/ui/web/messages/CopyButton.web.tsx";
 /** A row-number column only needs to be as wide as its numbers. */
 const ordinalHeaders = /^(#|no\.?)$/i;
 
-import type { TableSortDirection } from "@/modules/chat/models/web/tableData.web.ts";
+import type { TableSortDirection } from "@/modules/chat/models/tableData.web.ts";
 
 interface Sort {
   column: number;

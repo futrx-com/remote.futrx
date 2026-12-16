@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import type { TurnFileChange } from "@/modules/chat/models/turnInsight.ts";
 import { File } from "@/core/ui/web/icons.web.tsx";
-import { useToolCall } from "@/modules/chat/hooks/web/useToolCall.web.ts";
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.web.ts";
 
 const FILES_SHOWN = 4;
 

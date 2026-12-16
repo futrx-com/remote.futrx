@@ -429,5 +429,5 @@ Relevant code:
   `backend/internal/modules/harness/transport/sign_in.go`;
 - status WebSockets: `backend/internal/modules/harness/transport/socket.go`;
 - frontend orchestration:
-  `frontend/src/modules/harnesses/hooks/web/useHarnessAuthRegistry.web.ts` and
+  `frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.web.ts` and
   `frontend/src/modules/harnesses/ui/web/HarnessAuthSettings.web.tsx`.

@@ -10,7 +10,7 @@ import type {
   ChatMessageBlock,
   HydratedTextPart,
 } from "@/modules/chat/models/chatMessage.ts";
-import type { ChatFind } from "@/modules/chat/hooks/web/useChatFind.web.ts";
+import type { ChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
 import {
   ChatComposer,
   type ChatComposerProps,

@@ -188,8 +188,19 @@ const ENTRIES: Entry[] = [
     quote: "Scaffold new modules with `npm run new-module -- <name>`.",
     explain: ([, path]) => ({
       title: `Module folder missing: \`${path}\``,
-      why: "Every module has the same folders: `ui`, `hooks`, `services`, `state`, `transport/http`, `transport/socket`, `models`, `constants`, `tests`, and a `README.md`.",
+      why: "Every module has the same folders: `ui/web`, `ui/mobile`, `ui/desktop`, `hooks`, `services`, `state`, `transport`, `models`, `constants`, `tests`, and a `README.md`.",
       fix: "Run `npm run new-module -- --all` in `frontend/` to add the missing folders.",
+    }),
+  },
+  {
+    pattern: /^module layout: (\S+) breaks the flat layer$/,
+    section: "Entry points and pages",
+    quote:
+      "In a module, only `ui/` has platform folders; every other layer is flat.",
+    explain: ([, path]) => ({
+      title: `Folder inside a flat layer: \`${path}\``,
+      why: "A module's layers other than `ui/` hold files only, told apart by their suffix.",
+      fix: "Move the files up into the layer itself and keep their `.web`, `.mobile` or `.desktop` suffix.",
     }),
   },
   {
@@ -218,26 +229,25 @@ const ENTRIES: Entry[] = [
 
   {
     pattern:
-      /^(web|mobile|desktop|shared) code cannot import a (web|mobile|desktop) (hook|service) \((.+)\)$/,
+      /^(web|mobile|desktop|shared) code cannot import (web|mobile|desktop) code \((.+)\)$/,
     section: "Entry points and pages",
     quote:
-      "Web, mobile and desktop code each import their own and shared hooks and services, and shared code imports shared ones only.",
-    explain: ([, from, to, kind, target]) => ({
-      title: `${from[0].toUpperCase()}${from.slice(1)} code imports a ${to} ${kind}`,
+      "Web, mobile and desktop code each import their own and shared files, and shared code imports shared files only.",
+    explain: ([, from, to, target]) => ({
+      title: `${from[0].toUpperCase()}${from.slice(1)} code imports ${to} code`,
       why: `\`${target}\` is ${to}-only, so ${from} code cannot depend on it.`,
       fix:
         from === "shared"
-          ? `Give this file the \`.${to}\` suffix if it is ${to}-only. Otherwise move what it needs into a shared ${kind} with no suffix.`
-          : `Use a \`.${from}\` ${kind}, or move the logic both platforms need into a shared ${kind} with no suffix.`,
+          ? `Give this file the \`.${to}\` suffix if it is ${to}-only. Otherwise move what it needs into a shared file with no suffix.`
+          : `Use a \`.${from}\` file, or move what both platforms need into a shared file with no suffix.`,
     }),
   },
-
   {
     pattern:
       /^(?:\.(\w+) files belong in \w+\/|files in (\w+)\/ end in \.\w+)$/,
     section: "Entry points and pages",
     quote:
-      "Every layer keeps platform files in its `web/`, `mobile/` and `desktop/` folders, and shared files beside those folders.",
+      "In `core/`, every other layer keeps platform files in its `web/`, `mobile/` and `desktop/` folders, and shared files beside those folders.",
     explain: ([, suffix, folder]) => ({
       title: "Platform file and folder do not match",
       why: "A file's platform is read from both its folder and its suffix, so they have to agree.",

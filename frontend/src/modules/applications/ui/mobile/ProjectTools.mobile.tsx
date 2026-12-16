@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Platform, TextInput, Text, View } from "react-native";
 import { Row, useTheme } from "@/core/ui/mobile/Controls";
 import { useMobileRemote } from "@/core/hooks/mobile/useMobileRemote";
-import type { WorkspaceState } from "@/modules/workspace/hooks/mobile/useMobileWorkspace";
+import type { WorkspaceState } from "@/modules/workspace/hooks/useMobileWorkspace";
 
 type Entry = { name: string; path: string; isDir: boolean; size: number };
 type Tab = { id: string; title: string; url: string };

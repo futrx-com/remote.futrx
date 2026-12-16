@@ -1,4 +1,4 @@
-import { useBidi } from "@/modules/chat/hooks/web/useBidi.web.ts";
+import { useBidi } from "@/modules/chat/hooks/useBidi.web.ts";
 import { useState } from "preact/hooks";
 import { Brain, ChevronRight } from "@/core/ui/web/icons.web.tsx";
 

@@ -1,9 +1,9 @@
 import type { ApplicationDirectoryCard } from "@/modules/applications/models/application.ts";
 import { useState } from "preact/hooks";
-import { useApplicationPresentation } from "@/modules/applications/hooks/web/useApplicationPresentation.web.ts";
-import { useMarketplaceActions } from "@/modules/applications/hooks/web/useMarketplaceActions.web.ts";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/web/extensions.web.ts";
-import type { ApplicationsController } from "@/modules/applications/hooks/web/useApplications.web.ts";
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.web.ts";
+import { useMarketplaceActions } from "@/modules/applications/hooks/useMarketplaceActions.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
+import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.web.ts";
 import { EmptyState } from "@/core/ui/web/EmptyState.web.tsx";
 import { ExtensionSlot } from "./ExtensionSlot.web.tsx";
 import { ApplicationPermissions } from "./ApplicationPermissions.web.tsx";

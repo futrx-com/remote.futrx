@@ -1,4 +1,4 @@
-import { useApplicationPresentation } from "@/modules/applications/hooks/web/useApplicationPresentation.web.ts";
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.web.ts";
 import { useId } from "preact/hooks";
 import type { AppApplication } from "@/modules/applications/models/application.ts";
 

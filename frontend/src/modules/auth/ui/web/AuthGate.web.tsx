@@ -6,9 +6,9 @@ import { ProviderAuthWaiting } from "@/modules/auth/ui/web/ProviderAuthWaiting.w
 import { ProviderLoginScreen } from "@/modules/auth/ui/web/ProviderLoginScreen.web.tsx";
 import { LoadingScreen } from "@/core/ui/web/LoadingScreen.web.tsx";
 import { WorkspaceSkeleton } from "@/modules/workspace/ui/web/layout/WorkspaceSkeleton.web.tsx";
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
-import { useAdminSetupPolling } from "@/modules/auth/hooks/web/useAdminSetupPolling.web.ts";
-import { useWorkspaceBootHint } from "@/modules/workspace/hooks/web/useWorkspaceBootHint.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { useAdminSetupPolling } from "@/modules/auth/hooks/useAdminSetupPolling.web.ts";
+import { useWorkspaceBootHint } from "@/modules/workspace/hooks/useWorkspaceBootHint.web.ts";
 
 type WorkspaceRouteComponent = ComponentType<{
   enabled: boolean;

@@ -1,6 +1,6 @@
 import { ShortcutButton } from "./ShortcutButton.web.tsx";
-import type { ChatFind } from "@/modules/chat/hooks/web/useChatFind.web.ts";
-import { useExtensionDrawerState } from "@/modules/chat/hooks/web/useExtensionDrawerState.web.ts";
+import type { ChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
+import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.web.ts";
 import { useWorkspaceActionTooltip } from "@/core/hooks/web/useWorkspaceActionTooltip.web.ts";
 import type { ComponentChildren } from "preact";
 import { useId, useState } from "preact/hooks";
@@ -8,7 +8,7 @@ import { useDismissKeyDown } from "@/core/hooks/web/useDismissKeyDown.web.ts";
 import { PanelRight } from "@/core/ui/web/icons.web.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
 
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/web/extensions.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
 import { DEFAULT_WORKSPACE_PATH } from "@/modules/workspace/constants/workspace.ts";
 
 // Two states only, and they never fight over the same property: Tailwind emits

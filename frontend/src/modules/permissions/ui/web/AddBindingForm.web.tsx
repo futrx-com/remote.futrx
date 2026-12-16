@@ -5,8 +5,8 @@ import type {
   RbacDefinition,
   RbacRole,
   RbacScopeKind,
-} from "@/modules/permissions/models/web/rbac.web.ts";
-import { usePermissionEditor } from "@/modules/permissions/hooks/web/usePermissionEditor.web.ts";
+} from "@/modules/permissions/models/rbac.web.ts";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.web.ts";
 import { Select } from "@/core/ui/web/Select.web.tsx";
 import {
   INPUT_CLASS,

@@ -1,6 +1,6 @@
 import type { ChatSearchHit } from "@/core/models/web/conversationSearch.web.ts";
-import type { MessageSearch } from "@/modules/chat/hooks/web/useMessageSearch.web.ts";
-import type { WorkspaceSearch } from "@/modules/workspace/hooks/web/useWorkspaceSearch.web.ts";
+import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.web.ts";
+import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
 import { SearchResultRow } from "@/modules/workspace/ui/web/search/SearchResultRow.web.tsx";
 import { SidebarMessageResults } from "@/modules/workspace/ui/web/sidebar/SidebarMessageResults.web.tsx";
 import { SidebarNoMatches } from "@/modules/workspace/ui/web/sidebar/SidebarEmptyState.web.tsx";

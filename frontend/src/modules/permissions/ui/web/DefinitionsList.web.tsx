@@ -1,5 +1,5 @@
-import type { RbacDefinition } from "@/modules/permissions/models/web/rbac.web.ts";
-import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/web/permissions.web.ts";
+import type { RbacDefinition } from "@/modules/permissions/models/rbac.web.ts";
+import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.web.ts";
 import {
   PermissionBadge,
   PermissionsRow,

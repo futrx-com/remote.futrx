@@ -23,7 +23,7 @@ import type {
   ChatMessageBlock,
 } from "@/modules/chat/models/chatMessage";
 import type { ChatInteractionQuestion } from "@/modules/chat/models/chatInteraction";
-import type { WorkspaceState } from "@/modules/workspace/hooks/mobile/useMobileWorkspace";
+import type { WorkspaceState } from "@/modules/workspace/hooks/useMobileWorkspace";
 import { Action, Icon, Row, Tool, useTheme } from "@/core/ui/mobile/Controls";
 
 export function Markdown({ value }: { value: string }) {

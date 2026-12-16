@@ -1,4 +1,4 @@
-import { useBidi } from "@/modules/chat/hooks/web/useBidi.web.ts";
+import { useBidi } from "@/modules/chat/hooks/useBidi.web.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Markdown } from "@/modules/chat/ui/web/markdown/Markdown.web.tsx";
 

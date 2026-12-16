@@ -1,4 +1,4 @@
-import { useApplicationPresentation } from "@/modules/applications/hooks/web/useApplicationPresentation.web.ts";
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.web.ts";
 import { useState } from "preact/hooks";
 import type {
   AppCredentials,
@@ -6,9 +6,9 @@ import type {
   AppInstance,
   AppInstanceStatus,
 } from "@/modules/applications/models/application.ts";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/web/extensions.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
 import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
-import type { ApplicationsController } from "@/modules/applications/hooks/web/useApplications.web.ts";
+import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.web.ts";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
 import {
   Check,

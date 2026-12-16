@@ -8,12 +8,12 @@ import type {
 import {
   PROJECT_SHARE_DEFAULT_TTL_HOURS,
   PROJECT_SHARE_TTL_OPTIONS,
-} from "@/modules/projects/constants/web/project.web.ts";
+} from "@/modules/projects/constants/project.web.ts";
 import { Select } from "@/core/ui/web/Select.web.tsx";
 import {
   useActiveShares,
   useSharePortRows,
-} from "@/modules/projects/hooks/web/useSharePresentation.web.ts";
+} from "@/modules/projects/hooks/useSharePresentation.web.ts";
 import {
   AlertCircle,
   Check,

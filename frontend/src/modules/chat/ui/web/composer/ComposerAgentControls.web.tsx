@@ -2,12 +2,12 @@ import type {
   ChatProvider,
   SelectedSkill,
 } from "@/modules/chat/models/chat.ts";
-import type { RegisteredSkill } from "@/modules/chat/models/web/skill.web.ts";
+import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import type { AgentAuthProvider } from "@/core/models/auth.ts";
 import type {
   ComposerModelOption,
   ComposerProviderOption,
-} from "@/modules/harnesses/models/web/harnessCapabilities.web.ts";
+} from "@/modules/harnesses/models/harnessCapabilities.ts";
 import { ComposerAgentPicker } from "@/modules/chat/ui/web/composer/ComposerAgentPicker.web.tsx";
 import { SkillPicker } from "@/modules/chat/ui/web/composer/SkillPicker.web.tsx";
 

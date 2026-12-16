@@ -1,6 +1,6 @@
 import { ChatStatusIndicators } from "@/modules/workspace/ui/web/ChatStatusIndicators.web.tsx";
 import { useShortcutRules } from "@/core/hooks/web/useShortcutRules.web.ts";
-import { useRelativeTimeFormat } from "@/modules/workspace/hooks/web/useRelativeTimeFormat.web.ts";
+import { useRelativeTimeFormat } from "@/modules/workspace/hooks/useRelativeTimeFormat.web.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/constants/chat.ts";

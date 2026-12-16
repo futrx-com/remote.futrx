@@ -1,4 +1,4 @@
-import type { ReleaseNotesController } from "@/modules/server/hooks/web/useReleaseNotes.web.ts";
+import type { ReleaseNotesController } from "@/modules/server/hooks/useReleaseNotes.web.ts";
 import { Markdown } from "@/modules/chat/ui/web/markdown/Markdown.web.tsx";
 import { Loader } from "@/core/ui/web/icons.web.tsx";
 

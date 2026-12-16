@@ -2,7 +2,7 @@ import { backgroundActivity } from "@/modules/chat/services/backgroundActivity.t
 import type { BackgroundActivity } from "@/modules/chat/models/backgroundTask.ts";
 import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import { createChatSession } from "@/modules/chat/services/chatSession";
-import { restoreChatDraft } from "@/modules/chat/state/persistent/restoreChatDraft";
+import { restoreChatDraft } from "@/modules/chat/state/restoreChatDraft";
 import { CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT } from "@/modules/chat/constants/transcript";
 
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";

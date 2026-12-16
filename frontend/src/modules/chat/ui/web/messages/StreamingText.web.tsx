@@ -1,6 +1,6 @@
-import { useBlockParser } from "@/modules/chat/hooks/web/useBlockParser.web.ts";
+import { useBlockParser } from "@/modules/chat/hooks/useBlockParser.web.ts";
 import { useMemo } from "preact/hooks";
-import { useStreamingTextState } from "@/modules/chat/hooks/web/useStreamingTextState.web.ts";
+import { useStreamingTextState } from "@/modules/chat/hooks/useStreamingTextState.web.ts";
 import { MarkdownBlocks } from "@/modules/chat/ui/web/markdown/Markdown.web.tsx";
 
 import { BlockStreamingText } from "@/modules/chat/ui/web/messages/BlockStreamingText.web.tsx";

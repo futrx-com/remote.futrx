@@ -1,4 +1,4 @@
-import { useTurnVisibility } from "@/modules/chat/hooks/web/useTurnVisibility.web.ts";
+import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.web.ts";
 import { providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
 import type { AssistantMessagePart } from "@/modules/chat/models/chatMessage.ts";
 import { ToolCall } from "@/modules/chat/ui/web/tool-calls/ToolCall.web.tsx";

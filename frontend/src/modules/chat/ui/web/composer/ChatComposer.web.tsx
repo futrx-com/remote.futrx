@@ -10,11 +10,11 @@ import type {
   QueuedPrompt,
   SelectedSkill,
 } from "@/modules/chat/models/chat.ts";
-import type { RegisteredSkill } from "@/modules/chat/models/web/skill.web.ts";
+import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
-import { useCommandQuery } from "@/modules/chat/hooks/web/useCommandPalette.web.ts";
-import { useComposerAgentCapabilities } from "@/modules/chat/hooks/web/useComposerAgentCapabilities.web.ts";
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
+import { useCommandQuery } from "@/modules/chat/hooks/useCommandPalette.web.ts";
+import { useComposerAgentCapabilities } from "@/modules/chat/hooks/useComposerAgentCapabilities.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
 import { useIsNarrow } from "@/core/hooks/web/useIsNarrow.web.ts";
 import { COMPOSER_NARROW_WIDTH } from "@/core/constants/web/viewport.web.ts";
 import { ChevronDown } from "@/core/ui/web/icons.web.tsx";
@@ -26,7 +26,7 @@ import {
   type CommandPaletteHandle,
 } from "@/modules/chat/ui/web/composer/CommandPalette.web.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/web/extensions.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
 import { ComposerAgentControls } from "@/modules/chat/ui/web/composer/ComposerAgentControls.web.tsx";
 import { ComposerDropOverlay } from "@/modules/chat/ui/web/composer/ComposerDropOverlay.web.tsx";
 import { ComposerExecutionControls } from "@/modules/chat/ui/web/composer/ComposerExecutionControls.web.tsx";
@@ -37,7 +37,7 @@ import { SendControls } from "@/modules/chat/ui/web/composer/SendControls.web.ts
 import type {
   ComposerPreferenceActions,
   ComposerPreferences,
-} from "@/modules/chat/models/web/composerPreferences.web.ts";
+} from "@/modules/chat/models/composerPreferences.web.ts";
 
 export interface ChatComposerProps {
   chatId?: string;

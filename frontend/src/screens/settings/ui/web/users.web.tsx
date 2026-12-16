@@ -1,7 +1,7 @@
-import { PLATFORM_SCOPE } from "@/modules/users/constants/web/user-roles.web.ts";
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
-import { usePermissionAdministration } from "@/modules/permissions/hooks/web/usePermissionAdministration.web.ts";
-import { useUserDirectory } from "@/modules/users/hooks/web/useUserDirectory.web.ts";
+import { PLATFORM_SCOPE } from "@/modules/users/constants/user-roles.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { usePermissionAdministration } from "@/modules/permissions/hooks/usePermissionAdministration.web.ts";
+import { useUserDirectory } from "@/modules/users/hooks/useUserDirectory.web.ts";
 import { UsersPanel } from "@/modules/users/ui/web/UsersPanel.web.tsx";
 import { GoogleOAuthSettings } from "@/modules/auth/ui/web/GoogleOAuthSettings.web.tsx";
 

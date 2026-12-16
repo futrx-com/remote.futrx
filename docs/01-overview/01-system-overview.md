@@ -164,7 +164,7 @@ The main shell switches between three views without browser routing:
 
 ## Code map
 
-- Frontend entry: [`frontend/src/App.tsx`](../../frontend/src/App.tsx)
+- Frontend entry: [`frontend/src/App.tsx`](../../frontend/src/App.web.tsx)
 - Backend composition root: [`backend/cmd/remote/main.go`](../../backend/cmd/remote/main.go)
 - Service composition: [`backend/cmd/remote/composition.go`](../../backend/cmd/remote/composition.go)
 - Container composition: [`backend/cmd/internal/containerstack/stack.go`](../../backend/cmd/internal/containerstack/stack.go)

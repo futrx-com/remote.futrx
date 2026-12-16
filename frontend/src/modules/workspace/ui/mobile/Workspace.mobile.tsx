@@ -14,7 +14,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useWorkspace } from "@/modules/workspace/hooks/mobile/useMobileWorkspace";
+import { useWorkspace } from "@/modules/workspace/hooks/useMobileWorkspace";
 import {
   Tool,
   Icon,

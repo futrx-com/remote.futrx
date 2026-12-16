@@ -4,11 +4,11 @@ Owns the Remote session, first-run setup, sign-in, two-factor challenges, recove
 
 ## State
 
-[`AuthProvider`](state/memory/web/AuthProvider.web.tsx) combines the server session from [`useAuth`](hooks/web/useAuth.web.ts) with the harness registry and publishes the gate state through [`AuthContext`](state/memory/web/AuthContext.web.ts). [`AuthGate`](ui/web/AuthGate.web.tsx) renders setup, sign-in, or waiting screens and loads the workspace once the gate opens.
+[`AuthProvider`](state/AuthProvider.web.tsx) combines the server session from [`useAuth`](hooks/useAuth.web.ts) with the harness registry and publishes the gate state through [`AuthContext`](state/AuthContext.web.ts). [`AuthGate`](ui/web/AuthGate.web.tsx) renders setup, sign-in, or waiting screens and loads the workspace once the gate opens.
 
 ## Interfaces
 
-Read the session and gate through [`useAuthContext`](hooks/web/useAuthContext.web.ts), which exposes the implementation in [auth state](state/memory/web/useAuthContext.web.ts). Session and account security requests go through [`authApi.ts`](transport/http/web/authApi.web.ts) and [`securityApi.ts`](transport/http/web/securityApi.web.ts).
+Read the session and gate through [`useAuthContext`](hooks/useAuthContext.web.ts), which exposes the implementation in [auth state](state/useAuthContext.web.ts). Session and account security requests go through [`authApi.ts`](transport/authApi.web.ts) and [`securityApi.ts`](transport/securityApi.web.ts).
 
 [User documentation](../../../../docs/02-user-guide/01-first-run-and-sign-in.md).
 

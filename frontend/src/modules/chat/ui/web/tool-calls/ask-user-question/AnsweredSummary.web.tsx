@@ -1,4 +1,4 @@
-import { useAnsweredText } from "@/modules/chat/hooks/web/useAnsweredText.web.ts";
+import { useAnsweredText } from "@/modules/chat/hooks/useAnsweredText.web.ts";
 import { Check } from "@/core/ui/web/icons.web.tsx";
 
 export function AnsweredSummary({ answered }: { answered: string }) {

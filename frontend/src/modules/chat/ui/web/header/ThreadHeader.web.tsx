@@ -1,4 +1,4 @@
-import type { ChatFind } from "@/modules/chat/hooks/web/useChatFind.web.ts";
+import type { ChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
 import type { ComponentChildren } from "preact";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { Menu, Search } from "@/core/ui/web/icons.web.tsx";

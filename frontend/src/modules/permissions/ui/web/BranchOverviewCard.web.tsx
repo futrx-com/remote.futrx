@@ -1,5 +1,5 @@
-import { usePermissionEditor } from "@/modules/permissions/hooks/web/usePermissionEditor.web.ts";
-import type { PermissionBranch } from "@/modules/permissions/models/web/rbac.web.ts";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.web.ts";
+import type { PermissionBranch } from "@/modules/permissions/models/rbac.web.ts";
 
 export function BranchOverviewCard({
   branch,

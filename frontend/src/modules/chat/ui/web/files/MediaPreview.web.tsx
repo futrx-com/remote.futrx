@@ -1,5 +1,5 @@
 import { Play } from "@/core/ui/web/icons.web.tsx";
-import { openMediaViewer } from "@/modules/chat/hooks/web/useMediaViewer.web.ts";
+import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.web.ts";
 export function MediaPreview({
   url,
   name,

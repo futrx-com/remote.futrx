@@ -1,6 +1,6 @@
 import { IconButton } from "@/core/ui/web/IconButton.web.tsx";
 import { Folder, Server, Trash } from "@/core/ui/web/icons.web.tsx";
-import { useApplicationPresentation } from "@/modules/applications/hooks/web/useApplicationPresentation.web.ts";
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.web.ts";
 import type {
   AppPackage,
   AppPackageInstall,
@@ -8,7 +8,7 @@ import type {
 } from "@/modules/applications/models/application.ts";
 import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
 
-import type { ApplicationsController } from "@/modules/applications/hooks/web/useApplications.web.ts";
+import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.web.ts";
 export function RemovePackageButton({
   pkg,
   controller,

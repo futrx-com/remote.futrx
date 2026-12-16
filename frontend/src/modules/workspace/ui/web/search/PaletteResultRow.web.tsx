@@ -1,6 +1,6 @@
 import { ChatStatusIndicators } from "@/modules/workspace/ui/web/ChatStatusIndicators.web.tsx";
-import type { SearchHit } from "@/modules/workspace/models/web/search.web.ts";
-import { useRelativeTime } from "@/modules/workspace/hooks/web/useRelativeTime.web.ts";
+import type { SearchHit } from "@/modules/workspace/models/search.web.ts";
+import { useRelativeTime } from "@/modules/workspace/hooks/useRelativeTime.web.ts";
 import { HighlightedText } from "@/core/ui/web/HighlightedText.web.tsx";
 import { CornerDownLeft, Folder } from "@/core/ui/web/icons.web.tsx";
 

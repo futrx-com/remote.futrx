@@ -1,7 +1,7 @@
 import { useShortcutRules } from "@/core/hooks/web/useShortcutRules.web.ts";
 import { useEffect, useRef } from "preact/hooks";
 import { CHAT_FIND_SKIP_ATTRIBUTE } from "@/modules/chat/constants/chat.ts";
-import type { ChatFind } from "@/modules/chat/hooks/web/useChatFind.web.ts";
+import type { ChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
 
 import { ChatFindResults } from "@/modules/chat/ui/web/find/ChatFindResults.web.tsx";
 import { ArrowDown, ArrowUp, Search, X } from "@/core/ui/web/icons.web.tsx";

@@ -1,4 +1,4 @@
-import type { SessionHistoryEntry } from "@/modules/auth/models/web/security.web.ts";
+import type { SessionHistoryEntry } from "@/modules/auth/models/security.web.ts";
 import { Clock } from "@/core/ui/web/icons.web.tsx";
 
 export function SessionHistoryList({

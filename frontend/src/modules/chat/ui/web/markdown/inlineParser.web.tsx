@@ -1,11 +1,11 @@
 import { MediaPreview } from "@/modules/chat/ui/web/files/MediaPreview.web.tsx";
 import type { useFile } from "@/core/hooks/web/useFile.web.ts";
-import type { useWorkspaceLink } from "@/modules/chat/hooks/web/useWorkspaceLink.web.ts";
-import type { useExtractImageSyntax } from "@/modules/chat/hooks/web/useExtractImageSyntax.web.ts";
-import type { useBidi } from "@/modules/chat/hooks/web/useBidi.web.ts";
-import type { WorkspaceLinkContext } from "@/modules/chat/hooks/web/useWorkspaceLink.web.ts";
+import type { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.web.ts";
+import type { useExtractImageSyntax } from "@/modules/chat/hooks/useExtractImageSyntax.web.ts";
+import type { useBidi } from "@/modules/chat/hooks/useBidi.web.ts";
+import type { WorkspaceLinkContext } from "@/modules/chat/hooks/useWorkspaceLink.web.ts";
 import type { ComponentChildren } from "preact";
-import { openMediaViewer } from "@/modules/chat/hooks/web/useMediaViewer.web.ts";
+import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.web.ts";
 
 import { isChatMediaOpenUrl } from "@/core/constants/routes.ts";
 

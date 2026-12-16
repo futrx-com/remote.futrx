@@ -42,9 +42,9 @@ the rest of Remote still starts normally.
 - [`backend/internal/modules/push/service/chat_alert.go`](../../../backend/internal/modules/push/service/chat_alert.go): which chat events notify, and unread limiting
 - [`backend/cmd/remote/notifying_repositories.go`](../../../backend/cmd/remote/notifying_repositories.go): hands every stored chat event to push
 - [`backend/internal/modules/push/integration/webpush/`](../../../backend/internal/modules/push/integration/webpush/)
-- [`frontend/src/modules/notifications/transport/web/pushSubscriptionApi.web.ts`](../../../frontend/src/modules/notifications/transport/web/pushSubscriptionApi.web.ts)
-- [`frontend/src/modules/notifications/transport/web/pushDeviceRegistration.web.ts`](../../../frontend/src/modules/notifications/transport/web/pushDeviceRegistration.web.ts)
-- [`frontend/src/modules/notifications/transport/web/pushSubscriptionOwnership.web.ts`](../../../frontend/src/modules/notifications/transport/web/pushSubscriptionOwnership.web.ts)
-- [`frontend/src/modules/notifications/state/persistent/web/pushDeviceOptInService.web.ts`](../../../frontend/src/modules/notifications/state/persistent/web/pushDeviceOptInService.web.ts)
-- [`frontend/src/modules/notifications/state/memory/web/pushPresenceStore.web.ts`](../../../frontend/src/modules/notifications/state/memory/web/pushPresenceStore.web.ts)
+- [`frontend/src/modules/notifications/transport/pushSubscriptionApi.web.ts`](../../../frontend/src/modules/notifications/transport/pushSubscriptionApi.web.ts)
+- [`frontend/src/modules/notifications/transport/pushDeviceRegistration.web.ts`](../../../frontend/src/modules/notifications/transport/pushDeviceRegistration.web.ts)
+- [`frontend/src/modules/notifications/transport/pushSubscriptionOwnership.web.ts`](../../../frontend/src/modules/notifications/transport/pushSubscriptionOwnership.web.ts)
+- [`frontend/src/modules/notifications/state/pushDeviceOptInService.web.ts`](../../../frontend/src/modules/notifications/state/pushDeviceOptInService.web.ts)
+- [`frontend/src/modules/notifications/state/pushPresenceStore.web.ts`](../../../frontend/src/modules/notifications/state/pushPresenceStore.web.ts)
 - [`frontend/public/sw.js`](../../../frontend/public/sw.js)

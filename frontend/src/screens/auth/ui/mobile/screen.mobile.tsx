@@ -18,7 +18,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { Welcome } from "./Welcome";
-import { useMobileLogin } from "@/modules/auth/hooks/mobile/useMobileLogin";
+import { useMobileLogin } from "@/modules/auth/hooks/useMobileLogin";
 
 const theme = palette.dark;
 

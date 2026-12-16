@@ -39,11 +39,13 @@ This includes hooks, services, state, transport, UI, and assets. Shared source
 files have no platform suffix. Keep fixed tool entry points and public URLs
 under their required names.
 
-Every layer keeps platform files in its `web/`, `mobile/` and `desktop/` folders, and shared files beside those folders. `state/` is split by kind first, then by platform, as in `state/memory/web/`. For example, `hooks/web/useNow.web.ts`, `services/mobile/chatSession.mobile.ts` and the shared `hooks/useChat.ts`.
+In a module, only `ui/` has platform folders; every other layer is flat. Its files sit directly in `constants/`, `hooks/`, `models/`, `services/`, `state/`, `transport/` or `tests/`, told apart by suffix: `hooks/useNow.web.ts`, `services/chatSession.mobile.ts` and the shared `hooks/useChat.ts`.
 
-A shared file imports a module that each platform implements without the folder or suffix, as in `@/modules/chat/services/chatSession`. List each such path under `paths` in both `config/web/tsconfig.json` and `config/mobile/tsconfig.json`; Vite and Vitest read the web list.
+In `core/`, every other layer keeps platform files in its `web/`, `mobile/` and `desktop/` folders, and shared files beside those folders. `state/` is split by kind first, then by platform, as in `state/memory/web/`.
 
-Web, mobile and desktop code each import their own and shared hooks and services, and shared code imports shared ones only. Such a shared import is allowed when both a web and a mobile file exist. The check reads the platform from the file suffix (or the `ui/web/`, `ui/mobile/` or `ui/desktop/` folder) of both the importer and the file the import resolves to.
+A shared file imports a module that each platform implements without the suffix, as in `@/modules/chat/services/chatSession`. In `core/`, where the platform is also a folder, list each such path under `paths` in both `config/web/tsconfig.json` and `config/mobile/tsconfig.json`; Vite and Vitest read the web list.
+
+Web, mobile and desktop code each import their own and shared files, and shared code imports shared files only. Such a shared import is allowed when both a web and a mobile file exist. The check reads the platform from the file suffix (or the `ui/web/`, `ui/mobile/` or `ui/desktop/` folder) of both the importer and the file the import resolves to.
 
 The entry flow is `main.web.tsx → App.web.tsx → router.web.tsx → screens/<feature>/ui/web/`. These entry files live directly under `src/`. `App.web.tsx` composes app providers and mounts the router behind `AuthGate`, which belongs to `modules/auth/ui/web/`.
 
@@ -82,17 +84,17 @@ flowchart TB
 
 Solid arrows are the direction imports may go. Red dashed arrows ending in ✗ are shortcuts the check rejects. `models/` and `constants/` can be imported from every layer.
 
-| Layer                   | What belongs there                                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `ui/web/`               | Reusable Preact components and effects tied to their rendering or lifecycle. Use `.tsx` files.                                        |
-| `ui/mobile/`            | Reusable React Native components rendered by routes in `src/screens/<feature>/ui/mobile/`.                                            |
-| `ui/desktop/`           | Reusable desktop-specific components.                                                                                                 |
-| `hooks/`                | `use*` interfaces that expose services and state to pages and components.                                                             |
-| `services/`             | Stateless business rules, formatting, and transformations. Group related operations under the service that owns that responsibility.  |
-| `state/`                | Stores, contexts, providers, stateful commands, and browser persistence. Use folders such as `memory/` or `persistent/` when helpful. |
-| `transport/`            | HTTP and WebSocket clients that handle the backend contract.                                                                          |
-| `models/`, `constants/` | Feature types, interfaces, and constants.                                                                                             |
-| `tests/`                | Tests organized by the layer they cover.                                                                                              |
+| Layer                   | What belongs there                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `ui/web/`               | Reusable Preact components and effects tied to their rendering or lifecycle. Use `.tsx` files.                                       |
+| `ui/mobile/`            | Reusable React Native components rendered by routes in `src/screens/<feature>/ui/mobile/`.                                           |
+| `ui/desktop/`           | Reusable desktop-specific components.                                                                                                |
+| `hooks/`                | `use*` interfaces that expose services and state to pages and components.                                                            |
+| `services/`             | Stateless business rules, formatting, and transformations. Group related operations under the service that owns that responsibility. |
+| `state/`                | Stores, contexts, providers, stateful commands, and browser persistence.                                                             |
+| `transport/`            | HTTP and WebSocket clients that handle the backend contract.                                                                         |
+| `models/`, `constants/` | Feature types, interfaces, and constants.                                                                                            |
+| `tests/`                | Tests organized by the layer they cover.                                                                                             |
 
 - Access services, state, and transport from UI through hooks. For example, `useTextFormat()` exposes operations grouped in `textFormatService`. Use a service for stateless helpers and keep the module layers free of `utils/`.
 - Keep services free of mutable state, Preact, and Zustand. Place HTTP calls in transport and call the transport client from the service. Put browser storage access and context creation in `state/`.

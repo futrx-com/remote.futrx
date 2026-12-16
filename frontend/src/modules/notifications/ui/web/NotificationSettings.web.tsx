@@ -1,5 +1,5 @@
-import type { PushBlocker } from "@/modules/notifications/models/web/push.web.ts";
-import type { PushNotifications } from "@/modules/notifications/hooks/web/usePushNotifications.web.ts";
+import type { PushBlocker } from "@/modules/notifications/models/push.web.ts";
+import type { PushNotifications } from "@/modules/notifications/hooks/usePushNotifications.web.ts";
 import {
   Bell,
   BellOff,

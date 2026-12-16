@@ -5,10 +5,10 @@ import type {
   RbacBindingTarget,
   RbacDefinition,
   RbacRole,
-} from "@/modules/permissions/models/web/rbac.web.ts";
+} from "@/modules/permissions/models/rbac.web.ts";
 import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
 import { AddBindingForm } from "@/modules/permissions/ui/web/AddBindingForm.web.tsx";
-import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/web/permissions.web.ts";
+import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.web.ts";
 import {
   PermissionBadge,
   PermissionsRow,

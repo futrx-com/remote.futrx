@@ -226,4 +226,4 @@ layer:
   `backend/internal/modules/harness/tests/transport_capabilities_test.go`;
 - page-memory coalescing and invalidation in
   `frontend/src/core/state/tests/memory/web/harnessCapabilityCatalogStore.web.test.ts`;
-- selector correction in `frontend/src/modules/chat/tests/services/agentCapabilityState.test.ts`.
+- selector correction in `frontend/src/modules/chat/tests/agentCapabilityState.test.ts`.

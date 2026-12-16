@@ -19,7 +19,7 @@ import { useTurnPresentation } from "@/modules/chat/hooks/useTurnPresentation";
 import { useTurnInsights } from "@/modules/chat/hooks/useTurnInsights";
 import type { AssistantMessagePart } from "@/modules/chat/models/chatMessage";
 
-import { reducedMotion } from "@/modules/chat/state/memory/mobile/reducedMotionContext";
+import { reducedMotion } from "@/modules/chat/state/reducedMotionContext";
 export function MotionPreference({ children }: PropsWithChildren) {
   const [reduced, set] = useState(true);
   useEffect(() => {

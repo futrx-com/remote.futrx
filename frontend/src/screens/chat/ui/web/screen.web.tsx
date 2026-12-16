@@ -1,6 +1,6 @@
 import { ChatContainer } from "@/modules/chat/ui/web/ChatContainer.web.tsx";
-import { useWorkspaceContext } from "@/modules/workspace/hooks/web/useWorkspaceContext.web.ts";
-import { useWorkspaceCommands } from "@/modules/workspace/hooks/web/useWorkspaceCommands.web.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.web.ts";
+import { useWorkspaceCommands } from "@/modules/workspace/hooks/useWorkspaceCommands.web.ts";
 import { ChatSkeleton } from "@/modules/chat/ui/web/ChatSkeleton.web.tsx";
 import { NoChatSelected } from "@/modules/workspace/ui/web/layout/NoChatSelected.web.tsx";
 

@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import type { WorkspaceState } from "@/modules/workspace/hooks/mobile/useMobileWorkspace";
+import type { WorkspaceState } from "@/modules/workspace/hooks/useMobileWorkspace";
 import { Row, Tool, Icon, Action, useTheme } from "@/core/ui/mobile/Controls";
 
 export function Sidebar({

@@ -1,10 +1,10 @@
-import { usePermissionEditor } from "@/modules/permissions/hooks/web/usePermissionEditor.web.ts";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.web.ts";
 import { useState } from "preact/hooks";
 import type {
   PermissionBranch,
   PermissionEntry,
   RuleState,
-} from "@/modules/permissions/models/web/rbac.web.ts";
+} from "@/modules/permissions/models/rbac.web.ts";
 import { ChevronLeft, Lock, Search } from "@/core/ui/web/icons.web.tsx";
 
 const STATE_OPTIONS: { state: RuleState; label: string; active: string }[] = [

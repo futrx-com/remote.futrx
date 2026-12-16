@@ -2,8 +2,8 @@ import type {
   PlanQuotaAccount,
   PlanQuotaWindow,
   QuotaTone,
-} from "@/modules/usage/models/web/planQuota.web.ts";
-import { usePlanQuota } from "@/modules/usage/hooks/web/usePlanQuota.web.ts";
+} from "@/modules/usage/models/planQuota.web.ts";
+import { usePlanQuota } from "@/modules/usage/hooks/usePlanQuota.web.ts";
 import { Loader } from "@/core/ui/web/icons.web.tsx";
 
 const PLAN_QUOTA_TONE_TEXT_CLASSES: Record<QuotaTone, string> = {

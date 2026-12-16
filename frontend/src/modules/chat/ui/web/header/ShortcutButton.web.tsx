@@ -1,8 +1,8 @@
 import { useRef } from "preact/hooks";
 import { CloseButton } from "@/core/ui/web/CloseButton.web.tsx";
 import { useShortcutRules } from "@/core/hooks/web/useShortcutRules.web.ts";
-import type { ChatFind } from "@/modules/chat/hooks/web/useChatFind.web.ts";
-import { useOpenCommandPalette } from "@/modules/workspace/hooks/web/useOpenCommandPalette.web.ts";
+import type { ChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
+import { useOpenCommandPalette } from "@/modules/workspace/hooks/useOpenCommandPalette.web.ts";
 
 export function ShortcutButton({
   find,

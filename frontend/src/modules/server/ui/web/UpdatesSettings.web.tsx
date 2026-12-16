@@ -4,7 +4,7 @@ import { Download, Loader, RotateCcw } from "@/core/ui/web/icons.web.tsx";
 import { UpdateRunCard } from "@/modules/server/ui/web/UpdateRunCard.web.tsx";
 
 import { ReleaseNotes } from "@/modules/server/ui/web/ReleaseNotes.web.tsx";
-import type { ReleaseNotesController } from "@/modules/server/hooks/web/useReleaseNotes.web.ts";
+import type { ReleaseNotesController } from "@/modules/server/hooks/useReleaseNotes.web.ts";
 
 export function UpdatesSettings({
   status,

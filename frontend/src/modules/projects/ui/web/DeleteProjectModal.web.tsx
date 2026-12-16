@@ -1,4 +1,4 @@
-import { useDeleteProjectConfirmation } from "@/modules/projects/hooks/web/useDeleteProjectConfirmation.web.ts";
+import { useDeleteProjectConfirmation } from "@/modules/projects/hooks/useDeleteProjectConfirmation.web.ts";
 import { AlertCircle, Loader } from "@/core/ui/web/icons.web.tsx";
 import { Modal } from "@/core/ui/web/Modal.web.tsx";
 

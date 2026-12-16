@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useZoomViewport } from "@/modules/chat/hooks/web/useZoomViewport.web.ts";
+import { useZoomViewport } from "@/modules/chat/hooks/useZoomViewport.web.ts";
 import {
   ChevronDown,
   ChevronLeft,

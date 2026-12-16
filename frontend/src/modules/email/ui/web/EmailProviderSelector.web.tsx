@@ -1,4 +1,4 @@
-import type { EmailProviderChoice } from "@/modules/email/models/web/application/smtpSettingsForm.web.ts";
+import type { EmailProviderChoice } from "@/modules/email/models/smtpSettingsForm.web.ts";
 import { Check } from "@/core/ui/web/icons.web.tsx";
 
 export function EmailProviderSelector({

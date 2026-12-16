@@ -1,9 +1,9 @@
-import { useWorkspaceChatGroups } from "@/modules/workspace/hooks/web/useWorkspaceChatGroups.web.ts";
-import { useMarketplace } from "@/modules/applications/hooks/web/useMarketplace.web.ts";
-import { useWorkspaceSidebar } from "@/modules/workspace/hooks/web/useWorkspaceSidebar.web.ts";
+import { useWorkspaceChatGroups } from "@/modules/workspace/hooks/useWorkspaceChatGroups.web.ts";
+import { useMarketplace } from "@/modules/applications/hooks/useMarketplace.web.ts";
+import { useWorkspaceSidebar } from "@/modules/workspace/hooks/useWorkspaceSidebar.web.ts";
 import { useCallback, useMemo } from "preact/hooks";
-import { useChatJumpNavigation } from "@/modules/workspace/hooks/web/useChatJumpNavigation.web.ts";
-import { useMessageSearch } from "@/modules/chat/hooks/web/useMessageSearch.web.ts";
+import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation.web.ts";
+import { useMessageSearch } from "@/modules/chat/hooks/useMessageSearch.web.ts";
 import type { SidebarDestination } from "@/modules/workspace/ui/web/sidebar/SidebarNav.web.tsx";
 import {
   Activity,
@@ -18,13 +18,13 @@ import {
 import type { SettingsTab } from "@/core/models/routes.ts";
 import type { RowMenuItem } from "@/modules/workspace/ui/web/sidebar/RowMenu.web.tsx";
 import { Sidebar } from "@/modules/workspace/ui/web/sidebar/Sidebar.web.tsx";
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
-import { useWorkspaceContext } from "@/modules/workspace/hooks/web/useWorkspaceContext.web.ts";
-import { useSidebarState } from "@/modules/workspace/hooks/web/useSidebarState.web.ts";
-import { useSidebarSearch } from "@/modules/workspace/hooks/web/useWorkspaceSearch.web.ts";
-import { useWorkspaceCommands } from "@/modules/workspace/hooks/web/useWorkspaceCommands.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.web.ts";
+import { useSidebarState } from "@/modules/workspace/hooks/useSidebarState.web.ts";
+import { useSidebarSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
+import { useWorkspaceCommands } from "@/modules/workspace/hooks/useWorkspaceCommands.web.ts";
 
-import { useAccountSignOut } from "@/modules/auth/hooks/web/useAccountSignOut.web.ts";
+import { useAccountSignOut } from "@/modules/auth/hooks/useAccountSignOut.web.ts";
 
 export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
   const { workspaceNavigationService } = useWorkspaceChatGroups();

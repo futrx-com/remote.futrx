@@ -1,12 +1,12 @@
-import { useRoleChoice } from "@/modules/users/hooks/web/useRoleChoice.web.ts";
-import type { RoleChoice } from "@/modules/users/hooks/web/useRoleChoice.web.ts";
+import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.web.ts";
+import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.web.ts";
 import { useState } from "preact/hooks";
 import type {
   RbacBinding,
   RbacRole,
-} from "@/modules/permissions/models/web/rbac.web.ts";
-import type { User, UserRole } from "@/modules/users/models/web/user.web.ts";
-import { DEFAULT_USER_ROLE } from "@/modules/users/constants/web/user-roles.web.ts";
+} from "@/modules/permissions/models/rbac.web.ts";
+import type { User, UserRole } from "@/modules/users/models/user.web.ts";
+import { DEFAULT_USER_ROLE } from "@/modules/users/constants/user-roles.web.ts";
 import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
 import { AlertCircle, Check, Loader, X } from "@/core/ui/web/icons.web.tsx";
 import { RoleSelect } from "@/modules/users/ui/web/RoleSelect.web.tsx";

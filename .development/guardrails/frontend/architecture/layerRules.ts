@@ -9,15 +9,13 @@
 //   constants/          every constant of this module
 //   tests/              all tests, mirroring the folders above
 //
-// Each layer has web/, mobile/ and desktop/ folders for that platform's files,
-// which also carry its suffix; shared files sit beside those folders. state/ is
-// split by kind first (memory/, persistent/), then by platform.
+// In a module, ui/ has web/, mobile/ and desktop/ folders, and every other layer
+// is flat: its files sit directly in it. In core/, each layer has those three
+// platform folders, and state/ is split by kind (memory/, persistent/) first.
 //
-// UI reaches services and state through hooks.
-//
-// A hook or service named *.web.*, *.mobile.* or *.desktop.* belongs to that
-// platform; one with no platform suffix is shared. Code imports its own platform's and shared
-// ones; shared code imports shared ones only.
+// A file named *.web.*, *.mobile.* or *.desktop.* belongs to that platform; one
+// with no platform suffix is shared. In every layer, code imports its own
+// platform's files and shared ones; shared code imports shared ones only.
 //
 // Existing violations are frozen in architecture-baseline.json. A new violation
 // fails, and so does a baseline entry that no longer happens, so the list can
@@ -35,18 +33,19 @@ export const BASELINE_PATH = fileURLToPath(
   new URL("./architecture-baseline.json", import.meta.url),
 );
 const PLATFORMS = ["web", "mobile", "desktop"] as const;
-const REQUIRED_LAYERS = [
-  "ui",
-  "hooks",
-  "services",
-  "state/memory",
-  "state/persistent",
-  "transport/http",
-  "transport/socket",
-  "models",
+const FLAT_LAYERS = [
   "constants",
-].flatMap((layer) => PLATFORMS.map((platform) => `${layer}/${platform}`));
-REQUIRED_LAYERS.push("tests");
+  "hooks",
+  "models",
+  "services",
+  "state",
+  "transport",
+  "tests",
+];
+const REQUIRED_LAYERS = [
+  ...PLATFORMS.map((platform) => `ui/${platform}`),
+  ...FLAT_LAYERS,
+];
 const ALLOWED_TOP_LEVEL = new Set([
   "ui",
   "hooks",
@@ -90,6 +89,17 @@ export async function layoutProblems(): Promise<string[]> {
     for (const entry of await readdir(base)) {
       if (!ALLOWED_TOP_LEVEL.has(entry))
         problems.push(`modules/${name}/${entry} is not a layer`);
+    }
+    for (const layer of FLAT_LAYERS) {
+      if (!existsSync(join(base, layer))) continue;
+      for (const entry of await readdir(join(base, layer), {
+        withFileTypes: true,
+      })) {
+        if (entry.isDirectory())
+          problems.push(
+            `modules/${name}/${layer}/${entry.name} breaks the flat layer`,
+          );
+      }
     }
     if (existsSync(join(base, "ui", "web", "pages")))
       problems.push(
@@ -150,7 +160,8 @@ export async function locatedViolations(): Promise<
         line: node ? lineOf(file.module, node) : null,
       });
 
-    const misplaced = layer && layer !== "ui" ? placement(file) : null;
+    const misplaced =
+      file.segments[0] === "core" && layer !== "ui" ? placement(file) : null;
     if (misplaced) add(misplaced);
 
     if (
@@ -180,11 +191,10 @@ export async function locatedViolations(): Promise<
     for (const { specifier, node } of allImports(file.module)) {
       const target = resolveImport(paths, file.path, specifier, from);
       if (!target) continue;
-      const kind = /(?:^|\/)(hooks|services)\//.exec(target)?.[1];
       const to = suffixOf(target);
-      if (!kind || !to || to === from) continue;
+      if (!to || to === from) continue;
       add(
-        `${from ?? "shared"} code cannot import a ${to} ${kind.slice(0, -1)} (${target})`,
+        `${from ?? "shared"} code cannot import ${to} code (${target})`,
         node,
       );
     }
@@ -323,7 +333,7 @@ function suffixOf(path: string): Platform | null {
   );
 }
 
-/** A platform file sits in its platform's folder, and only there. */
+/** In core/, a platform file sits in its platform's folder, and only there. */
 function placement(file: Source): string | null {
   const suffix = suffixOf(file.path);
   const folder = file.segments.find((segment) =>

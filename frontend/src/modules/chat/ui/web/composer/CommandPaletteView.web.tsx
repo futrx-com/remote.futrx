@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { RegisteredSkill } from "@/modules/chat/models/web/skill.web.ts";
+import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 
 const PALETTE_MAX_HEIGHT = 308;
 const PALETTE_GAP = 8;

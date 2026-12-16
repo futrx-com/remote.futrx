@@ -75,10 +75,10 @@ empty arrays for every question.
 
 The visible card is therefore no longer connected to the Codex request. Its UI
 handler in
-[`useAskUserQuestion.ts`](../../../../frontend/src/modules/chat/hooks/web/useAskUserQuestion.web.ts)
+[`useAskUserQuestion.ts`](../../../../frontend/src/modules/chat/hooks/useAskUserQuestion.web.ts)
 formats the selection as prose and submits it through the normal composer. The
 normal prompt path in
-[`useChat.ts`](../../../../frontend/src/modules/chat/hooks/useChat.web.ts) rejects a
+[`useChat.ts`](../../../../frontend/src/modules/chat/hooks/useChat.ts) rejects a
 new prompt while the current run is streaming. If submitted later, it becomes
 a separate turn rather than the answer Codex requested. The card can still be
 persisted as answered, which makes the displayed state misleading.
@@ -117,7 +117,7 @@ not silently stand in for a user approval policy.
 Frontend models mention permission messages, but the chat WebSocket in
 [`chat_socket.go`](../../../../backend/internal/modules/chat/transport/socket.go)
 accepts only prompt and cancel operations, and
-[`chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/web/chatStream.web.ts) has no
+[`chatStream.ts`](../../../../frontend/src/modules/chat/transport/chatStream.web.ts) has no
 approval-response operation.
 
 Required UI-only behavior:
@@ -492,6 +492,6 @@ the only persisted representation when doing so destroys Codex semantics.
 - [`backend/internal/modules/chat/transport/socket.go`](../../../../backend/internal/modules/chat/transport/socket.go)
 - [`frontend/src/modules/chat/models/chat.ts`](../../../../frontend/src/modules/chat/models/chat.ts)
 - [`frontend/src/modules/chat/models/chatMessage.ts`](../../../../frontend/src/modules/chat/models/chatMessage.ts)
-- [`frontend/src/modules/chat/transport/socket/web/chatStream.web.ts`](../../../../frontend/src/modules/chat/transport/socket/web/chatStream.web.ts)
+- [`frontend/src/modules/chat/transport/chatStream.web.ts`](../../../../frontend/src/modules/chat/transport/chatStream.web.ts)
 - [`frontend/src/modules/chat/hooks/`](../../../../frontend/src/modules/chat/hooks)
 - [`frontend/src/modules/chat/ui/web/tool-calls/`](../../../../frontend/src/modules/chat/ui/web/tool-calls)

@@ -1,5 +1,5 @@
 import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
-import { useTurnVisibility } from "@/modules/chat/hooks/web/useTurnVisibility.web.ts";
+import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.web.ts";
 import {
   INITIAL_VISIBLE_BLOCKS,
   LOAD_MORE_BLOCKS,

@@ -1,5 +1,5 @@
-import { useChatAttachment } from "@/modules/chat/hooks/web/useChatAttachment.web.ts";
-import { useBidi } from "@/modules/chat/hooks/web/useBidi.web.ts";
+import { useChatAttachment } from "@/modules/chat/hooks/useChatAttachment.web.ts";
+import { useBidi } from "@/modules/chat/hooks/useBidi.web.ts";
 import { useMemo } from "preact/hooks";
 import { Code, RotateCcw } from "@/core/ui/web/icons.web.tsx";
 

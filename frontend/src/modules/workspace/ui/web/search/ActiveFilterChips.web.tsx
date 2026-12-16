@@ -1,4 +1,4 @@
-import type { FilterControl } from "@/modules/workspace/hooks/web/useWorkspaceSearch.web.ts";
+import type { FilterControl } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
 import { X } from "@/core/ui/web/icons.web.tsx";
 
 /**

@@ -3,7 +3,7 @@ import type { AgentAuthAccountsSnapshot } from "@/core/models/auth.ts";
 import { Check, ChevronDown, Users } from "@/core/ui/web/icons.web.tsx";
 import { useShortcutRules } from "@/core/hooks/web/useShortcutRules.web.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
-import type { ComposerProviderOption } from "@/modules/harnesses/models/web/harnessCapabilities.web.ts";
+import type { ComposerProviderOption } from "@/modules/harnesses/models/harnessCapabilities.ts";
 
 export function ModelPickerAccountMenu({
   viewed,

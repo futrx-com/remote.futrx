@@ -1,9 +1,9 @@
 import { useTurnInsights } from "@/modules/chat/hooks/useTurnInsights.ts";
 import { Edit as EditIcon } from "@/core/ui/web/icons.web.tsx";
-import type { ToolCallProps } from "@/modules/chat/models/web/toolCalls.web.ts";
+import type { ToolCallProps } from "@/modules/chat/models/toolCalls.web.ts";
 import { CodeBlock } from "@/modules/chat/ui/web/tool-calls/CodeBlock.web.tsx";
 import { ToolShell } from "@/modules/chat/ui/web/tool-calls/ToolShell.web.tsx";
-import { useToolCall } from "@/modules/chat/hooks/web/useToolCall.web.ts";
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.web.ts";
 
 /** Codex's file edits: one call that can touch several files, each with a diff. */
 export function PatchCall({

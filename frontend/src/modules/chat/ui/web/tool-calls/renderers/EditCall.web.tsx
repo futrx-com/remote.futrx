@@ -1,9 +1,9 @@
-import { useDiff } from "@/modules/chat/hooks/web/useDiff.web.ts";
-import { useToolCall } from "@/modules/chat/hooks/web/useToolCall.web.ts";
+import { useDiff } from "@/modules/chat/hooks/useDiff.web.ts";
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.web.ts";
 import { useEffect, useMemo, useRef } from "preact/hooks";
 
 import { Edit as EditIcon } from "@/core/ui/web/icons.web.tsx";
-import type { ToolCallProps } from "@/modules/chat/models/web/toolCalls.web.ts";
+import type { ToolCallProps } from "@/modules/chat/models/toolCalls.web.ts";
 import { ToolShell } from "@/modules/chat/ui/web/tool-calls/ToolShell.web.tsx";
 
 export function EditCall({

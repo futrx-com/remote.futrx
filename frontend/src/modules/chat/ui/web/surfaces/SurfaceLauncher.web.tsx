@@ -1,7 +1,7 @@
-import { useSurfaceShortcuts } from "@/modules/chat/hooks/web/useSurfaceShortcuts.web.ts";
+import { useSurfaceShortcuts } from "@/modules/chat/hooks/useSurfaceShortcuts.web.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import type { SurfaceOption } from "@/modules/chat/models/web/surface.web.ts";
+import type { SurfaceOption } from "@/modules/chat/models/surface.web.ts";
 import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
 import { X } from "@/core/ui/web/icons.web.tsx";
 

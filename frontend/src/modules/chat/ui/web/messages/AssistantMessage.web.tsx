@@ -1,4 +1,4 @@
-import { useTurnVisibility } from "@/modules/chat/hooks/web/useTurnVisibility.web.ts";
+import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.web.ts";
 import { useTurnPresentation } from "@/modules/chat/hooks/useTurnPresentation.ts";
 import { useTurnInsights } from "@/modules/chat/hooks/useTurnInsights.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";

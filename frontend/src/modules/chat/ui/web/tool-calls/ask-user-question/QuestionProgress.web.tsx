@@ -1,4 +1,4 @@
-import type { Question } from "@/modules/chat/models/web/askUserQuestion.web.ts";
+import type { Question } from "@/modules/chat/models/askUserQuestion.web.ts";
 
 export function QuestionProgress({
   questions,

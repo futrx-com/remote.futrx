@@ -1,5 +1,5 @@
-import { usePasswordChangeForm } from "@/modules/auth/hooks/web/usePasswordChangeForm.web.ts";
-import type { PasswordChangeInput } from "@/modules/auth/models/web/security.web.ts";
+import { usePasswordChangeForm } from "@/modules/auth/hooks/usePasswordChangeForm.web.ts";
+import type { PasswordChangeInput } from "@/modules/auth/models/security.web.ts";
 import { MIN_LOCAL_PASSWORD_LENGTH } from "@/modules/auth/constants/auth.ts";
 
 export function PasswordChangeForm({

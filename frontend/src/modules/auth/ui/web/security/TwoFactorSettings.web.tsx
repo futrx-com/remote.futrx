@@ -1,5 +1,5 @@
-import type { SecuritySettingsController } from "@/modules/auth/hooks/web/useSecuritySettings.web.ts";
-import { useTwoFactorSettingsFlow } from "@/modules/auth/hooks/web/useTwoFactorSettingsFlow.web.ts";
+import type { SecuritySettingsController } from "@/modules/auth/hooks/useSecuritySettings.web.ts";
+import { useTwoFactorSettingsFlow } from "@/modules/auth/hooks/useTwoFactorSettingsFlow.web.ts";
 import { Check, Key, Loader, ShieldCheck } from "@/core/ui/web/icons.web.tsx";
 import { TwoFactorRecoveryCodes } from "@/modules/auth/ui/web/security/TwoFactorRecoveryCodes.web.tsx";
 import { TwoFactorEnrollForm } from "@/modules/auth/ui/web/security/TwoFactorEnrollForm.web.tsx";

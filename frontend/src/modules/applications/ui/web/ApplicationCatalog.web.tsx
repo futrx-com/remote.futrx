@@ -1,11 +1,11 @@
-import { useApplicationPresentation } from "@/modules/applications/hooks/web/useApplicationPresentation.web.ts";
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.web.ts";
 import { useState } from "preact/hooks";
 import type {
   AppApplication,
   AppInstallRun,
 } from "@/modules/applications/models/application.ts";
-import type { ApplicationsController } from "@/modules/applications/hooks/web/useApplications.web.ts";
-import { useApplicationInstallForm } from "@/modules/applications/hooks/web/useApplicationInstallForm.web.ts";
+import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.web.ts";
+import { useApplicationInstallForm } from "@/modules/applications/hooks/useApplicationInstallForm.web.ts";
 
 import { ApplicationPermissions } from "@/modules/applications/ui/web/ApplicationPermissions.web.tsx";
 import { ApplicationInstallRunCard } from "@/modules/applications/ui/web/ApplicationInstallRunCard.web.tsx";

@@ -124,17 +124,17 @@ The build runs `tsc -b` before Vite, so type errors fail the build. Vitest uses
 
 | Test file | What it checks |
 | --- | --- |
-| [Extension store](../../../frontend/src/modules/applications/tests/state/memory/web/extensionStore.web.test.ts) | Contribution order, unknown slots, `when` callbacks, global and project visibility, drawer registration, and cleanup when a contribution or application is removed. |
-| [Drawer state](../../../frontend/src/modules/chat/tests/services/web/extensionDrawerState.web.test.ts) | Saved widths, defaults for missing or invalid values, resize limits, and unique pane names, element IDs, and storage keys. |
-| [Slot configuration](../../../frontend/src/modules/applications/tests/constants/web/extensions.web.test.ts) | Slot names are unique, and every slot declares how its icons appear. |
-| [Backend routing](../../../frontend/src/modules/applications/tests/transport/http/web/extensionBackend.web.test.ts) | Selecting a project or global installation, handling explicit instance IDs and unavailable backends, and escaping path segments in the request URL. |
-| [Extension host](../../../frontend/src/modules/applications/tests/state/memory/web/extensionHost.web.test.ts) | Loading installed extensions, checking for changes when a tab regains focus, and reusing loaded extensions without registering them again. |
+| [Extension store](../../../frontend/src/modules/applications/tests/extensionStore.web.test.ts) | Contribution order, unknown slots, `when` callbacks, global and project visibility, drawer registration, and cleanup when a contribution or application is removed. |
+| [Drawer state](../../../frontend/src/modules/chat/tests/extensionDrawerState.web.test.ts) | Saved widths, defaults for missing or invalid values, resize limits, and unique pane names, element IDs, and storage keys. |
+| [Slot configuration](../../../frontend/src/modules/applications/tests/extensions.web.test.ts) | Slot names are unique, and every slot declares how its icons appear. |
+| [Backend routing](../../../frontend/src/modules/applications/tests/extensionBackend.web.test.ts) | Selecting a project or global installation, handling explicit instance IDs and unavailable backends, and escaping path segments in the request URL. |
+| [Extension host](../../../frontend/src/modules/applications/tests/extensionHost.web.test.ts) | Loading installed extensions, checking for changes when a tab regains focus, and reusing loaded extensions without registering them again. |
 | [Extension events](../../../frontend/src/core/state/tests/memory/web/extensionEvents.web.test.ts) | Delivery to subscribers, unsubscribe and application cleanup, and continued delivery when a handler throws. |
 
 To run a single file once, run this from `frontend/`.
 
 ```bash
-npm test -- src/modules/applications/tests/state/memory/extensionStore.test.ts
+npm test -- src/modules/applications/tests/extensionStore.test.ts
 ```
 
 Use `npm run test:watch` to rerun tests as you edit or `npm run test:coverage`

@@ -1,12 +1,12 @@
-import { useEffectivePermissions } from "@/modules/permissions/hooks/web/useEffectivePermissions.web.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.web.ts";
 import type { ChatSearchHit } from "@/core/models/web/conversationSearch.web.ts";
-import type { MessageSearch } from "@/modules/chat/hooks/web/useMessageSearch.web.ts";
+import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.web.ts";
 import { SidebarSearchResults } from "@/modules/workspace/ui/web/sidebar/SidebarSearchResults.web.tsx";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { WorkspaceSidebarModel } from "@/modules/workspace/models/workspace.ts";
 import { useId, useState } from "preact/hooks";
-import type { WorkspaceSearch } from "@/modules/workspace/hooks/web/useWorkspaceSearch.web.ts";
-import { useProjectDragReorder } from "@/modules/workspace/hooks/web/useProjectDragReorder.web.ts";
+import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
+import { useProjectDragReorder } from "@/modules/workspace/hooks/useProjectDragReorder.web.ts";
 import { ProjectGroup } from "@/modules/workspace/ui/web/sidebar/ProjectGroup.web.tsx";
 import { SidebarEmptyState } from "@/modules/workspace/ui/web/sidebar/SidebarEmptyState.web.tsx";
 import { SidebarSkeleton } from "@/modules/workspace/ui/web/sidebar/SidebarSkeleton.web.tsx";
@@ -15,7 +15,7 @@ import { UpdateNotice } from "@/modules/workspace/ui/web/sidebar/UpdateNotice.we
 import { AccountMenu } from "@/modules/workspace/ui/web/sidebar/AccountMenu.web.tsx";
 import type { RowMenuItem } from "@/modules/workspace/ui/web/sidebar/RowMenu.web.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/web/extensions.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
 import {
   ChevronRight,
   Compose,

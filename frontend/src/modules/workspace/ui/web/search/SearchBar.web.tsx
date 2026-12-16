@@ -2,11 +2,11 @@ import { useRef, useState } from "preact/hooks";
 import type {
   FilterControl,
   QueryControl,
-} from "@/modules/workspace/hooks/web/useWorkspaceSearch.web.ts";
+} from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
 import { useDismissKeyDown } from "@/core/hooks/web/useDismissKeyDown.web.ts";
 import { useDismissOnOutside } from "@/core/hooks/web/useDismissOnOutside.web.ts";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/web/extensions.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
 import { ActiveFilterChips } from "@/modules/workspace/ui/web/search/ActiveFilterChips.web.tsx";
 import { FilterPanel } from "@/modules/workspace/ui/web/search/FilterPanel.web.tsx";
 import { Search, SlidersHorizontal, X } from "@/core/ui/web/icons.web.tsx";

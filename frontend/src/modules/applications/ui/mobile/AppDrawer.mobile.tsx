@@ -9,9 +9,9 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { useExtensionBackendTargets } from "@/modules/applications/hooks/mobile/useExtensionBackendTargets";
+import { useExtensionBackendTargets } from "@/modules/applications/hooks/useExtensionBackendTargets";
 import type { AppUIExtension } from "@/modules/applications/models/application";
-import type { WorkspaceState } from "@/modules/workspace/hooks/mobile/useMobileWorkspace";
+import type { WorkspaceState } from "@/modules/workspace/hooks/useMobileWorkspace";
 import { Action, Row, Tool, useTheme } from "@/core/ui/mobile/Controls";
 import { useMobileRemote } from "@/core/hooks/mobile/useMobileRemote";
 import { Markdown } from "@/modules/chat/ui/mobile/Transcript";

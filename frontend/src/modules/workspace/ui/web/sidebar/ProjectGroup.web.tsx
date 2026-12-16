@@ -1,4 +1,4 @@
-import { useEffectivePermissions } from "@/modules/permissions/hooks/web/useEffectivePermissions.web.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.web.ts";
 import { useId, useState } from "preact/hooks";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
@@ -14,7 +14,7 @@ import {
 import { ProjectIcon } from "@/modules/projects/ui/web/ProjectIcon.web.tsx";
 import { ProjectStatusDot } from "@/modules/projects/ui/web/ProjectStatusDot.web.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/web/extensions.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
 import { ChatRow } from "@/modules/workspace/ui/web/sidebar/ChatRow.web.tsx";
 
 const projectStatusLabel: Record<ProjectMeta["status"], string> = {

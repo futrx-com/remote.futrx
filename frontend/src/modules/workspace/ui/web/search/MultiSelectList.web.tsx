@@ -1,6 +1,6 @@
 import { useMemo, useState } from "preact/hooks";
-import { FACET_INLINE_FILTER_THRESHOLD } from "@/modules/workspace/constants/web/search.web.ts";
-import type { FacetOption } from "@/modules/workspace/models/web/search.web.ts";
+import { FACET_INLINE_FILTER_THRESHOLD } from "@/modules/workspace/constants/search.web.ts";
+import type { FacetOption } from "@/modules/workspace/models/search.web.ts";
 import { Check, Search } from "@/core/ui/web/icons.web.tsx";
 
 /**

@@ -1,4 +1,4 @@
-import { useApprovalSummary } from "@/modules/chat/hooks/web/useApprovalSummary.web.ts";
+import { useApprovalSummary } from "@/modules/chat/hooks/useApprovalSummary.web.ts";
 
 export function RequestDetails({ input }: { input: Record<string, unknown> }) {
   const { approvalSummaryFields } = useApprovalSummary();

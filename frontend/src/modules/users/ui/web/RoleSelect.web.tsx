@@ -1,11 +1,11 @@
-import { useRoleChoice } from "@/modules/users/hooks/web/useRoleChoice.web.ts";
-import type { RoleChoice } from "@/modules/users/hooks/web/useRoleChoice.web.ts";
-import type { RbacRole } from "@/modules/permissions/models/web/rbac.web.ts";
+import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.web.ts";
+import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.web.ts";
+import type { RbacRole } from "@/modules/permissions/models/rbac.web.ts";
 import {
   ADMIN_ROLE_ID,
   MEMBER_ROLE_ID,
   USER_ROLES,
-} from "@/modules/users/constants/web/user-roles.web.ts";
+} from "@/modules/users/constants/user-roles.web.ts";
 import { Select } from "@/core/ui/web/Select.web.tsx";
 
 // Lists every base role and every custom role known to the system.

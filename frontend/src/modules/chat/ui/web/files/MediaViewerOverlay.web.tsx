@@ -1,6 +1,6 @@
 import { ZoomViewport } from "@/modules/chat/ui/web/files/ZoomViewport.web.tsx";
 import type { MediaViewerItem } from "@/core/models/workspaceFiles.ts";
-import { useMediaViewer } from "@/modules/chat/hooks/web/useMediaViewer.web.ts";
+import { useMediaViewer } from "@/modules/chat/hooks/useMediaViewer.web.ts";
 import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
 import { Download, ExternalLink, X } from "@/core/ui/web/icons.web.tsx";
 import { SafeArea } from "@/core/ui/web/SafeArea.web.tsx";

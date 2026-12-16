@@ -1,4 +1,4 @@
-import { useGoogleOAuthSettingsController } from "@/modules/auth/hooks/web/useGoogleOAuthSettingsController.web.ts";
+import { useGoogleOAuthSettingsController } from "@/modules/auth/hooks/useGoogleOAuthSettingsController.web.ts";
 import { Check, ExternalLink, Key, Loader } from "@/core/ui/web/icons.web.tsx";
 
 export function GoogleOAuthSettings() {

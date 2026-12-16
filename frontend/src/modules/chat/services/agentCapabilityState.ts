@@ -8,7 +8,7 @@ import type {
   CapabilityPreferenceSelection,
   ComposerCapabilityState,
   ComposerProviderOption,
-} from "@/modules/harnesses/models/web/harnessCapabilities.web.ts";
+} from "@/modules/harnesses/models/harnessCapabilities.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 
 // Resolves the composer's view of what the selected agent can do: which

@@ -13,8 +13,8 @@ import {
 } from "react-native";
 import { usePersistentStorage } from "@/core/hooks/usePersistentStorage";
 import { Tool, Icon, useTheme } from "@/core/ui/mobile/Controls";
-import type { WorkspaceState } from "@/modules/workspace/hooks/mobile/useMobileWorkspace";
-import { useMobileUpload } from "@/modules/chat/hooks/mobile/useMobileUpload";
+import type { WorkspaceState } from "@/modules/workspace/hooks/useMobileWorkspace";
+import { useMobileUpload } from "@/modules/chat/hooks/useMobileUpload";
 const logo = (name?: string) =>
   name === "codex" ? "Codex" : name === "claude" ? "Claude" : "Boxes";
 

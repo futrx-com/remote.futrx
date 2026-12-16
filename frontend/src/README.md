@@ -29,10 +29,8 @@ Route entries are grouped by feature under `src/screens/<feature>/`, with
 `ui/mobile/`, `ui/web/`, and `ui/desktop/` subdirectories for each platform.
 Reusable feature components live with their modules.
 
-Every other layer is split the same way: platform files live in its `web/`,
-`mobile/` or `desktop/` folder and keep the matching suffix, and shared files sit
-beside those folders. In `state/`, the kind comes first, then the platform, as in
-`state/memory/web/`. The [frontend guardrails](../../.development/guardrails/frontend/README.md)
+Other module layers are flat, with files told apart by their `.web`, `.mobile` or
+`.desktop` suffix. `core/` layers keep a folder per platform. The [frontend guardrails](../../.development/guardrails/frontend/README.md)
 describe the import rules.
 
 ## Shared theme

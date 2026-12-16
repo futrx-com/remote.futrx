@@ -1,10 +1,10 @@
-import { useToolCall } from "@/modules/chat/hooks/web/useToolCall.web.ts";
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.web.ts";
 import { AskUserQuestion } from "@/modules/chat/ui/web/tool-calls/ask-user-question/AskUserQuestion.web.tsx";
 import type {
   AskInput,
   ToolCallProps,
-} from "@/modules/chat/models/web/toolCalls.web.ts";
-import { useTranscriptContent } from "@/modules/chat/hooks/web/useTranscriptContent.web.ts";
+} from "@/modules/chat/models/toolCalls.web.ts";
+import { useTranscriptContent } from "@/modules/chat/hooks/useTranscriptContent.web.ts";
 import { BashCall } from "@/modules/chat/ui/web/tool-calls/renderers/BashCall.web.tsx";
 import { EditCall } from "@/modules/chat/ui/web/tool-calls/renderers/EditCall.web.tsx";
 import { GenericCall } from "@/modules/chat/ui/web/tool-calls/renderers/GenericCall.web.tsx";

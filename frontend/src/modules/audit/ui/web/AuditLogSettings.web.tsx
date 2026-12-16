@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import type {
   AuditEntry,
   AuditFilters,
-} from "@/modules/audit/models/web/audit.web.ts";
+} from "@/modules/audit/models/audit.web.ts";
 import {
   AlertCircle,
   Check,

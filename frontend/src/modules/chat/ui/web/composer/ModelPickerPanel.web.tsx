@@ -1,20 +1,20 @@
 import { useShortcutRules } from "@/core/hooks/web/useShortcutRules.web.ts";
 import { useHarnessAuthRegistry } from "@/core/hooks/web/useHarnessAuthRegistry.web.ts";
 import { useHarnessAccountSelection } from "@/core/hooks/web/useHarnessAccountSelection.web.ts";
-import { useModelPicker } from "@/modules/chat/hooks/web/useModelPicker.web.ts";
+import { useModelPicker } from "@/modules/chat/hooks/useModelPicker.web.ts";
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import type { AgentAuthProvider } from "@/core/models/auth.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 import type {
   ComposerModelOption,
   ComposerProviderOption,
-} from "@/modules/harnesses/models/web/harnessCapabilities.web.ts";
+} from "@/modules/harnesses/models/harnessCapabilities.ts";
 import type {
   ModelPickerEntry,
   ModelPickerView,
-} from "@/modules/chat/models/web/modelPicker.web.ts";
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
-import { useWorkspaceContext } from "@/modules/workspace/hooks/web/useWorkspaceContext.web.ts";
+} from "@/modules/chat/models/modelPicker.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.web.ts";
 import { Lock, Search, X } from "@/core/ui/web/icons.web.tsx";
 import { ModelPickerAccountMenu } from "@/modules/chat/ui/web/composer/model-picker/ModelPickerAccountMenu.web.tsx";
 import { ModelPickerRow } from "@/modules/chat/ui/web/composer/model-picker/ModelPickerRow.web.tsx";

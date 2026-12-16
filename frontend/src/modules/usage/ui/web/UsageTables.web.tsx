@@ -6,7 +6,7 @@ import type {
   UsageGroup,
   UsageGroupBy,
   UsageRecord,
-} from "@/modules/usage/models/web/usage.web.ts";
+} from "@/modules/usage/models/usage.web.ts";
 
 import { ChevronRight, Loader, X } from "@/core/ui/web/icons.web.tsx";
 

@@ -6,7 +6,7 @@ import { useState } from "preact/hooks";
 import { ChevronDown, ChevronRight, Loader } from "@/core/ui/web/icons.web.tsx";
 import { Markdown } from "@/modules/chat/ui/web/markdown/Markdown.web.tsx";
 import { CodeBlock } from "@/modules/chat/ui/web/tool-calls/CodeBlock.web.tsx";
-import { useTranscriptContent } from "@/modules/chat/hooks/web/useTranscriptContent.web.ts";
+import { useTranscriptContent } from "@/modules/chat/hooks/useTranscriptContent.web.ts";
 
 type CollaborationPart = Extract<
   AssistantMessagePart,

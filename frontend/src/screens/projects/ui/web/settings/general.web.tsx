@@ -1,13 +1,13 @@
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/web/extensions.web.ts";
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
-import { useEffectivePermissions } from "@/modules/permissions/hooks/web/useEffectivePermissions.web.ts";
-import { useServerInfo } from "@/modules/server/hooks/web/useServerInfo.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.web.ts";
+import { useServerInfo } from "@/modules/server/hooks/useServerInfo.web.ts";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
 import { Edit, Settings } from "@/core/ui/web/icons.web.tsx";
 import { ProjectActions } from "@/modules/projects/ui/web/project-containers/ProjectActions.web.tsx";
 import { ProjectNameSettings } from "@/modules/projects/ui/web/project-containers/ProjectNameSettings.web.tsx";
 import { ProjectResourceLimits } from "@/modules/projects/ui/web/project-containers/ProjectResourceLimits.web.tsx";
-import { useProjectSettings } from "@/modules/projects/hooks/web/useProjectSettings.web.ts";
+import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.web.ts";
 import { ProjectSettingsPanel } from "@/modules/projects/ui/web/ProjectSettingsPanels.web.tsx";
 
 /** `/projects/:projectId/settings/general` — name, resource limits and lifecycle. */

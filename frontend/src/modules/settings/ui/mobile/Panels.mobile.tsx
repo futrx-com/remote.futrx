@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Heading, Row, Action, useTheme } from "@/core/ui/mobile/Controls";
 import { useMobileRemote } from "@/core/hooks/mobile/useMobileRemote";
-import type { WorkspaceState } from "@/modules/workspace/hooks/mobile/useMobileWorkspace";
+import type { WorkspaceState } from "@/modules/workspace/hooks/useMobileWorkspace";
 import type {
   AppInstance,
   MarketplaceListing,

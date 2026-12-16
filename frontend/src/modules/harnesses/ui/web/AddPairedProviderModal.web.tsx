@@ -6,9 +6,9 @@ import type {
 import { Check, ExternalLink, Loader } from "@/core/ui/web/icons.web.tsx";
 import { Modal } from "@/core/ui/web/Modal.web.tsx";
 import { ProviderIcon } from "@/core/ui/web/ProviderIcon.web.tsx";
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
-import { ACCOUNT_LABEL_MAX_LENGTH } from "@/modules/harnesses/constants/web/accounts.web.ts";
-import { usePairedProviderForm } from "@/modules/harnesses/hooks/web/usePairedProviderForm.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { ACCOUNT_LABEL_MAX_LENGTH } from "@/modules/harnesses/constants/accounts.web.ts";
+import { usePairedProviderForm } from "@/modules/harnesses/hooks/usePairedProviderForm.web.ts";
 
 const LABEL_CLASS = "text-xs uppercase tracking-[0.08em] text-ink-300";
 const FIELD_CLASS =

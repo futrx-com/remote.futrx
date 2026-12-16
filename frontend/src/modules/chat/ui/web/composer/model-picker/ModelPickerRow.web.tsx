@@ -1,6 +1,6 @@
 import { Check, Star } from "@/core/ui/web/icons.web.tsx";
 import { ProviderIcon } from "@/core/ui/web/ProviderIcon.web.tsx";
-import type { ModelPickerEntry } from "@/modules/chat/models/web/modelPicker.web.ts";
+import type { ModelPickerEntry } from "@/modules/chat/models/modelPicker.web.ts";
 
 const SHORTCUT_ROWS = 9;
 

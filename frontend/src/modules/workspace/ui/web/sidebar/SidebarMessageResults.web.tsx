@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { ChatSearchHit } from "@/core/models/web/conversationSearch.web.ts";
-import type { MessageSearch } from "@/modules/chat/hooks/web/useMessageSearch.web.ts";
+import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.web.ts";
 import { MessageHitRow } from "@/modules/workspace/ui/web/search/MessageHitRow.web.tsx";
 
 /**

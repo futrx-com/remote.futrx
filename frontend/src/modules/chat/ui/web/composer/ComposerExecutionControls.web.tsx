@@ -18,7 +18,7 @@ import { useDismissOnOutside } from "@/core/hooks/web/useDismissOnOutside.web.ts
 import type {
   ComposerPreferenceActions,
   ComposerPreferences,
-} from "@/modules/chat/models/web/composerPreferences.web.ts";
+} from "@/modules/chat/models/composerPreferences.web.ts";
 
 interface ExecutionOption<T extends string> {
   value: T;

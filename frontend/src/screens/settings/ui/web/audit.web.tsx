@@ -1,5 +1,5 @@
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
-import { useAuditLog } from "@/modules/audit/hooks/web/useAuditLog.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { useAuditLog } from "@/modules/audit/hooks/useAuditLog.web.ts";
 import { AuditLogSettings } from "@/modules/audit/ui/web/AuditLogSettings.web.tsx";
 import { SettingsNotice } from "@/core/ui/web/SettingsNotice.web.tsx";
 

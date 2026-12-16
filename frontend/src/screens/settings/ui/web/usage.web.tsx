@@ -1,9 +1,9 @@
 import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
 import { useCallback, useState } from "preact/hooks";
-import { useUsageRebuild } from "@/modules/usage/hooks/web/useUsageRebuild.web.ts";
+import { useUsageRebuild } from "@/modules/usage/hooks/useUsageRebuild.web.ts";
 
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
-import { useUsageDashboard } from "@/modules/usage/hooks/web/useUsageDashboard.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { useUsageDashboard } from "@/modules/usage/hooks/useUsageDashboard.web.ts";
 import { UsageSettings } from "@/modules/usage/ui/web/UsageSettings.web.tsx";
 
 /** `/settings/usage` (administrators only) */

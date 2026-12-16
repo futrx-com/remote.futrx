@@ -1,4 +1,4 @@
-import { useSidebarCollapsedPreference } from "@/modules/workspace/hooks/web/useSidebarCollapsedPreference.web.ts";
+import { useSidebarCollapsedPreference } from "@/modules/workspace/hooks/useSidebarCollapsedPreference.web.ts";
 import { ChatSkeleton } from "@/modules/chat/ui/web/ChatSkeleton.web.tsx";
 import {
   Compose,

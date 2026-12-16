@@ -199,7 +199,7 @@ ready immediately. External auth cannot be a gate because Remote has no
 authoritative status signal for it.
 
 The frontend's
-[`useHarnessAuthRegistry`](../../../frontend/src/modules/harnesses/hooks/web/useHarnessAuthRegistry.web.ts)
+[`useHarnessAuthRegistry`](../../../frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.web.ts)
 loads the ordered catalog and opens normalized sockets for managed modes.
 Settings and onboarding cards come from the returned descriptors. Adding an
 auth mode requires coordinated changes to the Go enums and validation, binding
@@ -293,7 +293,7 @@ compatibility promise. Provider-specific legacy roots limit discovery by
 location, not by metadata embedded in `SKILL.md`.
 
 The frontend loads this catalog through
-[`skillApi`](../../../frontend/src/modules/chat/transport/http/web/skillApi.web.ts), and the picker
+[`skillApi`](../../../frontend/src/modules/chat/transport/skillApi.web.ts), and the picker
 performs only a text filter over catalog metadata. Selecting an entry stores a
 normalized `SkillRef` on the chat (`SelectedSkills`). The prompt WebSocket
 still carries prompt text only; the prompt service reads the selection from

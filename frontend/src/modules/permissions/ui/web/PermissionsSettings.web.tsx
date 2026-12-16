@@ -1,6 +1,6 @@
-import { usePermissionsView } from "@/modules/permissions/hooks/web/usePermissionsView.web.ts";
+import { usePermissionsView } from "@/modules/permissions/hooks/usePermissionsView.web.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { PermissionsController } from "@/modules/permissions/hooks/web/usePermissionAdministration.web.ts";
+import type { PermissionsController } from "@/modules/permissions/hooks/usePermissionAdministration.web.ts";
 
 import { AlertCircle, Loader } from "@/core/ui/web/icons.web.tsx";
 import { AssignmentsList } from "@/modules/permissions/ui/web/AssignmentsList.web.tsx";

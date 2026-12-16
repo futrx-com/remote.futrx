@@ -16,18 +16,6 @@
       "@/core/state/persistent/storage": [
         "../../src/core/state/persistent/web/storage"
       ],
-      "@/modules/auth/services/authService": [
-        "../../src/modules/auth/services/web/authService"
-      ],
-      "@/modules/chat/services/chatSession": [
-        "../../src/modules/chat/services/web/chatSession"
-      ],
-      "@/modules/chat/state/persistent/restoreChatDraft": [
-        "../../src/modules/chat/state/persistent/web/restoreChatDraft"
-      ],
-      "@/modules/workspace/services/workspaceService": [
-        "../../src/modules/workspace/services/web/workspaceService"
-      ],
       "@/*": ["../../src/*"],
       "react": ["../../node_modules/preact/compat/"],
       "react-dom": ["../../node_modules/preact/compat/"]

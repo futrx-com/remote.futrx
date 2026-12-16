@@ -1,11 +1,11 @@
 import {
   DATE_FIELD_OPTIONS,
   DATE_PRESET_OPTIONS,
-} from "@/modules/workspace/constants/web/search.web.ts";
+} from "@/modules/workspace/constants/search.web.ts";
 import type {
   DateFilter,
   DatePresetId,
-} from "@/modules/workspace/models/web/search.web.ts";
+} from "@/modules/workspace/models/search.web.ts";
 
 /**
  * Date presets plus a custom range, and a choice of which timestamp to test.

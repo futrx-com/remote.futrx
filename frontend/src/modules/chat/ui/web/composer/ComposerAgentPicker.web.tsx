@@ -5,8 +5,8 @@ import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 import type {
   ComposerModelOption,
   ComposerProviderOption,
-} from "@/modules/harnesses/models/web/harnessCapabilities.web.ts";
-import type { ModelPickerEntry } from "@/modules/chat/models/web/modelPicker.web.ts";
+} from "@/modules/harnesses/models/harnessCapabilities.ts";
+import type { ModelPickerEntry } from "@/modules/chat/models/modelPicker.web.ts";
 import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
 import { useHarnessAccountSelection } from "@/core/hooks/web/useHarnessAccountSelection.web.ts";
 import { ChevronDown, Loader, Lock } from "@/core/ui/web/icons.web.tsx";

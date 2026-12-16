@@ -1,4 +1,4 @@
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
 import { HarnessAuthSettingsList } from "@/modules/harnesses/ui/web/HarnessAuthSettings.web.tsx";
 import { SettingsNotice } from "@/core/ui/web/SettingsNotice.web.tsx";
 

@@ -1,7 +1,7 @@
 import { useId } from "preact/hooks";
-import { usePermissionAccountTargets } from "@/modules/permissions/hooks/web/usePermissionAccountTargets.web.ts";
+import { usePermissionAccountTargets } from "@/modules/permissions/hooks/usePermissionAccountTargets.web.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { RbacScopeKind } from "@/modules/permissions/models/web/rbac.web.ts";
+import type { RbacScopeKind } from "@/modules/permissions/models/rbac.web.ts";
 import { Select } from "@/core/ui/web/Select.web.tsx";
 
 const SELECT_CLASS = "h-9 text-[13px]";

@@ -1,8 +1,8 @@
-import { useUsageRangeFormat } from "@/modules/usage/hooks/web/useUsageRangeFormat.web.ts";
+import { useUsageRangeFormat } from "@/modules/usage/hooks/useUsageRangeFormat.web.ts";
 import { useUsageFormat } from "@/core/hooks/web/useUsageFormat.web.ts";
-import { USAGE_RANGE_PRESETS } from "@/modules/usage/constants/web/usage.web.ts";
-import type { UsageGroupBy } from "@/modules/usage/models/web/usage.web.ts";
-import type { UsageDashboard } from "@/modules/usage/hooks/web/useUsageDashboard.web.ts";
+import { USAGE_RANGE_PRESETS } from "@/modules/usage/constants/usage.web.ts";
+import type { UsageGroupBy } from "@/modules/usage/models/usage.web.ts";
+import type { UsageDashboard } from "@/modules/usage/hooks/useUsageDashboard.web.ts";
 
 import { AlertCircle, Loader, RotateCcw } from "@/core/ui/web/icons.web.tsx";
 import { PlanQuotaSection } from "@/modules/usage/ui/web/PlanQuotaSection.web.tsx";

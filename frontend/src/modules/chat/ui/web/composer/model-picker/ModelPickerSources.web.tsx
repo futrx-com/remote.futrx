@@ -1,7 +1,7 @@
 import { Loader, Lock, RotateCcw, Star } from "@/core/ui/web/icons.web.tsx";
 import { ProviderIcon } from "@/core/ui/web/ProviderIcon.web.tsx";
-import type { ModelPickerView } from "@/modules/chat/models/web/modelPicker.web.ts";
-import type { ComposerProviderOption } from "@/modules/harnesses/models/web/harnessCapabilities.web.ts";
+import type { ModelPickerView } from "@/modules/chat/models/modelPicker.web.ts";
+import type { ComposerProviderOption } from "@/modules/harnesses/models/harnessCapabilities.ts";
 
 export function ModelPickerSources({
   providerOptions,

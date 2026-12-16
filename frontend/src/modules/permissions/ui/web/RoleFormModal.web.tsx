@@ -5,15 +5,15 @@ import type {
   RbacRole,
   RbacRoleInput,
   RbacRoleRule,
-} from "@/modules/permissions/models/web/rbac.web.ts";
-import { usePermissionEditor } from "@/modules/permissions/hooks/web/usePermissionEditor.web.ts";
+} from "@/modules/permissions/models/rbac.web.ts";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.web.ts";
 import { Loader } from "@/core/ui/web/icons.web.tsx";
 import { BranchConfigurator } from "@/modules/permissions/ui/web/BranchConfigurator.web.tsx";
 import { BranchOverviewCard } from "@/modules/permissions/ui/web/BranchOverviewCard.web.tsx";
 import {
   INERT_PERMISSION_HINT,
   INERT_PERMISSION_LABEL,
-} from "@/modules/permissions/constants/web/permissions.web.ts";
+} from "@/modules/permissions/constants/permissions.web.ts";
 import { PermissionBadge } from "@/modules/permissions/ui/web/PermissionsPrimitives.web.tsx";
 import { RemoveButton } from "@/core/ui/web/RemoveButton.web.tsx";
 import { Modal } from "@/core/ui/web/Modal.web.tsx";

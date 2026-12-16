@@ -1,5 +1,5 @@
 import { useTimeFormat } from "@/core/hooks/web/useTimeFormat.web.ts";
-import { useProjectContainerFormat } from "@/modules/projects/hooks/web/useProjectContainerFormat.web.ts";
+import { useProjectContainerFormat } from "@/modules/projects/hooks/useProjectContainerFormat.web.ts";
 import { useState } from "preact/hooks";
 import type { ProjectSecret } from "@/modules/projects/models/project.ts";
 import type { SecretsRecord } from "@/modules/projects/models/project.ts";

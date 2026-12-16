@@ -1,6 +1,6 @@
-import { useStreamingPresentation } from "@/modules/chat/hooks/web/useStreamingPresentation.web.ts";
-import { useChatAttachment } from "@/modules/chat/hooks/web/useChatAttachment.web.ts";
-import { useExtensionDrawerState } from "@/modules/chat/hooks/web/useExtensionDrawerState.web.ts";
+import { useStreamingPresentation } from "@/modules/chat/hooks/useStreamingPresentation.web.ts";
+import { useChatAttachment } from "@/modules/chat/hooks/useChatAttachment.web.ts";
+import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.web.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
@@ -12,18 +12,18 @@ import type { ChatComposerProps } from "@/modules/chat/ui/web/composer/ChatCompo
 import { WorkspaceActions } from "@/modules/chat/ui/web/header/WorkspaceActions.web.tsx";
 
 import { useChat } from "@/modules/chat/hooks/useChat.ts";
-import { useChatComposerController } from "@/modules/chat/hooks/web/useChatComposerController.web.ts";
-import { useChatDrawerController } from "@/modules/chat/hooks/web/useChatDrawerController.web.ts";
+import { useChatComposerController } from "@/modules/chat/hooks/useChatComposerController.web.ts";
+import { useChatDrawerController } from "@/modules/chat/hooks/useChatDrawerController.web.ts";
 
-import { useExtensionDrawers } from "@/modules/applications/hooks/web/useExtensionDrawers.web.ts";
-import { useChatFind } from "@/modules/chat/hooks/web/useChatFind.web.ts";
-import { useChatJumpRequest } from "@/modules/chat/hooks/web/useChatJumpRequest.web.ts";
-import { useChatPreferences } from "@/modules/chat/hooks/web/useChatPreferences.web.ts";
-import { useAgentCapabilities } from "@/modules/chat/hooks/web/useAgentCapabilities.web.ts";
+import { useExtensionDrawers } from "@/modules/applications/hooks/useExtensionDrawers.web.ts";
+import { useChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
+import { useChatJumpRequest } from "@/modules/chat/hooks/useChatJumpRequest.web.ts";
+import { useChatPreferences } from "@/modules/chat/hooks/useChatPreferences.web.ts";
+import { useAgentCapabilities } from "@/modules/chat/hooks/useAgentCapabilities.web.ts";
 
-import { useChatReadMarker } from "@/modules/chat/hooks/web/useChatReadMarker.web.ts";
+import { useChatReadMarker } from "@/modules/chat/hooks/useChatReadMarker.web.ts";
 import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
-import { useChatRunFinishedEvent } from "@/modules/chat/hooks/web/useChatRunFinishedEvent.web.ts";
+import { useChatRunFinishedEvent } from "@/modules/chat/hooks/useChatRunFinishedEvent.web.ts";
 import { SurfaceLauncher } from "@/modules/chat/ui/web/surfaces/SurfaceLauncher.web.tsx";
 
 export function ChatContainer({

@@ -3,7 +3,7 @@ import { AppProviders } from "@/core/providers/web/AppProviders.web.tsx";
 import { AuthGate } from "@/modules/auth/ui/web/AuthGate.web.tsx";
 import { AppRouter, preloadPages } from "@/router.web.tsx";
 import { useViewportHeightSync } from "@/core/hooks/web/useViewportHeightSync.web.ts";
-import { useFrontendBuildSync } from "@/modules/server/hooks/web/useFrontendBuildSync.web.ts";
+import { useFrontendBuildSync } from "@/modules/server/hooks/useFrontendBuildSync.web.ts";
 import { WORKSPACE_LINK_SCOPE } from "@/core/constants/routes.ts";
 
 export function App() {

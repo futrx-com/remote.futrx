@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   FacetView,
   SortId,
-} from "@/modules/workspace/models/web/search.web.ts";
-import type { FilterControl } from "@/modules/workspace/hooks/web/useWorkspaceSearch.web.ts";
-import { SORT_OPTIONS } from "@/modules/workspace/constants/web/search.web.ts";
+} from "@/modules/workspace/models/search.web.ts";
+import type { FilterControl } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
+import { SORT_OPTIONS } from "@/modules/workspace/constants/search.web.ts";
 import { DateRangeControl } from "@/modules/workspace/ui/web/search/DateRangeControl.web.tsx";
 import { FilterSection } from "@/modules/workspace/ui/web/search/FilterSection.web.tsx";
 import { MultiSelectList } from "@/modules/workspace/ui/web/search/MultiSelectList.web.tsx";

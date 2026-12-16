@@ -1,4 +1,4 @@
-import { useBlockParser } from "@/modules/chat/hooks/web/useBlockParser.web.ts";
+import { useBlockParser } from "@/modules/chat/hooks/useBlockParser.web.ts";
 import { useMemo, useRef } from "preact/hooks";
 import { MarkdownBlocks } from "@/modules/chat/ui/web/markdown/Markdown.web.tsx";
 

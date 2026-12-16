@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import type {
   RbacEffect,
   RbacScope,
-} from "@/modules/permissions/models/web/rbac.web.ts";
+} from "@/modules/permissions/models/rbac.web.ts";
 
 export function PermissionsRow({ children }: { children: ComponentChildren }) {
   return (

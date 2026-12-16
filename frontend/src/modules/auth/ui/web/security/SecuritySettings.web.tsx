@@ -1,5 +1,5 @@
 import { PasswordChangeForm } from "@/modules/auth/ui/web/security/PasswordChangeForm.web.tsx";
-import type { SecuritySettingsController } from "@/modules/auth/hooks/web/useSecuritySettings.web.ts";
+import type { SecuritySettingsController } from "@/modules/auth/hooks/useSecuritySettings.web.ts";
 import { SecurityAlertBanner } from "@/modules/auth/ui/web/security/SecurityAlertBanner.web.tsx";
 import { SecurityPreferenceToggle } from "@/modules/auth/ui/web/security/SecurityPreferenceToggle.web.tsx";
 import { SessionHistoryList } from "@/modules/auth/ui/web/security/SessionHistoryList.web.tsx";

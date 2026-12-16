@@ -1,13 +1,13 @@
 import type { ComponentChildren } from "preact";
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
-import { useSelfUpdateContext } from "@/modules/server/hooks/web/useSelfUpdateContext.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { useSelfUpdateContext } from "@/modules/server/hooks/useSelfUpdateContext.web.ts";
 import { AppShell } from "@/modules/workspace/ui/web/layout/AppShell.web.tsx";
 import { CreateProjectModal } from "@/modules/projects/ui/web/CreateProjectModal.web.tsx";
-import { useWorkspaceContext } from "@/modules/workspace/hooks/web/useWorkspaceContext.web.ts";
-import { useCommandPalette } from "@/modules/workspace/hooks/web/useCommandPalette.web.ts";
-import { usePaletteSearch } from "@/modules/workspace/hooks/web/useWorkspaceSearch.web.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.web.ts";
+import { useCommandPalette } from "@/modules/workspace/hooks/useCommandPalette.web.ts";
+import { usePaletteSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
 import { CommandPalette } from "@/modules/workspace/ui/web/search/CommandPalette.web.tsx";
-import { useActiveProjectExtensions } from "@/modules/applications/hooks/web/useActiveProjectExtensions.web.ts";
+import { useActiveProjectExtensions } from "@/modules/applications/hooks/useActiveProjectExtensions.web.ts";
 import { SidebarContainer } from "@/modules/workspace/ui/web/SidebarContainer.web.tsx";
 import { WorkspaceProviders } from "@/core/providers/web/WorkspaceProviders.web.tsx";
 

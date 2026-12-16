@@ -1,7 +1,7 @@
-import { MAX_PALETTE_RESULTS } from "@/modules/workspace/constants/web/search.web.ts";
-import type { WorkspaceSearch } from "@/modules/workspace/hooks/web/useWorkspaceSearch.web.ts";
+import { MAX_PALETTE_RESULTS } from "@/modules/workspace/constants/search.web.ts";
+import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
 import { ActiveFilterChips } from "@/modules/workspace/ui/web/search/ActiveFilterChips.web.tsx";
-import { useSearchPaletteController } from "@/modules/workspace/hooks/web/useSearchPaletteController.web.ts";
+import { useSearchPaletteController } from "@/modules/workspace/hooks/useSearchPaletteController.web.ts";
 import { FilterPanelBody } from "@/modules/workspace/ui/web/search/FilterPanel.web.tsx";
 import { PaletteResultRow } from "@/modules/workspace/ui/web/search/PaletteResultRow.web.tsx";
 import { Search, SlidersHorizontal } from "@/core/ui/web/icons.web.tsx";

@@ -2,7 +2,7 @@ import { createPortal } from "preact/compat";
 import { SafeArea } from "@/core/ui/web/SafeArea.web.tsx";
 import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
 import { ZoomViewport } from "@/modules/chat/ui/web/files/ZoomViewport.web.tsx";
-import { useMermaidDiagram } from "@/modules/chat/hooks/web/useMermaidDiagram.web.ts";
+import { useMermaidDiagram } from "@/modules/chat/hooks/useMermaidDiagram.web.ts";
 import { useState } from "preact/hooks";
 import { CopyButton } from "@/modules/chat/ui/web/messages/CopyButton.web.tsx";
 import { AlertTriangle, Maximize, X } from "@/core/ui/web/icons.web.tsx";

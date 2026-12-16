@@ -8,9 +8,9 @@ import type {
   PairedHarnessFamily,
 } from "@/core/models/auth.ts";
 
-import { useAuthContext } from "@/modules/auth/hooks/web/useAuthContext.web.ts";
-import { ACCOUNT_LABEL_MAX_LENGTH } from "@/modules/harnesses/constants/web/accounts.web.ts";
-import { usePairedProviderForm } from "@/modules/harnesses/hooks/web/usePairedProviderForm.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { ACCOUNT_LABEL_MAX_LENGTH } from "@/modules/harnesses/constants/accounts.web.ts";
+import { usePairedProviderForm } from "@/modules/harnesses/hooks/usePairedProviderForm.web.ts";
 import { AddPairedProviderModal } from "@/modules/harnesses/ui/web/AddPairedProviderModal.web.tsx";
 import {
   HarnessTabList,

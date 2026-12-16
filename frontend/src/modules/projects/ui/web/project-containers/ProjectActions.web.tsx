@@ -1,4 +1,4 @@
-import { useEffectivePermissions } from "@/modules/permissions/hooks/web/useEffectivePermissions.web.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.web.ts";
 import { useState } from "preact/hooks";
 import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";

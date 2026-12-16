@@ -1,7 +1,7 @@
 import { useStore } from "zustand";
 import { useEffect, useMemo } from "react";
 import { createWorkspaceSubscription } from "@/modules/workspace/services/workspaceService";
-import { createWorkspaceStore } from "@/modules/workspace/state/memory/workspaceStore";
+import { createWorkspaceStore } from "@/modules/workspace/state/workspaceStore";
 
 /** Subscribe to the server's live chat and project summaries. */
 export function useWorkspaceData(enabled: boolean, origin?: string) {

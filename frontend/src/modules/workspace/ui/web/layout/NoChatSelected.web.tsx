@@ -1,4 +1,4 @@
-import { useEffectivePermissions } from "@/modules/permissions/hooks/web/useEffectivePermissions.web.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.web.ts";
 import { Folder, Menu, Plus } from "@/core/ui/web/icons.web.tsx";
 
 export function NoChatSelected({

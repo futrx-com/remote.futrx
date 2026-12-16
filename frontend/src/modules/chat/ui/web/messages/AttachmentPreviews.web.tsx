@@ -1,13 +1,13 @@
 import { MediaPreview } from "@/modules/chat/ui/web/files/MediaPreview.web.tsx";
 import { useFile } from "@/core/hooks/web/useFile.web.ts";
-import { useWorkspaceLink } from "@/modules/chat/hooks/web/useWorkspaceLink.web.ts";
+import { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.web.ts";
 import type { ComponentChildren } from "preact";
 import type { MediaKind } from "@/core/models/workspaceFiles.ts";
-import { openMediaViewer } from "@/modules/chat/hooks/web/useMediaViewer.web.ts";
+import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.web.ts";
 
 import { API_ROUTES, isChatMediaOpenUrl } from "@/core/constants/routes.ts";
 
-import { useWorkspaceFileUrl } from "@/modules/applications/hooks/web/useWorkspaceFileUrl.web.ts";
+import { useWorkspaceFileUrl } from "@/modules/applications/hooks/useWorkspaceFileUrl.web.ts";
 import { File as FileIcon } from "@/core/ui/web/icons.web.tsx";
 
 export function AttachmentPreviews({

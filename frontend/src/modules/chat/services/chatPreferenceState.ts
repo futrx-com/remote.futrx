@@ -5,7 +5,7 @@ import type {
   SelectedSkill,
 } from "@/modules/chat/models/chat.ts";
 import type { ChatSettings } from "@/modules/settings/models/settings.ts";
-import type { RegisteredSkill } from "@/modules/chat/models/web/skill.web.ts";
+import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 
 interface AgentSelection {
   provider: ChatProvider;

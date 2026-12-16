@@ -1,4 +1,4 @@
-import { useLimitResetText } from "@/modules/chat/hooks/web/useLimitResetText.web.ts";
+import { useLimitResetText } from "@/modules/chat/hooks/useLimitResetText.web.ts";
 import { AlertCircle } from "@/core/ui/web/icons.web.tsx";
 
 export function ErrorMessage({ message, t }: { message: string; t?: number }) {

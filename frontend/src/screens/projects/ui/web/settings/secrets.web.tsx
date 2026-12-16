@@ -1,9 +1,9 @@
-import { useProjectSettingsPresentation } from "@/modules/projects/hooks/web/useProjectSettingsPresentation.web.ts";
-import { useEffectivePermissions } from "@/modules/permissions/hooks/web/useEffectivePermissions.web.ts";
+import { useProjectSettingsPresentation } from "@/modules/projects/hooks/useProjectSettingsPresentation.web.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.web.ts";
 import { EmptyState } from "@/core/ui/web/EmptyState.web.tsx";
 import { Key } from "@/core/ui/web/icons.web.tsx";
 import { ProjectSecretsSection } from "@/modules/projects/ui/web/project-containers/ProjectSecretsSection.web.tsx";
-import { useProjectSettings } from "@/modules/projects/hooks/web/useProjectSettings.web.ts";
+import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.web.ts";
 import { ProjectSettingsPanel } from "@/modules/projects/ui/web/ProjectSettingsPanels.web.tsx";
 
 /** `/projects/:projectId/settings/secrets` */

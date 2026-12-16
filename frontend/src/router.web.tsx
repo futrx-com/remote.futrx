@@ -63,7 +63,7 @@ const EmailSettingsPage = lazy(() =>
 );
 
 const ProjectSettingsRoute = lazy(() =>
-  import("@/modules/projects/state/memory/web/ProjectSettingsRoute.web.tsx").then(
+  import("@/modules/projects/state/ProjectSettingsRoute.web.tsx").then(
     (m) => m.ProjectSettingsRoute,
   ),
 );

@@ -3,10 +3,10 @@ import type {
   ChatProvider,
   SelectedSkill,
 } from "@/modules/chat/models/chat.ts";
-import { useSkillState } from "@/modules/chat/hooks/web/useSkillState.web.ts";
-import type { RegisteredSkill } from "@/modules/chat/models/web/skill.web.ts";
-import { useFilteredSkills } from "@/modules/chat/hooks/web/useFilteredSkills.web.ts";
-import { useAvailableSkills } from "@/modules/chat/hooks/web/useAvailableSkills.web.ts";
+import { useSkillState } from "@/modules/chat/hooks/useSkillState.web.ts";
+import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
+import { useFilteredSkills } from "@/modules/chat/hooks/useFilteredSkills.web.ts";
+import { useAvailableSkills } from "@/modules/chat/hooks/useAvailableSkills.web.ts";
 import { ChevronDown, Code, Search } from "@/core/ui/web/icons.web.tsx";
 
 const MENU_MAX_WIDTH = 460;

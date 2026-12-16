@@ -38,8 +38,8 @@ install script and, if needed, its application backend.
 - [backend/internal/modules/applications/service/service.go](../../../backend/internal/modules/applications/service/service.go)
 - [backend/internal/modules/applications/transport/handler.go](../../../backend/internal/modules/applications/transport/handler.go)
 - [frontend/src/modules/applications/models/application.ts](../../../frontend/src/modules/applications/models/application.ts)
-- [frontend/src/modules/applications/tests/services/prepareInstallRequest.test.ts](../../../frontend/src/modules/applications/tests/services/web/prepareInstallRequest.web.test.ts)
-- [frontend/src/modules/applications/services/prepareInstallRequest.ts](../../../frontend/src/modules/applications/services/web/prepareInstallRequest.web.ts)
+- [frontend/src/modules/applications/tests/prepareInstallRequest.test.ts](../../../frontend/src/modules/applications/tests/prepareInstallRequest.web.test.ts)
+- [frontend/src/modules/applications/services/prepareInstallRequest.ts](../../../frontend/src/modules/applications/services/prepareInstallRequest.web.ts)
 - [frontend/src/modules/applications/ui/web/ApplicationCatalog.tsx](../../../frontend/src/modules/applications/ui/web/ApplicationCatalog.web.tsx)
 
 The included unit tests verify decisions and generated requests/commands.
@@ -57,4 +57,4 @@ Verify valid and invalid direct API requests and the multiline editor.
 
 - [application_load.go](../../../backend/internal/modules/applications/service/application_load.go) — Loads and validates default files before catalog validation.
 - [environment.go](../../../backend/internal/modules/applications/service/environment.go) — Validates structured environment values without performing installation.
-- [useApplicationInstallForm.ts](../../../frontend/src/modules/applications/hooks/web/useApplicationInstallForm.web.ts) — Owns form state and submission; the dialog renders fields and the request service validates the payload.
+- [useApplicationInstallForm.ts](../../../frontend/src/modules/applications/hooks/useApplicationInstallForm.web.ts) — Owns form state and submission; the dialog renders fields and the request service validates the payload.

@@ -1,5 +1,5 @@
-import { useExtensionDrawerContext } from "@/modules/chat/hooks/web/useExtensionDrawerContext.web.ts";
-import { useExtensionDrawerState } from "@/modules/chat/hooks/web/useExtensionDrawerState.web.ts";
+import { useExtensionDrawerContext } from "@/modules/chat/hooks/useExtensionDrawerContext.web.ts";
+import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.web.ts";
 // Hosts one drawer an application registered with `remote.ui.registerDrawer`.
 // The pane, its header and its resize handle belong to the SPA; the application
 // only draws into the body, with DOM APIs, as it does in a slot.
@@ -11,8 +11,8 @@ import type {
   ExtensionDrawerStatus,
   ExtensionDrawerTarget,
 } from "@/modules/applications/models/extension.ts";
-import { EXTENSION_DRAWER_WIDTH } from "@/modules/applications/constants/web/extensions.web.ts";
-import { useExtensionDrawerWidth } from "@/modules/chat/hooks/web/useDrawerWidth.web.ts";
+import { EXTENSION_DRAWER_WIDTH } from "@/modules/applications/constants/extensions.web.ts";
+import { useExtensionDrawerWidth } from "@/modules/chat/hooks/useDrawerWidth.web.ts";
 
 import { Loader } from "@/core/ui/web/icons.web.tsx";
 import { ExtensionDrawerResizeHandle } from "@/modules/chat/ui/web/extensions/ExtensionDrawerResizeHandle.web.tsx";

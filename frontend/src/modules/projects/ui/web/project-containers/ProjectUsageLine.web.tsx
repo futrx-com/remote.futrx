@@ -1,6 +1,6 @@
 import { useUsageFormat } from "@/core/hooks/web/useUsageFormat.web.ts";
 import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
-import type { UsageSummary } from "@/modules/usage/models/web/usage.web.ts";
+import type { UsageSummary } from "@/modules/usage/models/usage.web.ts";
 
 import { Activity } from "@/core/ui/web/icons.web.tsx";
 

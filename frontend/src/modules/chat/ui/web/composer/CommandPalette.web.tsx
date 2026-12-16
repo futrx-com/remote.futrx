@@ -1,8 +1,8 @@
 import { forwardRef } from "preact/compat";
 import { useImperativeHandle } from "preact/hooks";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
-import type { RegisteredSkill } from "@/modules/chat/models/web/skill.web.ts";
-import { useCommandPalette } from "@/modules/chat/hooks/web/useCommandPalette.web.ts";
+import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
+import { useCommandPalette } from "@/modules/chat/hooks/useCommandPalette.web.ts";
 import { CommandPaletteView } from "@/modules/chat/ui/web/composer/CommandPaletteView.web.tsx";
 
 export interface CommandPaletteHandle {

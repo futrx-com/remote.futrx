@@ -1,5 +1,5 @@
 import type { MarketplaceListing } from "@/modules/applications/models/application.ts";
-import type { useMarketplaceActions } from "@/modules/applications/hooks/web/useMarketplaceActions.web.ts";
+import type { useMarketplaceActions } from "@/modules/applications/hooks/useMarketplaceActions.web.ts";
 
 export function ReleaseButton({
   release,

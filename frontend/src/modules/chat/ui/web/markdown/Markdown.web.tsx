@@ -1,24 +1,24 @@
 import { CopyButton } from "@/modules/chat/ui/web/messages/CopyButton.web.tsx";
 import { DataTable } from "./DataTable.web.tsx";
-import { useBidi } from "@/modules/chat/hooks/web/useBidi.web.ts";
-import { useBlockParser } from "@/modules/chat/hooks/web/useBlockParser.web.ts";
-import { useMermaidSupport } from "@/modules/chat/hooks/web/useMermaidSupport.web.ts";
+import { useBidi } from "@/modules/chat/hooks/useBidi.web.ts";
+import { useBlockParser } from "@/modules/chat/hooks/useBlockParser.web.ts";
+import { useMermaidSupport } from "@/modules/chat/hooks/useMermaidSupport.web.ts";
 import { useFile } from "@/core/hooks/web/useFile.web.ts";
-import { useWorkspaceLink } from "@/modules/chat/hooks/web/useWorkspaceLink.web.ts";
-import { useExtractImageSyntax } from "@/modules/chat/hooks/web/useExtractImageSyntax.web.ts";
+import { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.web.ts";
+import { useExtractImageSyntax } from "@/modules/chat/hooks/useExtractImageSyntax.web.ts";
 import { cloneElement } from "preact";
 import { memo } from "preact/compat";
 import { useMemo, useState } from "preact/hooks";
-import { useWorkspaceFileUrl } from "@/modules/applications/hooks/web/useWorkspaceFileUrl.web.ts";
+import { useWorkspaceFileUrl } from "@/modules/applications/hooks/useWorkspaceFileUrl.web.ts";
 
 import { highlightCode } from "@/modules/chat/ui/web/markdown/highlight.web.tsx";
 import {
   createInlineRenderer,
   type InlineRenderContext,
 } from "@/modules/chat/ui/web/markdown/inlineParser.web.tsx";
-import type { MarkdownBlock } from "@/modules/chat/models/web/markdown.web.ts";
+import type { MarkdownBlock } from "@/modules/chat/models/markdown.web.ts";
 
-import { useRevealHeight } from "@/modules/chat/hooks/web/useRevealHeight.web.ts";
+import { useRevealHeight } from "@/modules/chat/hooks/useRevealHeight.web.ts";
 
 import { MermaidBlock } from "@/modules/chat/ui/web/markdown/MermaidBlock.web.tsx";
 

@@ -4,14 +4,14 @@ import type {
   RbacAssignmentInput,
   RbacAssignmentTarget,
   RbacDefinition,
-} from "@/modules/permissions/models/web/rbac.web.ts";
-import { usePermissionEditor } from "@/modules/permissions/hooks/web/usePermissionEditor.web.ts";
+} from "@/modules/permissions/models/rbac.web.ts";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.web.ts";
 import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
 import { AddAssignmentForm } from "@/modules/permissions/ui/web/AddAssignmentForm.web.tsx";
 import {
   INERT_PERMISSION_LABEL,
   PERMISSIONS_EMPTY_COPY,
-} from "@/modules/permissions/constants/web/permissions.web.ts";
+} from "@/modules/permissions/constants/permissions.web.ts";
 import {
   EffectBadge,
   PermissionBadge,

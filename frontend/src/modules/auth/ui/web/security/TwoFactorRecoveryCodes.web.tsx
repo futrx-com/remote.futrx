@@ -1,4 +1,4 @@
-import { useDownloadRecoveryCodes } from "@/modules/auth/hooks/web/useDownloadRecoveryCodes.web.ts";
+import { useDownloadRecoveryCodes } from "@/modules/auth/hooks/useDownloadRecoveryCodes.web.ts";
 import { Download, FileText } from "@/core/ui/web/icons.web.tsx";
 
 export function TwoFactorRecoveryCodes({

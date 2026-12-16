@@ -4,7 +4,7 @@ import type {
   ProjectContainerInfo,
   ProjectMeta,
 } from "@/modules/projects/models/project.ts";
-import type { UsageSummary } from "@/modules/usage/models/web/usage.web.ts";
+import type { UsageSummary } from "@/modules/usage/models/usage.web.ts";
 
 import { Settings } from "@/core/ui/web/icons.web.tsx";
 import { ContainerStateBadge } from "@/modules/projects/ui/web/project-containers/ProjectInfoSection.web.tsx";
