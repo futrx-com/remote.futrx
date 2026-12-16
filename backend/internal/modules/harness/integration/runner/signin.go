@@ -87,6 +87,8 @@ func (s *hostSignIn) binding() (binding auth.Binding, ok bool) {
 	switch {
 	case len(s.manifest.Auth.Methods) == 0:
 		return auth.Binding{}, false
+	case s.method.Kind == adapter.AuthImported:
+		return auth.NewImportBinding(s.manifest.ID, s.accounts), true
 	case s.code != nil:
 		return s.managed(auth.NewCodeBinding(s.manifest.ID, s.code)), true
 	case s.device != nil:

@@ -110,6 +110,7 @@ instructions, and a kind:
 | `AuthDeviceCode` | Runs `Login.Args` and shows the link and code it prints | Files in the CLI home (`Credentials`) |
 | `AuthPastedCode` | Runs `Login.Args`, shows the link, and passes back the code the user pastes | Files in the CLI home |
 | `AuthAPIKey` | Shows `Key`: one or more fields, such as a key and a region | Each field in its own variable for every run, plus fixed `Key.Env` variables |
+| `AuthImported` | Accepts one native provider credential through the write-only account form | The account store owns the login. `ImportedLogin` supplies the vendor, access-only files and renewal. |
 | `AuthExternal` | Shows the instructions; the user signs in inside the CLI | Wherever the CLI keeps it |
 
 Each method also says which variables would override it (`StripEnv`), which
@@ -138,7 +139,7 @@ login file next to its default home rather than in it, such as Claude's
 server's home to beside the container's. A run uses one method, named in
 `LaunchContext.Method` and `Login.Method`.
 
-With `SavedAccounts` on a pasted-code or device-code login, the platform
+With `SavedAccounts` on a pasted-code, device-code or imported login, the platform
 keeps each account's login in its account store. With `Home.ProjectScoped`,
 new project chats share a CLI home per project and account assignment.
 Existing conversation homes remain available for resumes and forks.

@@ -160,11 +160,19 @@ type AccountKeeper interface {
 	SessionFiles(id string) []string
 }
 
+// ImportedLogin identifies the single vendor in a saved CLI login.
+type ImportedLogin interface {
+	ConcurrentLogin
+	ModelProvider(json.RawMessage) string
+}
+
 // Renewal tells the runner how to renew in a private host CLI home. Env
 // applies only to that short-lived command. No secret belongs in its args.
 type Renewal struct {
-	Env []string
-	Run func(context.Context, Machine) error
+	// Exchange renews directly when the native client has no refresh command.
+	Exchange func(context.Context) (json.RawMessage, error)
+	Env      []string
+	Run      func(context.Context, Machine) error
 }
 
 // ConcurrentLogin builds an access-only login for every isolated chat home.
@@ -247,7 +255,9 @@ func Validate(a RemoteHarnessAdapter) error {
 	_, checker := a.(CredentialChecker)
 	_, extensions := a.(ExtensionManager)
 	_, keeper := a.(AccountKeeper)
+	_, imported := a.(ImportedLogin)
 	return errors.Join(
+		require("imported logins", manifest.Auth.has(AuthImported), "ImportedLogin", imported),
 		agree("Platform.Quota", manifest.Features.Platform.Quota, "QuotaReader", quota),
 		agree("Extensions.Kinds", len(manifest.Extensions.Kinds) > 0, "ExtensionManager", extensions),
 		agree("Handoff.NativeCompaction", manifest.Features.Handoff.NativeCompaction, "ContextExporter", exporter),

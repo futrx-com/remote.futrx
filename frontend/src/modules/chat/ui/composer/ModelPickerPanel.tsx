@@ -93,7 +93,13 @@ export function ModelPickerPanel({
   ]
     .filter(Boolean)
     .join(" / ");
-  const rows = modelPickerService.visible(entries, view, query, favorites);
+  const available = modelPickerService.forAccounts(entries, (target) => {
+    const selected = accountFor(target);
+    return accountsForProvider(authProviders, target)?.items.find(
+      (item) => item.id === selected,
+    )?.modelProvider;
+  });
+  const rows = modelPickerService.visible(available, view, query, favorites);
   const [highlight, setHighlight] = useState(() =>
     Math.max(
       0,

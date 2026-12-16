@@ -48,8 +48,21 @@ func TestGlobalSettingsRoutes(t *testing.T) {
 	global := options.OpenGlobal(dir, catalog, nil)
 	for _, d := range catalog.Descriptors() {
 		schema, _, err := options.OpenGlobal(dir, catalog, runnerPolicy{allow: true}).View(t.Context(), d.ID)
-		if err != nil || len(schema) == 0 {
-			t.Fatalf("%s missing controls: %v", d.ID, err)
+		if err != nil {
+			t.Fatalf("%s settings: %v", d.ID, err)
+		}
+		switch d.ID {
+		case service.ProviderOpenCode, service.ProviderDeepSeek, service.ProviderPi:
+			// These adapters support saved accounts but declare no global controls yet.
+			body := request(true, "GET", string(d.ID), "", 200)
+			if len(schema) != 0 || !strings.Contains(body, `"fields":[]`) {
+				t.Fatalf("%s unexpected settings: %s", d.ID, body)
+			}
+			request(true, "PUT", string(d.ID), `{"tools.web_search":true}`, 400)
+		default:
+			if len(schema) == 0 {
+				t.Fatalf("%s missing controls", d.ID)
+			}
 		}
 	}
 	values, err := global.LaunchValues(t.Context(), "codex")

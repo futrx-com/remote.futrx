@@ -16,12 +16,15 @@ The preference is saved to your Remote user settings. Wait for the **Saved** sta
 
 ## Harnesses
 
-For an administrator, the **Harnesses** list is generated from the server's
-ordered harness catalog. **Built-in** opens first and
-lists the harnesses Remote ships with (Claude, Codex, Kimi, Antigravity).
-**Model providers** lists the providers you have added to run Claude Code
-or Codex with other models. **Run settings** lists each harness with a saved
-account or API key once.
+Administrators see three tabs under **Settings → Harnesses**.
+
+- **Built-in** opens first and lists Claude, Codex, Kimi, OpenCode,
+  DeepSeek Harness, Pi and Antigravity in server catalog order.
+- **Model providers** lists the providers you have added to run Claude Code
+  or Codex with other models.
+- **Run settings** lists each harness with a saved account or API key once.
+  The available controls depend on the harness.
+
 Each card uses the module label, authentication mode, current normalized
 status, and provider-owned instructions. Managed authorization-code and device
 flows expose the appropriate controls; external providers show their sign-in
@@ -131,6 +134,23 @@ decides how much its models reason.
 **MiniMax (Claude)** and **MiniMax (Codex)** take a Token Plan (`sk-cp-…`) or
 a pay-as-you-go key; for a Token Plan key, Remote shows the plan's limits in
 **Usage**.
+
+### Connect OpenCode, Pi or DeepSeek Harness
+
+1. In **Settings → Harnesses → Built-in**, choose **Add account** under the harness and enter a label.
+2. For OpenCode or Pi, enter the provider ID and literal API key together, such as `anthropic:YOUR_KEY`. DeepSeek Harness takes the key alone.
+3. Choose **Save account**, then assign it to a user under **Settings → Users**.
+
+For ChatGPT subscriptions, OpenCode and Pi also accept a dedicated OAuth login.
+Paste only the matching entry from the CLI’s `auth.json`, including its outer
+braces, into the password field. The provider ID is `openai` for OpenCode or
+`openai-codex` for Pi. Keep that login exclusive to Remote so another CLI
+cannot rotate its refresh token. Other OAuth providers are unsupported.
+Remote checks the format on import. The provider checks the credential on use.
+
+Choose the account in the chat picker to see its models. Independent chats in
+one project share a session directory for that assignment. A shared container's
+root user can still read the access credentials in those directories.
 
 ### Connect Kimi
 

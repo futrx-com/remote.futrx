@@ -14,7 +14,9 @@ import (
 // OptionSet, the MCP servers Remote gives it, checked with
 // MCPServers.Validate, and its compaction rules.
 type Run struct {
-	Request service.RunRequest
+	// ModelProvider pins a multi-provider CLI to the assigned vendor.
+	ModelProvider string
+	Request       service.RunRequest
 	// Message is the first turn's full input, checked with
 	// Message.Validate. Request.Prompt holds its text alone.
 	Message    Message

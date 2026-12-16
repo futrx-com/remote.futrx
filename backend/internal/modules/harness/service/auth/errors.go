@@ -25,6 +25,7 @@ var (
 )
 
 var (
+	ErrInvalidImport          = errors.New("use provider:key or one supported auth.json entry")
 	ErrAPIKeyRequired         = errors.New("API key is required")
 	ErrAPIKeyRejected         = errors.New("API key is invalid or unauthorized")
 	ErrAPIKeyStoreUnavailable = errors.New("API key store is unavailable")
