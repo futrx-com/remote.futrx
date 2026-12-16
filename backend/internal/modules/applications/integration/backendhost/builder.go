@@ -3,6 +3,8 @@ package backendhost
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -13,19 +15,20 @@ import (
 	"strings"
 	"sync"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
-// Builder turns an application's backend/ composition root and its host
-// packages into an executable, caching the result by a fingerprint of
-// everything that went into it.
-//
-// The catalog ships source rather than binaries because it is embedded in the
-// server and has to stay portable across the architectures a server runs on.
-// Compiling once per application build and caching by fingerprint keeps the cost off
-// every install: a cold build takes seconds, a warm one is a stat.
+// SourceCatalog exposes author source only to development tools.
+type SourceCatalog interface {
+	BackendSource(applicationID string) (fs.FS, bool)
+}
+
+// Builder manages the executable cache. The runtime materializes verified
+// bin/host bytes. Only development hosts invoke Build to compile author source
+// and cache the result by input fingerprint.
 type Builder struct {
 	root    string
 	goTool  string
@@ -61,6 +64,18 @@ type buildPlan struct {
 	backendModule string
 	sdkModule     string
 	entry         string
+}
+
+// NewDevelopment compiles local author fixtures for SDK and validation tests.
+func NewDevelopment(root string, catalog SourceCatalog, options Options) *Host {
+	builder := NewBuilder(root, options.GoTool, options.Environ)
+	return newHost(root, builder, options, func(ctx context.Context, id string) (string, error) {
+		source, ok := catalog.BackendSource(id)
+		if !ok {
+			return "", fmt.Errorf("%w: %s ships no backend source", applications.ErrNoBackend, id)
+		}
+		return builder.Build(ctx, id, source)
+	})
 }
 
 // sharedInputs reads and hashes the inputs every application builds
@@ -147,8 +162,8 @@ func (b *Builder) Build(ctx context.Context, applicationID string, source fs.FS)
 	return binary, nil
 }
 
-// backendEntry selects the canonical root executable when root Go source is
-// present. api/ remains a compatibility entry point for older uploaded apps.
+// backendEntry selects the root Go program for development builds and supports
+// api/ as a legacy entry point.
 func backendEntry(source fs.FS) string {
 	entries, err := fs.ReadDir(source, ".")
 	if err == nil {
@@ -204,14 +219,8 @@ func (b *Builder) compile(ctx context.Context, plan buildPlan) error {
 		return fmt.Errorf("create binary directory: %w", err)
 	}
 
-	// -trimpath keeps the fingerprint honest: without it the binary would
-	// embed the build directory's name, which contains the fingerprint.
-	//
-	// -buildvcs=false because this tree is generated, never checked out: there
-	// is no revision to stamp. Left on, the toolchain probes for a repository
-	// anyway and fails the whole build on a host where that probe errors
-	// instead of reporting "no repository" — which would make every backend
-	// uninstallable for a reason that has nothing to do with the backend.
+	// The generated tree has no revision. Omit VCS stamping and strip the
+	// fingerprinted build path for reproducible fixture binaries.
 	arguments := []string{"build", "-v", "-trimpath", "-buildvcs=false", "-o", plan.binary + ".tmp", plan.entry}
 	offlineOutput, offlineErr := runGo(ctx, goTool, source, goEnv(b.environ, b.root, true), arguments)
 	if offlineErr != nil {
@@ -266,18 +275,26 @@ func runGo(ctx context.Context, goTool, dir string, env, arguments []string) (st
 // contain a dash: matching on the "<applicationID>-" prefix alone would let application
 // "s3" delete "s3-disk"'s current binary. Only the last segment is the
 // fingerprint, so the name is split there and the head compared whole.
-func (b *Builder) pruneStale(applicationID, keep string) {
+func (b *Builder) pruneStale(applicationID, keep string) error {
 	entries, err := os.ReadDir(b.binaryDir())
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
-		return
+		return err
 	}
 	for _, entry := range entries {
 		name := entry.Name()
 		if name == keep || !isBinaryOf(name, applicationID) {
 			continue
 		}
-		_ = os.Remove(filepath.Join(b.binaryDir(), name))
+		if entry.Type().IsRegular() {
+			if err := os.Remove(filepath.Join(b.binaryDir(), name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+		}
 	}
+	return nil
 }
 
 // isBinaryOf reports whether a file in the binary directory is a compiled copy
@@ -285,11 +302,18 @@ func (b *Builder) pruneStale(applicationID, keep string) {
 // compile can leave behind, which belongs to the same application and is equally
 // stale.
 func isBinaryOf(name, applicationID string) bool {
-	dash := strings.LastIndex(strings.TrimSuffix(name, ".tmp"), "-")
-	if dash < 0 {
+	stem := strings.TrimSuffix(name, ".tmp")
+	dash := strings.LastIndexByte(stem, '-')
+	if dash < 0 || stem[:dash] != applicationID {
 		return false
 	}
-	return name[:dash] == applicationID
+	// Legacy builds use 16 hex characters. Signed releases use full SHA-256.
+	suffix := stem[dash+1:]
+	if len(suffix) != 16 && len(suffix) != 2*sha256.Size {
+		return false
+	}
+	_, err := hex.DecodeString(suffix)
+	return err == nil
 }
 
 // backendModuleFile is the go.mod compiled for an application's backend. Its
@@ -340,4 +364,21 @@ require (
 		applications.GoPluginModule, b.pins.require(applications.GoPluginModule, applications.GoPluginFallbackVersion),
 		b.pins.indirectBlock(api.ModulePath, applications.GoPluginModule),
 	)
+}
+
+// materialize replaces any stale or damaged executable atomically. The cache
+// never supplies the bytes for a new launch of a precompiled release.
+func (b *Builder) materialize(id string, data []byte) (string, error) {
+	unlock := b.locks.lock(id)
+	defer unlock()
+	if err := os.MkdirAll(b.binaryDir(), 0700); err != nil {
+		return "", err
+	}
+	name := fmt.Sprintf("%s-%x", id, sha256.Sum256(data))
+	binary := filepath.Join(b.binaryDir(), name)
+	if err := corestorage.ReplaceFile(binary, data, 0700); err != nil {
+		return "", err
+	}
+	b.pruneStale(id, name)
+	return binary, nil
 }

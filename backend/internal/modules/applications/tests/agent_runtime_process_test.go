@@ -47,8 +47,7 @@ func (c svcSourceCatalog) BackendSource(id string) (fs.FS, bool) {
 	return c.source, id == c.application.ID
 }
 
-// svcGoTool locates the toolchain the backend host would compile with, or
-// reports that there is none.
+// svcGoTool finds the compiler for the development host used by these tests.
 func svcGoTool() (string, error) {
 	if configured := strings.TrimSpace(os.Getenv("REMOTE_APPLICATION_GO")); configured != "" {
 		if _, err := os.Stat(configured); err != nil {
@@ -75,7 +74,7 @@ var (
 // svcNewBackendHost builds a process host that compiles with the real
 // toolchain, skipping the test in -short mode or without one. Its build cache
 // is the toolchain's own GOCACHE, so a fresh root does not recompile the SDK.
-func svcNewBackendHost(t *testing.T, catalog backendhost.Catalog, options backendhost.Options) *backendhost.Host {
+func svcNewBackendHost(t *testing.T, catalog backendhost.SourceCatalog, options backendhost.Options) *backendhost.Host {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("compiles a backend with the Go toolchain")
@@ -98,7 +97,7 @@ func svcNewBackendHost(t *testing.T, catalog backendhost.Catalog, options backen
 	}
 	options.GoTool = os.Getenv("REMOTE_APPLICATION_GO")
 	options.Environ = os.Environ
-	host := backendhost.New(root, catalog, options)
+	host := backendhost.NewDevelopment(root, catalog, options)
 	t.Cleanup(host.Shutdown)
 	return host
 }

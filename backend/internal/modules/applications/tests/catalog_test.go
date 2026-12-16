@@ -9,18 +9,14 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
-// The shipped catalog and the fixture catalog are held to the same rules, so an
-// application distributed outside this repository is checked exactly as one
-// embedded in it.
+// Check the empty production base and a populated development fixture with the
+// development loader.
 func TestRegistryLoadsCatalog(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		load func() (*service.Catalog, error)
-		// wantApplications is false for the shipped catalog: this repository holds
-		// the format, not the apps, so applications/ may legitimately contain only
-		// docs/. What is still worth asserting there is that such a catalog
-		// loads at all rather than failing startup. The fixture catalog is the
-		// one that must be non-empty — it exists to carry the invariants.
+		// Only the fixture must contain applications. An empty base is valid
+		// before an administrator adds marketplace releases.
 		wantApplications bool
 	}{
 		{"shipped", func() (*service.Catalog, error) { return service.NewCatalog(service.EmbeddedCatalog(), nil) }, false},

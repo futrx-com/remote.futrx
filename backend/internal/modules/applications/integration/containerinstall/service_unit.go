@@ -82,18 +82,23 @@ func (u serviceUnits) start(ctx context.Context, spec service.InstallSpec) error
 	return nil
 }
 
-// removeFiles removes the unit, its idle declaration and its configuration,
-// best effort.
-func (u serviceUnits) removeFiles(ctx context.Context, spec service.InstallSpec) {
-	unitService := spec.Application.Service
-	if unitService == nil {
-		return
+// removeFiles deletes only files managed by the unit publisher.
+func (u serviceUnits) removeFiles(ctx context.Context, spec service.InstallSpec) error {
+	name := spec.Application.ServiceName()
+	if name == "" {
+		return nil
 	}
-	configDir := path.Join(applications.ServiceConfigRoot, unitService.Name)
-	_, _ = u.cli.exec(ctx, spec.Instance.ContainerName, nil, applications.ContainerControlTimeout, "rm", "-f",
-		serviceUnitPath(unitService.Name), path.Join(applications.WorkspaceIdleRoot, unitService.Name))
-	_, _ = u.cli.exec(ctx, spec.Instance.ContainerName, nil, applications.ContainerControlTimeout, "rm", "-rf", configDir)
-	_, _ = u.cli.exec(ctx, spec.Instance.ContainerName, nil, applications.ContainerControlTimeout, "systemctl", "daemon-reload")
+	dir := path.Join(applications.ServiceConfigRoot, name)
+	for _, cmd := range [][]string{
+		{"rm", "-f", serviceUnitPath(name), path.Join(applications.WorkspaceIdleRoot, name), path.Join(dir, "environment"), path.Join(dir, ".environment.sha256"), path.Join(dir, ".unit.sha256"), path.Join(dir, ".idle.sha256")},
+		{"sh", "-ec", `if [ -d "$1" ]; then rmdir --ignore-fail-on-non-empty -- "$1"; fi`, "remove-service-dir", dir},
+		{"systemctl", "daemon-reload"},
+	} {
+		if _, err := u.cli.exec(ctx, spec.Instance.ContainerName, nil, applications.ContainerControlTimeout, cmd...); err != nil {
+			return fmt.Errorf("remove service %s: %w", name, err)
+		}
+	}
+	return nil
 }
 
 // serviceEnvironment renders the service's environment file: each declared

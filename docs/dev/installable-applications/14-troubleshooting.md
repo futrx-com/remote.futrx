@@ -211,8 +211,7 @@ cases:
 | script output ends mid-`apt-get` | no network in the container, or the 8-minute timeout was hit |
 
 An application without infrastructure never touches LXD, which is why the UI
-and backend-only fixtures install anywhere. An application with `backend/` does
-need a Go toolchain.
+and backend-only fixtures install anywhere. Marketplace backends ship as executables. Only development builds of source fixtures need a Go toolchain.
 
 ## My application's backend will not start
 
@@ -221,9 +220,8 @@ fails the install.
 
 | Message | Cause |
 |---|---|
-| `no Go toolchain found` | the server has no `go`. Install one, or set `REMOTE_APPLICATION_GO` to its path. |
-| `compile backend "x": …` | your source does not compile. The compiler's output is in the message; the generated build directory is kept at `<dataDir>/applications/build/<application>-<fingerprint>/` so you can look at exactly what it tried to build. |
-| `module lookup disabled by GOPROXY=off` in the offline attempt only | normal — the host retries with the network. If the *second* attempt also failed, the message shows both. |
+| `missing verified binary release` | Check the [one-time migration](16-uploaded-packages.md#one-time-upgrade-from-source-packages) before retrying. |
+| `incompatible target` | The package targets a different platform. Install the matching marketplace release. |
 | `backend x reports contract version 2, this server speaks 1` | the backend was written against a different `applications.APIVersion`. Rebuild the catalog. |
 | `start backend x: … handshake` | the backend exited before completing the handshake. It is almost always a `panic` in `main` before `rpc.Serve`, or a `Serve` call that was never reached. |
 | `initialize backend x: …` | your `Init` returned an error. |

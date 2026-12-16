@@ -82,9 +82,8 @@ func WithClock(now func() time.Time) Option {
 	}
 }
 
-// WithProtectedPort reserves ports declared by installed application catalogs
-// from anonymous preview sharing. The callback is evaluated at each request so
-// uploaded package changes take effect without rebuilding the share service.
+// WithProtectedPort checks the current application catalog on each request so
+// package updates immediately change which ports are reserved.
 func WithProtectedPort(protected func(int) bool) Option {
 	return func(s *Service) { s.protectedPort = protected }
 }

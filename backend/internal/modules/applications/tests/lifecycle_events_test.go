@@ -114,8 +114,8 @@ func TestApplicationLifecycleDoesNotPublishFailedOperations(t *testing.T) {
 	}
 }
 
-// A package reaches the store only through the marketplace now, so the two
-// uploads are two applications of the same published release.
+// Apply the same fixture twice. The fake store reports an addition first and a
+// replacement on the second call.
 func TestApplicationCatalogLifecycleDistinguishesAddUpdateAndDelete(t *testing.T) {
 	publisher := &svcRecordingPublisher{}
 	catalog := &svcRecordingCatalog{}

@@ -140,9 +140,44 @@ describe("application presentation", () => {
     );
   });
 
+  it("explains managed cleanup even without a custom script", () => {
+    const app = application({ container: true });
+    app.container = { buildVersion: "1" };
+    assert.match(
+      uninstallConsequence(instance(), app),
+      /deletes the app’s managed commands, including local edits and replacements/,
+    );
+  });
+
+  it("warns about skills and commands even after a release drops them", () => {
+    const copy = instance({
+      containerBuildVersion: "old",
+      managedSkills: true,
+    });
+    assert.match(
+      uninstallConsequence(copy, application()),
+      /managed commands and skills, including local edits/,
+    );
+    const app = application({ backend: true });
+    app.skills = ["demo"];
+    assert.match(
+      uninstallConsequence(instance(), app),
+      /managed skills, including local edits/,
+    );
+  });
+
+  it("warns about a dedicated container even without a host port", () => {
+    const message = uninstallConsequence(
+      instance({ scope: "global" }),
+      application({ container: true }),
+    );
+    assert.match(message, /dedicated container/);
+    assert.doesNotMatch(message, /port/i);
+  });
+
   it("still reports the released port for a service", () => {
     const message = uninstallConsequence(
-      instance(),
+      instance({ containerName: "project-1" }),
       application({ container: true, port: true }),
     );
     assert.match(message, /127\.0\.0\.1:5433/);
@@ -154,10 +189,8 @@ describe("application presentation", () => {
   });
 });
 
-// The uploader is shown wherever an admin manages applications — Settings and
-// every project — but one catalog serves both, and a package installs only
-// where it says it does. These two lines are what stop the page a package is
-// listed on from implying an answer the app never gave.
+// Settings and project views share a server catalog. Scope labels must
+// describe where a package can be installed regardless of the current view.
 describe("package scope", () => {
   function pkg(scopes: AppPackage["scopes"]): AppPackage {
     return { id: "p", name: "P", scopes, size: 0, sha256: "", uploadedAt: 0 };

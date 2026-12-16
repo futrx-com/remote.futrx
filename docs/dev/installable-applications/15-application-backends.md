@@ -1,10 +1,8 @@
 # 15 — Application backends
 
-An application can ship a `backend/` directory of Go source with its executable
-at the root. The server builds it with its importable child packages, runs the
-resulting executable as a separate process, and forwards HTTP calls to it — so an
-application can add a **server-side feature**, and its `ui/` can call that
-feature, without any change to the Remote codebase.
+Authors write Go source under `backend/`. The marketplace builds the host
+executable before distribution. Remote launches the verified `bin/host`
+as a separate process and forwards HTTP calls from the application's UI.
 
 Backends can also opt into background recovery, normal agent-turn execution,
 and application-defined agent tools. See
@@ -132,11 +130,9 @@ accidentally enter the host binary through a broad `./...` build.
 `backend/container/` is a separate, optional execution context. A root main
 package there is built as one binary named after the application ID.
 Alternatively, each immediate `backend/container/cmd/<binary>/` package is
-built as a separately named binary. In both layouts the source is copied into
-and built inside LXD, and the executable package requires only `package main`
-and `func main()`. If a `cmd/*` package exists, Remote builds the discovered
-`cmd/*` packages rather than the root as an executable. Remote owns the module
-fallback, packaging, toolchain, installation, and build marker. See the
+built as a separately named binary. The marketplace packages the resulting
+commands under `bin/container/`. Remote installs those commands into the
+container and records their identity for cleanup. See the
 [container-side Go program layout](04-install-scripts.md#container-side-go-programs).
 
 ## The contract
@@ -435,41 +431,24 @@ does not. An application can narrow that itself:
 "backend": { "access": "admin" }
 ```
 
-## What the server does with your source
+## How Remote launches a backend
 
-Nothing is compiled until an application with a `backend/` executable is installed.
-Then, on install — and on start, and on the first call after a restart:
+The server and the offline migration use the same [signed marketplace](16-uploaded-packages.md#using-a-compiled-release-feed).
+Remote selects the release for the host CPU and checks the archive against the
+signed digest. On catalog load it checks the extracted `bin/host` against the
+package receipt and validates the static Linux executable.
 
-```
-1. select        backend/ root plus child host packages; exclude backend/container/
-2. fingerprint   sha256(selected host source + SDK source + generated go.mod + Go version)
-3. cache hit?    <dataDir>/backends/bin/<application>-<fingerprint>   → skip to 6
-4. materialize   <dataDir>/backends/build/<application>-<fingerprint>/
-                   src/main.go      executable composition root
-                   src/api/         imported request package, when present
-                   src/lifecycle/   imported event package, when present
-                   src/go.mod       generated application-specific module
-                   sdk/             pkg/applications, as a generated module
-5. compile       go build -trimpath ., offline first, network only as a fallback
-6. launch        one process per instance, over hashicorp/go-plugin
-7. Describe      version and subscriber-capability check
-8. BindEvents    core binds Runtime.Events when the manifest declares publishers
-9. Init          the instance
-```
+Remote writes the verified bytes to
+`<dataDir>/applications/bin/<application>-<sha256>`. Instances share this
+executable. Each runs in a separate child process with its own
+`<dataDir>/applications/data/<instanceID>/`. At launch Remote checks the RPC
+contract and subscriber capabilities, binds declared event publishers and
+calls `Init`.
 
-Steps 4–5 happen once per source change; every later start is a `stat` and a
-handshake. The build directory is removed on success and **kept on failure**,
-so you can look at exactly what did not compile.
+### Development builds
 
-### Why source and not binaries
-
-The catalog is embedded in the server binary with `//go:embed`, and a server
-runs on whatever architecture it runs on. Shipping source keeps one catalog
-portable across all of them, and keeps a backend reviewable as a diff rather
-than as a blob. The cost is a Go toolchain on the server, which the installer
-already provides.
-
-### Dependencies
+Only the development harness compiles backend source locally. It needs a Go
+toolchain. The server has no compiler fallback or marketplace override.
 
 A backend may import the **standard library**, **this SDK**, and its own sibling
 host packages. Remote generates `backend/` as a module named
@@ -486,42 +465,17 @@ third-party module, the honest answer today is to vendor the code into an
 importable child package under `backend/` or add the dependency to the
 server.
 
-### Where things live
-
-```
-<dataDir>/applications/
-  bin/<application>-<fingerprint>     compiled backend, shared by every instance
-  build/<application>-<fingerprint>/  generated module, kept only after a failure
-  build-cache/                  GOCACHE for backend builds
-  home/                         fallback HOME, and therefore module cache,
-                                when the service runs without one
-  data/<instanceID>/            one instance's DataDir
-```
-
-`home/` appears only when the server process has no `HOME` — a systemd unit
-without one, typically. It matters because it is then also the module cache, so
-the first backend build on that server downloads its dependencies instead of
-finding them in the cache the server's own build left behind. Give the service a
-`HOME` and the offline path works from the first install.
-
-### No toolchain, no backend
-
-A server with no Go toolchain installs and runs everything else normally; an
-application with a `backend/` executable reports the missing toolchain on its installed row. Set
-`REMOTE_APPLICATION_GO` to point at a specific `go` binary if it is somewhere
-unusual.
-
 ## Lifecycle
 
 | Action | The backend process | Its `DataDir` |
 |---|---|---|
-| Install | compiled and started | created |
+| Install | started from the verified executable | created |
 | Stop | killed | kept |
 | Start | started again | kept |
 | Uninstall | killed | **deleted** |
 | Server restart | restored at startup when `backend.background` is true; otherwise on the next call or event | kept |
 | Crash | recovered by the 15-second background sweep when opted in; otherwise on the next call or event | kept |
-| Package replacement (a new marketplace release) | every old process is killed; the next call, event, or eligible background recovery compiles the current package | kept |
+| Package replacement (a new marketplace release) | Remote stops the old processes. The next call, event, or eligible background recovery starts the new executable | kept |
 
 Stop is the useful one: it is how a user turns a backend off without losing
 what it stored.
@@ -542,7 +496,7 @@ recovery mode. Anything that must survive belongs in `DataDir`.
 | A route panics | the call fails, with the panic message | it keeps running |
 | A route never returns | the call fails on the application's `timeoutMs` | it keeps running |
 | The process dies | the call fails | it is replaced on the next call/event or eligible background sweep |
-| The source does not compile | install or start fails, with the compiler's output | there is no process |
+| The executable fails verification | the package is rejected | Remote never launches the rejected executable |
 | The contract version mismatches | start fails, saying both versions | the process is killed |
 
 `timeoutMs` defaults to 15000 and is per call. Any nonnegative manifest value is
@@ -556,18 +510,13 @@ request normally.
 `backend/main.go`, its imported child packages such as `backend/api/` and
 `backend/lifecycle/`, and `ui/` install nothing in a container and work on a
 host with no container runtime. The host packages become one executable and
-one process. Add
-`backend/container/` for Go commands built in LXD, and `infra/install.sh` only
-for additional custom provisioning; the host backend can coordinate that
-software and its UI can expose it to the user.
+one process per instance. Add `backend/container/` for commands that run in
+LXD and `infra/install.sh` for additional provisioning.
 
 ## Why net/rpc rather than gRPC
 
-hashicorp/go-plugin offers both. Backends here are Go programs compiled from a
-catalog embedded in this server, so there is no second language for a neutral
-protocol to serve, and net/rpc keeps a backend's dependencies to this SDK and
-the standard library — no protobuf, no code generation, no checked-in
-`.pb.go`.
+hashicorp/go-plugin offers both. The host and the backend both use Go.
+The net/rpc transport needs only the SDK and the standard library.
 
 The whole transport is
 [`pkg/applications/rpc`](../../../backend/pkg/applications/rpc/rpc.go).

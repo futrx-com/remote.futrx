@@ -178,9 +178,8 @@ func (h *Handler) handleResource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// /api/applications/packages[/<id>] manages uploaded application packages.
-	// It is checked before the instance parser below so "packages" can never be
-	// read as an instance id.
+	// Match package listing and removal before parsing instance routes so
+	// packages can never be mistaken for an instance ID.
 	if rest == "packages" || strings.HasPrefix(rest, "packages/") {
 		h.handlePackages(w, r, rest)
 		return

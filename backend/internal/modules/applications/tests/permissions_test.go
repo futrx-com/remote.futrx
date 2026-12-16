@@ -211,8 +211,8 @@ func TestPermissionDefinitionsMapping(t *testing.T) {
 	}
 }
 
-// fstestCatalog loads raw as the manifest of a built-in application "example"
-// that ships a backend.
+// fstestCatalog loads raw as the manifest of a development fixture with a host
+// backend.
 func fstestCatalog(t *testing.T, raw string) *service.Catalog {
 	t.Helper()
 	files := minimalCatalog(raw)

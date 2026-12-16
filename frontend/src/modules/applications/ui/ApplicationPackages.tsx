@@ -88,8 +88,9 @@ function RemovalConsequences({
           <span class="mt-2 block">Uninstalling first removes:</span>
           <InstallLocations installs={installs} projectNames={projectNames} />
           <span class="mt-2 block">
-            Anything those copies provisioned in a container — a database and
-            its data included — goes with them.
+            Remote deletes dedicated containers and their data. In projects, it
+            removes managed commands and skills, including local edits and
+            replacements.
           </span>
         </>
       )}

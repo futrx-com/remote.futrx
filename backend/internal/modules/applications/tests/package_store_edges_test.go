@@ -149,9 +149,8 @@ func TestReleaseMustMatchItsPublishedIdentity(t *testing.T) {
 	}
 }
 
-// The listing shows every stored application directory, newest upload first
-// and by id among equals, whatever its metadata says; anything else in the
-// directory is not a package. Removing an id that cannot be one finds nothing.
+// List includes directories with missing metadata and sorts by timestamp, then
+// ID.
 func TestPackageListingOrderAndStrayEntries(t *testing.T) {
 	root := t.TempDir()
 	write := func(name, contents string) {
@@ -175,7 +174,7 @@ func TestPackageListingOrderAndStrayEntries(t *testing.T) {
 	write("meta/corrupt.json", `{`)
 	write("applications/stray.txt", "not a package\n")
 	write("applications/Not_An_ID/application.json", "{}")
-	// A crashed upload's leftovers are cleared when the store opens.
+	// Opening the store clears interrupted writes.
 	write("staging/upload-crashed/contents/application.json", "{}")
 
 	store, err := storage.NewPackageStore(root, service.CatalogPackageReader{})
@@ -200,8 +199,7 @@ func TestPackageListingOrderAndStrayEntries(t *testing.T) {
 	}
 }
 
-// A store whose directory cannot be created, or whose staging area vanished
-// under it, reports that instead of accepting uploads.
+// An unusable package or staging directory must fail the write.
 func TestPackageStoreReportsAnUnusableDirectory(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(file, nil, 0o600); err != nil {

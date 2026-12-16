@@ -74,11 +74,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}
-	// Application packages — marketplace releases an administrator added —
-	// live in the server's state directory, not in the binary and not in the
-	// checkout. That is what makes them survive an
-	// update: updating replaces the program and its built-in catalog, and never
-	// touches this directory or the instances installed from it.
+	// Open the persistent package store after offline migrations have
+	// completed. The runtime catalog checks each release against its binary
+	// receipt.
 	appRegistry, err := applicationsservice.OpenCatalog(applicationsservice.EmbeddedCatalog(), cfg.DataDir)
 	if err != nil {
 		log.Fatalf("load application catalog: %v", err)
@@ -86,16 +84,8 @@ func main() {
 	// This dynamic bus is the one process-wide boundary shared by core lifecycle
 	// publishers and manifest-declared application publishers/subscribers.
 	applicationEvents := coreevents.NewApplicationBus(ctx)
-	// Application backends are compiled from the catalog's embedded Go source and
-	// run as child processes. Their binaries and per-instance data live beside
-	// the rest of the server's state so an uninstall leaves nothing behind.
-	appBackends := newApplicationBackends(
-		filepath.Join(cfg.DataDir, applications.StoreDir),
-		appRegistry,
-		cfg.ApplicationGoTool,
-		os.Environ,
-		applicationEvents,
-	)
+	// The runtime only starts verified executables from the package store.
+	appBackends := newApplicationBackends(filepath.Join(cfg.DataDir, applications.StoreDir), appRegistry, applicationEvents)
 	// Backends a previous server left running (it crashed or was killed before
 	// it could stop them) are unreachable now; stop them before any launches.
 	if stopped := appBackends.StopLeftovers(); stopped > 0 {

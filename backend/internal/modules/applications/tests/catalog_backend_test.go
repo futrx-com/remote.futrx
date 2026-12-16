@@ -43,8 +43,8 @@ func loadApplicationBackend(t *testing.T, files map[string]string, declared stri
 	return application.Backend, nil
 }
 
-// The backend/ directory opts an application in, exactly as ui/ does, so an application
-// with no directory and no declaration simply has no backend.
+// A development tree without host source or a backend declaration has no
+// host backend.
 func TestLoadApplicationBackendIsOptional(t *testing.T) {
 	backend, err := loadApplicationBackend(t, nil, "")
 	if err != nil {
@@ -109,8 +109,8 @@ func TestLoadApplicationBackendAcceptsLegacyTimeoutAboveRuntimeMaximum(t *testin
 	}
 }
 
-// Every rejection here is a compiler error the server would otherwise hit at
-// install time, on a machine where nobody is watching.
+// The development loader rejects malformed host source before the fixture
+// builder invokes Go.
 func TestLoadApplicationBackendRejectsBrokenLayouts(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -241,8 +241,8 @@ func TestLoadApplicationBackendAllowsTestFilesAndAssets(t *testing.T) {
 	}
 }
 
-// Backend source is compiled, never served. The registry hands out the whole
-// subtree or nothing, and only for applications that actually declare a backend.
+// Only the development builder reads host source. UI requests cannot access
+// the backend tree.
 func TestRegistryBackendSource(t *testing.T) {
 	r := testRegistry(t)
 	source, ok := r.BackendSource(fixtureBackend)

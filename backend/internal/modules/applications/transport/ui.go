@@ -64,13 +64,9 @@ func (u *uiRoutes) serveAsset(w http.ResponseWriter, r *http.Request, rest strin
 		coretransport.SendErr(w, http.StatusNotFound, "asset not found")
 		return
 	}
-	// Extension assets are compiled into the binary, so their content changes
-	// only when the server does — but nothing about a URL says so. A timed
-	// cache would therefore serve a stale extension for its whole lifetime
-	// after a rebuild, which for an ES module the SPA imports means an author
-	// editing ui/ sees their old code and no way to tell. Revalidating against
-	// a content ETag keeps the cache and makes a rebuild visible on reload;
-	// the cost is a conditional request that answers 304 from memory.
+	// Package updates can change extension assets without changing their URLs.
+	// Revalidate the content ETag on reload so browsers reuse unchanged files
+	// and fetch new bytes after replacement.
 	etag := uiAssetETag(data)
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "private, no-cache")

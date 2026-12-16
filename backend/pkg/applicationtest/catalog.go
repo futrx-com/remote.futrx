@@ -23,8 +23,8 @@ import (
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
-// Registry loads the catalog compiled into this build through Remote's real
-// catalog loader, failing the test when it does not load.
+// Registry loads the source catalog embedded by the test build using the
+// development loader and fails the test on invalid input.
 func Registry(t *testing.T) *applicationsservice.Catalog {
 	t.Helper()
 	registry, err := applicationsservice.NewCatalog(applicationsservice.EmbeddedCatalog(), nil)
@@ -34,8 +34,8 @@ func Registry(t *testing.T) *applicationsservice.Catalog {
 	return registry
 }
 
-// BackendRoutes builds and starts the app through Remote's generated host
-// module, then compares the advertised routes with the app-owned contract.
+// BackendRoutes compiles and launches the development fixture, then checks the
+// routes it advertises against the expected routes.
 func BackendRoutes(t *testing.T, id string, want []string) {
 	t.Helper()
 	if testing.Short() {
@@ -55,7 +55,7 @@ func BackendRoutes(t *testing.T, id string, want []string) {
 	if !ok || app.Backend == nil {
 		t.Fatalf("%s has no backend", id)
 	}
-	host := backendhost.New(t.TempDir(), registry, backendhost.Options{GoTool: goTool, Environ: os.Environ})
+	host := backendhost.NewDevelopment(t.TempDir(), registry, backendhost.Options{GoTool: goTool, Environ: os.Environ})
 	t.Cleanup(host.Shutdown)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
