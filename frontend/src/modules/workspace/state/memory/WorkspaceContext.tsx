@@ -103,11 +103,11 @@ export function WorkspaceProvider({
   const createChat = useCallback(
     async (projectId?: string): Promise<ChatMeta> => {
       const chat = await chatApi.create(
-        createChatInput(settings, projectId, agentAuth.providers),
+        createChatInput(settings, projectId, agentAuth.providers, data.chats),
       );
       return activateNewChat(chat);
     },
-    [settings, agentAuth.providers, activateNewChat],
+    [settings, agentAuth.providers, data.chats, activateNewChat],
   );
 
   const deleteChat = useCallback(async (chatId: string) => {

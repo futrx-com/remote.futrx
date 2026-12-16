@@ -169,6 +169,23 @@ fi
 grep -Fq "backend/internal/modules/harness/integration/runner/bridge.go" <<<"$error" || \
     fail "adapter bridge rejection did not identify the protected path"
 
+# Every host-convergence path under infra/ is protected, including entry
+# points and helpers added later; QA scripts and shell tests are not.
+commit_file infra/qa/update.sh qa-fix qa-script-fix
+commit_file infra/tests/qa-scripts-test.sh qa-test-fix qa-test-fix
+git -C "$TEST_REPO" tag 0.16.6
+output="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.16.6)"
+assert_output "$output" "kind=application"
+
+for protected_path in infra/lib/new-helper.sh backend/cmd/infra/internal/apt/refresh.go; do
+    commit_file "$protected_path" "change $protected_path" "protected $protected_path"
+    git -C "$TEST_REPO" tag -f 0.16.7 >/dev/null
+    if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.16.7 2>&1)"; then
+        fail "$protected_path was accepted as an application release"
+    fi
+    grep -Fq "$protected_path" <<<"$error" || fail "rejection did not identify $protected_path"
+done
+
 if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.4 2>&1)"; then
     fail "malformed release tag was accepted"
 fi

@@ -1,11 +1,6 @@
-// The `remote.backend` half of the extension API: the client an application's `ui/`
-// uses to call the application backend the same application ships in its `backend/` directory.
-//
-// An application can be installed in more than one place, and each install runs its
-// own backend process, so every call has to resolve to an instance before it
-// has a URL. That resolution is the only real logic here; the rest is a thin,
-// same-origin `fetch` that reports a backend's own error message rather than a
-// status code.
+// The remote.backend client routes extension calls to a running instance of
+// the packaged host backend. Each installation has its own process, so resolve
+// the instance before constructing the same-origin request URL.
 
 import type {
   AppBackendDescriptor,

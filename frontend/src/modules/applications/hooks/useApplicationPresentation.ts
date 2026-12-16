@@ -1,6 +1,7 @@
 import { applicationDirectory } from "@/modules/applications/services/applicationDirectory.ts";
 import {
   hasPortBinding,
+  describePermissions,
   describeInstalls,
   describeRemovedInstall,
   packageCountLabel,
@@ -21,6 +22,7 @@ import {
 const applicationPresentation = {
   applicationDirectory,
   hasPortBinding,
+  describePermissions,
   describeInstalls,
   describeRemovedInstall,
   packageCountLabel,

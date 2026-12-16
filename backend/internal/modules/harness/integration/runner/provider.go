@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -44,6 +45,9 @@ type provider struct {
 	access   access
 	// store keeps the saved accounts' logins, or is nil without them.
 	store *accountStore
+	// lastCatalog holds an immutable probe per saved login. A second
+	// user's discovery must not evict the first user's busy fallback.
+	lastCatalog sync.Map // account ID -> accountCatalog
 	// keys are an api-key method's keys, or nil.
 	keys *auth.APIKeyService
 	// binary is the CLI command inside a project container.
@@ -55,17 +59,27 @@ type provider struct {
 	syncTimeout time.Duration
 	// writing lets one run at a time copy a login back.
 	writing sync.Mutex
+	homes   projectHomes
 	// tokens counts the manifest tokenizer's tokens once loading has run,
 	// or is nil when it has none or loading failed.
 	loadTokens sync.Once
 	tokens     compaction.TokenCounter
 }
 
+// accountCatalog binds the last live model list to the saved login that
+// produced it. Managed discovery uses the same host login across projects.
+type accountCatalog struct {
+	scope string
+	caps  service.Capabilities
+}
+
 // turn is one run from its grant to its copy-back.
 type turn struct {
-	req   service.RunRequest
-	emit  func(service.Event)
-	grant grant
+	scope  string
+	shared *projectHome
+	req    service.RunRequest
+	emit   func(service.Event)
+	grant  grant
 	// home is the saved account's isolated CLI home, or nil on the default
 	// login.
 	home    *accountHome
@@ -102,7 +116,7 @@ func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest
 		host:          host,
 		projects:      deps.ProjectPreparer,
 		assets:        deps.RuntimeAssets,
-		access:        access{provider: manifest.ID, authorizer: deps.AccountAuthorizer},
+		access:        access{projectScoped: manifest.Home.ProjectScoped, provider: manifest.ID, authorizer: deps.AccountAuthorizer},
 		store:         store,
 		binary:        profile.CLI.Binary,
 		collector:     deps.CredentialCollector,
@@ -142,14 +156,39 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 	if req.Provider == "" {
 		req.Provider = p.manifest.ID
 	}
+	// Resolve and pin the actual assignment before touching a credential.
+	var scope string
+	if owners, ok := p.access.authorizer.(*auth.Ownership); ok && (p.store != nil || p.keys != nil) {
+		if req.AccountID == "" {
+			id, err := owners.Select(ctx, p.manifest.ID, p.savedAccounts())
+			if err != nil {
+				return err
+			}
+			req.AccountID = id
+		}
+		runCtx, assigned, end, err := owners.BeginUse(ctx, p.manifest.ID, req.AccountID)
+		if err != nil {
+			return err
+		}
+		defer end()
+		ctx, scope = runCtx, assigned
+	}
 	granted, err := p.access.acquire(ctx, &req)
 	if err != nil {
 		return err
 	}
 	defer granted.release()
-	t := &turn{req: req, emit: harnessruntime.EmitForAccount(emit, granted.accountID), grant: granted}
+	t := &turn{scope: scope, req: req, emit: harnessruntime.EmitForAccount(emit, granted.accountID), grant: granted}
 	defer t.removeTempDir(ctx)
-	if err := p.prepare(ctx, t); err != nil {
+	if granted.account != nil {
+		t.scope = p.store.homeScope(req, granted.accountID, scope)
+		if p.manifest.Home.ProjectScoped && req.ProjectID != "" {
+			var releaseHome func()
+			t.shared, releaseHome = p.homes.acquire(t.scope)
+			defer releaseHome()
+		}
+	}
+	if err := t.shared.prepare(ctx, p, t); err != nil {
 		return err
 	}
 	if err := granted.recheck(ctx); err != nil {
@@ -160,11 +199,35 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 			return err
 		}
 	}
+	if t.home != nil && granted.account.AccessOnly {
+		stop, err := p.store.accounts.WatchAccess(ctx, *granted.account, func(ctx context.Context, previous, next auth.RunCredential) error {
+			if t.shared != nil {
+				return t.shared.publishAccess(ctx, p, t)
+			}
+			return p.updateAccess(ctx, t, previous, next)
+		})
+		if err != nil {
+			return err
+		}
+		defer stop()
+	}
 	err = p.execute(ctx, t)
 	if err == nil || (t.home != nil && p.method.Credentials.Refreshed) {
 		p.copyBack(t)
 	}
 	return err
+}
+
+// savedAccounts returns the snapshot used by this harness for both
+// discovery and chat defaults. The runner rechecks the actual grant.
+func (p *provider) savedAccounts() auth.AccountsSnapshot {
+	if p.store != nil {
+		return p.store.accounts.AccountsSnapshot()
+	}
+	if p.keys != nil {
+		return p.keys.AccountsSnapshot()
+	}
+	return auth.AccountsSnapshot{}
 }
 
 // Capabilities asks the adapter for the catalog of the host or the container
@@ -174,8 +237,20 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 	if p.method.Credentials.OfflineDiscovery {
 		return p.fallbackCatalog(ctx, nil)
 	}
-	if p.method.Credentials.Exclusive && p.store != nil {
-		return p.managedCatalog(ctx)
+	var selected string
+	owners, managed := p.access.authorizer.(*auth.Ownership)
+	if managed && (p.store != nil || p.keys != nil) {
+		var err error
+		selected, err = owners.Select(ctx, p.manifest.ID, p.savedAccounts())
+		if err != nil {
+			return p.fallbackCatalog(ctx, nil)
+		}
+	}
+	if p.store != nil && (p.method.Credentials.Exclusive || managed) {
+		if !managed {
+			selected = p.store.accounts.AccountsSnapshot().ActiveAccountID
+		}
+		return p.managedCatalog(ctx, selected)
 	}
 	var machine *Machine
 	if strings.TrimSpace(req.ContainerName) == "" || p.projectsUseHostLogin() {
@@ -189,8 +264,17 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 	}
 	login := adapter.Login{Method: p.method.ID, Machine: machine}
 	if p.keys != nil {
-		key, _ := p.keys.APIKey()
-		login.Keys = methodKeys(p.method, key)
+		if managed {
+			credential, ok, err := p.keys.APIKeyForRun(ctx, selected)
+			if err != nil || !ok {
+				return p.fallbackCatalog(ctx, nil)
+			}
+			login.AccountID = credential.AccountID
+			login.Keys = methodKeys(p.method, credential.Key)
+		} else {
+			key, _ := p.keys.APIKey()
+			login.Keys = methodKeys(p.method, key)
+		}
 	}
 	caps, err := p.harness.Capabilities(ctx, login)
 	if caps.Provider == "" {
@@ -200,12 +284,17 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 }
 
 // managedCatalog never starts a probe inside a project with an independent
-// copy of a rotating login. Busy accounts use the adapter's offline catalog.
-func (p *provider) managedCatalog(ctx context.Context) (service.Capabilities, error) {
-	id := p.store.accounts.AccountsSnapshot().ActiveAccountID
+// copy of a rotating login. A busy saved login can reuse its last model list.
+func (p *provider) managedCatalog(ctx context.Context, id string) (service.Capabilities, error) {
 	var caps service.Capabilities
 	var err error
-	read := func(login adapter.Login) { caps, err = p.harness.Capabilities(ctx, login) }
+	scope := p.catalogScope(ctx)
+	read := func(login adapter.Login) {
+		caps, err = p.harness.Capabilities(ctx, login)
+		if id != "" && err == nil && caps.Source == service.CapabilitySourceLive {
+			p.lastCatalog.Store(id, accountCatalog{scope: scope, caps: caps.Clone()})
+		}
+	}
 	var started bool
 	if id == "" {
 		started = p.store.accounts.WithIdleHostLogin("", func() {
@@ -219,12 +308,41 @@ func (p *provider) managedCatalog(ctx context.Context) (service.Capabilities, er
 		})
 	}
 	if !started {
-		return p.fallbackCatalog(ctx, auth.ErrAccountInUse)
+		return p.busyCatalog(ctx, id)
 	}
 	if caps.Provider == "" {
 		caps.Provider = p.manifest.ID
 	}
 	return caps, err
+}
+
+// catalogScope invalidates a previous grantee's catalog on reassignment.
+func (p *provider) catalogScope(ctx context.Context) string {
+	if owners, ok := p.access.authorizer.(*auth.Ownership); ok {
+		return owners.CacheScope(ctx)
+	}
+	return ""
+}
+
+// busyCatalog keeps the login reserved for its current owner. Never offer
+// another account's models or let a stale list correct saved preferences.
+func (p *provider) busyCatalog(ctx context.Context, id string) (service.Capabilities, error) {
+	var caps service.Capabilities
+	entry, _ := p.lastCatalog.Load(id)
+	if last, ok := entry.(accountCatalog); ok && last.scope == p.catalogScope(ctx) {
+		if err := p.store.accounts.RequireRunAccess(ctx, id); err != nil {
+			return p.fallbackCatalog(ctx, err)
+		}
+		caps = last.caps.Clone()
+		caps.Warning = "Account busy. Using saved models and retrying."
+	} else {
+		caps, _ = p.fallbackCatalog(ctx, auth.ErrAccountInUse)
+		caps.Warning = "Account busy. Retrying automatically."
+	}
+	caps.Provider = p.manifest.ID
+	caps.Source = service.CapabilitySourceFallback
+	caps.RefreshPending = true
+	return caps, auth.ErrAccountInUse
 }
 
 // fallbackCatalog gives the adapter no CLI to start. Keep its built-in
@@ -475,8 +593,8 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 		// The CLI would cut the message, losing its end: the user's request.
 		return fmt.Errorf("%w: %s takes at most %d bytes in one message, and this one is %d", service.ErrPromptTransportLimit, p.manifest.Label, limit, len(req.Prompt))
 	}
-	if t.grant.account != nil {
-		if t.home, err = p.store.homeFor(*req, *t.grant.account); err != nil {
+	if t.grant.account != nil && t.home == nil {
+		if t.home, err = p.store.homeFor(*req, *t.grant.account, t.scope); err != nil {
 			return err
 		}
 	}
@@ -583,6 +701,11 @@ func (p *provider) prepareProject(ctx context.Context, t *turn, at *adapter.Laun
 	home := containerHome(p.manifest)
 	if t.home != nil {
 		credentials := t.home.credentials.Clone()
+		// An empty override skips credential seeding, including the default
+		// profile. An active home must never be truncated by a second launch.
+		if t.shared != nil && t.shared.home != nil {
+			credentials = provisioning.CredentialSpec{}
+		}
 		request.Credentials = &credentials
 		home = t.home.container
 	}
@@ -672,7 +795,18 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 	// The session stops the process when ctx ends, after letting a CLI that
 	// takes interrupts end its turn.
 	command := t.target.Command(context.WithoutCancel(ctx), program, t.spec.Args...)
-	session, err := Start(ctx, command, p.harness, t.run, events.update)
+	var options []StartOption
+	// A backend-issued application grant is scoped to one turn. Never
+	// retain it in a server shared with a different run.
+	if mux, ok := p.harness.(adapter.Multiplexer); ok && t.shared != nil && t.target.Container != nil && len(t.req.RuntimeEnv) == 0 {
+		client, err := t.shared.servers.connect(command, mux)
+		if err != nil {
+			return err
+		}
+		defer client.Close()
+		options = append(options, func(s *Session) { s.client = client })
+	}
+	session, err := Start(ctx, command, p.harness, t.run, events.update, options...)
 	if err != nil {
 		return err
 	}
@@ -774,6 +908,17 @@ func (p *provider) export(ctx context.Context, t *turn) error {
 // service capture the host login. Copies run one at a time; failures are
 // logged.
 func (p *provider) copyBack(t *turn) {
+	// An access-only turn has no renewal to sync, even if the workspace
+	// changed its credential file while the CLI was running.
+	if t.grant.account != nil && t.grant.account.AccessOnly {
+		return
+	}
+	// A file-based login may need validation after the pull. Keep the
+	// staging files stable through both steps when several runs finish.
+	if t.shared != nil {
+		_ = t.shared.lock(context.Background())
+		defer t.shared.unlock()
+	}
 	container := t.target.ContainerName()
 	if t.home != nil {
 		if container != "" && p.collector != nil {
@@ -891,4 +1036,71 @@ func (t *turn) removeTempDir(ctx context.Context) {
 	if t.tempDir != "" {
 		_ = t.target.RemovePrivateDir(ctx, t.tempDir)
 	}
+}
+
+// updateAccess changes only the files whose projected contents changed.
+// Merge with the live home's own settings. No workspace file is written
+// back to the host or offered to the vault.
+func (p *provider) updateAccess(ctx context.Context, t *turn, previous, next auth.RunCredential) error {
+	ctx, cancel := context.WithTimeout(ctx, p.syncTimeout)
+	defer cancel()
+	before, err := p.store.keeper.WriteLogin(p.method.ID, nil, previous.Credential)
+	if err != nil {
+		return err
+	}
+	after, err := p.store.keeper.WriteLogin(p.method.ID, nil, next.Credential)
+	if err != nil {
+		return err
+	}
+	// Use a plain target for file reads so the running CLI's environment,
+	// project secrets and startup scripts stay out of the transfer.
+	container := t.target.ContainerName()
+	home := t.home.host
+	var target harnessruntime.Target
+	if container != "" {
+		home = t.home.container
+		target.Container = &harnessruntime.ContainerCommandSpec{ContainerName: container}
+	}
+	machine := NewMachine(target, "", home, home)
+	existing := map[string][]byte{}
+	for name, data := range after {
+		if bytes.Equal(before[name], data) {
+			continue
+		}
+		if !filepath.IsLocal(name) || (t.home.files.paths[name] == "" && !t.home.files.inFolder(name)) {
+			return adapter.ErrOutsideHome
+		}
+		if before[name] != nil {
+			existing[name], err = machine.ReadFile(ctx, name, 0)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	merged, err := p.store.keeper.WriteLogin(p.method.ID, existing, next.Credential)
+	if err != nil {
+		return err
+	}
+	for name, data := range after {
+		if bytes.Equal(before[name], data) {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if container == "" {
+			if err := replacePrivateFile(t.home.files.path(name), merged[name]); err != nil {
+				return err
+			}
+			continue
+		}
+		cmd := harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{
+			ContainerName: container, Binary: "sh", Arguments: []string{"-c", replaceAccessScript, "replace-login", path.Join(t.home.container, name)},
+		})
+		cmd.Stdin = bytes.NewReader(merged[name])
+		if err := cmd.Run(); err != nil {
+			return err
+		}
+	}
+	return nil
 }

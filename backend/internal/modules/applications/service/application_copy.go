@@ -9,6 +9,8 @@ import (
 // struct copy alone would let a List or Get caller change later reads.
 func cloneApplication(application Application) Application {
 	cloned := application
+	// Keep executable bytes confined to the catalog and backend host.
+	cloned.hostBinary = nil
 	cloned.HostTools = cloneHostTools(application.HostTools)
 	cloned.Scopes = cloneSlice(application.Scopes)
 	cloned.Env = cloneSlice(application.Env)
@@ -27,6 +29,7 @@ func cloneApplication(application Application) Application {
 	cloned.Subscriptions = cloneSubscriptions(application.Subscriptions)
 	cloned.Container = cloneApplicationContainer(application.Container)
 	cloned.Skills = cloneSlice(application.Skills)
+	cloned.Permissions = cloneSlice(application.Permissions)
 	return cloned
 }
 

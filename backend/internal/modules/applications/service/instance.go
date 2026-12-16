@@ -23,9 +23,8 @@ type UpgradeOutcome struct {
 	// installed before versions were tracked.
 	From string `json:"fromVersion,omitempty"`
 	To   string `json:"toVersion"`
-	// Error is set when the re-install failed. The instance is left in the
-	// error state with its old version recorded, so the next upload — or a
-	// manual start — tries again rather than skipping it as already current.
+	// Error records a failed upgrade. The previous version stays on the
+	// instance so a later retry can detect that it is stale.
 	Error string `json:"error,omitempty"`
 }
 

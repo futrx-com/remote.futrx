@@ -7,3 +7,15 @@ export interface User {
   addedAt: number;
   addedBy?: string;
 }
+
+export interface HarnessAssignment {
+  provider: string;
+  accountId: string;
+  label: string;
+  owner?: string;
+  duplicate?: boolean;
+}
+export interface HarnessAssignments {
+  revision: number;
+  accounts: HarnessAssignment[];
+}

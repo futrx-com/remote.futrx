@@ -34,7 +34,7 @@ func main() {}
 // catalogFile wraps contents as a fixture file.
 func catalogFile(data string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(data)} }
 
-// fixtureCatalog is a built-in catalog with one application per capability.
+// fixtureCatalog supplies one development application per capability.
 func fixtureCatalog() fstest.MapFS {
 	file := catalogFile
 	return fstest.MapFS{
@@ -121,8 +121,8 @@ func minimalCatalog(manifest string) fstest.MapFS {
 	}
 }
 
-// catalogLoadOne loads catalog as a built-in catalog and returns application
-// id with its install script, the way the catalog's loader produced them.
+// catalogLoadOne loads a base fixture and returns the selected application and
+// its generated installation script.
 func catalogLoadOne(catalog fstest.MapFS, id string) (service.Application, []byte, error) {
 	loaded, err := service.NewCatalog(catalog, nil)
 	if err != nil {
@@ -137,10 +137,8 @@ func catalogLoadOne(catalog fstest.MapFS, id string) (service.Application, []byt
 // service model without the capabilities its MarshalJSON adds for clients.
 type catalogManifest service.Application
 
-// catalogValidate loads application as the only entry of a built-in catalog,
-// together with every file its manifest names, and returns the load error.
-// It is how these tests reach the catalog's validation rules: exactly the way
-// a shipped application.json meets them.
+// catalogValidate checks a single development manifest and its referenced
+// files with the catalog loader.
 func catalogValidate(t *testing.T, application service.Application) error {
 	t.Helper()
 	_, err := service.NewCatalog(catalogApplicationFiles(t, application), nil)

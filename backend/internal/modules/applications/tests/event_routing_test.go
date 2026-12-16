@@ -598,3 +598,5 @@ func svcAssertNoNotification(t *testing.T, notifications <-chan svcRoutedNotific
 	case <-time.After(50 * time.Millisecond):
 	}
 }
+
+func (*svcRoutingHost) RemoveApplicationCache(string) error { return nil }

@@ -66,7 +66,7 @@ func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host
 	var store *accountStore
 	if signIn.method.SavedAccounts && managedLogin(signIn.method.Kind) && deps.Accounts != nil {
 		store = newAccountStore(harness.(adapter.AccountKeeper), manifest, host, signIn)
-		accounts, err := deps.Accounts.Open(context.Background(), auth.AccountConfig{
+		config := auth.AccountConfig{
 			Provider:            manifest.ID,
 			Label:               manifest.Label,
 			Credentials:         store,
@@ -77,7 +77,12 @@ func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host
 			// during one.
 			LoginMayWriteHost: false,
 			Changed:           signIn.broadcast,
-		})
+		}
+		if sharing, ok := harness.(adapter.ConcurrentLogin); ok {
+			config.AccessOnly = sharing.AccessOnly
+			config.Renew = store.renew
+		}
+		accounts, err := deps.Accounts.Open(context.Background(), config)
 		if err != nil {
 			return module.Components{}, fmt.Errorf("open saved %s accounts: %w", manifest.Label, err)
 		}

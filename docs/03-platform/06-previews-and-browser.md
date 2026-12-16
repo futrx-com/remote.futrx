@@ -5,7 +5,7 @@ There are two systems:
 | System | Purpose | Browser process |
 | --- | --- | --- |
 | App preview URLs | Reach a web app already running in the project | The user's normal browser opens `slug--port.dev.<host>` |
-| Browser application | Share a signed-in browser between user and agent | Chromium runs inside the project container, installed by the [`browser` application](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/README.md) |
+| Browser application | Share a signed-in browser between user and agent | Chromium runs inside the project container, installed by the [`browser` application](../02-user-guide/marketplace-apps.md#browser) |
 
 Core owns preview URLs and public share links; it has no preview drawer or
 element inspector. The Browser application owns everything about the shared
@@ -77,11 +77,11 @@ Endpoints (project membership required; admins reach every project):
 
 Operators create and revoke links under **Project settings → Sharing → Public preview links**, which lists each discovered port with a lifetime selector and a Share action.
 
-Changing the cookie-strip list means the Caddyfile template changed, so an existing box needs `sudo bash infra/install.sh` (step `03-caddy.sh`) or `infra/update.sh` before share cookies stop reaching containers.
+Changing the cookie-strip list means the Caddyfile template changed, so an existing box needs `sudo bash infra/install.sh` (which re-renders the Caddyfile) or `infra/update.sh` before share cookies stop reaching containers.
 
 ## Browser application architecture
 
-See the [Browser app overview](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/overview.md) for the shared profile, WebSocket streaming, and agent tab targeting.
+See the [Browser app overview](../02-user-guide/marketplace-apps.md#browser) for the shared profile, browser relay and agent access.
 
 ## URL and proxy layout
 
@@ -112,8 +112,7 @@ Preview apps may set and receive their own cookies. Caddy removes only the platf
 ## Code map
 
 - App scanning: [`backend/internal/modules/container/integration/listeners/scanner.go`](../../backend/internal/modules/container/integration/listeners/scanner.go)
-- Browser application: [`applications/browser`](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser/)
-- Caddy routes: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)
+- Caddy routes: [`backend/cmd/infra/templates/Caddyfile.tmpl`](../../backend/cmd/infra/templates/Caddyfile.tmpl)
 - Share links service: [`backend/internal/modules/projectshare/service/service.go`](../../backend/internal/modules/projectshare/service/service.go)
 - Share links store: [`backend/internal/modules/projectshare/storage/store.go`](../../backend/internal/modules/projectshare/storage/store.go)
 - Edge share check: [`backend/internal/modules/previewaccess/transport/handler.go`](../../backend/internal/modules/previewaccess/transport/handler.go)

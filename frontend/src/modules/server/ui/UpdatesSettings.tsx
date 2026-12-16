@@ -1,3 +1,5 @@
+import { Section } from "@/core/ui/Section.tsx";
+import type { ComponentChildren } from "preact";
 import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 import { Download, Loader, RotateCcw } from "@/core/ui/icons.tsx";
@@ -7,6 +9,7 @@ import { ReleaseNotes } from "@/modules/server/ui/ReleaseNotes.tsx";
 import type { ReleaseNotesController } from "@/modules/server/hooks/useReleaseNotes.ts";
 
 export function UpdatesSettings({
+  children,
   status,
   updateTag,
   releaseNotes,
@@ -18,6 +21,7 @@ export function UpdatesSettings({
   onCheck,
   onApply,
 }: {
+  children: ComponentChildren;
   status: SelfUpdateStatus | null;
   updateTag: string | null;
   releaseNotes: ReleaseNotesController;
@@ -49,33 +53,30 @@ export function UpdatesSettings({
 
   return (
     <div class="space-y-4">
-      <section class="rounded-card border border-line bg-surface overflow-hidden">
-        <header class="px-4 py-3 flex items-start gap-3">
-          <div class="mt-0.5 grid h-8 w-8 flex-none place-items-center rounded-control bg-tint">
-            <Download class="w-4 h-4 text-ink-200" />
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="text-[14.5px] font-semibold text-ink-50">
-              Application version
-            </div>
-            <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
-              Running{" "}
-              <span class="font-mono text-ink-100">
-                {status?.currentVersion || "unknown"}
-              </span>
-              {lastCheck && !lastCheck.error && (
-                <>
-                  {" · "}
-                  {lastCheck.updateAvailable && latestTag !== ""
-                    ? `release ${latestTag} is available`
-                    : "up to date with the newest release"}
-                  {` · checked ${formatUpdateTime(lastCheck.checkedAt)}`}
-                </>
-              )}
-            </div>
-          </div>
+      <Section
+        title="Remote version"
+        Icon={Download}
+        description={
+          <>
+            Running{" "}
+            <span class="break-all font-mono text-ink-100">
+              {status?.currentVersion || "unknown"}
+            </span>
+            {lastCheck && !lastCheck.error && (
+              <>
+                {" · "}
+                {lastCheck.updateAvailable && latestTag !== ""
+                  ? `release ${latestTag} is available`
+                  : "up to date with the newest release"}
+                {` · checked ${formatUpdateTime(lastCheck.checkedAt)}`}
+              </>
+            )}
+          </>
+        }
+        action={
           <button
             type="button"
+            aria-label="Check for updates"
             onClick={() => void onCheck()}
             disabled={checking || runActive}
             class="h-9 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200 hover:text-ink-50 hover:bg-tint-strong disabled:opacity-60"
@@ -87,18 +88,22 @@ export function UpdatesSettings({
               {checking ? "Checking…" : "Check for updates"}
             </span>
           </button>
-        </header>
-        {lastCheck?.error && (
-          <div class="border-t border-accent-red/20 bg-accent-red/[0.05] px-4 py-2 text-[12px] text-accent-red">
-            The release check failed: {lastCheck.error}
+        }
+      >
+        {(lastCheck?.error || error) && (
+          <div
+            role="alert"
+            class="space-y-1 bg-accent-red/[0.05] px-4 py-2 text-[12px] text-accent-red"
+          >
+            {lastCheck?.error && (
+              <p>The release check failed: {lastCheck.error}</p>
+            )}
+            {error && <p>{error}</p>}
           </div>
         )}
-        {error && (
-          <div class="border-t border-accent-red/20 bg-accent-red/[0.05] px-4 py-2 text-[12px] text-accent-red">
-            {error}
-          </div>
-        )}
-      </section>
+      </Section>
+
+      {children}
 
       {latestTag && !lastCheck?.error && (
         <ReleaseNotes tag={latestTag} controller={releaseNotes} />

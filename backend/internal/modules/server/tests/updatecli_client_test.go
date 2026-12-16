@@ -117,30 +117,22 @@ func TestReadReleaseNotesFetchesExactTagWithoutChangingCheckout(t *testing.T) {
 	}
 }
 
-func TestStartUpdaterSelectsReleaseScript(t *testing.T) {
+func TestStartUpdaterRunsTheInstalledInfraToolForApplications(t *testing.T) {
 	installDir := t.TempDir()
-	infraDir := filepath.Join(installDir, "infra")
-	if err := os.Mkdir(infraDir, 0o755); err != nil {
+	backendDir := filepath.Join(installDir, "backend")
+	if err := os.Mkdir(backendDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	markerPath := filepath.Join(installDir, "selected")
-	contents := "#!/usr/bin/env bash\nprintf '%s:%s:%s' 'deploy-app' \"$1\" \"$FUTRX_UPDATE_PROGRESS_PATH\" > \"$MARKER_PATH\"\n"
-	if err := os.WriteFile(filepath.Join(infraDir, "deploy-app.sh"), []byte(contents), 0o755); err != nil {
+	contents := "#!/usr/bin/env bash\nprintf '%s|%s|%s' \"$*\" \"$FUTRX_INSTALL_DIR\" \"$FUTRX_UPDATE_PROGRESS_PATH\" > \"$MARKER_PATH\"\n"
+	if err := os.WriteFile(filepath.Join(backendDir, "remote-infra"), []byte(contents), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("MARKER_PATH", markerPath)
 
-	logPath := filepath.Join(installDir, "run.log")
 	donePath := filepath.Join(installDir, "done.json")
 	progressPath := filepath.Join(installDir, "progress.json")
-	if _, err := updatecli.New().StartUpdater(server.UpdaterLaunch{
-		InstallDir:   installDir,
-		Target:       "0.4.2",
-		Kind:         server.UpdateKindApplication,
-		LogPath:      logPath,
-		DonePath:     donePath,
-		ProgressPath: progressPath,
-	}); err != nil {
+	if _, err := updatecli.New().StartUpdater(applicationLaunch(installDir, donePath, progressPath)); err != nil {
 		t.Fatal(err)
 	}
 	waitForDone(t, donePath)
@@ -149,8 +141,40 @@ func TestStartUpdaterSelectsReleaseScript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(selected), "deploy-app:--ref=0.4.2:"+progressPath; got != want {
-		t.Fatalf("selected script = %q, want %q", got, want)
+	want := "update --kind=application --ref=0.4.2|" + installDir + "|" + progressPath
+	if got := string(selected); got != want {
+		t.Fatalf("application updater ran %q, want %q", got, want)
+	}
+}
+
+func TestStartUpdaterReportsAMissingInfraTool(t *testing.T) {
+	installDir := t.TempDir()
+	donePath := filepath.Join(installDir, "done.json")
+	launch := applicationLaunch(installDir, donePath, filepath.Join(installDir, "progress.json"))
+	if _, err := updatecli.New().StartUpdater(launch); err != nil {
+		t.Fatal(err)
+	}
+	if code := waitForExit(t, donePath); code == 0 {
+		t.Fatal("an application update without backend/remote-infra succeeded")
+	}
+	log, err := os.ReadFile(launch.LogPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(log), "backend/remote-infra is missing or not executable; run infra/update.sh") {
+		t.Fatalf("log = %q", log)
+	}
+}
+
+// applicationLaunch is an application update to 0.4.2 of installDir.
+func applicationLaunch(installDir, donePath, progressPath string) server.UpdaterLaunch {
+	return server.UpdaterLaunch{
+		InstallDir:   installDir,
+		Target:       "0.4.2",
+		Kind:         server.UpdateKindApplication,
+		LogPath:      filepath.Join(installDir, "run.log"),
+		DonePath:     donePath,
+		ProgressPath: progressPath,
 	}
 }
 
@@ -235,6 +259,14 @@ func TestStartUpdaterRejectsUnknownKind(t *testing.T) {
 
 func waitForDone(t *testing.T, path string) {
 	t.Helper()
+	if code := waitForExit(t, path); code != 0 {
+		t.Fatalf("updater exited with %d", code)
+	}
+}
+
+// waitForExit waits for the done marker at path and returns its exit code.
+func waitForExit(t *testing.T, path string) int {
+	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		data, err := os.ReadFile(path)
@@ -245,14 +277,12 @@ func waitForDone(t *testing.T, path string) {
 			if err := json.Unmarshal(data, &done); err != nil {
 				t.Fatal(err)
 			}
-			if done.ExitCode != 0 {
-				t.Fatalf("updater exited with %d", done.ExitCode)
-			}
-			return
+			return done.ExitCode
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("timed out waiting for %s", path)
+	return 0
 }
 
 func runGit(t *testing.T, dir string, args ...string) string {

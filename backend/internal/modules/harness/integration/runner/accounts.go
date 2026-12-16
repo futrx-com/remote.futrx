@@ -118,6 +118,36 @@ func (s *accountStore) Validate(ctx context.Context, login json.RawMessage) (aut
 	return auth.ValidatedAccount{Email: profile.Email, PlanType: profile.Plan, Credential: refreshed}, nil
 }
 
+// renew runs the native renewal command in a temporary host home. Even if
+// the command fails after renewal, keep the new files for identity checks.
+// Neither CLI output nor the renewal environment can reach a chat error.
+func (s *accountStore) renew(ctx context.Context, saved json.RawMessage) (json.RawMessage, error) {
+	request, ok := s.keeper.(adapter.ConcurrentLogin).Renewal(saved)
+	if !ok {
+		return nil, auth.ErrRenewalRequired
+	}
+	root, home, err := s.privateHome("renew")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(root)
+	files := homeLoginFiles(s.method, home)
+	if err := s.writeLogin(files, saved); err != nil {
+		return nil, err
+	}
+	if err := s.placeSettings(home); err != nil {
+		return nil, err
+	}
+	machine := s.machine(home, root)
+	for _, entry := range request.Env {
+		machine.target.Env = setVariable(machine.target.Env, entry)
+	}
+	// A CLI may write the next refresh token before a subsequent request
+	// fails. Read its files in either case. The manager checks freshness.
+	_ = request.Run(ctx, machine)
+	return s.readLogin(files)
+}
+
 // Identity returns the identifiers the adapter reads from login.
 func (s *accountStore) Identity(login json.RawMessage) auth.AccountIdentity {
 	return auth.AccountIdentity(s.keeper.AccountIdentity(s.method.ID, login))
@@ -173,26 +203,57 @@ func (s *accountStore) machine(home, workDir string) *Machine {
 	return machine
 }
 
-// homeFor creates, or reuses, the isolated home of saved for req, which is
-// one per account, project, and native conversation, so a fork resumes the
-// home its source session is in. It writes the saved login into it, keeping
-// the home's other files, links the default home's shared entries
-// (Home.Shared) into it, and copies in the host's Settings files for a run
-// on the host; a project run gets them as assets. A CLI found through HOME
-// (Home.ViaHOME) gets its home as Home.Dir inside the scope's folder, which
-// becomes the run's HOME, with the user home's other entries linked into
-// it.
-//
-// A home the hand-written Codex provider made kept the CLI home one folder
-// down, named Home.Dir, with the login and the conversation's sessions in
-// it; where that folder holds the login it is the home, so the
-// conversation goes on in it.
-func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential) (*accountHome, error) {
+// accountScope identifies a pre-existing conversation home or a host run.
+func accountScope(id string, req service.RunRequest) string {
 	conversation := req.NativeConversationID
 	if conversation == "" {
 		conversation = req.ConversationID
 	}
-	scope := harnessruntime.AccountHomeScope(saved.AccountID, req.ProjectID, conversation)
+	return harnessruntime.AccountHomeScope(id, req.ProjectID, conversation)
+}
+
+// homeScope never searches another assignment. Existing conversations and
+// their forks stay with their native files, including nested Codex homes.
+// New project homes use a disjoint namespace, even for empty conversation IDs.
+func (s *accountStore) homeScope(req service.RunRequest, id, grant string) string {
+	if grant != "" {
+		id += ":" + grant
+	}
+	legacy := accountScope(id, req)
+	if req.ProjectID == "" || !s.manifest.Home.ProjectScoped {
+		return legacy
+	}
+	old := filepath.Join(hostCLIHome(s.manifest, s.host), accountHomesDir, legacy)
+	if _, err := os.Lstat(old); !errors.Is(err, os.ErrNotExist) {
+		return legacy
+	}
+	return "project-" + harnessruntime.AccountHomeScope(id, req.ProjectID, "")
+}
+
+// nestedHome recognizes older CLI layouts even after offline token cleanup.
+// A flat login still takes precedence over an empty nested directory.
+func (s *accountStore) nestedHome(root string, legacyProject bool) bool {
+	if s.manifest.Home.Dir == "" || len(s.method.Credentials.Files) == 0 {
+		return false
+	}
+	nested := filepath.Join(root, s.manifest.Home.Dir)
+	if info, err := os.Lstat(nested); err != nil || !info.IsDir() {
+		return false
+	}
+	file := s.method.Credentials.Files[0]
+	info, err := os.Lstat(filepath.Join(nested, file))
+	if err == nil {
+		return info.Mode().IsRegular()
+	}
+	if !legacyProject || !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	_, err = os.Lstat(filepath.Join(root, file))
+	return errors.Is(err, os.ErrNotExist)
+}
+
+// homeFor prepares the selected account directory for the first writer.
+func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential, scope string) (*accountHome, error) {
 	sharedHome := hostCLIHome(s.manifest, s.host)
 	home := &accountHome{
 		host:      filepath.Join(sharedHome, accountHomesDir, scope),
@@ -202,10 +263,9 @@ func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential)
 	if s.manifest.Home.ViaHOME {
 		home.host = filepath.Join(home.host, filepath.FromSlash(s.manifest.Home.Dir))
 		home.container = path.Join(home.container, s.manifest.Home.Dir)
-	} else if legacy := filepath.Join(home.host, s.manifest.Home.Dir); s.manifest.Home.Dir != "" && len(s.method.Credentials.Files) > 0 {
-		if info, err := os.Lstat(filepath.Join(legacy, s.method.Credentials.Files[0])); err == nil && info.Mode().IsRegular() {
-			home.host, home.container = legacy, path.Join(home.container, s.manifest.Home.Dir)
-		}
+	} else if s.nestedHome(home.host, req.ProjectID != "" && !strings.HasPrefix(scope, "project-")) {
+		home.host = filepath.Join(home.host, s.manifest.Home.Dir)
+		home.container = path.Join(home.container, s.manifest.Home.Dir)
 	}
 	if err := os.MkdirAll(home.host, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create isolated %s account home: %w", s.manifest.Label, err)
@@ -247,10 +307,10 @@ func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential)
 		})
 	}
 	if folder := s.method.Credentials.Directory; folder != "" {
-		// The account's folder is written before every run, so it is newer
-		// than the container's and replaces it; the run's refreshed copy
-		// comes back after it.
+		// Equal timestamps must not leave a previous turn's renewable
+		// credential in the private container home.
 		home.credentials.Directory = &provisioning.CredentialDirectory{
+			ReplaceFiles:       s.method.Credentials.Exclusive,
 			HostPath:           home.files.folderPath,
 			ContainerPath:      path.Join(home.container, folder),
 			ContainerDirs:      foldersDownTo(home.container, folder),

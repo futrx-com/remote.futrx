@@ -65,15 +65,16 @@ func manifest() adapter.Manifest {
 				AuthPolicy: adapter.ManagedOAuth(),
 				// The CLI keeps a login's tokens under
 				// CLAUDE_SECURESTORAGE_CONFIG_DIR when set, outside the home.
-				StripEnv: []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
+				StripEnv: []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN", "CLAUDE_CODE_OAUTH_SCOPES", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
 			},
 			SavedAccounts: true,
 		}}},
 		Home: adapter.Home{
-			Dir:    homeDir,
-			EnvVar: homeVariable,
-			Shared: []string{"CLAUDE.md", "settings.json", "settings.local.json", "commands", "skills", "plugins"},
-			Beside: []string{globalConfigFile},
+			ProjectScoped: true,
+			Dir:           homeDir,
+			EnvVar:        homeVariable,
+			Shared:        []string{"CLAUDE.md", "settings.json", "settings.local.json", "commands", "skills", "plugins"},
+			Beside:        []string{globalConfigFile},
 		},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{

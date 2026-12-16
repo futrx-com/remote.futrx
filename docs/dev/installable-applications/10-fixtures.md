@@ -1,9 +1,8 @@
 # 10 — Fixtures
 
-> **These fixture applications are not in this repository, and neither is any
-> other application.** The one worked example,
-> [`hello-remote`](https://github.com/futrx-com/remote-applications/blob/main/applications/h/hello-remote/README.md),
-> is published from the marketplace repository. It is the installable kitchen sink: every slot and frontend mechanism, a host backend,
+> Keep developer fixtures out of Core commits. Install
+> [Hello Remote](../../02-user-guide/marketplace-apps.md#hello-remote)
+> from the marketplace to exercise the UI slots, a host backend,
 > container commands, a supervised service and port, a host tool, and a project
 > skill. The historical fixtures below remain useful as focused specifications
 > for developers working on one extension surface at a time.
@@ -212,7 +211,7 @@ That compiled the fixture from the catalog, ran it, and asserted the same
 properties the in-app self-test does. Add `-short` to skip every test in the
 package that needs the Go toolchain. A marketplace application gets the same
 kind of headless check from its own `tests/` package, using
-`applicationtest.BackendRoutes` and run by `tools/marketplace check <id>`; see
+`applicationtest.BackendRoutes` and run by `tools/check`; see
 [11 — Testing](11-testing.md).
 
 ## Should fixtures ship in production?

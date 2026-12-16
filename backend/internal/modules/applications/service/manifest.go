@@ -45,13 +45,12 @@ type applicationManifestSchema struct {
 	Backend       *ApplicationBackend        `json:"backend,omitempty"`
 	Publishers    []api.PublisherDeclaration `json:"publishers,omitempty"`
 	Subscriptions []api.Subscription         `json:"subscriptions,omitempty"`
+	Permissions   []ApplicationPermission    `json:"permissions,omitempty"`
 }
 
-// legacyApplicationManifestSchema freezes the manifest-visible shape from
-// before publishers and subscriptions existed. A stored upload accepted by an
-// older release must keep that old meaning: a previously unknown field named
-// "publishers" cannot suddenly fail decoding or activate a new capability just
-// because Remote learned that name later.
+// legacyApplicationManifestSchema preserves the pre-events shape for
+// compatibility fixtures. Unknown fields in old manifests must not acquire
+// event capabilities through fallback decoding.
 type legacyApplicationManifestSchema struct {
 	HostTools   []HostTool                `json:"hostTools,omitempty"`
 	ID          string                    `json:"id"`
@@ -82,19 +81,14 @@ type legacyApplicationBackend struct {
 	TimeoutMS int           `json:"timeoutMs,omitempty"`
 }
 
-// ReadApplicationManifest reads an application.json no larger than
-// applications.MaxManifestBytes. The catalog reads built-in manifests through
-// it, and the package store the manifest of every new upload.
+// ReadApplicationManifest reads a manifest within
+// applications.MaxManifestBytes during staging and strict catalog loads.
 func ReadApplicationManifest(fsys fs.FS, name string) ([]byte, error) {
 	return readBoundedApplicationManifest(fsys, name, applications.MaxManifestBytes)
 }
 
-// readPersistedApplicationManifest reads the manifest of a stored upload. A
-// package already accepted by an older release may legitimately have a
-// manifest above the new metadata-oriented limit. The historical upload path
-// bounded each archive member at 64 MiB, so using that historical ceiling
-// preserves every previously valid package without returning to an unbounded
-// read of mutable state-directory files.
+// readPersistedApplicationManifest reproduces the historical 64 MiB archive
+// member limit for legacy development fixtures.
 func readPersistedApplicationManifest(fsys fs.FS, name string) ([]byte, error) {
 	return readBoundedApplicationManifest(fsys, name, 64<<20)
 }
@@ -140,12 +134,9 @@ func decodeApplicationManifest(raw []byte, application *Application) error {
 	return nil
 }
 
-// decodePersistedApplicationManifest first honors the current strict contract.
-// That is how a package uploaded by this release retains its event declarations
-// after it moves from staging into the persistent catalog. If strict decoding
-// fails, the frozen pre-events schema recreates the behavior under which an
-// older package was accepted, including case-insensitive field matching and
-// ignored unknown fields, while deliberately omitting new event capabilities.
+// decodePersistedApplicationManifest tries the strict schema first, then the
+// pre-events schema for legacy fixtures. Runtime releases always use strict
+// decoding.
 func decodePersistedApplicationManifest(raw []byte, application *Application) error {
 	var current Application
 	if err := decodeApplicationManifest(raw, &current); err == nil {

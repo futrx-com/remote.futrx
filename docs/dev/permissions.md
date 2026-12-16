@@ -153,7 +153,54 @@ asserts that policy imports no RBAC parent, the evaluator imports only policy,
 core/access, file store included, imports only its subpackages and core/storage, the permission domain does not
 import auth, user, project, chat, stores, or transport, enforcing services do
 not import concrete auth, transport, or stores, only allowlisted files mint
-actors, and nothing creates a permission definition at runtime.
+actors, and nothing creates a permission definition at runtime. The one allowed
+exception is `ReplaceApplicationDefinitions` (on `Registry` and `Service`),
+named in an allowlist in that test. Only that function may store the overlay.
+`ContextWithActor` is also allowlisted for the application agent tools, which
+act as the user an agent grant was issued to.
+
+## Application permissions (`app.` overlay)
+
+Installed applications declare permissions in their manifest
+([26 — Application permissions](installable-applications/26-application-permissions.md)).
+They reach the registry as an overlay beside the code-owned definitions.
+
+- The reserved prefix is `app.`. Code-owned definitions may not use it, and the
+  overlay may hold nothing else. Overlay keys are non-delegable, project or
+  platform scope only, and may not duplicate a code-owned key.
+- The single runtime mutation is `ReplaceApplicationDefinitions`. It swaps the
+  whole overlay atomically, validates everything first, and changes nothing on
+  error. It takes no actor: it is a composition-time operation, called by
+  `main.go` at boot (before the server starts serving) and by the applications
+  service after each catalog change. The applications service runs "list
+  catalog, map to definitions, replace" under one lock so the older listing
+  cannot overwrite a newer one. It records `application.permissions.replaced`.
+- Mapping manifest to definition lives in `modules/applications`, because
+  `core/access` must not import that feature.
+
+### Inert rules
+
+A stored rule or assignment can name an `app.` key that is no longer
+registered, because the application was removed or dropped the permission.
+
+| Case | Behaviour |
+|---|---|
+| Load | Tolerated for `app.` keys only, and for an `app.` key applied at a scope kind it no longer supports. Any other unknown key or scope still refuses to start. |
+| Evaluation | Fails closed. The unregistered key returns `ErrUnknownPermission`, and enforcing code treats any error for an application key as a denial. |
+| Editing a role | A stale rule is accepted only when carried unchanged from the stored role. A new one is rejected. |
+| Who may add or change `app.` rules | Administrators only. A delegated holder of `permissions.roles.manage` is refused, which keeps application keys non-delegable even in roles without bindings. |
+| Removal | Stale assignments and rules stay removable. |
+| Return | If the key is registered again, the rule applies again. |
+| Settings | Shown as "Application not installed". |
+
+Each backend call evaluates the reserved-action check (`project-use` or
+`platform-use`) plus one check per declared action of the installation's
+scope, and each evaluation loads the full policy state.
+Batching them on one snapshot is a known follow-up.
+
+The member role is seeded once, before the overlay exists, so it never holds
+`app.` rules. Members get application keys through the baseline, or through
+rules an administrator adds.
 
 ## Integrated capabilities and administration
 
@@ -233,7 +280,9 @@ assignments/bindings and affected role rules using a binary that understands
 them. Confirm that every remaining key and scope exists in the target binary.
 Do not hand-edit a live policy or weaken validation to force an old binary to
 start. Restoring an older policy snapshot also discards subsequent revocations;
-reconcile those revocations before restoration.
+reconcile those revocations before restoration. Application-declared `app.*`
+keys carry the same hazard; see Compatibility in
+[chapter 26](installable-applications/26-application-permissions.md).
 
 ## Audit contracts
 
@@ -244,6 +293,15 @@ required audit-before-publication contract: failure rejects the policy mutation.
 Operational audit filtering and export support actor, action, target, time and
 project. Instrumentation records identifiers and outcomes rather than prompt
 content or credential bytes; agent/account errors use fixed audit messages.
+
+Application permissions add `application.backend.denied` (any refused backend or
+agent-tool call, by permission or `backend.access`, including a request with no
+actor, recorded with an empty actor; allowed calls are not audited; target is
+the application, with the project id on the entry for project installations) and
+record `application.open` against the project, or against the application for a
+global installation. Evaluation failures of `app.` keys are logged, not
+audited. See
+[chapter 26](installable-applications/26-application-permissions.md).
 
 ## Known limitations
 

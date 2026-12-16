@@ -46,24 +46,33 @@ func stagePackageArchive(upload applications.PackageUpload, staged, contents str
 			return 0, "", fmt.Errorf("download needs %d bytes, %d available: %w", upload.ContentLength, available, syscall.ENOSPC)
 		}
 	}
+	if b := upload.Binary; b != nil {
+		if upload.ReleaseID == "" || upload.ReleaseVersion == "" || b.Size <= 0 || b.Size > applications.MaxBinaryArchiveBytes {
+			return 0, "", fmt.Errorf("%w: invalid binary release", applications.ErrPackageInvalid)
+		}
+		upload.Archive = io.LimitReader(upload.Archive, b.Size+1)
+	}
 	digest := sha256.New()
 	size, err := io.Copy(io.MultiWriter(archive, digest), upload.Archive)
 	if err != nil {
 		return 0, "", fmt.Errorf("download package: %w", err)
+	}
+	if upload.Binary != nil && size != upload.Binary.Size {
+		return 0, "", fmt.Errorf("%w: binary archive size mismatch", applications.ErrPackageInvalid)
 	}
 	checksum := hex.EncodeToString(digest.Sum(nil))
 	if upload.ReleaseID != "" && checksum != upload.ExpectedSHA256 {
 		return 0, "", fmt.Errorf("%w: marketplace archive checksum verification failed", applications.ErrPackageInvalid)
 	}
 
-	if err := extractPackageArchive(archive, size, contents); err != nil {
+	if err := extractPackageArchive(archive, size, contents, upload.Binary != nil); err != nil {
 		return 0, "", err
 	}
 	return size, checksum, nil
 }
 
 // extractPackageArchive streams regular files into a private staging tree.
-func extractPackageArchive(data io.ReaderAt, size int64, dir string) error {
+func extractPackageArchive(data io.ReaderAt, size int64, dir string, binary bool) error {
 	reader, err := zip.NewReader(data, size)
 	if err != nil {
 		return fmt.Errorf("%w: not a readable ZIP archive (%s)", applications.ErrPackageInvalid, err)
@@ -73,6 +82,10 @@ func extractPackageArchive(data io.ReaderAt, size int64, dir string) error {
 		return err
 	}
 
+	if binary && len(reader.File) > applications.MaxBinaryFiles {
+		return fmt.Errorf("%w: too many binary package files", applications.ErrPackageInvalid)
+	}
+	var expanded uint64
 	names := make([]string, 0, len(reader.File))
 	members := make([]*zip.File, 0, len(reader.File))
 	for _, entry := range reader.File {
@@ -82,6 +95,12 @@ func extractPackageArchive(data io.ReaderAt, size int64, dir string) error {
 		}
 		if !keep {
 			continue
+		}
+		if binary {
+			if entry.UncompressedSize64 > applications.MaxBinaryExpandedBytes-expanded {
+				return fmt.Errorf("%w: binary package exceeds expanded size limit", applications.ErrPackageInvalid)
+			}
+			expanded += entry.UncompressedSize64
 		}
 		if entry.UncompressedSize64 > remaining {
 			return fmt.Errorf("not enough space to unpack %q: %w", name, syscall.ENOSPC)

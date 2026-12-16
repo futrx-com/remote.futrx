@@ -4,7 +4,7 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Scale and availability
 
-- **Single server, single process.** The backend is one systemd unit bound to `127.0.0.1:7682` on the same host as Caddy and LXD. Conversations live in authoritative SQLite with an exclusive backend/importer lease; other platform stores remain local files. A second backend is unsupported and cannot acquire the conversation store lease. There is no clustering, load balancing, failover, or multi-node support. If the server dies, everything (app, workspaces, previews, IDEs) is down. *(`infra/templates/remote.futrx.service.tmpl`, `backend/internal/*/storage/`)*
+- **Single server, single process.** The backend is one systemd unit bound to `127.0.0.1:7682` on the same host as Caddy and LXD. Conversations live in authoritative SQLite with an exclusive backend/importer lease; other platform stores remain local files. A second backend is unsupported and cannot acquire the conversation store lease. There is no clustering, load balancing, failover, or multi-node support. If the server dies, everything (app, workspaces, previews, IDEs) is down. *(`backend/cmd/infra/templates/remote.futrx.service.tmpl`, `backend/internal/*/storage/`)*
 - **Capacity is bounded by the one host.** Projects, chats, and exposed ports all consume resources on a single box. The "unlimited projects/chats/ports" framing is a server-bound statement, not a product guarantee.
 - **No horizontal scaling of any runtime component.** The run hub, workspace hub, tus upload store, login limiter, and archive-download semaphore are all in-process. Slow WebSocket subscribers are dropped once their buffer fills.
 
@@ -18,19 +18,27 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Platform and deployment
 
-- **Ubuntu/Debian only.** The installer hard-exits on any other distro and assumes systemd, Caddy, root execution, public DNS pointing at the box, and outbound reachability to Let's Encrypt. LXD is normally installed through snap. Inside an unprivileged Proxmox LXC, the installer uses Debian's native LXD package because snap requires host SquashFS/AppArmor facilities that are not exposed by default. The outer container must still have nesting enabled and delegate UID/GID `1000000-1065535`; the installer refuses to replace Remote's unprivileged project containers with privileged ones when that range is missing. There is no air-gapped, Docker, or non-Linux deployment path. *(`infra/install.sh`, `infra/steps/01-host-deps.sh`)*
-- **The backend runs as root.** With `KillMode=process`, a compromise of the app process is a compromise of the host. There is no privilege separation for the backend. *(`infra/templates/remote.futrx.service.tmpl`)*
+- **Ubuntu/Debian only.** The installer hard-exits on any other distro and assumes systemd, Caddy, root execution, public DNS pointing at the box, and outbound reachability to Let's Encrypt. LXD is normally installed through snap. Inside an unprivileged Proxmox LXC, the installer uses Debian's native LXD package because snap requires host SquashFS/AppArmor facilities that are not exposed by default. The outer container must still have nesting enabled and delegate UID/GID `1000000-1065535`; the installer refuses to replace Remote's unprivileged project containers with privileged ones when that range is missing. There is no air-gapped, Docker, or non-Linux deployment path. *(`infra/install.sh`, `backend/cmd/infra/environment.go`, `backend/cmd/infra/internal/lxd`)*
+- **Debian's native LXD cannot run containers under a kernel that mediates AppArmor Unix sockets.** Debian 12 and 13 ship LXD 5.0.2, whose generated AppArmor profiles carry no Unix-socket rules. When the outer host gives the guest its own AppArmor namespace and its kernel mediates Unix sockets (Ubuntu 24.04 kernels; verified with a Debian guest nested in LXD on Ubuntu 24.04), the kernel denies LXD's dnsmasq (`lxd init` fails with `dnsmasq: cannot open log : Permission denied`) and every project container (`lxd forkstart ... exit status 1`). Remote will not run them unconfined. Proxmox kernels are Ubuntu-based, so check `dmesg | grep 'apparmor="DENIED"'` there; if it shows these denials, use a VM. *(`backend/cmd/infra/internal/lxd`)*
+- **Ubuntu inside an unprivileged Proxmox LXC still uses snap LXD.** The native-package path is Debian-only. An Ubuntu guest needs nesting enabled on the outer container (and the host facilities snap needs); without it LXD does not start. Use a Debian guest or a VM instead. *(`backend/cmd/infra/internal/lxd`)*
+- **Only iptables and UFW firewalls are managed.** Container forwarding is allowed through iptables (`FORWARD` or Docker's `DOCKER-USER`), and an active UFW gets the 80/443 and LXD bridge rules. Hosts whose firewall is nftables-only or firewalld are not configured: allow forwarding to and from `lxdbr0` and the bridge's DHCP/DNS yourself, or containers lose IPv4. *(`backend/cmd/infra/internal/network/forwarding.go`, `backend/cmd/infra/install.go`)*
+- **IPv6-only hosts are unsupported.** The DNS check, the bridge's container DNS pin, container egress, and several downloads assume public IPv4.
+- **Ubuntu 22.04 can conflict over `libnode72`.** Ubuntu's own `nodejs` package and its `libnode72` block NodeSource's `nodejs`, and the installer stops at the Node step. Remove them first (`sudo apt-get remove nodejs libnode72`) and re-run.
+- **The Caddy release lookup uses the unauthenticated GitHub API.** A host without Caddy finds Caddy's latest release through `api.github.com`, which allows 60 requests an hour per IP address, so on shared or NAT'd addresses the install can stop at the Caddy step until the limit resets. Remote's own release selection reads git tags and is not affected. *(`backend/cmd/infra/internal/caddy/installer.go`)*
+- **The backend runs as root.** With `KillMode=process`, a compromise of the app process is a compromise of the host. There is no privilege separation for the backend. *(`backend/cmd/infra/templates/remote.futrx.service.tmpl`)*
 - **The installer disables SSH password login.** Confirm your SSH key works before running it (this is called out in the README, and repeated here because it is easy to lock yourself out).
 - **Infrastructure updates hard-reset the installed checkout.** `update.sh`
-  selects the requested release tag/ref and defaults to `origin/main`, so any
-  local source changes are discarded. It converges the host, application, base
-  image, and workspaces incrementally, with no transaction-wide rollback if a
-  later step fails. Patch-only `deploy-app.sh` is narrower and does restore its
-  previous checkout/binary when build, restart, or health validation fails.
+  selects the requested release tag/ref and defaults to the latest release tag,
+  so any local source changes are discarded. It converges the host,
+  application, base image, and workspaces incrementally, with no
+  transaction-wide rollback if a later step fails. A patch-only application
+  update (`remote-infra update --kind=application`) is narrower and does
+  restore its previous checkout/binary when build, restart, or health
+  validation fails.
 
 ## Updates and workspace upgrades
 
-- **Container upgrades are lossy outside `/workspace`.** Upgrading to a new base image re-clones the container: only `/workspace` and the agent homes (bind mounts) survive. Anything installed in the rootfs — ad-hoc `apt`/`npm` installs, caches, system config — is lost on every upgrade. *(`infra/upgrade-workspaces.sh`)*
+- **Container upgrades are lossy outside `/workspace`.** Upgrading to a new base image re-clones the container: only `/workspace` and the agent homes (bind mounts) survive. Anything installed in the rootfs — ad-hoc `apt`/`npm` installs, caches, system config — is lost on every upgrade. *(`backend/cmd/infra/workspaces.go`)*
 - **The updater's active-run skip is currently unreliable, and the app goes down during recycling.** The intended default is to skip containers with a running agent, but the busy-process matcher does not match every provider command shape and can classify active work as idle. Coordinate a maintenance window or use `--skip-workspaces` while agents are active. The recycle step also stops the main backend service for its duration, so updates that recycle workspaces take the whole UI down. `--include-busy` explicitly permits disruptive recycling; it is not needed to trigger the current detector gap.
 - **A plain `install.sh` re-run can leave a stale base image.** The base-image build is skipped when the alias already exists; only `update.sh` (which forces a rebuild) or the runtime self-heal converges containers to new agent-CLI pins.
 
@@ -158,21 +166,21 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Scheduled tasks
 
-See the [Scheduled Tasks limitations](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/limitations.md).
+See the [Scheduled Tasks limitations](02-user-guide/marketplace-apps.md#scheduled-tasks-limits).
 
 ## Previews, IDE, and the Browser application
 
 - **Preview ports must be 4–5 digits.** The dev-URL scheme only routes ports 1024–65535 (`<slug>--<port>.dev.<host>`). A server on port 80/443/999 inside the container cannot be exposed without rebinding higher.
 - **Loopback-bound apps can't be previewed.** Port discovery deliberately excludes `127.0.0.1` binds, because Caddy proxies to the container's bridge address. Bind to `0.0.0.0` to get a preview URL.
 - **On-demand TLS means first-hit latency and CA dependency.** Each new project/port triggers an individual Let's Encrypt certificate at first visit, with a hard dependency on the CA being reachable and exposure to per-domain rate limits as projects × ports grow. There is no DNS-challenge wildcard option.
-- [Browser limits and shared profile behavior](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md#security-and-operating-boundaries).
+- [Browser limits and shared profile behavior](02-user-guide/marketplace-apps.md#browser-limits).
 - **Launch provisioning is best-effort.** Credential seeding and skill links swallow their errors, so a container can come up missing credentials. Project applications are installed explicitly; install errors surface through their application status.
 
 ## Workspace tools and files
 
-See application-owned limits for [File Manager](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/limitations.md),
-[Terminal](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/limitations.md),
-and [Git History](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#limits).
+See application-owned limits for [File Manager](02-user-guide/marketplace-apps.md#file-manager-limits),
+[Terminal](02-user-guide/marketplace-apps.md#terminal-limits),
+and [Git History](02-user-guide/marketplace-apps.md#git-history-limits).
 
 - **Git History needs a project.** It runs Git only inside the project container, never on the Remote server, so chats outside a project, which have no container, have no History drawer. Its backend answers any project member; the `workspace.git.use` permission no longer restricts it.
 

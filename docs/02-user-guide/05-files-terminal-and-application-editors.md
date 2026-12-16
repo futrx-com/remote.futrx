@@ -32,7 +32,7 @@ that location where supported.
 
 ## Browse and download files
 
-See the [File Manager usage](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/usage.md).
+See the [File Manager usage](marketplace-apps.md#file-manager).
 
 ## Open workspace links from chat
 
@@ -61,7 +61,7 @@ rejected.
 
 ## Run a terminal command
 
-See the [Terminal usage](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/usage.md).
+See the [Terminal usage](marketplace-apps.md#terminal).
 
 ## Open an application editor
 

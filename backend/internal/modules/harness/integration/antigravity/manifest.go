@@ -52,7 +52,7 @@ func manifest() adapter.Manifest {
 		// agy finds its home only in HOME, so each saved account runs with a
 		// HOME of its own, sharing the user's settings, rules, plugins, and
 		// skills.
-		Home:  adapter.Home{Dir: homeDir, ViaHOME: true, Shared: sharedHomeEntries()},
+		Home:  adapter.Home{ProjectScoped: true, Dir: homeDir, ViaHOME: true, Shared: sharedHomeEntries()},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{
 			{Root: adapter.SkillRootWorkspace, Path: adapter.ProjectSkillsFolder},

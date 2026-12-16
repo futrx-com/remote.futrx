@@ -77,8 +77,8 @@ if [ "$deployed_sha" != "$candidate_sha" ]; then
 fi
 
 systemctl is-active --quiet remote.futrx
-. infra/lib/health-check.sh
-wait_for_http_health http://127.0.0.1:7682/ 30 "$install_dir/data/projects"
+"$install_dir/backend/remote-infra" wait-healthy --url=http://127.0.0.1:7682/ \
+    --timeout=30 "--projects-dir=$install_dir/data/projects"
 printf 'QA_UPDATED_SHA=%s\n' "$deployed_sha"
 REMOTE
 

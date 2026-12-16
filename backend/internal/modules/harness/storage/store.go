@@ -29,6 +29,7 @@ type Store struct {
 // accountsDocument is the content of harness.AccountsFile: every provider's
 // saved accounts, keyed by provider ID.
 type accountsDocument struct {
+	Owners    harness.AccountOwners         `json:"owners,omitempty"`
 	Version   int                           `json:"version"`
 	Providers map[string]harness.AccountSet `json:"providers"`
 }
@@ -128,6 +129,33 @@ func (s *Store) SaveHarnessAccounts(ctx context.Context, provider harness.Provid
 	}
 	document.Providers[string(provider)] = accounts.Clone()
 	return s.writeJSONLocked(harness.AccountsFile, document)
+}
+
+// Owners loads the ownership index from the same document as the accounts.
+func (s *Store) Owners() (harness.AccountOwners, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	doc, err := s.accountsLocked()
+	return doc.Owners, err
+}
+
+// SaveOwners commits assignments and an optional provider update together.
+// A concurrent credential write cannot replace an assignment with an old copy.
+func (s *Store) SaveOwners(ctx context.Context, owners harness.AccountOwners, provider harness.ProviderID, set *harness.AccountSet) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	doc, err := s.accountsLocked()
+	if err != nil {
+		return err
+	}
+	if set != nil {
+		doc.Providers[string(provider)] = set.Clone()
+	}
+	doc.Owners = owners
+	return s.writeJSONLocked(harness.AccountsFile, doc)
 }
 
 // apiKeysLocked reads harness.APIKeysFile, which is empty when the file does

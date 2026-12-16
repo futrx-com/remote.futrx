@@ -35,11 +35,25 @@ export function HarnessAuthSettingsList({
 }) {
   const { agentAuth } = useAuthContext();
   const { harnessAuthRegistryService } = useHarnessAuthRegistry();
+  const managed = agentAuth.providers.map((entry) => {
+    const accounts = entry.status.managedAccounts;
+    return accounts
+      ? {
+          ...entry,
+          status: {
+            ...entry.status,
+            accounts,
+            authenticated:
+              entry.status.managedAuthenticated ||
+              entry.status.authenticated ||
+              accounts.items.length > 0,
+          },
+        }
+      : entry;
+  });
   const providers = gateOnly
-    ? agentAuth.providers.filter(
-        (entry) => entry.authentication.satisfiesAccessGate,
-      )
-    : agentAuth.providers;
+    ? managed.filter((entry) => entry.authentication.satisfiesAccessGate)
+    : managed;
   const families = gateOnly
     ? []
     : harnessAuthRegistryService.pairedFamilies(providers);
@@ -241,8 +255,7 @@ function AgentAuthSettings({
     entry.authentication.apiKey?.credentialLabel || `${entry.label} API key`;
   const loginInteractionActive =
     loginActive || (managedAPIKey && apiKeyFormOpen);
-  // Without saved accounts, a subscription harness still runs on the host
-  // login when it has one, so only a missing login reads "Not configured".
+  // A host login can be saved here before it is assigned in Users.
   const statusKind =
     accountSwitching &&
     accounts?.length === 0 &&
@@ -688,8 +701,8 @@ function AgentAccounts({
             <Users class="h-4 w-4" /> Saved accounts
           </div>
           <div class="mt-0.5 text-[11px] text-ink-400">
-            Choose an account in each chat. Active is the default for chats
-            without a pinned account.
+            Assign accounts in Settings → Users before using them in chats. The
+            active account is the default for its assigned user.
           </div>
         </div>
         <button
@@ -712,8 +725,8 @@ function AgentAccounts({
           No {providerLabel} accounts have been saved yet.
           {authenticated && !managedAPIKey && (
             <div class="mt-1">
-              Chats use the current {providerLabel} login. Choose Add account,
-              then Save current login, to keep it as a saved account.
+              To use the current {providerLabel} login, choose Add account, then
+              Save current login and assign it in Settings → Users.
             </div>
           )}
         </div>

@@ -13,6 +13,7 @@ import (
 type restorer struct {
 	inventory *inventory
 	installer Installer
+	projects  ProjectContainers
 	backends  *backendRunner
 }
 
@@ -45,18 +46,20 @@ func (r *restorer) instance(ctx context.Context, instanceID string) error {
 	}
 	defer unlock()
 	inst, application, err := r.inventory.load(ctx, instanceID)
-	if err == nil && inst.Status == applications.StatusRunning && application.NeedsContainer() {
+	if err == nil && inst.Status == applications.StatusRunning && needsProvisioning(inst, application) {
 		if r.installer == nil {
 			err = applications.ErrUnavailable
 		} else if err = reconcileInstanceEnv(application, &inst); err == nil {
+			err = resolveProjectTarget(ctx, &inst, r.projects)
+		}
+		if err == nil {
 			err = r.backends.stop(ctx, application, inst)
 		}
 		if err == nil {
 			err = r.installer.Install(ctx, InstallSpec{Application: application, Instance: inst})
 		}
 		if err == nil {
-			inst.ApplicationVersion = application.Version
-			inst.ContainerBuildVersion = application.containerBuildVersion()
+			recordProvisioning(&inst, application)
 			err = r.inventory.saveStatus(ctx, &inst, applications.StatusRunning, "")
 		}
 		if err != nil {

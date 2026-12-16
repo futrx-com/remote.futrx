@@ -1,10 +1,5 @@
-// Package backendhost compiles the Go source an installable application ships in its
-// backend/ composition root and runs the result as a child process, forwarding calls
-// to it over hashicorp/go-plugin. It implements the service's BackendHost.
-//
-// Everything that touches the Go toolchain, the filesystem, and a process
-// lives here, so the service layer decides only who may call a backend and
-// when one should be running.
+// Package backendhost runs verified application executables as child
+// processes and forwards calls over hashicorp/go-plugin.
 package backendhost
 
 import (
@@ -13,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,19 +30,20 @@ import (
 // behaviour. They share one compiled binary.
 type Host struct {
 	root       string
-	catalog    Catalog
+	resolve    func(context.Context, string) (string, error)
 	builder    *Builder
 	logger     hclog.Logger
 	events     EventSink
 	agentTurns service.AgentTurnsFactory
 
+	builds             keyedLocks
 	launches           keyedLocks
 	applicationChanges keyedLocks
 
 	mu      sync.Mutex
 	running map[string]*backendProcess
-	// generations prevent work built from a pre-replacement catalog snapshot
-	// from being launched after the application's source or manifest changes.
+	// generations prevent launches from using a stale executable or manifest
+	// after package replacement.
 	generations map[string]uint64
 	// closed is set by Shutdown. A closed host launches nothing, so neither a
 	// late request nor the background restorer can start a backend that
@@ -59,10 +54,9 @@ type Host struct {
 	shutdown sync.Once
 }
 
-// Catalog supplies the Go source of an application's backend. It is the registry,
-// narrowed to the one thing the host needs from it.
+// Catalog supplies only executables verified by the runtime catalog.
 type Catalog interface {
-	BackendSource(applicationID string) (fs.FS, bool)
+	BackendBinary(applicationID string) ([]byte, bool)
 }
 
 // EventSink accepts host-validated application events. The process-wide
@@ -81,6 +75,7 @@ type eventRuntimeBinder interface {
 
 // Options supplies process-host settings owned by the application edge.
 type Options struct {
+	// GoTool and Environ are used only by NewDevelopment.
 	GoTool string
 	// Environ returns the environment the Go toolchain inherits, such as
 	// os.Environ. Nil inherits nothing.
@@ -89,13 +84,24 @@ type Options struct {
 	AgentTurns service.AgentTurnsFactory
 }
 
-// New builds a backend host that keeps compiled binaries, generated modules,
-// and per-instance data under root.
+// New starts only precompiled backends. There is no compiler fallback.
 func New(root string, catalog Catalog, options Options) *Host {
+	builder := &Builder{root: root, locks: newKeyedLocks()}
+	return newHost(root, builder, options, func(_ context.Context, id string) (string, error) {
+		data, ok := catalog.BackendBinary(id)
+		if !ok {
+			return "", fmt.Errorf("%w: %s has no verified backend", applications.ErrNoBackend, id)
+		}
+		return builder.materialize(id, data)
+	})
+}
+
+// newHost shares the process lifecycle with the source validation harness.
+func newHost(root string, builder *Builder, options Options, resolve func(context.Context, string) (string, error)) *Host {
 	return &Host{
 		root:       root,
-		catalog:    catalog,
-		builder:    NewBuilder(root, options.GoTool, options.Environ),
+		resolve:    resolve,
+		builder:    builder,
 		events:     options.Events,
 		agentTurns: options.AgentTurns,
 		logger: hclog.New(&hclog.LoggerOptions{
@@ -104,6 +110,7 @@ func New(root string, catalog Catalog, options Options) *Host {
 			Output: os.Stderr,
 		}),
 		launches:           newKeyedLocks(),
+		builds:             newKeyedLocks(),
 		applicationChanges: newKeyedLocks(),
 		running:            map[string]*backendProcess{},
 		generations:        map[string]uint64{},
@@ -119,7 +126,7 @@ func (h *Host) SetAgentTurns(factory service.AgentTurnsFactory) {
 
 var _ service.BackendHost = (*Host)(nil)
 
-// Ensure compiles the application's backend if needed, starts a process for the
+// Ensure prepares the application backend, starts a process for the
 // instance, and returns its manifest-enriched descriptor.
 func (h *Host) Ensure(ctx context.Context, instance api.Instance) (api.Descriptor, error) {
 	current, err := h.ensure(ctx, instance)
@@ -179,6 +186,9 @@ func (h *Host) Stop(_ context.Context, instanceID string) error {
 // the uninstall would then delete the data directory of a live backend and
 // return, leaving that backend running with nothing left to address it by.
 func (h *Host) Remove(_ context.Context, instanceID string) error {
+	if !filepath.IsLocal(instanceID) || instanceID == "." || filepath.Base(instanceID) != instanceID {
+		return fmt.Errorf("invalid backend instance ID")
+	}
 	unlock := h.launches.lock(instanceID)
 	defer unlock()
 	h.kill(instanceID)
@@ -290,13 +300,9 @@ func (h *Host) ensure(ctx context.Context, instance api.Instance) (*backendProce
 			return current, nil
 		}
 
-		source, ok := h.catalog.BackendSource(applicationID)
-		if !ok {
-			return nil, fmt.Errorf("%w: %s ships no backend source", applications.ErrNoBackend, applicationID)
-		}
-		// Building stays outside the launch lock so two instances of the same
-		// application share one build instead of queueing behind each other's launches.
-		binary, err := h.builder.Build(ctx, applicationID, source)
+		// Resolve the executable outside the launch lock so instances can
+		// share the cached program without serializing their launches.
+		binary, err := h.executable(ctx, applicationID)
 		if err != nil {
 			return nil, err
 		}
@@ -308,9 +314,9 @@ func (h *Host) ensure(ctx context.Context, instance api.Instance) (*backendProce
 		unlockApplication := h.applicationChanges.lock(applicationID)
 		unlock := h.launches.lock(instanceID)
 
-		// Re-check under the lock: another caller may have launched it while this
-		// one was building, or package replacement may have advanced the
-		// generation. Retrying after replacement re-reads the current source.
+		// Recheck after acquiring the locks. Another caller may have launched
+		// the instance or replaced its package while the executable was being
+		// prepared. A new generation requires a fresh lookup.
 		currentGeneration, current := h.snapshot(applicationID, instanceID)
 		if currentGeneration != generation {
 			unlock()
@@ -537,4 +543,20 @@ func (h *Host) kill(instanceID string) {
 // dataDir is the instance's backend data folder.
 func (h *Host) dataDir(instanceID string) string {
 	return filepath.Join(h.root, "data", instanceID)
+}
+
+// RemoveApplicationCache retires old processes and serializes cache eviction
+// with executable lookup so a stale lookup cannot repopulate the cache.
+func (h *Host) RemoveApplicationCache(id string) error {
+	h.InvalidateApplication(id)
+	unlock := h.builds.lock(id)
+	defer unlock()
+	return h.builder.pruneStale(id, "")
+}
+
+// executable serializes executable preparation with cache eviction.
+func (h *Host) executable(ctx context.Context, id string) (string, error) {
+	unlock := h.builds.lock(id)
+	defer unlock()
+	return h.resolve(ctx, id)
 }

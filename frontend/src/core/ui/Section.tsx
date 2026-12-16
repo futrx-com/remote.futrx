@@ -13,7 +13,7 @@ export function Section({
   children,
 }: {
   title: string;
-  description?: string;
+  description?: ComponentChildren;
   Icon?: ComponentType<{ class?: string }>;
   loading?: boolean;
   action?: ComponentChildren;
@@ -21,7 +21,7 @@ export function Section({
   compact?: boolean;
   /** Space and pad the children; otherwise they sit flush with the border. */
   padded?: boolean;
-  children: ComponentChildren;
+  children?: ComponentChildren;
 }) {
   if (compact) {
     return (
@@ -39,7 +39,7 @@ export function Section({
   return (
     <section class="rounded-card border border-line bg-surface overflow-hidden">
       <header
-        class={`px-4 py-3 flex border-b border-line ${description ? "items-start gap-3" : "items-center gap-2"}`}
+        class={`px-4 py-3 flex ${children ? "border-b border-line" : ""} ${description ? "items-start gap-3" : "items-center gap-2"}`}
       >
         {Icon && <Icon class="w-4 h-4 text-ink-300" />}
         <div class="flex-1 min-w-0">

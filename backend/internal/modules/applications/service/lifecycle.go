@@ -77,36 +77,40 @@ func (l *lifecycle) uninstallLocked(ctx context.Context, id string) (application
 	if err != nil {
 		return applications.Instance{}, err
 	}
-	if err := l.teardown(ctx, application, inst); err != nil {
-		return applications.Instance{}, err
-	}
-	if err := l.inventory.store.Delete(ctx, id); err != nil {
-		return applications.Instance{}, err
-	}
-	if r := l.agent; r != nil && r.Turns != nil {
-		r.mu.Lock()
-		err := r.Turns.Remove(ctx, id)
-		r.mu.Unlock()
-		if err != nil {
-			return applications.Instance{}, err
-		}
-	}
-	return inst, nil
+	return inst, l.removeInstalled(ctx, application, inst)
 }
 
-// teardown removes an instance's footprint: its container side, and its backend
-// process and data. Uninstalling and retrying a failed install share it, so
-// both leave exactly the same state behind.
-func (l *lifecycle) teardown(ctx context.Context, application Application, inst applications.Instance) error {
-	if application.NeedsContainer() {
-		if l.installer == nil {
-			return applications.ErrUnavailable
-		}
-		if err := l.installer.Uninstall(ctx, InstallSpec{Application: application, Instance: inst}); err != nil {
+// removeInstalled also handles a broken package during server removal.
+// Its persisted instance still identifies managed files and backend state.
+func (l *lifecycle) removeInstalled(ctx context.Context, application Application, inst applications.Instance) error {
+	if err := l.teardown(ctx, InstallSpec{Application: application, Instance: inst}); err != nil {
+		return err
+	}
+	if r := l.agent; r != nil && r.Turns != nil {
+		// Hold through instance deletion so a late turn cannot recreate a receipt.
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if err := r.Turns.Remove(ctx, inst.ID); err != nil {
 			return err
 		}
 	}
-	return l.backends.remove(ctx, application, inst)
+	return l.inventory.store.Delete(ctx, inst.ID)
+}
+
+// teardown removes an instance's footprint: its container side, and its backend
+// process and data. Only an explicit uninstall discards managed file edits.
+func (l *lifecycle) teardown(ctx context.Context, spec InstallSpec) error {
+	application, inst := spec.Application, spec.Instance
+	hasTarget := inst.ContainerName != "" && (inst.Scope == applications.ScopeGlobal || len(application.Skills) != 0)
+	if application.NeedsContainer() || inst.ContainerBuildVersion != "" || inst.ManagedSkills || hasTarget {
+		if l.installer == nil {
+			return applications.ErrUnavailable
+		}
+		if err := l.installer.Uninstall(ctx, spec); err != nil {
+			return err
+		}
+	}
+	return l.backends.remove(ctx, inst)
 }
 
 // transition runs a lifecycle action and records the resulting status.
@@ -145,7 +149,7 @@ func (l *lifecycle) transitionLocked(
 	// An application without infrastructure may be purely a record: stopped
 	// means the SPA no longer loads its extension. If it has a backend, the
 	// backend process and record move together.
-	if !application.NeedsContainer() {
+	if !needsProvisioning(inst, application) {
 		if err := l.backends.move(ctx, application, inst, target); err != nil {
 			_ = l.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
 			return View{}, applications.Instance{}, "", err
@@ -158,8 +162,8 @@ func (l *lifecycle) transitionLocked(
 	if l.installer == nil {
 		return View{}, applications.Instance{}, "", applications.ErrUnavailable
 	}
-	if inst.Scope == applications.ScopeProject && l.projects != nil && target == applications.StatusRunning {
-		if err := l.projects.EnsureRunning(ctx, inst.ProjectID); err != nil {
+	if target == applications.StatusRunning {
+		if err := prepareUpgradeTarget(ctx, &inst, l.projects); err != nil {
 			return View{}, applications.Instance{}, "", err
 		}
 	}
@@ -178,8 +182,7 @@ func (l *lifecycle) transitionLocked(
 	// actually run, so a failed start leaves the instance asking for the
 	// upgrade again rather than claiming to have it.
 	if upgrading {
-		inst.ApplicationVersion = application.Version
-		inst.ContainerBuildVersion = application.containerBuildVersion()
+		recordProvisioning(&inst, application)
 	}
 	if err := l.backends.move(ctx, application, inst, target); err != nil {
 		_ = l.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
@@ -191,16 +194,9 @@ func (l *lifecycle) transitionLocked(
 	return l.inventory.view(inst), inst, previousStatus, nil
 }
 
-// moveContainer applies the requested lifecycle state to the container half
-// of an application. The transition workflow deliberately runs this before moving a
-// backend and recording the final status.
-//
-// Starting an instance whose application has moved on installs rather than starts.
-// An upload upgrades the copies that are running and leaves stopped ones
-// alone — bringing an app back up is not something an upload should decide —
-// so this is where a stopped copy catches up, at the moment its owner asks for
-// it. It is also how a built-in application upgraded by a Remote release reaches an
-// app that was down when the release landed.
+// moveContainer applies the container transition before changing the backend
+// and recording status. Starting an outdated copy runs installation so stopped
+// instances can catch up without being started by package updates.
 func (l *lifecycle) moveContainer(ctx context.Context, spec InstallSpec, target applications.InstanceStatus) error {
 	if target != applications.StatusRunning {
 		return l.installer.Stop(ctx, spec)

@@ -73,9 +73,8 @@ interface AppApplicationUI {
 type AppBackendAccess = "registered" | "admin";
 
 /**
- * Go backend an application ships in its `backend/` directory. Present only when the
- * application has one; the SPA never sees the source, only that it exists and how it
- * may be called.
+ * Access and timeout settings for the verified host executable. The browser
+ * receives these settings through the catalog.
  */
 interface AppApplicationBackend {
   access?: AppBackendAccess;
@@ -138,9 +137,8 @@ export interface AppBackendInstance {
 }
 
 /**
- * Where a catalog entry came from. `builtin` entries ship inside the server;
- * `uploaded` ones came from a package an administrator uploaded and can be
- * removed again.
+ * The API uses `uploaded` for removable packages in the server store, including
+ * marketplace releases. `builtin` identifies a base catalog entry.
  */
 type AppApplicationSource = "builtin" | "uploaded";
 
@@ -159,9 +157,11 @@ export interface AppApplication {
   /** Decided by the server, never by the package: see {@link AppApplicationSource}. */
   source?: AppApplicationSource;
   /**
-   * Capabilities inferred by the server from infra/, backend/, and ui/.
+   * Whether the application needs a container for provisioning or services.
    */
   needsContainer?: boolean;
+  container?: { commands?: string[]; buildVersion: string };
+  skills?: string[];
   needsPort?: boolean;
   scopes: AppScope[];
   port: AppPort;
@@ -173,12 +173,22 @@ export interface AppApplication {
   uninstall?: string;
   /** Set when the application ships a `ui/` extension. */
   ui?: AppApplicationUI;
-  /** Set when the application ships a `backend/` Go backend. */
+  /** Set when the release includes a verified `bin/host` executable. */
   backend?: AppApplicationBackend;
   /** Event families this application's backend may publish. */
   publishers?: AppPublisherDeclaration[];
   /** Canonically named event families delivered to running backend instances. */
   subscriptions?: AppEventSubscription[];
+  /** Actions this application defines; each is registered as `app.<id>.<action>`. */
+  permissions?: AppApplicationPermission[];
+}
+
+/** One permission an application declares in its manifest. */
+export interface AppApplicationPermission {
+  action: string;
+  description: string;
+  scope: "project" | "platform";
+  baseline?: "none" | "admin" | "authenticated" | "project-member";
 }
 
 /**
@@ -200,6 +210,8 @@ export interface AppInstance {
   applicationId: string;
   /** The application.json version this copy was last installed from. */
   applicationVersion?: string;
+  containerBuildVersion?: string;
+  managedSkills?: boolean;
   name: string;
   scope: AppScope;
   projectId?: string;
@@ -256,7 +268,7 @@ export interface AppUpgradeOutcome {
   error?: string;
 }
 
-/** One installed copy of an uploaded package. */
+/** One installed copy of a stored package. */
 export interface AppPackageInstall {
   applicationVersion?: string;
   instanceId: string;
@@ -267,20 +279,17 @@ export interface AppPackageInstall {
 }
 
 /**
- * One uploaded application package: a ZIP holding what an `applications/<id>/`
- * directory holds. It is stored in the server's state directory rather than in
- * its binary, so updating the server keeps every uploaded application, its
- * installed instances and their settings.
+ * A stored marketplace package, its archive metadata and the status of
+ * installed copies. The server verifies each release before adding it to the
+ * catalog.
  */
 export interface AppPackage {
   id: string;
   name: string;
   version?: string;
   /**
-   * Scopes the packaged app declares. Uploading adds it to a server-wide
-   * catalog, which is not the same as making it installable everywhere — a
-   * project-only app is listed for every admin and installable only inside a
-   * project.
+   * Scopes in which administrators can install this package. The package list
+   * itself is server-wide.
    */
   scopes?: AppScope[];
   /**
@@ -289,22 +298,20 @@ export interface AppPackage {
    * first" into a decision instead of a dead end.
    */
   installs?: AppPackageInstall[];
-  /** Name of the archive it was uploaded from, kept for recognition. */
+  /** Archive label recorded when the package was added. */
   filename?: string;
   size: number;
   sha256: string;
   uploadedAt: number;
   uploadedBy?: string;
   /**
-   * Installed copies this upload re-provisioned because its `version` differed
-   * from theirs. Empty when the version was unchanged, when nothing is
-   * installed, or when the app reaches no container.
+   * Per-instance results from reprovisioning outdated container installations.
+   * Stopped copies wait for their next start.
    */
   upgraded?: AppUpgradeOutcome[];
   /**
-   * Why this package is not in the catalog. Set when the files are still on
-   * disk but no longer load — an upload made against a different server
-   * version, say — so it can be re-uploaded or removed rather than vanishing.
+   * Why the stored package failed to load. Administrators can still see and
+   * remove the package.
    */
   error?: string;
 }

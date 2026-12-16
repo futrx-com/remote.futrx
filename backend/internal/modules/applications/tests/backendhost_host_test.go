@@ -27,8 +27,8 @@ import (
 // removed with the test, and every root shares the Go toolchain's own build
 // cache, so only the first compile of a dependency ever pays for it.
 
-// hostTestBackendSource is a complete backend, held as source because that is
-// what the catalog ships and what the host consumes.
+// hostTestBackendSource is a Go fixture for the development builder and
+// process host.
 const hostTestBackendSource = `package main
 
 import (
@@ -275,13 +275,13 @@ func hostRoot(t *testing.T) string {
 
 // hostNewHost builds a host that compiles with the real toolchain over a
 // fresh root.
-func hostNewHost(t *testing.T, catalog backendhost.Catalog, options backendhost.Options) (*backendhost.Host, string) {
+func hostNewHost(t *testing.T, catalog backendhost.SourceCatalog, options backendhost.Options) (*backendhost.Host, string) {
 	t.Helper()
 	hostRequireToolchain(t)
 	root := hostRoot(t)
 	options.GoTool = hostGoToolOverride()
 	options.Environ = os.Environ
-	host := backendhost.New(root, catalog, options)
+	host := backendhost.NewDevelopment(root, catalog, options)
 	t.Cleanup(host.Shutdown)
 	return host, root
 }
@@ -619,6 +619,11 @@ func TestStopKeepsBackendDataAndRemoveDiscardsIt(t *testing.T) {
 		t.Errorf("after stop, read = %q (%d)", read.Body, read.Status)
 	}
 
+	for _, invalid := range []string{"", ".", "..", "nested/path"} {
+		if err := host.Remove(t.Context(), invalid); err == nil {
+			t.Fatalf("accepted invalid removal target %q", invalid)
+		}
+	}
 	if err := host.Remove(context.Background(), spec.ID); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
@@ -737,7 +742,7 @@ func TestBackendThatCannotDescribeItselfIsRefused(t *testing.T) {
 // An application with no backend source is refused before anything is built,
 // whichever entry point reaches it.
 func TestEnsureRejectsAnImageWithNoBackendSource(t *testing.T) {
-	host := backendhost.New(t.TempDir(), hostCatalogOf(nil), backendhost.Options{})
+	host := backendhost.NewDevelopment(t.TempDir(), hostCatalogOf(nil), backendhost.Options{})
 	t.Cleanup(host.Shutdown)
 	spec := hostInstance("missing", "instance-missing")
 
@@ -886,13 +891,9 @@ func TestConcurrentCallsDoNotCrossResponses(t *testing.T) {
 	}
 }
 
-// Serving a request must not touch the builder. The catalog is embedded, so
-// nothing about an application can change while the server runs — re-reading and
-// re-hashing the backend per call would be pure overhead, and it would funnel
-// concurrent calls to one application through the builder's lock.
-//
-// The builder is observed through its output: with the compiled binaries
-// deleted, any build would compile again and put one back.
+// Once a backend process is running, ordinary calls should reuse it. Deleting
+// the cached executable makes an unexpected development build observable
+// because it would recreate the file.
 func TestServingARequestDoesNotRebuild(t *testing.T) {
 	host, root := hostNewHost(t, hostCatalogOf(map[string]fs.FS{"test-application": hostSourceFS(hostTestBackendSource)}), backendhost.Options{})
 	spec := hostInstance("test-application", "instance-nobuild")
@@ -927,7 +928,7 @@ func TestServingARequestDoesNotRebuild(t *testing.T) {
 // error, and the host keeps nothing of it.
 func TestHostReportsABinaryThatIsNotABackend(t *testing.T) {
 	tool, _ := hostFakeGo(t, hostFakeNotABackend)
-	host := backendhost.New(t.TempDir(), hostCatalogOf(map[string]fs.FS{"impostor": hostSourceFS("package main")}),
+	host := backendhost.NewDevelopment(t.TempDir(), hostCatalogOf(map[string]fs.FS{"impostor": hostSourceFS("package main")}),
 		backendhost.Options{GoTool: tool, Environ: os.Environ})
 	t.Cleanup(host.Shutdown)
 
@@ -944,7 +945,7 @@ func TestHostReportsBuildAndDataDirectoryFailures(t *testing.T) {
 	spec := hostInstance("test-application", "instance-failures")
 
 	missing := filepath.Join(t.TempDir(), "no-such-go")
-	host := backendhost.New(t.TempDir(), catalog, backendhost.Options{GoTool: missing, Environ: os.Environ})
+	host := backendhost.NewDevelopment(t.TempDir(), catalog, backendhost.Options{GoTool: missing, Environ: os.Environ})
 	t.Cleanup(host.Shutdown)
 	if _, err := host.Ensure(context.Background(), spec); err == nil ||
 		!strings.Contains(err.Error(), "REMOTE_APPLICATION_GO="+missing+" is not executable") {
@@ -956,7 +957,7 @@ func TestHostReportsBuildAndDataDirectoryFailures(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "data"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host = backendhost.New(root, catalog, backendhost.Options{GoTool: tool, Environ: os.Environ})
+	host = backendhost.NewDevelopment(root, catalog, backendhost.Options{GoTool: tool, Environ: os.Environ})
 	t.Cleanup(host.Shutdown)
 	if _, err := host.Ensure(context.Background(), spec); err == nil ||
 		!strings.Contains(err.Error(), "create backend data directory") {

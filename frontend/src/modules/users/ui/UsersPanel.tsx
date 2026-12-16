@@ -1,3 +1,5 @@
+import { useHarnessAssignments } from "@/modules/users/hooks/useHarnessAssignments.ts";
+import { AccountSelection } from "@/modules/users/ui/AccountSelection.tsx";
 import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
 import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
 import { useState } from "preact/hooks";
@@ -76,8 +78,8 @@ export function UsersPanel({
         <div class="flex-1 min-w-0">
           <div class="text-[14.5px] font-semibold text-ink-50">Users</div>
           <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
-            Anyone listed here can sign in. Admins manage users and delete
-            projects; members can be added to specific projects.
+            Assign saved harness accounts to each user, including yourself. Each
+            account can belong to one user at a time.
           </div>
         </div>
         {loading && <Loader class="w-4 h-4 mt-2 text-ink-300 animate-spin" />}
@@ -216,6 +218,7 @@ function UserList({
   onUnbindRole: (email: string, roleId: string) => Promise<void>;
 }) {
   const { boundCustomRoles } = useRoleChoice();
+  const assignments = useHarnessAssignments(users);
 
   if (loading) {
     return (
@@ -234,17 +237,22 @@ function UserList({
   return (
     <div class="space-y-2">
       {users.map((u) => (
-        <UserRow
+        <div
           key={u.email}
-          user={u}
-          isSelf={u.email === currentEmail.toLowerCase()}
-          customRoles={customRoles}
-          boundRoles={boundCustomRoles(bindings, customRoles, u.email)}
-          onRemove={() => onRemove(u.email)}
-          onSetRole={(r) => onSetRole(u.email, r)}
-          onBindRole={(roleId) => onBindRole(u.email, roleId)}
-          onUnbindRole={(roleId) => onUnbindRole(u.email, roleId)}
-        />
+          class="rounded-md border border-line bg-tint px-3 py-2 space-y-1"
+        >
+          <UserRow
+            user={u}
+            isSelf={u.email === currentEmail.toLowerCase()}
+            customRoles={customRoles}
+            boundRoles={boundCustomRoles(bindings, customRoles, u.email)}
+            onRemove={() => onRemove(u.email)}
+            onSetRole={(r) => onSetRole(u.email, r)}
+            onBindRole={(roleId) => onBindRole(u.email, roleId)}
+            onUnbindRole={(roleId) => onUnbindRole(u.email, roleId)}
+          />
+          <AccountSelection email={u.email} editor={assignments} />
+        </div>
       ))}
     </div>
   );
@@ -309,7 +317,7 @@ function UserRow({
   };
 
   return (
-    <div class="rounded-md border border-line bg-tint px-3 py-2 space-y-1">
+    <div>
       <div class="flex items-center gap-2 min-w-0">
         <span class="text-[12.5px] text-ink-50 truncate" title={user.email}>
           {user.email}

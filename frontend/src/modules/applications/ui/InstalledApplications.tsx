@@ -26,7 +26,6 @@ export function InstalledRow({
   controller: ApplicationsController;
 }) {
   const {
-    hasContainer,
     hasPortBinding,
     hasAssignedConnection,
     instanceLifecycleAction,
@@ -66,7 +65,6 @@ export function InstalledRow({
   const running = instance.status === "running";
   // Two different questions: infrastructure may exist without binding a host
   // port, in which case the row shows a summary instead of zeros.
-  const applicationHasContainer = hasContainer(application);
   const applicationHasPort = hasPortBinding(application);
   const connectionAssigned = hasAssignedConnection(instance, application);
   const lifecycleAction = instanceLifecycleAction(instance.status);
@@ -77,9 +75,7 @@ export function InstalledRow({
     // retry or back out, instead of closing and leaving an error behind a row.
     await confirm({
       title: `Uninstall ${instance.name}?`,
-      description: applicationHasContainer
-        ? "This cannot be undone."
-        : undefined,
+      description: "This cannot be undone.",
       message: uninstallConsequence(instance, application),
       confirmLabel: "Uninstall",
       pendingLabel: "Uninstalling…",

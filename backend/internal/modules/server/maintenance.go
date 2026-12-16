@@ -4,7 +4,7 @@ import "time"
 
 // MaintenanceMarker is the file an infrastructure job keeps in the state
 // folder while it owns the maintenance window: the job's process ID and when
-// it started, in Unix seconds. infra/upgrade-workspaces.sh writes it while it
+// it started, in Unix seconds. the workspace upgrader (backend/cmd/infra) writes it while it
 // recycles workspaces and removes it when it exits. The owner's process ID
 // lets an interrupted job's marker expire, so it cannot leave Remote locked.
 type MaintenanceMarker struct {

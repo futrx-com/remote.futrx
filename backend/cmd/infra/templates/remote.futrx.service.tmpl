@@ -1,0 +1,23 @@
+[Unit]
+Description=remote.futrx — self-hosted agent chat UI
+After=network.target
+
+[Service]
+ExecStart={{.InstallDir}}/backend/remote
+WorkingDirectory={{.InstallDir}}
+Environment=HOST=127.0.0.1
+Environment=PORT={{.ServicePort}}
+Environment=HOME=/root
+Environment=PATH={{.HostCLIBinDir}}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+Environment=DATA_DIR={{.InstallDir}}/data
+Environment=INSTALL_DIR={{.InstallDir}}
+Environment=BASE_URL=https://{{.Hostname}}
+# tmux server inherits this cgroup; KillMode=process keeps long-running
+# child processes (claude, codex, lxc exec) alive during a backend restart.
+KillMode=process
+Restart=always
+RestartSec=2
+User=root
+
+[Install]
+WantedBy=multi-user.target

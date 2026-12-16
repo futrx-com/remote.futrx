@@ -244,10 +244,8 @@ export interface ExtensionBackendCallOptions extends ExtensionBackendTarget {
 }
 
 /**
- * The application's own application backend. Present on every extension; `available` is false
- * when the application ships no `backend/` directory or none of its installs are
- * running, which is the case an extension should degrade around rather than
- * throw on.
+ * Access to the application’s host backend. When no running instance can serve
+ * calls, extensions can check `available` and hide dependent actions.
  */
 export interface ExtensionBackendApi {
   available: boolean;

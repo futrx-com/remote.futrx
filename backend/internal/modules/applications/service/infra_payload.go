@@ -16,11 +16,9 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
-// withInfraPayload stages infra/payload.tar.gz ahead of script when the
-// application ships one. The payload carries an application's infra-side files. an application's infra-side files. In particular,
-// Go embed does not traverse nested Go modules, so their source is packed as
-// a reproducible asset. This accepts an fs.FS so uploaded catalogs can use the
-// same staging contract later. Applications without a payload keep their raw script.
+// withInfraPayload stages the application’s optional infra/payload.tar.gz
+// before running its installation script. Without a payload the script is
+// unchanged.
 func withInfraPayload(fsys fs.FS, root string, script []byte) ([]byte, error) {
 	name := path.Join(root, "infra", "payload.tar.gz")
 	info, err := fs.Stat(fsys, name)
