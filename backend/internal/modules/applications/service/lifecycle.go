@@ -98,7 +98,8 @@ func (l *lifecycle) uninstallLocked(ctx context.Context, id string) (application
 // process and data. Uninstalling and retrying a failed install share it, so
 // both leave exactly the same state behind.
 func (l *lifecycle) teardown(ctx context.Context, application Application, inst applications.Instance) error {
-	if application.NeedsContainer() {
+	hasTarget := inst.ContainerName != "" && (inst.Scope == applications.ScopeGlobal || len(application.Skills) != 0)
+	if application.NeedsContainer() || inst.ContainerBuildVersion != "" || inst.ManagedSkills || hasTarget {
 		if l.installer == nil {
 			return applications.ErrUnavailable
 		}
@@ -145,7 +146,7 @@ func (l *lifecycle) transitionLocked(
 	// An application without infrastructure may be purely a record: stopped
 	// means the SPA no longer loads its extension. If it has a backend, the
 	// backend process and record move together.
-	if !application.NeedsContainer() {
+	if !needsProvisioning(inst, application) {
 		if err := l.backends.move(ctx, application, inst, target); err != nil {
 			_ = l.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
 			return View{}, applications.Instance{}, "", err
@@ -158,8 +159,8 @@ func (l *lifecycle) transitionLocked(
 	if l.installer == nil {
 		return View{}, applications.Instance{}, "", applications.ErrUnavailable
 	}
-	if inst.Scope == applications.ScopeProject && l.projects != nil && target == applications.StatusRunning {
-		if err := l.projects.EnsureRunning(ctx, inst.ProjectID); err != nil {
+	if target == applications.StatusRunning {
+		if err := prepareUpgradeTarget(ctx, &inst, l.projects); err != nil {
 			return View{}, applications.Instance{}, "", err
 		}
 	}
@@ -178,8 +179,7 @@ func (l *lifecycle) transitionLocked(
 	// actually run, so a failed start leaves the instance asking for the
 	// upgrade again rather than claiming to have it.
 	if upgrading {
-		inst.ApplicationVersion = application.Version
-		inst.ContainerBuildVersion = application.containerBuildVersion()
+		recordProvisioning(&inst, application)
 	}
 	if err := l.backends.move(ctx, application, inst, target); err != nil {
 		_ = l.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())

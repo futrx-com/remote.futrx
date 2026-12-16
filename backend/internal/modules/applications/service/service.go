@@ -436,7 +436,7 @@ func New(
 		installs:     installs,
 		installRuns:  &installRuns{ctx: config.installRunsContext, inventory: inv, installs: installs},
 		upgrades:     upgrades,
-		restores:     &restorer{inventory: inv, installer: installer, backends: backends},
+		restores:     &restorer{inventory: inv, installer: installer, projects: projects, backends: backends},
 		packages:     packages,
 		marketplace:  &marketplace{client: config.marketplace, inventory: inv, packages: packages, upgrades: upgrades},
 		background:   &backgroundRestorer{inventory: inv, backends: backends},

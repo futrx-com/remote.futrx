@@ -190,6 +190,11 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 	}
 	run("install.sh")
 	writeBinaryFixture(t, installDir, "sample", []byte("replacement"))
+	retry := exec.CommandContext(t.Context(), "bash", "install.sh")
+	retry.Dir = installDir
+	if out, err := retry.CombinedOutput(); err == nil || !strings.Contains(string(out), "Managed file conflict at "+filepath.Join(installDir, "sample")) {
+		t.Fatalf("reinstall over a modified command: %v %s", err, out)
+	}
 	run("cleanup.sh")
 	if got, err := os.ReadFile(filepath.Join(installDir, "sample")); err != nil || string(got) != "replacement" {
 		t.Fatal("removed a replacement command")

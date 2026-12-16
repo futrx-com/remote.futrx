@@ -81,12 +81,57 @@ func (u *upgrader) instance(
 // a different application release or container build than the catalog now
 // holds.
 //
-// Only applications that reach a container can be stale. A backend-only
-// application installs nothing to re-install; its new code is picked up by
-// restarting the backend.
+// Include previous installations that still have managed files to retire.
 func needsUpgrade(inst applications.Instance, application Application) bool {
-	return application.NeedsContainer() && (inst.ApplicationVersion != application.Version ||
+	return needsProvisioning(inst, application) && (inst.ApplicationVersion != application.Version ||
 		inst.ContainerBuildVersion != application.containerBuildVersion())
+}
+
+// needsProvisioning includes releases that drop their final command or
+// project skill. Those instances still need a last cleanup pass.
+func needsProvisioning(inst applications.Instance, app Application) bool {
+	return app.NeedsContainer() || inst.ContainerBuildVersion != "" ||
+		(inst.Scope == applications.ScopeProject && (len(app.Skills) != 0 || inst.ManagedSkills))
+}
+
+// recordProvisioning tracks what this instance installed, independently of
+// the current catalog. Failed upgrades retain the old values for retry.
+func recordProvisioning(inst *applications.Instance, app Application) {
+	inst.ApplicationVersion = app.Version
+	inst.ContainerBuildVersion = app.containerBuildVersion()
+	inst.ManagedSkills = inst.Scope == applications.ScopeProject && len(app.Skills) != 0
+}
+
+// prepareUpgradeTarget resolves the target when a formerly host-only
+// application starts shipping commands or project skills.
+func prepareUpgradeTarget(ctx context.Context, inst *applications.Instance, projects ProjectContainers) error {
+	if inst.Scope == applications.ScopeGlobal {
+		if inst.ContainerName == "" {
+			inst.ContainerName = appContainerName(inst.ID)
+		}
+		return nil
+	}
+	if err := resolveProjectTarget(ctx, inst, projects); err != nil || projects == nil {
+		return err
+	}
+	return projects.EnsureRunning(ctx, inst.ProjectID)
+}
+
+// resolveProjectTarget also works during restore, when the project is
+// already running and asking it to start again could reenter restore.
+func resolveProjectTarget(ctx context.Context, inst *applications.Instance, projects ProjectContainers) error {
+	if inst.ContainerName != "" {
+		return nil
+	}
+	if projects == nil {
+		return applications.ErrUnavailable
+	}
+	name, err := projects.ContainerName(ctx, inst.ProjectID)
+	if err != nil {
+		return err
+	}
+	inst.ContainerName = name
+	return nil
 }
 
 // reinstall re-runs an instance's install script against the current application and
@@ -100,10 +145,8 @@ func (u *upgrader) reinstall(ctx context.Context, application Application, inst 
 	if err := reconcileInstanceEnv(application, inst); err != nil {
 		return err
 	}
-	if inst.Scope == applications.ScopeProject && u.projects != nil {
-		if err := u.projects.EnsureRunning(ctx, inst.ProjectID); err != nil {
-			return err
-		}
+	if err := prepareUpgradeTarget(ctx, inst, u.projects); err != nil {
+		return err
 	}
 	// Stop the old backend before replacing the software it talks to. Its next
 	// launch uses the current package executable.
@@ -113,8 +156,7 @@ func (u *upgrader) reinstall(ctx context.Context, application Application, inst 
 	if err := u.installer.Install(ctx, InstallSpec{Application: application, Instance: *inst}); err != nil {
 		return err
 	}
-	inst.ApplicationVersion = application.Version
-	inst.ContainerBuildVersion = application.containerBuildVersion()
+	recordProvisioning(inst, application)
 	return u.inventory.saveStatus(ctx, inst, applications.StatusRunning, "")
 }
 

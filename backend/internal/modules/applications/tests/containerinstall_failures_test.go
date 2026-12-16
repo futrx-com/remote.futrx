@@ -225,16 +225,14 @@ func TestInstallPublishesAndUninstallRemovesSkills(t *testing.T) {
 	if err := installer.Install(context.Background(), spec(applications.ScopeProject)); err != nil {
 		t.Fatalf("install: %v", err)
 	}
-	if !runner.contains("install -d -m 755 /workspace/.agents/skills/mount-bucket") {
-		t.Errorf("skill directory not created:\n%s", strings.Join(runner.commands(), "\n"))
-	}
-	if got := runner.pushed["my-project/workspace/.agents/skills/mount-bucket/SKILL.md"]; got != "# using the mounted bucket\n" {
-		t.Errorf("published skill = %q", got)
+	if !runner.contains("managed-files publish /workspace/.agents/.remote-kit skills /workspace/.agents/skills mount-bucket") ||
+		!strings.Contains(strings.Join(runner.stdinBodies, "\n"), "# using the mounted bucket") {
+		t.Fatal("missing skill publication")
 	}
 	if err := installer.Uninstall(context.Background(), spec(applications.ScopeProject)); err != nil {
 		t.Fatalf("uninstall: %v", err)
 	}
-	if runner.contains("rm -rf /workspace/.agents/skills/mount-bucket") || !runner.contains("remove-skill /workspace/.agents/skills/mount-bucket") {
+	if runner.contains("rm -rf /workspace/.agents/skills/mount-bucket") || !runner.contains("managed-files uninstall /workspace/.agents/.remote-kit skills") {
 		t.Errorf("skill not removed:\n%s", strings.Join(runner.commands(), "\n"))
 	}
 
@@ -253,9 +251,9 @@ func TestInstallPublishesAndUninstallRemovesSkills(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), `skill "never-shipped" is declared by application "kit" but cannot be read`) {
 		t.Fatalf("install = %v, want the unreadable skill reported", err)
 	}
-	failing := newScriptedRunner("", map[string]string{"install -d -m 755 /workspace/.agents/skills": "read-only"})
+	failing := newScriptedRunner("", map[string]string{"managed-files publish": "read-only"})
 	err = newTestInstaller(t, failing, catalog, nil).Install(context.Background(), spec(applications.ScopeProject))
-	if err == nil || !strings.Contains(err.Error(), `skill "mount-bucket": create`) {
+	if err == nil || !strings.Contains(err.Error(), `skill "mount-bucket": publish`) {
 		t.Fatalf("install = %v, want the skill directory failure", err)
 	}
 }
@@ -279,7 +277,7 @@ func TestInstallReportsMissingScriptsAndHostToolInstaller(t *testing.T) {
 }
 
 func TestCleanupFailureIsRetryable(t *testing.T) {
-	for _, step := range []string{"disable-service", "rm -f /etc/systemd/system", "daemon-reload", "remove-skill"} {
+	for _, step := range []string{"disable-service", "rm -f /etc/systemd/system", "daemon-reload", "managed-files uninstall"} {
 		spec := serviceSpec(applications.ScopeProject, "my-project")
 		spec.Application.Skills = []string{"example"}
 		runner := newScriptedRunner("Status: RUNNING", map[string]string{step: "permission denied"})

@@ -24,16 +24,29 @@ At global scope, Remote deletes the dedicated container and does not run this
 script. Without an uninstall script, package/data cleanup remains the app
 author/operator's responsibility. See [04 — Install scripts](04-install-scripts.md).
 
-## Managed commands
+## Managed commands and project skills
 
-Remote records the device, inode and SHA-256 of each command it installs
-from source or a verified executable under `/usr/local/lib/remote/<id>.commands/`.
-Project uninstall runs the optional hook first, then removes unchanged
-commands, receipts and the build marker. Replaced files, symlinks and older
-commands without receipts are left alone. An existing stopped project needs
-to be running for this cleanup. Removing one project copy keeps the shared
-host executable. Removing a stored package evicts its host cache unless a
-built-in application still owns that ID.
+Remote records each installed command's device, inode and SHA-256 under
+`/usr/local/lib/remote/<id>.commands/`. For a project skill it records the
+SHA-256 in `/workspace/.agents/.remote-<id>.skills/<name>` and in
+`.skill.sha256` next to `SKILL.md`.
+
+Before the first install hook, Remote checks the new release's destinations
+and the files recorded for that copy. A local edit, a symlink or an
+unverified destination stops provisioning and reports the path. Review the
+conflicting file, move it aside if appropriate and retry. A failed hook
+can leave new files in place. Remote keeps their receipts for the retry.
+
+After successful provisioning, Remote removes unchanged commands and skills
+that the release dropped or renamed. This works even when a stopped copy
+skips releases or the new version has no managed files. Remote only removes
+an empty skill directory. Other files in that directory survive.
+
+Project uninstall runs the optional hook first. Remote then removes unchanged
+managed files, receipts and the build marker. Local edits and untracked files
+survive. An existing stopped project needs to be running for this cleanup.
+Removing one project copy keeps the shared host executable. Removing a stored
+package evicts its host cache unless a built-in application still owns that ID.
 
 Scripts own additional provisioned resources. Record what you created before
 removing users, groups, packages or configuration. Leave shared dependencies

@@ -113,17 +113,17 @@ func (p *provisioner) instance(ctx context.Context, req InstallRequest, applicat
 	defer unlock()
 
 	inst := applications.Instance{
-		ID:                    id,
-		ApplicationID:         application.ID,
-		ApplicationVersion:    application.Version,
-		ContainerBuildVersion: application.containerBuildVersion(),
-		Name:                  displayName(req.Name, application.Name),
-		Scope:                 req.Scope,
-		ProjectID:             req.ProjectID,
-		Status:                applications.StatusInstalling,
-		CreatedAt:             p.inventory.now(),
-		UpdatedAt:             p.inventory.now(),
+		ID:            id,
+		ApplicationID: application.ID,
+		Name:          displayName(req.Name, application.Name),
+		Scope:         req.Scope,
+		ProjectID:     req.ProjectID,
+		Status:        applications.StatusInstalling,
+		CreatedAt:     p.inventory.now(),
+		UpdatedAt:     p.inventory.now(),
 	}
+
+	recordProvisioning(&inst, application)
 
 	// Resolve env inputs (apply defaults, generate secrets, enforce required).
 	env, err := resolveEnv(application, req.Env)
@@ -132,7 +132,7 @@ func (p *provisioner) instance(ctx context.Context, req InstallRequest, applicat
 	}
 	inst.Env = env
 	protectInstallInputs(ctx, application, env)
-	if application.NeedsContainer() {
+	if needsProvisioning(inst, application) {
 		// UI-only and backend-only apps can install without a container runtime.
 		if p.installer == nil {
 			return View{}, applications.ErrUnavailable
@@ -161,7 +161,7 @@ func (p *provisioner) instance(ctx context.Context, req InstallRequest, applicat
 		return View{}, err
 	}
 
-	if application.NeedsContainer() {
+	if needsProvisioning(inst, application) {
 		if err := p.installer.Install(ctx, InstallSpec{Application: application, Instance: inst}); err != nil {
 			_ = p.inventory.saveStatus(context.WithoutCancel(ctx), &inst, applications.StatusError, err.Error())
 			return View{}, err

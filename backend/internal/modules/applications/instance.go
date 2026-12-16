@@ -15,8 +15,11 @@ type Instance struct {
 	// this copy. A changed command digest can require reprovisioning even if
 	// the manifest version stays the same.
 	ContainerBuildVersion string `json:"containerBuildVersion,omitempty"`
-	Name                  string `json:"name"`
-	Scope                 Scope  `json:"scope"`
+	// ManagedSkills keeps the project eligible for cleanup even when the
+	// next release drops its last skill.
+	ManagedSkills bool   `json:"managedSkills,omitempty"`
+	Name          string `json:"name"`
+	Scope         Scope  `json:"scope"`
 	// ProjectID is set only for ScopeProject instances.
 	ProjectID string `json:"projectId,omitempty"`
 	// ContainerName is the LXD container the app runs in: a dedicated

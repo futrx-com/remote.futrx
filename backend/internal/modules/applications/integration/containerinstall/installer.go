@@ -25,7 +25,7 @@ type Installer struct {
 	catalog   Catalog
 	hostTools HostTools
 	units     serviceUnits
-	skills    skillPublisher
+	managed   managedPublisher
 }
 
 // Runner runs lxc commands. It is the method set of the container command
@@ -62,7 +62,7 @@ func New(runner Runner, catalog Catalog, hostTools HostTools) *Installer {
 		catalog:   catalog,
 		hostTools: hostTools,
 		units:     serviceUnits{cli: cli, publisher: publisher},
-		skills:    skillPublisher{cli: cli, catalog: catalog, publisher: publisher},
+		managed:   managedPublisher{cli: cli, catalog: catalog},
 	}
 }
 
@@ -77,7 +77,10 @@ func (in *Installer) Install(ctx context.Context, spec service.InstallSpec) erro
 	if err := in.ensureContainer(ctx, spec); err != nil {
 		return err
 	}
-	service.ReportInstallProgress(ctx, "installing", "Downloading dependencies and building application programs")
+	if err := in.managed.reconcile(ctx, spec, "check"); err != nil {
+		return err
+	}
+	service.ReportInstallProgress(ctx, "installing", "Installing application programs and dependencies")
 	if err := in.runInstallScript(ctx, spec); err != nil {
 		return err
 	}
@@ -90,11 +93,14 @@ func (in *Installer) Install(ctx context.Context, spec service.InstallSpec) erro
 		return err
 	}
 	service.ReportInstallProgress(ctx, "skills", "Publishing application skills")
-	if err := in.skills.publish(ctx, spec); err != nil {
+	if err := in.managed.publish(ctx, spec); err != nil {
 		return err
 	}
 	service.ReportInstallProgress(ctx, "connection", "Configuring the application connection")
-	return in.cli.ensureProxy(ctx, spec.Instance)
+	if err := in.cli.ensureProxy(ctx, spec.Instance); err != nil {
+		return err
+	}
+	return in.managed.reconcile(ctx, spec, "prune")
 }
 
 // Start brings a previously-installed app back up. It repairs everything an
@@ -124,7 +130,7 @@ func (in *Installer) Start(ctx context.Context, spec service.InstallSpec) error 
 			return in.Install(ctx, spec)
 		}
 	}
-	if err := in.skills.publish(ctx, spec); err != nil {
+	if err := in.managed.publish(ctx, spec); err != nil {
 		return err
 	}
 	if err := in.units.start(ctx, spec); err != nil {
@@ -186,7 +192,7 @@ func (in *Installer) Uninstall(ctx context.Context, spec service.InstallSpec) er
 	}
 	script, cleanup := in.catalog.UninstallScript(spec.Application.ID)
 	name := spec.Application.ServiceName()
-	if inst.ContainerName == "" || (!cleanup && name == "" && len(spec.Application.Skills) == 0) {
+	if inst.ContainerName == "" || (!cleanup && name == "" && len(spec.Application.Skills) == 0 && !inst.ManagedSkills && inst.ContainerBuildVersion == "") {
 		return nil
 	}
 	state, err := in.cli.state(ctx, inst.ContainerName)
@@ -214,7 +220,7 @@ func (in *Installer) Uninstall(ctx context.Context, spec service.InstallSpec) er
 	if err := in.units.removeFiles(ctx, spec); err != nil {
 		return err
 	}
-	return in.skills.remove(ctx, spec)
+	return in.managed.reconcile(ctx, spec, "uninstall")
 }
 
 // ensureHostTools installs what the application needs on the Remote host itself. It

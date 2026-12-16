@@ -34,6 +34,13 @@ writes `$DATA_DIR/host-migrations/precompiled-applications.done` on success.
 The receipt covers package conversion. Normal instance reconciliation runs
 after startup for running containers and on next start for stopped copies.
 
+The host migration does not establish ownership of legacy files inside
+projects. When an existing command or skill lacks a receipt, Remote leaves
+it in place and reports a conflict if the new release needs that path.
+Review the file and move it aside before retrying the affected copy. For a
+legacy skill, keep the adjacent `.skill.sha256` marker with the old file.
+See [upgrade and cleanup rules](21-application-uninstall-scripts.md#managed-commands-and-project-skills).
+
 ## Using a compiled release feed
 
 The server and the one-time migration use two fixed HTTPS endpoints.
