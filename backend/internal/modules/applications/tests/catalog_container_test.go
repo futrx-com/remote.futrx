@@ -16,6 +16,7 @@ import (
 	"testing/fstest"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/containerinstall"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
@@ -357,19 +358,20 @@ func TestCommandCleanupRetriesCustomHook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cleanup, ok := catalog.UninstallScript("example")
+	app, ok := catalog.Get("example")
 	if !ok {
-		t.Fatal("missing hook")
+		t.Fatal("missing example")
 	}
 	dir := t.TempDir()
-	marker := filepath.Join(dir, "example.build")
-	writeBinaryFixture(t, dir, "example.build", []byte("fixture"))
-	run := func() error {
-		cmd := exec.CommandContext(t.Context(), "bash", "-s")
-		cmd.Dir = dir
-		cmd.Stdin = bytes.NewReader(bytes.ReplaceAll(cleanup, []byte(applications.ContainerBuildMarkerDir), []byte(dir)))
-		return cmd.Run()
+	runner := &managedRunner{newFakeRunner("project"), dir}
+	installer := containerinstall.New(runner, catalog, nil)
+	spec := service.InstallSpec{Application: app, Instance: applications.Instance{Scope: applications.ScopeProject, ContainerName: "project", ApplicationID: app.ID}}
+	marker := filepath.Join(dir, "receipts", "example.build")
+	if err := os.Mkdir(filepath.Dir(marker), 0755); err != nil {
+		t.Fatal(err)
 	}
+	writeBinaryFixture(t, filepath.Dir(marker), "example.build", []byte("fixture"))
+	run := func() error { return installer.Uninstall(t.Context(), spec) }
 	if err := run(); err == nil {
 		t.Fatal("ignored hook failure")
 	}

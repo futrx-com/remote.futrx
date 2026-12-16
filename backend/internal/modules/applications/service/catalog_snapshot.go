@@ -97,8 +97,12 @@ func (s *catalogSnapshot) load(catalog fs.FS, source ApplicationSource, reserve 
 		s.sources[id] = catalog
 		s.scripts[id] = script
 		delete(s.uninstallScripts, id)
-		if application.Uninstall != "" || application.Container != nil {
-			s.uninstallScripts[id] = containerCleanup(application, cleanup)
+		if application.Uninstall != "" {
+			// Managed files are removed by the installer after the custom hook.
+			if application.Container != nil {
+				cleanup = append([]byte("set -euo pipefail\n"), cleanup...)
+			}
+			s.uninstallScripts[id] = cleanup
 		}
 	}
 	return skipped, nil

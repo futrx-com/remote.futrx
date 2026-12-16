@@ -475,8 +475,9 @@ the file against its adjacent `.skill.sha256` marker and the publishing
 application's receipt in `/workspace/.agents/.remote-<id>.skills/`. Both
 survive project container replacement. Global installations publish no skills.
 
-An update reports a conflict if it would replace an edited skill. Uninstall
-preserves edited skills and any other files in the directory. See
+Updates and automatic retries report conflicts for edited skills. Explicit
+uninstall deletes the managed `SKILL.md` and marker, including local edits.
+Other files in the directory survive. See
 [managed file cleanup](21-application-uninstall-scripts.md#managed-commands-and-project-skills).
 
 Ship a skill when using the application well requires knowledge the agent cannot

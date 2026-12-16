@@ -202,20 +202,8 @@ func (p *packageManager) remove(ctx context.Context, req RemovePackageRequest) (
 	return installs, nil
 }
 
-// uninstallForRemoval removes one copy on the way to deleting its
-// package.
-//
-// An application the catalog can no longer load — a package broken by a server
-// update, say — cannot be torn down the ordinary way, because the description
-// of what to tear down is exactly what is missing. Dropping the record is then
-// the only move that does not strand the operator with a package they can
-// neither repair nor remove.
-//
-// The half that does not need the application is still cleaned up: a backend process
-// is addressed by instance id alone, so it is stopped and its data deleted
-// rather than left running as a child of the server that nothing points at any
-// more. Only the container side — which needs the application to describe it — is
-// left, and is the operator's to clean up in LXD.
+// uninstallForRemoval also handles instances whose package cannot load.
+// Use the instance record and its receipts without running unverified hooks.
 func (p *packageManager) uninstallForRemoval(
 	ctx context.Context,
 	applicationID string,
@@ -232,7 +220,7 @@ func (p *packageManager) uninstallForRemoval(
 	}
 }
 
-// removeUnknownInstance drops the record and backend of a copy whose
+// removeUnknownInstance cleans up the recorded resources of a copy whose
 // application the catalog can no longer load.
 func (p *packageManager) removeUnknownInstance(
 	ctx context.Context,
@@ -252,12 +240,10 @@ func (p *packageManager) removeUnknownInstance(
 			applicationID,
 		)
 	}
-	if p.backends.host != nil {
-		if err := p.backends.host.Remove(ctx, instanceID); err != nil {
-			return err
-		}
+	if !applications.ValidApplicationID(applicationID) {
+		return applications.ErrUnknownApplication
 	}
-	if err := p.inventory.store.Delete(ctx, instanceID); err != nil {
+	if err := p.lifecycle.removeInstalled(ctx, Application{ID: applicationID}, current); err != nil {
 		return err
 	}
 	p.events.uninstalled(ctx, current)

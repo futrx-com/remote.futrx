@@ -77,37 +77,40 @@ func (l *lifecycle) uninstallLocked(ctx context.Context, id string) (application
 	if err != nil {
 		return applications.Instance{}, err
 	}
-	if err := l.teardown(ctx, application, inst); err != nil {
-		return applications.Instance{}, err
-	}
-	if err := l.inventory.store.Delete(ctx, id); err != nil {
-		return applications.Instance{}, err
+	return inst, l.removeInstalled(ctx, application, inst)
+}
+
+// removeInstalled also handles a broken package during server removal.
+// Its persisted instance still identifies managed files and backend state.
+func (l *lifecycle) removeInstalled(ctx context.Context, application Application, inst applications.Instance) error {
+	if err := l.teardown(ctx, InstallSpec{Application: application, Instance: inst}); err != nil {
+		return err
 	}
 	if r := l.agent; r != nil && r.Turns != nil {
+		// Hold through instance deletion so a late turn cannot recreate a receipt.
 		r.mu.Lock()
-		err := r.Turns.Remove(ctx, id)
-		r.mu.Unlock()
-		if err != nil {
-			return applications.Instance{}, err
+		defer r.mu.Unlock()
+		if err := r.Turns.Remove(ctx, inst.ID); err != nil {
+			return err
 		}
 	}
-	return inst, nil
+	return l.inventory.store.Delete(ctx, inst.ID)
 }
 
 // teardown removes an instance's footprint: its container side, and its backend
-// process and data. Uninstalling and retrying a failed install share it, so
-// both leave exactly the same state behind.
-func (l *lifecycle) teardown(ctx context.Context, application Application, inst applications.Instance) error {
+// process and data. Only an explicit uninstall discards managed file edits.
+func (l *lifecycle) teardown(ctx context.Context, spec InstallSpec) error {
+	application, inst := spec.Application, spec.Instance
 	hasTarget := inst.ContainerName != "" && (inst.Scope == applications.ScopeGlobal || len(application.Skills) != 0)
 	if application.NeedsContainer() || inst.ContainerBuildVersion != "" || inst.ManagedSkills || hasTarget {
 		if l.installer == nil {
 			return applications.ErrUnavailable
 		}
-		if err := l.installer.Uninstall(ctx, InstallSpec{Application: application, Instance: inst}); err != nil {
+		if err := l.installer.Uninstall(ctx, spec); err != nil {
 			return err
 		}
 	}
-	return l.backends.remove(ctx, application, inst)
+	return l.backends.remove(ctx, inst)
 }
 
 // transition runs a lifecycle action and records the resulting status.

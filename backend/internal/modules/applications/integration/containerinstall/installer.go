@@ -192,7 +192,7 @@ func (in *Installer) Uninstall(ctx context.Context, spec service.InstallSpec) er
 	}
 	script, cleanup := in.catalog.UninstallScript(spec.Application.ID)
 	name := spec.Application.ServiceName()
-	if inst.ContainerName == "" || (!cleanup && name == "" && len(spec.Application.Skills) == 0 && !inst.ManagedSkills && inst.ContainerBuildVersion == "") {
+	if inst.ContainerName == "" || (!cleanup && name == "" && spec.Application.Container == nil && len(spec.Application.Skills) == 0 && !inst.ManagedSkills && inst.ContainerBuildVersion == "") {
 		return nil
 	}
 	state, err := in.cli.state(ctx, inst.ContainerName)
@@ -200,10 +200,22 @@ func (in *Installer) Uninstall(ctx context.Context, spec service.InstallSpec) er
 		return err
 	}
 	if state == "missing" {
+		// Project workspaces outlive their containers. Keep the instance
+		// retryable while its recorded skills are inaccessible.
+		if inst.ManagedSkills {
+			return fmt.Errorf("restore project container %s to remove the skills for %s", inst.ContainerName, spec.Application.ID)
+		}
 		return nil
 	}
 	if state != "running" {
 		return fmt.Errorf("start project container %s before uninstalling %s", inst.ContainerName, spec.Application.ID)
+	}
+	// Retry runs without explicit uninstall confirmation. Check ownership
+	// before touching the service or invoking the application hook.
+	if spec.RetryCleanup {
+		if err := in.managed.reconcile(ctx, spec, "check"); err != nil {
+			return err
+		}
 	}
 	if name != "" {
 		// A partial install may not have reached unit publication.
@@ -219,6 +231,9 @@ func (in *Installer) Uninstall(ctx context.Context, spec service.InstallSpec) er
 	}
 	if err := in.units.removeFiles(ctx, spec); err != nil {
 		return err
+	}
+	if spec.RetryCleanup {
+		return in.managed.reconcile(ctx, spec, "retry")
 	}
 	return in.managed.reconcile(ctx, spec, "uninstall")
 }

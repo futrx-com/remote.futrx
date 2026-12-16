@@ -651,6 +651,10 @@ func TestUninstallProjectRunsDeclaredCleanupBeforeRemovingServiceFiles(t *testin
 	if err := installer.Uninstall(context.Background(), spec); err != nil {
 		t.Fatalf("missing project container has nothing to clean up: %v", err)
 	}
+	spec.Instance.ManagedSkills = true
+	if err := installer.Uninstall(t.Context(), spec); err == nil || !strings.Contains(err.Error(), "restore project container") {
+		t.Fatalf("forgot persistent skills in a missing project container: %v", err)
+	}
 	if len(missing.stdinBodies) != 0 {
 		t.Fatal("ran cleanup in a missing project container")
 	}

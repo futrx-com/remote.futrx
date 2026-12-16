@@ -619,6 +619,11 @@ func TestStopKeepsBackendDataAndRemoveDiscardsIt(t *testing.T) {
 		t.Errorf("after stop, read = %q (%d)", read.Body, read.Status)
 	}
 
+	for _, invalid := range []string{"", ".", "..", "nested/path"} {
+		if err := host.Remove(t.Context(), invalid); err == nil {
+			t.Fatalf("accepted invalid removal target %q", invalid)
+		}
+	}
 	if err := host.Remove(context.Background(), spec.ID); err != nil {
 		t.Fatalf("remove: %v", err)
 	}

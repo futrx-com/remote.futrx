@@ -237,7 +237,7 @@ func TestUpgradeAddsProjectSkillToHostOnlyApp(t *testing.T) {
 	}
 }
 
-func TestManagedSkillUninstallPreservesEditsAndLegacyFiles(t *testing.T) {
+func TestManagedSkillUninstallDeletesEditsAndPreservesLegacyFiles(t *testing.T) {
 	r := &managedRunner{newFakeRunner("project"), t.TempDir()}
 	catalog, err := skillCatalog(map[string]string{"applications/kit/skills/demo/SKILL.md": "first"})
 	if err != nil {
@@ -253,18 +253,78 @@ func TestManagedSkillUninstallPreservesEditsAndLegacyFiles(t *testing.T) {
 	}
 	dir := filepath.Join(r.root, ".agents", "skills", "demo")
 	writeBinaryFixture(t, dir, "SKILL.md", []byte("mine"))
+	writeBinaryFixture(t, dir, "notes", []byte("separate"))
+	retry := spec
+	retry.RetryCleanup = true
+	if err := installer.Uninstall(t.Context(), retry); err == nil || !strings.Contains(err.Error(), dir+"/SKILL.md") {
+		t.Fatalf("retry ignored local edits: %v", err)
+	}
+	if got, err := os.ReadFile(dir + "/SKILL.md"); err != nil || string(got) != "mine" {
+		t.Fatalf("retry changed skill: %q %v", got, err)
+	}
+	writeBinaryFixture(t, dir, ".skill.sha256", []byte("edited marker"))
 	if err := installer.Uninstall(t.Context(), spec); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(dir + "/.skill.sha256"); !os.IsNotExist(err) {
-		t.Fatalf("left behind marker: %v", err)
+	for _, file := range []string{dir + "/SKILL.md", dir + "/.skill.sha256", r.root + "/.agents/.remote-kit.skills"} {
+		if _, err := os.Lstat(file); !os.IsNotExist(err) {
+			t.Fatalf("left behind %s: %v", file, err)
+		}
 	}
+	if got, err := os.ReadFile(dir + "/notes"); err != nil || string(got) != "separate" {
+		t.Fatalf("lost other files: %q %v", got, err)
+	}
+	writeBinaryFixture(t, dir, "SKILL.md", []byte("mine"))
 	// A matching legacy sidecar alone does not establish which app owns the file.
 	writeBinaryFixture(t, dir, ".skill.sha256", []byte(binaryDigest([]byte("mine"))))
 	if err := installer.Install(t.Context(), spec); err == nil || !strings.Contains(err.Error(), dir+"/SKILL.md") {
 		t.Fatalf("claimed legacy file: %v", err)
 	}
+	if err := installer.Uninstall(t.Context(), spec); err != nil {
+		t.Fatal(err)
+	}
 	if got, err := os.ReadFile(dir + "/SKILL.md"); err != nil || string(got) != "mine" {
 		t.Fatalf("edited skill: %q %v", got, err)
+	}
+}
+
+func TestUninstallAfterUpgradeDropsLastCommand(t *testing.T) {
+	r := &managedRunner{newFakeRunner("project"), t.TempDir()}
+	catalog, err := skillCatalog(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	installer := containerinstall.New(r, catalog, nil)
+	spec := service.InstallSpec{Application: service.Application{ID: "kit"}, Instance: applications.Instance{Scope: applications.ScopeProject, ContainerName: "project", ApplicationID: "kit", ContainerBuildVersion: "old"}}
+	owned := r.root + "/receipts/kit.commands"
+	other := r.root + "/receipts/other.commands"
+	bin := r.root + "/bin"
+	for _, dir := range []string{owned, other, bin} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"edited", "link", "shared", "missing"} {
+		writeBinaryFixture(t, owned, name, []byte("old identity"))
+	}
+	writeBinaryFixture(t, other, "shared", []byte("other app"))
+	for _, name := range []string{"edited", "shared", "unrelated"} {
+		writeBinaryFixture(t, bin, name, []byte("new bytes"))
+	}
+	if err := os.Symlink(bin+"/unrelated", bin+"/link"); err != nil {
+		t.Fatal(err)
+	}
+	if err := installer.Uninstall(t.Context(), spec); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{bin + "/edited", bin + "/link", owned} {
+		if _, err := os.Lstat(file); !os.IsNotExist(err) {
+			t.Fatalf("left behind %s: %v", file, err)
+		}
+	}
+	for _, file := range []string{bin + "/unrelated", bin + "/shared", other + "/shared"} {
+		if _, err := os.Stat(file); err != nil {
+			t.Fatalf("lost %s: %v", file, err)
+		}
 	}
 }

@@ -41,37 +41,3 @@ func writeContainerCommand(out *strings.Builder, id, command, source string) {
   )
 `, dir, source, dest, shellQuote(command))
 }
-
-// Run the custom hook first, in its own shell so exit 0 cannot skip cleanup.
-// A failed hook leaves receipts intact for retry. Keep modified commands.
-func containerCleanup(app Application, hook []byte) []byte {
-	if app.Container == nil {
-		return hook
-	}
-	var out strings.Builder
-	out.WriteString("set -euo pipefail\n")
-	if len(hook) > 0 {
-		out.WriteString("(\n")
-		out.Write(hook)
-		out.WriteString("\n)\n")
-	}
-	fmt.Fprintf(&out, "base=%s\n", shellQuote(applications.ContainerBuildMarkerDir+"/"+app.ID))
-	out.WriteString(`
-if [[ -d "$base.commands" && ! -L "$base.commands" ]]; then
-  for receipt in "$base.commands"/*; do
-    [[ -f "$receipt" && ! -L "$receipt" ]] || continue
-    program=/usr/local/bin/${receipt##*/}
-    if [[ -f "$program" && ! -L "$program" ]]; then
-      identity="$(stat -c '%d:%i' -- "$program" && sha256sum -- "$program")"
-      if [[ "$identity" == "$(cat -- "$receipt")" ]]; then
-        rm -f -- "$program"
-      fi
-    fi
-    rm -f -- "$receipt"
-  done
-  rmdir -- "$base.commands"
-fi
-rm -f -- "$base.build"
-`)
-	return []byte(out.String())
-}

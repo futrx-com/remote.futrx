@@ -494,3 +494,28 @@ func svcSortedKeys(keyed map[string]json.RawMessage) []string {
 	sort.Strings(keys)
 	return keys
 }
+
+func TestRemoveBrokenPackageUsesRecordedProjectInventory(t *testing.T) {
+	inst := svcInstalledAt("copy", "p1", "1", applications.StatusError)
+	inst.ManagedSkills = true
+	inst.ContainerBuildVersion = "old"
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {inst}}}
+	catalog := &svcRecordingCatalog{}
+	installer := &svcFailingInstaller{uninstallErr: errors.New("project offline")}
+	svc := service.New(&svcFakeRegistry{}, store, installer, nil, nil, service.WithPackageCatalog(catalog))
+	req := service.RemovePackageRequest{ID: inst.ApplicationID, UninstallInstalled: true}
+	if _, err := svc.RemovePackage(t.Context(), req); err == nil || len(store.deleted) != 0 || len(catalog.removed) != 0 {
+		t.Fatalf("discarded broken package on cleanup failure: %v", err)
+	}
+	installer.uninstallErr = nil
+	if _, err := svc.RemovePackage(t.Context(), req); err != nil {
+		t.Fatal(err)
+	}
+	if len(installer.uninstalled) != 1 {
+		t.Fatalf("cleanup calls: %v", installer.uninstalled)
+	}
+	got := installer.uninstalled[0]
+	if got.Application.ID != inst.ApplicationID || got.Application.Uninstall != "" || !got.Instance.ManagedSkills || got.Instance.ContainerBuildVersion != "old" || got.RetryCleanup {
+		t.Fatalf("wrong inventory: %+v", got)
+	}
+}

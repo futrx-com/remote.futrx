@@ -127,24 +127,37 @@ export function uninstallConsequence(
   instance: AppInstance,
   application: AppApplication | undefined,
 ): string {
-  if (!hasContainer(application)) {
+  // The installed copy can still own files dropped by a newer release.
+  const commands = application?.container || instance.containerBuildVersion;
+  const skills =
+    instance.scope === "project" &&
+    (application?.skills?.length || instance.managedSkills);
+  if (
+    !hasContainer(application) &&
+    !commands &&
+    !skills &&
+    !(instance.scope === "global" && instance.containerName)
+  ) {
     return `“${instance.name}” stops contributing to the interface, and any backend it runs is stopped and its data deleted. Nothing is removed from any container.`;
   }
-  const managed = application?.container
-    ? " Remote removes unchanged commands it installed and their build marker."
+  const port = hasAssignedConnection(instance, application)
+    ? ` The host port ${instance.bindAddress}:${instance.externalPort} is released.`
+    : "";
+  if (instance.scope === "global") {
+    return `The dedicated container for “${instance.name}” and all its data will be deleted.${port}`;
+  }
+  const files = [commands && "commands", skills && "skills"]
+    .filter(Boolean)
+    .join(" and ");
+  const managed = files
+    ? ` Remote deletes the app’s managed ${files}, including local edits and replacements.`
     : "";
   const cleanup = application?.uninstall
     ? " Its cleanup script removes application-owned packages and files."
     : managed
       ? ""
       : " Installed packages and data stay in the project container.";
-  if (application && !hasPortBinding(application)) {
-    return `“${instance.name}” is stopped and disabled in the project container.${managed}${cleanup}`;
-  }
-  if (instance.scope === "global") {
-    return `“${instance.name}” runs in its own container, which is deleted along with its data. The host port ${instance.bindAddress}:${instance.externalPort} is released.`;
-  }
-  return `“${instance.name}” is stopped and disabled, and the host port ${instance.bindAddress}:${instance.externalPort} is released.${managed}${cleanup}`;
+  return `“${instance.name}” will be uninstalled from the project container.${managed}${cleanup}${port}`;
 }
 
 /**

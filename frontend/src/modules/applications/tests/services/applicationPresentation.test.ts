@@ -145,13 +145,39 @@ describe("application presentation", () => {
     app.container = { buildVersion: "1" };
     assert.match(
       uninstallConsequence(instance(), app),
-      /removes unchanged commands/,
+      /deletes the app’s managed commands, including local edits and replacements/,
     );
+  });
+
+  it("warns about skills and commands even after a release drops them", () => {
+    const copy = instance({
+      containerBuildVersion: "old",
+      managedSkills: true,
+    });
+    assert.match(
+      uninstallConsequence(copy, application()),
+      /managed commands and skills, including local edits/,
+    );
+    const app = application({ backend: true });
+    app.skills = ["demo"];
+    assert.match(
+      uninstallConsequence(instance(), app),
+      /managed skills, including local edits/,
+    );
+  });
+
+  it("warns about a dedicated container even without a host port", () => {
+    const message = uninstallConsequence(
+      instance({ scope: "global" }),
+      application({ container: true }),
+    );
+    assert.match(message, /dedicated container/);
+    assert.doesNotMatch(message, /port/i);
   });
 
   it("still reports the released port for a service", () => {
     const message = uninstallConsequence(
-      instance(),
+      instance({ containerName: "project-1" }),
       application({ container: true, port: true }),
     );
     assert.match(message, /127\.0\.0\.1:5433/);

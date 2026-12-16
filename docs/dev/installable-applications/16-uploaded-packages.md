@@ -210,8 +210,10 @@ unaffected, the package's files stay on disk, and the reason is reported next to
 it in Settings → Applications so it can be updated to a newer release or
 removed.
 
-Refusing to boot over one stored package would turn it into an outage. Deleting
-it silently would destroy the only copy.
+When removing a broken package, Remote uses each instance record and its
+receipts to remove managed commands, project skills, dedicated containers
+and backend data. It cannot run an unavailable package’s cleanup hook or
+infer its service definition. Review any custom resources separately.
 
 **Superseded packages** are the one case that is not a breakage. When the
 binary compiles in an application under the same id — a development build with

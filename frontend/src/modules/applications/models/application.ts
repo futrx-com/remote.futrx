@@ -161,6 +161,7 @@ export interface AppApplication {
    */
   needsContainer?: boolean;
   container?: { commands?: string[]; buildVersion: string };
+  skills?: string[];
   needsPort?: boolean;
   scopes: AppScope[];
   port: AppPort;
@@ -209,6 +210,8 @@ export interface AppInstance {
   applicationId: string;
   /** The application.json version this copy was last installed from. */
   applicationVersion?: string;
+  containerBuildVersion?: string;
+  managedSkills?: boolean;
   name: string;
   scope: AppScope;
   projectId?: string;

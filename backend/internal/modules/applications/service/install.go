@@ -43,6 +43,8 @@ type InstallRequest struct {
 type InstallSpec struct {
 	Application Application
 	Instance    applications.Instance
+	// RetryCleanup protects local edits during automatic teardown of a failed install.
+	RetryCleanup bool
 }
 
 // install validates the request, provisions the app in a container, and
@@ -238,7 +240,7 @@ func (p *provisioner) allocateHostPort(ctx context.Context, req InstallRequest, 
 // visible and inspectable. Refusing to install over it would leave the user
 // with a row they cannot act on except by uninstalling it by hand — so
 // installing again is treated as a retry, and the failed attempt is torn down
-// here exactly as an uninstall would tear it down.
+// without authorizing deletion of local edits.
 //
 // Installing over a *working* instance is still refused. That is the invariant
 // the rest of the system reads: one running copy per application per scope, so an
@@ -256,7 +258,7 @@ func (p *provisioner) claimSlot(ctx context.Context, scope applications.Scope, p
 		return applications.ErrUnknownApplication
 	}
 	protectInstallInputs(ctx, application, existing.Env)
-	if err := p.lifecycle.teardown(ctx, application, existing); err != nil {
+	if err := p.lifecycle.teardown(ctx, InstallSpec{Application: application, Instance: existing, RetryCleanup: true}); err != nil {
 		return err
 	}
 	return p.inventory.store.Delete(ctx, existing.ID)

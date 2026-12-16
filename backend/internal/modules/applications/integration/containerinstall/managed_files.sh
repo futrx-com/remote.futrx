@@ -16,13 +16,14 @@ exists() { [[ -e "$1" || -L "$1" ]]; }
 safe_dir() {
   if exists "$1" && [[ -L "$1" || ! -d "$1" ]]; then conflict "$1"; fi
 }
+case "$mode" in check|publish|prune|retry|uninstall) ;; *) exit 1 ;; esac
 safe_dir "${base%/*}"
 safe_dir "$receipts"
 safe_dir "$root"
 if [[ $kind == skills ]]; then
   safe_dir "${root%/*}"
 else
-  if exists "$base.build" && ! regular "$base.build"; then conflict "$base.build"; fi
+  if [[ $mode != uninstall ]] && exists "$base.build" && ! regular "$base.build"; then conflict "$base.build"; fi
 fi
 
 # Never use paths read from receipts. Commands have device, inode and SHA-256
@@ -50,7 +51,18 @@ matches() {
     [[ $identity == "$(cat -- "$receipt")" ]]
   fi
 }
+# Another application may have installed the same name after a manual
+# deletion. Its receipt takes precedence over an obsolete claim on uninstall.
+claimed_elsewhere() {
+  local other
+  for other in "${base%/*}"/*."$kind" "${base%/*}"/.remote-*."$kind"; do
+    [[ $other != "$receipts" && -d $other && ! -L $other ]] || continue
+    if regular "$other/${receipt##*/}"; then return 0; fi
+  done
+  return 1
+}
 check_file() {
+  if claimed_elsewhere; then conflict "$file"; fi
   if exists "$receipt" && ! regular "$receipt"; then conflict "$receipt"; fi
   if exists "$file" && ! matches; then conflict "$file"; fi
   if [[ $kind == skills ]] && exists "$marker"; then
@@ -81,7 +93,8 @@ if [[ $mode == publish ]]; then
 fi
 
 # Check the full set before provisioning. Prune only after the new
-# installation succeeds. Uninstall preserves edits and releases ownership.
+# installation succeeds. Explicit uninstall owns the recorded paths even
+# after edits. Never recurse into a directory or follow a replacement link.
 for name in "$@"; do
   select_file "$name"
   check_file
@@ -89,15 +102,19 @@ done
 for old in "$receipts"/*; do
   exists "$old" || continue
   select_file "${old##*/}"
-  if [[ $mode != uninstall ]]; then
+  if [[ $mode == uninstall ]]; then
+    regular "$receipt" || conflict "$receipt"
+    if claimed_elsewhere; then
+      rm -f -- "$receipt"
+      continue
+    fi
+  else
     check_file
     if [[ $mode == check || " $* " == *" ${old##*/} "* ]]; then continue; fi
   fi
-  if matches; then rm -f -- "$file"; fi
+  rm -f -- "$file"
   if [[ $kind == skills ]]; then
-    if regular "$marker" && regular "$receipt" && cmp -s -- "$marker" "$receipt"; then
-      rm -f -- "$marker"
-    fi
+    rm -f -- "$marker"
     if [[ -d ${file%/*} ]]; then rmdir --ignore-fail-on-non-empty -- "${file%/*}"; fi
   fi
   rm -f -- "$receipt"

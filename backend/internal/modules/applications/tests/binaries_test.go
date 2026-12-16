@@ -14,6 +14,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/backendhost"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/containerinstall"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
@@ -143,61 +144,38 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 	if _, err := host.Ensure(t.Context(), spec); err != nil {
 		t.Fatal(err)
 	}
-	script, ok := catalog.Script(app.ID)
-	if !ok {
-		t.Fatal("missing installer")
+	runner := &managedRunner{newFakeRunner("project"), t.TempDir()}
+	if err := os.Mkdir(runner.root+"/bin", 0755); err != nil {
+		t.Fatal(err)
 	}
-	installDir := t.TempDir()
-	script = bytes.ReplaceAll(script, []byte("/usr/local/bin/"), []byte(installDir+"/"))
-	script = bytes.ReplaceAll(script, []byte(applications.ContainerBuildMarkerDir), []byte(installDir))
-	writeBinaryFixture(t, installDir, "install.sh", script)
-	command := exec.CommandContext(t.Context(), "bash", "install.sh")
-	command.Dir = installDir
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("installer: %v %s", err, output)
+	installer := containerinstall.New(runner, catalog, nil)
+	project := service.InstallSpec{Application: app, Instance: applications.Instance{ApplicationID: app.ID, Scope: applications.ScopeProject, ContainerName: "project"}}
+	if err := installer.Install(t.Context(), project); err != nil {
+		t.Fatal(err)
 	}
 	for file, want := range map[string][]byte{
-		"sample":             data,
-		"after":              []byte(app.Container.BuildVersion),
-		"uploaded-app.build": []byte(app.Container.BuildVersion + "\n"),
+		"bin/sample":                  data,
+		"after":                       []byte(app.Container.BuildVersion),
+		"receipts/uploaded-app.build": []byte(app.Container.BuildVersion + "\n"),
 	} {
-		got, err := os.ReadFile(filepath.Join(installDir, file))
+		got, err := os.ReadFile(filepath.Join(runner.root, file))
 		if err != nil || !bytes.Equal(got, want) {
 			t.Fatalf("incorrect %s: %v", file, err)
 		}
 	}
-	cleanup, ok := catalog.UninstallScript(app.ID)
-	if !ok {
-		t.Fatal("missing automatic cleanup")
+	writeBinaryFixture(t, runner.root+"/bin", "sample", []byte("replacement"))
+	if err := installer.Install(t.Context(), project); err == nil || !strings.Contains(err.Error(), "Managed file conflict at "+runner.root+"/bin/sample") {
+		t.Fatalf("reinstall over a modified command: %v", err)
 	}
-	cleanup = bytes.ReplaceAll(cleanup, []byte("/usr/local/bin/"), []byte(installDir+"/"))
-	cleanup = bytes.ReplaceAll(cleanup, []byte(applications.ContainerBuildMarkerDir), []byte(installDir))
-	run := func(name string) {
-		t.Helper()
-		cmd := exec.CommandContext(t.Context(), "bash", name)
-		cmd.Dir = installDir
-		if output, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("%s: %v %s", name, err, output)
+	for range 2 {
+		if err := installer.Uninstall(t.Context(), project); err != nil {
+			t.Fatal(err)
 		}
 	}
-	writeBinaryFixture(t, installDir, "cleanup.sh", cleanup)
-	run("cleanup.sh")
-	run("cleanup.sh")
-	for _, file := range []string{"uploaded-app.commands", "uploaded-app.build", "sample"} {
-		if _, err := os.Lstat(filepath.Join(installDir, file)); !os.IsNotExist(err) {
+	for _, file := range []string{"receipts/uploaded-app.commands", "receipts/uploaded-app.build", "bin/sample"} {
+		if _, err := os.Lstat(filepath.Join(runner.root, file)); !os.IsNotExist(err) {
 			t.Fatalf("left behind %s: %v", file, err)
 		}
-	}
-	run("install.sh")
-	writeBinaryFixture(t, installDir, "sample", []byte("replacement"))
-	retry := exec.CommandContext(t.Context(), "bash", "install.sh")
-	retry.Dir = installDir
-	if out, err := retry.CombinedOutput(); err == nil || !strings.Contains(string(out), "Managed file conflict at "+filepath.Join(installDir, "sample")) {
-		t.Fatalf("reinstall over a modified command: %v %s", err, out)
-	}
-	run("cleanup.sh")
-	if got, err := os.ReadFile(filepath.Join(installDir, "sample")); err != nil || string(got) != "replacement" {
-		t.Fatal("removed a replacement command")
 	}
 	// Failed replacement must leave the working copy untouched.
 	// Change the ELF machine type while keeping an otherwise valid executable.

@@ -43,9 +43,10 @@ func (p managedPublisher) run(ctx context.Context, spec service.InstallSpec, inp
 // obsolete files after successful provisioning, including the last file.
 func (p managedPublisher) reconcile(ctx context.Context, spec service.InstallSpec, mode string) error {
 	app, inst := spec.Application, spec.Instance
-	if (app.Container != nil && mode != "uninstall") || (app.Container == nil && inst.ContainerBuildVersion != "") {
+	removeAll := mode == "uninstall" || mode == "retry"
+	if app.Container != nil || inst.ContainerBuildVersion != "" {
 		var names []string
-		if mode != "uninstall" && app.Container != nil {
+		if !removeAll && app.Container != nil {
 			names = app.Container.Commands
 			// A single root program in a development catalog uses the app ID.
 			if len(names) == 0 {
@@ -58,7 +59,7 @@ func (p managedPublisher) reconcile(ctx context.Context, spec service.InstallSpe
 	}
 	if inst.Scope == applications.ScopeProject && (len(app.Skills) > 0 || inst.ManagedSkills) {
 		names := app.Skills
-		if mode == "uninstall" {
+		if removeAll {
 			names = nil
 		}
 		return p.run(ctx, spec, nil, mode, "skills", applications.ContainerSkillsRoot, names...)

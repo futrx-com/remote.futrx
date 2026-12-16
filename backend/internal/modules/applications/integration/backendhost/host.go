@@ -186,6 +186,9 @@ func (h *Host) Stop(_ context.Context, instanceID string) error {
 // the uninstall would then delete the data directory of a live backend and
 // return, leaving that backend running with nothing left to address it by.
 func (h *Host) Remove(_ context.Context, instanceID string) error {
+	if !filepath.IsLocal(instanceID) || instanceID == "." || filepath.Base(instanceID) != instanceID {
+		return fmt.Errorf("invalid backend instance ID")
+	}
 	unlock := h.launches.lock(instanceID)
 	defer unlock()
 	h.kill(instanceID)
