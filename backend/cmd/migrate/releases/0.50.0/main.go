@@ -109,7 +109,7 @@ func migrate(ctx context.Context, dataDir string, client applicationsservice.Mar
 	}
 	entries, err := client.Entries(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("load signed application marketplace catalog: %w", err)
 	}
 	for _, pkg := range old {
 		entry, ok := entries[pkg.ID]
@@ -162,7 +162,7 @@ func replace(ctx context.Context, client applicationsservice.Marketplace, catalo
 	release := entry.Latest()
 	archive, err := client.OpenArchive(ctx, release)
 	if err != nil {
-		return err
+		return fmt.Errorf("download marketplace archive: %w", err)
 	}
 	defer archive.Body.Close()
 	_, err = catalog.AddPackage(applications.PackageUpload{

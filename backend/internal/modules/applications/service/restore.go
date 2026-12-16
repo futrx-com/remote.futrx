@@ -8,8 +8,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
-// restorer reprovisions the running copies of a project whose container was
-// replaced.
+// restorer reprovisions running copies and unfinished upgrades after
+// a project container is replaced.
 type restorer struct {
 	inventory *inventory
 	installer Installer
@@ -26,7 +26,7 @@ func (r *restorer) project(ctx context.Context, projectID string) error {
 	}
 	var failures []error
 	for _, snapshot := range instances {
-		if snapshot.Status != applications.StatusRunning {
+		if snapshot.Status != applications.StatusRunning && snapshot.Status != applications.StatusError {
 			continue
 		}
 		err := r.instance(ctx, snapshot.ID)
@@ -37,7 +37,7 @@ func (r *restorer) project(ctx context.Context, projectID string) error {
 	return errors.Join(failures...)
 }
 
-// instance reprovisions one running copy, skipping it when its own
+// instance reprovisions one eligible copy, skipping it when its own
 // lifecycle work holds its lock.
 func (r *restorer) instance(ctx context.Context, instanceID string) error {
 	unlock, acquired := r.inventory.locks.tryLock(instanceID)
@@ -46,7 +46,15 @@ func (r *restorer) instance(ctx context.Context, instanceID string) error {
 	}
 	defer unlock()
 	inst, application, err := r.inventory.load(ctx, instanceID)
-	if err == nil && inst.Status == applications.StatusRunning && needsProvisioning(inst, application) {
+	if err != nil {
+		return err
+	}
+	// Startup can attempt the upgrade against the old root before the
+	// workspace upgrader replaces it. Retry that unfinished version change
+	// here and propagate any remaining conflict to the updater. Leave failed
+	// first installs and deliberately stopped copies alone.
+	retry := inst.Status == applications.StatusError && needsUpgrade(inst, application)
+	if retry || (inst.Status == applications.StatusRunning && needsProvisioning(inst, application)) {
 		if r.installer == nil {
 			err = applications.ErrUnavailable
 		} else if err = reconcileInstanceEnv(application, &inst); err == nil {

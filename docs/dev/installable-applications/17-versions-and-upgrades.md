@@ -81,8 +81,21 @@ applications with container capabilities after project container recreation,
 even when their version is unchanged. The project start path calls it after
 recreating a missing container; `cmd/upgrade-workspaces` calls it after a
 successful workspace upgrade and loads stored packages as well as the
-embedded catalog. Stopped/error/installing instances and apps without container
-capabilities are skipped.
+embedded catalog. If startup failed to apply a newer version or build to the
+old container, restore retries that upgrade in the new container. Stopped
+copies, installations in progress and errors on the current build are skipped.
+
+### Moving from source releases
+
+The offline 0.50.0 migration converts the server package store once. Each
+older instance can first reach its container later, including on an explicit
+start. Before replacing files Remote verifies the installed release identity,
+the original build or skill marker and the file's SHA-256 against the known
+legacy release. It records ownership of matching files without changing their
+contents. Subsequent installs use the ordinary ownership checks. A local
+edit, symlink or conflicting owner blocks replacement. Move the conflicting
+file aside and retry the upgrade. Existing receipts are never refreshed by
+this migration.
 
 Recovery rechecks each instance under a nonblocking lifecycle lock. A busy
 instance is skipped without queuing a retry. It reconciles saved env values

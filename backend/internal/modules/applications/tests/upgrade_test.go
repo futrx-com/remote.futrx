@@ -557,3 +557,30 @@ func TestUpgradeProjectReinstallsOutdatedCopiesInThatProject(t *testing.T) {
 		t.Fatalf("a current copy was reinstalled again: %v", svcInstalledIDs(installer))
 	}
 }
+
+func TestWorkspaceRestoreRetriesUnfinishedUpgrade(t *testing.T) {
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {
+		svcInstalledAt("old", "p1", "1", applications.StatusError),
+		svcInstalledAt("failed-install", "p1", "2", applications.StatusError),
+		svcInstalledAt("stopped", "p1", "1", applications.StatusStopped),
+	}}}
+	app := svcDatabaseApplication("2")
+	s := svcUpgradeService(store, app, &svcFailingInstaller{installErr: svcPathsErr})
+	if err := s.RestoreProject(t.Context(), "p1"); !errors.Is(err, svcPathsErr) {
+		t.Fatalf("unresolved upgrade was not reported: %v", err)
+	}
+	if saved := store.lastPut(t); saved.ID != "old" || saved.ApplicationVersion != "1" || saved.Status != applications.StatusError {
+		t.Fatalf("lost upgrade intent: %+v", saved)
+	}
+	installer := &svcRecordingInstaller{}
+	s = svcUpgradeService(store, app, installer)
+	if err := s.RestoreProject(t.Context(), "p1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(installer.installed) != 1 || installer.installed[0].Instance.ID != "old" {
+		t.Fatalf("restored wrong instances: %+v", installer.installed)
+	}
+	if saved := store.lastPut(t); saved.ID != "old" || saved.ApplicationVersion != "2" || saved.Status != applications.StatusRunning {
+		t.Fatalf("upgrade did not finish in place: %+v", saved)
+	}
+}

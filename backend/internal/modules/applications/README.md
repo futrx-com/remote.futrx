@@ -33,7 +33,9 @@ the end-to-end design is in the
   catalog is reinstalled when its package is replaced, at startup
   (`UpgradeOutdated`, running containers only), and when its project container
   comes back (`UpgradeProject`). `RestoreProject` reprovisions running copies
-  after a project's container was replaced.
+  after a project's container was replaced. It retries unfinished upgrades
+  that failed against the old container. Legacy files are adopted only when
+  their release, markers and contents match the published inventory.
 - Packages and the marketplace: `Marketplace` lists the signed binary release
   index against what is installed; `ApplyMarketplace` downloads a release and
   stores it as a package, or retries the upgrades of the current version.

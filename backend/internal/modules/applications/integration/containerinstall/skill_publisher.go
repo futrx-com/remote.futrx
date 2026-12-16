@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"runtime"
 
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
@@ -79,6 +80,37 @@ func (p managedPublisher) publish(ctx context.Context, spec service.InstallSpec)
 		}
 		if err := p.run(ctx, spec, bytes.NewReader(body), "publish", "skills", applications.ContainerSkillsRoot, name, corelxd.Hash(body)); err != nil {
 			return fmt.Errorf("skill %q: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// adoptLegacy runs on the first provisioning of a source-era instance. This
+// must happen in the target container, which may have been stopped or skipped
+// when the offline host migration replaced the packages.
+func (p managedPublisher) adoptLegacy(ctx context.Context, spec service.InstallSpec) error {
+	inst := spec.Instance
+	if inst.ApplicationVersion == spec.Application.Version || inst.ApplicationID != spec.Application.ID {
+		return nil
+	}
+	for _, f := range legacyFiles(inst.ApplicationID, inst.ApplicationVersion) {
+		if f.build == "" {
+			if inst.Scope == applications.ScopeProject && !inst.ManagedSkills {
+				if err := p.run(ctx, spec, nil, "adopt", "skills", applications.ContainerSkillsRoot, f.name, f.sha256, ""); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		if f.build != inst.ContainerBuildVersion {
+			continue
+		}
+		digest := f.sha256
+		if runtime.GOARCH == "arm64" {
+			digest = f.arm64
+		}
+		if err := p.run(ctx, spec, nil, "adopt", "commands", "/usr/local/bin", f.name, digest, f.build); err != nil {
+			return err
 		}
 	}
 	return nil

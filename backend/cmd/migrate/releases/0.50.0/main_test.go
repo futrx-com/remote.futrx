@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -48,6 +49,12 @@ func (f fixture) OpenArchive(_ context.Context, r applicationsservice.Marketplac
 	return applicationsservice.MarketplaceArchive{Body: io.NopCloser(bytes.NewReader(b)), ContentLength: int64(len(b))}, nil
 }
 
+type unavailableCatalog struct{ fixture }
+
+func (unavailableCatalog) Entries(context.Context) (map[string]applicationsservice.MarketplaceEntry, error) {
+	return nil, context.DeadlineExceeded
+}
+
 func TestOfflineConversion(t *testing.T) {
 	data := t.TempDir()
 	lock, err := os.Create(filepath.Join(data, ".conversations.lock"))
@@ -76,6 +83,9 @@ func TestOfflineConversion(t *testing.T) {
 	for _, id := range []string{"a", "b"} {
 		put(t, filepath.Join(root, id, "application.json"), fmt.Sprintf(manifest, id, "4"))
 		put(t, filepath.Join(root, id, "backend", "main.go"), "invalid source must never build")
+	}
+	if err := migrate(t.Context(), data, unavailableCatalog{}); !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "marketplace catalog") {
+		t.Fatalf("unidentified catalog outage: %v", err)
 	}
 	if err := migrate(t.Context(), data, f); err == nil || !strings.Contains(err.Error(), "no signed binary upgrade") {
 		t.Fatal(err)

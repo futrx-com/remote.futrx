@@ -77,6 +77,9 @@ func (in *Installer) Install(ctx context.Context, spec service.InstallSpec) erro
 	if err := in.ensureContainer(ctx, spec); err != nil {
 		return err
 	}
+	if err := in.managed.adoptLegacy(ctx, spec); err != nil {
+		return err
+	}
 	if err := in.managed.reconcile(ctx, spec, "check"); err != nil {
 		return err
 	}
