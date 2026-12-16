@@ -90,3 +90,27 @@ test("arrow keys wrap and cope with an empty list", () => {
     [2, 0, 0],
   );
 });
+
+test("switching accounts filters vendor models, favorites and custom entries", () => {
+  const models = [model(""), model("one/a"), model("two/b")];
+  const all = service.entries([{ value: "pi", label: "Pi", models }], {
+    provider: "pi",
+    model: "one/old",
+    options: models,
+  });
+  const scoped = service.forAccounts(all, () => "two");
+  assert.deepEqual(names(scoped), ["", "two/b"]);
+  assert.deepEqual(names(service.forAccounts(all, () => "one")), [
+    "one/old",
+    "",
+    "one/a",
+  ]);
+  assert.deepEqual(
+    service.visible(scoped, { kind: "favorites" }, "", new Set([all[0].key])),
+    [],
+  );
+  assert.deepEqual(
+    service.forAccounts(entries, () => undefined),
+    entries,
+  );
+});

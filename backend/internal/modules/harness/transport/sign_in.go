@@ -306,9 +306,9 @@ func (s *signInRoutes) handleAPIKey(binding auth.Binding, w http.ResponseWriter,
 		status := http.StatusInternalServerError
 		if auth.IsPermissionDenied(err) {
 			status = http.StatusForbidden
-		} else if errors.Is(err, auth.ErrDuplicateLogin) {
+		} else if errors.Is(err, auth.ErrDuplicateLogin) || errors.Is(err, auth.ErrAccountInUse) {
 			status = http.StatusConflict
-		} else if errors.Is(err, auth.ErrAPIKeyRequired) || errors.Is(err, auth.ErrAPIKeyRejected) ||
+		} else if errors.Is(err, auth.ErrAccountIdentityMismatch) || errors.Is(err, auth.ErrInvalidImport) || errors.Is(err, auth.ErrAPIKeyRequired) || errors.Is(err, auth.ErrAPIKeyRejected) ||
 			errors.Is(err, auth.ErrAccountLabelRequired) || errors.Is(err, auth.ErrAccountLabelInvalid) ||
 			errors.Is(err, auth.ErrAccountLabelConflict) || errors.Is(err, auth.ErrAccountNotFound) {
 			status = http.StatusBadRequest

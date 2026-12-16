@@ -9,7 +9,7 @@ package vendors
 func Catalog() []Vendor {
 	return []Vendor{
 		openRouter(), anthropicAPI(), openAIAPI(), xAI(),
-		miniMax(), glm(), deepSeek(), kimi(),
+		miniMax(), glm(), DeepSeek(), kimi(),
 		vercel(), together(), fireworks(), deepInfra(), novita(), huggingFace(), ollama(),
 		stepFun(), miMo(), longCat(), siliconFlow(),
 		miniMaxChina(), glmChina(), kimiChina(),
@@ -72,10 +72,10 @@ func glm() Vendor {
 	}
 }
 
-// deepSeek runs DeepSeek's models
+// DeepSeek runs DeepSeek's models
 // (https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code,
 // https://api-docs.deepseek.com/quick_start/agent_integrations/codex).
-func deepSeek() Vendor {
+func DeepSeek() Vendor {
 	return Vendor{
 		ID:          "deepseek",
 		Label:       "DeepSeek",

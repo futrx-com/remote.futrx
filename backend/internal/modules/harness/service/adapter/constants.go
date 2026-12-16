@@ -15,6 +15,8 @@ const (
 	// AuthAPIKey asks for one or more values, such as a key and a region,
 	// and passes each to every run in its own environment variable.
 	AuthAPIKey AuthKind = "api-key"
+	// AuthImported accepts one native login through the write-only account form.
+	AuthImported AuthKind = "imported"
 	// AuthExternal means the user signs in inside the CLI itself; the
 	// platform cannot drive or observe the login.
 	AuthExternal AuthKind = "external"

@@ -63,6 +63,8 @@ type Machine interface {
 // Login is one sign-in a platform call is made for: the sign-in method,
 // the default login or a saved account, and where its CLI runs or its keys.
 type Login struct {
+	// ModelProvider pins a multi-provider CLI to the assigned vendor.
+	ModelProvider string
 	// Method is the ID of the sign-in method this login uses.
 	Method string
 	// AccountID is the saved account, or empty for the default login.

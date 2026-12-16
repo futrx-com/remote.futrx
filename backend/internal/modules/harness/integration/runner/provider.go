@@ -244,9 +244,15 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 			return p.fallbackCatalog(ctx, nil)
 		}
 	}
+	if p.method.Kind == adapter.AuthImported && p.store == nil {
+		return p.fallbackCatalog(ctx, adapter.ErrNotSignedIn)
+	}
 	if p.store != nil && (p.method.Credentials.Exclusive || managed) {
 		if !managed {
 			selected = p.store.accounts.AccountsSnapshot().ActiveAccountID
+		}
+		if p.method.Kind == adapter.AuthImported {
+			return p.importedCatalog(ctx, selected)
 		}
 		return p.managedCatalog(ctx, selected)
 	}
@@ -279,6 +285,50 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 		caps.Provider = p.manifest.ID
 	}
 	return caps, err
+}
+
+// importedCatalog discovers each assigned vendor once, starting with the
+// caller's default. The picker filters the combined list on account changes.
+// Every probe uses its own access-only home and can overlap active chats.
+func (p *provider) importedCatalog(ctx context.Context, selected string) (service.Capabilities, error) {
+	if selected == "" {
+		return p.fallbackCatalog(ctx, adapter.ErrNotSignedIn)
+	}
+	accounts := p.savedAccounts().Items
+	if i := slices.IndexFunc(accounts, func(a auth.Account) bool { return a.ID == selected }); i > 0 {
+		accounts[i], accounts[0] = accounts[0], accounts[i]
+	}
+	seen := map[string]bool{}
+	var merged service.Capabilities
+	var failure error
+	for _, item := range accounts {
+		if item.ModelProvider == "" || seen[item.ModelProvider] || p.store.accounts.RequireRunAccess(ctx, item.ID) != nil {
+			continue
+		}
+		var caps service.Capabilities
+		var err error
+		if setupErr := p.probeAccount(ctx, item.ID, "catalog", func(l adapter.Login) { caps, err = p.harness.Capabilities(ctx, l) }); setupErr != nil {
+			err = setupErr
+		}
+		if err != nil || caps.Source != service.CapabilitySourceLive {
+			failure = err
+			continue
+		}
+		seen[item.ModelProvider] = true
+		if merged.Provider == "" {
+			merged = caps
+			continue
+		}
+		for _, model := range caps.Models {
+			if model.ID != "" {
+				merged.Models = append(merged.Models, model)
+			}
+		}
+	}
+	if merged.Provider == "" {
+		return p.fallbackCatalog(ctx, failure)
+	}
+	return merged, nil
 }
 
 // managedCatalog never starts a probe inside a project with an independent
@@ -358,9 +408,25 @@ func (p *provider) fallbackCatalog(ctx context.Context, reason error) (service.C
 // caller's idle-account reservation. Reconcile before removing the home,
 // including when a probe fails after the CLI renewed its token.
 func (p *provider) probeAccount(ctx context.Context, id, purpose string, read func(adapter.Login)) error {
-	saved, _, err := p.store.accounts.CredentialForRun(ctx, id)
-	if err != nil {
-		return err
+	var saved auth.RunCredential
+	var err error
+	var vendor string
+	if p.method.Kind == adapter.AuthImported {
+		var release func()
+		saved, release, err = p.store.accounts.AcquireRunInHome(ctx, id, "catalog-"+randomSuffix())
+		if err != nil {
+			return err
+		}
+		defer release()
+		vendor = p.harness.(adapter.ImportedLogin).ModelProvider(saved.Credential)
+		if vendor == "" {
+			return adapter.ErrNotSignedIn
+		}
+	} else {
+		saved, _, err = p.store.accounts.CredentialForRun(ctx, id)
+		if err != nil {
+			return err
+		}
 	}
 	root, home, err := p.store.privateHome(purpose)
 	if err != nil {
@@ -374,8 +440,10 @@ func (p *provider) probeAccount(ctx context.Context, id, purpose string, read fu
 	if err := p.store.placeSettings(home); err != nil {
 		return err
 	}
-	read(adapter.Login{Method: p.method.ID, AccountID: id, Machine: p.store.machine(home, root)})
-	p.captureLogin(saved, files, purpose)
+	read(adapter.Login{Method: p.method.ID, AccountID: id, Machine: p.store.machine(home, root), ModelProvider: vendor})
+	if !saved.AccessOnly {
+		p.captureLogin(saved, files, purpose)
+	}
 	return nil
 }
 
@@ -578,6 +646,19 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 		return err
 	}
 	t.run = adapter.Run{Request: *req, Message: p.message(*req), Options: options, Compaction: p.rules()}
+	if p.method.Kind == adapter.AuthImported {
+		if t.grant.account == nil || !t.grant.account.AccessOnly {
+			return adapter.ErrNotSignedIn
+		}
+		vendor := p.harness.(adapter.ImportedLogin).ModelProvider(t.grant.account.Credential)
+		if vendor == "" {
+			return adapter.ErrNotSignedIn
+		}
+		if req.Model != "" && !strings.HasPrefix(req.Model, vendor+"/") {
+			return adapter.ErrInvalidInput
+		}
+		t.run.ModelProvider = vendor
+	}
 	if limit := p.manifest.Compaction.MaxMessageBytes; limit > 0 && len(req.Prompt) > limit {
 		// The CLI would cut the message, losing its end: the user's request.
 		return fmt.Errorf("%w: %s takes at most %d bytes in one message, and this one is %d", service.ErrPromptTransportLimit, p.manifest.Label, limit, len(req.Prompt))
@@ -688,6 +769,10 @@ func (p *provider) giveKeys(t *turn) {
 func (p *provider) prepareProject(ctx context.Context, t *turn, at *adapter.LaunchContext) error {
 	request := service.ProjectPreparationRequest{ProjectID: service.ProjectID(t.req.ProjectID), ConversationID: t.req.ConversationID}
 	home := containerHome(p.manifest)
+	if p.keys != nil && p.manifest.Home.ProjectScoped && t.grant.accountID != "" {
+		scope := harnessruntime.AccountHomeScope(t.grant.accountID+":"+t.scope, t.req.ProjectID, "")
+		home = path.Join(home, accountHomesDir, "project-"+scope)
+	}
 	if t.home != nil {
 		credentials := t.home.credentials.Clone()
 		// An empty override skips credential seeding, including the default
