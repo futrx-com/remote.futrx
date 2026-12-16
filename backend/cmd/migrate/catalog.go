@@ -13,13 +13,15 @@ import (
 	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
 )
 
-//go:embed releases/*/meta.json releases/*/*.sh releases/*/*/meta.json releases/*/*/*.sh
+//go:embed releases/*/meta.json releases/*/*.sh
 var releases embed.FS
 
 var migrationID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-// migration is one release step. Host and workspace scripts share its ID
-// and have separate receipts. A release can contain several such steps.
+// migration is one release folder. A folder carries a workspace script
+// (migrate.sh, run inside every project container), a host script (host.sh, run
+// once on the server), or both; they share the folder's ID and receipts are kept
+// per scope.
 type migration struct {
 	release coreversion.Release
 	id      string
@@ -44,66 +46,46 @@ func catalog(files fs.FS, target coreversion.Release) ([]migration, error) {
 			return nil, fmt.Errorf("invalid migration release folder %q", entry.Name())
 		}
 		dir := path.Join("releases", entry.Name())
-		// Keep existing release IDs immutable when an unreleased minor
-		// gains another step. A QA server may already have the first receipt.
-		extra, err := fs.Glob(files, path.Join(dir, "*", "meta.json"))
+		meta, err := fs.ReadFile(files, path.Join(dir, "meta.json"))
 		if err != nil {
 			return nil, err
 		}
-		for _, meta := range append([]string{path.Join(dir, "meta.json")}, extra...) {
-			step, err := readStep(files, path.Dir(meta), release)
-			if err != nil {
-				return nil, err
-			}
-			if ids[step.id] {
-				return nil, fmt.Errorf("%s: repeated migration ID %q", meta, step.id)
-			}
-			ids[step.id] = true
-			if target == nil || release.Compare(target) <= 0 {
-				selected = append(selected, step)
-			}
+		var manifest struct {
+			ID      string `json:"id"`
+			Offline bool   `json:"offline"`
+		}
+		if err := json.Unmarshal(meta, &manifest); err != nil {
+			return nil, fmt.Errorf("%s/meta.json: %w", dir, err)
+		}
+		if !migrationID.MatchString(manifest.ID) || ids[manifest.ID] {
+			return nil, fmt.Errorf("%s: invalid or repeated migration ID %q", dir, manifest.ID)
+		}
+		ids[manifest.ID] = true
+		script, err := optionalScript(files, path.Join(dir, "migrate.sh"))
+		if err != nil {
+			return nil, err
+		}
+		host, err := optionalScript(files, path.Join(dir, "host.sh"))
+		if err != nil {
+			return nil, err
+		}
+		if manifest.Offline && host == "" {
+			return nil, fmt.Errorf("%s: offline requires host.sh", dir)
+		}
+		if script == "" && host == "" {
+			return nil, fmt.Errorf("%s: needs migrate.sh, host.sh, or both", dir)
+		}
+		// Host scripts run from the infrastructure updater, which every minor
+		// release goes through. A patch deployment never runs them.
+		if host != "" && release[2] != 0 {
+			return nil, fmt.Errorf("%s: host.sh may ship only in a MAJOR.MINOR.0 release", dir)
+		}
+		if target == nil || release.Compare(target) <= 0 {
+			selected = append(selected, migration{release: release, id: manifest.ID, script: script, host: host, offline: manifest.Offline})
 		}
 	}
-	slices.SortStableFunc(selected, func(a, b migration) int { return a.release.Compare(b.release) })
+	slices.SortFunc(selected, func(a, b migration) int { return a.release.Compare(b.release) })
 	return selected, nil
-}
-
-// readStep loads one release script or a separately tracked step under it.
-func readStep(files fs.FS, dir string, release coreversion.Release) (migration, error) {
-	meta, err := fs.ReadFile(files, path.Join(dir, "meta.json"))
-	if err != nil {
-		return migration{}, err
-	}
-	var manifest struct {
-		ID      string `json:"id"`
-		Offline bool   `json:"offline"`
-	}
-	if err := json.Unmarshal(meta, &manifest); err != nil {
-		return migration{}, fmt.Errorf("%s/meta.json: %w", dir, err)
-	}
-	if !migrationID.MatchString(manifest.ID) {
-		return migration{}, fmt.Errorf("%s: invalid migration ID %q", dir, manifest.ID)
-	}
-	script, err := optionalScript(files, path.Join(dir, "migrate.sh"))
-	if err != nil {
-		return migration{}, err
-	}
-	host, err := optionalScript(files, path.Join(dir, "host.sh"))
-	if err != nil {
-		return migration{}, err
-	}
-	if manifest.Offline && host == "" {
-		return migration{}, fmt.Errorf("%s: offline requires host.sh", dir)
-	}
-	if script == "" && host == "" {
-		return migration{}, fmt.Errorf("%s: needs migrate.sh, host.sh, or both", dir)
-	}
-	// Host scripts run from the infrastructure updater, which every minor
-	// release goes through. A patch deployment never runs them.
-	if host != "" && release[2] != 0 {
-		return migration{}, fmt.Errorf("%s: host.sh may ship only in a MAJOR.MINOR.0 release", dir)
-	}
-	return migration{release: release, id: manifest.ID, script: script, host: host, offline: manifest.Offline}, nil
 }
 
 func optionalScript(files fs.FS, name string) (string, error) {

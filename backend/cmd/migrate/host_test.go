@@ -211,7 +211,7 @@ func TestPrecompiledApplicationsRunOnceDuringOfflineUpgrade(t *testing.T) {
 	}
 }
 
-func TestLegacyChatTokensHaveIndependentOfflineReceipt(t *testing.T) {
+func TestLegacyChatTokensStartAt051AndKeepTheirReceipt(t *testing.T) {
 	dir := t.TempDir()
 	receipts := filepath.Join(dir, "host-migrations")
 	if err := os.Mkdir(receipts, 0700); err != nil {
@@ -224,22 +224,41 @@ func TestLegacyChatTokensHaveIndependentOfflineReceipt(t *testing.T) {
 	}
 	calls := 0
 	run := func(_ context.Context, script string, env []string) error {
-		if !strings.Contains(script, "./cmd/migrate/releases/0.50.0/legacy-chat-tokens --apply") {
+		if !strings.Contains(script, "./cmd/migrate/releases/0.51.0 --apply") {
 			t.Fatal(script)
 		}
 		calls++
 		return nil
 	}
-	for _, version := range []string{"0.49.9", "0.50.0", ""} {
-		r, err := newHostRunner(run, version, dir, true)
+	for _, tc := range []struct {
+		version  string
+		offline  bool
+		selected bool
+		calls    int
+	}{
+		{"0.50.0", true, false, 0},
+		{"0.50.9", true, false, 0},
+		{"0.51.0", false, false, 0},
+		{"0.51.0", true, true, 1},
+		{"0.51.1", true, true, 1},
+		{"", true, true, 1},
+	} {
+		r, err := newHostRunner(run, tc.version, dir, tc.offline)
 		if err != nil {
 			t.Fatal(err)
+		}
+		selected := slices.ContainsFunc(r.migrations, func(m migration) bool { return m.id == "legacy-chat-tokens" })
+		if selected != tc.selected {
+			t.Fatalf("target %q offline=%t selected=%t", tc.version, tc.offline, selected)
+		}
+		if !tc.offline {
+			continue
 		}
 		if err := r.Apply(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		if (version == "0.49.9" && calls != 0) || (version != "0.49.9" && calls != 1) {
-			t.Fatal("wrong release or repeated migration")
+		if calls != tc.calls {
+			t.Fatalf("after upgrading to %q ran cleanup %d times, want %d", tc.version, calls, tc.calls)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(receipts, "legacy-chat-tokens.done")); err != nil {
