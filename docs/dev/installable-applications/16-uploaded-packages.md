@@ -1,16 +1,40 @@
 # 16 — Application packages
 
-Remote ships no applications. By default, reviewed applications are published from
-[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications),
-and the only way one reaches a server is an administrator adding its release
-from **Settings → Applications → Marketplace**. From that moment it is
-an ordinary catalog entry. It appears under *Available applications*, it
-installs at the scopes it declares, its `ui/` loads in the browser, its
-Go backend is compiled when needed, and its container commands are installed.
+Remote ships no applications. Administrators add signed precompiled releases
+through **Settings → Applications → Marketplace**. The runtime accepts only
+packages containing verified host or container executables. UI assets,
+skills and reviewed provisioning scripts can accompany them. Source-only
+packages, including old uploads, cannot run or be installed.
 
-> Packages an administrator uploaded as a `.zip` before uploads were removed stay
-> on disk, keep loading, and stay installable until they are removed. Nothing
-> new can be uploaded.
+## One-time upgrade from source packages
+
+The infrastructure updater runs the 0.50.0 host migration in maintenance
+mode. Before upgrading a server with source packages, configure the HTTPS
+feed and key below for **both** the updater and the service. Back up
+`$DATA_DIR/app-packages` before switching. The former runtime cannot use
+the new store. Allow enough space for a second copy and staged downloads.
+
+To retry manually with the backend stopped, run from the release's
+`backend/` directory with the correct `DATA_DIR` and feed environment.
+
+```sh
+go run ./cmd/migrate --host --offline --target-version 0.50.0
+```
+
+This applies all pending offline host migrations through that version.
+The application step reads the IDs and versions of stored source packages.
+Each needs an explicit predecessor entry in the signed distribution catalog.
+QA snapshots lack upgrade history. A fresh server or one already using
+binaries skips downloads. An unknown version, unavailable feed or invalid
+archive stops the conversion before the live store changes. Fix the issue
+and retry the upgrade. The command never runs old app code.
+
+After verification, Linux exchanges the staged and live directories
+atomically. The command removes obsolete host build caches and leaves
+instance records, settings and backend data in place. The host runner
+writes `$DATA_DIR/host-migrations/precompiled-applications.done` on success.
+The receipt covers package conversion. Normal instance reconciliation runs
+after startup for running containers and on next start for stopped copies.
 
 ## Using a compiled release feed
 
@@ -28,8 +52,8 @@ catalog and ZIPs directly. The server requires no GitHub credentials.
 3. In **Settings → Applications → Marketplace**, add an app or select an
    offered update. A signed list of predecessor labels must include the
    locally stored version for an upgrade. Unknown versions stay installed.
-4. To return to the original feed, remove the URL setting and restart.
-   This changes future offers and leaves stored packages in place.
+4. With neither a URL nor a QA pin configured, the marketplace is
+   unavailable. Previously verified packages remain usable.
 
 Core verifies the Ed25519 signature over the decoded payload of
 `catalog.json` before using its `remote-binaries/v1` entries. The client
@@ -59,7 +83,7 @@ archive needs a new version and an authorized upgrade path.
    Marketplace**. Install an instance, exercise its UI and backend, restart
    Remote and verify the same instance works. Uninstall the instance and
    remove the package before resetting the QA environment.
-4. Unset the variable and restart to browse the public feed again. Changing
+4. Unset the variable and restart to use the configured distribution feed. Changing
    the feed alone leaves stored packages and installed instances in place.
 
 The staging client checks the separate Ed25519 key embedded in
@@ -102,30 +126,14 @@ $DATA_DIR/app-packages/
   staging/            half-written packages; never read
 ```
 
-Updating Remote replaces `/opt/remote.futrx` and the binary in it. It does not
-touch `$DATA_DIR`. So an update replaces the program and leaves every package in
-place — along with the instances installed from it and their settings, which
-were already stored beside it under `$DATA_DIR`.
-
-Persisted packages first use the current strict schema and then, when needed,
-a frozen pre-events `encoding/json` schema for ignored, case-aliased, and
-response-only manifest fields. That fallback deliberately cannot activate
-publishers or subscriptions that did not exist when the package was accepted.
-Current semantic validation still runs, and Remote always recomputes derived
-fields. Every new or replacement release must satisfy the current strict
-manifest decoder.
-
-The layout is chosen so the directory **is** a catalog filesystem: `os.DirFS`
-over `app-packages/` has the same `applications/<id>/` shape the embedded catalog
-has, and loads through the same `loadApplication` an application compiled into
-the binary does. There is no second loader to keep in step, and no validation a
-package can pass that a compiled-in application would not.
+After conversion, ordinary Remote upgrades preserve the package store and
+instance records. Each runtime reload checks the strict manifest, server
+receipt, target platform and hashes of the extracted executables.
 
 ## Marketplace releases
 
-The marketplace's release workflow signs an index of every published version,
-and Remote verifies that index with the Ed25519 key compiled into the binary
-([`integration/marketplace/client.go`](../../../backend/internal/modules/applications/integration/marketplace/client.go)).
+Remote authenticates the distribution catalog with the configured Ed25519
+public key before reading release metadata.
 
 **Settings → Applications → Marketplace** lists the latest release of
 each application, admin-only. **Add to server** and **Update** download that
@@ -139,46 +147,24 @@ action retries it without downloading again.
 The **Installed** list shows the version on the server and any available update.
 Expand an app to see its project names, installed versions and statuses. The trash icon opens a confirmation before removing the package.
 
-To try an application before it is released, put it in `applications/<id>/` of
-a local Remote checkout, where it is compiled into that build, and run it
-locally or deploy that working tree to QA with `npm run qa:deploy-local`. Never
-commit it to Remote; publish it with a pull request to remote-applications. See
-[11 — Testing](11-testing.md).
+Use a pinned staging snapshot for QA. Source validation and development
+tests run separately from the server.
 
 ## What a release archive holds
 
-A `.zip` of exactly what an `applications/<id>/` directory holds, inside one
-folder named after the id — what `tools/marketplace package` produces:
+The signed release describes the exact set of executables for the server.
+At least one executable is required. The archive may contain these files.
 
 ```
-README.md            application documentation
-application.json     required — and it must set "id" and "version"
-infra/install.sh     optional container provisioning
-infra/payload.tar.gz optional infra payload (see 04 — Install scripts)
-ui/…                  optional browser extension
-backend/main.go       optional host Go executable and composition root
-backend/api/…         optional request-handling package imported by main
-backend/lifecycle/…   optional event package imported by main
-backend/container/…   optional Go programs built inside the target container
-skills/…              optional project-agent skills
-tests/…               optional catalog checks
+application.json         required manifest with id and version
+bin/host                 static Linux backend
+bin/container/<command>  static Linux project commands
+infra/                   optional provisioning and cleanup
+ui/                      optional browser extension
+skills/                  optional project-agent skills
 ```
 
-The extractor also accepts the files at the archive root, and ignores macOS
-bookkeeping (`__MACOSX/`, `.DS_Store`, `._*`).
-
-For the host backend, Remote generates one module from the `backend/` root and
-its child host packages, then builds `.` as the single process;
-`backend/container/` is excluded from those source bytes and the host build
-fingerprint. Module-control files (`go.mod`, `go.sum`, `go.work`, and
-`go.work.sum`) are therefore refused in the host tree. Container-side Go ships
-as ordinary source under `backend/container/`; Remote packs and builds it in
-the target container. A root main package produces one binary named after the
-application ID, while `cmd/<binary>/` produces one or more explicitly named
-binaries. See
-[Container-side Go programs](04-install-scripts.md#container-side-go-programs).
-Legacy packages may still carry `infra/payload.tar.gz`, which is extracted as
-it arrives.
+The loader rejects a `backend/` source tree in a binary release.
 
 `application.json` must set both `"id"` and `"version"`, and they must match
 the release being applied.
@@ -219,11 +205,8 @@ refreshes every time, because none of it lives in a container:
 
 - the catalog entry — name, version, env fields, scopes;
 - the `ui/` the browser loads;
-- the source the `backend/` is compiled from. Backend processes for instances of
-  that application are stopped, so the next call, event, or eligible background
-  recovery rebuilds and relaunches against the new source. Background recovery
-  requires `backend.background` and a running installation; see
-  [Application agent runtime](25-application-agent-runtime.md).
+- the verified host executable. Remote stops old processes and uses the
+  replacement on the next call, event or background recovery.
 
 The container side is governed by **`version`**: if the package's version
 differs from the one an installed copy recorded, its `install.sh` is run again
@@ -282,7 +265,7 @@ the files are gone.
 
 **A package is server code.** Its `install.sh` runs as root inside a
 container; its `ui/` runs on the main origin with the SPA's privileges; its
-`backend/` is compiled and run as a child of the server process with the
+`bin/host` runs as a child of the server process with the
 server's privileges and the install's secrets.
 
 That is why every route below is **admin-only** and why the archive is not a
@@ -379,7 +362,7 @@ catalog.
 ```
 
 `uploaded` means the entry comes from the package store — a marketplace
-release, or a package uploaded before uploads were removed; the value is kept
+release. The value is kept
 for API compatibility. `builtin` means it is compiled into the binary, which
 only a local or QA build with something in `applications/` produces. It is
 decided by the registry; declaring `source` in `application.json` is rejected,

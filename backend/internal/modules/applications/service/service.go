@@ -83,7 +83,7 @@ type Installer interface {
 	Expose(ctx context.Context, spec InstallSpec) error
 }
 
-// BackendHost compiles an application's backend/ source and runs it as a child
+// BackendHost runs a verified application executable as a child
 // process, one per instance, forwarding calls to it. It owns everything
 // go-plugin-facing, so the service layer never launches a process itself.
 //
@@ -268,7 +268,7 @@ func WithPackageCatalog(packages PackageCatalog) Option {
 	}
 }
 
-// WithMarketplace supplies the signed public release index. Without it the
+// WithMarketplace supplies the signed binary catalog. Without it the
 // marketplace routes report the marketplace unavailable.
 func WithMarketplace(client Marketplace) Option {
 	return func(s *settings) {

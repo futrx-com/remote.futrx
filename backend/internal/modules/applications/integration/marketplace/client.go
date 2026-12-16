@@ -1,4 +1,4 @@
-// Package marketplace reads Remote's signed public application release index
+// Package marketplace reads Remote's signed binary catalog
 // and opens the release archives it lists. It implements the service's
 // Marketplace.
 package marketplace
@@ -7,9 +7,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/x509"
-	_ "embed"
 	"encoding/base64"
-	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"io"
@@ -23,12 +21,12 @@ import (
 // Client reads the release index under its base URL, caching a verified index
 // for a minute.
 type Client struct {
-	releases     string
-	http         *http.Client
-	distribution *distributionFeed
-	mu           sync.Mutex
-	entries      map[string]service.MarketplaceEntry
-	checked      time.Time
+	releases string
+	http     *http.Client
+	key      []byte
+	mu       sync.Mutex
+	entries  map[string]service.MarketplaceEntry
+	checked  time.Time
 }
 
 // archiveBody cancels a release download that stalls. The release may take
@@ -40,18 +38,7 @@ type archiveBody struct {
 	cancel context.CancelFunc
 }
 
-// publicKey verifies the release index signature.
-//
-//go:embed index-signing.pub
-var publicKey []byte
-
 var _ service.Marketplace = (*Client)(nil)
-
-// New returns a client for the index and releases published under releases,
-// such as applications.MarketplaceReleasesURL.
-func New(releases string) *Client {
-	return &Client{releases: releases, http: http.DefaultClient}
-}
 
 // Entries returns the verified index, keyed by application id.
 func (c *Client) Entries(ctx context.Context) (map[string]service.MarketplaceEntry, error) {
@@ -60,7 +47,7 @@ func (c *Client) Entries(ctx context.Context) (map[string]service.MarketplaceEnt
 	if c.entries != nil && time.Since(c.checked) < time.Minute {
 		return c.entries, nil
 	}
-	entries, err := c.fetch(ctx)
+	entries, err := binaryEntries(ctx, c)
 	if err != nil {
 		return nil, err
 	}
@@ -68,26 +55,10 @@ func (c *Client) Entries(ctx context.Context) (map[string]service.MarketplaceEnt
 	return entries, nil
 }
 
-// fetch reads exactly the configured catalog, with no fallback on error.
-func (c *Client) fetch(ctx context.Context) (map[string]service.MarketplaceEntry, error) {
-	if c.distribution != nil {
-		return c.distribution.binaryEntries(ctx, c)
-	}
-	data, err := c.read(ctx, c.releases+"index/index.json", 8<<20)
-	if err != nil {
-		return nil, err
-	}
-	sig, err := c.read(ctx, c.releases+"index/index.json.sig", 1024)
-	if err != nil {
-		return nil, err
-	}
-	return decodeIndex(data, sig)
-}
-
 // OpenArchive opens the release body. The caller closes it after the package
 // store verifies the streamed bytes against the signed index.
 func (c *Client) OpenArchive(ctx context.Context, release service.MarketplaceRelease) (service.MarketplaceArchive, error) {
-	if c.distribution != nil && (release.Binary == nil || !snapshotHash.MatchString(release.SHA256) || release.URL != c.releases+release.SHA256+".zip") {
+	if release.Binary == nil || !snapshotHash.MatchString(release.SHA256) || release.URL != c.releases+release.SHA256+".zip" {
 		return service.MarketplaceArchive{}, fmt.Errorf("invalid distribution archive")
 	}
 	ctx, cancel := context.WithCancel(ctx)
@@ -164,28 +135,4 @@ func verifySignature(data, signature, keyPEM []byte) error {
 		return fmt.Errorf("marketplace index signature verification failed")
 	}
 	return nil
-}
-
-// decodeIndex verifies the index signature and decodes the index, refusing
-// an unsupported schema and an application without releases.
-func decodeIndex(data, signature []byte) (map[string]service.MarketplaceEntry, error) {
-	if err := verifySignature(data, signature, publicKey); err != nil {
-		return nil, err
-	}
-	var index struct {
-		Schema       int
-		Applications map[string]service.MarketplaceEntry
-	}
-	if err := json.Unmarshal(data, &index); err != nil {
-		return nil, err
-	}
-	if index.Schema != 1 || index.Applications == nil {
-		return nil, fmt.Errorf("unsupported marketplace index")
-	}
-	for id, entry := range index.Applications {
-		if len(entry.Versions) == 0 {
-			return nil, fmt.Errorf("no releases for %s", id)
-		}
-	}
-	return index.Applications, nil
 }

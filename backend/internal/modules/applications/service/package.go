@@ -116,7 +116,7 @@ func (p *packageManager) supersededByBuiltin(id string) bool {
 // caller and holds packageWrites around it.
 //
 // Replacing a package refreshes what the catalog serves from it — its
-// metadata, its browser extension, and the source its backend is compiled from
+// metadata, its browser extension, and its verified backend executable
 // — for every installed copy, because none of that lives in a container.
 //
 // The container side is different: re-running an install script provisions
@@ -141,7 +141,7 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 	if stored.Replaced {
 		// AddPackage has already atomically swapped the registry view. Retire
 		// every old process before upgrading: a later call must use the new
-		// source even while container reconciliation is still in progress.
+		// executable even while container reconciliation is still in progress.
 		// Application-wide invalidation also covers launches not yet visible in
 		// the instance store and remains correct when ListAll fails below.
 		if p.backends.host != nil {
@@ -153,7 +153,7 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 	pkg := PackageView{Package: stored.Package}
 	// Re-provision the container side of every instance the new version made
 	// stale. A replacement already invalidated all of its backend processes, so
-	// every later call comes back on the current source.
+	// every later call comes back on the current executable.
 	instances, err := p.inventory.store.ListAll(ctx)
 	if err != nil {
 		if stored.Replaced {

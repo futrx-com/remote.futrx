@@ -75,7 +75,7 @@ var (
 // svcNewBackendHost builds a process host that compiles with the real
 // toolchain, skipping the test in -short mode or without one. Its build cache
 // is the toolchain's own GOCACHE, so a fresh root does not recompile the SDK.
-func svcNewBackendHost(t *testing.T, catalog backendhost.Catalog, options backendhost.Options) *backendhost.Host {
+func svcNewBackendHost(t *testing.T, catalog backendhost.SourceCatalog, options backendhost.Options) *backendhost.Host {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("compiles a backend with the Go toolchain")
@@ -98,7 +98,7 @@ func svcNewBackendHost(t *testing.T, catalog backendhost.Catalog, options backen
 	}
 	options.GoTool = os.Getenv("REMOTE_APPLICATION_GO")
 	options.Environ = os.Environ
-	host := backendhost.New(root, catalog, options)
+	host := backendhost.NewDevelopment(root, catalog, options)
 	t.Cleanup(host.Shutdown)
 	return host
 }

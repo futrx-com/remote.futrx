@@ -86,16 +86,8 @@ func main() {
 	// This dynamic bus is the one process-wide boundary shared by core lifecycle
 	// publishers and manifest-declared application publishers/subscribers.
 	applicationEvents := coreevents.NewApplicationBus(ctx)
-	// Application backends are compiled from the catalog's embedded Go source and
-	// run as child processes. Their binaries and per-instance data live beside
-	// the rest of the server's state so an uninstall leaves nothing behind.
-	appBackends := newApplicationBackends(
-		filepath.Join(cfg.DataDir, applications.StoreDir),
-		appRegistry,
-		cfg.ApplicationGoTool,
-		os.Environ,
-		applicationEvents,
-	)
+	// The runtime only starts verified executables from the package store.
+	appBackends := newApplicationBackends(filepath.Join(cfg.DataDir, applications.StoreDir), appRegistry, applicationEvents)
 	// Backends a previous server left running (it crashed or was killed before
 	// it could stop them) are unreachable now; stop them before any launches.
 	if stopped := appBackends.StopLeftovers(); stopped > 0 {

@@ -12,24 +12,21 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
-// distributionFeed holds the independent verification key for binary releases.
-type distributionFeed struct{ key []byte }
-
 // NewDistribution binds the catalog and its content-addressed archives to a
 // single HTTPS location. The operator supplies a separate trust anchor.
 func NewDistribution(base string, key []byte, transport http.RoundTripper) *Client {
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return &Client{http: client, releases: strings.TrimRight(base, "/") + "/", distribution: &distributionFeed{key: key}}
+	return &Client{http: client, releases: strings.TrimRight(base, "/") + "/", key: key}
 }
 
 // binaryEntries authenticates the payload before decoding any install inputs.
 // Every archive path is derived locally from its signed SHA-256 digest.
-func (d *distributionFeed) binaryEntries(ctx context.Context, c *Client) (map[string]service.MarketplaceEntry, error) {
+func binaryEntries(ctx context.Context, c *Client) (map[string]service.MarketplaceEntry, error) {
 	u, err := url.Parse(c.releases)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 		return nil, fmt.Errorf("expected an HTTPS marketplace directory")
 	}
-	if len(d.key) == 0 {
+	if len(c.key) == 0 {
 		return nil, fmt.Errorf("missing marketplace distribution public key")
 	}
 	raw, err := c.read(ctx, c.releases+"catalog.json", 8<<20)
@@ -43,7 +40,7 @@ func (d *distributionFeed) binaryEntries(ctx context.Context, c *Client) (map[st
 	if err = json.Unmarshal(raw, &envelope); err != nil {
 		return nil, err
 	}
-	if err = verifySignature(envelope.Payload, []byte(envelope.Signature), d.key); err != nil {
+	if err = verifySignature(envelope.Payload, []byte(envelope.Signature), c.key); err != nil {
 		return nil, err
 	}
 	var index struct {

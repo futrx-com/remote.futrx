@@ -56,7 +56,9 @@ func loadApplicationInfrastructure(catalog fs.FS, root, applicationID, applicati
 		if err != nil {
 			return applicationInfrastructure{}, fmt.Errorf("container binaries: %w", err)
 		}
-	} else {
+	} else if programs == nil {
+		// Only development trees lack a verified command map. A signed
+		// host-only release has an empty map and needs no container build.
 		container, err = packContainerSource(catalog, root, applicationID)
 		if err != nil {
 			return applicationInfrastructure{}, fmt.Errorf("container source: %w", err)

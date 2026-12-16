@@ -61,28 +61,25 @@ var (
 // applications/, where an app author finds it.
 func EmbeddedCatalog() fs.FS { return catalog.FS }
 
-// OpenCatalog loads the catalog: base, the catalog compiled into the binary,
-// plus the packages administrators uploaded, which live under dataDir rather
-// than in the binary so an update, which replaces the program and its
-// built-in catalog, never touches them or the copies installed from them.
+// OpenCatalog opens the runtime catalog. Every application must have a
+// binary receipt issued when its signed archive was admitted.
 func OpenCatalog(base fs.FS, dataDir string) (*Catalog, error) {
 	packages, err := storage.NewPackageStore(filepath.Join(dataDir, applications.PackageStoreDir), CatalogPackageReader{})
 	if err != nil {
 		return nil, fmt.Errorf("open application packages: %w", err)
 	}
-	return NewCatalog(base, packages)
+	return openCatalog(catalogLoader{base: base, packages: packages, binaryOnly: true})
 }
 
-// NewCatalog loads and validates every applications/<id>/application.json in
-// base, plus — when packages is non-nil — every uploaded package stored in
-// it.
-//
-// Taking the catalog as an argument is what keeps it a *set of applications*
-// rather than a fixed list: the server loads the embedded one, and anything
-// else — a test fixture, a catalog assembled from uploaded packages — goes
-// through exactly the same validation.
+// NewCatalog validates author source trees and test fixtures. Server commands
+// use OpenCatalog so this development path cannot admit source packages.
 func NewCatalog(base fs.FS, packages PackageFiles) (*Catalog, error) {
-	c := &Catalog{loader: catalogLoader{base: base, packages: packages}}
+	return openCatalog(catalogLoader{base: base, packages: packages})
+}
+
+// openCatalog builds the initial snapshot using the same policy as every reload.
+func openCatalog(loader catalogLoader) (*Catalog, error) {
+	c := &Catalog{loader: loader}
 	if err := c.Reload(); err != nil {
 		return nil, err
 	}
@@ -221,6 +218,9 @@ func (c *Catalog) Packages() []PackageView {
 func (c *Catalog) AddPackage(upload applications.PackageUpload) (applications.PackageMutation, error) {
 	if c.loader.packages == nil {
 		return applications.PackageMutation{}, applications.ErrPackagesUnavailable
+	}
+	if c.loader.binaryOnly && upload.Binary == nil {
+		return applications.PackageMutation{}, fmt.Errorf("%w: a signed precompiled application is required", applications.ErrPackageInvalid)
 	}
 	reserve := c.reservePackageID
 	existing := false

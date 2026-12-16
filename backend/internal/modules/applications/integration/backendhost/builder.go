@@ -21,6 +21,11 @@ import (
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
+// SourceCatalog exposes author source only to development tools.
+type SourceCatalog interface {
+	BackendSource(applicationID string) (fs.FS, bool)
+}
+
 // Builder turns an application's backend/ composition root and its host
 // packages into an executable, caching the result by a fingerprint of
 // everything that went into it.
@@ -64,6 +69,18 @@ type buildPlan struct {
 	backendModule string
 	sdkModule     string
 	entry         string
+}
+
+// NewDevelopment compiles local author fixtures for SDK and validation tests.
+func NewDevelopment(root string, catalog SourceCatalog, options Options) *Host {
+	builder := NewBuilder(root, options.GoTool, options.Environ)
+	return newHost(root, builder, options, func(ctx context.Context, id string) (string, error) {
+		source, ok := catalog.BackendSource(id)
+		if !ok {
+			return "", fmt.Errorf("%w: %s ships no backend source", applications.ErrNoBackend, id)
+		}
+		return builder.Build(ctx, id, source)
+	})
 }
 
 // sharedInputs reads and hashes the inputs every application builds

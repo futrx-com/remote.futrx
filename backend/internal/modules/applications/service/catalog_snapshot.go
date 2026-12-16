@@ -42,7 +42,7 @@ func newCatalogSnapshot() catalogSnapshot {
 // reserve is nil for the built-in catalog and non-nil for uploaded packages:
 // when it is set, an application it rejects — or one that fails validation —
 // is skipped with its reason reported instead of failing the whole load.
-func (s *catalogSnapshot) load(catalog fs.FS, source ApplicationSource, reserve func(string) error) (map[string]string, error) {
+func (s *catalogSnapshot) load(catalog fs.FS, source ApplicationSource, reserve func(string) error, binaryOnly bool) (map[string]string, error) {
 	entries, err := fs.ReadDir(catalog, applications.CatalogDir)
 	if err != nil {
 		return nil, fmt.Errorf("read application catalog: %w", err)
@@ -69,11 +69,10 @@ func (s *catalogSnapshot) load(catalog fs.FS, source ApplicationSource, reserve 
 			}
 		}
 		load := loadApplication
-		if source == applications.SourceUploaded {
-			// Stored uploads predate the strict manifest decoder and deliberately
-			// survive Remote upgrades. Keep the old encoding/json compatibility
-			// rules for those already-committed files; the package store validates
-			// every new or replacement upload strictly before publishing it.
+		if binaryOnly {
+			load = loadBinaryApplication
+		} else if source == applications.SourceUploaded {
+			// Development fixtures still exercise the historical upload decoder.
 			load = loadPersistedApplication
 		}
 		application, script, err := load(catalog, id)

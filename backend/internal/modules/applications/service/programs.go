@@ -24,9 +24,12 @@ type programs struct {
 
 // loadPrograms verifies the installed binaries against the private package
 // store's admission receipt on every catalog load. Source remains separate.
-func loadPrograms(catalog fs.FS, root string) (programs, error) {
+func loadPrograms(catalog fs.FS, root string, required bool) (programs, error) {
 	data, err := fs.ReadFile(catalog, path.Join(root, applications.BinaryMarkerFile))
 	if errors.Is(err, fs.ErrNotExist) {
+		if required {
+			return programs{}, fmt.Errorf("missing verified binary release, run the offline host migration")
+		}
 		// Earlier source packages could carry unrelated files under bin/.
 		for _, dir := range []string{"bin/host", "bin/container"} {
 			if _, err := fs.Stat(catalog, path.Join(root, dir)); !errors.Is(err, fs.ErrNotExist) {

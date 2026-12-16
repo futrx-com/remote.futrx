@@ -243,9 +243,9 @@ func TestBackendFromTheImageCatalogCompilesAndServes(t *testing.T) {
 // catalogBackendHost builds the backend host the server's wiring builds
 // (cmd/remote/applications.go): binaries under the shared build
 // root, the toolchain inheriting this process's environment, no event sink.
-func catalogBackendHost(t *testing.T, catalog backendhost.Catalog, goTool string) *backendhost.Host {
+func catalogBackendHost(t *testing.T, catalog backendhost.SourceCatalog, goTool string) *backendhost.Host {
 	t.Helper()
-	return backendhost.New(catalogBuildRoot(t), catalog, backendhost.Options{GoTool: goTool, Environ: os.Environ})
+	return backendhost.NewDevelopment(catalogBuildRoot(t), catalog, backendhost.Options{GoTool: goTool, Environ: os.Environ})
 }
 
 // decode calls the backend and decodes its JSON answer, failing on anything

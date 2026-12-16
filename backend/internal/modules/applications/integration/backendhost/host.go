@@ -1,10 +1,5 @@
-// Package backendhost compiles the Go source an installable application ships in its
-// backend/ composition root and runs the result as a child process, forwarding calls
-// to it over hashicorp/go-plugin. It implements the service's BackendHost.
-//
-// Everything that touches the Go toolchain, the filesystem, and a process
-// lives here, so the service layer decides only who may call a backend and
-// when one should be running.
+// Package backendhost runs verified application executables as child
+// processes and forwards calls over hashicorp/go-plugin.
 package backendhost
 
 import (
@@ -13,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,7 +30,7 @@ import (
 // behaviour. They share one compiled binary.
 type Host struct {
 	root       string
-	catalog    Catalog
+	resolve    func(context.Context, string) (string, error)
 	builder    *Builder
 	logger     hclog.Logger
 	events     EventSink
@@ -60,10 +54,9 @@ type Host struct {
 	shutdown sync.Once
 }
 
-// Catalog supplies the Go source of an application's backend. It is the registry,
-// narrowed to the one thing the host needs from it.
+// Catalog supplies only executables verified by the runtime catalog.
 type Catalog interface {
-	BackendSource(applicationID string) (fs.FS, bool)
+	BackendBinary(applicationID string) ([]byte, bool)
 }
 
 // EventSink accepts host-validated application events. The process-wide
@@ -82,6 +75,7 @@ type eventRuntimeBinder interface {
 
 // Options supplies process-host settings owned by the application edge.
 type Options struct {
+	// GoTool and Environ are used only by NewDevelopment.
 	GoTool string
 	// Environ returns the environment the Go toolchain inherits, such as
 	// os.Environ. Nil inherits nothing.
@@ -90,13 +84,24 @@ type Options struct {
 	AgentTurns service.AgentTurnsFactory
 }
 
-// New builds a backend host that keeps compiled binaries, generated modules,
-// and per-instance data under root.
+// New starts only precompiled backends. There is no compiler fallback.
 func New(root string, catalog Catalog, options Options) *Host {
+	builder := &Builder{root: root, locks: newKeyedLocks()}
+	return newHost(root, builder, options, func(_ context.Context, id string) (string, error) {
+		data, ok := catalog.BackendBinary(id)
+		if !ok {
+			return "", fmt.Errorf("%w: %s has no verified backend", applications.ErrNoBackend, id)
+		}
+		return builder.materialize(id, data)
+	})
+}
+
+// newHost shares the process lifecycle with the source validation harness.
+func newHost(root string, builder *Builder, options Options, resolve func(context.Context, string) (string, error)) *Host {
 	return &Host{
 		root:       root,
-		catalog:    catalog,
-		builder:    NewBuilder(root, options.GoTool, options.Environ),
+		resolve:    resolve,
+		builder:    builder,
 		events:     options.Events,
 		agentTurns: options.AgentTurns,
 		logger: hclog.New(&hclog.LoggerOptions{
@@ -547,19 +552,9 @@ func (h *Host) RemoveApplicationCache(id string) error {
 	return h.builder.pruneStale(id, "")
 }
 
-// executable uses a catalog-verified binary when available. Legacy and
-// development catalogs can continue supplying just Go source.
+// executable serializes executable preparation with cache eviction.
 func (h *Host) executable(ctx context.Context, id string) (string, error) {
 	unlock := h.builds.lock(id)
 	defer unlock()
-	if catalog, ok := h.catalog.(interface{ BackendBinary(string) ([]byte, bool) }); ok {
-		if data, found := catalog.BackendBinary(id); found {
-			return h.builder.materialize(id, data)
-		}
-	}
-	source, ok := h.catalog.BackendSource(id)
-	if !ok {
-		return "", fmt.Errorf("%w: %s ships no backend source", applications.ErrNoBackend, id)
-	}
-	return h.builder.Build(ctx, id, source)
+	return h.resolve(ctx, id)
 }

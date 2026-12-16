@@ -10,6 +10,12 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
+// manifestPolicy separates runtime verification from source validation.
+type manifestPolicy struct {
+	binaryOnly bool
+	legacyJSON bool
+}
+
 // LoadApplication loads and validates applications/<id> in catalog the way
 // the catalog loads a built-in application, under the strict manifest
 // decoder. The package store runs every new upload through it before
@@ -20,31 +26,31 @@ func LoadApplication(catalog fs.FS, id string) (Application, error) {
 	return application, err
 }
 
-// loadApplication loads applications/<id> in catalog under the strict
-// manifest decoder, returning the application and its install script.
+// loadApplication validates a staged release or developer fixture.
 func loadApplication(catalog fs.FS, id string) (Application, []byte, error) {
-	return loadApplicationManifest(catalog, id, false)
+	return loadApplicationManifest(catalog, id, manifestPolicy{})
 }
 
-// loadPersistedApplication preserves the decoder behavior that was in force
-// when an older uploaded package was accepted. Recognized values still pass
-// all current semantic validation and every derived field is recomputed below.
+// loadBinaryApplication requires a verified executable set on every runtime reload.
+func loadBinaryApplication(catalog fs.FS, id string) (Application, []byte, error) {
+	return loadApplicationManifest(catalog, id, manifestPolicy{binaryOnly: true})
+}
+
+// loadPersistedApplication reads old test fixtures with the historical decoder.
 func loadPersistedApplication(catalog fs.FS, id string) (Application, []byte, error) {
-	return loadApplicationManifest(catalog, id, true)
+	return loadApplicationManifest(catalog, id, manifestPolicy{legacyJSON: true})
 }
 
-// loadApplicationManifest loads and validates applications/<id> in catalog:
-// its manifest, the capabilities derived from its directories, and its
-// install script. legacyJSONCompatibility selects the decoder stored uploads
-// were accepted under.
-func loadApplicationManifest(
-	catalog fs.FS,
-	id string,
-	legacyJSONCompatibility bool,
-) (Application, []byte, error) {
+// loadApplicationManifest validates the manifest and derives the capabilities
+// and installation script from the admitted package files.
+func loadApplicationManifest(catalog fs.FS, id string, policy manifestPolicy) (Application, []byte, error) {
 	root := path.Join(applications.CatalogDir, id)
+	programs, err := loadPrograms(catalog, root, policy.binaryOnly)
+	if err != nil {
+		return Application{}, nil, fmt.Errorf("precompiled programs: %w", err)
+	}
 	readManifest := ReadApplicationManifest
-	if legacyJSONCompatibility {
+	if policy.legacyJSON {
 		readManifest = readPersistedApplicationManifest
 	}
 	raw, err := readManifest(catalog, path.Join(root, "application.json"))
@@ -52,7 +58,7 @@ func loadApplicationManifest(
 		return Application{}, nil, fmt.Errorf("read application.json: %w", err)
 	}
 	var application Application
-	if legacyJSONCompatibility {
+	if policy.legacyJSON {
 		err = decodePersistedApplicationManifest(raw, &application)
 	} else {
 		err = decodeApplicationManifest(raw, &application)
@@ -104,10 +110,6 @@ func loadApplicationManifest(
 	}
 	application.UI = ui
 
-	programs, err := loadPrograms(catalog, root)
-	if err != nil {
-		return Application{}, nil, fmt.Errorf("precompiled programs: %w", err)
-	}
 	application.hostBinary = programs.host
 	backend, err := loadApplicationBackend(catalog, path.Join(root, applications.BackendDir), application.Backend, programs.host != nil)
 	if err != nil {

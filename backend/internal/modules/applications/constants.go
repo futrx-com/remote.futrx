@@ -114,10 +114,6 @@ const EventQueueCapacity = 256
 // restored after a host restart or a child crash.
 const BackgroundRestoreInterval = 15 * time.Second
 
-// MarketplaceReleasesURL is where the signed public release index and the
-// release archives are downloaded from.
-const MarketplaceReleasesURL = "https://github.com/futrx-com/remote-applications/releases/download/"
-
 // Storage locations under DATA_DIR.
 const (
 	// StoreDir holds the instance records: global.json and projects/<id>.json.

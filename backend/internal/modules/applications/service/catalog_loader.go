@@ -25,7 +25,8 @@ type catalogLoader struct {
 	base fs.FS
 	// packages holds uploaded packages, or nil on a server that does not
 	// accept uploads.
-	packages PackageFiles
+	packages   PackageFiles
+	binaryOnly bool
 }
 
 // load builds a fresh snapshot from the built-in applications and the package
@@ -35,7 +36,7 @@ type catalogLoader struct {
 // listing it also produces is all the caller sees.
 func (l catalogLoader) load() (catalogSnapshot, map[string]string, error) {
 	snapshot := newCatalogSnapshot()
-	if _, err := snapshot.load(l.base, applications.SourceBuiltin, nil); err != nil {
+	if _, err := snapshot.load(l.base, applications.SourceBuiltin, nil, l.binaryOnly); err != nil {
 		return catalogSnapshot{}, nil, err
 	}
 	failures := map[string]string{}
@@ -44,7 +45,7 @@ func (l catalogLoader) load() (catalogSnapshot, map[string]string, error) {
 		// snapshot.load only returns an error here if the packages directory
 		// itself is unreadable, which is a store problem rather than a package
 		// problem; skipped is nil then and the loop below does nothing.
-		skipped, _ := snapshot.load(l.packages.FS(), applications.SourceUploaded, reserve)
+		skipped, _ := snapshot.load(l.packages.FS(), applications.SourceUploaded, reserve, l.binaryOnly)
 		for id, reason := range skipped {
 			failures[id] = reason
 		}

@@ -55,7 +55,7 @@ func BackendRoutes(t *testing.T, id string, want []string) {
 	if !ok || app.Backend == nil {
 		t.Fatalf("%s has no backend", id)
 	}
-	host := backendhost.New(t.TempDir(), registry, backendhost.Options{GoTool: goTool, Environ: os.Environ})
+	host := backendhost.NewDevelopment(t.TempDir(), registry, backendhost.Options{GoTool: goTool, Environ: os.Environ})
 	t.Cleanup(host.Shutdown)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()

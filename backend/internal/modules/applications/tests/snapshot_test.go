@@ -294,3 +294,28 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 		t.Fatal("modified host admitted on reload")
 	}
 }
+
+func TestRuntimeRequiresBinaryOnAdmissionAndReload(t *testing.T) {
+	data := t.TempDir()
+	catalog, err := service.OpenCatalog(service.EmbeddedCatalog(), data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := catalog.AddPackage(applications.PackageUpload{Archive: zipOf(t, uploadedPackage())}); err == nil || !strings.Contains(err.Error(), "precompiled") {
+		t.Fatal(err)
+	}
+	root := filepath.Join(data, "app-packages", "applications", "uploaded-app")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	snapshotWrite(t, root, "application.json", []byte(uploadedManifest))
+	if err := catalog.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := catalog.Get("uploaded-app"); ok {
+		t.Fatal("unverified app in runtime catalog")
+	}
+	if stored := catalog.Packages(); len(stored) != 1 || !strings.Contains(stored[0].Error, "offline host migration") {
+		t.Fatal(stored)
+	}
+}
