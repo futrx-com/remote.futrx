@@ -9,14 +9,22 @@
 //   constants/          every constant of this module
 //   tests/              all tests, mirroring the folders above
 //
+// Each layer has web/, mobile/ and desktop/ folders for that platform's files,
+// which also carry its suffix; shared files sit beside those folders. state/ is
+// split by kind first (memory/, persistent/), then by platform.
+//
 // UI reaches services and state through hooks.
+//
+// A hook or service named *.web.*, *.mobile.* or *.desktop.* belongs to that
+// platform; one with no platform suffix is shared. Code imports its own platform's and shared
+// ones; shared code imports shared ones only.
 //
 // Existing violations are frozen in architecture-baseline.json. A new violation
 // fails, and so does a baseline entry that no longer happens, so the list can
 // only shrink.
 import { existsSync, readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { basename, join, relative } from "node:path";
+import { basename, join, posix, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "./typescript.ts";
 
@@ -26,19 +34,19 @@ export const SOURCE_ROOT = fileURLToPath(
 export const BASELINE_PATH = fileURLToPath(
   new URL("./architecture-baseline.json", import.meta.url),
 );
+const PLATFORMS = ["web", "mobile", "desktop"] as const;
 const REQUIRED_LAYERS = [
-  "ui/web",
-  "ui/mobile",
-  "ui/desktop",
+  "ui",
   "hooks",
   "services",
-  "state",
+  "state/memory",
+  "state/persistent",
   "transport/http",
   "transport/socket",
   "models",
   "constants",
-  "tests",
-];
+].flatMap((layer) => PLATFORMS.map((platform) => `${layer}/${platform}`));
+REQUIRED_LAYERS.push("tests");
 const ALLOWED_TOP_LEVEL = new Set([
   "ui",
   "hooks",
@@ -84,11 +92,16 @@ export async function layoutProblems(): Promise<string[]> {
         problems.push(`modules/${name}/${entry} is not a layer`);
     }
     if (existsSync(join(base, "ui", "web", "pages")))
-      problems.push(`modules/${name}/ui/web/pages belongs in src/screens/web/`);
-    if (existsSync(join(base, "ui", "mobile", "Screen.tsx")))
       problems.push(
-        `modules/${name}/ui/mobile/Screen.tsx belongs in src/screens/mobile/`,
+        `modules/${name}/ui/web/pages belongs in src/screens/${name}/ui/web/`,
       );
+    for (const screen of ["Screen.tsx", "Screen.mobile.tsx"]) {
+      if (existsSync(join(base, "ui", "mobile", screen))) {
+        problems.push(
+          `modules/${name}/ui/mobile/${screen} belongs in src/screens/${name}/ui/mobile/`,
+        );
+      }
+    }
   }
   return problems;
 }
@@ -127,13 +140,18 @@ export async function locatedViolations(): Promise<
   { entry: string; line: number | null }[]
 > {
   const out: { entry: string; line: number | null }[] = [];
-  for (const file of await sources()) {
+  const files = await sources();
+  const paths = new Set(files.map((file) => file.path));
+  for (const file of files) {
     const layer = layerOf(file);
     const add = (rule: string, node?: ts.Node) =>
       out.push({
         entry: `${file.path}: ${rule}`,
         line: node ? lineOf(file.module, node) : null,
       });
+
+    const misplaced = layer && layer !== "ui" ? placement(file) : null;
+    if (misplaced) add(misplaced);
 
     if (
       layer === "ui" &&
@@ -156,6 +174,19 @@ export async function locatedViolations(): Promise<
     if (layer === "services") {
       for (const { name, node } of serviceState(file.module))
         add(`services hold no state (${name})`, node);
+    }
+
+    const from = platformOf(file);
+    for (const { specifier, node } of allImports(file.module)) {
+      const target = resolveImport(paths, file.path, specifier, from);
+      if (!target) continue;
+      const kind = /(?:^|\/)(hooks|services)\//.exec(target)?.[1];
+      const to = suffixOf(target);
+      if (!kind || !to || to === from) continue;
+      add(
+        `${from ?? "shared"} code cannot import a ${to} ${kind.slice(0, -1)} (${target})`,
+        node,
+      );
     }
 
     const inState = layer === "state";
@@ -282,6 +313,113 @@ function imports(module: ts.SourceFile): Import[] {
     }
     return [];
   });
+}
+
+type Platform = (typeof PLATFORMS)[number];
+
+function suffixOf(path: string): Platform | null {
+  return (
+    (/\.(web|mobile|desktop)(?:\.tsx?)?$/.exec(path)?.[1] as Platform) ?? null
+  );
+}
+
+/** A platform file sits in its platform's folder, and only there. */
+function placement(file: Source): string | null {
+  const suffix = suffixOf(file.path);
+  const folder = file.segments.find((segment) =>
+    (PLATFORMS as readonly string[]).includes(segment),
+  );
+  if (suffix && folder !== suffix)
+    return `.${suffix} files belong in ${suffix}/`;
+  if (folder && file.segments[file.segments.indexOf("state") + 1] === folder)
+    return `state/ is split by kind first, as in state/memory/${folder}/`;
+  if (!suffix && folder) return `files in ${folder}/ end in .${folder}`;
+  return null;
+}
+
+/** By file suffix, or by the ui/<platform>/ folder; null is shared. */
+function platformOf(file: Source): Platform | null {
+  const folder = file.segments[file.segments.indexOf("ui") + 1];
+  return (
+    suffixOf(file.path) ??
+    (file.segments.includes("ui") &&
+    (folder === "web" || folder === "mobile" || folder === "desktop")
+      ? folder
+      : null)
+  );
+}
+
+/**
+ * The source file an import loads. The importer's own platform wins, then the
+ * shared file. Other platforms are tried last, so that importing something that
+ * only exists there is reported. Shared code may leave out the platform folder
+ * and suffix when both web and mobile have the file: each build picks its own,
+ * as mapped in its tsconfig.json. Desktop has no build yet, so it is not
+ * required there.
+ */
+function resolveImport(
+  paths: Set<string>,
+  importer: string,
+  specifier: string,
+  from: Platform | null,
+): string | null {
+  let base: string;
+  if (specifier.startsWith("@/")) base = specifier.slice(2);
+  else if (specifier.startsWith("."))
+    base = posix.join(posix.dirname(importer), specifier);
+  else return null;
+  base = base.replace(/\.(tsx?|jsx?)$/, "");
+  // The layer root first, as written; then each platform's folder.
+  const at = (stem: string, platform: Platform | null): string | null => {
+    const candidates = [stem];
+    const layer =
+      /^((?:modules\/[^/]+|core)\/(?:(?:transport|state)\/[^/]+|[^/]+))\/(.+)$/;
+    const [, root, rest] = layer.exec(stem) ?? [];
+    if (platform && root) candidates.push(`${root}/${platform}/${rest}`);
+    for (const candidate of candidates) {
+      for (const suffix of platform ? [`.${platform}`, ""] : [""]) {
+        for (const extension of [".ts", ".tsx"]) {
+          const path = `${candidate}${suffix}${extension}`;
+          if (paths.has(path)) return path;
+        }
+      }
+    }
+    return null;
+  };
+  for (const stem of [base, `${base}/index`]) {
+    const own = at(stem, from);
+    if (own) return own;
+    if (!from && at(stem, "web") && at(stem, "mobile")) return null;
+    for (const platform of PLATFORMS) {
+      const other = at(stem, platform);
+      if (other) return other;
+    }
+  }
+  return null;
+}
+
+/** imports() plus import(), require() and import("…") types, at any depth. */
+function allImports(
+  module: ts.SourceFile,
+): { specifier: string; node: ts.Node }[] {
+  const found: { specifier: string; node: ts.Node }[] = [...imports(module)];
+  const visit = (node: ts.Node): void => {
+    let argument: ts.Node | undefined;
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) &&
+          node.expression.text === "require"))
+    )
+      argument = node.arguments[0];
+    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
+      argument = node.argument.literal;
+    if (argument && ts.isStringLiteral(argument))
+      found.push({ specifier: argument.text, node: argument });
+    ts.forEachChild(node, visit);
+  };
+  visit(module);
+  return found;
 }
 
 async function moduleNames(): Promise<string[]> {

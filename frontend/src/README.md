@@ -25,46 +25,39 @@ Open the URL Vite prints. It defaults to port 5174 and proxies `/api` and `/ws` 
 
 ## Route screens
 
-Route entries live in `src/screens/web/`, `src/screens/mobile/`, and
-`src/screens/desktop/`. Feature components live with their modules.
+Route entries are grouped by feature under `src/screens/<feature>/`, with
+`ui/mobile/`, `ui/web/`, and `ui/desktop/` subdirectories for each platform.
+Reusable feature components live with their modules.
+
+Every other layer is split the same way: platform files live in its `web/`,
+`mobile/` or `desktop/` folder and keep the matching suffix, and shared files sit
+beside those folders. In `state/`, the kind comes first, then the platform, as in
+`state/memory/web/`. The [frontend guardrails](../../.development/guardrails/frontend/README.md)
+describe the import rules.
 
 ## Shared theme
 
-[Theme tokens](core/constants/themeTokens.json) define the colors and composer
-shadow shared by web and Expo. PostCSS expands them into the web theme's CSS
-variables. Expo reads the same tokens through `frontend/mobile/theme.ts`.
-Layout and interaction styles live with their platform components.
+PostCSS and Expo use the same [theme tokens](styles/tokens.json).
+Platform views own their layout and interaction styles.
 
-## Build a mobile module
+## Run and build
 
-Expo loads the selected route from `src/screens/mobile/<module-id>.tsx`.
-Reusable feature components belong under `modules/<module-id>/ui/`, with
-platform-specific components in `web/`, `mobile/`, or `desktop/`. New modules
-get a mobile route from `npm run new-module`.
+From `frontend/`, run `npm ci` once for both targets.
 
-From `frontend/`, run:
+| Target | Development          | Build                  |
+| ------ | -------------------- | ---------------------- |
+| Web    | `npm run dev:web`    | `npm run build:web`    |
+| Expo   | `npm run dev:mobile` | `npm run build:mobile` |
 
-```sh
-npm ci --prefix mobile
-npm run dev:mobile -- chat
-npm run dev:mobile -- chat --web
-npm run build:mobile -- chat
-npm run build:mobile -- projects --platform android
-npm run typecheck --prefix mobile
-```
+Expo starts at `src/App.mobile.tsx` and registers one app for iOS and Android.
+The Android and iOS exports go to `config/mobile/dist/`. To use a local native
+toolchain, run `npx expo run:android` or `npx expo run:ios` from `config/mobile/`.
+Run `npm run typecheck:web` and `npm run typecheck:mobile` for platform checks.
 
-The build exports iOS and Android bundles and assets to
-`mobile/dist/<module-id>/`. Pass `--platform` to export for one platform.
-
-To compile an installable app with a local native toolchain, run these from
-`frontend/mobile/`. The clean prebuild regenerates the native projects for the
-selected module, including its application identifiers.
+For the Expo browser preview, run from `frontend/`.
 
 ```sh
-export REMOTE_MOBILE_MODULE=chat
-npx expo prebuild --clean --platform android
-npx expo run:android --variant release
+export EXPO_PUBLIC_REMOTE_URL=https://remote.example.com
+npm run build:mobile -- --platform web
+npm run preview --workspace @remote.futrx/mobile
 ```
-
-For iOS, use `--platform ios` and `npx expo run:ios --configuration Release`
-on macOS with Xcode.

@@ -2,7 +2,7 @@
 
 A slot is a named place in the Remote interface where an extension may render.
 They are a **closed set**, defined in
-[`frontend/src/modules/applications/constants/extensions.ts`](../../../frontend/src/modules/applications/constants/extensions.ts).
+[`frontend/src/modules/applications/constants/web/extensions.web.ts`](../../../frontend/src/modules/applications/constants/web/extensions.web.ts).
 
 ## Why closed
 

@@ -1,14 +1,10 @@
 import { backgroundActivity } from "@/modules/chat/services/backgroundActivity.ts";
 import type { BackgroundActivity } from "@/modules/chat/models/backgroundTask.ts";
-import {
-  useMemo,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "preact/hooks";
-import { chatService } from "@/modules/chat/services/chatService.ts";
-import { CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT } from "@/core/constants/api.ts";
+import { useMemo, useCallback, useEffect, useRef, useState } from "react";
+import { createChatSession } from "@/modules/chat/services/chatSession";
+import { restoreChatDraft } from "@/modules/chat/state/persistent/restoreChatDraft";
+import { CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT } from "@/modules/chat/constants/transcript";
+
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
 import type { ChatStream } from "@/modules/chat/models/chatStream.ts";
 import type {
@@ -27,7 +23,6 @@ import type {
 } from "@/modules/chat/models/chatMessage.ts";
 import { isTerminalTurnStatus } from "@/modules/chat/services/turnStatus.ts";
 import { stopRunningChat } from "@/modules/chat/services/stopRunningChat.ts";
-import { chatComposerSessionStore } from "@/modules/chat/state/persistent/composerSessionStore.ts";
 import { useChatTranscriptWindow } from "@/modules/chat/hooks/useChatTranscriptWindow.ts";
 
 interface UseChatResult {
@@ -43,6 +38,7 @@ interface UseChatResult {
   handoff: HandoffCompaction | null;
   error: string | null;
   canSendPrompt: boolean;
+  connected: boolean;
   sendPrompt: (text: string, clientId?: string) => boolean;
   promptOutcome: PromptOutcome | null;
   cancel: () => void;
@@ -66,7 +62,19 @@ interface UseChatResult {
  * streaming WS after the latest applied sequence so history and live events
  * meet without a gap.
  */
-export function useChat(chatId: string): UseChatResult {
+interface ChatOptions {
+  origin?: string;
+  revision?: number;
+  restoreCanceledPrompt?: (id: string, text: string) => void;
+}
+
+export function useChat(
+  chatId: string,
+  { origin, revision, restoreCanceledPrompt }: ChatOptions = {},
+): UseChatResult {
+  const chatService = useMemo(() => createChatSession(origin), [origin]);
+  const restoreDraft = useRef(restoreCanceledPrompt);
+  restoreDraft.current = restoreCanceledPrompt;
   const [meta, setMeta] = useState<ChatMeta | null>(null);
   const [renderState, setRenderState] = useState<ChatRenderState>(() =>
     chatEventStateProjector.empty(),
@@ -82,7 +90,15 @@ export function useChat(chatId: string): UseChatResult {
   const [promptOutcome, setPromptOutcome] = useState<PromptOutcome | null>(
     null,
   );
-  const [historyReadyForStream, setHistoryReadyForStream] = useState(false);
+  const [loadedSession, setLoadedSession] = useState<{
+    service: typeof chatService;
+    chatId: string;
+    revision?: number;
+  }>();
+  const historyReadyForStream =
+    loadedSession?.service === chatService &&
+    loadedSession.chatId === chatId &&
+    loadedSession.revision === revision;
   const streamRef = useRef<ChatStream | null>(null);
   const pendingEventsRef = useRef<ChatEvent[]>([]);
   const pendingFrameRef = useRef<number | null>(null);
@@ -105,6 +121,7 @@ export function useChat(chatId: string): UseChatResult {
     resetWindow,
     resetOlderLoad,
   } = useChatTranscriptWindow({
+    chatService,
     chatId,
     renderState,
     setRenderState,
@@ -175,9 +192,10 @@ export function useChat(chatId: string): UseChatResult {
     setWsReady(false);
     setSynced(false);
     setPromptOutcome(null);
-    setHistoryReadyForStream(false);
+    setLoadedSession(undefined);
     lastSeqRef.current = 0;
     hydratedTextPartRef.current = null;
+    if (!chatId) return;
 
     (async () => {
       try {
@@ -204,7 +222,7 @@ export function useChat(chatId: string): UseChatResult {
             ? { assistantT: tail.t, partIndex }
             : null;
         setRenderState(initialState);
-        setHistoryReadyForStream(true);
+        setLoadedSession({ service: chatService, chatId, revision });
         setMeta(m);
         // The server reports whether a run holds the lock right now. Seeding
         // from it keeps queued prompts from firing into a mid-run chat before
@@ -212,7 +230,7 @@ export function useChat(chatId: string): UseChatResult {
         setStatus(m.running ? "streaming" : "ready");
       } catch (e) {
         if (!cancelled) {
-          setError((e as Error).message);
+          setError(e instanceof Error ? e.message : String(e));
           setStatus("error");
         }
       }
@@ -221,7 +239,7 @@ export function useChat(chatId: string): UseChatResult {
     return () => {
       cancelled = true;
     };
-  }, [chatId]);
+  }, [chatId, chatService, revision]);
 
   // Open WS after the first transcript page establishes the latest sequence.
   useEffect(() => {
@@ -267,7 +285,8 @@ export function useChat(chatId: string): UseChatResult {
         historyNeedsRefreshRef.current = false;
         setSynced(true);
       } catch (error) {
-        if (streamRef.current === stream) setError((error as Error).message);
+        if (streamRef.current === stream)
+          setError(error instanceof Error ? error.message : String(error));
       } finally {
         if (generation === historyGenerationRef.current)
           refreshingHistory = false;
@@ -329,9 +348,8 @@ export function useChat(chatId: string): UseChatResult {
           if (event.type === "system" && event.subtype === "prompt_canceled") {
             // The run was stopped before the prompt reached the chat. Give it
             // back to the composer unless something new was typed meanwhile.
-            const drafts = chatComposerSessionStore.getState();
-            if (event.text && !(drafts.drafts.get(chatId) ?? "").trim())
-              drafts.setDraft(chatId, event.text);
+            if (event.text)
+              (restoreDraft.current ?? restoreChatDraft)?.(chatId, event.text);
             return;
           }
           if (refreshingHistory) eventsDuringRefresh.push(event);
@@ -356,21 +374,29 @@ export function useChat(chatId: string): UseChatResult {
       clearPendingEvents();
       stream.close();
     };
-  }, [meta?.id, chatId, historyReadyForStream, resetOlderLoad, resetWindow]);
+  }, [
+    meta?.id,
+    chatId,
+    chatService,
+    revision,
+    historyReadyForStream,
+    resetOlderLoad,
+    resetWindow,
+  ]);
 
   const sendPrompt = useCallback(
     (text: string, clientId?: string) => {
       const stream = streamRef.current;
       if (!wsReady || !synced || !stream?.isOpen) return false;
-      if (status !== "ready") return false;
+      if (!historyReadyForStream || status !== "ready") return false;
+      if (!stream.sendPrompt(text, clientId)) return false;
       setStatus("streaming");
       setLocallyStartedTurn(true);
       // A prompt belongs after the latest messages, not a window of old ones.
       if (isDetached()) void reloadHistoryRef.current?.();
-      stream.sendPrompt(text, clientId);
       return true;
     },
-    [status, wsReady, synced, isDetached],
+    [status, wsReady, synced, isDetached, historyReadyForStream],
   );
 
   const cancel = useCallback(() => {
@@ -387,17 +413,23 @@ export function useChat(chatId: string): UseChatResult {
           (await chatService.fetch(chatId)).running === true,
         sendCancel: () => streamRef.current?.cancel() ?? false,
       }),
-    [chatId],
+    [chatId, chatService],
   );
 
   const respondInteraction = useCallback<ChatInteractionResponder>(
     (interactionId, method, intent) => {
       const stream = streamRef.current;
-      if (!wsReady || !synced || !stream?.isOpen || status !== "streaming")
+      if (
+        !historyReadyForStream ||
+        !wsReady ||
+        !synced ||
+        !stream?.isOpen ||
+        status !== "streaming"
+      )
         return false;
       return stream.respondInteraction(interactionId, method, intent);
     },
-    [status, wsReady, synced],
+    [status, wsReady, synced, historyReadyForStream],
   );
 
   const rewind = useCallback(
@@ -417,7 +449,7 @@ export function useChat(chatId: string): UseChatResult {
         throw error;
       }
     },
-    [chatId],
+    [chatId, chatService],
   );
 
   const returnToLatest = useCallback(async () => {
@@ -436,7 +468,7 @@ export function useChat(chatId: string): UseChatResult {
         if (throwOnError) throw error;
       }
     },
-    [chatId],
+    [chatId, chatService],
   );
 
   return {
@@ -459,7 +491,9 @@ export function useChat(chatId: string): UseChatResult {
     handoff,
     error,
     // Wait for the socket to synchronize before admitting a new prompt.
-    canSendPrompt: wsReady && synced && status === "ready",
+    connected: wsReady && synced && historyReadyForStream,
+    canSendPrompt:
+      wsReady && synced && status === "ready" && historyReadyForStream,
     sendPrompt,
     promptOutcome,
     cancel,

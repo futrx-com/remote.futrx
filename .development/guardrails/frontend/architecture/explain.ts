@@ -204,13 +204,58 @@ const ENTRIES: Entry[] = [
     }),
   },
   {
-    pattern: /^module layout: (\S+) belongs in src\/screens\/(web|mobile)\/$/,
+    pattern:
+      /^module layout: (\S+) belongs in src\/screens\/[^/]+\/ui\/(web|mobile)\/$/,
     section: "Entry points and pages",
-    quote: "Give every top-level page area a folder under `src/screens/web/`.",
+    quote:
+      "Give every top-level page area a folder under `src/screens/`, with a subdirectory under `ui/` for each supported platform.",
     explain: ([, path]) => ({
       title: `Pages inside a module: \`${path}\``,
-      why: "Route screens are grouped by platform under `src/screens/`.",
-      fix: "Move the screen to its platform directory under `src/screens/` and render the module's UI from there.",
+      why: "Route screens are grouped by feature under `src/screens/`.",
+      fix: "Move the screen to the feature’s platform directory under `src/screens/` and render the module's UI from there.",
+    }),
+  },
+
+  {
+    pattern:
+      /^(web|mobile|desktop|shared) code cannot import a (web|mobile|desktop) (hook|service) \((.+)\)$/,
+    section: "Entry points and pages",
+    quote:
+      "Web, mobile and desktop code each import their own and shared hooks and services, and shared code imports shared ones only.",
+    explain: ([, from, to, kind, target]) => ({
+      title: `${from[0].toUpperCase()}${from.slice(1)} code imports a ${to} ${kind}`,
+      why: `\`${target}\` is ${to}-only, so ${from} code cannot depend on it.`,
+      fix:
+        from === "shared"
+          ? `Give this file the \`.${to}\` suffix if it is ${to}-only. Otherwise move what it needs into a shared ${kind} with no suffix.`
+          : `Use a \`.${from}\` ${kind}, or move the logic both platforms need into a shared ${kind} with no suffix.`,
+    }),
+  },
+
+  {
+    pattern:
+      /^(?:\.(\w+) files belong in \w+\/|files in (\w+)\/ end in \.\w+)$/,
+    section: "Entry points and pages",
+    quote:
+      "Every layer keeps platform files in its `web/`, `mobile/` and `desktop/` folders, and shared files beside those folders.",
+    explain: ([, suffix, folder]) => ({
+      title: "Platform file and folder do not match",
+      why: "A file's platform is read from both its folder and its suffix, so they have to agree.",
+      fix: suffix
+        ? `Move the file into the layer's \`${suffix}/\` folder.`
+        : `Add the \`.${folder}\` suffix, or move a shared file out of \`${folder}/\`.`,
+    }),
+  },
+
+  {
+    pattern: /^state\/ is split by kind first, as in (.+)$/,
+    section: "Entry points and pages",
+    quote:
+      "`state/` is split by kind first, then by platform, as in `state/memory/web/`.",
+    explain: ([, example]) => ({
+      title: "Platform folder outside a state kind",
+      why: "State is grouped by how it is kept before it is grouped by platform.",
+      fix: `Move the file under a kind, such as \`${example}\`.`,
     }),
   },
 

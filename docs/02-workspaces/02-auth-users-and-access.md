@@ -238,8 +238,8 @@ sequenceDiagram
 
 ## Code map
 
-- Frontend gate: [`frontend/src/modules/auth/ui/web/AuthGate.tsx`](../../frontend/src/modules/auth/ui/web/AuthGate.tsx)
-- Frontend harness-auth registry: [`frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts`](../../frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts)
+- Frontend gate: [`frontend/src/modules/auth/ui/web/AuthGate.web.tsx`](../../frontend/src/modules/auth/ui/web/AuthGate.web.tsx)
+- Frontend harness-auth registry: [`frontend/src/modules/harnesses/hooks/web/useHarnessAuthRegistry.web.ts`](../../frontend/src/modules/harnesses/hooks/web/useHarnessAuthRegistry.web.ts)
 - Harness module contract and runtime: [`backend/internal/modules/harness/service/module/`](../../backend/internal/modules/harness/service/module/)
 - Harness authentication bindings and lifecycle: [`backend/internal/modules/harness/service/auth/`](../../backend/internal/modules/harness/service/auth/)
 - Harness registration: [`backend/internal/modules/harness/integration/builtin/builtin.go`](../../backend/internal/modules/harness/integration/builtin/builtin.go)

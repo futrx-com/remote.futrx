@@ -4,13 +4,13 @@ Owns access control in the frontend. The administration screens manage roles, di
 
 ## State
 
-[`permissionAdministration.ts`](state/memory/permissionAdministration.ts) creates the administration store and coordinates refreshes of definitions, roles, direct assignments, and bindings. The server persists changes.
+[`permissionAdministration.ts`](state/memory/web/permissionAdministration.web.ts) creates the administration store and coordinates refreshes of definitions, roles, direct assignments, and bindings. The server persists changes.
 
-[`PermissionLookupContext`](state/memory/PermissionLookupContext.ts) supplies the lookup adapter at app startup. Each [`useEffectivePermissions`](hooks/useEffectivePermissions.ts) consumer holds its own effective snapshot and refreshes it periodically, on window focus, or when permissions change.
+[`PermissionLookupContext`](state/memory/web/PermissionLookupContext.web.ts) supplies the lookup adapter at app startup. Each [`useEffectivePermissions`](hooks/web/useEffectivePermissions.web.ts) consumer holds its own effective snapshot and refreshes it periodically, on window focus, or when permissions change.
 
 ## Interfaces
 
-[`usePermissionAdministration`](hooks/usePermissionAdministration.ts) exposes administrative commands and the loaded collections. The [HTTP contract](transport/http/permissions.contract.md) describes the requests. Use [`useEffectivePermissions(projectId)`](hooks/useEffectivePermissions.ts) to decide which actions to show for a project, or omit the project for platform permissions. Missing results hide unavailable actions.
+[`usePermissionAdministration`](hooks/web/usePermissionAdministration.web.ts) exposes administrative commands and the loaded collections. The [HTTP contract](transport/http/permissions.contract.md) describes the requests. Use [`useEffectivePermissions(projectId)`](hooks/web/useEffectivePermissions.web.ts) to decide which actions to show for a project, or omit the project for platform permissions. Missing results hide unavailable actions.
 
 [User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
 

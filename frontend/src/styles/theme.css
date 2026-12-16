@@ -27,7 +27,6 @@ html[data-theme="dark"] {
   --bg-inset-rgb: 13 14 17;
 
   --fg-dim: 197 202 209;
-  --fg-faint: 68 73 82;
 
   --line-strong: rgba(255, 255, 255, 0.11);
   --tint: rgba(255, 255, 255, 0.03);
@@ -42,7 +41,6 @@ html[data-theme="dark"] {
   --skeleton-sheen-soft: rgba(255, 255, 255, 0.09);
 
   --accent-green: 123 216 143;
-  --accent-yellow: 232 192 118;
   --accent-orange: 240 164 93;
   --accent-purple: 184 168 255;
 
@@ -89,7 +87,6 @@ html[data-theme="light"] {
   --bg-inset-rgb: 226 229 232;
 
   --fg-dim: 65 72 80;
-  --fg-faint: 163 170 178;
 
   --line-strong: rgba(0, 0, 0, 0.13);
   --tint: rgba(0, 0, 0, 0.025);
@@ -103,7 +100,6 @@ html[data-theme="light"] {
   --skeleton-sheen-soft: rgba(255, 255, 255, 0.18);
 
   --accent-green: 23 116 52;
-  --accent-yellow: 138 90 0;
   --accent-orange: 188 76 0;
   --accent-purple: 102 57 186;
 

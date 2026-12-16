@@ -210,7 +210,7 @@ persists the event payload. `Hub.Emit` appends before broadcasting, so replay
 and live clients receive the same sequenced representation.
 
 The frontend folds replayed and live events through the same
-[`chatEventStateProjector`](../../../frontend/src/modules/chat/services/chatEventStateProjector.ts)
+[`chatEventStateProjector`](../../../frontend/src/modules/chat/services/chatEventStateProjector.web.ts)
 and
 [`chatMessageBlockBuilder`](../../../frontend/src/modules/chat/services/chatMessageBlockBuilder.ts).
 This is why an interaction, unknown provider event, or final subagent report
@@ -341,7 +341,7 @@ The collaboration projection retains the native item ID, operation name,
 status, sender thread, receiver threads, prompt/model metadata, and
 `agentsStates`. Completed child messages remain inside the native item payload
 and are rendered by
-[`CollaborationCard`](../../../frontend/src/modules/chat/ui/web/messages/CollaborationCard.tsx).
+[`CollaborationCard`](../../../frontend/src/modules/chat/ui/web/messages/CollaborationCard.web.tsx).
 The frontend upserts collaboration parts by item ID, so a later completed
 snapshot replaces the earlier in-progress snapshot without losing the final
 report. Transcript replay uses the same projection.

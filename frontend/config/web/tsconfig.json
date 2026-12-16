@@ -1,0 +1,53 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "jsx": "preserve",
+    "jsxImportSource": "preact",
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "paths": {
+      "@/core/state/persistent/storage": [
+        "../../src/core/state/persistent/web/storage"
+      ],
+      "@/modules/auth/services/authService": [
+        "../../src/modules/auth/services/web/authService"
+      ],
+      "@/modules/chat/services/chatSession": [
+        "../../src/modules/chat/services/web/chatSession"
+      ],
+      "@/modules/chat/state/persistent/restoreChatDraft": [
+        "../../src/modules/chat/state/persistent/web/restoreChatDraft"
+      ],
+      "@/modules/workspace/services/workspaceService": [
+        "../../src/modules/workspace/services/web/workspaceService"
+      ],
+      "@/*": ["../../src/*"],
+      "react": ["../../node_modules/preact/compat/"],
+      "react-dom": ["../../node_modules/preact/compat/"]
+    },
+    "moduleSuffixes": [".web", ""]
+  },
+  "include": [
+    "../../src",
+    "../../scripts",
+    "../../../.development/guardrails/frontend",
+    "./vite.config.ts",
+    "../../vite.config.ts"
+  ],
+  "exclude": [
+    "../../src/modules/*/ui/mobile",
+    "../../src/modules/*/ui/desktop",
+    "../../src/screens/*/ui/mobile",
+    "../../src/screens/*/ui/desktop",
+    "../../src/**/*.mobile.ts",
+    "../../src/**/*.mobile.tsx",
+    "../../src/core/ui/mobile"
+  ]
+}

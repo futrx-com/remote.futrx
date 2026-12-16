@@ -29,21 +29,37 @@ For forks, the reporting workflow runs from the default branch (currently `qa`) 
 
 ## Entry points and pages
 
-The entry flow is `main.tsx → App.tsx → router.tsx → screens/web/`. These entry files live directly under `src/`. `App.tsx` composes app providers and mounts the router behind `AuthGate`, which belongs to `modules/auth/ui/web/`.
+Expo registers `src/App.mobile.tsx` from `config/mobile/index.ts`. Native
+navigation starts in `src/router.mobile.tsx`. Keep Expo and Vite configuration
+under `config/mobile/` and `config/web/`, respectively. Keep reusable native
+views and feature logic under `src/`.
+
+Use `.web`, `.mobile` or `.desktop` before the extension of platform-only source files.
+This includes hooks, services, state, transport, UI, and assets. Shared source
+files have no platform suffix. Keep fixed tool entry points and public URLs
+under their required names.
+
+Every layer keeps platform files in its `web/`, `mobile/` and `desktop/` folders, and shared files beside those folders. `state/` is split by kind first, then by platform, as in `state/memory/web/`. For example, `hooks/web/useNow.web.ts`, `services/mobile/chatSession.mobile.ts` and the shared `hooks/useChat.ts`.
+
+A shared file imports a module that each platform implements without the folder or suffix, as in `@/modules/chat/services/chatSession`. List each such path under `paths` in both `config/web/tsconfig.json` and `config/mobile/tsconfig.json`; Vite and Vitest read the web list.
+
+Web, mobile and desktop code each import their own and shared hooks and services, and shared code imports shared ones only. Such a shared import is allowed when both a web and a mobile file exist. The check reads the platform from the file suffix (or the `ui/web/`, `ui/mobile/` or `ui/desktop/` folder) of both the importer and the file the import resolves to.
+
+The entry flow is `main.web.tsx → App.web.tsx → router.web.tsx → screens/<feature>/ui/web/`. These entry files live directly under `src/`. `App.web.tsx` composes app providers and mounts the router behind `AuthGate`, which belongs to `modules/auth/ui/web/`.
 
 ```mermaid
 flowchart TB
-  main["main.tsx"] --> app["App.tsx<br/>app providers"]
+  main["main.web.tsx"] --> app["App.web.tsx<br/>app providers"]
   app --> gate["AuthGate<br/>modules/auth/ui"]
-  gate --> router["router.tsx<br/>routes, lazy imports"]
-  router --> pages["src/screens/web/<br/>one folder per area"]
+  gate --> router["router.web.tsx<br/>routes, lazy imports"]
+  router --> pages["src/screens/<feature>/ui/web/"]
   pages --> moduleUi["Module UI"]
   pages --> moduleHooks["Module hooks<br/>read state, run operations"]
 ```
 
-- Give every top-level page area a folder under `src/screens/web/`. Use `screen.tsx` for a parent screen, as in `screens/web/chat/screen.tsx`. Group related route screens under their area, as in `screens/web/settings/`. Mobile and desktop routes live in `src/screens/mobile/` and `src/screens/desktop/`.
+- Give every top-level page area a folder under `src/screens/`, with a subdirectory under `ui/` for each supported platform. Use `.web.tsx` for web screens and `.mobile.tsx` for mobile screens. Name parent screens `screen` with the platform suffix, as in `screens/chat/ui/web/screen.web.tsx`. Group settings routes under `screens/settings/ui/<platform>/`.
 - Keep pages focused on route parameters, layout, and choosing which module UI to render. Use module hooks to read state and invoke feature operations.
-- Add or update the route and its lazy import in `src/router.tsx` when you add or move a page. Keep feature UI and business logic in the owning module.
+- Add or update the route and its lazy import in `src/router.web.tsx` when you add or move a page. Keep feature UI and business logic in the owning module.
 
 ## Modules
 
@@ -69,7 +85,7 @@ Solid arrows are the direction imports may go. Red dashed arrows ending in ✗ a
 | Layer                   | What belongs there                                                                                                                    |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `ui/web/`               | Reusable Preact components and effects tied to their rendering or lifecycle. Use `.tsx` files.                                        |
-| `ui/mobile/`            | Reusable React Native components rendered by routes in `src/screens/mobile/`.                                                         |
+| `ui/mobile/`            | Reusable React Native components rendered by routes in `src/screens/<feature>/ui/mobile/`.                                            |
 | `ui/desktop/`           | Reusable desktop-specific components.                                                                                                 |
 | `hooks/`                | `use*` interfaces that expose services and state to pages and components.                                                             |
 | `services/`             | Stateless business rules, formatting, and transformations. Group related operations under the service that owns that responsibility.  |

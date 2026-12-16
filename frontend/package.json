@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "npm run build:web",
     "dev:mobile": "node scripts/mobile.mjs start",
     "build:mobile": "node scripts/mobile.mjs export",
     "preview": "vite preview",
@@ -17,7 +17,11 @@
     "check:architecture": "node ../.development/guardrails/frontend/check-architecture.ts",
     "new-module": "node scripts/new-module.ts",
     "format": "prettier --write . ../.development",
-    "format:check": "prettier --check . ../.development"
+    "format:check": "prettier --check . ../.development",
+    "dev:web": "vite",
+    "build:web": "npm run typecheck:web && vite build",
+    "typecheck:mobile": "npm run typecheck --workspace @remote.futrx/mobile",
+    "typecheck:web": "tsc --project config/web/tsconfig.json"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
@@ -44,5 +48,8 @@
     "typescript-eslint": "^8.75.0",
     "vite": "^8.3.5",
     "vitest": "^4.1.12"
-  }
+  },
+  "workspaces": [
+    "config/mobile"
+  ]
 }

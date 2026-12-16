@@ -1,0 +1,37 @@
+{
+  "name": "@remote.futrx/mobile",
+  "private": true,
+  "version": "0.8.1",
+  "main": "index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "preview": "node preview.cjs"
+  },
+  "dependencies": {
+    "@expo-google-fonts/geist": "^0.4.2",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~55.0.32",
+    "expo-clipboard": "~55.0.17",
+    "expo-document-picker": "~55.0.17",
+    "expo-file-system": "~55.0.26",
+    "expo-font": "~55.0.8",
+    "expo-system-ui": "~55.0.22",
+    "nativewind": "^4.2.7",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "react-native": "0.83.10",
+    "react-native-reanimated": "4.2.1",
+    "react-native-safe-area-context": "~5.6.2",
+    "react-native-svg": "15.15.3",
+    "react-native-web": "^0.21.4",
+    "react-native-worklets": "0.7.4",
+    "serve-static": "^2.2.1",
+    "tailwindcss": "^3.4.17",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.0",
+    "babel-preset-expo": "~55.0.25",
+    "typescript": "~5.9.3"
+  }
+}

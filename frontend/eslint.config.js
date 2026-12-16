@@ -51,9 +51,9 @@ export default tseslint.config(
     languageOptions: { parser: tseslint.parser },
     plugins: { boundaries },
     settings: {
-      "import/resolver": { typescript: { project: "tsconfig.json" } },
+      "import/resolver": { typescript: { project: ["config/web/tsconfig.json", "config/mobile/tsconfig.json"] } },
       "boundaries/files": [
-        { category: "app-ui", pattern: "src/{main,App}.tsx" },
+        { category: "app-ui", pattern: "src/{main,App}.web.tsx" },
       ],
       "boundaries/elements": [
         ...LAYERS.flatMap(layer),

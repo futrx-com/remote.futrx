@@ -55,6 +55,15 @@ export function createWorkspaceStore(subscribe: SubscribeToWorkspace) {
         );
       }
 
+      function upsertProject(project: ProjectMeta): void {
+        const { chats, projects, loaded } = get().snapshot;
+        commit(
+          chats,
+          workspaceDataProjector.upsertProject(projects, project),
+          loaded,
+        );
+      }
+
       function apply(message: WorkspaceMessage): void {
         const { chats, projects, loaded } = get().snapshot;
         switch (message.type) {
@@ -79,11 +88,7 @@ export function createWorkspaceStore(subscribe: SubscribeToWorkspace) {
             );
             break;
           case "project.upsert":
-            commit(
-              chats,
-              workspaceDataProjector.upsertProject(projects, message.project),
-              loaded,
-            );
+            upsertProject(message.project);
             break;
           case "project.delete":
             commit(
@@ -97,6 +102,7 @@ export function createWorkspaceStore(subscribe: SubscribeToWorkspace) {
 
       return {
         snapshot: EMPTY_WORKSPACE_SNAPSHOT,
+        connected: false,
         // A chat created or forked from this client exists on the server before
         // its `chat.upsert` reaches us. Seeding it closes that window: without
         // it the freshly selected chat reads as missing from the list and the
@@ -105,15 +111,20 @@ export function createWorkspaceStore(subscribe: SubscribeToWorkspace) {
         // list has one projection path and an early arrival is
         // indistinguishable from the message it beat.
         seedChat: upsertChat,
+        seedProject: upsertProject,
         /** Opens the feed, or closes it and clears what it delivered. Repeating a
          *  state is a no-op, so callers may drive this from an effect. */
         setConnected: (connected) => {
           if (connected) {
-            if (!disconnect) disconnect = subscribe(apply);
+            if (!disconnect)
+              disconnect = subscribe(apply, (connected) => {
+                if (get().connected !== connected) set({ connected });
+              });
             return;
           }
           disconnect?.();
           disconnect = undefined;
+          if (get().connected) set({ connected: false });
           commit(
             EMPTY_WORKSPACE_SNAPSHOT.chats,
             EMPTY_WORKSPACE_SNAPSHOT.projects,

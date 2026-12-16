@@ -4,23 +4,23 @@ Installs and manages applications: the marketplace releases an admin adds to the
 
 ## State
 
-Global and project controllers in [`useApplications.ts`](hooks/useApplications.ts) keep catalog, installation, and action status in hook state. The server persists installations. The workspace mounts [`MarketplaceContext`](state/memory/MarketplaceContext.tsx) for admins so the marketplace and the sidebar share release discovery and update counts. [`useApplicationInstallForm`](hooks/useApplicationInstallForm.ts) owns form input before install.
+Global and project controllers in [`useApplications.ts`](hooks/web/useApplications.web.ts) keep catalog, installation, and action status in hook state. The server persists installations. The workspace mounts [`MarketplaceContext`](state/memory/web/MarketplaceContext.web.tsx) for admins so the marketplace and the sidebar share release discovery and update counts. [`useApplicationInstallForm`](hooks/web/useApplicationInstallForm.web.ts) owns form input before install.
 
 ## Interfaces
 
-Use `useGlobalApplications` for platform administration or `useProjectApplications` for a selected project. [`applicationsApi.ts`](transport/http/applicationsApi.ts) handles platform requests. [`projectApplicationsApi.ts`](transport/http/projectApplicationsApi.ts) handles project installations.
+Use `useGlobalApplications` for platform administration or `useProjectApplications` for a selected project. [`applicationsApi.ts`](transport/http/web/applicationsApi.web.ts) handles platform requests. [`projectApplicationsApi.ts`](transport/http/web/projectApplicationsApi.web.ts) handles project installations.
 
 [User documentation](../../../../docs/02-user-guide/09-project-settings.md).
 
 ## Extension state and lifecycle
 
-- [`useExtensions`](hooks/useExtensions.ts) starts the host when the signed-in workspace is enabled. [`extensionHost.ts`](state/memory/extensionHost.ts) fetches installed extensions through the applications API, loads each entry module and stylesheet, and calls the entry's default export or `activate` function. It syncs again when the tab becomes visible and drops registrations when an application disappears.
-- [`extensionStore.ts`](state/memory/extensionStore.ts) holds slot contributions, drawer registrations, and application visibility in memory. [`useActiveProjectExtensions`](hooks/useActiveProjectExtensions.ts) updates the active project. Global contributions can appear across the workspace, while project contributions follow the active project.
-- [`useExtensionContributions`](hooks/useExtensionContributions.ts) and [`useExtensionDrawers`](hooks/useExtensionDrawers.ts) expose the registry to Remote's UI. [`ExtensionSlot`](ui/web/ExtensionSlot.tsx) mounts a contribution in a host DOM node. The host also clears app-owned file openers and event handlers when an extension unloads.
+- [`useExtensions`](hooks/web/useExtensions.web.ts) starts the host when the signed-in workspace is enabled. [`extensionHost.ts`](state/memory/web/extensionHost.web.ts) fetches installed extensions through the applications API, loads each entry module and stylesheet, and calls the entry's default export or `activate` function. It syncs again when the tab becomes visible and drops registrations when an application disappears.
+- [`extensionStore.ts`](state/memory/web/extensionStore.web.ts) holds slot contributions, drawer registrations, and application visibility in memory. [`useActiveProjectExtensions`](hooks/web/useActiveProjectExtensions.web.ts) updates the active project. Global contributions can appear across the workspace, while project contributions follow the active project.
+- [`useExtensionContributions`](hooks/web/useExtensionContributions.web.ts) and [`useExtensionDrawers`](hooks/web/useExtensionDrawers.web.ts) expose the registry to Remote's UI. [`ExtensionSlot`](ui/web/ExtensionSlot.web.tsx) mounts a contribution in a host DOM node. The host also clears app-owned file openers and event handlers when an extension unloads.
 
 ## Extension interface
 
-[`createExtensionApi`](state/memory/extensionApi.ts) gives each entry an application scoped [`ExtensionApi`](models/extension.ts). The interface includes API version and installation metadata, slot and drawer registration, buttons and popups, event subscriptions, view and asset URLs, file opening and opener registration, and calls to the application's backend through [`extensionBackend.ts`](transport/http/extensionBackend.ts).
+[`createExtensionApi`](state/memory/web/extensionApi.web.ts) gives each entry an application scoped [`ExtensionApi`](models/extension.ts). The interface includes API version and installation metadata, slot and drawer registration, buttons and popups, event subscriptions, view and asset URLs, file opening and opener registration, and calls to the application's backend through [`extensionBackend.ts`](transport/http/web/extensionBackend.web.ts).
 
 For users, see [Files, terminal, and application editors](../../../../docs/02-user-guide/05-files-terminal-and-application-editors.md). For application authors, see the [extension API reference](../../../../docs/dev/installable-applications/06-extension-api.md) and [scoping and visibility](../../../../docs/dev/installable-applications/08-scoping-and-visibility.md).
 

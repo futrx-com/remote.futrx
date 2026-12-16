@@ -4,11 +4,11 @@ Web Push notifications: asking for permission, keeping this browser subscribed, 
 
 ## State
 
-[`pushNotificationStore.ts`](state/memory/pushNotificationStore.ts) tracks the current browser subscription state. [`pushDeviceOptInService.ts`](state/persistent/pushDeviceOptInService.ts) remembers device opt-in. [`pushPresenceStore.ts`](state/memory/pushPresenceStore.ts) tracks what is being watched so the workspace can reconcile notifications.
+[`pushNotificationStore.ts`](state/memory/web/pushNotificationStore.web.ts) tracks the current browser subscription state. [`pushDeviceOptInService.ts`](state/persistent/web/pushDeviceOptInService.web.ts) remembers device opt-in. [`pushPresenceStore.ts`](state/memory/web/pushPresenceStore.web.ts) tracks what is being watched so the workspace can reconcile notifications.
 
 ## Interfaces
 
-[`usePushNotifications`](hooks/usePushNotifications.ts) exposes subscription controls and [`useWorkspacePushLifecycle`](hooks/useWorkspacePushLifecycle.ts) connects them to workspace navigation. The [subscription adapter](transport/pushSubscriptionApi.ts) coordinates browser PushManager and server requests.
+[`usePushNotifications`](hooks/web/usePushNotifications.web.ts) exposes subscription controls and [`useWorkspacePushLifecycle`](hooks/web/useWorkspacePushLifecycle.web.ts) connects them to workspace navigation. The [subscription adapter](transport/web/pushSubscriptionApi.web.ts) coordinates browser PushManager and server requests.
 
 [User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
 

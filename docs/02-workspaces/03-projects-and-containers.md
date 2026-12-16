@@ -214,4 +214,4 @@ The current backend deletion path removes the LXD container, project metadata, t
 - Project policy: [`backend/internal/modules/project/service/service.go`](../../backend/internal/modules/project/service/service.go)
 - Container lifecycle: [`backend/internal/modules/container/service/lifecycle/service.go`](../../backend/internal/modules/container/service/lifecycle/service.go)
 - Project handler: [`backend/internal/modules/project/transport/handler.go`](../../backend/internal/modules/project/transport/handler.go)
-- Project UI: [`frontend/src/screens/web/projects/settings`](../../frontend/src/screens/web/projects/settings)
+- Project UI: [`frontend/src/screens/projects/ui/web/settings`](../../frontend/src/screens/projects/ui/web/settings)

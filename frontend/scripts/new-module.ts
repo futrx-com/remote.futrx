@@ -19,14 +19,13 @@ const MODULES = join(
   "src",
   "modules",
 );
-const MOBILE_SCREENS = join(MODULES, "..", "screens", "mobile");
-const LAYERS = [
-  "ui/web",
-  "ui/mobile",
-  "ui/desktop",
+const PLATFORMS = ["web", "mobile", "desktop"];
+const PARENTS = [
+  "ui",
   "hooks",
   "services",
-  "state",
+  "state/memory",
+  "state/persistent",
   "transport/http",
   "transport/socket",
   "models",
@@ -34,9 +33,13 @@ const LAYERS = [
   "tests/ui",
   "tests/hooks",
   "tests/services",
-  "tests/state",
+  "tests/state/memory",
+  "tests/state/persistent",
   "tests/transport",
 ];
+const LAYERS = PARENTS.flatMap((parent) =>
+  PLATFORMS.map((platform) => `${parent}/${platform}`),
+);
 
 function readme(name: string) {
   return `# ${name}
@@ -69,26 +72,14 @@ function scaffold(name: string) {
     else if (existsSync(keep)) rmSync(keep);
   }
   // A parent layer only needs .gitkeep when nothing below it is tracked.
-  for (const parent of ["transport", "tests"])
+  for (const parent of [
+    ...PARENTS,
+    "state",
+    "tests/state",
+    "transport",
+    "tests",
+  ])
     rmSync(join(base, parent, ".gitkeep"), { force: true });
-  mkdirSync(MOBILE_SCREENS, { recursive: true });
-  const screenPath = join(MOBILE_SCREENS, name + ".tsx");
-  if (!existsSync(screenPath)) {
-    const title = name.replace(
-      /(^|-)([a-z0-9])/g,
-      (_, separator, letter) =>
-        `${separator ? " " : ""}${letter.toUpperCase()}`,
-    );
-    writeFileSync(
-      screenPath,
-      `import { ModuleScreen } from "../../../mobile/ModuleScreen";
-
-export default function Screen() {
-  return <ModuleScreen title="${title}" />;
-}
-`,
-    );
-  }
   const readmePath = join(base, "README.md");
   if (!existsSync(readmePath)) writeFileSync(readmePath, readme(name));
 }

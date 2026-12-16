@@ -248,16 +248,16 @@ contract, so it depends on nothing but the standard library.
 
 ### How an extension reaches the browser
 
-The [extension host](../../../frontend/src/modules/applications/state/memory/extensionHost.ts)
+The [extension host](../../../frontend/src/modules/applications/state/memory/web/extensionHost.web.ts)
 fetches the list of extensions available to the signed-in user, loads their
 CSS, and imports their entry modules. The
-[extension API](../../../frontend/src/modules/applications/state/memory/extensionApi.ts)
+[extension API](../../../frontend/src/modules/applications/state/memory/web/extensionApi.web.ts)
 gives each module its `remote` object, which it uses to register contributions
 and call its application's backend.
 
-The [extension store](../../../frontend/src/modules/applications/state/memory/extensionStore.ts)
+The [extension store](../../../frontend/src/modules/applications/state/memory/web/extensionStore.web.ts)
 keeps track of what each extension registered. When the chat header or another
-part of the app opens a [slot](../../../frontend/src/modules/applications/ui/web/ExtensionSlot.tsx),
+part of the app opens a [slot](../../../frontend/src/modules/applications/ui/web/ExtensionSlot.web.tsx),
 it adds the matching buttons or other controls to the DOM.
 The [slot reference](05-slots.md) lists the available locations.
 Drawer contributions open alongside chat and remember their width.

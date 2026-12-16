@@ -1,45 +1,4 @@
 {
-  "compilerOptions": {
-    "target": "ES2022",
-    "useDefineForClassFields": true,
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "skipLibCheck": true,
-
-    "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true,
-    "isolatedModules": true,
-    "moduleDetection": "force",
-    "noEmit": true,
-    "jsx": "preserve",
-    "jsxImportSource": "preact",
-
-    "strict": true,
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
-    "noFallthroughCasesInSwitch": true,
-
-    "resolveJsonModule": true,
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-
-    "paths": {
-      "@/*": ["./src/*"],
-      "react": ["./node_modules/preact/compat/"],
-      "react-dom": ["./node_modules/preact/compat/"]
-    }
-  },
-  "exclude": [
-    "src/modules/*/ui/mobile",
-    "src/modules/*/ui/desktop",
-    "src/screens/mobile",
-    "src/screens/desktop",
-    "src/modules/auth/hooks/useMobileLogin.ts"
-  ],
-  "include": [
-    "src",
-    "scripts",
-    "../.development/guardrails/frontend",
-    "vite.config.ts"
-  ]
+  "files": [],
+  "references": [{ "path": "./config/web" }, { "path": "./config/mobile" }]
 }

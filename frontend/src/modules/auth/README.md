@@ -4,11 +4,11 @@ Owns the Remote session, first-run setup, sign-in, two-factor challenges, recove
 
 ## State
 
-[`AuthProvider`](state/memory/AuthProvider.tsx) combines the server session from [`useAuth`](hooks/useAuth.ts) with the harness registry and publishes the gate state through [`AuthContext`](state/memory/AuthContext.ts). [`AuthGate`](ui/web/AuthGate.tsx) renders setup, sign-in, or waiting screens and loads the workspace once the gate opens.
+[`AuthProvider`](state/memory/web/AuthProvider.web.tsx) combines the server session from [`useAuth`](hooks/web/useAuth.web.ts) with the harness registry and publishes the gate state through [`AuthContext`](state/memory/web/AuthContext.web.ts). [`AuthGate`](ui/web/AuthGate.web.tsx) renders setup, sign-in, or waiting screens and loads the workspace once the gate opens.
 
 ## Interfaces
 
-Read the session and gate through [`useAuthContext`](hooks/useAuthContext.ts), which exposes the implementation in [auth state](state/memory/useAuthContext.ts). Session and account security requests go through [`authApi.ts`](transport/http/authApi.ts) and [`securityApi.ts`](transport/http/securityApi.ts).
+Read the session and gate through [`useAuthContext`](hooks/web/useAuthContext.web.ts), which exposes the implementation in [auth state](state/memory/web/useAuthContext.web.ts). Session and account security requests go through [`authApi.ts`](transport/http/web/authApi.web.ts) and [`securityApi.ts`](transport/http/web/securityApi.web.ts).
 
 [User documentation](../../../../docs/02-user-guide/01-first-run-and-sign-in.md).
 
@@ -16,21 +16,27 @@ See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md
 
 ## Expo sign-in
 
-Run `npm run dev:mobile -- auth --web` from `frontend/` to preview the
-first-visit tour and sign-in form. Enter the server hostname or HTTPS origin
-in **Remote URL**. The app remembers the selected origin and tour completion
-on the device. `EXPO_PUBLIC_REMOTE_URL` supplies an optional initial value.
+Run `npm run dev:mobile` from `frontend/`. The Expo app starts
+at the same server selector. Enter an HTTPS origin or a link to a chat
+(`/chats/<id>`). The device remembers the origin. Set
+`EXPO_PUBLIC_REMOTE_URL` to prefill the address on first use.
 
-Continue reads `/auth/me` and displays the server's enabled sign-in methods
-inside Expo. Native clients contact the server directly. For a different
-origin, the Expo web preview relays session checks, password sign-in and
-two-factor requests through Metro's `/remote-auth` endpoint. The relay
-accepts public HTTPS destinations and scopes its HTTP-only cookies to each
-server. If the preview resolves a Remote hostname to a private address,
-set `REMOTE_MOBILE_TRUSTED_ORIGIN` on the Metro server to the exact HTTPS
-origin, including any nonstandard port and omitting the trailing slash.
-A static web export needs the relay on its host for cross-origin
-sign-in. Google sign-in opens a separate browser tab and keeps its session there.
+The React Native workspace uses the Remote API, workspace socket and
+chat socket. On iOS and Android, requests go directly to the chosen host.
+Password sign-in, two-factor verification and Apple pairing use the device
+cookie jar. Google OAuth opens the system browser and does not transfer its
+session to the app.
+
+To preview the same screens with React Native Web, run these commands
+from `frontend/` with your own HTTPS origin. The preview server relays API
+requests and WebSockets to that one origin, isolating its session cookies
+from the preview host. Use HTTPS or localhost for the preview.
+
+```sh
+export EXPO_PUBLIC_REMOTE_URL=https://remote.example.com
+npm run build:mobile -- --platform web
+npm run preview --workspace @remote.futrx/mobile
+```
 
 ### Sign in with Apple
 
