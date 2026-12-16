@@ -179,11 +179,11 @@ Confirm project access, free disk space, and the configured upload limit. The de
 
 ### File search finds nothing
 
-See the [File Manager troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/troubleshooting.md).
+See the [File Manager troubleshooting](marketplace-apps.md#file-manager-troubleshooting).
 
 ### The chat header has no terminal button
 
-See the [Terminal troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/troubleshooting.md).
+See the [Terminal troubleshooting](marketplace-apps.md#terminal-troubleshooting).
 
 ### An application file opener opens the wrong place
 
@@ -211,7 +211,7 @@ container may reach application sockets directly; see the
 
 Check project membership, project IPv4 state, Caddy, DNS, and the process listener. The first request for a new project/port hostname may wait for on-demand TLS issuance.
 
-See [Browser troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md#troubleshooting) for the Browser drawer and sites that need human input.
+See [Browser troubleshooting](marketplace-apps.md#browser-troubleshooting) for the Browser drawer and sites that need human input.
 
 ## Git history
 
@@ -232,7 +232,7 @@ Commit diffs are capped at 768 KiB. Open the repository in the IDE or Terminal f
 
 ## Scheduled tasks
 
-See the [Scheduled Tasks troubleshooting](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/troubleshooting.md).
+See the [Scheduled Tasks troubleshooting](marketplace-apps.md#scheduled-tasks-troubleshooting).
 
 ## Secrets and sharing
 

@@ -174,10 +174,10 @@ longer registered.
 
 - `RequireWebAccess` recognises the workspace applications by id until
   applications declare the permissions they need in their manifest.
-- `cmd/validate-catalog` is a contract with futrx-com/remote-applications:
-  its marketplace check (`tools/marketplace`) runs it against Remote's main
-  branch to validate an application through `NewCatalog` before publishing
-  it. Keep its name, argument, and exit status stable.
+- Private application repositories use `tools/check` to validate source
+  with a pinned copy of Remote. The validator calls `cmd/validate-catalog`
+  to load the app through `NewCatalog`. Keep its name, argument and exit
+  status stable.
 
 ## Tests
 

@@ -52,21 +52,18 @@ named after the application ID, or `cmd/<binary>/` for explicitly named or
 multiple binaries. Once a `cmd/*` program exists, Remote builds the discovered
 command packages rather than the root as an executable.
 
-Remote ships no applications. They are published from
-[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
-under `applications/<first letter>/<id>/`, and an administrator adds one to a
-server from **Settings → Applications → Marketplace**. Releases land
-in the package store under `$DATA_DIR`, which has the same `applications/<id>/`
-shape.
-[`catalog.go`](../../../backend/internal/modules/applications/service/catalog.go)
-validates and serves that store, together with the `applications/` directory
-compiled into the binary with `//go:embed applications` in
-[`catalog.go`](../../../catalog.go). That embedded directory is intentionally
-empty; it remains because the marketplace builds and tests each application
-inside it, and because a local or QA build compiles in whatever a developer
-puts there to try before release. There is no loose runtime source directory, and no package is loaded
-without the same catalog validation. See
-[16 — Application packages](16-uploaded-packages.md) and the
+Remote ships without applications. Developers submit changes in the private
+`remote-app-<id>` repository under `applications/<first letter>/<id>/`.
+Run `tools/check` there before review. Maintainers build the approved commit
+privately and publish the compiled archives and signed catalog through
+[Remote Applications](https://github.com/futrx-com/remote-applications).
+
+An administrator adds a release from **Settings → Applications → Marketplace**.
+Remote verifies the download and stores it under `$DATA_DIR/app-packages`.
+The [catalog loader](../../../backend/internal/modules/applications/service/catalog.go)
+also reads the [embedded directory](../../../catalog.go), which developers
+can populate with local fixtures. Keep these out of release builds. See
+[Application packages](16-uploaded-packages.md) and the
 [security model](13-security-model.md).
 
 Adding an application to a server requires **no code changes**. The registry

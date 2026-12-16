@@ -174,11 +174,11 @@ Every `{id}` project route first requires admin status or project membership. Re
 | GET | `/api/chats/{id}/files/download?path=...` | Download one file |
 
 Directory browsing, filename search, and folder ZIPs belong to the optional
-[File Manager application](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/README.md), reached
+[File Manager application](../02-user-guide/marketplace-apps.md#file-manager), reached
 through its project application backend routes. Shared single-file
 downloads and media remain core chat capabilities. Repository discovery,
 commits, patches, and checkout belong to the optional
-[Git History application](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md)
+[Git History application](../02-user-guide/marketplace-apps.md#git-history)
 in the same way.
 
 All chat routes resolve the caller and enforce the chat's project membership. Loose chats have no project membership check.

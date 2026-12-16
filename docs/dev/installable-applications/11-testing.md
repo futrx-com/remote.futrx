@@ -2,13 +2,12 @@
 
 ## Validate an application with the marketplace check
 
-Applications live in
-[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications).
-From a checkout of it, with a Remote checkout in `.core`:
+From the private `remote-app-<id>` checkout, run the repository check.
+It checks the application layout, then fetches the pinned validator and
+Remote revisions into a temporary directory.
 
 ```bash
-git clone https://github.com/futrx-com/remote.futrx .core
-tools/marketplace check <id>
+tools/check
 ```
 
 The check first loads the application through Remote's own `NewCatalog()`, the
@@ -19,12 +18,12 @@ exist, an empty `ui/` directory, a `backend/` root that is not a `package main`
 program, or a host backend tree that carries `go.mod`, `go.sum`, `go.work`, or
 `go.work.sum` instead of using Remote's generated module.
 
-It then copies the application into `.core/applications/<id>/` and runs
+It copies the app into `applications/<id>/` in the temporary Remote checkout and runs
 `go vet` and `go test` for it in Remote's catalog module. There `backend/` is
 the executable package and child host directories such as `backend/api/` and
 `backend/lifecycle/` are normal importable packages, so a backend or one of its
 imported host siblings that does not compile fails there, not on someone's
-server. The runtime build reproduces that layout in a generated module,
+server. The marketplace build reproduces that layout in a generated module,
 compiles `.`, and omits `backend/container/` entirely. Finally the check runs
 any `*.test.mjs` files with `node --test`.
 
@@ -35,9 +34,10 @@ build and start the host backend and compare its advertised routes, and
 `BuildContainer` for each `backend/container/` command. See
 [the catalog checks](../../../applications/README.md#catalog-checks).
 
-The marketplace runs the same check on every pull request and before every
-release, so a malformed application never reaches a browser as a 404. The
-loader itself is tested in Remote:
+Private application pull requests run the repository checks. Maintainers
+validate the compiled candidate separately before signing. Test the
+loader in Remote with the following command.
+
 
 ```bash
 cd backend && go test ./internal/modules/applications/...
@@ -142,9 +142,9 @@ to generate `coverage/lcov.info`. For checks in a running app, see [manual verif
 
 ## Manual verification
 
-Use [Hello Remote](https://github.com/futrx-com/remote-applications/blob/main/applications/h/hello-remote/README.md), the reference
-application published in the marketplace. It needs a working LXD host and a Go
-toolchain on the server.
+Use [Hello Remote](../../02-user-guide/marketplace-apps.md#hello-remote), the reference
+application published in the marketplace. It needs a working LXD host. Remote runs the
+compiled package directly.
 
 To test local frontend or backend changes in a browser on the QA server,
 copy [`.qa.env.example`](../../../.qa.env.example) to `.qa.env` in the
@@ -248,7 +248,7 @@ cd frontend && npm run build && npm test
 ```
 
 Then, if you touched the extension surface or the backend contract, install
-[`hello-remote`](https://github.com/futrx-com/remote-applications/blob/main/applications/h/hello-remote/README.md) at both scopes and confirm its
+[`hello-remote`](../../02-user-guide/marketplace-apps.md#hello-remote) at both scopes and confirm its
 panel still greets you, reaches the supervised service, inspects the container,
 and keeps its counter across a server restart. In a project install, also
 confirm that the `hello-remote-inspector` skill is present.
