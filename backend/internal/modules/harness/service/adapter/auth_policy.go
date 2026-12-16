@@ -30,7 +30,7 @@ func FileOAuth() AuthPolicy {
 // problems rejects combinations that would let a CLI bypass coordination.
 func (p AuthPolicy) problems(name string, method SignInMethod) []string {
 	if p.Exclusive && (!p.Refreshed || !method.SavedAccounts || p.SeedOnLaunch ||
-		(method.Kind != AuthPastedCode && method.Kind != AuthDeviceCode)) {
+		!method.fileBased()) {
 		return []string{name + ": exclusive rotation requires a refreshable saved file login without launch seeding"}
 	}
 	return nil

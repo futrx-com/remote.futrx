@@ -42,12 +42,13 @@ type AccountRecord struct {
 
 // Account is the redacted account metadata exposed to clients.
 type Account struct {
-	ID          string     `json:"id"`
-	Label       string     `json:"label"`
-	Email       string     `json:"email,omitempty"`
-	PlanType    string     `json:"planType,omitempty"`
-	ValidatedAt *time.Time `json:"validatedAt,omitempty"`
-	Active      bool       `json:"active"`
+	ModelProvider string     `json:"modelProvider,omitempty"`
+	ID            string     `json:"id"`
+	Label         string     `json:"label"`
+	Email         string     `json:"email,omitempty"`
+	PlanType      string     `json:"planType,omitempty"`
+	ValidatedAt   *time.Time `json:"validatedAt,omitempty"`
+	Active        bool       `json:"active"`
 }
 
 // AccountsSnapshot is the redacted, client-facing view of a provider's saved

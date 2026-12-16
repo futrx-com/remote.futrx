@@ -60,6 +60,10 @@ type AccountLogin interface {
 
 // AccountConfig describes one provider's saved accounts.
 type AccountConfig struct {
+	// ModelProvider returns a public vendor ID for a multi-provider CLI.
+	ModelProvider func(json.RawMessage) string
+	// Import accepts a named credential without reading or changing a host login.
+	Import func(string) (json.RawMessage, error)
 	// ExclusiveRotation permits a single writer for a rotating login.
 	ExclusiveRotation bool
 	// Renew exchanges a login in a private host CLI home.
@@ -105,6 +109,7 @@ type AccountVault struct {
 // rolled back: the host is marked stale, the error is reported, and BeginRun
 // writes the active account again before any run can use the old login.
 type AccountService struct {
+	imports    subscribers[APIKeyStatus]
 	audit      audit.Recorder
 	authorizer AccountAuthorizer
 	config     AccountConfig
@@ -155,7 +160,7 @@ func NewAccountVault(store AccountStore, authorizer AccountAuthorizer) *AccountV
 // Open loads config.Provider's saved accounts and reconciles the host login
 // with the committed active account.
 func (v *AccountVault) Open(ctx context.Context, config AccountConfig) (*AccountService, error) {
-	if config.Provider == "" || config.Label == "" || config.Credentials == nil || config.Login == nil {
+	if config.Provider == "" || config.Label == "" || config.Credentials == nil || (config.Login == nil && config.Import == nil) {
 		return nil, errors.New("saved accounts need a provider, label, credentials, and login flow")
 	}
 	if owners, ok := v.authorizer.(*Ownership); ok {
@@ -181,7 +186,13 @@ var _ AccountController = (*AccountService)(nil)
 func (s *AccountService) AccountsSnapshot() AccountsSnapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.accounts.Snapshot()
+	snapshot := s.accounts.Snapshot()
+	if s.config.ModelProvider != nil {
+		for i, record := range s.accounts.Accounts {
+			snapshot.Items[i].ModelProvider = s.config.ModelProvider(record.Credential)
+		}
+	}
+	return snapshot
 }
 
 // CredentialForRun resolves accountID without changing the active account or
@@ -290,9 +301,81 @@ func (s *AccountService) captureRunCredentialLocked(ctx context.Context, run Run
 	return true, nil
 }
 
+// importStatusLocked discloses only whether an active login exists.
+func (s *AccountService) importStatusLocked() APIKeyStatus {
+	return APIKeyStatus{Authenticated: s.accounts.ActiveAccountID != ""}
+}
+
+// importAccount saves a single validated credential. Reconnecting an account
+// must preserve its identity, including when the account already has an owner.
+func (s *AccountService) importAccount(ctx context.Context, label, id, value string) (resultErr error) {
+	defer func() { s.recordAccount(ctx, "harness.account.import", id, resultErr) }()
+	if err := RequireAccountManagement(ctx, s.authorizer); err != nil {
+		return err
+	}
+	raw, err := s.config.Import(strings.TrimSpace(value))
+	if err != nil {
+		return ErrInvalidImport
+	}
+	s.mutationMu.Lock()
+	defer s.mutationMu.Unlock()
+	s.mu.Lock()
+	next := s.accounts.Clone()
+	if id != "" {
+		if s.credentials.busy(id) {
+			s.mu.Unlock()
+			return ErrAccountInUse
+		}
+		defer s.credentials.probe(&s.mu, id)()
+	}
+	s.mu.Unlock()
+	if id != "" {
+		record, ok := next.Find(id)
+		if !ok {
+			return ErrAccountNotFound
+		}
+		if !s.sameAccount(record.Credential, raw) {
+			return ErrAccountIdentityMismatch
+		}
+		if strings.TrimSpace(label) == "" {
+			label = record.Label
+		}
+	}
+	label, err = normalizeAccountLabel(label)
+	if err != nil {
+		return err
+	}
+	if err := ensureUniqueLabel(next, label, id); err != nil {
+		return err
+	}
+	for _, record := range next.Accounts {
+		if id != record.ID && s.sameAccount(record.Credential, raw) {
+			return ErrDuplicateLogin
+		}
+	}
+	validated, err := s.validate(ctx, raw)
+	if err != nil || !s.sameAccount(raw, validated.Credential) {
+		return ErrInvalidImport
+	}
+	if id == "" {
+		id, err = newAccountID()
+		if err != nil {
+			return err
+		}
+		next.Accounts = append(next.Accounts, newAccountRecord(id, label, validated))
+		next.ActiveAccountID = id
+	} else {
+		next.Replace(newAccountRecord(id, label, validated))
+	}
+	return s.commit(ctx, next, false)
+}
+
 // ImportCurrent validates the current host login and saves it as a new
 // active account.
 func (s *AccountService) ImportCurrent(ctx context.Context, label string) (resultErr error) {
+	if s.config.Import != nil {
+		return ErrUnsupportedFlow
+	}
 	defer func() { s.recordAccount(ctx, "harness.account.import", "", resultErr) }()
 	if err := RequireAccountManagement(ctx, s.authorizer); err != nil {
 		return err
@@ -348,6 +431,9 @@ func (s *AccountService) ImportCurrent(ctx context.Context, label string) (resul
 // StartAccountLogin starts a provider login for a new account, or for the
 // saved account accountID. The finished login is saved by FinishLogin.
 func (s *AccountService) StartAccountLogin(ctx context.Context, label, accountID string) (result LoginSnapshot, resultErr error) {
+	if s.config.Login == nil {
+		return LoginSnapshot{}, ErrUnsupportedFlow
+	}
 	defer func() { s.recordAccount(ctx, "harness.account.login", accountID, resultErr) }()
 	if err := RequireAccountManagement(ctx, s.authorizer); err != nil {
 		return LoginSnapshot{}, err
@@ -995,6 +1081,9 @@ func (s *AccountService) CaptureAfterRun(ctx context.Context) error {
 // on the host but not saved, because the failure may be transient and the
 // saved copy may hold a refresh token the CLI has since rotated.
 func (s *AccountService) captureLocked(ctx context.Context) error {
+	if s.config.Import != nil {
+		return nil
+	}
 	s.mu.Lock()
 	active, ok := s.accounts.Find(s.accounts.ActiveAccountID)
 	stale := s.hostStale
@@ -1056,6 +1145,9 @@ func (s *AccountService) reconcileHost() error {
 // capture validates and saves it. A stale, missing, or foreign host login is
 // replaced with the active account's saved login.
 func (s *AccountService) reconcileHostLocked() error {
+	if s.config.Import != nil {
+		return nil
+	}
 	active, ok := s.accounts.Find(s.accounts.ActiveAccountID)
 	if !ok {
 		return nil
@@ -1090,6 +1182,10 @@ func (s *AccountService) commit(ctx context.Context, next AccountSet, apply bool
 	defer s.mu.Unlock()
 	s.credentials.committed(s.accounts, next)
 	s.accounts = next
+	if s.config.Import != nil {
+		s.imports.broadcast(s.importStatusLocked())
+		return nil
+	}
 	if !apply {
 		return nil
 	}

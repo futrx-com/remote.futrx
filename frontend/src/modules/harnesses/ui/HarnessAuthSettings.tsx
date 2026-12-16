@@ -866,8 +866,8 @@ function AgentAccounts({
                   : "Starting..."
                 : managedAPIKey
                   ? editingAccountId
-                    ? "Replace API key"
-                    : "Save API key"
+                    ? "Reconnect account"
+                    : "Save account"
                   : "Authenticate new account"}
             </button>
           </div>

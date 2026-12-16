@@ -3,22 +3,23 @@ package pi
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/nativeauth"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
 )
 
-// Adapter lets Pi manage its own provider credentials and session store.
-type Adapter struct{}
+// Adapter runs Pi using one assigned provider per CLI home.
+type Adapter struct{ nativeauth.Accounts }
 
-// Manifest keeps Pi's agent directory in the environment where the user
-// signed in. Project runs never copy the host's provider logins.
+// Manifest keeps sessions with the project and the current account assignment.
 func (Adapter) Manifest() adapter.Manifest {
 	return adapter.Manifest{
 		ID:     service.ProviderPi,
@@ -42,11 +43,11 @@ func (Adapter) Manifest() adapter.Manifest {
 			Sessions: adapter.SessionFeatures{Resume: true},
 			Platform: adapter.PlatformFeatures{Streaming: adapter.StreamBlocks},
 		},
-		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
-			ID: "external", Label: "Pi provider", Kind: adapter.AuthExternal,
-			Instructions: "Run `pi` and use `/login` in the project terminal for project chats or on the host for loose chats. Choose a default with `/model`.",
-		}}},
-		Home: adapter.Home{Dir: ".pi/agent", EnvVar: "PI_CODING_AGENT_DIR"},
+		Auth: adapter.Auth{Methods: []adapter.SignInMethod{
+			nativeauth.Method("pi", "https://pi.dev/docs/providers",
+				"Enter `provider:key` or paste a single `openai-codex` OAuth entry from Pi’s `auth.json`, including its outer braces. Use a dedicated login so only Remote renews it."),
+		}},
+		Home: adapter.Home{Dir: ".pi/agent", EnvVar: "PI_CODING_AGENT_DIR", ProjectScoped: true},
 		PersistentState: []provisioning.PersistentDirectory{{
 			Device: "pi-home", HostDirectory: "pi", ContainerPath: "/root/.pi/agent",
 		}},
@@ -69,6 +70,10 @@ func rpcArgs() []string {
 // files and partial matches on --session, which Remote never requests.
 func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	args := rpcArgs()
+	if run.ModelProvider != "" {
+		// Pi requires --model with --provider. A scoped list supports Auto too.
+		args = append(args, "--models", run.ModelProvider+"/*")
+	}
 	if id := run.Request.ResumeID; id != "" {
 		parsed, err := uuid.Parse(id)
 		if err != nil || parsed.String() != id {
@@ -106,7 +111,7 @@ func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.C
 		Provider: service.ProviderPi, Label: "Pi", Source: service.CapabilitySourceFallback,
 		Modes: service.ProviderModes(false), DefaultMode: service.RunModeDefault,
 		Models:  service.WithAutoModel(nil, "Pi default model"),
-		Warning: "Run pi and use /login to configure a provider.",
+		Warning: "Add and assign a Pi account in Settings.",
 	}
 	probe := &modelProbe{}
 	if login.Machine != nil {
@@ -114,6 +119,9 @@ func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.C
 			caps.Warning = "Could not read the Pi model catalog."
 			return caps, err
 		}
+	}
+	if login.ModelProvider != "" {
+		probe.models = slices.DeleteFunc(probe.models, func(model service.ModelCapability) bool { return !strings.HasPrefix(model.ID, login.ModelProvider+"/") })
 	}
 	if len(probe.models) == 0 {
 		return caps, adapter.ErrNotSignedIn
@@ -123,3 +131,6 @@ func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.C
 	caps.Models = service.WithAutoModel(probe.models, "Pi default model")
 	return caps, nil
 }
+
+// SessionFiles matches the complete session ID under Pi's workspace bucket.
+func (Adapter) SessionFiles(id string) []string { return []string{"sessions/*/*_" + id + ".jsonl"} }

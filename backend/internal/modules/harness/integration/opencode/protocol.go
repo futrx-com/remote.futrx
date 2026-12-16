@@ -136,6 +136,9 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 		if req.Model != "" {
 			return p.request("session/set_model", map[string]any{"sessionId": p.session, "modelId": req.Model}), nil
 		}
+		if p.run.ModelProvider != "" && !strings.HasPrefix(p.model, p.run.ModelProvider+"/") {
+			return failed("Choose a model for the assigned OpenCode account", adapter.ErrInvalidInput), nil
+		}
 		return p.prompt(), nil
 	case "session/set_model":
 		p.model = req.Model

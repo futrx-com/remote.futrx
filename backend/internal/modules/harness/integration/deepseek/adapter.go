@@ -55,7 +55,7 @@ func (Adapter) Manifest() adapter.Manifest {
 			},
 			SavedAccounts: true,
 		}}},
-		Home: adapter.Home{Dir: ".dsh", EnvVar: "DSH_HOME"},
+		Home: adapter.Home{Dir: ".dsh", EnvVar: "DSH_HOME", ProjectScoped: true},
 		PersistentState: []provisioning.PersistentDirectory{{
 			Device: "deepseek-home", HostDirectory: "deepseek", ContainerPath: "/root/.dsh",
 		}},

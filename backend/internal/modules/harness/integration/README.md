@@ -23,26 +23,35 @@ and errors) stays in its folder here.
 | [`runner/`](runner/) | Runs a CLI through its `service/adapter` contract: `NewFactory`, the bridge to a `module.Factory`; a `Session` per process; and a `Machine` for work outside a run. Antigravity, Claude, and Kimi run through it |
 | [`process/`](process/) | Starts the CLIs' login commands on the host, on a pseudo-terminal when needed |
 
+## Assigning OpenCode and Pi accounts
+
+Under **Settings → Harnesses**, add one named provider login per account.
+[`nativeauth/`](nativeauth/) accepts a literal `provider:key`, a native API
+key entry, or a dedicated ChatGPT OAuth entry from `auth.json`. OAuth uses
+`openai` in OpenCode and `openai-codex` in Pi. Other OAuth schemes and
+multi-provider files are rejected. The administrator assigns each saved
+account to one user in **Settings → Users**.
+
+Remote renews the OAuth login once for all chats on that account. Discovery
+and chat processes receive only the current access token or the literal API
+key. The default host login stays untouched. A project shares one CLI home per
+assignment across independent sessions. Reassigning an account changes its
+home. Users with several logins see models for the selected provider.
+
 ## Using OpenCode
 
-Choose OpenCode in a host or project chat. For models that need a provider
-login, run `opencode auth login` on the host for loose chats or in the
-project terminal for that project. Use `opencode models` there to check
-the available model IDs. Auto uses the session's configured model.
-OpenCode reads the workspace's `AGENTS.md` and Remote supplies platform
-instructions and the names of selected skills with the prompt.
-
-Each project keeps its own OpenCode data in `/root/.local/share/opencode`
-across container replacements. Remote leaves sign-in to the CLI and does
-not copy host credentials into projects or use this login for onboarding.
+Choose OpenCode in a host or project chat. Auto uses the session's model
+within the selected provider. OpenCode reads the workspace's `AGENTS.md`
+and Remote supplies platform instructions and selected skill names.
+Project data persists under `/root/.local/share/opencode`.
 An approval applies to one tool request, including when the UI offers a
 session grant. OpenCode's persistent approval would extend beyond that scope.
 
 ## Using DeepSeek Harness
 
 Add a DeepSeek API key under Settings → Harnesses → DeepSeek Harness.
-In a project chat, select DeepSeek Harness and choose Flash or V4 Pro.
-The native `dsh` CLI keeps its sessions in the project's `/root/.dsh`.
+Assign the account in Settings → Users. In a project chat, select DeepSeek Harness and choose Flash or V4 Pro.
+The native `dsh` CLI keeps sessions under `/root/.dsh` by assignment.
 The Claude Code and Codex pairings have separate settings and sessions.
 
 Remote passes the selected key in the process environment and selects
@@ -52,15 +61,8 @@ approval. A follow-up turn reopens the session with `--session-id`.
 
 ## Using Pi
 
-Run `pi` in the project terminal and use `/login` to connect a provider.
-Choose a default with `/model`. For loose chats, do this on the host as
-the user running Remote. The picker lists models Pi reports as available.
-Auto uses the session's current model. A compatible endpoint can also be
-configured in `~/.pi/agent/models.json`.
-
-Each project persists its own `/root/.pi/agent` directory, including
-credentials and sessions. Pi's login is external and cannot unlock Remote
-onboarding. Remote starts Pi with its built-in tools and disables extensions,
+Pi stores project sessions under `/root/.pi/agent`. Remote scopes the model
+list to the selected provider. It starts Pi with built-in tools and disables extensions,
 MCP and trust-gated project configuration. Pi tools run with the permissions
 of the host or project process. Remote supplies project instructions and
 selected skills. Pi reports when automatic retries and follow-ups have
@@ -142,7 +144,8 @@ returns the matching binding from `service/auth`:
 | --- | --- | --- |
 | `managed-code` | `NewCodeBinding` (paste an authorization code) | claude and antigravity, with saved accounts (both built by the `runner` bridge) |
 | `managed-device` | `NewDeviceBinding` (enter a device code) | codex and kimi, with saved accounts (both built by the `runner` bridge) |
-| `managed-api-key` | `NewAPIKeyBinding` | withclaude-\* and withcodex-\*, with named keys (built by the `runner` bridge) |
+| `managed-api-key` | `NewImportBinding` | OpenCode and Pi, with a single native provider credential per account |
+| `managed-api-key` | `NewAPIKeyBinding` | DeepSeek Harness, withclaude-\* and withcodex-\*, with named keys (built by the `runner` bridge) |
 | `external` | `NewExternalBinding` (the user signs in inside the CLI) | none of the built-in CLIs; the `runner` bridge builds it for an adapter's external method |
 
 Login commands start through the injected `auth.Launcher`
@@ -169,6 +172,9 @@ calls for each saved account in a private home and for the host login).
 | --- | --- | --- | --- | --- | --- | --- |
 | claude | host, project | managed-code | saved accounts | the `runner` bridge with its adapter's stream-json `Protocol`; get_usage, `claude auth status`, and `/compact` in a fork through a `Machine` | yes | yes, per account |
 | codex | host, project | managed-device | saved accounts | the `runner` bridge with its app-server `Protocol`; its queries and handoffs over the app server through a `Machine` | yes | yes, per account |
+| opencode | host, project | managed-api-key | saved accounts | ACP with a scoped data home | no | no |
+| pi | host, project | managed-api-key | saved accounts | JSONL RPC with a scoped agent directory | no | no |
+| deepseek | project | managed-api-key | API keys | headless JSON with a scoped DSH_HOME | no | no |
 | withcodex-* | project | managed-api-key | API keys | the `runner` bridge with the app-server `Protocol` from `codex/`; the vendor's model provider and published catalog | MiniMax's Token Plan | no |
 | withclaude-* | project | managed-api-key | API keys | the `runner` bridge with Claude's stream-json `Protocol`; the vendor's endpoint, key, and models in Claude Code's variables | MiniMax's Token Plan | no |
 | kimi | host, project | managed-device | saved accounts | the `runner` bridge with its adapter's print-mode `Protocol`; ACP and `kimi vis` through a `Machine` for export | no | yes |

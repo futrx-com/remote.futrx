@@ -111,8 +111,8 @@ func (p *protocol) response(f frame) adapter.Output {
 			p.waiting = "set_model"
 			return command(map[string]any{"type": p.waiting, "provider": provider, "modelId": id})
 		}
-		if p.usage.Model == "" {
-			return p.failed("Run pi and use /login to configure a provider.", adapter.ErrNotSignedIn)
+		if p.usage.Model == "" || (p.run.ModelProvider != "" && !strings.HasPrefix(p.usage.Model, p.run.ModelProvider+"/")) {
+			return p.failed("Choose a model for the assigned Pi account.", adapter.ErrNotSignedIn)
 		}
 		return p.prompt()
 	case "set_model":

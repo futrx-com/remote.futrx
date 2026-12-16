@@ -6,17 +6,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/nativeauth"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
 )
 
-// Adapter translates between Remote and one OpenCode process per turn.
-type Adapter struct{}
+// Adapter runs OpenCode using one assigned provider per CLI home.
+type Adapter struct{ nativeauth.Accounts }
 
-// Manifest keeps OpenCode's session database and external login local to
-// each project. No host provider credentials are copied into a project.
+// Manifest keeps sessions with the project and the current account assignment.
 func (Adapter) Manifest() adapter.Manifest {
 	return adapter.Manifest{
 		ID:     service.ProviderOpenCode,
@@ -41,13 +41,11 @@ func (Adapter) Manifest() adapter.Manifest {
 			Turns:    adapter.TurnFeatures{PlanMode: true, Interactions: true},
 			Platform: adapter.PlatformFeatures{Streaming: adapter.StreamBlocks},
 		},
-		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
-			ID:           "external",
-			Label:        "OpenCode provider",
-			Kind:         adapter.AuthExternal,
-			Instructions: "Run `opencode auth login` in the project terminal for project chats or on the host for loose chats.",
-		}}},
-		Home:            adapter.Home{Dir: ".local/share/opencode"},
+		Auth: adapter.Auth{Methods: []adapter.SignInMethod{
+			nativeauth.Method("opencode", "https://opencode.ai/docs/providers/",
+				"Enter `provider:key` or paste a single OpenAI OAuth entry from OpenCode’s `auth.json`, including its outer braces. Use a dedicated login so only Remote renews it."),
+		}},
+		Home:            adapter.Home{Dir: ".local/share/opencode", EnvVar: "XDG_DATA_HOME", ProjectScoped: true},
 		PersistentState: []provisioning.PersistentDirectory{{Device: "opencode-data", HostDirectory: "opencode", ContainerPath: "/root/.local/share/opencode"}},
 		Input:           adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsInstructions, Folders: []adapter.SkillFolder{
@@ -66,8 +64,12 @@ func (Adapter) Prepare(_ context.Context, run adapter.Run, login adapter.Login) 
 }
 
 // Launch keeps user input off the command line.
-func (Adapter) Launch(adapter.Run, adapter.LaunchContext) (adapter.LaunchSpec, error) {
-	return adapter.LaunchSpec{Args: []string{"acp"}, Env: []string{"OPENCODE_DISABLE_AUTOUPDATE=1"}}, nil
+func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
+	env := []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_PROJECT_CONFIG=1"}
+	if run.ModelProvider != "" {
+		env = append(env, `OPENCODE_CONFIG_CONTENT={"enabled_providers":["`+run.ModelProvider+`"]}`, "XDG_CONFIG_HOME="+at.Home+"/config", "XDG_STATE_HOME="+at.Home+"/state")
+	}
+	return adapter.LaunchSpec{Args: []string{"acp"}, Env: env}, nil
 }
 
 // NewProtocol starts a fresh ACP client for this turn.
@@ -95,13 +97,17 @@ func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.C
 	var err error
 	if login.Machine != nil {
 		var data []byte
-		data, err = login.Machine.Output(ctx, "models")
+		args := []string{"models"}
+		if login.ModelProvider != "" {
+			args = append(args, login.ModelProvider)
+		}
+		data, err = login.Machine.Output(ctx, args...)
 		if err == nil {
 			seen := map[string]bool{}
 			for _, line := range strings.Split(string(data), "\n") {
 				id := strings.TrimSpace(line)
 				provider, model, ok := strings.Cut(id, "/")
-				if !ok || provider == "" || model == "" || len(strings.Fields(id)) != 1 || seen[id] {
+				if !ok || (login.ModelProvider != "" && provider != login.ModelProvider) || provider == "" || model == "" || len(strings.Fields(id)) != 1 || seen[id] {
 					continue
 				}
 				seen[id] = true
@@ -117,3 +123,6 @@ func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.C
 	caps.Models = service.WithAutoModel(models, "OpenCode default model")
 	return caps, err
 }
+
+// SessionFiles returns no file-only proof for a session in OpenCode's SQLite database.
+func (Adapter) SessionFiles(string) []string { return nil }

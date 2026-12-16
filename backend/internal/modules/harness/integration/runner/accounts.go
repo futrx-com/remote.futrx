@@ -75,6 +75,12 @@ func newAccountStore(keeper adapter.AccountKeeper, manifest adapter.Manifest, ho
 	return &accountStore{keeper: keeper, manifest: manifest, method: manifest.Auth.Methods[0], host: host, signIn: signIn}
 }
 
+// importCredential parses a single write-only account submission before any
+// bytes reach a staging directory. A user's default CLI home is never touched.
+func (s *accountStore) importCredential(value string) (json.RawMessage, error) {
+	return s.keeper.ReadLogin(s.method.ID, map[string][]byte{s.method.Credentials.Files[0]: []byte(value)})
+}
+
 // ReadHost returns the login the host CLI home holds. The error wraps
 // os.ErrNotExist when the host is signed out.
 func (s *accountStore) ReadHost() (json.RawMessage, error) {
@@ -125,6 +131,9 @@ func (s *accountStore) renew(ctx context.Context, saved json.RawMessage) (json.R
 	request, ok := s.keeper.(adapter.ConcurrentLogin).Renewal(saved)
 	if !ok {
 		return nil, auth.ErrRenewalRequired
+	}
+	if request.Exchange != nil {
+		return request.Exchange(ctx)
 	}
 	root, home, err := s.privateHome("renew")
 	if err != nil {
