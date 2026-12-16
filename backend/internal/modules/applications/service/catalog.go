@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"futrx.local/catalog"
@@ -94,76 +95,81 @@ func (c *Catalog) Reload() error {
 // List returns the catalog sorted by display name.
 func (c *Catalog) List() []Application {
 	c.mu.RLock()
-	defer c.mu.RUnlock()
-	out := make([]Application, len(c.snapshot.sorted))
-	for i, application := range c.snapshot.sorted {
-		out[i] = cloneApplication(application)
+	entries := c.snapshot.sorted
+	c.mu.RUnlock()
+
+	out := make([]Application, len(entries))
+	for i, entry := range entries {
+		out[i] = cloneApplication(entry.application)
 	}
 	return out
 }
 
-// Get returns the application with the given ID.
+// Get returns independent metadata for the given ID.
 func (c *Catalog) Get(id string) (Application, bool) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	application, ok := c.snapshot.byID[id]
-	if !ok {
+	entry := c.entry(id)
+	if entry == nil {
 		return Application{}, false
 	}
-	return cloneApplication(application), true
+	return cloneApplication(entry.application), true
 }
 
-// Script returns the install script bytes for an application ID.
+// Script returns a copy of the install script for an application ID.
 func (c *Catalog) Script(id string) ([]byte, bool) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	s, ok := c.snapshot.scripts[id]
-	return s, ok
+	entry := c.entry(id)
+	if entry == nil {
+		return nil, false
+	}
+	return bytes.Clone(entry.script), true
 }
 
-// UninstallScript returns optional project-container cleanup for an application.
+// UninstallScript returns a copy of the optional project cleanup script.
 func (c *Catalog) UninstallScript(id string) ([]byte, bool) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	s, ok := c.snapshot.uninstallScripts[id]
-	return s, ok
+	entry := c.entry(id)
+	if entry == nil || entry.application.Uninstall == "" {
+		return nil, false
+	}
+	return bytes.Clone(entry.uninstallScript), true
 }
 
 // UIAsset returns a file from an application's ui/ directory without
 // permitting traversal into the rest of the catalog.
 func (c *Catalog) UIAsset(applicationID, assetPath string) ([]byte, bool) {
-	application, source, ok := c.source(applicationID)
-	if !ok || application.UI == nil {
+	entry := c.entry(applicationID)
+	if entry == nil || entry.application.UI == nil {
 		return nil, false
 	}
-	return readUIAsset(source, applicationID, assetPath)
+	return readUIAsset(entry.source, applicationID, assetPath)
 }
 
 // Skill returns the SKILL.md an application ships under the given name. Only
 // names the catalog already validated are readable, so a caller cannot reach
 // outside the application's own skills directory.
 func (c *Catalog) Skill(id, name string) ([]byte, bool) {
-	application, source, ok := c.source(id)
-	if !ok || source == nil {
+	entry := c.entry(id)
+	if entry == nil {
 		return nil, false
 	}
-	return readSkill(source, application, name)
+	return readSkill(entry.source, entry.application, name)
 }
 
 // BackendBinary returns a copy of the validated host executable, if present.
 func (c *Catalog) BackendBinary(id string) ([]byte, bool) {
-	app, _, ok := c.source(id)
-	return bytes.Clone(app.hostBinary), ok && app.hostBinary != nil
+	entry := c.entry(id)
+	if entry == nil || entry.hostBinary == nil {
+		return nil, false
+	}
+	return bytes.Clone(entry.hostBinary), true
 }
 
 // BackendSource exposes host source to development tools, excluding
 // backend/container/. Runtime hosts use BackendBinary.
 func (c *Catalog) BackendSource(applicationID string) (fs.FS, bool) {
-	application, source, ok := c.source(applicationID)
-	if !ok || application.Backend == nil || application.hostBinary != nil {
+	entry := c.entry(applicationID)
+	if entry == nil || entry.application.Backend == nil || entry.hostBinary != nil {
 		return nil, false
 	}
-	return readBackendSource(source, applicationID)
+	return readBackendSource(entry.source, applicationID)
 }
 
 // Packages lists the stored packages, annotating each with the reason it is
@@ -187,10 +193,11 @@ func (c *Catalog) Packages() []PackageView {
 		}
 		// Use the current manifest for display fields and scopes. The stored
 		// record describes the archive at the time it was added.
-		if application, ok := c.snapshot.byID[pkg.ID]; ok {
+		if entry := c.snapshot.byID[pkg.ID]; entry != nil {
+			application := entry.application
 			view.Name = application.Name
 			view.Version = application.Version
-			view.Scopes = application.Scopes
+			view.Scopes = slices.Clone(application.Scopes)
 		}
 		listed = append(listed, view)
 	}
@@ -244,15 +251,12 @@ func (c *Catalog) RemovePackage(id string) error {
 	return c.Reload()
 }
 
-// source returns the application and the filesystem it was loaded from.
-func (c *Catalog) source(id string) (Application, fs.FS, bool) {
+// entry remains valid after unlocking because reload replaces the snapshot
+// without mutating any previously published entries.
+func (c *Catalog) entry(id string) *catalogEntry {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	application, ok := c.snapshot.byID[id]
-	if !ok {
-		return Application{}, nil, false
-	}
-	return application, c.snapshot.sources[id], true
+	return c.snapshot.byID[id]
 }
 
 // packageError returns why the stored package id is not in the catalog.

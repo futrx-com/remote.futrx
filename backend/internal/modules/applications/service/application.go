@@ -7,10 +7,9 @@ import (
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
-// Application is one catalog entry loaded from applications/<id>/application.json.
+// Application describes validated manifest fields and capabilities discovered
+// in the package. Executable bytes belong to the private catalog entry.
 type Application struct {
-	// hostBinary holds immutable, validated executable bytes, never manifest data.
-	hostBinary []byte
 	// HostTools are executables this application needs on the Remote host, each one
 	// downloaded and checksum-verified from the application's own declaration.
 	HostTools   []HostTool `json:"hostTools,omitempty"`

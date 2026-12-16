@@ -113,7 +113,8 @@ func staticBackendFixture(t *testing.T) []byte {
 func TestSignedBinaryLifecycle(t *testing.T) {
 	data := staticBackendFixture(t)
 	files := map[string]string{
-		"application.json":     strings.Replace(uploadedManifest, `"id":`, `"backend":{"access":"admin"},"preinstall":"infra/preinstall.sh","id":`, 1),
+		"application.json":     strings.Replace(uploadedManifest, `"id":`, `"backend":{"access":"admin"},"preinstall":"infra/preinstall.sh","uninstall":"infra/uninstall.sh","id":`, 1),
+		"infra/uninstall.sh":   "true",
 		"infra/preinstall.sh":  "touch before",
 		"infra/install.sh":     "test -e before && printf '%s' \"$APP_BUILD_VERSION\" > after",
 		"bin/host":             string(data),
@@ -136,6 +137,23 @@ func TestSignedBinaryLifecycle(t *testing.T) {
 	app, ok := catalog.Get("uploaded-app")
 	if !ok || app.Backend == nil || app.Backend.Access != "admin" || app.Container == nil {
 		t.Fatal("lost package capabilities")
+	}
+	// A caller inspecting a program must not change what the host or
+	// installer receives on the next read.
+	for name, read := range map[string]func(string) ([]byte, bool){
+		"host":      catalog.BackendBinary,
+		"install":   catalog.Script,
+		"uninstall": catalog.UninstallScript,
+	} {
+		first, ok := read(app.ID)
+		if !ok || len(first) == 0 {
+			t.Fatalf("missing %s program", name)
+		}
+		want := first[0]
+		first[0] ^= 0xff
+		if next, ok := read(app.ID); !ok || len(next) == 0 || next[0] != want {
+			t.Fatalf("caller changed the catalog's %s program", name)
+		}
 	}
 	hostDir := t.TempDir()
 	host := backendhost.New(hostDir, catalog, backendhost.Options{GoTool: "/no/go/tool"})

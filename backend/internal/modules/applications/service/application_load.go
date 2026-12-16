@@ -17,35 +17,22 @@ type manifestPolicy struct {
 }
 
 // LoadApplication validates a staged package or development tree with the
-// strict manifest decoder. Runtime reloads use loadBinaryApplication to
-// require verified programs.
+// strict manifest decoder. Runtime reloads also require verified programs.
 func LoadApplication(catalog fs.FS, id string) (Application, error) {
-	application, _, err := loadApplication(catalog, id)
-	return application, err
+	entry, err := loadCatalogEntry(catalog, id, manifestPolicy{})
+	if err != nil {
+		return Application{}, err
+	}
+	return entry.application, nil
 }
 
-// loadApplication validates a staged release or developer fixture.
-func loadApplication(catalog fs.FS, id string) (Application, []byte, error) {
-	return loadApplicationManifest(catalog, id, manifestPolicy{})
-}
-
-// loadBinaryApplication requires a verified executable set on every runtime reload.
-func loadBinaryApplication(catalog fs.FS, id string) (Application, []byte, error) {
-	return loadApplicationManifest(catalog, id, manifestPolicy{binaryOnly: true})
-}
-
-// loadPersistedApplication reads old test fixtures with the historical decoder.
-func loadPersistedApplication(catalog fs.FS, id string) (Application, []byte, error) {
-	return loadApplicationManifest(catalog, id, manifestPolicy{legacyJSON: true})
-}
-
-// loadApplicationManifest validates the manifest and derives the capabilities
-// and installation script from the admitted package files.
-func loadApplicationManifest(catalog fs.FS, id string, policy manifestPolicy) (Application, []byte, error) {
+// loadCatalogEntry validates the manifest and derives capabilities and
+// installation scripts from the admitted package files.
+func loadCatalogEntry(catalog fs.FS, id string, policy manifestPolicy) (*catalogEntry, error) {
 	root := path.Join(applications.CatalogDir, id)
 	programs, err := loadPrograms(catalog, root, policy.binaryOnly)
 	if err != nil {
-		return Application{}, nil, fmt.Errorf("precompiled programs: %w", err)
+		return nil, fmt.Errorf("precompiled programs: %w", err)
 	}
 	readManifest := ReadApplicationManifest
 	if policy.legacyJSON {
@@ -53,7 +40,7 @@ func loadApplicationManifest(catalog fs.FS, id string, policy manifestPolicy) (A
 	}
 	raw, err := readManifest(catalog, path.Join(root, "application.json"))
 	if err != nil {
-		return Application{}, nil, fmt.Errorf("read application.json: %w", err)
+		return nil, fmt.Errorf("read application.json: %w", err)
 	}
 	var application Application
 	if policy.legacyJSON {
@@ -62,76 +49,86 @@ func loadApplicationManifest(catalog fs.FS, id string, policy manifestPolicy) (A
 		err = decodeApplicationManifest(raw, &application)
 	}
 	if err != nil {
-		return Application{}, nil, fmt.Errorf("parse application.json: %w", err)
+		return nil, fmt.Errorf("parse application.json: %w", err)
 	}
 	if application.ID == "" {
 		application.ID = id
 	}
 	if application.ID != id {
-		return Application{}, nil, fmt.Errorf("application id %q does not match directory %q", application.ID, id)
+		return nil, fmt.Errorf("application id %q does not match directory %q", application.ID, id)
 	}
 	if !applications.ValidApplicationID(application.ID) {
-		return Application{}, nil, fmt.Errorf(
+		return nil, fmt.Errorf(
 			"application id %q must be lowercase letters, digits and dashes, starting with a letter or digit",
 			application.ID,
 		)
 	}
 	if err := resolveEnvironmentDefaults(catalog, root, application.Env); err != nil {
-		return Application{}, nil, err
+		return nil, err
 	}
 	// Container metadata is derived from the package below. A manifest
 	// cannot claim a build identity or commands that the package does not carry.
 	application.Container = nil
 	if err := validateInfraScriptPath(application.Preinstall, "preinstall"); err != nil {
-		return Application{}, nil, err
+		return nil, err
 	}
 	var preinstall []byte
 	if application.Preinstall != "" {
 		if preinstall, err = fs.ReadFile(catalog, path.Join(root, application.Preinstall)); err != nil {
-			return Application{}, nil, fmt.Errorf("read preinstall script %q: %w", application.Preinstall, err)
+			return nil, fmt.Errorf("read preinstall script %q: %w", application.Preinstall, err)
 		}
 	}
 	if err := validateInfraScriptPath(application.Install, "install"); err != nil {
-		return Application{}, nil, err
+		return nil, err
 	}
 	if err := validateInfraScriptPath(application.Uninstall, "uninstall"); err != nil {
-		return Application{}, nil, err
+		return nil, err
 	}
+	var cleanup []byte
 	if application.Uninstall != "" {
-		if _, err := fs.ReadFile(catalog, path.Join(root, application.Uninstall)); err != nil {
-			return Application{}, nil, fmt.Errorf("read uninstall script %q: %w", application.Uninstall, err)
+		if cleanup, err = fs.ReadFile(catalog, path.Join(root, application.Uninstall)); err != nil {
+			return nil, fmt.Errorf("read uninstall script %q: %w", application.Uninstall, err)
 		}
 	}
 	ui, err := loadApplicationUI(catalog, path.Join(root, "ui"), application.UI)
 	if err != nil {
-		return Application{}, nil, fmt.Errorf("ui: %w", err)
+		return nil, fmt.Errorf("ui: %w", err)
 	}
 	application.UI = ui
 
-	application.hostBinary = programs.host
 	backend, err := loadApplicationBackend(catalog, path.Join(root, applications.BackendDir), application.Backend, programs.host != nil)
 	if err != nil {
-		return Application{}, nil, fmt.Errorf("backend: %w", err)
+		return nil, fmt.Errorf("backend: %w", err)
 	}
 	application.Backend = backend
 
 	skills, err := loadApplicationSkills(catalog, path.Join(root, applications.SkillsDir))
 	if err != nil {
-		return Application{}, nil, fmt.Errorf("skills: %w", err)
+		return nil, fmt.Errorf("skills: %w", err)
 	}
 	application.Skills = skills
 
 	infrastructure, err := loadApplicationInfrastructure(
 		catalog, root, application.ID, application.Version, application.Install, preinstall, programs.commands)
 	if err != nil {
-		return Application{}, nil, err
+		return nil, err
 	}
 	application.Install = infrastructure.installPath
 	application.Container = infrastructure.container
 	if err := validateApplication(application); err != nil {
-		return Application{}, nil, err
+		return nil, err
 	}
-	return application, infrastructure.script, nil
+	if application.Uninstall != "" && application.Container != nil {
+		// Managed files are removed by the installer after the custom hook.
+		cleanup = append([]byte("set -euo pipefail\n"), cleanup...)
+	}
+	return &catalogEntry{
+		application:     application,
+		source:          catalog,
+		script:          infrastructure.script,
+		uninstallScript: cleanup,
+		hostBinary:      programs.host,
+	}, nil
 }
 
 // resolveEnvironmentDefaults replaces each defaultFile with the contents of

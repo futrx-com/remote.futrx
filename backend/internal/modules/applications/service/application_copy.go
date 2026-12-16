@@ -1,135 +1,57 @@
 package service
 
 import (
-	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
+	"maps"
+	"slices"
 )
 
-// cloneApplication keeps the registry's catalog snapshot immutable to callers.
-// Application contains slices, maps, and pointers at several levels, so a
-// struct copy alone would let a List or Get caller change later reads.
-func cloneApplication(application Application) Application {
-	cloned := application
-	// Keep executable bytes confined to the catalog and backend host.
-	cloned.hostBinary = nil
-	cloned.HostTools = cloneHostTools(application.HostTools)
-	cloned.Scopes = cloneSlice(application.Scopes)
-	cloned.Env = cloneSlice(application.Env)
-	cloned.Service = cloneApplicationService(application.Service)
-	if application.Web != nil {
-		web := *application.Web
-		cloned.Web = &web
+// cloneApplication gives callers independent metadata. The value copy covers
+// scalar fields. Clone each mutable reference, including those inside slices.
+func cloneApplication(app Application) Application {
+	app.Scopes = slices.Clone(app.Scopes)
+	app.Env = slices.Clone(app.Env)
+	app.Skills = slices.Clone(app.Skills)
+	app.Permissions = slices.Clone(app.Permissions)
+	app.Web = clonePointer(app.Web)
+	app.Socket = clonePointer(app.Socket)
+	app.Backend = clonePointer(app.Backend)
+
+	app.HostTools = slices.Clone(app.HostTools)
+	for i := range app.HostTools {
+		tool := &app.HostTools[i]
+		tool.VersionArgs = slices.Clone(tool.VersionArgs)
+		tool.Downloads = maps.Clone(tool.Downloads)
 	}
-	if application.Socket != nil {
-		socket := *application.Socket
-		cloned.Socket = &socket
+	app.Service = clonePointer(app.Service)
+	if app.Service != nil {
+		app.Service.Command = slices.Clone(app.Service.Command)
+		app.Service.Environment = slices.Clone(app.Service.Environment)
 	}
-	cloned.UI = cloneApplicationUI(application.UI)
-	cloned.Backend = cloneApplicationBackend(application.Backend)
-	cloned.Publishers = clonePublishers(application.Publishers)
-	cloned.Subscriptions = cloneSubscriptions(application.Subscriptions)
-	cloned.Container = cloneApplicationContainer(application.Container)
-	cloned.Skills = cloneSlice(application.Skills)
-	cloned.Permissions = cloneSlice(application.Permissions)
-	return cloned
+	app.UI = clonePointer(app.UI)
+	if app.UI != nil {
+		app.UI.Styles = slices.Clone(app.UI.Styles)
+		app.UI.Views = maps.Clone(app.UI.Views)
+	}
+	app.Container = clonePointer(app.Container)
+	if app.Container != nil {
+		app.Container.Commands = slices.Clone(app.Container.Commands)
+	}
+	app.Publishers = slices.Clone(app.Publishers)
+	for i := range app.Publishers {
+		app.Publishers[i].Events = slices.Clone(app.Publishers[i].Events)
+	}
+	app.Subscriptions = slices.Clone(app.Subscriptions)
+	for i := range app.Subscriptions {
+		app.Subscriptions[i].Events = slices.Clone(app.Subscriptions[i].Events)
+	}
+	return app
 }
 
-// cloneHostTools copies host tools with their arguments and downloads.
-func cloneHostTools(tools []HostTool) []HostTool {
-	if tools == nil {
+// clonePointer copies an optional descriptor, leaving nested references to the caller.
+func clonePointer[T any](p *T) *T {
+	if p == nil {
 		return nil
 	}
-	cloned := make([]HostTool, len(tools))
-	for i, tool := range tools {
-		cloned[i] = tool
-		cloned[i].VersionArgs = cloneSlice(tool.VersionArgs)
-		if tool.Downloads != nil {
-			cloned[i].Downloads = make(map[string]HostToolDownload, len(tool.Downloads))
-			for architecture, download := range tool.Downloads {
-				cloned[i].Downloads[architecture] = download
-			}
-		}
-	}
-	return cloned
-}
-
-// cloneApplicationService copies a service with its command and environment.
-func cloneApplicationService(service *ApplicationService) *ApplicationService {
-	if service == nil {
-		return nil
-	}
-	cloned := *service
-	cloned.Command = cloneSlice(service.Command)
-	cloned.Environment = cloneSlice(service.Environment)
-	return &cloned
-}
-
-// cloneApplicationUI copies a UI descriptor with its styles and views.
-func cloneApplicationUI(ui *ApplicationUI) *ApplicationUI {
-	if ui == nil {
-		return nil
-	}
-	cloned := *ui
-	cloned.Styles = cloneSlice(ui.Styles)
-	if ui.Views != nil {
-		cloned.Views = make(map[string]string, len(ui.Views))
-		for name, file := range ui.Views {
-			cloned.Views[name] = file
-		}
-	}
-	return &cloned
-}
-
-// cloneApplicationBackend copies a backend descriptor.
-func cloneApplicationBackend(backend *ApplicationBackend) *ApplicationBackend {
-	if backend == nil {
-		return nil
-	}
-	cloned := *backend
-	return &cloned
-}
-
-// clonePublishers copies publisher declarations with their events.
-func clonePublishers(publishers []api.PublisherDeclaration) []api.PublisherDeclaration {
-	if publishers == nil {
-		return nil
-	}
-	cloned := make([]api.PublisherDeclaration, len(publishers))
-	for i, publisher := range publishers {
-		cloned[i] = publisher
-		cloned[i].Events = cloneSlice(publisher.Events)
-	}
-	return cloned
-}
-
-// cloneSubscriptions copies subscriptions with their events.
-func cloneSubscriptions(subscriptions []api.Subscription) []api.Subscription {
-	if subscriptions == nil {
-		return nil
-	}
-	cloned := make([]api.Subscription, len(subscriptions))
-	for i, subscription := range subscriptions {
-		cloned[i] = subscription
-		cloned[i].Events = cloneSlice(subscription.Events)
-	}
-	return cloned
-}
-
-// cloneApplicationContainer copies a container descriptor with its commands.
-func cloneApplicationContainer(container *ApplicationContainer) *ApplicationContainer {
-	if container == nil {
-		return nil
-	}
-	cloned := *container
-	cloned.Commands = cloneSlice(container.Commands)
-	return &cloned
-}
-
-// cloneSlice copies a slice, keeping nil as nil.
-func cloneSlice[T any](values []T) []T {
-	if values == nil {
-		return nil
-	}
-	cloned := make([]T, len(values))
-	copy(cloned, values)
-	return cloned
+	value := *p
+	return &value
 }

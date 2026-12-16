@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -348,9 +349,26 @@ func TestPackageCannotShadowABuiltInApplication(t *testing.T) {
 	}
 }
 
+func TestPackageListScopesAreIndependent(t *testing.T) {
+	registry, _, _ := newTestRegistry(t)
+	pkg := upload(t, registry, uploadedPackage())
+
+	listed := registry.Packages()
+	listed[0].Scopes[0] = applications.ScopeProject
+
+	app, _ := registry.Get(pkg.ID)
+	if app.Scopes[0] != applications.ScopeGlobal {
+		t.Errorf("changing package scopes changed Get to %v", app.Scopes)
+	}
+	if scopes := registry.Packages()[0].Scopes; scopes[0] != applications.ScopeGlobal {
+		t.Errorf("changing package scopes changed Packages to %v", scopes)
+	}
+}
+
 func TestUploadingAgainReplacesTheStoredPackage(t *testing.T) {
 	registry, _, _ := newTestRegistry(t)
-	upload(t, registry, uploadedPackage())
+	pkg := upload(t, registry, uploadedPackage())
+	before, _ := registry.Get(pkg.ID)
 
 	next := uploadedPackage()
 	next["application.json"] = strings.Replace(uploadedManifest, `"1.0.0"`, `"2.0.0"`, 1)
@@ -367,6 +385,17 @@ func TestUploadingAgainReplacesTheStoredPackage(t *testing.T) {
 	application, _ := registry.Get("uploaded-app")
 	if application.Version != "2.0.0" {
 		t.Fatalf("version = %q, want 2.0.0", application.Version)
+	}
+	if before.Version != "1.0.0" || before.UI.Views["panel"] == "" {
+		t.Fatal("replacement changed previously returned metadata")
+	}
+	if got := registry.Packages()[0].Version; got != application.Version {
+		t.Fatalf("Packages returned version %q after replacement", got)
+	}
+	list := registry.List()
+	i := slices.IndexFunc(list, func(app service.Application) bool { return app.ID == pkg.ID })
+	if i < 0 || list[i].Version != application.Version {
+		t.Fatal("List did not return the replacement version")
 	}
 	if _, ok := application.UI.Views["panel"]; ok {
 		t.Fatal("a view the new package dropped is still in the catalog")

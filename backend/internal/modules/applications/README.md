@@ -15,6 +15,11 @@ the end-to-end design is in the
   The server and workspace upgrader both use this catalog. Source validation
   uses `NewCatalog` in development tooling only. The offline host migration
   in `cmd/migrate/releases/0.50.0` converts earlier packages once.
+- At startup and after a package change, Remote reads the manifests from disk
+  and builds a new catalog. It publishes the validated entries together.
+  List and lookup calls return independent copies of the metadata, including
+  capabilities discovered from the package layout. The catalog keeps verified
+  host binaries and scripts separate and copies them only when requested.
 - Installed copies (`Instance`): one per application per scope. `Install`
   resolves the inputs (defaults, generated passwords, JSON settings),
   claims the slot, readies the project container or names a dedicated one

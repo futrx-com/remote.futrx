@@ -45,11 +45,11 @@ func (l catalogLoader) load() (catalogSnapshot, map[string]string, error) {
 
 // reserveStored allows a stored release to replace a base entry only when its
 // server-written predecessor list includes the base version.
-func (l catalogLoader) reserveStored(loaded map[string]Application, id string) error {
+func (l catalogLoader) reserveStored(loaded map[string]*catalogEntry, id string) error {
 	if base, ok := loaded[id]; ok {
 		marker, err := fs.ReadFile(l.packages.FS(), path.Join(applications.CatalogDir, id, applications.ReleaseMarkerFile))
 		var previous []string
-		if err != nil || json.Unmarshal(marker, &previous) != nil || !slices.Contains(previous, base.Version) {
+		if err != nil || json.Unmarshal(marker, &previous) != nil || !slices.Contains(previous, base.application.Version) {
 			return errPackageSuperseded(id)
 		}
 	}

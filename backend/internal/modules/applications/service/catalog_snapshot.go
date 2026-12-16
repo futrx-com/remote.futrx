@@ -3,36 +3,31 @@ package service
 import (
 	"fmt"
 	"io/fs"
-	"path"
 	"sort"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
-// catalogSnapshot is one immutable loaded catalog. Swapping the whole value
-// under the catalog's lock is what keeps a reload atomic: a reader never sees
-// an application whose script or asset filesystem has not landed yet.
+// catalogEntry keeps the metadata, filesystem and programs from one load
+// together. Only the metadata is exposed by Get and List.
+type catalogEntry struct {
+	application     Application
+	source          fs.FS
+	script          []byte
+	uninstallScript []byte
+	hostBinary      []byte
+}
+
+// catalogSnapshot indexes immutable entries by ID and display order. Reload
+// swaps both indexes together after validation.
 type catalogSnapshot struct {
-	byID map[string]Application
-	// sources records the filesystem for each entry so asset and development
-	// source lookups use the same files that supplied its manifest.
-	sources map[string]fs.FS
-	// scripts maps application ID -> install script bytes, including payload
-	// staging when needed.
-	scripts map[string][]byte
-	// uninstallScripts are optional cleanup programs for project containers.
-	uninstallScripts map[string][]byte
-	sorted           []Application
+	byID   map[string]*catalogEntry
+	sorted []*catalogEntry
 }
 
 // newCatalogSnapshot returns an empty snapshot ready to load into.
 func newCatalogSnapshot() catalogSnapshot {
-	return catalogSnapshot{
-		byID:             map[string]Application{},
-		sources:          map[string]fs.FS{},
-		scripts:          map[string][]byte{},
-		uninstallScripts: map[string][]byte{},
-	}
+	return catalogSnapshot{byID: make(map[string]*catalogEntry)}
 }
 
 // load reads applications/<id>/ using the selected binary policy. Base entries
@@ -50,6 +45,11 @@ func (s *catalogSnapshot) load(catalog fs.FS, source ApplicationSource, reserve 
 		}
 		skipped[id] = err.Error()
 	}
+	policy := manifestPolicy{
+		binaryOnly: binaryOnly,
+		// Only development fixtures use the historical upload decoder.
+		legacyJSON: !binaryOnly && source == applications.SourceUploaded,
+	}
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
@@ -64,14 +64,7 @@ func (s *catalogSnapshot) load(catalog fs.FS, source ApplicationSource, reserve 
 				continue
 			}
 		}
-		load := loadApplication
-		if binaryOnly {
-			load = loadBinaryApplication
-		} else if source == applications.SourceUploaded {
-			// Development fixtures still exercise the historical upload decoder.
-			load = loadPersistedApplication
-		}
-		application, script, err := load(catalog, id)
+		entry, err := loadCatalogEntry(catalog, id, policy)
 		if err != nil {
 			err = fmt.Errorf("load application %q: %w", id, err)
 			if reserve == nil {
@@ -80,30 +73,8 @@ func (s *catalogSnapshot) load(catalog fs.FS, source ApplicationSource, reserve 
 			skip(id, err)
 			continue
 		}
-		var cleanup []byte
-		if application.Uninstall != "" {
-			cleanup, err = fs.ReadFile(catalog, path.Join(applications.CatalogDir, id, application.Uninstall))
-			if err != nil {
-				err = fmt.Errorf("read uninstall script for %q: %w", id, err)
-				if reserve == nil {
-					return nil, err
-				}
-				skip(id, err)
-				continue
-			}
-		}
-		application.Source = source
-		s.byID[id] = application
-		s.sources[id] = catalog
-		s.scripts[id] = script
-		delete(s.uninstallScripts, id)
-		if application.Uninstall != "" {
-			// Managed files are removed by the installer after the custom hook.
-			if application.Container != nil {
-				cleanup = append([]byte("set -euo pipefail\n"), cleanup...)
-			}
-			s.uninstallScripts[id] = cleanup
-		}
+		entry.application.Source = source
+		s.byID[id] = entry
 	}
 	return skipped, nil
 }
@@ -113,5 +84,5 @@ func (s *catalogSnapshot) sort() {
 	for _, app := range s.byID {
 		s.sorted = append(s.sorted, app)
 	}
-	sort.Slice(s.sorted, func(i, j int) bool { return s.sorted[i].Name < s.sorted[j].Name })
+	sort.Slice(s.sorted, func(i, j int) bool { return s.sorted[i].application.Name < s.sorted[j].application.Name })
 }
