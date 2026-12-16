@@ -11,7 +11,7 @@ entry module, a view, styling, an icon, and the install-and-test loop.
 
 Build it inside a local Remote checkout. The `applications/` directory there is
 compiled into the binary, which gives the shortest edit loop. It stays out of
-Remote's history: [section 10](#10-ship-it) moves it to the marketplace.
+Remote's history: [section 10](#10-ship-it) explains release requirements.
 
 From the repository root:
 
@@ -219,22 +219,16 @@ If that is not what you see, [14 — Troubleshooting](14-troubleshooting.md).
 
 ## 10. Ship it
 
-Remote ships no applications. Publish it from
-[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
-instead, and remove it from your Remote checkout:
+This UI example is a local fixture. A marketplace release needs a
+[verified host or container executable](16-uploaded-packages.md).
+Keep the fixture out of Core commits.
 
-```bash
-# in a fork of remote-applications, with a Remote checkout in .core
-mv /path/to/remote.futrx/applications/open-in-cursor applications/o/open-in-cursor
-tools/marketplace check open-in-cursor
-git add applications/o/open-in-cursor
-git commit -m "Add Open in Cursor v1 to the application catalog"
-```
-
-Open a pull request that changes this one application. After it is merged and
-released, an administrator adds it from **Settings → Applications →
-Marketplace**. Until then, try it the way sections 6–9 do, in a local
-checkout, or deploy that working tree to QA with `npm run qa:deploy-local`.
+For a release with a supported executable, move the application into
+`applications/o/open-in-cursor/` in its private `remote-app-open-in-cursor`
+repository. Run `tools/check` there and submit a pull request. Maintainers
+build and validate the reviewed commit privately before publishing the
+compiled package and signed catalog. An administrator can then add the
+release from **Settings → Applications → Marketplace**.
 
 Remember that a `ui/` directory is frontend code running on the main origin
 with the SPA's privileges — it gets the same review as any other frontend

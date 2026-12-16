@@ -13,9 +13,7 @@ chats once the workspace holds a repository; Remote checks again after each
 agent run. Git runs only inside the project's container, never on the Remote
 server, so chats outside a project have no History drawer.
 
-See the [Git History usage](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#use),
-its [limits](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#limits),
-and [what it does not do](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#what-git-history-does-not-do).
+See [switching commits](marketplace-apps.md#git-history) and [Git History limits](marketplace-apps.md#git-history-limits).
 
 ## Related documentation
 

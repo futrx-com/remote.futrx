@@ -19,7 +19,7 @@ If this is your first session:
 4. [Send work, attach context, queue a follow-up, or answer an agent question](04-prompts-context-and-conversation.md).
 5. Open the result through [Files, Terminal, or application editors](05-files-terminal-and-application-editors.md).
 6. For a web app, use [Previews](06-previews.md).
-7. For a real signed-in website, use the [Browser application](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md).
+7. For a real signed-in website, use the [Browser application](marketplace-apps.md#browser).
 8. Use [Git History](08-git-history-and-restore.md) before or after risky changes.
 9. Use [Scheduled tasks](09-scheduled-tasks.md) when a project chat should work
    again later without keeping the browser open.
@@ -39,7 +39,7 @@ If this is your first session:
 | Run a command manually | [Files, Terminal, and application editors](05-files-terminal-and-application-editors.md) |
 | Open the browser IDE | [Files, Terminal, and application editors](05-files-terminal-and-application-editors.md) |
 | Preview a local web app | [Previews](06-previews.md) |
-| Let an agent use a website where I am signed in | [Browser application](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md) |
+| Let an agent use a website where I am signed in | [Browser application](marketplace-apps.md#browser) |
 | Inspect commits, prepare a recovery point, or switch versions | [Git history and restore](08-git-history-and-restore.md) |
 | Schedule, pause, edit, run, or delete future agent work | [Scheduled tasks](09-scheduled-tasks.md) |
 | Add secrets, share a project, set limits, or recover a container | [Project settings](09-project-settings.md) |
@@ -47,6 +47,8 @@ If this is your first session:
 | Follow a complete end-to-end recipe | [Everyday workflows](11-everyday-workflows.md) |
 | Diagnose a problem | [Troubleshooting](12-troubleshooting.md) |
 | Check whether a feature exists and who may use it | [Complete feature reference](13-feature-reference.md) |
+
+See [Marketplace applications](marketplace-apps.md) for installation, usage and troubleshooting.
 
 ## The application surfaces
 

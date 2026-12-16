@@ -111,16 +111,16 @@ run that uses them.
 | Application actions | Install a project application to add its chat actions | Available only while the application runs in that project |
 | Installable apps | Use the Applications page in Remote; an administrator adds applications to the server from **Settings → Applications → Marketplace** | App web routes check project membership and installation status |
 | Application agent workflows | An enabled app can start work in an existing chat, read its results, and offer its own commands to the agent | Requires the app's declared capabilities, a running installation, and the owner's current access; uses the chat's existing agent settings |
-| [Terminal](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/usage.md) | See the application guide | Application-owned shell lifecycle |
+| [Terminal](marketplace-apps.md#terminal) | See the application guide | Application-owned shell lifecycle |
 | [Git History](08-git-history-and-restore.md) | Install the application, then choose **History** | Project chats with a Git repository |
-| [Browser](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md) | Open the installed Browser app | Shared project Chromium |
+| [Browser](marketplace-apps.md#browser) | Open the installed Browser app | Shared project Chromium |
 | Inline media link | Open a supported workspace link from chat | Images, audio, video, PDF allowlist and full-screen viewer |
 | IDE file link | Open a validated workspace path from chat or Files | Path-contained redirect with optional exact `:line[:column]` |
 
 
 ## Scheduled tasks
 
-See the [Scheduled Tasks feature reference](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/usage.md).
+See the [Scheduled Tasks feature reference](marketplace-apps.md#scheduled-tasks).
 
 ## App previews
 
@@ -132,12 +132,12 @@ See the [Scheduled Tasks feature reference](https://github.com/futrx-com/remote-
 
 ## Browser application
 
-See the [Browser feature reference](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md#feature-reference).
+See the [Browser feature reference](marketplace-apps.md#browser).
 
 ## Git history
 
 See [Git history and restore](08-git-history-and-restore.md) and the
-[Git History application](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#use).
+[Git History application](marketplace-apps.md#git-history).
 
 ## Project settings
 

@@ -599,7 +599,7 @@ uninstall. Scheduled work uses the shared application agent runtime and its
 admission limits. Each Scheduled Tasks installation keeps at most 100
 definitions. Use `maxRuns` for bounded monitoring. The retired core scheduler’s
 deployment environment settings are no longer used. See the
-[application README](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/README.md).
+[application guide](../02-user-guide/marketplace-apps.md#scheduled-tasks).
 
 ## Health and recovery
 
