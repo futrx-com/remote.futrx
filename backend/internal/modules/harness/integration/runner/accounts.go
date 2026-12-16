@@ -203,8 +203,7 @@ func (s *accountStore) machine(home, workDir string) *Machine {
 	return machine
 }
 
-// accountScope uses the same project and conversation for reserving a home
-// and placing the login in it. Reservations already group by account.
+// accountScope identifies a pre-existing conversation home or a host run.
 func accountScope(id string, req service.RunRequest) string {
 	conversation := req.NativeConversationID
 	if conversation == "" {
@@ -213,26 +212,26 @@ func accountScope(id string, req service.RunRequest) string {
 	return harnessruntime.AccountHomeScope(id, req.ProjectID, conversation)
 }
 
-// homeFor creates, or reuses, the isolated home of saved for req, which is
-// one per account, project, and native conversation, so a fork resumes the
-// home its source session is in. It writes the saved login into it, keeping
-// the home's other files, links the default home's shared entries
-// (Home.Shared) into it, and copies in the host's Settings files for a run
-// on the host; a project run gets them as assets. A CLI found through HOME
-// (Home.ViaHOME) gets its home as Home.Dir inside the scope's folder, which
-// becomes the run's HOME, with the user home's other entries linked into
-// it.
-//
-// A home the hand-written Codex provider made kept the CLI home one folder
-// down, named Home.Dir, with the login and the conversation's sessions in
-// it; where that folder holds the login it is the home, so the
-// conversation goes on in it.
-func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential, grant string) (*accountHome, error) {
-	id := saved.AccountID
+// homeScope never searches another assignment. Existing conversations and
+// their forks stay with their native files, including nested Codex homes.
+// New project homes use a disjoint namespace, even for empty conversation IDs.
+func (s *accountStore) homeScope(req service.RunRequest, id, grant string) string {
 	if grant != "" {
 		id += ":" + grant
 	}
-	scope := accountScope(id, req)
+	legacy := accountScope(id, req)
+	if req.ProjectID == "" || !s.manifest.Home.ProjectScoped {
+		return legacy
+	}
+	old := filepath.Join(hostCLIHome(s.manifest, s.host), accountHomesDir, legacy)
+	if _, err := os.Lstat(old); !errors.Is(err, os.ErrNotExist) {
+		return legacy
+	}
+	return "project-" + harnessruntime.AccountHomeScope(id, req.ProjectID, "")
+}
+
+// homeFor prepares the selected account directory for the first writer.
+func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential, scope string) (*accountHome, error) {
 	sharedHome := hostCLIHome(s.manifest, s.host)
 	home := &accountHome{
 		host:      filepath.Join(sharedHome, accountHomesDir, scope),

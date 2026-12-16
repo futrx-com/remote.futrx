@@ -66,9 +66,10 @@ func manifest() adapter.Manifest {
 			SavedAccounts: true,
 		}}},
 		Home: adapter.Home{
-			Dir:    homeDir,
-			EnvVar: homeVariable,
-			Shared: []string{"AGENTS.md", "config.toml", "skills"},
+			ProjectScoped: true,
+			Dir:           homeDir,
+			EnvVar:        homeVariable,
+			Shared:        []string{"AGENTS.md", "config.toml", "skills"},
 		},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsDollarMention, Folders: []adapter.SkillFolder{

@@ -80,6 +80,9 @@ type Scope string
 // that keeps files beside its default home (Beside) runs that home with
 // EnvVar as the server has it.
 type Home struct {
+	// ProjectScoped permits concurrent sessions in one saved account home per
+	// project and assignment. Session IDs select the individual transcripts.
+	ProjectScoped bool
 	// Dir is the default home relative to the user's home folder, such as
 	// ".codex".
 	Dir string
