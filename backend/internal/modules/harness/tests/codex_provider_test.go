@@ -479,7 +479,7 @@ func TestCodexRunAttributesPlanLimitsToTheAccountThatRan(t *testing.T) {
 	}
 }
 
-func TestCodexAccountRunHomesSeparateChats(t *testing.T) {
+func TestCodexAccountRunHomesShareProject(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	codexInstallFakeContainerAppServer(t)
 	saved := codexChatLogin("personal")
@@ -495,8 +495,8 @@ func TestCodexAccountRunHomesSeparateChats(t *testing.T) {
 
 	first := codexRunAccountHome(t, provider, credentials, service.RunRequest{ConversationID: "chat-one", ProjectID: "project", Prompt: "hello"})
 	second := codexRunAccountHome(t, provider, credentials, service.RunRequest{ConversationID: "chat-two", ProjectID: "project", Prompt: "hello"})
-	if first.HostDir == second.HostDir || first.ContainerDir == second.ContainerDir {
-		t.Fatalf("chat account homes overlap: first %#v, second %#v", first, second)
+	if first.HostDir != second.HostDir || first.ContainerDir != second.ContainerDir {
+		t.Fatalf("project account homes differ: first %#v, second %#v", first, second)
 	}
 	access, ok := codex.Adapter{}.AccessOnly(saved, time.Now())
 	if !ok {

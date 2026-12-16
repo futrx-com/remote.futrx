@@ -470,10 +470,15 @@ the catalog load rather than shipping something the agent cannot read.
 
 Installing a project-scoped application publishes each skill to
 `/workspace/.agents/skills/<name>/SKILL.md` in that project's container, where
-the agent picks it up alongside the platform's own skills; uninstalling removes
-it again. Publishing is idempotent — a `.skill.sha256` marker beside the file
-means an unchanged skill is not re-pushed. Global-scope apps have no project
-workspace and publish nothing.
+the agent picks it up alongside the platform's own skills. Remote checks
+the file against its adjacent `.skill.sha256` marker and the publishing
+application's receipt in `/workspace/.agents/.remote-<id>.skills/`. Both
+survive project container replacement. Global installations publish no skills.
+
+Updates and automatic retries report conflicts for edited skills. Explicit
+uninstall deletes the managed `SKILL.md` and marker, including local edits.
+Other files in the directory survive. See
+[managed file cleanup](21-application-uninstall-scripts.md#managed-commands-and-project-skills).
 
 Ship a skill when using the application well requires knowledge the agent cannot
 infer from the container, and keep it to what an agent needs to act. It is not

@@ -700,6 +700,17 @@ func (s *AccountService) AcquireRun(ctx context.Context, id string) (RunCredenti
 // the provider can issue an access-only login. Callers without a private
 // home still wait for exclusive use of a rotating credential.
 func (s *AccountService) AcquireRunInHome(ctx context.Context, id, home string) (RunCredential, func(), error) {
+	return s.acquireRun(ctx, id, home, false)
+}
+
+// AcquireSession reserves a single native writer. Project-scoped adapters
+// coordinate credential writes separately from the duration of a turn.
+func (s *AccountService) AcquireSession(ctx context.Context, id, session string) (RunCredential, func(), error) {
+	return s.acquireRun(ctx, id, session, true)
+}
+
+// acquireRun reserves the writer before reading the latest saved credential.
+func (s *AccountService) acquireRun(ctx context.Context, id, home string, session bool) (RunCredential, func(), error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		s.mu.Lock()
@@ -707,10 +718,10 @@ func (s *AccountService) AcquireRunInHome(ctx context.Context, id, home string) 
 		s.mu.Unlock()
 	}
 	requestedHome := home
-	if id == "" || s.config.AccessOnly == nil {
+	if id == "" || (s.config.AccessOnly == nil && (!session || s.config.ExclusiveRotation)) {
 		home = ""
 	}
-	release, err := s.credentials.reserve(ctx, &s.mu, id, s.config.ExclusiveRotation, home)
+	release, err := s.credentials.reserve(ctx, &s.mu, id, s.config.ExclusiveRotation || session, home)
 	if err != nil {
 		return RunCredential{}, nil, err
 	}
@@ -728,7 +739,7 @@ func (s *AccountService) AcquireRunInHome(ctx context.Context, id, home string) 
 		if active != "" {
 			end()
 			release()
-			return s.AcquireRunInHome(ctx, active, requestedHome)
+			return s.acquireRun(ctx, active, requestedHome, session)
 		}
 		return RunCredential{}, func() { end(); release() }, nil
 	}
@@ -744,6 +755,16 @@ func (s *AccountService) AcquireRunInHome(ctx context.Context, id, home string) 
 		return RunCredential{}, nil, err
 	}
 	return saved, release, nil
+}
+
+// CurrentAccess re-reads a projection under the destination's write lock.
+// Callers hold an active reservation for this account.
+func (s *AccountService) CurrentAccess(ctx context.Context, id string) (RunCredential, error) {
+	if s.config.AccessOnly == nil {
+		return RunCredential{}, ErrRenewalRequired
+	}
+	run, _, err := s.currentAccess(ctx, id)
+	return run, err
 }
 
 // currentAccess hands out only a projected credential. Waiting is local to

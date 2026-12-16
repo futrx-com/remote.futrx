@@ -25,6 +25,7 @@ import (
 type Adapter struct{}
 
 var (
+	_ adapter.Multiplexer          = Adapter{}
 	_ adapter.ConcurrentLogin      = Adapter{}
 	_ adapter.RemoteHarnessAdapter = Adapter{}
 	_ adapter.ContextExporter      = Adapter{}
@@ -49,6 +50,9 @@ func (Adapter) Launch(run adapter.Run, _ adapter.LaunchContext) (adapter.LaunchS
 	}
 	return adapter.LaunchSpec{Args: args}, nil
 }
+
+// NewRouter shares one app-server across independent project sessions.
+func (Adapter) NewRouter() adapter.StreamRouter { return newServerRouter() }
 
 // NewProtocol returns the app-server protocol of one run.
 func (Adapter) NewProtocol(run adapter.Run) adapter.Protocol {

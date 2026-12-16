@@ -132,7 +132,7 @@ func TestStopLeftoversStopsOnlyBackendsAPreviousServerLeft(t *testing.T) {
 		t.Skip("leftover backends are found through /proc")
 	}
 	root := t.TempDir()
-	host := backendhost.New(root, hostCatalogOf(nil), backendhost.Options{})
+	host := backendhost.NewDevelopment(root, hostCatalogOf(nil), backendhost.Options{})
 
 	// A previous server's backend: its binary is in the host's bin folder and
 	// this process is not its parent.
@@ -179,7 +179,7 @@ func TestStopLeftoversStopsBackendsWhoseBinaryWasDeleted(t *testing.T) {
 		t.Skip("leftover backends are found through /proc")
 	}
 	root := t.TempDir()
-	host := backendhost.New(root, hostCatalogOf(nil), backendhost.Options{})
+	host := backendhost.NewDevelopment(root, hostCatalogOf(nil), backendhost.Options{})
 	path := filepath.Join(root, "bin", "replaced-0123456789ab")
 	hostCopyProcessFixture(t, path)
 	leftover := hostStartGrandchild(t, path)
@@ -196,7 +196,7 @@ func TestStopLeftoversStopsBackendsWhoseBinaryWasDeleted(t *testing.T) {
 }
 
 func TestStopLeftoversWithNothingLeftStopsNothing(t *testing.T) {
-	host := backendhost.New(t.TempDir(), hostCatalogOf(nil), backendhost.Options{})
+	host := backendhost.NewDevelopment(t.TempDir(), hostCatalogOf(nil), backendhost.Options{})
 	if stopped := host.StopLeftovers(); stopped != 0 {
 		t.Fatalf("StopLeftovers stopped %d processes on a fresh root, want 0", stopped)
 	}
@@ -205,7 +205,7 @@ func TestStopLeftoversWithNothingLeftStopsNothing(t *testing.T) {
 // After Shutdown nothing may start a backend again: not a request, not an
 // event, and not the background restorer, which calls the same Ensure.
 func TestHostLaunchesNothingAfterShutdown(t *testing.T) {
-	host := backendhost.New(t.TempDir(), hostCatalogOf(nil), backendhost.Options{})
+	host := backendhost.NewDevelopment(t.TempDir(), hostCatalogOf(nil), backendhost.Options{})
 	host.Shutdown()
 	spec := hostInstance("test-application", "instance-after-shutdown")
 	ctx := context.Background()

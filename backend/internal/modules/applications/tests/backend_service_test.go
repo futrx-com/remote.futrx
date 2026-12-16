@@ -14,8 +14,8 @@ import (
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
-// svcColdStartupHost refuses a backend start that is not given the compiler's
-// cold-build budget.
+// svcColdStartupHost checks that launches receive the full backend startup
+// deadline even when the request timeout is shorter.
 type svcColdStartupHost struct{ *svcRecordingHost }
 
 func (h *svcColdStartupHost) Ensure(ctx context.Context, instance api.Instance) (api.Descriptor, error) {

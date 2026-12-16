@@ -327,7 +327,7 @@ func (p *httpPolicy) set(err error) {
 	p.err = err
 }
 
-// httpPackages is an uploaded-package catalog.
+// httpPackages supplies a package catalog for transport tests.
 type httpPackages struct {
 	mu        sync.Mutex
 	packages  []service.PackageView
@@ -430,3 +430,5 @@ func httpCheckStatus(t *testing.T, label string, recorder *httptest.ResponseReco
 		t.Errorf("%s: status = %d, want %d: %s", label, recorder.Code, want, recorder.Body)
 	}
 }
+
+func (*httpBackendHost) RemoveApplicationCache(string) error { return nil }

@@ -3,7 +3,7 @@
 A web app running inside a project is reachable at an authenticated HTTPS
 preview URL, so you can open it in your own browser tab while the agent works.
 For a real website, a login, or a page the agent should drive, use the
-[Browser application](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md) instead.
+[Browser application](marketplace-apps.md#browser) instead.
 
 ## Before you begin
 
@@ -77,6 +77,6 @@ project membership, and on-demand TLS. See
 
 - [Previews and browser architecture](../03-platform/06-previews-and-browser.md)
 - [Files, Terminal, and application editors](05-files-terminal-and-application-editors.md)
-- [Browser application](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md)
+- [Browser application](marketplace-apps.md#browser)
 - [Projects and containers](../02-workspaces/03-projects-and-containers.md)
 - [Threat model](../threat-model.md)

@@ -169,3 +169,5 @@ func svcReentryEvent(name string) *api.Event {
 		Name: name, Version: 1,
 	}
 }
+
+func (*svcReentryHost) RemoveApplicationCache(string) error { return nil }

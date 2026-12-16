@@ -130,7 +130,7 @@ export const API_ROUTES = {
         .map(encodeURIComponent)
         .join("/")}`,
     marketplace: "/api/applications/marketplace",
-    /** Uploaded application packages: the writable half of the catalog. */
+    /** List stored releases or remove a package by ID. */
     packages: "/api/applications/packages",
     package: (packageId: string, uninstallInstalled: boolean) =>
       `/api/applications/packages/${encodeURIComponent(packageId)}${

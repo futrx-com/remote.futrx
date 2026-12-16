@@ -225,14 +225,32 @@ esac
 	}
 }
 
-// Each chat on a saved account runs in its own isolated home, on the host and
-// in the project container, holding that account's login.
-func TestClaudeAccountRunHomesSeparateChats(t *testing.T) {
+// Independent project chats reuse a single assigned account home.
+func TestClaudeAccountRunHomesShareProject(t *testing.T) {
 	provider, credentials := claudeNewAccountProjectProvider(t, "one", "uuid-one", "one@example.test")
 	first := claudeAccountHome(t, provider, credentials, service.RunRequest{ConversationID: "chat-one", ProjectID: "project"})
+	// Simulate Claude's auto memory below the CLI home selected inside
+	// the container. A second chat should see the same memory file.
+	container := t.TempDir()
+	memory := func(home provisioning.CredentialSpec) string {
+		args := strings.Split(claudeReadFile(t, filepath.Join(os.Getenv("FAKE_LXC_RECORD"), "args")), "\x00")
+		if !slices.Contains(args, "CLAUDE_CONFIG_DIR="+home.ContainerDir) {
+			t.Fatal("CLI launched outside its project account home")
+		}
+		return filepath.Join(container, home.ContainerDir, "projects", "-workspace", "memory", "MEMORY.md")
+	}
+	if err := os.MkdirAll(filepath.Dir(memory(first)), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(memory(first), []byte("use go test"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	second := claudeAccountHome(t, provider, credentials, service.RunRequest{ConversationID: "chat-two", ProjectID: "project"})
-	if first.HostDir == second.HostDir || first.ContainerDir == second.ContainerDir {
-		t.Fatalf("chat account homes overlap: first %#v, second %#v", first, second)
+	if claudeReadFile(t, memory(second)) != "use go test" {
+		t.Fatal("project memory missing in a new chat")
+	}
+	if first.HostDir != second.HostDir || first.ContainerDir != second.ContainerDir {
+		t.Fatalf("project account homes differ: first %#v, second %#v", first, second)
 	}
 	for _, home := range []provisioning.CredentialSpec{first, second} {
 		if identity := claudeHomeIdentity(t, home.HostDir); identity["account"] != "uuid-one" {

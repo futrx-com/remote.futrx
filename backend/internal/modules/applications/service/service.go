@@ -52,8 +52,7 @@ type Service struct {
 	visibility   *projectVisibility
 }
 
-// Registry provides the installable catalog loaded from embedded application
-// definitions.
+// Registry provides the validated catalog of installable applications.
 type Registry interface {
 	List() []Application
 	Get(id string) (Application, bool)
@@ -83,7 +82,7 @@ type Installer interface {
 	Expose(ctx context.Context, spec InstallSpec) error
 }
 
-// BackendHost compiles an application's backend/ source and runs it as a child
+// BackendHost runs a verified application executable as a child
 // process, one per instance, forwarding calls to it. It owns everything
 // go-plugin-facing, so the service layer never launches a process itself.
 //
@@ -91,10 +90,8 @@ type Installer interface {
 // checks that before calling, but a host that is asked anyway must not create
 // one.
 type BackendHost interface {
-	// Ensure builds the backend if no current binary is cached, starts a
-	// process for the instance, and returns the manifest-enriched descriptor.
-	// It is idempotent: a call against an already-running instance returns the
-	// descriptor established at connect time.
+	// Ensure reuses a matching instance process or starts the verified
+	// executable and returns its manifest-enriched descriptor.
 	Ensure(ctx context.Context, instance api.Instance) (api.Descriptor, error)
 	// Call forwards one request, starting the backend first if it is not
 	// running — which is what makes installed backends survive a server
@@ -108,10 +105,12 @@ type BackendHost interface {
 	Stop(ctx context.Context, instanceID string) error
 	// Remove stops the backend and deletes the instance's data directory.
 	Remove(ctx context.Context, instanceID string) error
-	// InvalidateApplication stops every process created from an application and
-	// prevents an in-flight launch from surviving a package replacement. The
-	// next call rebuilds against the registry's current source and manifest.
+	// InvalidateApplication retires existing processes and prevents an
+	// in-flight launch from using a superseded release. The next call resolves
+	// the current executable.
 	InvalidateApplication(applicationID string)
+	// RemoveApplicationCache stops stale processes and evicts shared binaries after package deletion.
+	RemoveApplicationCache(applicationID string) error
 }
 
 // EventSource is the process-wide stream of validated application and core
@@ -171,27 +170,21 @@ type ApplicationLifecyclePublisher interface {
 	PublishApplicationStopped(context.Context, string, string, string, string)
 }
 
-// PackageCatalog is the writable half of the catalog: the part backed by
-// uploaded packages on disk rather than by applications compiled into the binary.
-// A server without it still serves its built-in catalog and reports uploads
-// unavailable, which is what keeps the module optional rather than required.
+// PackageCatalog manages releases in the persistent package store. Services
+// without it can still read entries supplied by Registry.
 type PackageCatalog interface {
 	// Packages lists every stored package, including ones that failed to load
 	// — which is the only place the reason a package is missing from the
 	// catalog can be reported, so the listing is a view rather than the record.
 	Packages() []PackageView
-	// AddPackage validates an archive and adds or replaces the catalog entry
-	// it carries. It returns the record it stored — what the instances it
-	// touches are judged against is the service's to work out. It returns
-	// ErrPackageInvalid for a malformed archive and ErrPackageReserved for one
-	// whose id belongs to a built-in application.
+	// AddPackage validates and stores a release, reloads the catalog and
+	// reports whether an existing application was replaced.
 	AddPackage(upload applications.PackageUpload) (applications.PackageMutation, error)
 	// RemovePackage deletes a stored package and its catalog entry.
 	RemovePackage(id string) error
 }
 
-// Marketplace reads the signed public release index and opens the release
-// archives it lists.
+// Marketplace reads a verified release catalog and opens its archives.
 type Marketplace interface {
 	// Entries returns the verified index, keyed by application id.
 	Entries(ctx context.Context) (map[string]MarketplaceEntry, error)
@@ -216,9 +209,7 @@ type ProjectDirectory interface {
 // Clock returns the current unix time; injectable for tests.
 type Clock func() int64
 
-// Option configures optional service dependencies. Backend hosting is
-// optional because a server without a Go toolchain, or a build that ships no
-// backend applications, must still install and run everything else.
+// Option supplies an optional dependency to the applications service.
 type Option func(*settings)
 
 // settings collects what the options supply before New builds the parts of
@@ -254,10 +245,8 @@ func WithBackendHost(host BackendHost) Option {
 	}
 }
 
-// WithPackageCatalog enables uploading application packages. Without it the
-// catalog is exactly what the binary was built with, and the package routes
-// report the module unavailable — which is the right answer for a server
-// whose state directory is not writable.
+// WithPackageCatalog enables package listing, replacement and removal. Without
+// it the package routes report that management is unavailable.
 func WithPackageCatalog(packages PackageCatalog) Option {
 	return func(s *settings) {
 		if packages != nil {
@@ -266,7 +255,7 @@ func WithPackageCatalog(packages PackageCatalog) Option {
 	}
 }
 
-// WithMarketplace supplies the signed public release index. Without it the
+// WithMarketplace supplies the signed binary catalog. Without it the
 // marketplace routes report the marketplace unavailable.
 func WithMarketplace(client Marketplace) Option {
 	return func(s *settings) {
@@ -447,7 +436,7 @@ func New(
 		installs:     installs,
 		installRuns:  &installRuns{ctx: config.installRunsContext, inventory: inv, installs: installs},
 		upgrades:     upgrades,
-		restores:     &restorer{inventory: inv, installer: installer, backends: backends},
+		restores:     &restorer{inventory: inv, installer: installer, projects: projects, backends: backends},
 		packages:     packages,
 		marketplace:  &marketplace{client: config.marketplace, inventory: inv, packages: packages, upgrades: upgrades},
 		background:   &backgroundRestorer{inventory: inv, backends: backends},
@@ -571,9 +560,8 @@ func (s *Service) CallBackend(ctx context.Context, id string, request api.Reques
 	return s.backends.call(ctx, id, request, backendCaller(caller))
 }
 
-// RestoreBackend restores an already-running installation after a host restart
-// or child crash. It uses the normal startup deadline, which includes a cold
-// generated-module build, rather than the shorter per-request API deadline.
+// RestoreBackend starts a previously running backend with the startup
+// deadline, independent of the timeout for individual calls.
 func (s *Service) RestoreBackend(ctx context.Context, id string) error {
 	return s.backends.restore(ctx, id)
 }
@@ -629,15 +617,13 @@ func (s *Service) AgentTurnsForInstance(id string) api.AgentTurns {
 	return &instanceAgentTurns{turns: s.agentTurns, instanceID: id}
 }
 
-// Packages lists the uploaded application packages this server stores.
+// Packages lists stored application packages and their installed copies.
 func (s *Service) Packages(ctx context.Context) ([]PackageView, error) {
 	return s.packages.list(ctx)
 }
 
-// RemovePackage deletes an uploaded package.
-//
-// It returns the copies it uninstalled on the way, so the caller can report
-// what actually happened rather than just that the package is gone.
+// RemovePackage deletes a stored package and returns any instances removed at
+// the caller’s request.
 func (s *Service) RemovePackage(ctx context.Context, req RemovePackageRequest) ([]PackageInstall, error) {
 	return s.packages.remove(ctx, req)
 }
@@ -658,12 +644,9 @@ func (s *Service) ApplyMarketplace(ctx context.Context, caller coreaccess.Caller
 	return s.marketplace.apply(ctx, id, version, caller.Email)
 }
 
-// UpgradeOutdated reinstalls running copies whose container side is older than
-// the catalog. A Remote release can change an application's container program
-// without anyone starting it; without this, a backend compiled from the new
-// source would keep talking to the old program until that copy happened to be
-// restarted. Copies in project containers that are not running are left to
-// UpgradeProject, which runs when their container next starts.
+// UpgradeOutdated reconciles running copies with the catalog after startup.
+// This brings container commands up to date after an offline package migration
+// or an interrupted upgrade. Stopped copies catch up on start.
 func (s *Service) UpgradeOutdated(ctx context.Context) []UpgradeOutcome {
 	return s.upgrades.outdated(ctx)
 }
@@ -683,8 +666,8 @@ func (s *Service) RestoreProject(ctx context.Context, projectID string) error {
 	return s.restores.project(ctx, projectID)
 }
 
-// UIAsset returns one embedded application UI asset. Authentication and response
-// delivery remain transport responsibilities.
+// UIAsset reads a browser extension asset from the current catalog. The
+// transport handles authentication and caching.
 func (s *Service) UIAsset(applicationID, assetPath string) ([]byte, bool) {
 	return s.inventory.registry.UIAsset(applicationID, assetPath)
 }

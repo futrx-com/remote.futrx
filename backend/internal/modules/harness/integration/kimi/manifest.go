@@ -62,7 +62,7 @@ func manifest() adapter.Manifest {
 			Credentials:   adapter.Credentials{Directory: credentialsDir, AuthPolicy: adapter.ManagedOAuth(), Env: []string{globalOAuthHost, globalBaseURL}, Settings: []string{configFile}},
 			SavedAccounts: true,
 		}}},
-		Home:  adapter.Home{Dir: homeDir, EnvVar: homeVariable, Shared: []string{skillsDir}},
+		Home:  adapter.Home{ProjectScoped: true, Dir: homeDir, EnvVar: homeVariable, Shared: []string{skillsDir}},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{
 			{Root: adapter.SkillRootWorkspace, Path: ".kimi-code/" + skillsDir},

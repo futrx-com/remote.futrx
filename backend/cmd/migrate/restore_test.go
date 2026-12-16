@@ -20,8 +20,6 @@ import (
 	"testing/fstest"
 
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
-
-	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
 // marketplace is a signed release index served from disk, in the layout of
@@ -191,14 +189,13 @@ func TestRestoreMarketplaceApplicationsKeepsInstalledVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"hello-remote", "terminal"} {
-		app, ok := registry.Get(id)
-		if !ok || app.Version != shipped[id] || app.Source != applications.SourceUploaded {
-			t.Errorf("%s did not load from the package store at %s: %+v", id, shipped[id], app)
+		if _, ok := registry.Get(id); ok {
+			t.Errorf("%s from the historic source restore must wait for the offline binary migration", id)
 		}
 	}
 	for _, pkg := range registry.Packages() {
-		if pkg.Error != "" {
-			t.Errorf("package %s does not load: %s", pkg.ID, pkg.Error)
+		if !strings.Contains(pkg.Error, "verified binary release") {
+			t.Errorf("expected a pending migration for %s: %s", pkg.ID, pkg.Error)
 		}
 		if pkg.ID == "hello-remote" && (pkg.SHA256 != sums["hello-remote"] || pkg.Filename != "hello-remote-14.zip" || pkg.Size == 0) {
 			t.Errorf("hello-remote metadata does not describe the release: %+v", pkg.Package)

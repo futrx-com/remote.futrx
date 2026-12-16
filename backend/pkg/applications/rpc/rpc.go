@@ -1,16 +1,7 @@
-// Package rpc carries an applications.Backend across the process boundary.
-//
-// It is the only part of the backend SDK that depends on hashicorp/go-plugin,
-// which is why it is separate from applications itself: the server's service
-// layer speaks about backends using applications's types alone, while this
-// package is imported by the two ends that actually own a socket — a backend's
-// main() and the host that launches it.
-//
-// The transport is go-plugin's net/rpc mode rather than gRPC. Backends are Go
-// programs compiled from the application catalog, so there is nothing for a
-// language-neutral protocol to buy, and net/rpc keeps a backend's dependencies
-// to this SDK and the standard library. Moving to gRPC later is a change to
-// this package and a recompile of the catalog, not a change to applications.
+// Package rpc carries applications.Backend calls between Remote and the
+// precompiled host program using hashicorp/go-plugin in net/rpc mode. The
+// release builder and server must agree on this protocol. The application
+// service uses the SDK types without importing the transport.
 package rpc
 
 import (

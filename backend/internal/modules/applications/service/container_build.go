@@ -14,15 +14,10 @@ type containerBuildTarget struct {
 	target  string
 }
 
-// containerBuildScript returns the provisioning program for an application's
-// backend/container/ source: fetch a Go toolchain for the container's own
-// architecture, build the application's commands, install them, and record the
-// build so that doing it again is free.
-//
-// This is generated rather than shipped because it was identical in every
-// application that had one, down to a hand-copied Go version that had already
-// drifted between them. An application supplies Go source; the shell is the
-// server's to write.
+// containerBuildScript generates the development installer for
+// backend/container/ source. It installs the pinned Go toolchain and builds
+// the commands on the target architecture. Runtime releases use
+// installPrograms with verified binaries.
 func containerBuildScript(applicationID, buildVersion string, commands []string) []byte {
 	marker := fmt.Sprintf("%s/%s.build", applications.ContainerBuildMarkerDir, applicationID)
 
@@ -50,8 +45,7 @@ if [ "$(cat "$APP_BUILD_MARKER" 2>/dev/null || true)" != "$APP_BUILD_VERSION" ];
 				" -ldflags \"-s -w -X main.version=$APP_BUILD_VERSION\""+
 				" -o %s %s)\n",
 			output, shellQuote(build.target))
-		fmt.Fprintf(&out, "  install -m 0755 %s %s\n",
-			output, shellQuote("/usr/local/bin/"+build.command))
+		writeContainerCommand(&out, applicationID, build.command, output)
 	}
 	fmt.Fprintf(&out, `
   mkdir -p %s

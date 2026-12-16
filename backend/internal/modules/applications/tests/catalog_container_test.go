@@ -16,6 +16,7 @@ import (
 	"testing/fstest"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/containerinstall"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
@@ -345,5 +346,43 @@ func TestInfraPayloadLeavesLegacyScriptsUnchanged(t *testing.T) {
 	_, got, err := catalogLoadOne(payloadCatalog(nil, original), "example")
 	if err != nil || !bytes.Equal(got, original) {
 		t.Fatalf("legacy script changed: %s, %v", got, err)
+	}
+}
+
+func TestCommandCleanupRetriesCustomHook(t *testing.T) {
+	catalog, err := service.NewCatalog(fstest.MapFS{
+		"applications/example/application.json":          catalogFile(`{"name":"Example","version":"1","scopes":["project"],"uninstall":"infra/uninstall.sh"}`),
+		"applications/example/infra/uninstall.sh":        catalogFile("test -f allow || exit 1\nexit 0"),
+		"applications/example/backend/container/main.go": catalogFile(validBackendMain),
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, ok := catalog.Get("example")
+	if !ok {
+		t.Fatal("missing example")
+	}
+	dir := t.TempDir()
+	runner := &managedRunner{newFakeRunner("project"), dir}
+	installer := containerinstall.New(runner, catalog, nil)
+	spec := service.InstallSpec{Application: app, Instance: applications.Instance{Scope: applications.ScopeProject, ContainerName: "project", ApplicationID: app.ID}}
+	marker := filepath.Join(dir, "receipts", "example.build")
+	if err := os.Mkdir(filepath.Dir(marker), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeBinaryFixture(t, filepath.Dir(marker), "example.build", []byte("fixture"))
+	run := func() error { return installer.Uninstall(t.Context(), spec) }
+	if err := run(); err == nil {
+		t.Fatal("ignored hook failure")
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatal("cleanup ran before successful hook")
+	}
+	writeBinaryFixture(t, dir, "allow", nil)
+	if err := run(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatal("exit 0 skipped generated cleanup")
 	}
 }

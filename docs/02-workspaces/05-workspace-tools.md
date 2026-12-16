@@ -61,22 +61,22 @@ Important behavior:
 
 ## File manager
 
-See the [File Manager architecture](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/architecture.md).
+See the [File Manager architecture](../02-user-guide/marketplace-apps.md#file-manager).
 
 ## Terminal
 
-See the [Terminal architecture](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/architecture.md).
+See the [Terminal architecture](../02-user-guide/marketplace-apps.md#terminal).
 
 ## Git history
 
-See the [Git History application](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md).
+See the [Git History application](../02-user-guide/marketplace-apps.md#git-history).
 Its drawer appears in a project chat once the workspace holds a repository,
 and is checked again after each agent run through the `chat.run.finished`
 extension event and `remote.ui.refreshVisibility()`.
 
 ## Scheduled tasks
 
-See the [Scheduled Tasks workspace integration](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/architecture.md).
+See the [Scheduled Tasks workspace integration](../02-user-guide/marketplace-apps.md#scheduled-tasks).
 
 ## Application web routes and workspace links
 
@@ -95,10 +95,6 @@ line and column. Without one, the file downloads.
 ## Code map
 
 - Upload handler: [`backend/internal/modules/workspacefiles/transport/uploads.go`](../../backend/internal/modules/workspacefiles/transport/uploads.go)
-- File Manager application: [`applications/file-manager/`](https://github.com/futrx-com/remote-applications/tree/main/applications/f/file-manager/)
 - Shared chat file retrieval: [`backend/internal/modules/workspacefiles/service/service.go`](../../backend/internal/modules/workspacefiles/service/service.go)
-- Terminal application: [`applications/terminal/`](https://github.com/futrx-com/remote-applications/tree/main/applications/t/terminal/)
 - Extension drawer host: [`frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx`](../../frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx)
-- Git History application: [`applications/git-history/`](https://github.com/futrx-com/remote-applications/tree/main/applications/g/git-history/)
 - Application web routes: [`backend/internal/modules/applications/transport/web.go`](../../backend/internal/modules/applications/transport/web.go)
-- Schedules UI: [`applications/scheduled-tasks/ui/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/ui/)

@@ -61,7 +61,7 @@ provider-home mounts.
 
 ## Schedule a monitor and walk away
 
-See the [Scheduled Tasks workflows](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/usage.md).
+See the [Scheduled Tasks workflows](marketplace-apps.md#scheduled-tasks).
 
 ## Give an agent a signed-in website
 
@@ -132,7 +132,7 @@ Force restart is driven by the host, so it can recover a container that cannot r
 
 ## Download a deliverable
 
-See the [File Manager usage](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/usage.md).
+See the [File Manager usage](marketplace-apps.md#file-manager).
 
 ## Keep the laptop lightweight
 

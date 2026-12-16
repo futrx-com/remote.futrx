@@ -1,9 +1,6 @@
-// Package runner runs harness CLIs through their adapters. A Session drives
-// one process: it writes what the adapter's Protocol produces to the CLI's
-// stdin, feeds every stdout line to the Protocol and the Lifecycle, sends
-// later input, and reports how the process ended. A Machine is what adapters
-// get to run their CLI and read its files outside a run. Nothing here knows
-// any particular CLI.
+// Package runner runs harness CLIs through their adapters. Each Session
+// drives one protocol over a dedicated process or a routed connection.
+// A Machine lets adapters run their CLI and read its files outside a run.
 package runner
 
 import (
@@ -20,15 +17,15 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
 )
 
-// Session is one running harness process. Once the run has nothing left to
-// do (adapter.Lifecycle.Settled), it closes the CLI's input so the CLI
-// exits. Its methods are safe to call from any goroutine.
+// Session closes its input when its foreground and background work ends.
+// Its methods are safe to call from any goroutine.
 type Session struct {
 	harness   adapter.RemoteHarnessAdapter
 	run       adapter.Run
 	protocol  adapter.Protocol
 	lifecycle *adapter.Lifecycle
 	cmd       *exec.Cmd
+	client    *processClient
 	input     *stdinWriter
 	report    func(Update)
 	stderr    *tailBuffer
@@ -101,25 +98,31 @@ func Start(ctx context.Context, cmd *exec.Cmd, harness adapter.RemoteHarnessAdap
 	for _, option := range options {
 		option(s)
 	}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if cmd.WaitDelay == 0 {
-		// A background child holding stderr must not keep Wait from
-		// returning once the CLI itself has exited.
-		cmd.WaitDelay = converseGrace
+	var stream io.Reader
+	if s.client != nil {
+		s.input = newStdinWriter(s.client)
+	} else {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		if cmd.WaitDelay == 0 {
+			// A background child holding stderr must not keep Wait from
+			// returning once the CLI itself has exited.
+			cmd.WaitDelay = converseGrace
+		}
+		pipe, err := cmd.StdinPipe()
+		if err != nil {
+			return nil, err
+		}
+		stdout, err := cmd.StdoutPipe()
+		if err != nil {
+			return nil, err
+		}
+		cmd.Stderr = s.stderr
+		if err := cmd.Start(); err != nil {
+			return nil, fmt.Errorf("start %s: %w", harness.Manifest().ID, err)
+		}
+		s.input = newStdinWriter(pipe)
+		stream = stdout
 	}
-	pipe, err := cmd.StdinPipe()
-	if err != nil {
-		return nil, err
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, err
-	}
-	cmd.Stderr = s.stderr
-	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("start %s: %w", harness.Manifest().ID, err)
-	}
-	s.input = newStdinWriter(pipe)
 	go s.input.run()
 
 	s.mu.Lock()
@@ -131,13 +134,15 @@ func Start(ctx context.Context, cmd *exec.Cmd, harness adapter.RemoteHarnessAdap
 		s.mu.Unlock()
 		s.Stop()
 		s.input.stop()
-		_ = cmd.Wait()
+		if s.client == nil {
+			_ = cmd.Wait()
+		}
 		return nil, err
 	}
 	s.apply(output)
 	s.mu.Unlock()
 
-	go s.read(stdout)
+	go s.read(stream)
 	if poller, ok := s.protocol.(adapter.JobPoller); ok {
 		go s.pollJobs(poller)
 	}
@@ -225,8 +230,12 @@ func (s *Session) interrupt() bool {
 	return true
 }
 
-// Stop kills the whole process group at once, background jobs included.
+// Stop detaches a shared connection or kills the dedicated process group.
 func (s *Session) Stop() {
+	if s.client != nil {
+		_ = s.client.Close()
+		return
+	}
 	if s.cmd.Process != nil {
 		_ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL)
 	}
@@ -258,17 +267,25 @@ func (s *Session) Failure() (adapter.Failure, bool) {
 // a Finisher report what it held, then reaps the process and records the
 // outcome.
 func (s *Session) read(stdout io.Reader) {
-	reader := bufio.NewReaderSize(stdout, 64<<10)
-	for {
-		line, err := reader.ReadBytes('\n')
-		switch {
-		case len(line) > maxLineBytes:
-			s.report(Update{Err: ErrLineTooLong})
-		case len(line) > 0:
+	var waitErr error
+	if s.client != nil {
+		for line := range s.client.inbox {
 			s.decode(trimNewline(line))
 		}
-		if err != nil {
-			break
+		waitErr = s.client.err
+	} else {
+		reader := bufio.NewReaderSize(stdout, 64<<10)
+		for {
+			line, err := reader.ReadBytes('\n')
+			switch {
+			case len(line) > maxLineBytes:
+				s.report(Update{Err: ErrLineTooLong})
+			case len(line) > 0:
+				s.decode(trimNewline(line))
+			}
+			if err != nil {
+				break
+			}
 		}
 	}
 	if finisher, ok := s.protocol.(adapter.Finisher); ok {
@@ -278,7 +295,10 @@ func (s *Session) read(stdout io.Reader) {
 		s.apply(output)
 		s.mu.Unlock()
 	}
-	s.finish(s.cmd.Wait())
+	if s.client == nil {
+		waitErr = s.cmd.Wait()
+	}
+	s.finish(waitErr)
 }
 
 // decode hands one line to the Protocol and applies what it returns, then
@@ -376,6 +396,9 @@ func (s *Session) apply(output adapter.Output) {
 // signalInterrupt sends SIGINT to the process group and records the
 // interrupt. The caller holds s.mu.
 func (s *Session) signalInterrupt(input adapter.Input) error {
+	if s.client != nil {
+		return adapter.ErrInputUnsupported
+	}
 	if err := syscall.Kill(-s.cmd.Process.Pid, syscall.SIGINT); err != nil {
 		return err
 	}

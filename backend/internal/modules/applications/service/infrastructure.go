@@ -32,9 +32,9 @@ func validateInfraScriptPath(scriptPath, operation string) error {
 
 // loadApplicationInfrastructure discovers and prepares an application's
 // container-side capability. An explicit manifest path is required to exist.
-// backend/container/ generates a build script and may stand alone or run before
-// a custom infra script. A preinstall script runs before both.
-func loadApplicationInfrastructure(catalog fs.FS, root, applicationID, applicationVersion, configuredPath string, preinstall []byte) (applicationInfrastructure, error) {
+// Preinstall runs first, followed by managed command installation and then
+// the optional custom script. Only development trees build from source.
+func loadApplicationInfrastructure(catalog fs.FS, root, applicationID, applicationVersion, configuredPath string, preinstall []byte, programs map[string][]byte) (applicationInfrastructure, error) {
 	installPath := configuredPath
 	if installPath == "" {
 		installPath = applications.DefaultInstallScript
@@ -50,9 +50,19 @@ func loadApplicationInfrastructure(catalog fs.FS, root, applicationID, applicati
 		return applicationInfrastructure{}, fmt.Errorf("read install script %q: %w", installPath, err)
 	}
 
-	container, err := packContainerSource(catalog, root, applicationID)
-	if err != nil {
-		return applicationInfrastructure{}, fmt.Errorf("container source: %w", err)
+	var container *containerSource
+	if len(programs) > 0 {
+		container, err = packContainerFiles(programs, "bin/container", true)
+		if err != nil {
+			return applicationInfrastructure{}, fmt.Errorf("container binaries: %w", err)
+		}
+	} else if programs == nil {
+		// Only development trees lack a verified command map. A signed
+		// host-only release has an empty map and needs no container build.
+		container, err = packContainerSource(catalog, root, applicationID)
+		if err != nil {
+			return applicationInfrastructure{}, fmt.Errorf("container source: %w", err)
+		}
 	}
 	if container == nil {
 		script, err = withInfraPayload(catalog, root, withPreinstall(preinstall, script))
@@ -65,14 +75,22 @@ func loadApplicationInfrastructure(catalog fs.FS, root, applicationID, applicati
 		}, nil
 	}
 	if _, err := fs.Stat(catalog, path.Join(root, "infra", "payload.tar.gz")); err == nil {
+		if len(programs) > 0 {
+			return applicationInfrastructure{}, fmt.Errorf("bin/container and infra/payload.tar.gz cannot both be present")
+		}
 		return applicationInfrastructure{}, fmt.Errorf("backend/container and infra/payload.tar.gz cannot both be present")
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return applicationInfrastructure{}, fmt.Errorf("inspect infra payload: %w", err)
 	}
 
 	buildVersion := deriveContainerBuildVersion(applicationVersion, container.digest)
-	prologue := containerBuildScript(applicationID, buildVersion, container.commands)
-	combined := withPreinstall(preinstall, append(prologue, script...))
+	var combined []byte
+	if len(programs) > 0 {
+		combined = installPrograms(applicationID, buildVersion, container.commands, preinstall, script)
+	} else {
+		prologue := containerBuildScript(applicationID, buildVersion, container.commands)
+		combined = withPreinstall(preinstall, append(prologue, script...))
+	}
 	return applicationInfrastructure{
 		installPath: installPath,
 		script:      stageInfraPayload(container.payload, combined),
@@ -84,8 +102,8 @@ func loadApplicationInfrastructure(catalog fs.FS, root, applicationID, applicati
 	}, nil
 }
 
-// deriveContainerBuildVersion names a container build after the application
-// version and the first 16 hex digits of the source digest.
+// deriveContainerBuildVersion combines the optional manifest version with the
+// first 16 hex digits of the container payload input digest.
 func deriveContainerBuildVersion(applicationVersion, digest string) string {
 	if applicationVersion == "" {
 		return digest[:16]

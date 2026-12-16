@@ -73,7 +73,7 @@ func (m *credentialManager) committed(prev, next AccountSet) {
 	}
 }
 
-// blocks prevents two CLIs from writing the same home, including native forks.
+// blocks protects a native session or a legacy exclusive home.
 func (r *accountRuns) blocks(home string) bool {
 	return r != nil && (home == "" || r.homes[""] || r.homes[home])
 }
@@ -86,7 +86,7 @@ func (m *credentialManager) notify() {
 	}
 }
 
-// reserve serializes writes to a home. A host renewal can outlive the
+// reserve serializes writers with the same key. A host renewal can outlive the
 // last cancelled chat, so unscoped operations must wait for it as well.
 func (m *credentialManager) reserve(ctx context.Context, mu *sync.Mutex, id string, exclusive bool, home string) (func(), error) {
 	mu.Lock()

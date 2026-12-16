@@ -159,3 +159,109 @@ func TestHostRunnerSkipsWorkspaceOnlyFolders(t *testing.T) {
 		}
 	}
 }
+
+func TestPrecompiledApplicationsRunOnceDuringOfflineUpgrade(t *testing.T) {
+	dir := t.TempDir()
+	const id = "precompiled-applications"
+	// Isolate this release from the unrelated MiniMax migration.
+	if err := os.Mkdir(filepath.Join(dir, "host-migrations"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "host-migrations", "minimax-to-withcodex.done"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	run := func(_ context.Context, script string, env []string) error {
+		if !strings.Contains(script, "./cmd/migrate/releases/0.50.0") || !slices.Contains(env, "DATA_DIR="+dir) {
+			t.Fatal(script, env)
+		}
+		calls++
+		if calls == 1 {
+			return errors.New("unavailable")
+		}
+		return nil
+	}
+	for _, tc := range []struct {
+		version       string
+		offline, want bool
+	}{{"0.49.9", true, false}, {"0.50.0", false, false}, {"0.50.0", true, true}, {"", true, true}} {
+		r, err := newHostRunner(run, tc.version, dir, tc.offline)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.ContainsFunc(r.migrations, func(m migration) bool { return m.id == id }) != tc.want {
+			t.Fatal(tc)
+		}
+		if !tc.want {
+			continue
+		}
+		// This retry test exercises only the application step.
+		r.migrations = slices.DeleteFunc(r.migrations, func(m migration) bool { return m.id != id })
+		if calls == 0 {
+			if err := r.Apply(t.Context()); err == nil {
+				t.Fatal("failed migration marked complete")
+			}
+		}
+		if err := r.Apply(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("expected one failure and one success, got %d calls", calls)
+	}
+}
+
+func TestLegacyChatTokensStartAt051AndKeepTheirReceipt(t *testing.T) {
+	dir := t.TempDir()
+	receipts := filepath.Join(dir, "host-migrations")
+	if err := os.Mkdir(receipts, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"minimax-to-withcodex", "precompiled-applications"} {
+		if err := os.WriteFile(filepath.Join(receipts, name+".done"), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	calls := 0
+	run := func(_ context.Context, script string, env []string) error {
+		if !strings.Contains(script, "./cmd/migrate/releases/0.51.0 --apply") {
+			t.Fatal(script)
+		}
+		calls++
+		return nil
+	}
+	for _, tc := range []struct {
+		version  string
+		offline  bool
+		selected bool
+		calls    int
+	}{
+		{"0.50.0", true, false, 0},
+		{"0.50.9", true, false, 0},
+		{"0.51.0", false, false, 0},
+		{"0.51.0", true, true, 1},
+		{"0.51.1", true, true, 1},
+		{"", true, true, 1},
+	} {
+		r, err := newHostRunner(run, tc.version, dir, tc.offline)
+		if err != nil {
+			t.Fatal(err)
+		}
+		selected := slices.ContainsFunc(r.migrations, func(m migration) bool { return m.id == "legacy-chat-tokens" })
+		if selected != tc.selected {
+			t.Fatalf("target %q offline=%t selected=%t", tc.version, tc.offline, selected)
+		}
+		if !tc.offline {
+			continue
+		}
+		if err := r.Apply(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if calls != tc.calls {
+			t.Fatalf("after upgrading to %q ran cleanup %d times, want %d", tc.version, calls, tc.calls)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(receipts, "legacy-chat-tokens.done")); err != nil {
+		t.Fatal(err)
+	}
+}

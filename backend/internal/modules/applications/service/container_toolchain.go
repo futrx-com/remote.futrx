@@ -8,18 +8,15 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
-// containerGoBootstrapTemplate installs the pinned Go toolchain inside a
-// container. ContainerGoBootstrap fills in its placeholders.
+// containerGoBootstrapTemplate supplies the toolchain installer for
+// development container builds.
 //
 //go:embed container_go_bootstrap.sh
 var containerGoBootstrapTemplate string
 
-// ContainerGoBootstrap returns the shell fragment of a generated container
-// build that installs Go constants.ApplicationContainerGoVersion under goRoot
-// unless that version is already there. It downloads the toolchain module ZIP
-// for the container's architecture once, refuses it unless it hashes to that
-// architecture's digest in moduleSHA256, and swaps it in under a lock, so a
-// failed or interrupted attempt leaves the previous toolchain in place.
+// ContainerGoBootstrap prepares the pinned development toolchain under goRoot.
+// It verifies the architecture-specific ZIP digest and swaps versions under a
+// lock so an interrupted download preserves the previous installation.
 func ContainerGoBootstrap(goRoot string, moduleSHA256 map[string]string) string {
 	var cases strings.Builder
 	for _, arch := range []string{"amd64", "arm64"} {

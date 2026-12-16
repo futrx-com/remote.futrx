@@ -9,15 +9,10 @@ There is no sandbox, and none is implied. A `ui/` directory can:
 - call any Remote API endpoint as the signed-in user;
 - read `localStorage`, and anything else same-origin JavaScript can reach.
 
-What it cannot do is get there without trusted package admission. Remote
-ships no applications; each one is a marketplace release, reviewed in a pull
-request to `futrx-com/remote-applications`, published in a signed index, and
-added to a server only by an administrator, an account that is already allowed
-to install server-wide infrastructure and admit application code. Assets
-compiled into a local or QA build by `//go:embed` come from that build. Someone
-who can add a `ui/` directory there can already ship arbitrary frontend code by
-editing `frontend/src`; an administrator adding a release is making the same
-trust decision at runtime.
+Remote ships no applications. Administrators select reviewed, signed
+precompiled packages. Their UI assets run with the same authority as code
+in `frontend/src`. A signature authenticates the release, so administrators
+must trust its publisher and review process.
 
 **Therefore: review a `ui/` change in a marketplace pull request exactly as any
 other frontend change, and add only releases you trust.** That is the
@@ -41,7 +36,7 @@ session.
 | Global app management is admin-only | `requireAdmin` | Server-wide infrastructure |
 | A project member cannot touch another project's app | `ensureProject` | Ownership re-checked per request |
 | Secrets are not echoed to the UI | `View` / `envPublic` | Secret env values are redacted outside the credentials route |
-| Only validated catalog source becomes a backend | `registry_backend.go` for compiled-in applications and stored packages | the `backend/` root must be `package main`; child host packages share Remote's generated module; host `go.mod`, `go.sum`, `go.work`, and `go.work.sum` files are refused; `backend/container/` is excluded |
+| Only verified executables run as backends | `service/programs.go` | Runtime admission requires a signed archive and reload checks hashes, platform and static ELF format |
 | A backend cannot act as its caller | `internal/modules/applications/transport/backend.go:forwardableHeaders` | `Cookie` and `Authorization` are withheld; the caller is supplied separately |
 | A backend's caller cannot be forged | `internal/modules/applications/service/service.go:CallBackend` | `Request.Caller` is overwritten with the session's identity |
 | A stopped app's backend is unreachable | `Service.backendSpec` | `409` rather than a silent start |
@@ -50,9 +45,10 @@ session.
 
 ## Application backends
 
-A backend is Go source from the catalog, compiled by the server and run as a
-**child of the server process**. That is a bigger capability than a `ui/`
-directory, and it is worth being explicit about it.
+A backend runs as a **child of the server process**. Remote runs a verified
+`bin/host` from the [signed marketplace](16-uploaded-packages.md#using-a-compiled-release-feed).
+Review the source and build pipeline before approving the release. A signature
+authenticates what the publisher shipped and cannot establish that it is safe.
 
 ### What a backend can do
 
@@ -69,10 +65,9 @@ backend costs one call — not for containment.
 
 ### What admits it
 
-The same authority boundary as a `ui/`: **marketplace review plus an
-administrator adding the release**, or the build. A release's backend source
-passes the same validator before it joins the live catalog; compiled-in backend
-source arrives through a commit and `//go:embed`. There is no loose runtime backend directory.
+A maintainer reviews the application source and publisher build. The server
+accepts only signed marketplace releases. It rejects packages
+with backend source and has no compiler fallback.
 
 **Therefore: review a new or edited `backend/` exactly as you would review
 `internal/`.** It is not "an app's config", it is server code that will run
@@ -229,12 +224,10 @@ further:
   change the base image, and run an install script as root in a container.
   Adding a release is inside that authority, not beyond it. There is no upload
   route.
-- **Reviewed and signed.** A release is built from a merged pull request. Remote
-  verifies the release index against the Ed25519 key compiled into the binary
-  and refuses an archive whose SHA-256 differs from the index.
-- **Same validator.** A release loads through the same `loadApplication` the
-  embedded catalog does. There is no path a package can take that a
-  compiled-in application cannot.
+- **Reviewed and signed.** Remote checks the catalog against the embedded
+  Ed25519 distribution key and verifies the archive digest.
+- **Executable verification.** The server checks the executable set and
+  architecture and records hashes for subsequent catalog loads.
 - **Same privileges, and no more.** The `ui/` runs on the main origin, the
   `backend/` runs as a child of the server, `infra/install.sh` runs as root in a
   container. Exactly as they do for a compiled-in application.

@@ -25,7 +25,7 @@ type Installer struct {
 	catalog   Catalog
 	hostTools HostTools
 	units     serviceUnits
-	skills    skillPublisher
+	managed   managedPublisher
 }
 
 // Runner runs lxc commands. It is the method set of the container command
@@ -62,7 +62,7 @@ func New(runner Runner, catalog Catalog, hostTools HostTools) *Installer {
 		catalog:   catalog,
 		hostTools: hostTools,
 		units:     serviceUnits{cli: cli, publisher: publisher},
-		skills:    skillPublisher{cli: cli, catalog: catalog, publisher: publisher},
+		managed:   managedPublisher{cli: cli, catalog: catalog},
 	}
 }
 
@@ -77,7 +77,10 @@ func (in *Installer) Install(ctx context.Context, spec service.InstallSpec) erro
 	if err := in.ensureContainer(ctx, spec); err != nil {
 		return err
 	}
-	service.ReportInstallProgress(ctx, "installing", "Downloading dependencies and building application programs")
+	if err := in.managed.reconcile(ctx, spec, "check"); err != nil {
+		return err
+	}
+	service.ReportInstallProgress(ctx, "installing", "Installing application programs and dependencies")
 	if err := in.runInstallScript(ctx, spec); err != nil {
 		return err
 	}
@@ -90,11 +93,14 @@ func (in *Installer) Install(ctx context.Context, spec service.InstallSpec) erro
 		return err
 	}
 	service.ReportInstallProgress(ctx, "skills", "Publishing application skills")
-	if err := in.skills.publish(ctx, spec); err != nil {
+	if err := in.managed.publish(ctx, spec); err != nil {
 		return err
 	}
 	service.ReportInstallProgress(ctx, "connection", "Configuring the application connection")
-	return in.cli.ensureProxy(ctx, spec.Instance)
+	if err := in.cli.ensureProxy(ctx, spec.Instance); err != nil {
+		return err
+	}
+	return in.managed.reconcile(ctx, spec, "prune")
 }
 
 // Start brings a previously-installed app back up. It repairs everything an
@@ -124,7 +130,7 @@ func (in *Installer) Start(ctx context.Context, spec service.InstallSpec) error 
 			return in.Install(ctx, spec)
 		}
 	}
-	if err := in.skills.publish(ctx, spec); err != nil {
+	if err := in.managed.publish(ctx, spec); err != nil {
 		return err
 	}
 	if err := in.units.start(ctx, spec); err != nil {
@@ -184,17 +190,52 @@ func (in *Installer) Uninstall(ctx context.Context, spec service.InstallSpec) er
 	if err := in.cli.removeDevice(ctx, inst.ContainerName, inst.DeviceName); err != nil {
 		return err
 	}
-	if svcName := spec.Application.ServiceName(); svcName != "" {
-		_, _ = in.cli.exec(ctx, inst.ContainerName, nil, applications.ContainerControlTimeout, "systemctl", "disable", "--now", svcName)
+	script, cleanup := in.catalog.UninstallScript(spec.Application.ID)
+	name := spec.Application.ServiceName()
+	if inst.ContainerName == "" || (!cleanup && name == "" && spec.Application.Container == nil && len(spec.Application.Skills) == 0 && !inst.ManagedSkills && inst.ContainerBuildVersion == "") {
+		return nil
 	}
-	if err := in.runProjectUninstallScript(ctx, spec); err != nil {
+	state, err := in.cli.state(ctx, inst.ContainerName)
+	if err != nil {
 		return err
 	}
-	if spec.Application.ServiceName() != "" {
-		in.units.removeFiles(ctx, spec)
+	if state == "missing" {
+		// Project workspaces outlive their containers. Keep the instance
+		// retryable while its recorded skills are inaccessible.
+		if inst.ManagedSkills {
+			return fmt.Errorf("restore project container %s to remove the skills for %s", inst.ContainerName, spec.Application.ID)
+		}
+		return nil
 	}
-	in.skills.remove(ctx, spec)
-	return nil
+	if state != "running" {
+		return fmt.Errorf("start project container %s before uninstalling %s", inst.ContainerName, spec.Application.ID)
+	}
+	// Retry runs without explicit uninstall confirmation. Check ownership
+	// before touching the service or invoking the application hook.
+	if spec.RetryCleanup {
+		if err := in.managed.reconcile(ctx, spec, "check"); err != nil {
+			return err
+		}
+	}
+	if name != "" {
+		// A partial install may not have reached unit publication.
+		if _, err := in.cli.exec(ctx, inst.ContainerName, nil, applications.ContainerControlTimeout,
+			"sh", "-ec", `if [ -e "$1" ]; then systemctl disable --now "$2"; fi`, "disable-service", serviceUnitPath(name), name); err != nil {
+			return fmt.Errorf("disable service %s: %w", name, err)
+		}
+	}
+	if cleanup {
+		if err := in.runProjectUninstallScript(ctx, spec, script); err != nil {
+			return err
+		}
+	}
+	if err := in.units.removeFiles(ctx, spec); err != nil {
+		return err
+	}
+	if spec.RetryCleanup {
+		return in.managed.reconcile(ctx, spec, "retry")
+	}
+	return in.managed.reconcile(ctx, spec, "uninstall")
 }
 
 // ensureHostTools installs what the application needs on the Remote host itself. It
@@ -245,8 +286,9 @@ func (in *Installer) ensureContainer(ctx context.Context, spec service.InstallSp
 	}
 }
 
-// runInstallScript pipes the generated container build and optional custom
-// installer into `bash -s` inside the container with the resolved env applied.
+// runInstallScript pipes the catalog’s provisioning script to bash inside the
+// container with the resolved environment. It can install packaged commands
+// and run application hooks.
 func (in *Installer) runInstallScript(ctx context.Context, spec service.InstallSpec) error {
 	if spec.Application.Install == "" && spec.Application.Container == nil {
 		return nil
@@ -263,31 +305,13 @@ func (in *Installer) runInstallScript(ctx context.Context, spec service.InstallS
 	return nil
 }
 
-// runProjectUninstallScript removes application-owned files after its service
-// is stopped. A missing container has no files to remove, while a stopped one
-// must be started explicitly before cleanup can run inside it.
-func (in *Installer) runProjectUninstallScript(ctx context.Context, spec service.InstallSpec) error {
-	script, ok := in.catalog.UninstallScript(spec.Application.ID)
-	if !ok || spec.Instance.ContainerName == "" {
-		return nil
-	}
-	container := spec.Instance.ContainerName
-	state, err := in.cli.state(ctx, container)
+// runProjectUninstallScript runs application and managed command cleanup.
+func (in *Installer) runProjectUninstallScript(ctx context.Context, spec service.InstallSpec, script []byte) error {
+	service.ReportInstallProgress(ctx, "cleanup", "Cleaning up the previous application attempt")
+	out, err := in.cli.execStdin(corelxd.WithOutput(ctx, service.InstallOutput(ctx)), spec.Instance.ContainerName, scriptEnv(spec), applications.InstallExecTimeout,
+		strings.NewReader(string(script)), "bash", "-s")
 	if err != nil {
-		return err
-	}
-	switch state {
-	case "running":
-		service.ReportInstallProgress(ctx, "cleanup", "Cleaning up the previous application attempt")
-		out, err := in.cli.execStdin(corelxd.WithOutput(ctx, service.InstallOutput(ctx)), container, scriptEnv(spec), applications.InstallExecTimeout,
-			strings.NewReader(string(script)), "bash", "-s")
-		if err != nil {
-			return fmt.Errorf("uninstall %s: %w; output: %s", spec.Application.ID, err, tail(service.RedactInstallText(ctx, out)))
-		}
-	case "missing":
-		// A replaced project container has no package or settings to remove.
-	default:
-		return fmt.Errorf("start project container %s before uninstalling %s", container, spec.Application.ID)
+		return fmt.Errorf("uninstall %s: %w; output: %s", spec.Application.ID, err, tail(service.RedactInstallText(ctx, out)))
 	}
 	return nil
 }

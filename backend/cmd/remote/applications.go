@@ -3,7 +3,6 @@ package main
 import (
 	"net/http"
 
-	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/backendhost"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/marketplace"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
@@ -33,24 +32,12 @@ func newAgentApplicationRoutes(deps httpDependencies) *applicationstransport.Age
 	return applicationstransport.NewAgentHandler(applications)
 }
 
-// newApplicationBackends builds the process host that compiles application
-// backends from catalog and runs them as child processes, keeping binaries and
-// per-instance data under root. goTool overrides where the Go toolchain is
-// found; environ is the environment the toolchain and backends start from;
-// events receives the events backends publish, and nil refuses backends that
-// declare publishers.
-func newApplicationBackends(
-	root string,
-	catalog backendhost.Catalog,
-	goTool string,
-	environ func() []string,
-	events backendhost.EventSink,
-) *backendhost.Host {
-	return backendhost.New(root, catalog, backendhost.Options{GoTool: goTool, Environ: environ, Events: events})
+// newApplicationBackends runs the executables from the verified catalog.
+func newApplicationBackends(root string, catalog backendhost.Catalog, events backendhost.EventSink) *backendhost.Host {
+	return backendhost.New(root, catalog, backendhost.Options{Events: events})
 }
 
-// applicationsMarketplace is the option that lets the applications service
-// browse and download the public marketplace releases.
+// applicationsMarketplace uses the same fixed feed and key as the host migration.
 func applicationsMarketplace() applicationsservice.Option {
-	return applicationsservice.WithMarketplace(marketplace.New(applications.MarketplaceReleasesURL))
+	return applicationsservice.WithMarketplace(marketplace.New())
 }
