@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -48,6 +49,12 @@ func (f fixture) OpenArchive(_ context.Context, r applicationsservice.Marketplac
 	return applicationsservice.MarketplaceArchive{Body: io.NopCloser(bytes.NewReader(b)), ContentLength: int64(len(b))}, nil
 }
 
+type unavailableCatalog struct{ fixture }
+
+func (unavailableCatalog) Entries(context.Context) (map[string]applicationsservice.MarketplaceEntry, error) {
+	return nil, context.DeadlineExceeded
+}
+
 func TestOfflineConversion(t *testing.T) {
 	data := t.TempDir()
 	lock, err := os.Create(filepath.Join(data, ".conversations.lock"))
@@ -63,7 +70,8 @@ func TestOfflineConversion(t *testing.T) {
 	}
 	f := fixture{map[string]applicationsservice.MarketplaceEntry{}, map[string][]byte{}}
 	records := filepath.Join(data, "applications", "projects", "one.json")
-	put(t, records, "instance settings")
+	const original = `{"one":{"id":"one","applicationId":"a","applicationVersion":"4","name":"instance settings"}}`
+	put(t, records, original)
 	stale := []string{"build/a/main.go", "build-cache/cache", "bin/a-0123456789abcdef"}
 	for _, name := range stale {
 		put(t, filepath.Join(data, "applications", name), "stale")
@@ -76,6 +84,9 @@ func TestOfflineConversion(t *testing.T) {
 	for _, id := range []string{"a", "b"} {
 		put(t, filepath.Join(root, id, "application.json"), fmt.Sprintf(manifest, id, "4"))
 		put(t, filepath.Join(root, id, "backend", "main.go"), "invalid source must never build")
+	}
+	if err := migrate(t.Context(), data, unavailableCatalog{}); !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "marketplace catalog") {
+		t.Fatalf("unidentified catalog outage: %v", err)
 	}
 	if err := migrate(t.Context(), data, f); err == nil || !strings.Contains(err.Error(), "no signed binary upgrade") {
 		t.Fatal(err)
@@ -118,6 +129,14 @@ func TestOfflineConversion(t *testing.T) {
 		}
 	}
 	f.archives["b"][0] ^= 1
+	put(t, records, "{")
+	if err := migrate(t.Context(), data, f); err == nil || !strings.Contains(err.Error(), "stage application ownership") {
+		t.Fatalf("unreadable instance inventory: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "a", "backend", "main.go")); err != nil {
+		t.Fatal("activated packages before staging ownership", err)
+	}
+	put(t, records, original)
 	check(t, migrate(t.Context(), data, f))
 	check(t, migrate(t.Context(), data, nil))
 	for _, name := range stale {
@@ -138,7 +157,7 @@ func TestOfflineConversion(t *testing.T) {
 			t.Fatal("source retained")
 		}
 	}
-	for file, want := range map[string]string{records: "instance settings", filepath.Join(data, "applications", "data", "one", "state"): "keep"} {
+	for file, want := range map[string]string{records: original, filepath.Join(data, "applications", "data", "one", "state"): "keep"} {
 		if got, err := os.ReadFile(file); err != nil || string(got) != want {
 			t.Fatal(file, err)
 		}

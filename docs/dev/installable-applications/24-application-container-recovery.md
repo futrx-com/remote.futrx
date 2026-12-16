@@ -16,7 +16,8 @@ that mismatch at two call sites:
 | Persisted state or condition | Recovery behavior |
 |---|---|
 | `running` and has container capability | Resolve current declared env values, stop the host backend, run the installer, record current version/build identity, keep `running` on success |
-| `stopped`, `error`, or `installing` | Skip automatic restoration |
+| `error` with an outdated version or build | Retry provisioning in the replacement container and report any failure |
+| `stopped`, `installing`, or `error` on the current build | Skip automatic restoration |
 | UI-only or host-backend-only app | Skip container installation |
 | Another lifecycle operation owns the instance lock | Skip this pass without waiting; no retry is queued by this method |
 | Environment reconciliation, backend stop, or install fails | Attempt to record `error`, collect the failure, and continue with other instances |

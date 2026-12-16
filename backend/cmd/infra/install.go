@@ -650,9 +650,9 @@ func (i *installer) startBackend(ctx context.Context, values templateValues) err
 	}
 	// Chat writers must be stopped before reading the legacy source. This
 	// phase has its own lifetime; the HTTP deadline starts only below.
-	i.console.Step("Migrating conversation storage")
+	i.console.Step("Migrating conversation storage and offline host data")
 	if err := i.conversations.Migrate(ctx, binary, i.dataDir(), defaultServiceName, i.options.installDir, migrationRelease); err != nil {
-		return i.fail(err, "Conversation migration failed; chat remains paused. Fix the reported source issue and rerun the upgrade to resume.")
+		return i.fail(err, "Offline migration failed. Resolve the reported error and rerun the upgrade to resume chat.")
 	}
 
 	service := systemd.NewUnit(i.runner, defaultServiceName)
