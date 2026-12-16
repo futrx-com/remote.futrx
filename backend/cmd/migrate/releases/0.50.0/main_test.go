@@ -35,10 +35,6 @@ func put(t *testing.T, name, value string) {
 	check(t, os.WriteFile(name, []byte(value), 0600))
 }
 
-func offline() (applicationsservice.Marketplace, error) {
-	return nil, fmt.Errorf("unexpected network access")
-}
-
 type fixture struct {
 	entries  map[string]applicationsservice.MarketplaceEntry
 	archives map[string][]byte
@@ -57,16 +53,15 @@ func TestOfflineConversion(t *testing.T) {
 	lock, err := os.Create(filepath.Join(data, ".conversations.lock"))
 	check(t, err)
 	check(t, syscall.Flock(int(lock.Fd()), syscall.LOCK_EX))
-	if err := migrate(t.Context(), data, offline); err == nil || !strings.Contains(err.Error(), "stop the backend") {
+	if err := migrate(t.Context(), data, nil); err == nil || !strings.Contains(err.Error(), "stop the backend") {
 		t.Fatal(err)
 	}
 	check(t, lock.Close())
-	check(t, migrate(t.Context(), data, offline))
+	check(t, migrate(t.Context(), data, nil))
 	if _, err := os.Stat(filepath.Join(data, "app-packages")); !os.IsNotExist(err) {
 		t.Fatal("changed fresh server")
 	}
 	f := fixture{map[string]applicationsservice.MarketplaceEntry{}, map[string][]byte{}}
-	connect := func() (applicationsservice.Marketplace, error) { return f, nil }
 	records := filepath.Join(data, "applications", "projects", "one.json")
 	put(t, records, "instance settings")
 	stale := []string{"build/a/main.go", "build-cache/cache", "bin/a-0123456789abcdef"}
@@ -82,7 +77,7 @@ func TestOfflineConversion(t *testing.T) {
 		put(t, filepath.Join(root, id, "application.json"), fmt.Sprintf(manifest, id, "4"))
 		put(t, filepath.Join(root, id, "backend", "main.go"), "invalid source must never build")
 	}
-	if err := migrate(t.Context(), data, connect); err == nil || !strings.Contains(err.Error(), "no signed binary upgrade") {
+	if err := migrate(t.Context(), data, f); err == nil || !strings.Contains(err.Error(), "no signed binary upgrade") {
 		t.Fatal(err)
 	}
 	if runtime.GOOS != "linux" || testing.Short() {
@@ -114,7 +109,7 @@ func TestOfflineConversion(t *testing.T) {
 		}}
 	}
 	f.archives["b"][0] ^= 1
-	if err := migrate(t.Context(), data, connect); err == nil || !strings.Contains(err.Error(), "checksum") {
+	if err := migrate(t.Context(), data, f); err == nil || !strings.Contains(err.Error(), "checksum") {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"a", "b"} {
@@ -123,8 +118,8 @@ func TestOfflineConversion(t *testing.T) {
 		}
 	}
 	f.archives["b"][0] ^= 1
-	check(t, migrate(t.Context(), data, connect))
-	check(t, migrate(t.Context(), data, offline))
+	check(t, migrate(t.Context(), data, f))
+	check(t, migrate(t.Context(), data, nil))
 	for _, name := range stale {
 		if _, err := os.Stat(filepath.Join(data, "applications", name)); !os.IsNotExist(err) {
 			t.Fatal(name, err)
@@ -172,8 +167,8 @@ func TestReleaseArchives(t *testing.T) {
 				check(t, err)
 				defer z.Close()
 				check(t, os.CopyFS(filepath.Join(data, "app-packages", "applications"), &z.Reader))
-				check(t, migrate(t.Context(), data, func() (applicationsservice.Marketplace, error) { return client, nil }))
-				check(t, migrate(t.Context(), data, offline))
+				check(t, migrate(t.Context(), data, client))
+				check(t, migrate(t.Context(), data, nil))
 				cat, err := applicationsservice.OpenCatalog(applicationsservice.EmbeddedCatalog(), data)
 				check(t, err)
 				if app, ok := cat.Get(id); !ok || app.Version != entry.Latest().Version {

@@ -4,6 +4,9 @@ package applications
 
 import "time"
 
+// MarketplaceBaseURL serves the signed catalog and its digest-named archives.
+const MarketplaceBaseURL = "https://remote.futrx.com/api/marketplace/v1"
+
 // Scopes an application can be installed at. Their type is service.Scope.
 const (
 	// ScopeGlobal runs the app in its own dedicated LXD container, reachable

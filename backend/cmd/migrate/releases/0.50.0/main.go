@@ -17,7 +17,6 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/marketplace"
@@ -33,29 +32,19 @@ type legacyPackage struct {
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if os.Getenv("DATA_DIR") == "" {
+	dataDir := os.Getenv("DATA_DIR")
+	if dataDir == "" {
 		log.Fatal("DATA_DIR is required")
 	}
 	// Preserve the private package-store modes when copying existing binaries.
 	unix.Umask(0077)
-	cfg := coreconfig.LoadServer()
-	connect := func() (applicationsservice.Marketplace, error) {
-		if cfg.AppMarketplaceURL == "" {
-			return nil, errors.New("source applications require REMOTE_APP_MARKETPLACE_URL for the signed upgrade catalog")
-		}
-		key, err := os.ReadFile(filepath.Join(cfg.DataDir, "marketplace-signing.pub"))
-		if err != nil {
-			return nil, err
-		}
-		return marketplace.NewDistribution(cfg.AppMarketplaceURL, key, nil), nil
-	}
-	if err := migrate(ctx, cfg.DataDir, connect); err != nil {
+	if err := migrate(ctx, dataDir, marketplace.New()); err != nil {
 		log.Fatal(err)
 	}
 }
 
 // inventory reads only the identity and version of each legacy manifest.
-// A server with no source packages needs neither a network nor a key.
+// A server with no source packages skips the network entirely.
 func inventory(store string) ([]legacyPackage, error) {
 	dir := filepath.Join(store, applications.PackageApplicationsDir)
 	entries, err := os.ReadDir(dir)
@@ -100,7 +89,7 @@ func inventory(store string) ([]legacyPackage, error) {
 // every signed replacement loads do we exchange directories in one operation.
 // A retry after the exchange finds no source packages, even if the updater
 // was interrupted before writing its host receipt.
-func migrate(ctx context.Context, dataDir string, connect func() (applicationsservice.Marketplace, error)) error {
+func migrate(ctx context.Context, dataDir string, client applicationsservice.Marketplace) error {
 	// The running backend holds this lock. The maintenance screen does not.
 	lock, err := os.OpenFile(filepath.Join(dataDir, ".conversations.lock"), os.O_CREATE|os.O_RDWR, corestorage.FileMode)
 	if err != nil {
@@ -117,10 +106,6 @@ func migrate(ctx context.Context, dataDir string, connect func() (applicationsse
 	}
 	if len(old) == 0 {
 		return clearBuildCache(dataDir)
-	}
-	client, err := connect()
-	if err != nil {
-		return err
 	}
 	entries, err := client.Entries(ctx)
 	if err != nil {

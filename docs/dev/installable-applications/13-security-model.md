@@ -224,7 +224,7 @@ further:
   change the base image, and run an install script as root in a container.
   Adding a release is inside that authority, not beyond it. There is no upload
   route.
-- **Reviewed and signed.** Remote checks the catalog against the configured
+- **Reviewed and signed.** Remote checks the catalog against the embedded
   Ed25519 distribution key and verifies the archive digest. QA snapshots
   require the separate staging key and an operator-pinned index digest.
 - **Executable verification.** The server checks the executable set and

@@ -141,8 +141,8 @@ longer registered.
   reports bound on the host.
 - `integration/marketplace` verifies the signed
   [compiled release feed](../../../../docs/dev/installable-applications/16-uploaded-packages.md#using-a-compiled-release-feed)
-  with `REMOTE_APP_MARKETPLACE_URL` and an independent distribution key at
-  `$DATA_DIR/marketplace-signing.pub`. Only explicitly listed versions qualify
+  at `https://remote.futrx.com/api/marketplace/v1/` with the embedded
+  production public key. Only explicitly listed versions qualify
   for upgrades. With `REMOTE_APP_SNAPSHOT_SHA256` set, the wiring instead
   selects a local snapshot under `DATA_DIR/marketplace-staging`. The QA
   signing key and index digest both have to match. See the

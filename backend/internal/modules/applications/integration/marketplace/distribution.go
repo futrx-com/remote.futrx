@@ -2,21 +2,53 @@ package marketplace
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"runtime"
 	"strings"
 
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
-// NewDistribution binds the catalog and its content-addressed archives to a
-// single HTTPS location. The operator supplies a separate trust anchor.
+//go:embed index-signing.pub
+var distributionKey []byte
+
+// New shares the production catalog and trust anchor between Core and the host migration.
+func New() *Client {
+	return NewDistribution(applications.MarketplaceBaseURL, distributionKey, nil)
+}
+
+// NewDistribution allows offline rehearsals with a test transport and key.
 func NewDistribution(base string, key []byte, transport http.RoundTripper) *Client {
-	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: transport, CheckRedirect: checkRedirect}
 	return &Client{http: client, releases: strings.TrimRight(base, "/") + "/", key: key}
+}
+
+// The public endpoint redirects to a GitHub release. GitHub then issues
+// a temporary signed URL for the asset. Never follow further redirects.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	u := req.URL
+	if u.Scheme != "https" || u.User != nil || u.Fragment != "" {
+		return http.ErrUseLastResponse
+	}
+	switch len(via) {
+	case 1:
+		const prefix = "/futrx-com/remote-applications/releases/download/"
+		if u.Host == "github.com" && strings.HasPrefix(u.Path, prefix) &&
+			path.Clean(u.Path) == u.EscapedPath() && path.Base(u.Path) == path.Base(via[0].URL.Path) {
+			return nil
+		}
+	case 2:
+		if u.Host == "release-assets.githubusercontent.com" && via[1].URL.Host == "github.com" {
+			return nil
+		}
+	}
+	return http.ErrUseLastResponse
 }
 
 // binaryEntries authenticates the payload before decoding any install inputs.

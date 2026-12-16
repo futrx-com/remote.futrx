@@ -9,13 +9,12 @@ packages, including old uploads, cannot run or be installed.
 ## One-time upgrade from source packages
 
 The infrastructure updater runs the 0.50.0 host migration in maintenance
-mode. Before upgrading a server with source packages, configure the HTTPS
-feed and key below for **both** the updater and the service. Back up
+mode. The updater and service use the same built-in catalog and key. Back up
 `$DATA_DIR/app-packages` before switching. The former runtime cannot use
 the new store. Allow enough space for a second copy and staged downloads.
 
 To retry manually with the backend stopped, run from the release's
-`backend/` directory with the correct `DATA_DIR` and feed environment.
+`backend/` directory with the correct `DATA_DIR` environment variable.
 
 ```sh
 go run ./cmd/migrate --host --offline --target-version 0.50.0
@@ -38,31 +37,27 @@ after startup for running containers and on next start for stopped copies.
 
 ## Using a compiled release feed
 
-An operator can select a signed HTTPS feed without giving Remote access to
-source repositories. Use a trusted distribution service that can serve the
-catalog and ZIPs directly. The server requires no GitHub credentials.
+The server and the one-time migration use two fixed HTTPS endpoints.
+No GitHub credentials or local key files are required.
 
-1. Obtain the distributor's Ed25519 public key through a trusted channel.
-   Save it as a PEM public key at `$DATA_DIR/marketplace-signing.pub` with
-   write access restricted to the operator.
-2. Set `REMOTE_APP_MARKETPLACE_URL` to the HTTPS directory containing
-   `catalog.json`. Keep credentials and query strings out of the URL.
-   Unset `REMOTE_APP_SNAPSHOT_SHA256` because an explicit QA pin takes priority.
-   Restart Remote.
-3. In **Settings → Applications → Marketplace**, add an app or select an
-   offered update. A signed list of predecessor labels must include the
-   locally stored version for an upgrade. Unknown versions stay installed.
-4. With neither a URL nor a QA pin configured, the marketplace is
-   unavailable. Previously verified packages remain usable.
+- `https://remote.futrx.com/api/marketplace/v1/catalog.json` contains the
+  payload and its Ed25519 signature. Remote checks the signature with the
+  embedded marketplace public key before using the release metadata.
+- `https://remote.futrx.com/api/marketplace/v1/<sha256>.zip` serves the
+  archive for the selected Linux amd64 or arm64 target. Remote derives the
+  filename from the signed digest and verifies the downloaded bytes.
 
-Core verifies the Ed25519 signature over the decoded payload of
-`catalog.json` before using its `remote-binaries/v1` entries. The client
-selects a Linux amd64 or arm64 archive and downloads `<sha256>.zip` under
-the same directory. It rejects redirects. Signature, key and download
-failures leave the configured feed selected. A verified catalog is cached
-for one minute. Backends have the privileges described in the
-[security model](13-security-model.md). Verify the publisher before enabling
-the feed. This interface has no per-customer authentication or billing.
+Remote accepts direct responses or a redirect to the matching release asset
+in `futrx-com/remote-applications` on GitHub, followed by at most one hop to
+`release-assets.githubusercontent.com`. The catalog cache lasts one minute.
+If the feed is unavailable, previously verified packages remain usable.
+Servers with source packages need access to the published catalog and ZIPs
+before upgrading. Unknown predecessors block conversion.
+
+In **Settings → Applications → Marketplace**, add an app or select an
+offered update. A signed list of predecessor labels must include the
+locally stored version for an upgrade. Review the privileges described in
+the [security model](13-security-model.md) before installing an app.
 
 ## Testing a precompiled snapshot
 
@@ -83,7 +78,7 @@ archive needs a new version and an authorized upgrade path.
    Marketplace**. Install an instance, exercise its UI and backend, restart
    Remote and verify the same instance works. Uninstall the instance and
    remove the package before resetting the QA environment.
-4. Unset the variable and restart to use the configured distribution feed. Changing
+4. Unset the variable and restart to use the production distribution feed. Changing
    the feed alone leaves stored packages and installed instances in place.
 
 The staging client checks the separate Ed25519 key embedded in
@@ -132,7 +127,7 @@ receipt, target platform and hashes of the extracted executables.
 
 ## Marketplace releases
 
-Remote authenticates the distribution catalog with the configured Ed25519
+Remote authenticates the distribution catalog with the embedded Ed25519
 public key before reading release metadata.
 
 **Settings → Applications → Marketplace** lists the latest release of

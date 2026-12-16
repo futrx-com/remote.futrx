@@ -194,3 +194,56 @@ func TestDistributionMigration(t *testing.T) {
 		}
 	}
 }
+
+// redirectTransport simulates the Pages and GitHub responses without network access.
+type redirectTransport func(*http.Request) (*http.Response, error)
+
+func (f redirectTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+func TestMarketplaceRedirects(t *testing.T) {
+	const base = "https://remote.futrx.com/api/marketplace/v1/"
+	const github = "https://github.com/futrx-com/remote-applications/releases/download/marketplace-v1/"
+	const asset = "https://release-assets.githubusercontent.com/github-production-release-asset/123?sig=temporary"
+	hash := strings.Repeat("a", 64)
+	for _, tc := range []struct {
+		name    string
+		hops    []string
+		allowed bool
+	}{
+		{"release", []string{github + hash + ".zip", asset}, true},
+		{"other-host", []string{"https://example.org/" + hash + ".zip"}, false},
+		{"downgrade", []string{strings.Replace(github, "https:", "http:", 1) + hash + ".zip"}, false},
+		{"credentials", []string{strings.Replace(github, "://", "://user@", 1) + hash + ".zip"}, false},
+		{"wrong-file", []string{github + "other.zip"}, false},
+		{"other-repo", []string{strings.Replace(github, "remote-applications", "other", 1) + hash + ".zip"}, false},
+		{"unexpected-cdn", []string{github + hash + ".zip", "https://example.org/file"}, false},
+		{"extra-hop", []string{github + hash + ".zip", asset, asset}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			transport := redirectTransport(func(req *http.Request) (*http.Response, error) {
+				resp := &http.Response{StatusCode: 200, Header: make(http.Header), Body: http.NoBody}
+				if calls < len(tc.hops) {
+					resp.StatusCode = 302
+					resp.Header.Set("Location", tc.hops[calls])
+				}
+				calls++
+				return resp, nil
+			})
+			client := marketplace.NewDistribution(base, []byte("unused"), transport)
+			archive, err := client.OpenArchive(t.Context(), service.MarketplaceRelease{URL: base + hash + ".zip", SHA256: hash, Binary: &applications.BinaryRelease{}})
+			if err == nil {
+				archive.Body.Close()
+			}
+			want := len(tc.hops)
+			if tc.allowed {
+				want++
+			}
+			if (err == nil) != tc.allowed || calls != want {
+				t.Fatalf("requests = %d, err = %v", calls, err)
+			}
+		})
+	}
+}

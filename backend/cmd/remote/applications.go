@@ -2,9 +2,7 @@ package main
 
 import (
 	_ "embed"
-	"log"
 	"net/http"
-	"os"
 	"path/filepath"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/backendhost"
@@ -47,16 +45,9 @@ func newApplicationBackends(root string, catalog backendhost.Catalog, events bac
 var stagingKey []byte
 
 // applicationsMarketplace gives an explicit local QA pin priority over the network feed.
-func applicationsMarketplace(dataDir, pin, base string) applicationsservice.Option {
+func applicationsMarketplace(dataDir, pin string) applicationsservice.Option {
 	if pin != "" {
 		return applicationsservice.WithMarketplace(marketplace.NewSnapshot(filepath.Join(dataDir, "marketplace-staging"), pin, stagingKey))
 	}
-	if base != "" {
-		key, err := os.ReadFile(filepath.Join(dataDir, "marketplace-signing.pub"))
-		if err != nil {
-			log.Printf("cannot load marketplace public key: %v", err)
-		}
-		return applicationsservice.WithMarketplace(marketplace.NewDistribution(base, key, nil))
-	}
-	return applicationsservice.WithMarketplace(nil)
+	return applicationsservice.WithMarketplace(marketplace.New())
 }
