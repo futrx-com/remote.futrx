@@ -1,4 +1,4 @@
-package tests
+package ownership
 
 import (
 	"crypto/sha256"
@@ -39,7 +39,10 @@ func TestLegacyOwnership(t *testing.T) {
 				}
 				run := func(mode string, args ...string) error {
 					t.Helper()
-					argv := []string{"../integration/containerinstall/managed_files.sh", mode, base, kind, root, "tool"}
+					argv := []string{"../../../../../internal/modules/applications/integration/containerinstall/managed_files.sh", mode, base, kind, root, "tool"}
+					if mode == "adopt" {
+						argv = []string{"adopt.sh", base, kind, root, "tool"}
+					}
 					cmd := exec.CommandContext(t.Context(), "bash", append(argv, args...)...)
 					if out, err := cmd.CombinedOutput(); err != nil {
 						return fmt.Errorf("%w: %s", err, out)

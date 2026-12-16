@@ -21,12 +21,16 @@ import (
 // lxc-facing for an app: launching the dedicated container (global scope),
 // running the install script, systemd control, and the host proxy device.
 type Installer struct {
-	cli       containerCLI
-	catalog   Catalog
-	hostTools HostTools
-	units     serviceUnits
-	managed   managedPublisher
+	cli        containerCLI
+	catalog    Catalog
+	hostTools  HostTools
+	units      serviceUnits
+	managed    managedPublisher
+	migrations []InstanceMigration
 }
+
+// InstanceMigration completes pending work once an instance can reach its container.
+type InstanceMigration func(context.Context, applications.Instance) error
 
 // Runner runs lxc commands. It is the method set of the container command
 // runner the wiring passes in.
@@ -53,16 +57,18 @@ type HostTools interface {
 var _ service.Installer = (*Installer)(nil)
 
 // New returns an Installer that runs lxc through runner, reads scripts and
-// skills from catalog, and installs host tools through hostTools.
-func New(runner Runner, catalog Catalog, hostTools HostTools) *Installer {
+// skills from catalog, and installs host tools through hostTools. Pending
+// migrations run before any managed files change.
+func New(runner Runner, catalog Catalog, hostTools HostTools, migrations ...InstanceMigration) *Installer {
 	cli := containerCLI{runner: runner}
 	publisher := corelxd.NewPublisher(runner)
 	return &Installer{
-		cli:       cli,
-		catalog:   catalog,
-		hostTools: hostTools,
-		units:     serviceUnits{cli: cli, publisher: publisher},
-		managed:   managedPublisher{cli: cli, catalog: catalog},
+		cli:        cli,
+		migrations: migrations,
+		catalog:    catalog,
+		hostTools:  hostTools,
+		units:      serviceUnits{cli: cli, publisher: publisher},
+		managed:    managedPublisher{cli: cli, catalog: catalog},
 	}
 }
 
@@ -77,8 +83,12 @@ func (in *Installer) Install(ctx context.Context, spec service.InstallSpec) erro
 	if err := in.ensureContainer(ctx, spec); err != nil {
 		return err
 	}
-	if err := in.managed.adoptLegacy(ctx, spec); err != nil {
-		return err
+	if spec.Instance.ApplicationID == spec.Application.ID && spec.Instance.ApplicationVersion != spec.Application.Version {
+		for _, migrate := range in.migrations {
+			if err := migrate(ctx, spec.Instance); err != nil {
+				return err
+			}
+		}
 	}
 	if err := in.managed.reconcile(ctx, spec, "check"); err != nil {
 		return err

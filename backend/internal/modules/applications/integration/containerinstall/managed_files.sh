@@ -16,7 +16,7 @@ exists() { [[ -e "$1" || -L "$1" ]]; }
 safe_dir() {
   if exists "$1" && [[ -L "$1" || ! -d "$1" ]]; then conflict "$1"; fi
 }
-case "$mode" in adopt|check|publish|prune|retry|uninstall) ;; *) exit 1 ;; esac
+case "$mode" in check|publish|prune|retry|uninstall) ;; *) exit 1 ;; esac
 safe_dir "${base%/*}"
 safe_dir "$receipts"
 safe_dir "$root"
@@ -69,36 +69,6 @@ check_file() {
     regular "$marker" && regular "$receipt" && cmp -s -- "$marker" "$receipt" || conflict "$marker"
   fi
 }
-
-# The legacy marker identifies the source build or published skill. Require
-# the old release's actual bytes too. Never renew a receipt on a retry.
-if [[ $mode == adopt ]]; then
-  select_file "$1"
-  if exists "$receipt"; then exit 0; fi
-  if [[ $kind == skills ]]; then
-    if ! exists "$file" && ! exists "$marker"; then exit 0; fi
-    regular "$marker" && [[ $(cat -- "$marker") == "$2" ]] || conflict "$marker"
-    identity=$2
-  else
-    if ! exists "$file"; then exit 0; fi
-    regular "$base.build" && [[ $(cat -- "$base.build") == "$3" ]] || conflict "$base.build"
-    regular "$file" || conflict "$file"
-    identity=$(stat -c '%d:%i' -- "$file" && sha256sum -- "$file")
-    [[ ${identity#*$'\n'} == "$2  $file" ]] || conflict "$file"
-  fi
-  if claimed_elsewhere; then conflict "$file"; fi
-  if [[ $kind == skills ]] && exists "$file"; then
-    regular "$file" || conflict "$file"
-    actual=$(sha256sum < "$file")
-    [[ ${actual%% *} == "$2" ]] || conflict "$file"
-  fi
-  mkdir -p -m 755 -- "$receipts"
-  tmp=$(mktemp "$receipts/.legacy.XXXXXXXX")
-  trap 'rm -f -- "$tmp"' EXIT
-  printf '%s' "$identity" > "$tmp"
-  ln -T -- "$tmp" "$receipt"
-  exit 0
-fi
 
 if [[ $mode == publish ]]; then
   select_file "$1"

@@ -1,4 +1,4 @@
-package containerinstall
+package main
 
 // legacyFile identifies a file published by the 0.49.0 installer.
 // The inventory covers the published source ZIPs that shipped managed files.

@@ -145,6 +145,11 @@ func migrate(ctx context.Context, dataDir string, client applicationsservice.Mar
 			return fmt.Errorf("staged package %s: %s", pkg.ID, pkg.Error)
 		}
 	}
+	// Publish pending instance checks in the same atomic exchange. A crash
+	// cannot leave converted packages without their ownership inventory.
+	if err := stageOwnership(ctx, dataDir, staged, old); err != nil {
+		return fmt.Errorf("stage application ownership: %w", err)
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

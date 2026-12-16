@@ -70,7 +70,8 @@ func TestOfflineConversion(t *testing.T) {
 	}
 	f := fixture{map[string]applicationsservice.MarketplaceEntry{}, map[string][]byte{}}
 	records := filepath.Join(data, "applications", "projects", "one.json")
-	put(t, records, "instance settings")
+	const original = `{"one":{"id":"one","applicationId":"a","applicationVersion":"4","name":"instance settings"}}`
+	put(t, records, original)
 	stale := []string{"build/a/main.go", "build-cache/cache", "bin/a-0123456789abcdef"}
 	for _, name := range stale {
 		put(t, filepath.Join(data, "applications", name), "stale")
@@ -128,6 +129,14 @@ func TestOfflineConversion(t *testing.T) {
 		}
 	}
 	f.archives["b"][0] ^= 1
+	put(t, records, "{")
+	if err := migrate(t.Context(), data, f); err == nil || !strings.Contains(err.Error(), "stage application ownership") {
+		t.Fatalf("unreadable instance inventory: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "a", "backend", "main.go")); err != nil {
+		t.Fatal("activated packages before staging ownership", err)
+	}
+	put(t, records, original)
 	check(t, migrate(t.Context(), data, f))
 	check(t, migrate(t.Context(), data, nil))
 	for _, name := range stale {
@@ -148,7 +157,7 @@ func TestOfflineConversion(t *testing.T) {
 			t.Fatal("source retained")
 		}
 	}
-	for file, want := range map[string]string{records: "instance settings", filepath.Join(data, "applications", "data", "one", "state"): "keep"} {
+	for file, want := range map[string]string{records: original, filepath.Join(data, "applications", "data", "one", "state"): "keep"} {
 		if got, err := os.ReadFile(file); err != nil || string(got) != want {
 			t.Fatal(file, err)
 		}
