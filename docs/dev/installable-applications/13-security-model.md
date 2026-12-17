@@ -25,7 +25,7 @@ session.
 
 | Property | Enforced by | Notes |
 |---|---|---|
-| Only validated catalog applications exist | embedded catalog or an admin-only marketplace release through `Registry` | No loose runtime source directory, unvalidated package path, or upload route |
+| Only validated catalog applications exist | embedded catalog, marketplace release or private admin upload | Only admitted compiled packages can run |
 | A malformed application cannot enter the catalog | `registry.go:validate`, `registry_ui.go:loadApplicationUI` | Fails the marketplace check, compiled-in startup/tests, or storing the release |
 | Assets stay inside one application's `ui/` | `registry.go:cleanUIPath` | The only path out of the package |
 | Only signed-in users fetch assets | `internal/modules/applications/transport/handler.go` | Same gate as the catalog |
@@ -46,7 +46,7 @@ session.
 ## Application backends
 
 A backend runs as a **child of the server process**. Remote runs a verified
-`bin/host` from the [signed marketplace](16-uploaded-packages.md#using-a-compiled-release-feed).
+`bin/host` from a [marketplace release or private package](16-uploaded-packages.md).
 Review the source and build pipeline before approving the release. A signature
 authenticates what the publisher shipped and cannot establish that it is safe.
 
@@ -65,8 +65,8 @@ backend costs one call — not for containment.
 
 ### What admits it
 
-A maintainer reviews the application source and publisher build. The server
-accepts only signed marketplace releases. It rejects packages
+Maintainers review marketplace releases. In Developer Mode, the administrator
+assumes responsibility for reviewing unsigned private packages. Remote rejects packages
 with backend source and has no compiler fallback.
 
 **Therefore: review a new or edited `backend/` exactly as you would review
@@ -211,21 +211,18 @@ That is not a security boundary. A malicious extension does not need to throw �
 it can simply do the harmful thing correctly. Robustness protects against bugs;
 the builder/administrator admission boundary protects against malice.
 
-## Runtime-installable applications: marketplace releases
+## Runtime admission
 
-Applications are installable at runtime only as marketplace releases — see
-[16 — Application packages](16-uploaded-packages.md). That does not weaken the
-model above, because it does not widen who may add code. It moves the boundary
-from *the build* to *marketplace review and the administrator*, and nowhere
-further:
+See [16 — Application packages](16-uploaded-packages.md).
 
-- **Admin-only.** Every marketplace and package route requires an
-  administrator. The same account can already install a global application,
-  change the base image, and run an install script as root in a container.
-  Adding a release is inside that authority, not beyond it. There is no upload
-  route.
-- **Reviewed and signed.** Remote checks the catalog against the embedded
-  Ed25519 distribution key and verifies the archive digest.
+- **Admin-only.** Every marketplace, package and Developer Mode route requires
+  a server administrator. Developer Mode defaults to off.
+- **Marketplace.** Remote checks the catalog against the embedded Ed25519
+  distribution key and verifies archive digests.
+- **Private uploads.** An administrator who enables Developer Mode can admit
+  unsigned binaries for IDs outside the signed catalog. The administrator
+  must trust the author and the build. Code can access host data, project
+  data and signed-in sessions. Disabling uploads preserves installed apps.
 - **Executable verification.** The server checks the executable set and
   architecture and records hashes for subsequent catalog loads.
 - **Same privileges, and no more.** The `ui/` runs on the main origin, the
@@ -234,8 +231,8 @@ further:
 - **No reserved id may be taken.** A stored package cannot take over the id of
   an application compiled into the binary unless it is a marketplace release
   that names the compiled-in version as one it replaces.
-- **Earlier uploads.** Packages an administrator uploaded before uploads were
-  removed were admitted without review or signature. They stay until removed.
+- **Earlier uploads.** The offline migration archives unsupported sources outside
+  the runtime catalog. Administrators must review any rebuilt app before uploading it.
 - **The extractor is the one new attack surface.** It refuses escaping paths,
   symlinks and special files. It checks available disk space before extraction
   and writes regular files with mode 0600. Everything lands under `$DATA_DIR/app-packages/applications/<id>/`.

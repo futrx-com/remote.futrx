@@ -12,8 +12,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/transport"
 )
 
-// Applications reach a server only as marketplace releases. The package routes
-// list and remove what is stored; there is no way left to upload one.
+// Package routes remain read/delete only. Private uploads have their own admin gate.
 func TestPackageRoutesListAndRemoveButRefuseUploads(t *testing.T) {
 	registry := httpNewRegistry(service.Application{ID: "editor", Scopes: []applications.Scope{applications.ScopeProject}})
 	mux := httpMux(transport.New(service.New(registry, httpNewStore(), nil, nil, nil)))

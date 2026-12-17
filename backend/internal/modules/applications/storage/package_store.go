@@ -7,10 +7,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"time"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
@@ -98,6 +100,9 @@ func (s *PackageStore) Add(
 	if upload.ReleaseID != "" && upload.ReleaseID != id {
 		return applications.PackageMutation{}, fmt.Errorf("%w: release id mismatch", applications.ErrPackageInvalid)
 	}
+	if upload.PrivateReserved[id] {
+		return applications.PackageMutation{}, fmt.Errorf("%w: %s belongs to the marketplace", applications.ErrPackageReserved, id)
+	}
 	if err := reserve(id); err != nil {
 		return applications.PackageMutation{}, err
 	}
@@ -108,6 +113,16 @@ func (s *PackageStore) Add(
 	stagedDir := filepath.Join(parent, id)
 	if err := os.Rename(contents, stagedDir); err != nil {
 		return applications.PackageMutation{}, err
+	}
+	if upload.PrivateReserved != nil {
+		layout, err := privateLayout(stagedDir, size)
+		if err != nil {
+			return applications.PackageMutation{}, fmt.Errorf("%w: %w", applications.ErrPackageInvalid, err)
+		}
+		upload.Binary = &layout
+		if err = os.WriteFile(filepath.Join(stagedDir, applications.PrivateMarkerFile), nil, 0600); err != nil {
+			return applications.PackageMutation{}, err
+		}
 	}
 	if upload.Binary != nil {
 		if err := recordBinaries(stagedDir, *upload.Binary); err != nil {
@@ -135,6 +150,7 @@ func (s *PackageStore) Add(
 		}
 	}
 	pkg := applications.Package{
+		Private:    upload.PrivateReserved != nil,
 		ID:         id,
 		Name:       application.Name,
 		Version:    application.Version,
@@ -155,6 +171,9 @@ func (s *PackageStore) Add(
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.checkPrivateReplacement(pkg); err != nil {
+		return applications.PackageMutation{}, err
+	}
 	replaced, err := s.publish(id, stagedDir, stagedMeta)
 	if err != nil {
 		return applications.PackageMutation{}, err
@@ -271,4 +290,50 @@ func (s *PackageStore) clearStaging() {
 	for _, entry := range entries {
 		_ = os.RemoveAll(filepath.Join(staging, entry.Name()))
 	}
+}
+
+// DeveloperMode grants permission to admit new packages. Turning it off
+// leaves prior admissions and their instance records intact.
+func (s *PackageStore) DeveloperMode() bool {
+	b, err := os.ReadFile(filepath.Join(s.root, "developer-mode"))
+	return err == nil && string(b) == "enabled\n"
+}
+
+// SetDeveloperMode persists an explicit administrator decision.
+func (s *PackageStore) SetDeveloperMode(enabled bool) error {
+	value := "disabled\n"
+	if enabled {
+		value = "enabled\n"
+	}
+	return corestorage.ReplaceFile(filepath.Join(s.root, "developer-mode"), []byte(value), 0600)
+}
+
+// checkPrivateReplacement blocks cross-origin updates and private downgrades under the writer lock.
+func (s *PackageStore) checkPrivateReplacement(pkg applications.Package) error {
+	if pkg.Private && privateVersion(pkg.Version) == nil {
+		return fmt.Errorf("%w: use a MAJOR.MINOR.PATCH version", applications.ErrPackageInvalid)
+	}
+	live := filepath.Join(s.root, applications.PackageApplicationsDir, pkg.ID)
+	if _, err := os.Lstat(live); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	_, err := os.Lstat(filepath.Join(live, applications.PrivateMarkerFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if (err == nil) != pkg.Private {
+		return fmt.Errorf("%w: cannot change package origin for %s", applications.ErrPackageReserved, pkg.ID)
+	}
+	if pkg.Private {
+		prev, err := s.readMeta(pkg.ID)
+		if err != nil {
+			return err
+		}
+		if !prev.Private || privateVersion(prev.Version) == nil || slices.Compare(privateVersion(pkg.Version), privateVersion(prev.Version)) <= 0 {
+			return fmt.Errorf("%w: upload a newer private version than %s", applications.ErrInvalidState, prev.Version)
+		}
+	}
+	return nil
 }

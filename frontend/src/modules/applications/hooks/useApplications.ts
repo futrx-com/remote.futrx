@@ -32,7 +32,7 @@ export interface ApplicationsController {
   loading: boolean;
   error?: string;
   /**
-   * Stored application packages: the marketplace releases added to this
+   * Stored marketplace releases and private packages added to this
    * server. The catalog they extend is server-wide; only an administrator may
    * add to or remove from it.
    */
@@ -44,6 +44,7 @@ export interface ApplicationsController {
   packagesError?: string;
   managesPackages: boolean;
   /** Adds a marketplace release to the catalog, or updates the stored one. */
+  uploadPrivate: (file: File) => Promise<AppPackage>;
   applyRelease: (id: string, version: string) => Promise<AppPackage>;
   /**
    * Removes a stored package. `uninstallInstalled` uninstalls every copy first;
@@ -337,6 +338,12 @@ function useApplicationsCore({
     packages,
     packagesError,
     managesPackages,
+    uploadPrivate: async (file: File) => {
+      const result = await applicationsService.uploadPrivate(file);
+      await Promise.all([loadCatalog(), loadPackages(), reload()]);
+      notifySettled();
+      return result;
+    },
     applyRelease: async (id: string, version: string) => {
       const result = await applicationsService.applyRelease(id, version);
       await Promise.all([loadCatalog(), loadPackages(), reload()]);

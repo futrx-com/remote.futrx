@@ -14,7 +14,7 @@ export async function sendHttpRequest(
   const headers = new Headers(init?.headers);
   let payload: BodyInit | undefined;
 
-  if (body instanceof FormData) {
+  if (body instanceof FormData || body instanceof Blob) {
     payload = body;
   } else if (body !== undefined) {
     headers.set("Content-Type", HTTP_JSON_CONTENT_TYPE);

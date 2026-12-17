@@ -17,6 +17,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"io"
+	"runtime"
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
@@ -739,4 +741,52 @@ func (s *Service) WebProjects(ctx context.Context, caller coreaccess.Caller) ([]
 // applications.ErrProjectAccessUnavailable when they cannot be read.
 func (s *Service) VisibleProjects(ctx context.Context, caller coreaccess.Caller) ([]WebProject, error) {
 	return s.visibility.visible(ctx, caller)
+}
+
+// DeveloperMode reads or changes the server-wide upload policy for administrators.
+func (s *Service) DeveloperMode(caller coreaccess.Caller, enabled *bool) (DeveloperStatus, error) {
+	if err := requireAdmin(caller); err != nil {
+		return DeveloperStatus{}, err
+	}
+	c, ok := s.packages.catalog.(*Catalog)
+	if !ok {
+		return DeveloperStatus{}, applications.ErrPackagesUnavailable
+	}
+	if enabled != nil {
+		s.packages.writes.Lock()
+		defer s.packages.writes.Unlock()
+		if err := c.SetDeveloperMode(*enabled); err != nil {
+			return DeveloperStatus{}, err
+		}
+	}
+	return DeveloperStatus{Enabled: c.DeveloperMode(), Target: runtime.GOOS + "-" + runtime.GOARCH, Legacy: c.LegacySources()}, nil
+}
+
+// UploadPrivate checks the signed namespace even for a first upload. If the
+// catalog cannot be verified we cannot safely claim an application ID.
+func (s *Service) UploadPrivate(ctx context.Context, caller coreaccess.Caller, archive io.Reader, size int64) (PackageView, error) {
+	if err := requireAdmin(caller); err != nil {
+		return PackageView{}, err
+	}
+	c, ok := s.packages.catalog.(*Catalog)
+	if !ok {
+		return PackageView{}, applications.ErrPackagesUnavailable
+	}
+	if !c.DeveloperMode() {
+		return PackageView{}, fmt.Errorf("%w: enable Developer Mode first", applications.ErrAccessDenied)
+	}
+	if s.marketplace.client == nil {
+		return PackageView{}, applications.ErrMarketplaceUnavailable
+	}
+	entries, err := s.marketplace.client.Entries(ctx)
+	if err != nil {
+		return PackageView{}, fmt.Errorf("%w: cannot verify reserved application IDs: %v", applications.ErrMarketplaceUnavailable, err)
+	}
+	reserved := make(map[string]bool, len(entries))
+	for id := range entries {
+		reserved[id] = true
+	}
+	s.packages.writes.Lock()
+	defer s.packages.writes.Unlock()
+	return s.packages.store(ctx, applications.PackageUpload{Archive: archive, ContentLength: size, Filename: "private.zip", Actor: caller.Email, PrivateReserved: reserved})
 }

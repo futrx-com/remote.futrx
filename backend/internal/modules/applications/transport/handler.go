@@ -158,6 +158,10 @@ func (h *Handler) handleCollection(w http.ResponseWriter, r *http.Request) {
 // handleResource serves every route under /api/applications/.
 func (h *Handler) handleResource(w http.ResponseWriter, r *http.Request) {
 	rest := strings.TrimPrefix(r.URL.Path, applications.ResourceRoute)
+	if rest == "developer" || rest == "developer/upload" {
+		h.handleDeveloper(w, r, rest)
+		return
+	}
 	if rest == "marketplace" || strings.HasPrefix(rest, "marketplace/") {
 		h.handleMarketplace(w, r, rest)
 		return
@@ -281,7 +285,7 @@ func (h *Handler) handleMarketplace(w http.ResponseWriter, r *http.Request, rest
 // handlePackages serves the stored application packages:
 // /api/applications/packages[/{id}].
 //
-// Packages arrive only as marketplace releases (see the marketplace routes);
+// Marketplace and private admissions use separate routes above.
 // these routes list and remove them. The catalog is server-wide, so every route
 // here is admin-only — the same audience as installing a global application,
 // and for the same reason: a package ships an install script, a browser
@@ -585,4 +589,53 @@ func sendAppError(w http.ResponseWriter, err error) {
 	default:
 		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())
 	}
+}
+
+// handleDeveloper handles administrator opt-in and raw ZIP uploads.
+func (h *Handler) handleDeveloper(w http.ResponseWriter, r *http.Request, rest string) {
+	if !h.requireAdmin(w, r) {
+		return
+	}
+	caller, ok := coretransport.RequireCaller(w, r)
+	if !ok {
+		return
+	}
+	if rest == "developer/upload" {
+		if r.Method != http.MethodPost {
+			coretransport.SendErr(w, http.StatusMethodNotAllowed, "expected POST")
+			return
+		}
+		if r.Header.Get("Content-Type") != "application/zip" {
+			coretransport.SendErr(w, http.StatusUnsupportedMediaType, "expected a compiled ZIP")
+			return
+		}
+		body := http.MaxBytesReader(w, r.Body, applications.MaxBinaryArchiveBytes+1)
+		pkg, err := h.service.UploadPrivate(r.Context(), caller, body, r.ContentLength)
+		if err != nil {
+			sendAppError(w, err)
+			return
+		}
+		coretransport.SendJSON(w, http.StatusOK, pkg)
+		return
+	}
+	var update struct {
+		Enabled *bool `json:"enabled"`
+	}
+	switch r.Method {
+	case http.MethodGet:
+	case http.MethodPut:
+		if coretransport.DecodeJSON(r, 1024, &update) != nil || update.Enabled == nil {
+			coretransport.SendErr(w, http.StatusBadRequest, "expected enabled boolean")
+			return
+		}
+	default:
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "expected GET or PUT")
+		return
+	}
+	status, err := h.service.DeveloperMode(caller, update.Enabled)
+	if err != nil {
+		sendAppError(w, err)
+		return
+	}
+	coretransport.SendJSON(w, http.StatusOK, status)
 }

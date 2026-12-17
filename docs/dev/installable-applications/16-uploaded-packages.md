@@ -6,6 +6,27 @@ packages containing verified host or container executables. UI assets,
 skills and reviewed provisioning scripts can accompany them. Source-only
 packages, including old uploads, cannot run or be installed.
 
+## Private compiled applications
+
+1. Run `./tools/build` in your SDK-equipped app repository. Use a numeric
+   MAJOR.MINOR.PATCH version and keep the app ID stable.
+2. As a server administrator, open **Settings → Applications → Installed**.
+   Enable **Developer Mode** and select **Upload private application**.
+3. Choose the ZIP under `dist/` for the displayed Linux architecture. Review
+   its source before confirming. The ZIP can contain privileged server code.
+4. Install the app globally or in a project according to its declared scopes.
+   Private describes distribution. Normal access and permission rules apply.
+5. Increase the version and upload again to update installed copies. Disabling
+   Developer Mode blocks further uploads while existing apps remain available.
+   Use the usual removal action to uninstall and remove a private package.
+
+Developer Mode defaults to off. Private packages have no marketplace signature.
+Remote checks the signed catalog for reserved IDs before accepting an upload.
+An unavailable catalog blocks uploads. The app ID comes from the manifest.
+The server derives the executable layout and writes its own private marker
+and hashes. A ZIP cannot declare its own trust level or replace a marketplace
+package. The size limits are 64 MiB compressed, 192 MiB expanded and 8192 entries.
+
 ## One-time upgrade from source packages
 
 The infrastructure updater runs the 0.50.0 host migration in maintenance
@@ -22,10 +43,15 @@ go run ./cmd/migrate --host --offline --target-version 0.50.0
 
 This applies all pending offline host migrations through that version.
 The application step reads the IDs and versions of stored source packages.
-Each needs an explicit predecessor entry in the signed distribution catalog.
-A fresh server or one already using binaries skips downloads. An unknown version, unavailable feed or invalid
-archive stops the conversion before the live store changes. Fix the issue
-and retry the upgrade. The command never runs old app code.
+A matching signed predecessor enables automatic replacement. Otherwise
+the migration preserves the package and its metadata under
+`$DATA_DIR/app-packages/legacy-source/`, outside the runtime catalog.
+Settings lists inactive IDs. Workspace restore skips those entries until a
+compiled package is added. Rebuild custom apps with the SDK before uploading.
+For a reserved marketplace ID, use the reviewed marketplace release.
+The migration leaves existing instance records and container files intact.
+It never executes source. An unavailable catalog or invalid download still
+stops conversion before any live changes. Fresh or converted stores skip downloads.
 
 After verification, Linux exchanges the staged and live directories
 atomically. The command removes obsolete host build caches and leaves
@@ -58,7 +84,7 @@ in `futrx-com/remote-applications` on GitHub, followed by at most one hop to
 `release-assets.githubusercontent.com`. The catalog cache lasts one minute.
 If the feed is unavailable, previously verified packages remain usable.
 Servers with source packages need access to the published catalog and ZIPs
-before upgrading. Unknown predecessors block conversion.
+before upgrading. Unrecognized sources are archived.
 
 In **Settings → Applications → Marketplace**, add an app or select an
 offered update. A signed list of predecessor labels must include the
@@ -67,7 +93,7 @@ the [security model](13-security-model.md) before installing an app.
 
 ## Verifying and running a package
 
-The store verifies the archive length and SHA-256 before extraction.
+The store verifies marketplace archive length and SHA-256 before extraction.
 The catalog checks the declared executable set, static ELF format and CPU,
 and rejects a mixed source and binary package. A server-written
 `._remote-binaries` receipt records executable hashes for reload. Protect
@@ -91,7 +117,9 @@ the binary:
 $DATA_DIR/app-packages/
   applications/<id>/  the extracted release — exactly an applications/<id>/ directory
   meta/<id>.json      who added it, when, from which archive
-  staging/            half-written packages; never read
+  staging/            temporary extraction area
+  legacy-source/      inactive source packages and metadata
+  developer-mode      administrator upload policy
 ```
 
 After conversion, ordinary Remote upgrades preserve the package store and
@@ -150,7 +178,7 @@ anywhere is refused once, when the package is stored.
 
 | Refused | Why |
 |---|---|
-| An archive whose SHA-256 does not match the signed index | Only the reviewed, published bytes are stored |
+| A marketplace archive whose SHA-256 does not match the signed index | Only the reviewed, published bytes are stored |
 | A release whose `application.json` names another id or version | The index entry and the files must describe the same release |
 | An archive with no `application.json` | There is nothing to add |
 | An `application.json` with no `version` | Without one, no later release could ever upgrade it |
@@ -236,9 +264,7 @@ container; its `ui/` runs on the main origin with the SPA's privileges; its
 server's privileges and the install's secrets.
 
 That is why every route below is **admin-only** and why the archive is not a
-sandbox. Admission is the marketplace's review of the pull request plus an
-administrator choosing to add the release — the same act of trust as merging a
-directory into `applications/`. See [13 — Security model](13-security-model.md).
+sandbox. A private upload delegates all code review to the administrator. See [13 — Security model](13-security-model.md).
 
 ## HTTP
 
@@ -246,6 +272,9 @@ All admin-only. See [12 — HTTP API](12-http-api.md) for the rest of the surfac
 
 | Request | Does |
 |---|---|
+| `GET /api/applications/developer` | Read Developer Mode, platform target and inactive source IDs |
+| `PUT /api/applications/developer` | Change the upload policy with `{"enabled":true}` or `{"enabled":false}` |
+| `POST /api/applications/developer/upload` | Send a compiled ZIP as `application/zip` |
 | `GET /api/applications/marketplace` | Lists each application's latest release, its local version, and whether it can be added or updated |
 | `POST /api/applications/marketplace/{id}/{version}` | Adds or updates to `version`, which must be the latest release; the response is a package view with `upgraded[]` |
 | `GET /api/applications/packages` | Lists stored packages |
@@ -328,8 +357,8 @@ catalog.
 { "id": "terminal", "name": "Terminal", "source": "uploaded", … }
 ```
 
-`uploaded` means the entry comes from the package store — a marketplace
-release. The value is kept
+`uploaded` means the entry comes from the package store. Private packages also carry
+`"private": true`. The value is kept
 for API compatibility. `builtin` means it is compiled into the binary, which
 only a development build with something in `applications/` produces. It is
 decided by the registry; declaring `source` in `application.json` is rejected,
