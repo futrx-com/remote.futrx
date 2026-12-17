@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://remote.futrx.com/">
-    <img src="docs.remote.futrx.com/static/brand/remote-futrx-on-dark.png" alt="Remote by FutrX" width="300">
+    <img src=".github/assets/remote-futrx-on-dark.png" alt="Remote by FutrX" width="300">
   </a>
 </p>
 
