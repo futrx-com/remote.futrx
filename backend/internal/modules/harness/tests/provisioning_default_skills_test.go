@@ -24,6 +24,7 @@ func TestProvisioningDefaultSkillsIncludesRemoteApplicationPackage(t *testing.T)
 		"SKILL.md",
 		"agents/openai.yaml",
 		"references/capability-selection.md",
+		"references/qa.md",
 	}
 	if len(skill.Assets) != len(wantPaths) {
 		t.Fatalf("default skill assets = %#v, want %q", skill.Assets, wantPaths)
