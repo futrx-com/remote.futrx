@@ -49,7 +49,7 @@ This lists what *can* be installed. It grants nothing — see
 `/api/applications/ui` below.
 
 Each entry also carries `"source"`: `"uploaded"` for one from the package store
-(a marketplace release), `"builtin"` for an application compiled into the
+(a marketplace release or private upload), `"builtin"` for an application compiled into the
 server. It is stamped by the registry, never read from `application.json`.
 
 ### Packages and marketplace releases
@@ -57,8 +57,9 @@ server. It is stamped by the registry, never read from `application.json`.
 `GET /api/applications/marketplace` and
 `POST /api/applications/marketplace/{id}/{version}` list and add marketplace
 releases; `GET` and `DELETE` on `/api/applications/packages[/{id}]` list and
-remove stored packages. There is no upload route. All admin-only; documented in
-full in [16 — Application packages](16-uploaded-packages.md#http).
+remove stored packages. Administrators use `GET` and `PUT /api/applications/developer`
+to read and change Developer Mode and `POST /api/applications/developer/upload`
+to upload private compiled ZIPs. See [16 — Application packages](16-uploaded-packages.md#http).
 
 ### `GET /api/applications/catalog/{applicationID}/ui/{path}`
 

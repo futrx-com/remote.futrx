@@ -7,6 +7,7 @@ import "io"
 // instances. Keep the JSON tags compatible with existing records. PackageView
 // adds the current installation and upgrade status for the API.
 type Package struct {
+	Private bool   `json:"private,omitempty"`
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Version string `json:"version,omitempty"`
@@ -24,7 +25,7 @@ type Package struct {
 }
 
 // BinaryRelease describes the executables in one architecture-specific archive.
-// Only the signed marketplace client supplies this metadata.
+// Private uploads derive this layout locally.
 type BinaryRelease struct {
 	Target   string
 	Size     int64
@@ -33,9 +34,13 @@ type BinaryRelease struct {
 }
 
 // PackageUpload carries an archive to the package store. Runtime callers
-// supply verified release metadata from the marketplace client. Development
+// supply either signed release metadata or reserved IDs for private uploads.
+// Development
 // fixtures can supply source archives.
 type PackageUpload struct {
+	// A non-nil set identifies an admin upload. Only the server populates
+	// these reserved IDs from its verified marketplace catalog.
+	PrivateReserved map[string]bool
 	// Release identity, upgrade history and executable layout from the
 	// catalog.
 	ReleaseID, ReleaseVersion string

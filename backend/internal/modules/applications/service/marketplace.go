@@ -71,6 +71,9 @@ func (m *marketplace) listings(ctx context.Context) ([]MarketplaceListing, error
 	list := make([]MarketplaceListing, 0, len(entries))
 	for id, entry := range entries {
 		local, exists := m.inventory.registry.Get(id)
+		if local.Private {
+			continue
+		}
 		row := MarketplaceListing{
 			ID: id, Name: entry.Name, Description: entry.Description, Version: entry.Latest().Version,
 			LocalVersion: local.Version, Available: !exists, Update: exists && entry.Updates(local.Version),
@@ -113,6 +116,9 @@ func (m *marketplace) apply(ctx context.Context, id, version, actor string) (Pac
 	m.packages.writes.Lock()
 	defer m.packages.writes.Unlock()
 	if local, exists := m.inventory.registry.Get(id); exists {
+		if local.Private {
+			return PackageView{}, errPackageReserved(id)
+		}
 		if local.Version == version {
 			instances, err := m.inventory.store.ListAll(ctx)
 			if err != nil {

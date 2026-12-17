@@ -88,9 +88,9 @@ func TestOfflineConversion(t *testing.T) {
 	if err := migrate(t.Context(), data, unavailableCatalog{}); !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "marketplace catalog") {
 		t.Fatalf("unidentified catalog outage: %v", err)
 	}
-	if err := migrate(t.Context(), data, f); err == nil || !strings.Contains(err.Error(), "no signed binary upgrade") {
-		t.Fatal(err)
-	}
+	put(t, filepath.Join(root, "custom", "application.json"), fmt.Sprintf(manifest, "custom", "3"))
+	put(t, filepath.Join(root, "custom", "backend", "main.go"), "untrusted")
+	put(t, filepath.Join(data, "app-packages", "meta", "custom.json"), "original metadata")
 	if runtime.GOOS != "linux" || testing.Short() {
 		t.Skip("requires a Linux executable")
 	}
@@ -157,7 +157,16 @@ func TestOfflineConversion(t *testing.T) {
 			t.Fatal("source retained")
 		}
 	}
-	for file, want := range map[string]string{records: original, filepath.Join(data, "applications", "data", "one", "state"): "keep"} {
+	if _, ok := cat.Get("custom"); ok || strings.Join(cat.LegacySources(), ",") != "custom" {
+		t.Fatal("unexpected legacy catalog", cat.LegacySources())
+	}
+	archive := filepath.Join(data, "app-packages", "legacy-source")
+	for file, want := range map[string]string{
+		filepath.Join(archive, "custom", "backend", "main.go"):      "untrusted",
+		filepath.Join(archive, "custom.json"):                       "original metadata",
+		records:                                                     original,
+		filepath.Join(data, "applications", "data", "one", "state"): "keep",
+	} {
 		if got, err := os.ReadFile(file); err != nil || string(got) != want {
 			t.Fatal(file, err)
 		}

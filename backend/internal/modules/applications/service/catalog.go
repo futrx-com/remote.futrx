@@ -28,6 +28,12 @@ type Catalog struct {
 	packageErrors map[string]string
 }
 
+// developerSettings persists local admission policy in a writable package store.
+type developerSettings interface {
+	DeveloperMode() bool
+	SetDeveloperMode(bool) error
+}
+
 // PackageFiles exposes the persistent package store to the catalog.
 type PackageFiles interface {
 	// FS exposes the committed packages as a catalog filesystem.
@@ -53,7 +59,7 @@ var (
 func EmbeddedCatalog() fs.FS { return catalog.FS }
 
 // OpenCatalog opens the runtime catalog. Every application must have a
-// binary receipt issued when its signed archive was admitted.
+// binary receipt issued when its archive was admitted.
 func OpenCatalog(base fs.FS, dataDir string) (*Catalog, error) {
 	packages, err := storage.NewPackageStore(filepath.Join(dataDir, applications.PackageStoreDir), CatalogPackageReader{})
 	if err != nil {
@@ -198,12 +204,16 @@ func (c *Catalog) Packages() []PackageView {
 }
 
 // AddPackage stages and publishes a package, then reloads the catalog. Runtime
-// catalogs require binary metadata from a verified release.
+// catalogs accept marketplace releases or explicitly enabled private uploads.
 func (c *Catalog) AddPackage(upload applications.PackageUpload) (applications.PackageMutation, error) {
 	if c.loader.packages == nil {
 		return applications.PackageMutation{}, applications.ErrPackagesUnavailable
 	}
-	if c.loader.binaryOnly && upload.Binary == nil {
+	if upload.PrivateReserved != nil {
+		if !c.DeveloperMode() {
+			return applications.PackageMutation{}, applications.ErrAccessDenied
+		}
+	} else if c.loader.binaryOnly && upload.Binary == nil {
 		return applications.PackageMutation{}, fmt.Errorf("%w: a signed precompiled application is required", applications.ErrPackageInvalid)
 	}
 	reserve := c.reservePackageID
@@ -271,4 +281,36 @@ func (c *Catalog) reservePackageID(id string) error {
 		return errPackageReserved(id)
 	}
 	return nil
+}
+
+// DeveloperMode reports whether the package store permits admin uploads.
+func (c *Catalog) DeveloperMode() bool {
+	settings, ok := c.loader.packages.(developerSettings)
+	return ok && settings.DeveloperMode()
+}
+
+// SetDeveloperMode changes the policy for future uploads.
+func (c *Catalog) SetDeveloperMode(enabled bool) error {
+	settings, ok := c.loader.packages.(developerSettings)
+	if !ok {
+		return applications.ErrPackagesUnavailable
+	}
+	return settings.SetDeveloperMode(enabled)
+}
+
+// LegacySources lists only inactive archives. Never load a source manifest at runtime.
+func (c *Catalog) LegacySources() []string {
+	if c.loader.packages == nil {
+		return nil
+	}
+	entries, _ := fs.ReadDir(c.loader.packages.FS(), applications.LegacyPackageDir)
+	var ids []string
+	for _, entry := range entries {
+		if entry.IsDir() && applications.ValidApplicationID(entry.Name()) {
+			if _, err := fs.Stat(c.loader.packages.FS(), applications.PackageApplicationsDir+"/"+entry.Name()); errors.Is(err, fs.ErrNotExist) {
+				ids = append(ids, entry.Name())
+			}
+		}
+	}
+	return ids
 }

@@ -111,12 +111,6 @@ func migrate(ctx context.Context, dataDir string, client applicationsservice.Mar
 	if err != nil {
 		return fmt.Errorf("load signed application marketplace catalog: %w", err)
 	}
-	for _, pkg := range old {
-		entry, ok := entries[pkg.ID]
-		if !ok || len(entry.Versions) == 0 || entry.Latest().Binary == nil || !entry.Updates(pkg.Version) {
-			return fmt.Errorf("no signed binary upgrade for %s %s", pkg.ID, pkg.Version)
-		}
-	}
 	work, err := os.MkdirTemp(dataDir, ".precompiled-")
 	if err != nil {
 		return err
@@ -129,6 +123,34 @@ func migrate(ctx context.Context, dataDir string, client applicationsservice.Mar
 	if err := os.CopyFS(staged, os.DirFS(live)); err != nil {
 		return fmt.Errorf("stage package store: %w", err)
 	}
+	// Keep unrecognized sources outside the loader tree. A retry sees only
+	// admitted binaries after the exchange. No instance records are rewritten.
+	var supported []legacyPackage
+	for _, pkg := range old {
+		entry, ok := entries[pkg.ID]
+		if ok && len(entry.Versions) > 0 && entry.Latest().Binary != nil && entry.Updates(pkg.Version) {
+			supported = append(supported, pkg)
+			continue
+		}
+		archive := filepath.Join(staged, applications.LegacyPackageDir, pkg.ID)
+		if err := os.MkdirAll(filepath.Dir(archive), 0700); err != nil {
+			return err
+		}
+		for _, dest := range []string{archive, archive + ".json"} {
+			if _, err := os.Lstat(dest); !errors.Is(err, fs.ErrNotExist) {
+				return fmt.Errorf("cannot safely archive %s at %s", pkg.ID, dest)
+			}
+		}
+		if err := os.Rename(filepath.Join(staged, applications.PackageApplicationsDir, pkg.ID), archive); err != nil {
+			return fmt.Errorf("preserve %s: %w", pkg.ID, err)
+		}
+		meta := filepath.Join(staged, applications.PackageMetaDir, pkg.ID+".json")
+		if err := os.Rename(meta, archive+".json"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		log.Printf("staged inactive source %s %s in app-packages/legacy-source, rebuild before use", pkg.ID, pkg.Version)
+	}
+	old = supported
 	catalog, err := applicationsservice.OpenCatalog(applicationsservice.EmbeddedCatalog(), work)
 	if err != nil {
 		return err
