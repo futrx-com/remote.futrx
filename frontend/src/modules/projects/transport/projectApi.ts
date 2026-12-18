@@ -1,7 +1,5 @@
 import { requestJson } from "@/core/transport/http/apiRequest";
 import { projectAccessApi } from "@/modules/projects/transport/projectAccessApi.ts";
-import { projectAppsApi } from "@/modules/applications/transport/projectAppsApi.ts";
-import { projectApplicationsApi } from "@/modules/applications/transport/projectApplicationsApi.ts";
 import { projectContainerApi } from "@/modules/projects/transport/projectContainerApi.ts";
 import { projectSecretsApi } from "@/modules/projects/transport/projectSecretsApi.ts";
 import { projectSharesApi } from "@/modules/projects/transport/projectSharesApi.ts";
@@ -21,8 +19,6 @@ export const projectApi = {
   delete: (id: string) =>
     requestJson<{ ok: boolean }>("DELETE", API_ROUTES.projects.item(id)),
   ...projectContainerApi,
-  ...projectAppsApi,
-  ...projectApplicationsApi,
   ...projectSecretsApi,
   ...projectSharesApi,
   ...projectAccessApi,

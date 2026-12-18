@@ -1,6 +1,6 @@
 import { ShieldCheck } from "@/core/ui/mobile/icons";
 import { palette } from "@/styles/theme";
-import { Workspace } from "@/modules/workspace/ui/mobile/Workspace";
+import { Workspace } from "@/core/layouts/workspace/Workspace";
 import type { SettingsTab } from "@/core/models/routes";
 import type { PropsWithChildren } from "react";
 import {

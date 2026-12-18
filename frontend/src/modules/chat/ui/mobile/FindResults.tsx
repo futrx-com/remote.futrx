@@ -3,7 +3,7 @@ import { ScrollView } from "react-native";
 import { Button, Div, Ico, Input, Span } from "@/core/ui/mobile/Dom";
 import type { ConversationSearchHit } from "@/core/models/conversationSearch";
 import { useNativeChatFind } from "@/modules/chat/hooks/useNativeChatFind";
-import { MessageHitRow } from "./MessageHitRow";
+import { MessageHitRow } from "@/core/ui/mobile/MessageHitRow";
 
 const stepClass =
   "grid h-8 w-8 md:h-6 md:w-6 place-items-center rounded text-ink-300 hover:bg-tint-strong";

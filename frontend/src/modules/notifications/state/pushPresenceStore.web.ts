@@ -17,7 +17,7 @@ import type {
   PushPresenceStoreActions,
   PushPresenceStoreState,
 } from "@/modules/notifications/models/push.web.ts";
-import { isPushPageFocused } from "@/modules/notifications/services/pushPageFocus.web.ts";
+import { appLifecycleService } from "@/core/state/memory/appLifecycle.web.ts";
 
 const clientId = createClientId();
 let heartbeatTimer: number | undefined;
@@ -47,7 +47,7 @@ export const pushPresenceStore = createStore<
     if (!onScreenChatId || typeof document === "undefined") return null;
     // A visible but unfocused window is one the user left behind for another
     // app, which is exactly when they do want the notification.
-    return isPushPageFocused() ? onScreenChatId : null;
+    return appLifecycleService.isFocused() ? onScreenChatId : null;
   }
 
   const sync = (): void => {

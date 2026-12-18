@@ -1,4 +1,4 @@
-import { ShortcutButton } from "./ShortcutButton.tsx";
+import { ShortcutButton } from "@/modules/chat/ui/web/header/ShortcutButton.tsx";
 import type { ChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
 import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.ts";
 import { useWorkspaceActionTooltip } from "@/core/hooks/useWorkspaceActionTooltip.ts";

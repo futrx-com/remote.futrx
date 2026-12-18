@@ -8,10 +8,10 @@ import type { WorkspaceSidebarModel } from "@/modules/workspace/models/workspace
 import { useId, useState } from "react";
 import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { useProjectDragReorder } from "@/modules/workspace/hooks/useProjectDragReorder.web.ts";
-import { ProjectGroup } from "@/modules/workspace/ui/web/sidebar/ProjectGroup.tsx";
+import { ProjectGroup } from "@/core/layouts/workspace/ProjectGroup.web.tsx";
 import { SidebarEmptyState } from "@/modules/workspace/ui/web/sidebar/SidebarEmptyState.tsx";
 import { SidebarSkeleton } from "@/modules/workspace/ui/web/sidebar/SidebarSkeleton.tsx";
-import { SearchBar } from "@/modules/workspace/ui/web/search/SearchBar.tsx";
+import { SearchBar } from "@/core/layouts/workspace/SearchBar.web.tsx";
 import { UpdateNotice } from "@/modules/workspace/ui/web/sidebar/UpdateNotice.tsx";
 import { AccountMenu } from "@/modules/workspace/ui/web/sidebar/AccountMenu.tsx";
 import type { RowMenuItem } from "@/modules/workspace/ui/web/sidebar/RowMenu.tsx";

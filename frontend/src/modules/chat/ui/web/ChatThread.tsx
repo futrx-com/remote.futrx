@@ -14,11 +14,11 @@ import type { ChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
 import {
   ChatComposer,
   type ChatComposerProps,
-} from "@/modules/chat/ui/web/composer/ChatComposer.tsx";
+} from "@/core/layouts/chat/ChatComposer.web.tsx";
 import { ChatFindBar } from "@/modules/chat/ui/web/find/ChatFindBar.tsx";
 import { JumpToLatestButton } from "@/modules/chat/ui/web/messages/JumpToLatestButton.tsx";
 import { MessageList } from "@/modules/chat/ui/web/messages/MessageList.tsx";
-import { ThreadHeader } from "@/modules/chat/ui/web/header/ThreadHeader.tsx";
+import { ThreadHeader } from "@/core/layouts/chat/ThreadHeader.web.tsx";
 import { ThreadEmptyState } from "@/modules/chat/ui/web/messages/ThreadEmptyState.tsx";
 import { StarterPrompts } from "@/modules/chat/ui/web/messages/StarterPrompts.tsx";
 import type { ProjectStatus } from "@/modules/projects/models/project.ts";

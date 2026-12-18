@@ -4,7 +4,7 @@ import { ProjectInfo } from "@/modules/projects/ui/mobile/ProjectInfo";
 import { CreateProjectModal } from "@/modules/projects/ui/mobile/CreateProjectModal";
 import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation";
 import { FindResults } from "@/modules/chat/ui/mobile/FindResults";
-import { AppDrawer } from "@/modules/applications/ui/mobile/AppDrawer";
+import { AppDrawer } from "@/core/layouts/appDrawer/AppDrawer";
 import { useEffect, useState } from "react";
 import {
   BackHandler,
@@ -34,7 +34,7 @@ import { palette } from "@/styles/theme";
 import { Sidebar } from "@/modules/workspace/ui/mobile/Sidebar";
 import { Transcript } from "@/modules/chat/ui/mobile/Transcript";
 import { Composer } from "@/modules/chat/ui/mobile/Composer";
-import { Panel } from "@/modules/settings/ui/mobile/Panels";
+import { Panel } from "@/screens/settings/ui/mobile/Panels";
 
 function glyph(id: string): Glyph {
   if (/code|editor|scratch-tab/.test(id)) return "Code";

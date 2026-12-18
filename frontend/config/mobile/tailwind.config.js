@@ -8,6 +8,7 @@ const theme = (web.default || web).theme.extend;
 module.exports = {
   content: [
     join(__dirname, "../../src/core/ui/mobile/**/*.tsx"),
+    join(__dirname, "../../src/core/layouts/**/*.mobile.tsx"),
     join(__dirname, "../../src/screens/*/ui/mobile/**/*.tsx"),
     join(__dirname, "../../src/modules/*/ui/mobile/**/*.tsx"),
   ],

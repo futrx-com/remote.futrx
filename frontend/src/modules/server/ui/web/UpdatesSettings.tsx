@@ -3,7 +3,7 @@ import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 import { Download, Loader, RotateCcw } from "@/core/ui/web/icons.tsx";
 import { UpdateRunCard } from "@/modules/server/ui/web/UpdateRunCard.tsx";
 
-import { ReleaseNotes } from "@/modules/server/ui/web/ReleaseNotes.tsx";
+import { ReleaseNotes } from "@/core/layouts/server/ReleaseNotes.web.tsx";
 import type { ReleaseNotesController } from "@/modules/server/hooks/useReleaseNotes.ts";
 
 export function UpdatesSettings({

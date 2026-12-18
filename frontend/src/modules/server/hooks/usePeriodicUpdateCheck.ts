@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { appLifecycleService } from "@/core/services/appLifecycleService";
+import { appLifecycleService } from "@/core/state/memory/appLifecycle";
 import { SELF_UPDATE_CHECK_INTERVAL_MS } from "@/modules/server/constants/server.ts";
 import { selfUpdateService } from "@/modules/server/services/selfUpdateService.ts";
 

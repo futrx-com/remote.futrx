@@ -12,7 +12,7 @@ import { createChatInput } from "@/modules/chat/services/createChatInput";
 import type { ChatMeta, UpdateChatInput } from "@/modules/chat/models/chat";
 import { useHarnessAuthRegistry } from "@/modules/harnesses/hooks/useHarnessAuthRegistry";
 import type { UserSettings } from "@/modules/settings/models/settings";
-import type { UserSettingsContextValue } from "@/modules/settings/state/userSettingsValue";
+import type { UserSettingsContextValue } from "@/modules/settings/models/userSettingsContext";
 
 interface MobileChatAgentOptions {
   userId: string;

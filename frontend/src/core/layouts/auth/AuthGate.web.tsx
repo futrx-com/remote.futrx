@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import { LoginScreen } from "@/modules/auth/ui/web/LoginScreen.tsx";
 import { AdminSetupWaiting } from "@/modules/auth/ui/web/AdminSetupWaiting.tsx";
 import { ProviderAuthWaiting } from "@/modules/auth/ui/web/ProviderAuthWaiting.tsx";
-import { ProviderLoginScreen } from "@/modules/auth/ui/web/ProviderLoginScreen.tsx";
+import { ProviderLoginScreen } from "@/core/layouts/auth/ProviderLoginScreen.web.tsx";
 import { LoadingScreen } from "@/core/ui/web/LoadingScreen.tsx";
-import { WorkspaceSkeleton } from "@/modules/workspace/ui/web/layout/WorkspaceSkeleton.tsx";
+import { WorkspaceSkeleton } from "@/core/layouts/workspace/WorkspaceSkeleton.web.tsx";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useAdminSetupPolling } from "@/modules/auth/hooks/useAdminSetupPolling.ts";
 import { useWorkspaceBootHint } from "@/modules/workspace/hooks/useWorkspaceBootHint.ts";
@@ -53,7 +53,7 @@ export function AuthGate({
     if (!gateOpen || WorkspaceRoute) return;
     let cancelled = false;
     Promise.all([
-      import("@/modules/workspace/ui/web/layout/WorkspaceLayout.tsx"),
+      import("@/core/layouts/workspace/WorkspaceLayout.web.tsx"),
       preload?.(),
     ]).then(([module]) => {
       if (!cancelled) setWorkspaceRoute(() => module.WorkspaceRoute);

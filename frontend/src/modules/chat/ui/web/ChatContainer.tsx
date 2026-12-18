@@ -8,8 +8,8 @@ import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts"
 import { ExtensionDrawer } from "@/modules/chat/ui/web/extensions/ExtensionDrawer.tsx";
 import { ChatThread } from "@/modules/chat/ui/web/ChatThread.tsx";
 import { MediaViewerOverlay } from "@/modules/chat/ui/web/files/MediaViewerOverlay.tsx";
-import type { ChatComposerProps } from "@/modules/chat/ui/web/composer/ChatComposer.tsx";
-import { WorkspaceActions } from "@/modules/chat/ui/web/header/WorkspaceActions.tsx";
+import type { ChatComposerProps } from "@/core/layouts/chat/ChatComposer.web.tsx";
+import { WorkspaceActions } from "@/core/layouts/chat/WorkspaceActions.web.tsx";
 
 import { useChat } from "@/modules/chat/hooks/useChat.ts";
 import { useChatComposerController } from "@/modules/chat/hooks/useChatComposerController.web.ts";

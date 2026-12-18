@@ -2,7 +2,7 @@ import type { ChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
 import { type ReactNode } from "react";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { Menu, Search } from "@/core/ui/web/icons.tsx";
-import { ProjectIcon } from "@/modules/projects/ui/web/ProjectIcon.tsx";
+import { ProjectIcon } from "@/core/ui/web/ProjectIcon.tsx";
 import { ProjectStatusDot } from "@/modules/projects/ui/web/ProjectStatusDot.tsx";
 import type { ProjectStatus } from "@/modules/projects/models/project.ts";
 

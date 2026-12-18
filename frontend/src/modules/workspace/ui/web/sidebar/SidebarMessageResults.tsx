@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ChatSearchHit } from "@/core/models/conversationSearch.ts";
 import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
-import { MessageHitRow } from "@/modules/workspace/ui/web/search/MessageHitRow.tsx";
+import { MessageHitRow } from "@/core/ui/web/MessageHitRow.tsx";
 
 /**
  * Messages matching the sidebar's search, across every chat. Choosing one

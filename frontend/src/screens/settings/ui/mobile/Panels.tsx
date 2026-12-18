@@ -6,7 +6,7 @@ import { HarnessSettings } from "@/modules/harnesses/ui/mobile/HarnessSettings";
 import { UsageSettings } from "@/modules/usage/ui/mobile/UsageSettings";
 import { UsersSettings } from "@/modules/users/ui/mobile/UsersSettings";
 import { AuditLogSettings } from "@/modules/audit/ui/mobile/AuditLogSettings";
-import { UpdatesSettings } from "@/modules/server/ui/mobile/UpdatesSettings";
+import { UpdatesSettings } from "@/core/layouts/server/UpdatesSettings";
 import { EmailSettings } from "@/modules/email/ui/mobile/EmailSettings";
 import { ServerInfoSettings } from "@/modules/server/ui/mobile/ServerInfoSettings";
 import { SecuritySettings } from "@/modules/auth/ui/mobile/SecuritySettings";

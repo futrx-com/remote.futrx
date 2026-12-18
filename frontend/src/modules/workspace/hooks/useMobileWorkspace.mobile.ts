@@ -1,4 +1,4 @@
-import { nativePush } from "@/modules/notifications/services/nativePush";
+import { useDisableNativePush } from "@/modules/notifications/hooks/useDisableNativePush";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/core/errors/apiError";
 import {
@@ -7,21 +7,26 @@ import {
   serverOrigin,
 } from "@/core/services/mobileRemoteService.mobile";
 import type { AppUIExtension } from "@/modules/applications/models/application";
-import { applicationsService } from "@/modules/applications/services/applicationsService";
+import { useWorkspaceExtensions } from "@/modules/applications/hooks/useWorkspaceExtensions";
 import { useChat } from "@/modules/chat/hooks/useChat";
 import { useChatReadMarker } from "@/modules/chat/hooks/useChatReadMarker";
 import { useMobileChatAgent } from "@/modules/chat/hooks/useMobileChatAgent";
 import type { ChatMeta } from "@/modules/chat/models/chat";
-import { chatAttachmentService as attachments } from "@/modules/chat/services/chatAttachmentService";
-import { chatService } from "@/modules/chat/services/chatService";
-import { projectService } from "@/modules/projects/services/projectService";
-import { selfUpdateRequestService } from "@/modules/server/services/selfUpdateRequestService";
+import { useChatOperations } from "@/modules/chat/hooks/useChatOperations";
+import { useProjectOperations } from "@/modules/projects/hooks/useProjectOperations";
+import { useUpdateStatus } from "@/modules/server/hooks/useUpdateStatus";
 import { useUserSettings } from "@/modules/settings/hooks/useUserSettings";
 import type { AppearanceTheme } from "@/modules/settings/models/settings";
 import { useWorkspaceData } from "@/modules/workspace/hooks/useWorkspaceData";
 
 type Session = { email: string; isAdmin: boolean; authenticated: boolean };
 export function useWorkspace(url: string, disconnect: () => void) {
+  const chatOperations = useChatOperations();
+  const { attachments } = chatOperations;
+  const projectOperations = useProjectOperations();
+  const loadExtensions = useWorkspaceExtensions();
+  const loadUpdateStatus = useUpdateStatus();
+  const disablePush = useDisableNativePush();
   const { origin, pathname } = new URL(url);
   // Set during render so it is in place before any shared hook's first request.
   serverOrigin.set(origin);
@@ -102,8 +107,7 @@ export function useWorkspace(url: string, disconnect: () => void) {
         }
         setSession(user);
         if (user.isAdmin)
-          selfUpdateRequestService
-            .status()
+          loadUpdateStatus()
             .then((status) => {
               if (live && status.lastCheck?.updateAvailable)
                 setUpdate(status.lastCheck.latestTag || "");
@@ -114,12 +118,11 @@ export function useWorkspace(url: string, disconnect: () => void) {
     return () => {
       live = false;
     };
-  }, [origin]);
+  }, [origin, loadUpdateStatus]);
   const [extensionsRevision, setExtensionsRevision] = useState(0);
   useEffect(() => {
     let live = true;
-    applicationsService
-      .uiExtensions()
+    loadExtensions()
       .then((list) => {
         if (live && Array.isArray(list)) setExtensions(list);
       })
@@ -129,7 +132,7 @@ export function useWorkspace(url: string, disconnect: () => void) {
     return () => {
       live = false;
     };
-  }, [origin, extensionsRevision]);
+  }, [origin, extensionsRevision, loadExtensions]);
   function open(id: string, project?: string) {
     setError("");
     setProject(project);
@@ -179,7 +182,7 @@ export function useWorkspace(url: string, disconnect: () => void) {
   }, [active, thread.sendPrompt, thread.canSendPrompt]);
 
   async function create() {
-    const row = await chatService.create(agent.chatInput());
+    const row = await chatOperations.create(agent.chatInput());
     seedChat(row);
     open(row.id);
     return row;
@@ -202,7 +205,7 @@ export function useWorkspace(url: string, disconnect: () => void) {
   }
   async function patch(body: Partial<ChatMeta>, id = active) {
     if (!id) return;
-    const row = await chatService.update(id, body);
+    const row = await chatOperations.update(id, body);
     seedChat(row);
   }
   async function rewind(t: number, text: string) {
@@ -210,7 +213,7 @@ export function useWorkspace(url: string, disconnect: () => void) {
     setDraft(text);
   }
   async function forkChat(id: string) {
-    const row = await chatService.fork(id);
+    const row = await chatOperations.fork(id);
     seedChat(row);
     open(row.id);
   }
@@ -218,17 +221,17 @@ export function useWorkspace(url: string, disconnect: () => void) {
     const unread = (chat.lastMessageAt || 0) > (chat.lastReadAt || 0);
     seedChat(
       unread
-        ? await chatService.markRead(chat.id)
-        : await chatService.markUnread(chat.id),
+        ? await chatOperations.markRead(chat.id)
+        : await chatOperations.markUnread(chat.id),
     );
   }
   async function addProject(name: string) {
-    const row = await projectService.create(name);
+    const row = await projectOperations.create(name);
     seedProject(row);
     open("", row.id);
   }
   async function logout() {
-    if (session?.email) await nativePush.disable(origin, session.email);
+    if (session?.email) await disablePush(origin, session.email);
     await request(origin, "/auth/logout", "POST", {});
     disconnect();
   }
@@ -247,7 +250,7 @@ export function useWorkspace(url: string, disconnect: () => void) {
     });
   }
   return {
-    deleteChat: async (id: string) => void (await chatService.delete(id)),
+    deleteChat: async (id: string) => void (await chatOperations.delete(id)),
     forkChat,
     toggleChatUnread,
     extensions,

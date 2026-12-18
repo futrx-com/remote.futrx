@@ -7,7 +7,7 @@ import type {
 import { settingsService } from "@/modules/settings/services/settingsService.ts";
 import { DEFAULT_USER_SETTINGS } from "@/modules/settings/constants/settings.ts";
 import { appearanceThemeState } from "@/modules/settings/state/appearanceThemeState";
-import type { UserSettingsContextValue } from "@/modules/settings/state/userSettingsValue.ts";
+import type { UserSettingsContextValue } from "@/modules/settings/models/userSettingsContext.ts";
 
 /**
  * The defaults, with appearance taken from what this browser last applied.

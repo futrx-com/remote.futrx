@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
-import { nativePush } from "@/modules/notifications/services/nativePush";
+import { nativePush } from "@/modules/notifications/state/nativePush";
 
 type Blocker =
   "unsupported" | "unconfigured-build" | "permission" | "server-disabled";

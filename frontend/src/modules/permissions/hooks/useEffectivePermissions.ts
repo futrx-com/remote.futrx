@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { EffectivePermissionSnapshot } from "@/modules/permissions/models/rbac.ts";
 import { usePermissionLookup } from "@/modules/permissions/hooks/usePermissionLookup.ts";
 import { EFFECTIVE_PERMISSIONS_REFRESH_MS } from "@/modules/permissions/constants/rbac.ts";
-import { appLifecycleService } from "@/core/services/appLifecycleService";
+import { appLifecycleService } from "@/core/state/memory/appLifecycle";
 import { permissionChanges } from "@/modules/permissions/state/permissionChanges.ts";
 
 // UI decisions are hints only: owning services re-check every operation.

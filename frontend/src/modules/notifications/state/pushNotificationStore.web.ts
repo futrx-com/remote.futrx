@@ -4,7 +4,7 @@ import type {
   PushNotificationStoreActions,
   PushNotificationStoreState,
 } from "@/modules/notifications/models/push.web.ts";
-import { isPushPageFocused } from "@/modules/notifications/services/pushPageFocus.web.ts";
+import { appLifecycleService } from "@/core/state/memory/appLifecycle.web.ts";
 
 export const pushNotificationStore = createStore<
   PushNotificationStoreState & PushNotificationStoreActions
@@ -18,7 +18,7 @@ export const pushNotificationStore = createStore<
     pushServiceWorkerApi.connect({
       visibleChatId: () => {
         // A background tab showing the chat should still raise a notification.
-        return isPushPageFocused() ? get().visibleChatId : null;
+        return appLifecycleService.isFocused() ? get().visibleChatId : null;
       },
       openChat,
     });

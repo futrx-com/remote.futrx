@@ -5,7 +5,7 @@ import {
   browserTitleForWorkspace,
   BASE_TITLE,
 } from "@/modules/workspace/services/browserTitleService.ts";
-import { isPushPageFocused } from "@/modules/notifications/services/pushPageFocus.web.ts";
+import { appLifecycleService } from "@/core/state/memory/appLifecycle.web.ts";
 
 export function useWorkspaceTitle({
   chats,
@@ -20,10 +20,10 @@ export function useWorkspaceTitle({
   enabled: boolean;
   loaded: boolean;
 }): void {
-  const [focused, setFocused] = useState(isPushPageFocused);
+  const [focused, setFocused] = useState(appLifecycleService.isFocused);
 
   useEffect(() => {
-    const refreshFocus = () => setFocused(isPushPageFocused());
+    const refreshFocus = () => setFocused(appLifecycleService.isFocused());
     window.addEventListener("focus", refreshFocus);
     window.addEventListener("blur", refreshFocus);
     document.addEventListener("visibilitychange", refreshFocus);

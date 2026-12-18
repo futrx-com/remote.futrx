@@ -17,7 +17,7 @@ import {
 } from "@/core/ui/web/icons.tsx";
 import type { SettingsTab } from "@/core/models/routes.ts";
 import type { RowMenuItem } from "@/modules/workspace/ui/web/sidebar/RowMenu.tsx";
-import { Sidebar } from "@/modules/workspace/ui/web/sidebar/Sidebar.tsx";
+import { Sidebar } from "@/core/layouts/workspace/Sidebar.web.tsx";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { useSidebarState } from "@/modules/workspace/hooks/useSidebarState.ts";

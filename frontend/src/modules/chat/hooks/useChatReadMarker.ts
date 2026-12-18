@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ChatStatus } from "@/modules/chat/models/chat.ts";
 import { chatService } from "@/modules/chat/services/chatService.ts";
-import { appLifecycleService } from "@/core/services/appLifecycleService";
+import { appLifecycleService } from "@/core/state/memory/appLifecycle";
 
 export function useChatReadMarker({
   chatId,

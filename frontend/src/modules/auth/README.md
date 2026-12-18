@@ -4,7 +4,7 @@ Owns the Remote session, first-run setup, sign-in, two-factor challenges, recove
 
 ## State
 
-[`AuthProvider`](state/AuthProvider.web.tsx) combines the server session from [`useAuth`](hooks/useAuth.web.ts) with the harness registry and publishes the gate state through [`AuthContext`](state/AuthContext.web.ts). [`AuthGate`](ui/web/AuthGate.tsx) renders setup, sign-in, or waiting screens and loads the workspace once the gate opens.
+[`AuthProvider`](state/AuthProvider.web.tsx) combines the server session from [`useAuth`](hooks/useAuth.web.ts) with the harness registry and publishes the gate state through [`AuthContext`](state/AuthContext.web.ts). [`AuthGate`](../../core/layouts/auth/AuthGate.web.tsx) renders setup, sign-in, or waiting screens and loads the workspace once the gate opens.
 
 ## Interfaces
 

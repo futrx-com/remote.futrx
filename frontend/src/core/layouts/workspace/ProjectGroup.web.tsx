@@ -12,7 +12,7 @@ import {
   Plus,
   Settings,
 } from "@/core/ui/web/icons.tsx";
-import { ProjectIcon } from "@/modules/projects/ui/web/ProjectIcon.tsx";
+import { ProjectIcon } from "@/core/ui/web/ProjectIcon.tsx";
 import { ProjectStatusDot } from "@/modules/projects/ui/web/ProjectStatusDot.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.tsx";
 import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";

@@ -3,7 +3,7 @@ import { AppState, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { API_ROUTES } from "@/core/constants/routes";
 import { request } from "@/core/services/mobileRemoteService.mobile";
-import { nativePush } from "@/modules/notifications/services/nativePush";
+import { nativePush } from "@/modules/notifications/state/nativePush";
 
 export function useNativePushLifecycle({
   origin,

@@ -1,3 +1,5 @@
+import { projectAppsApi } from "@/modules/applications/transport/projectAppsApi.ts";
+import { projectApplicationsApi } from "@/modules/applications/transport/projectApplicationsApi.ts";
 import { applicationsApi } from "@/modules/applications/transport/applicationsApi.ts";
 
 // The backend operations hooks may use. Hooks call this service, never the
@@ -18,3 +20,5 @@ export const applicationsService = {
   uiExtensions: applicationsApi.uiExtensions.bind(applicationsApi),
   uninstall: applicationsApi.uninstall.bind(applicationsApi),
 };
+
+export const projectApplicationsService = { ...projectAppsApi, ...projectApplicationsApi };

@@ -2,10 +2,11 @@ import type { SyntheticEvent } from "react";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
-import { chatService } from "@/modules/chat/services/chatService.ts";
+import { useChatOperations } from "@/modules/chat/hooks/useChatOperations.ts";
 import { chatTitleState } from "@/modules/workspace/services/chatTitleState.ts";
 
 export function useWorkspaceCommands() {
+  const chatOperations = useChatOperations();
   const workspace = useWorkspaceContext();
   const confirm = useConfirm();
 
@@ -37,8 +38,8 @@ export function useWorkspaceCommands() {
     event.stopPropagation();
     const unread = (chat.lastMessageAt || 0) > (chat.lastReadAt || 0);
     try {
-      if (unread) await chatService.markRead(chat.id);
-      else await chatService.markUnread(chat.id);
+      if (unread) await chatOperations.markRead(chat.id);
+      else await chatOperations.markUnread(chat.id);
     } catch (error) {
       alert("read state update failed: " + (error as Error).message);
     }

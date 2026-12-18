@@ -55,12 +55,12 @@ Hooks and services are shared by default. When one needs something only a platfo
 
 Web, mobile and desktop code each import their own and shared files, and shared code imports shared files only. Such a shared import is allowed when both a web and a mobile file exist. The check reads the platform from the UI platform directory or file suffix of both the importer and its target.
 
-The entry flow is `main.web.tsx → App.web.tsx → router.web.tsx → screens/<feature>/ui/web/`. These entry files live directly under `src/`. `App.web.tsx` composes app providers and mounts the router behind `AuthGate`, which belongs to `modules/auth/ui/web/`.
+The entry flow is `main.web.tsx → App.web.tsx → router.web.tsx → screens/<feature>/ui/web/`. These entry files live directly under `src/`. `App.web.tsx` composes app providers and mounts the router behind `AuthGate`, which composes the authentication and workspace views from `core/layouts/auth/`.
 
 ```mermaid
 flowchart TB
   main["main.web.tsx"] --> app["App.web.tsx<br/>app providers"]
-  app --> gate["AuthGate<br/>modules/auth/ui"]
+  app --> gate["AuthGate<br/>core/layouts/auth"]
   gate --> router["router.web.tsx<br/>routes, lazy imports"]
   router --> pages["src/screens/<feature>/ui/web/"]
   pages --> moduleUi["Module UI"]

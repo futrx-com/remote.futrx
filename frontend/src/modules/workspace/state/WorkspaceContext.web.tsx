@@ -2,9 +2,8 @@ import { type ReactNode } from "react";
 import { useCallback, useEffect, useMemo } from "react";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import { chatApi } from "@/modules/chat/transport/chatApi.ts";
-import { createChatInput } from "@/modules/chat/services/createChatInput.ts";
-import { projectApi } from "@/modules/projects/transport/projectApi.ts";
+import { useChatOperations } from "@/modules/chat/hooks/useChatOperations.ts";
+import { useProjectOperations } from "@/modules/projects/hooks/useProjectOperations.ts";
 import { useWorkspaceData } from "@/modules/workspace/hooks/useWorkspaceData.ts";
 import { useWorkspacePushLifecycle } from "@/modules/notifications/hooks/useWorkspacePushLifecycle.web.ts";
 import { useWorkspaceTitle } from "@/modules/workspace/hooks/useWorkspaceTitle.web.ts";
@@ -31,6 +30,8 @@ export function WorkspaceProvider({
   ////////////////
   // Local State
   ////////////////
+  const chatOperations = useChatOperations();
+  const projectOperations = useProjectOperations();
   const data = useWorkspaceData(enabled);
   const { auth, agentAuth } = useAuthContext();
   const { settings } = useUserSettingsContext();
@@ -68,56 +69,56 @@ export function WorkspaceProvider({
 
   const createProject = useCallback(
     async (name: string): Promise<ProjectMeta> => {
-      const project = await projectApi.create(name);
+      const project = await projectOperations.create(name);
       return project;
     },
-    [],
+    [projectOperations],
   );
 
   const createChat = useCallback(
     async (projectId?: string): Promise<ChatMeta> => {
-      const chat = await chatApi.create(
-        createChatInput(settings, projectId, agentAuth.providers),
+      const chat = await chatOperations.create(
+        chatOperations.createInput(settings, projectId, agentAuth.providers),
       );
       return activateNewChat(chat);
     },
-    [settings, agentAuth.providers, activateNewChat],
+    [settings, agentAuth.providers, activateNewChat, chatOperations],
   );
 
   const deleteChat = useCallback(async (chatId: string) => {
-    await chatApi.delete(chatId);
-  }, []);
+    await chatOperations.delete(chatId);
+  }, [chatOperations]);
 
   const forkChat = useCallback(
     async (chatId: string): Promise<ChatMeta> => {
-      const chat = await chatApi.fork(chatId);
+      const chat = await chatOperations.fork(chatId);
       return activateNewChat(chat);
     },
-    [activateNewChat],
+    [activateNewChat, chatOperations],
   );
 
   const renameChat = useCallback(
     async (chatId: string, title: string) => {
       // The server pushes the renamed chat to every open sidebar; seeding the
       // response too means this one shows the new title without waiting for it.
-      data.seedChat(await chatApi.update(chatId, { title }));
+      data.seedChat(await chatOperations.update(chatId, { title }));
     },
-    [data.seedChat],
+    [data.seedChat, chatOperations],
   );
 
   const deleteProject = useCallback(
     async (projectId: string) => {
-      await projectApi.delete(projectId);
+      await projectOperations.delete(projectId);
       harnessCapabilityCatalogStore
         .getState()
         .removeProject(capabilityUserId, projectId);
     },
-    [capabilityUserId],
+    [capabilityUserId, projectOperations],
   );
 
   const reorderProjects = useCallback(async (projectIds: string[]) => {
-    await projectApi.reorder(projectIds);
-  }, []);
+    await projectOperations.reorder(projectIds);
+  }, [projectOperations]);
 
   ////////////////
   // Effects

@@ -1,3 +1,4 @@
+import { useProjectContainerApps } from "@/modules/applications/hooks/useProjectContainerApps.ts";
 import { useCallback, useState } from "react";
 import { projectService } from "@/modules/projects/services/projectService.ts";
 import type {
@@ -14,6 +15,7 @@ import { projectShareService } from "@/modules/projects/services/projectShareSer
  * ports so the UI can offer a share action per discovered app.
  */
 export function useProjectShares(project: ProjectMeta | null) {
+  const listApps = useProjectContainerApps();
   const [record, setRecord] = useState<SharesRecord>({ loading: false });
 
   const load = useCallback(
@@ -28,7 +30,7 @@ export function useProjectShares(project: ProjectMeta | null) {
         // the project is stopped. That must not hide existing links.
         const [data, apps] = await Promise.all([
           projectService.listShares(project.id),
-          projectService.listApps(project.id).catch(() => [] as ContainerApp[]),
+          listApps(project.id).catch(() => [] as ContainerApp[]),
         ]);
         if (signal?.cancelled) return;
         setRecord({ loading: false, data, apps });
@@ -37,7 +39,7 @@ export function useProjectShares(project: ProjectMeta | null) {
         setRecord({ loading: false, error: (error as Error).message });
       }
     },
-    [project],
+    [project, listApps],
   );
 
   const create = useCallback(

@@ -238,7 +238,7 @@ sequenceDiagram
 
 ## Code map
 
-- Frontend gate: [`frontend/src/modules/auth/ui/web/AuthGate.web.tsx`](../../frontend/src/modules/auth/ui/web/AuthGate.web.tsx)
+- Frontend gate: [`frontend/src/core/layouts/auth/AuthGate.web.tsx`](../../frontend/src/core/layouts/auth/AuthGate.web.tsx)
 - Frontend harness-auth registry: [`frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.web.ts`](../../frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.web.ts)
 - Harness module contract and runtime: [`backend/internal/modules/harness/service/module/`](../../backend/internal/modules/harness/service/module/)
 - Harness authentication bindings and lifecycle: [`backend/internal/modules/harness/service/auth/`](../../backend/internal/modules/harness/service/auth/)

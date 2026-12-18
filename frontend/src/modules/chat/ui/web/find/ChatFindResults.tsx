@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";
-import { MessageHitRow } from "@/modules/workspace/ui/web/search/MessageHitRow.tsx";
+import { MessageHitRow } from "@/core/ui/web/MessageHitRow.tsx";
 
 /** Distance from the list's end, in pixels, at which the next page loads. */
 const LOAD_MORE_MARGIN = 240;

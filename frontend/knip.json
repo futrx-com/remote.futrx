@@ -16,7 +16,7 @@
     "@/core/state/persistent/browserStorageService": [
       "./src/core/state/persistent/browserStorageService.web.ts"
     ],
-    "@/core/services/appLifecycleService": [
+    "@/core/state/memory/appLifecycle": [
       "./src/core/services/appLifecycleService.web.ts"
     ],
     "@/core/hooks/useShortcut": ["./src/core/hooks/useShortcut.web.ts"],

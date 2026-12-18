@@ -1,5 +1,5 @@
 import { HighlightedText } from "@/core/ui/mobile/HighlightedText";
-import { MessageHitRow } from "@/modules/chat/ui/mobile/MessageHitRow";
+import { MessageHitRow } from "@/core/ui/mobile/MessageHitRow";
 import { Button, Div, Ico, Span } from "@/core/ui/mobile/Dom";
 import { modelShortLabel } from "@/modules/chat/constants/chat";
 import { useMessageSearch } from "@/modules/chat/hooks/useMessageSearch";
