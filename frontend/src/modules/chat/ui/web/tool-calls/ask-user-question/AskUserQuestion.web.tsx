@@ -5,8 +5,8 @@ import { OtherAnswerOption } from "@/modules/chat/ui/web/tool-calls/ask-user-que
 import { QuestionOption } from "@/modules/chat/ui/web/tool-calls/ask-user-question/QuestionOption.web.tsx";
 import { QuestionPager } from "@/modules/chat/ui/web/tool-calls/ask-user-question/QuestionPager.web.tsx";
 import { QuestionProgress } from "@/modules/chat/ui/web/tool-calls/ask-user-question/QuestionProgress.web.tsx";
-import type { AskUserQuestionInput } from "@/modules/chat/models/askUserQuestion.web.ts";
-import { useAskUserQuestion } from "@/modules/chat/hooks/useAskUserQuestion.web.ts";
+import type { AskUserQuestionInput } from "@/modules/chat/models/askUserQuestion.ts";
+import { useAskUserQuestion } from "@/modules/chat/hooks/useAskUserQuestion.ts";
 
 interface Props {
   toolUseId: string;
@@ -25,9 +25,9 @@ export function AskUserQuestion({ toolUseId, input, onSubmit }: Props) {
   const multi = !!question.multiSelect;
 
   return (
-    <div class="my-2 rounded-lg border border-accent-blue/40 bg-accent-blue/5 overflow-hidden">
+    <div className="my-2 rounded-lg border border-accent-blue/40 bg-accent-blue/5 overflow-hidden">
       <div
-        class="px-3 py-2 bg-accent-blue/10 text-[11px] text-accent-blue
+        className="px-3 py-2 bg-accent-blue/10 text-[11px] text-accent-blue
                   flex items-center justify-between gap-2 border-b border-accent-blue/20"
       >
         <span>Agent is asking</span>
@@ -39,20 +39,20 @@ export function AskUserQuestion({ toolUseId, input, onSubmit }: Props) {
         />
       </div>
 
-      <div class="p-3 space-y-3">
+      <div className="p-3 space-y-3">
         {question.header && (
           <div
-            class="inline-block text-[10px] font-mono
+            className="inline-block text-[10px] font-mono
                       px-1.5 py-0.5 rounded bg-tint text-ink-200 border border-line"
           >
             {question.header}
           </div>
         )}
-        <div class="text-[14px] text-ink-100 font-medium leading-snug">
+        <div className="text-[14px] text-ink-100 font-medium leading-snug">
           {question.question}
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {question.options.map((option, index) => (
             <QuestionOption
               key={index}
@@ -75,7 +75,7 @@ export function AskUserQuestion({ toolUseId, input, onSubmit }: Props) {
         </div>
 
         {wizard.sendFailed && (
-          <p class="text-[11px] text-accent-red">
+          <p className="text-[11px] text-accent-red">
             Your answer could not be sent. Check the connection and try again.
           </p>
         )}

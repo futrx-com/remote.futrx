@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "react";
 
 export function useDragUpload(onFiles: (files: File[]) => void) {
   const [dragging, setDragging] = useState(false);

@@ -1,12 +1,12 @@
-import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
-import { useUsageFormat } from "@/core/hooks/web/useUsageFormat.web.ts";
-import { useTimeFormat } from "@/core/hooks/web/useTimeFormat.web.ts";
-import type { ComponentChildren } from "preact";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import { useUsageFormat } from "@/core/hooks/useUsageFormat.ts";
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
+import { type ReactNode } from "react";
 import type {
   UsageGroup,
   UsageGroupBy,
   UsageRecord,
-} from "@/modules/usage/models/usage.web.ts";
+} from "@/modules/usage/models/usage.ts";
 
 import { ChevronRight, Loader, X } from "@/core/ui/web/icons.web.tsx";
 
@@ -37,7 +37,7 @@ export function UsageGroupTable({
         title={GROUP_HEADINGS[groupBy]}
         description="No usage recorded in this range."
       >
-        <div class="px-1 py-6 text-center text-[13px] text-ink-400">
+        <div className="px-1 py-6 text-center text-[13px] text-ink-400">
           Nothing to show yet.
         </div>
       </UsagePanel>
@@ -55,36 +55,38 @@ export function UsageGroupTable({
       }`}
     >
       <UsageScroller>
-        <table class="w-full text-[13px] border-collapse min-w-[480px]">
+        <table className="w-full text-[13px] border-collapse min-w-[480px]">
           <thead>
-            <tr class="text-left text-[11.5px] uppercase tracking-wide text-ink-400">
-              <th class="font-medium px-2 py-2">{GROUP_HEADINGS[groupBy]}</th>
-              <th class="font-medium px-2 py-2 text-right">Runs</th>
-              <th class="font-medium px-2 py-2 text-right">Tokens</th>
-              {drillable && <th class="w-8" />}
+            <tr className="text-left text-[11.5px] uppercase tracking-wide text-ink-400">
+              <th className="font-medium px-2 py-2">
+                {GROUP_HEADINGS[groupBy]}
+              </th>
+              <th className="font-medium px-2 py-2 text-right">Runs</th>
+              <th className="font-medium px-2 py-2 text-right">Tokens</th>
+              {drillable && <th className="w-8" />}
             </tr>
           </thead>
           <tbody>
             {groups.map((group) => (
               <tr
                 key={group.key || group.label}
-                class={`border-t border-line ${
+                className={`border-t border-line ${
                   drillable ? "cursor-pointer hover:bg-tint" : ""
                 }`}
                 onClick={drillable ? () => onDrillDown(group) : undefined}
               >
-                <td class="px-2 py-2 text-ink-100 truncate max-w-[220px]">
+                <td className="px-2 py-2 text-ink-100 truncate max-w-[220px]">
                   {group.label}
                 </td>
-                <td class="px-2 py-2 text-right text-ink-200 font-mono">
+                <td className="px-2 py-2 text-right text-ink-200 font-mono">
                   {group.runs}
                 </td>
-                <td class="px-2 py-2 text-right text-ink-50 font-mono">
+                <td className="px-2 py-2 text-right text-ink-50 font-mono">
                   {usageFormatService.tokens(group.totalTokens)}
                 </td>
                 {drillable && (
-                  <td class="px-1 py-2 text-ink-400">
-                    <ChevronRight class="w-4 h-4" />
+                  <td className="px-1 py-2 text-ink-400">
+                    <ChevronRight className="w-4 h-4" />
                   </td>
                 )}
               </tr>
@@ -129,72 +131,72 @@ export function UsageRecordsTable({
         <button
           type="button"
           onClick={onClose}
-          class="h-8 w-8 rounded-md text-ink-300 hover:text-ink-50 hover:bg-tint-strong grid place-items-center"
+          className="h-8 w-8 rounded-md text-ink-300 hover:text-ink-50 hover:bg-tint-strong grid place-items-center"
           aria-label="Close run list"
         >
-          <X class="w-4 h-4" />
+          <X className="w-4 h-4" />
         </button>
       }
     >
       {loading && records.length === 0 ? (
-        <div class="px-1 py-6 flex items-center justify-center gap-2 text-[13px] text-ink-300">
-          <Loader class="w-4 h-4 animate-spin" /> Loading runs…
+        <div className="px-1 py-6 flex items-center justify-center gap-2 text-[13px] text-ink-300">
+          <Loader className="w-4 h-4 animate-spin" /> Loading runs…
         </div>
       ) : records.length === 0 ? (
-        <div class="px-1 py-6 text-center text-[13px] text-ink-400">
+        <div className="px-1 py-6 text-center text-[13px] text-ink-400">
           No runs in this range.
         </div>
       ) : (
         <>
           <UsageScroller>
-            <table class="w-full text-[12.5px] border-collapse min-w-[640px]">
+            <table className="w-full text-[12.5px] border-collapse min-w-[640px]">
               <thead>
-                <tr class="text-left text-[11.5px] uppercase tracking-wide text-ink-400">
-                  <th class="font-medium px-2 py-2">When (UTC)</th>
-                  <th class="font-medium px-2 py-2">Chat</th>
-                  <th class="font-medium px-2 py-2">User</th>
-                  <th class="font-medium px-2 py-2">Model</th>
-                  <th class="font-medium px-2 py-2 text-right">In</th>
-                  <th class="font-medium px-2 py-2 text-right">Out</th>
-                  <th class="font-medium px-2 py-2 text-right">Cache</th>
+                <tr className="text-left text-[11.5px] uppercase tracking-wide text-ink-400">
+                  <th className="font-medium px-2 py-2">When (UTC)</th>
+                  <th className="font-medium px-2 py-2">Chat</th>
+                  <th className="font-medium px-2 py-2">User</th>
+                  <th className="font-medium px-2 py-2">Model</th>
+                  <th className="font-medium px-2 py-2 text-right">In</th>
+                  <th className="font-medium px-2 py-2 text-right">Out</th>
+                  <th className="font-medium px-2 py-2 text-right">Cache</th>
                 </tr>
               </thead>
               <tbody>
                 {records.map((record) => (
                   <tr
                     key={`${record.chatId}-${record.at}`}
-                    class="border-t border-line align-top"
+                    className="border-t border-line align-top"
                   >
-                    <td class="px-2 py-2 text-ink-300 font-mono whitespace-nowrap">
+                    <td className="px-2 py-2 text-ink-300 font-mono whitespace-nowrap">
                       {formatUtcDateTime(record.at)}
                     </td>
-                    <td class="px-2 py-2 text-ink-200 font-mono">
+                    <td className="px-2 py-2 text-ink-200 font-mono">
                       {record.chatId}
                       {record.applicationId ? (
-                        <span class="ml-1.5 text-[10.5px] text-accent-green">
+                        <span className="ml-1.5 text-[10.5px] text-accent-green">
                           app: {record.applicationId}
                         </span>
                       ) : (
                         record.scheduled && (
-                          <span class="ml-1.5 text-[10.5px] text-accent-green">
+                          <span className="ml-1.5 text-[10.5px] text-accent-green">
                             scheduled
                           </span>
                         )
                       )}
                     </td>
-                    <td class="px-2 py-2 text-ink-200 truncate max-w-[180px]">
+                    <td className="px-2 py-2 text-ink-200 truncate max-w-[180px]">
                       {record.userEmail || "—"}
                     </td>
-                    <td class="px-2 py-2 text-ink-200 truncate max-w-[180px]">
+                    <td className="px-2 py-2 text-ink-200 truncate max-w-[180px]">
                       {record.model || record.provider || "—"}
                     </td>
-                    <td class="px-2 py-2 text-right text-ink-200 font-mono">
+                    <td className="px-2 py-2 text-right text-ink-200 font-mono">
                       {usageFormatService.tokens(record.inputTokens)}
                     </td>
-                    <td class="px-2 py-2 text-right text-ink-200 font-mono">
+                    <td className="px-2 py-2 text-right text-ink-200 font-mono">
                       {usageFormatService.tokens(record.outputTokens)}
                     </td>
-                    <td class="px-2 py-2 text-right text-ink-300 font-mono">
+                    <td className="px-2 py-2 text-right text-ink-300 font-mono">
                       {usageFormatService.tokens(
                         record.cacheReadTokens + record.cacheWriteTokens,
                       )}
@@ -209,7 +211,7 @@ export function UsageRecordsTable({
               type="button"
               onClick={onLoadMore}
               disabled={loading}
-              class="mt-2 h-9 px-3 rounded-md bg-tint-strong hover:bg-tint-active text-[13px]
+              className="mt-2 h-9 px-3 rounded-md bg-tint-strong hover:bg-tint-active text-[13px]
                      text-ink-100 disabled:opacity-60"
             >
               {loading ? "Loading…" : "Load more runs"}
@@ -229,25 +231,25 @@ function UsagePanel({
 }: {
   title: string;
   description: string;
-  action?: ComponentChildren;
-  children: ComponentChildren;
+  action?: ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <section class="min-w-0 border-t border-line">
-      <header class="px-5 pt-4 flex items-start gap-3">
-        <div class="flex-1 min-w-0">
-          <h3 class="text-[15px] font-semibold text-ink-50">{title}</h3>
-          <p class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
+    <section className="min-w-0 border-t border-line">
+      <header className="px-5 pt-4 flex items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <h3 className="text-[15px] font-semibold text-ink-50">{title}</h3>
+          <p className="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
             {description}
           </p>
         </div>
         {action}
       </header>
-      <div class="px-5 py-4">{children}</div>
+      <div className="px-5 py-4">{children}</div>
     </section>
   );
 }
 
-function UsageScroller({ children }: { children: ComponentChildren }) {
-  return <div class="overflow-x-auto touch-scroll">{children}</div>;
+function UsageScroller({ children }: { children: ReactNode }) {
+  return <div className="overflow-x-auto touch-scroll">{children}</div>;
 }

@@ -56,7 +56,7 @@ export function LoginScreen({
 
   if (challenge.pending) {
     return (
-      <div class="app-shell overflow-y-auto grid place-items-center bg-app text-ink-100 p-5">
+      <div className="app-shell overflow-y-auto grid place-items-center bg-app text-ink-100 p-5">
         <TwoFactorChallengeStep
           code={challenge.code}
           error={challenge.error}
@@ -70,26 +70,26 @@ export function LoginScreen({
   }
 
   return (
-    <div class="app-shell overflow-y-auto grid place-items-center bg-app text-ink-100 p-5">
-      <div class="w-full max-w-sm space-y-5 py-6">
-        <div class="flex flex-col items-center gap-3 text-center">
+    <div className="app-shell overflow-y-auto grid place-items-center bg-app text-ink-100 p-5">
+      <div className="w-full max-w-sm space-y-5 py-6">
+        <div className="flex flex-col items-center gap-3 text-center">
           {setup ? (
-            <Key class="w-8 h-8 text-accent-blue" />
+            <Key className="w-8 h-8 text-accent-blue" />
           ) : (
-            <img src="/brand-mark.png" alt="" class="mx-auto size-10" />
+            <img src="/brand-mark.png" alt="" className="mx-auto size-10" />
           )}
           <div>
-            <div class="text-2xl tracking-tight font-semibold">{title}</div>
-            <div class="text-sm text-ink-300 mt-1.5 leading-relaxed">
+            <div className="text-2xl tracking-tight font-semibold">{title}</div>
+            <div className="text-sm text-ink-300 mt-1.5 leading-relaxed">
               {description}
             </div>
           </div>
         </div>
 
         {!awaitingSetupToken && (setup || localAdminConfigured) && (
-          <form onSubmit={submit} class="space-y-3">
-            <label class="block space-y-1.5">
-              <span class="text-xs text-ink-300">Admin email</span>
+          <form onSubmit={submit} className="space-y-3">
+            <label className="block space-y-1.5">
+              <span className="text-xs text-ink-300">Admin email</span>
               <input
                 type="email"
                 value={email}
@@ -97,26 +97,26 @@ export function LoginScreen({
                 onInput={(event) =>
                   setEmail((event.currentTarget as HTMLInputElement).value)
                 }
-                autocomplete="username"
-                class="w-full h-11 rounded-md bg-surface border border-line px-3 text-sm text-ink-100 focus:outline-none focus:border-accent-blue read-only:opacity-70"
+                autoComplete="username"
+                className="w-full h-11 rounded-md bg-surface border border-line px-3 text-sm text-ink-100 focus:outline-none focus:border-accent-blue read-only:opacity-70"
               />
             </label>
-            <label class="block space-y-1.5">
-              <span class="text-xs text-ink-300">Password</span>
+            <label className="block space-y-1.5">
+              <span className="text-xs text-ink-300">Password</span>
               <input
                 type="password"
                 value={password}
                 onInput={(event) =>
                   setPassword((event.currentTarget as HTMLInputElement).value)
                 }
-                autocomplete={setup ? "new-password" : "current-password"}
-                minlength={setup ? 12 : undefined}
-                class="w-full h-11 rounded-md bg-surface border border-line px-3 text-sm text-ink-100 focus:outline-none focus:border-accent-blue"
+                autoComplete={setup ? "new-password" : "current-password"}
+                minLength={setup ? 12 : undefined}
+                className="w-full h-11 rounded-md bg-surface border border-line px-3 text-sm text-ink-100 focus:outline-none focus:border-accent-blue"
               />
             </label>
             {setup && (
-              <label class="block space-y-1.5">
-                <span class="text-xs text-ink-300">Confirm password</span>
+              <label className="block space-y-1.5">
+                <span className="text-xs text-ink-300">Confirm password</span>
                 <input
                   type="password"
                   value={confirmation}
@@ -125,18 +125,18 @@ export function LoginScreen({
                       (event.currentTarget as HTMLInputElement).value,
                     )
                   }
-                  autocomplete="new-password"
-                  minlength={12}
-                  class="w-full h-11 rounded-md bg-surface border border-line px-3 text-sm text-ink-100 focus:outline-none focus:border-accent-blue"
+                  autoComplete="new-password"
+                  minLength={12}
+                  className="w-full h-11 rounded-md bg-surface border border-line px-3 text-sm text-ink-100 focus:outline-none focus:border-accent-blue"
                 />
               </label>
             )}
             <button
               type="submit"
               disabled={submitting}
-              class="btn btn-primary btn-lg btn-block disabled:opacity-50 inline-flex items-center justify-center gap-2"
+              className="btn btn-primary btn-lg btn-block disabled:opacity-50 inline-flex items-center justify-center gap-2"
             >
-              {submitting && <Loader class="w-4 h-4 animate-spin" />}
+              {submitting && <Loader className="w-4 h-4 animate-spin" />}
               {setup ? "Create admin account" : "Sign in as administrator"}
             </button>
           </form>
@@ -145,22 +145,22 @@ export function LoginScreen({
         {mode === "login" && googleOAuthEnabled && (
           <>
             {localAdminConfigured && (
-              <div class="flex items-center gap-3 text-[11px] text-ink-400">
-                <span class="h-px flex-1 bg-tint-strong" /> invited users{" "}
-                <span class="h-px flex-1 bg-tint-strong" />
+              <div className="flex items-center gap-3 text-[11px] text-ink-400">
+                <span className="h-px flex-1 bg-tint-strong" /> invited users{" "}
+                <span className="h-px flex-1 bg-tint-strong" />
               </div>
             )}
             <a
               href={googleURL}
-              class="inline-flex items-center justify-center gap-2.5 w-full bg-white hover:bg-ink-50 text-ink-800 font-medium text-sm rounded-md px-4 h-11"
+              className="inline-flex items-center justify-center gap-2.5 w-full bg-white hover:bg-ink-50 text-ink-800 font-medium text-sm rounded-md px-4 h-11"
             >
-              <GoogleG class="w-4 h-4" /> Sign in with Google
+              <GoogleG className="w-4 h-4" /> Sign in with Google
             </a>
           </>
         )}
 
         {(error || oauthError) && (
-          <div class="text-xs text-accent-red bg-accent-red/10 border border-accent-red/30 rounded-lg p-3 leading-relaxed">
+          <div className="text-xs text-accent-red bg-accent-red/10 border border-accent-red/30 rounded-lg p-3 leading-relaxed">
             {error ||
               (oauthError === "not-invited"
                 ? `${errorEmail || "That account"} is not invited to this server.`
@@ -171,7 +171,7 @@ export function LoginScreen({
         )}
 
         {mode === "claim" && (
-          <div class="text-[11px] text-ink-400 text-center leading-relaxed">
+          <div className="text-[11px] text-ink-400 text-center leading-relaxed">
             Your password is stored only as a salted Argon2id hash. It cannot be
             recovered or displayed.
           </div>
@@ -181,9 +181,9 @@ export function LoginScreen({
   );
 }
 
-function GoogleG(props: { class?: string }) {
+function GoogleG(props: { className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" class={props.class}>
+    <svg viewBox="0 0 48 48" className={props.className}>
       <path
         fill="#FFC107"
         d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C33.8 6.2 29.1 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"

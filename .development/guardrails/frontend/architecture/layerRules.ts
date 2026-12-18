@@ -177,7 +177,10 @@ export async function locatedViolations(): Promise<
     // Here: only what an import rule cannot express.
     for (const { specifier, typeOnly, node } of imports(file.module)) {
       if (typeOnly) continue;
-      if (layer === "services" && /^(preact|zustand)(\/|$)/.test(specifier)) {
+      if (
+        layer === "services" &&
+        /^(react|react-dom|react-router|zustand)(\/|$)/.test(specifier)
+      ) {
         add(`services stay free of ${specifier}`, node);
       }
     }

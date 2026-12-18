@@ -1,18 +1,18 @@
-import type { JSX } from "preact";
+import type { SVGAttributes } from "react";
 
 // Solar artwork by 480 Design, via @iconify-json/solar 1.2.18.
 // https://www.figma.com/community/file/1166831539721848736
 // CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 // Selected glyphs converted to JSX with stronger secondary tones for small controls.
-type P = JSX.SVGAttributes<SVGSVGElement>;
+type P = SVGAttributes<SVGSVGElement>;
 
 export const Plus = (props: P) => (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M4 11.9998L20 11.9998" />
       <path d="M12.0204 3.99997L12.0205 20.0003" opacity=".75" />
@@ -25,8 +25,8 @@ export const X = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M19.0068 5L5.00684 19" opacity=".75" />
       <path d="M19 19L5 5" />
@@ -39,8 +39,8 @@ export const Menu = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M20 7L4 7" />
       <path d="M20 12L4 12" opacity=".75" />
@@ -54,8 +54,8 @@ export const Search = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.9"
+      strokeLinecap="round"
+      strokeWidth="1.9"
     >
       <circle cx="11.5" cy="11.5" r="9.5" />
       <path d="M18.2168 18.2178L21.9994 22.0004" />
@@ -68,8 +68,8 @@ export const Folder = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M18 10L13 10" opacity=".75" />
       <path d="M11 4L10.4497 3.44975C10.1763 3.17633 10.0396 3.03961 9.89594 2.92051C9.27652 2.40704 8.51665 2.09229 7.71557 2.01738C7.52976 2 7.33642 2 6.94975 2C6.06722 2 5.62595 2 5.25839 2.06935C3.64031 2.37464 2.37464 3.64031 2.06935 5.25839C2 5.62595 2 6.06722 2 6.94975V14C2 17.7712 2 19.6569 3.17157 20.8284C4.34315 22 6.22876 22 10 22H14C17.7712 22 19.6569 22 20.8284 20.8284C22 19.6569 22 17.7712 22 14V11.7979C22 9.16554 22 7.84935 21.2305 6.99383C21.1598 6.91514 21.0849 6.84024 21.0062 6.76946C20.1506 6 18.8345 6 16.2021 6H15.8284C14.6747 6 14.0979 6 13.5604 5.84678C13.2651 5.7626 12.9804 5.64471 12.7121 5.49543C12.2237 5.22367 11.8158 4.81578 11 4Z" />
@@ -82,14 +82,14 @@ export const Upload = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M17 9.00195C19.175 9.01406 20.3529 9.11051 21.1213 9.8789C22 10.7576 22 12.1718 22 15.0002V16.0002C22 18.8286 22 20.2429 21.1213 21.1215C20.2426 22.0002 18.8284 22.0002 16 22.0002H16H8C5.17157 22.0002 3.75736 22.0002 2.87868 21.1215C2 20.2429 2 18.8286 2 16.0002V15.0002C2 12.1718 2 10.7576 2.87868 9.87889C3.64706 9.11051 4.82497 9.01406 7 9.00195"
         opacity=".75"
       />
-      <path stroke-linejoin="round" d="M12 15L12 2M9 5.5L12 2L15 5.5" />
+      <path strokeLinejoin="round" d="M12 15L12 2M9 5.5L12 2L15 5.5" />
     </g>
   </svg>
 );
@@ -99,14 +99,14 @@ export const Download = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M17 9.00195C19.175 9.01406 20.3529 9.11051 21.1213 9.8789C22 10.7576 22 12.1718 22 15.0002V16.0002C22 18.8286 22 20.2429 21.1213 21.1215C20.2426 22.0002 18.8284 22.0002 16 22.0002H16H8C5.17157 22.0002 3.75736 22.0002 2.87868 21.1215C2 20.2429 2 18.8286 2 16.0002V15.0002C2 12.1718 2 10.7576 2.87868 9.87889C3.64706 9.11051 4.82497 9.01406 7 9.00195"
         opacity=".75"
       />
-      <path stroke-linejoin="round" d="M12 2L12 15M15 11.5L12 15L9 11.5" />
+      <path strokeLinejoin="round" d="M12 2L12 15M15 11.5L12 15L9 11.5" />
     </g>
   </svg>
 );
@@ -116,8 +116,8 @@ export const Archive = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M10.5 13.5H13.5C13.9659 13.5 14.1989 13.5 14.3827 13.4239C14.6277 13.3224 14.8224 13.1277 14.9239 12.8827C15 12.6989 15 12.4659 15 12C15 11.5341 15 11.3011 14.9239 11.1173C14.8224 10.8723 14.6277 10.6776 14.3827 10.5761C14.1989 10.5 13.9659 10.5 13.5 10.5H10.5C10.0341 10.5 9.80109 10.5 9.61732 10.5761C9.37229 10.6776 9.17761 10.8723 9.07612 11.1173C9 11.3011 9 11.5341 9 12C9 12.4659 9 12.6989 9.07612 12.8827C9.17761 13.1277 9.37229 13.3224 9.61732 13.4239C9.80109 13.5 10.0341 13.5 10.5 13.5Z" />
       <path
@@ -134,8 +134,8 @@ export const FileText = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M3 10C3 6.22876 3 4.34315 4.17157 3.17157C5.34315 2 7.22876 2 11 2H13C16.7712 2 18.6569 2 19.8284 3.17157C21 4.34315 21 6.22876 21 10V14C21 17.7712 21 19.6569 19.8284 20.8284C18.6569 22 16.7712 22 13 22H11C7.22876 22 5.34315 22 4.17157 20.8284C3 19.6569 3 17.7712 3 14V10Z"
@@ -153,8 +153,8 @@ export const InstallPackage = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M17.5777 4.43152L15.5777 3.38197C13.8221 2.46066 12.9443 2 12 2C11.0557 2 10.1779 2.46066 8.42229 3.38197L6.42229 4.43152C4.27063 5.56066 3.19479 6.12523 2.5974 7.13974C2 8.15425 2 9.41667 2 11.9415V12.0585C2 14.5833 2 15.8458 2.5974 16.8603C3.19479 17.8748 4.27063 18.4393 6.42229 19.5685L8.42229 20.618C10.1779 21.5393 11.0557 22 12 22C12.9443 22 13.8221 21.5393 15.5777 20.618L17.5777 19.5685C19.7294 18.4393 20.8052 17.8748 21.4026 16.8603C22 15.8458 22 14.5833 22 12.0585V11.9415C22 9.41667 22 8.15425 21.4026 7.13974C20.8052 6.12523 19.7294 5.56066 17.5777 4.43152Z" />
       <path d="M21 7.5L12 12M12 12L3 7.5M12 12V21.5" opacity=".75" />
@@ -167,8 +167,8 @@ export const Boxes = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M17.5777 4.43152L15.5777 3.38197C13.8221 2.46066 12.9443 2 12 2C11.0557 2 10.1779 2.46066 8.42229 3.38197L6.42229 4.43152C4.27063 5.56066 3.19479 6.12523 2.5974 7.13974C2 8.15425 2 9.41667 2 11.9415V12.0585C2 14.5833 2 15.8458 2.5974 16.8603C3.19479 17.8748 4.27063 18.4393 6.42229 19.5685L8.42229 20.618C10.1779 21.5393 11.0557 22 12 22C12.9443 22 13.8221 21.5393 15.5777 20.618L17.5777 19.5685C19.7294 18.4393 20.8052 17.8748 21.4026 16.8603C22 15.8458 22 14.5833 22 12.0585V11.9415C22 9.41667 22 8.15425 21.4026 7.13974C20.8052 6.12523 19.7294 5.56066 17.5777 4.43152Z" />
       <path
@@ -184,8 +184,8 @@ export const Terminal = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M15.5 9L15.6716 9.17157C17.0049 10.5049 17.6716 11.1716 17.6716 12C17.6716 12.8284 17.0049 13.4951 15.6716 14.8284L15.5 15" />
       <path d="M13.2939 7.17038L11.9998 12L10.7058 16.8296" />
@@ -203,8 +203,8 @@ export const MessageSquare = (props: P) => (
     <path
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.75"
+      strokeLinecap="round"
+      strokeWidth="1.75"
       d="M22 12C22 17.5228 17.5228 22 12 22C10.4003 22 8.88837 21.6244 7.54753 20.9565C7.19121 20.7791 6.78393 20.72 6.39939 20.8229L4.17335 21.4185C3.20701 21.677 2.32295 20.793 2.58151 19.8267L3.17712 17.6006C3.28001 17.2161 3.22094 16.8088 3.04346 16.4525C2.37562 15.1116 2 13.5997 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"
     />
   </svg>
@@ -215,18 +215,18 @@ export const GitFork = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C16.714 2 19.0711 2 20.5355 3.46447C22 4.92893 22 7.28595 22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22Z"
         opacity=".75"
       />
       <path d="M12 6.5V12.5C12 14.7091 13.7909 16.5 16 16.5" />
-      <path stroke-linejoin="round" d="M16 16.5H18M16.5 18L18 16.5L16.5 15" />
+      <path strokeLinejoin="round" d="M16 16.5H18M16.5 18L18 16.5L16.5 15" />
       <g opacity=".75">
         <path d="M8 16.5C10.2091 16.5 12 14.7091 12 12.5V6.5" />
-        <path stroke-linejoin="round" d="M8 16.5H6M7.5 18L6 16.5L7.5 15" />
+        <path strokeLinejoin="round" d="M8 16.5H6M7.5 18L6 16.5L7.5 15" />
       </g>
     </g>
   </svg>
@@ -237,9 +237,9 @@ export const ArrowLeft = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.5"
     >
       <path d="M20 12H4" opacity=".75" />
       <path d="M10 6L4 12L10 18" />
@@ -252,9 +252,9 @@ export const ArrowUp = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.5"
     >
       <path d="M12 20V4" opacity=".75" />
       <path d="M18 10L12 4L6 10" />
@@ -267,8 +267,8 @@ export const Square = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C16.714 2 19.0711 2 20.5355 3.46447C22 4.92893 22 7.28595 22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22Z"
@@ -284,9 +284,9 @@ export const ChevronDown = (props: P) => (
     <path
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      stroke-width="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.9"
       d="M19 9L12 15L5 9"
     />
   </svg>
@@ -297,9 +297,9 @@ export const ChevronRight = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.5"
     >
       <path d="M9 5L15 12L9 19" opacity=".75" />
       <path d="M12 8.5L15 12L9 19" />
@@ -312,9 +312,9 @@ export const ChevronLeft = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.5"
     >
       <path d="M15 5L9 12L15 19" opacity=".75" />
       <path d="M12 8.5L9 12L15 19" />
@@ -327,15 +327,15 @@ export const File = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M13 2.2627V5.0003C13 7.35732 13 8.53583 13.7322 9.26806C14.4645 10.0003 15.643 10.0003 18 10.0003H21.58"
         opacity=".75"
       />
       <path
-        stroke-linejoin="round"
+        strokeLinejoin="round"
         d="M3.17139 3.17157C4.34296 2 6.23851 2 10.0296 2C11.5546 2 12.3173 2.00011 13.0093 2.26562C13.7012 2.53114 14.2651 3.03857 15.3929 4.05365L19.3516 7.61621C20.6558 8.78998 21.3078 9.3774 21.6538 10.1543C21.9998 10.9312 22 11.8079 22 13.5625V14C22 17.7712 22 19.6566 20.8284 20.8281C19.6569 21.9997 17.7712 22 14 22L9.9969 21.9997C6.22761 21.9997 4.34284 21.9997 3.17157 20.8284C2 19.6569 2 17.7712 2 14V9.9982C2 6.22817 2 4.34296 3.17139 3.17157Z"
       />
     </g>
@@ -347,8 +347,8 @@ export const Edit = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M14.3601 4.07866L15.2869 3.15178C16.8226 1.61607 19.3125 1.61607 20.8482 3.15178C22.3839 4.68748 22.3839 7.17735 20.8482 8.71306L19.9213 9.63993L11.4001 18.1612L11.4001 18.1612C10.8229 18.7383 10.5344 19.0269 10.2162 19.2751C9.84082 19.5679 9.43469 19.8189 9.00498 20.0237C8.6407 20.1973 8.25353 20.3263 7.47919 20.5844L7.47918 20.5844L4.19792 21.6782L3.39584 21.9456C3.01478 22.0726 2.59466 21.9734 2.31063 21.6894C2.0266 21.4053 1.92743 20.9852 2.05445 20.6042L2.32181 19.8021L3.41556 16.5208C3.67368 15.7465 3.80273 15.3593 3.97634 14.995C4.18114 14.5653 4.43213 14.1592 4.7249 13.7838C4.97308 13.4656 5.26166 13.1771 5.83881 12.5999L5.83882 12.5999L14.3601 4.07866Z" />
       <path
@@ -364,8 +364,8 @@ export const TerminalIcon = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M17 7.82959L18.6965 9.35641C20.239 10.7447 21.0103 11.4389 21.0103 12.3296C21.0103 13.2203 20.239 13.9145 18.6965 15.3028L17 16.8296" />
       <path d="M13.9873 5L10.0137 19.8297" opacity=".75" />
@@ -379,12 +379,12 @@ export const AlertCircle = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <circle cx="12" cy="12" r="10" opacity=".75" />
       <path d="M12 7V13" />
-      <path stroke-linejoin="round" d="M12 16H12.0001" />
+      <path strokeLinejoin="round" d="M12 16H12.0001" />
     </g>
   </svg>
 );
@@ -394,9 +394,9 @@ export const Loader = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.5"
     >
       <path d="M20.3069 6.42907C19.9512 5.89986 19.5393 5.39713 19.0714 4.92923C18.6035 4.46134 18.1008 4.0495 17.5716 3.69373M21.8132 13.9343C21.9359 13.3085 22.0002 12.6618 22.0002 12.0001C22.0002 11.3384 21.9359 10.6917 21.8132 10.066M17.5711 20.3068C18.1003 19.9511 18.6031 19.5392 19.071 19.0713C19.5389 18.6034 19.9507 18.1007 20.3065 17.5715M10.0659 21.8131C10.6917 21.9358 11.3384 22 12.0001 22C12.6618 22 13.3085 21.9358 13.9342 21.8131M3.69336 17.571C4.04914 18.1002 4.46097 18.6029 4.92887 19.0708C5.39676 19.5387 5.89949 19.9506 6.4287 20.3064" />
       <path
@@ -412,8 +412,8 @@ export const Check = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M9 17L19 7" opacity=".75" />
       <path d="M5 13L9 17" />
@@ -426,14 +426,14 @@ export const LogOut = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M9.00195 7C9.01406 4.82497 9.11051 3.64706 9.87889 2.87868C10.7576 2 12.1718 2 15.0002 2L16.0002 2C18.8286 2 20.2429 2 21.1215 2.87868C22.0002 3.75736 22.0002 5.17157 22.0002 8L22.0002 16C22.0002 18.8284 22.0002 20.2426 21.1215 21.1213C20.2429 22 18.8286 22 16.0002 22H15.0002C12.1718 22 10.7576 22 9.87889 21.1213C9.11051 20.3529 9.01406 19.175 9.00195 17"
         opacity=".75"
       />
-      <path stroke-linejoin="round" d="M15 12L2 12M5.5 15L2 12L5.5 9" />
+      <path strokeLinejoin="round" d="M15 12L2 12M5.5 15L2 12L5.5 9" />
     </g>
   </svg>
 );
@@ -443,11 +443,11 @@ export const Clock = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <circle cx="12" cy="12" r="10" opacity=".75" />
-      <path stroke-linejoin="round" d="M12 8V12L14.5 14.5" />
+      <path strokeLinejoin="round" d="M12 8V12L14.5 14.5" />
     </g>
   </svg>
 );
@@ -457,8 +457,8 @@ export const Play = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M3 5.0329L3 18.9671C3 21.2763 5.53435 22.736 7.59662 21.6145L20.4086 14.6474C22.5305 13.4935 22.5305 10.5065 20.4086 9.35258L7.59661 2.38548C5.53435 1.26402 3 2.72368 3 5.0329Z"
@@ -474,8 +474,8 @@ export const Trash = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M20.5001 6H3.5" />
       <path d="M18.8332 8.5L18.3732 15.3991C18.1962 18.054 18.1077 19.3815 17.2427 20.1907C16.3777 21 15.0473 21 12.3865 21H11.6132C8.95235 21 7.62195 21 6.75694 20.1907C5.89194 19.3815 5.80344 18.054 5.62644 15.3991L5.1665 8.5" />
@@ -494,8 +494,8 @@ export const Activity = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M5 15H6.39445C7.1804 15 7.57337 15 7.90501 15.1775C8.23665 15.355 8.45463 15.682 8.8906 16.3359L9.05039 16.5756C9.47306 17.2096 9.68439 17.5266 9.97087 17.5096C10.2573 17.4926 10.4297 17.1528 10.7743 16.4732L12.7404 12.5965C13.0987 11.8899 13.2779 11.5366 13.5711 11.5248C13.8642 11.5131 14.0711 11.8509 14.485 12.5265L15.1222 13.567C15.5512 14.2672 15.7656 14.6174 16.1072 14.8087C16.4487 15 16.8593 15 17.6805 15H19" />
       <path
@@ -511,9 +511,9 @@ export const ArrowDown = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.5"
     >
       <path d="M12 4V20" opacity=".75" />
       <path d="M18 14L12 20L6 14" />
@@ -526,9 +526,9 @@ export const RotateCcw = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.5"
     >
       <path
         d="M18.3637 8.05025L17.6566 7.34315C14.5324 4.21895 9.4671 4.21895 6.3429 7.34315C3.21871 10.4673 3.21871 15.5327 6.3429 18.6569C9.4671 21.781 14.5324 21.781 17.6566 18.6569C19.4734 16.84 20.2337 14.3668 19.9374 12.0005"
@@ -544,8 +544,8 @@ export const Settings = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <circle cx="12" cy="12" r="3" />
       <path
@@ -561,8 +561,8 @@ export const Eye = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M12 4C7.81811 4 4.97196 6.49956 3.27489 8.70433C2.42496 9.80853 2 10.3606 2 12C2 13.6394 2.42496 14.1915 3.27489 15.2957C4.97196 17.5004 7.81811 20 12 20C16.1819 20 19.028 17.5004 20.7251 15.2957C21.575 14.1915 22 13.6394 22 12C22 10.3606 21.575 9.80853 20.7251 8.70433C19.028 6.49956 16.1819 4 12 4Z"
@@ -578,8 +578,8 @@ export const EyeOff = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M2 7C2 7 5 14 12 14C13.34 14 14.5334 13.7435 15.5872 13.3287C16.9547 12.7904 18.0872 11.9856 19 11.1288C21.0586 9.19661 22 7 22 7" />
       <path
@@ -595,10 +595,10 @@ export const ExternalLink = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
-      <path stroke-linejoin="round" d="M21 3L12 12M12 6.65625V12H17.3438" />
+      <path strokeLinejoin="round" d="M21 3L12 12M12 6.65625V12H17.3438" />
       <path
         d="M22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2"
         opacity=".75"
@@ -612,11 +612,11 @@ export const Key = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
-        stroke-linejoin="round"
+        strokeLinejoin="round"
         d="M22 8.29344C22 11.7692 19.1708 14.5869 15.6807 14.5869C15.0439 14.5869 13.5939 14.4405 12.8885 13.8551L12.0067 14.7333C11.272 15.465 11.8598 15.465 12.1537 16.0505C12.1537 16.0505 12.8885 17.075 12.1537 18.0995C11.7128 18.6849 10.4783 19.5045 9.06754 18.0995L8.77362 18.3922C8.77362 18.3922 9.65538 19.4167 8.92058 20.4412C8.4797 21.0267 7.30403 21.6121 6.27531 20.5876L5.2466 21.6121C4.54119 22.3146 3.67905 21.9048 3.33616 21.6121L2.45441 20.7339C1.63143 19.9143 2.1115 19.0264 2.45441 18.6849L10.0963 11.0743C10.0963 11.0743 9.3615 9.90338 9.3615 8.29344C9.3615 4.81767 12.1907 2 15.6807 2C19.1708 2 22 4.81767 22 8.29344Z"
       />
       <path
@@ -632,8 +632,8 @@ export const Lock = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M8 22H16C18.8284 22 20.2426 22 21.1213 21.1213C22 20.2426 22 18.8284 22 16C22 13.1716 22 11.7574 21.1213 10.8787C20.2426 10 18.8284 10 16 10H8C5.17157 10 3.75736 10 2.87868 10.8787C2 11.7574 2 13.1716 2 16C2 18.8284 2 20.2426 2.87868 21.1213C3.75736 22 5.17157 22 8 22Z" />
       <circle cx="12" cy="16" r="2" opacity=".75" />
@@ -650,8 +650,8 @@ export const Monitor = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M8 17H16C18.8284 17 20.2426 17 21.1213 16.1213C22 15.2426 22 13.8284 22 11V10C22 6.22876 22 4.34315 20.8284 3.17157C19.6569 2 17.7712 2 14 2H10C6.22876 2 4.34315 2 3.17157 3.17157C2 4.34315 2 6.22876 2 10V11C2 13.8284 2 15.2426 2.87868 16.1213C3.75736 17 5.17157 17 8 17Z" />
       <path d="M16 22H12M12 22H8M12 22V17" opacity=".75" />
@@ -665,9 +665,9 @@ export const Moon = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.5"
     >
       <path
         d="M12 22C17.5228 22 22 17.5228 22 12C22 11.5373 21.3065 11.4608 21.0672 11.8568C19.9289 13.7406 17.8615 15 15.5 15C11.9101 15 9 12.0899 9 8.5C9 6.13845 10.2594 4.07105 12.1432 2.93276C12.5392 2.69347 12.4627 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"
@@ -683,8 +683,8 @@ export const Sun = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <circle cx="12" cy="12" r="6" />
       <path d="M12 2V3" />
@@ -704,8 +704,8 @@ export const Code = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M16 11L17.6965 12.5268C19.239 13.9151 20.0103 14.6093 20.0103 15.5C20.0103 16.3907 19.239 17.0849 17.6965 18.4732L16 20" />
       <path d="M13.9868 5L10 20" opacity=".75" />
@@ -716,23 +716,23 @@ export const Code = (props: P) => (
 
 export const Bot = (props: P) => (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
-    <g fill="none" stroke="currentColor" stroke-linecap="round">
+    <g fill="none" stroke="currentColor" strokeLinecap="round">
       <path
-        stroke-width="1.5"
+        strokeWidth="1.5"
         d="M19.9458 12.5732C20.5207 12.6331 20.9393 12.7418 21.268 12.9391C22.0003 13.3784 22.0003 14.0855 22.0003 15.4997C22.0003 16.9139 22.0003 17.621 21.268 18.0604C20.9393 18.2576 20.5207 18.3663 19.9458 18.4262"
       />
       <path
-        stroke-width="1.5"
+        strokeWidth="1.5"
         d="M4.05448 18.4262C3.47962 18.3663 3.06096 18.2576 2.73223 18.0604C2 17.621 2 16.9139 2 15.4997C2 14.0855 2 13.3784 2.73223 12.9391C3.06096 12.7418 3.47962 12.6331 4.05448 12.5732"
       />
       <path
-        stroke-width="1.5"
+        strokeWidth="1.5"
         d="M10.4 22H13.6C16.617 22 18.1255 22 19.0627 21.0481C19.6369 20.4649 19.8594 19.664 19.9455 18.4265C20 17.644 20 16.6869 20 15.5C20 14.3131 20 13.356 19.9455 12.5735C19.8594 11.336 19.6369 10.5351 19.0627 9.9519C18.1255 9 16.617 9 13.6 9H10.4C7.38301 9 5.87452 9 4.93726 9.9519C4.36306 10.5351 4.14064 11.336 4.05448 12.5735C4 13.356 4 14.3131 4 15.5C4 16.6869 4 17.644 4.05448 18.4265C4.14064 19.664 4.36306 20.4649 4.93726 21.0481C5.87452 22 7.38301 22 10.4 22Z"
       />
-      <circle cx="12" cy="3.5" r="1.5" stroke-width="1.5" />
-      <path stroke-width="1.5" d="M12 5V9" opacity=".75" />
+      <circle cx="12" cy="3.5" r="1.5" strokeWidth="1.5" />
+      <path strokeWidth="1.5" d="M12 5V9" opacity=".75" />
       <path
-        stroke-width="1.5"
+        strokeWidth="1.5"
         d="M9 18C9.85038 18.6303 10.8846 19 12 19C13.1154 19 14.1496 18.6303 15 18"
         opacity=".75"
       />
@@ -750,8 +750,8 @@ export const Users = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <circle cx="9" cy="6" r="4" />
       <path
@@ -772,12 +772,12 @@ export const Info = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <circle cx="12" cy="12" r="10" opacity=".75" />
       <path d="M12 17V11" />
-      <path stroke-linejoin="round" d="M12 8H12.0001" />
+      <path strokeLinejoin="round" d="M12 8H12.0001" />
     </g>
   </svg>
 );
@@ -787,8 +787,8 @@ export const Server = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M6 21H18C19.8856 21 20.8284 21 21.4142 20.4142C22 19.8284 22 18.8856 22 17C22 15.1144 22 14.1716 21.4142 13.5858C20.8284 13 19.8856 13 18 13H6C4.11438 13 3.17157 13 2.58579 13.5858C2 14.1716 2 15.1144 2 17C2 18.8856 2 19.8284 2.58579 20.4142C3.17157 21 4.11438 21 6 21Z"
@@ -811,8 +811,8 @@ export const Cpu = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M10 17H14C15.4142 17 16.1213 17 16.5607 16.5607C17 16.1213 17 15.4142 17 14V10C17 8.58579 17 7.87868 16.5607 7.43934C16.1213 7 15.4142 7 14 7H10C8.58579 7 7.87868 7 7.43934 7.43934C7 7.87868 7 8.58579 7 10V14C7 15.4142 7 16.1213 7.43934 16.5607C7.87868 17 8.58579 17 10 17Z"
@@ -840,8 +840,8 @@ export const MemoryStick = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C12.3415 2 12.5122 2 12.6858 2.01515C13.4951 2.08581 14.2874 2.414 14.9097 2.93631C15.0431 3.04835 15.1668 3.17206 15.4142 3.41944L20.5806 8.58578C20.828 8.83317 20.9516 8.95687 21.0637 9.09034C21.586 9.71257 21.9142 10.5049 21.9848 11.3142C22 11.4878 22 11.6585 22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22Z" />
       <path d="M7 6V9" opacity=".75" />
@@ -856,8 +856,8 @@ export const HardDrive = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M19 17V18" opacity=".75" />
       <path d="M16.5 17V18" opacity=".75" />
@@ -873,8 +873,8 @@ export const Network = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M8.66699 15.8931C10.5079 13.9061 13.4927 13.9061 15.3337 15.8931"
@@ -888,7 +888,7 @@ export const Network = (props: P) => (
         d="M2 8.69694C7.52285 2.73579 16.4772 2.73579 22 8.69694"
         opacity=".75"
       />
-      <path stroke-linejoin="round" d="M12.0176 19.4644H12.0177" />
+      <path strokeLinejoin="round" d="M12.0176 19.4644H12.0177" />
     </g>
   </svg>
 );
@@ -898,14 +898,14 @@ export const ShieldCheck = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M21 11.9914C21 11.4234 21 10.8996 21 10.4167C21 7.21907 21 5.62028 20.6225 5.08241C20.245 4.54454 18.7417 4.02996 15.7351 3.00079L15.1623 2.80472C13.595 2.26824 12.8114 2 12 2C11.1886 2 10.405 2.26824 8.83772 2.80472L8.26491 3.00079C5.25832 4.02996 3.75503 4.54454 3.37752 5.08241C3 5.62028 3 7.21907 3 10.4167C3 10.8996 3 11.4234 3 11.9914C3 17.6294 7.23896 20.3655 9.89856 21.5273C10.62 21.8424 10.9807 22 12 22C13.0193 22 13.38 21.8424 14.1014 21.5273C16.761 20.3655 21 17.6294 21 11.9914Z"
         opacity=".75"
       />
-      <path stroke-linejoin="round" d="M9.5 12.4L10.9286 14L14.5 10" />
+      <path strokeLinejoin="round" d="M9.5 12.4L10.9286 14L14.5 10" />
     </g>
   </svg>
 );
@@ -915,8 +915,8 @@ export const Bell = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M18.7491 9.70957V9.00496C18.7491 5.13623 15.7274 2 12 2C8.27256 2 5.25087 5.13623 5.25087 9.00496V9.70957C5.25087 10.5552 5.00972 11.3818 4.5578 12.0854L3.45036 13.8095C2.43882 15.3843 3.21105 17.5249 4.97036 18.0229C9.57274 19.3257 14.4273 19.3257 19.0296 18.0229C20.789 17.5249 21.5612 15.3843 20.5496 13.8095L19.4422 12.0854C18.9903 11.3818 18.7491 10.5552 18.7491 9.70957Z" />
       <path
@@ -932,11 +932,11 @@ export const BellOff = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M18.7491 9.70957V9.00496C18.7491 5.13623 15.7274 2 12 2C8.27256 2 5.25087 5.13623 5.25087 9.00496V9.70957C5.25087 10.5552 5.00972 11.3818 4.5578 12.0854L3.45036 13.8095C2.43882 15.3843 3.21105 17.5249 4.97036 18.0229C9.57274 19.3257 14.4273 19.3257 19.0296 18.0229C20.789 17.5249 21.5612 15.3843 20.5496 13.8095L19.4422 12.0854C18.9903 11.3818 18.7491 10.5552 18.7491 9.70957Z" />
-      <path stroke-linejoin="round" d="M10 9H14L10 13H14" opacity=".75" />
+      <path strokeLinejoin="round" d="M10 9H14L10 13H14" opacity=".75" />
       <path
         d="M7.5 19C8.15503 20.7478 9.92246 22 12 22C14.0775 22 15.845 20.7478 16.5 19"
         opacity=".75"
@@ -950,8 +950,8 @@ export const Smartphone = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M12 22C8.22876 22 6.34315 22 5.17157 20.8284C4 19.6569 4 17.7712 4 14V10C4 6.22876 4 4.34315 5.17157 3.17157C6.34315 2 8.22876 2 12 2C15.7712 2 17.6569 2 18.8284 3.17157C20 4.34315 20 6.22876 20 10V14C20 17.7712 20 19.6569 18.8284 20.8284C17.6569 22 15.7712 22 12 22Z" />
       <path d="M15 19H9" opacity=".75" />
@@ -964,8 +964,8 @@ export const Mail = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M10 20H14C17.7712 20 19.6569 20 20.8284 18.8284C22 17.6569 22 15.7712 22 12C22 8.22876 22 6.34315 20.8284 5.17157C19.6569 4 17.7712 4 14 4H10C6.22876 4 4.34315 4 3.17157 5.17157C2 6.34315 2 8.22876 2 12C2 15.7712 2 17.6569 3.17157 18.8284C4.34315 20 6.22876 20 10 20Z"
@@ -981,8 +981,8 @@ export const SlidersHorizontal = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M9.5 14C11.1569 14 12.5 15.3431 12.5 17C12.5 18.6568 11.1569 20 9.5 20C7.84315 20 6.5 18.6568 6.5 17C6.5 15.3431 7.84315 14 9.5 14Z" />
       <path d="M14.5 3.99998C12.8431 3.99998 11.5 5.34312 11.5 6.99998C11.5 8.65683 12.8431 9.99998 14.5 9.99998C16.1569 9.99998 17.5 8.65683 17.5 6.99998C17.5 5.34312 16.1569 3.99998 14.5 3.99998Z" />
@@ -999,10 +999,10 @@ export const CornerDownLeft = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
-      <path stroke-linejoin="round" d="M7 4L4 7L7 10" />
+      <path strokeLinejoin="round" d="M7 4L4 7L7 10" />
       <path
         d="M4 7H15C16.8692 7 17.8039 7 18.5 7.40193C18.9561 7.66523 19.3348 8.04394 19.5981 8.49999C20 9.19615 20 10.1308 20 12C20 13.8692 20 14.8038 19.5981 15.5C19.3348 15.9561 18.9561 16.3348 18.5 16.5981C17.8039 17 16.8692 17 15 17H8.00001"
         opacity=".75"
@@ -1016,15 +1016,15 @@ export const AlertTriangle = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M11.6363 21H12.3637C17.7864 21 20.4978 21 21.5937 19.428C22.6897 17.856 21.4771 15.7061 19.0519 11.4063L18.6883 10.7615C15.7699 5.58716 14.3107 3 12 3C9.68925 3 8.23007 5.58716 5.31171 10.7615L4.94805 11.4063C2.52291 15.7061 1.31034 17.856 2.40626 19.428C3.50217 21 6.21356 21 11.6363 21Z"
         opacity=".75"
       />
       <path d="M12 8V13" />
-      <path stroke-linejoin="round" d="M12 16H12.0001" />
+      <path strokeLinejoin="round" d="M12 16H12.0001" />
     </g>
   </svg>
 );
@@ -1034,8 +1034,8 @@ export const Brain = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M11.7509 18.7411C11.7509 19.1376 11.5995 22.0307 7.99889 21.9999C3.49813 21.9615 0.122706 16.1829 2.5739 12.1379C1.82374 10.7124 1.1512 7.46082 4.46233 5.85823C4.42387 3.65305 6.71718 2.04124 8.74963 2.00097C10.1826 1.97257 11.7509 3.20919 11.7509 4.60213V18.7411Z"
@@ -1061,8 +1061,8 @@ export const Copy = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M12 22H15C17.8284 22 19.2426 22 20.1213 21.1213C21 20.2426 21 18.8284 21 16V11C21 8.17157 21 6.75736 20.1213 5.87868C19.2426 5 17.8284 5 15 5H12C9.17157 5 7.75736 5 6.87868 5.87868C6 6.75736 6 8.17157 6 11V16C6 18.8284 6 20.2426 6.87868 21.1213C7.75736 22 9.17157 22 12 22Z" />
       <path
@@ -1078,8 +1078,8 @@ export const Compose = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.75"
+      strokeLinecap="round"
+      strokeWidth="1.75"
     >
       <path d="M22 10.5V12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2H13.5" />
       <path d="M16.652 3.45506L17.3009 2.80624C18.3759 1.73125 20.1188 1.73125 21.1938 2.80624C22.2687 3.88124 22.2687 5.62415 21.1938 6.69914L20.5449 7.34795M16.652 3.45506C16.652 3.45506 16.7331 4.83379 17.9497 6.05032C19.1662 7.26685 20.5449 7.34795 20.5449 7.34795M16.652 3.45506L10.6872 9.41993C10.2832 9.82394 10.0812 10.0259 9.90743 10.2487C9.70249 10.5114 9.52679 10.7957 9.38344 11.0965C9.26191 11.3515 9.17157 11.6225 8.99089 12.1646L8.41242 13.9M8.41242 13.9L8.03811 15.0229C7.9492 15.2897 8.01862 15.5837 8.21744 15.7826C8.41626 15.9814 8.71035 16.0508 8.97709 15.9619L10.1 15.5876L11.8354 15.0091C12.3775 14.8284 12.6485 14.7381 12.9035 14.6166C13.2043 14.4732 13.4886 14.2975 13.7513 14.0926C13.9741 13.9188 14.1761 13.7168 14.5801 13.3128L20.5449 7.34795M10.1 15.5876L8.41242 13.9" />
@@ -1092,8 +1092,8 @@ export const MoreHorizontal = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <circle cx="5" cy="12" r="2" />
       <circle cx="12" cy="12" r="2" opacity=".75" />
@@ -1107,8 +1107,8 @@ const SidebarPanel = ({ mirrored, ...props }: P & { mirrored?: boolean }) => (
     <g
       transform={mirrored ? "translate(24 0) scale(-1 1)" : undefined}
       stroke="currentColor"
-      stroke-width="1.75"
-      stroke-linecap="round"
+      strokeWidth="1.75"
+      strokeLinecap="round"
     >
       <rect x="3" y="4.5" width="18" height="15" rx="3" />
       <path d="M9 5v14" />
@@ -1126,11 +1126,11 @@ export const Maximize = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
-      <path stroke-linejoin="round" d="M12 12L17 7M17 10.75V7H13.25" />
-      <path stroke-linejoin="round" d="M12 12L7 17M7 13.25V17H10.75" />
+      <path strokeLinejoin="round" d="M12 12L17 7M17 10.75V7H13.25" />
+      <path strokeLinejoin="round" d="M12 12L7 17M7 13.25V17H10.75" />
       <path
         d="M12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C16.714 2 19.0711 2 20.5355 3.46447C22 4.92893 22 7.28595 22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22Z"
         opacity=".75"
@@ -1144,11 +1144,11 @@ export const Minimize = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
-      <path stroke-linejoin="round" d="M20 4L14 10M14 6.25V10H17.75" />
-      <path stroke-linejoin="round" d="M4 20L10 14M10 17.75V14H6.25" />
+      <path strokeLinejoin="round" d="M20 4L14 10M14 6.25V10H17.75" />
+      <path strokeLinejoin="round" d="M4 20L10 14M10 17.75V14H6.25" />
       <path
         d="M12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C16.714 2 19.0711 2 20.5355 3.46447C22 4.92893 22 7.28595 22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22Z"
         opacity=".75"
@@ -1162,8 +1162,8 @@ export const Paperclip = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path d="M7.9175 17.8068L15.8084 10.2535C16.7558 9.34668 16.7558 7.87637 15.8084 6.96951M3 10.0346L9.40419 3.90441C12.0569 1.3652 16.3578 1.3652 19.0105 3.90441" />
       <path
@@ -1179,8 +1179,8 @@ export const Star = (props: P) => (
     <g
       fill="none"
       stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
+      strokeLinecap="round"
+      strokeWidth="1.5"
     >
       <path
         d="M6.67589 7.62805L6.03954 7.77203C3.57986 8.32856 2.35002 8.60682 2.05742 9.54773C1.76482 10.4886 2.60325 11.4691 4.2801 13.4299L4.71392 13.9372C5.19043 14.4944 5.42868 14.773 5.53586 15.1177C5.64305 15.4624 5.60703 15.8341 5.53498 16.5776L5.4694 17.2544C5.21588 19.8706 5.08912 21.1787 5.85515 21.7602C6.62118 22.3417 7.77268 21.8115 10.0757 20.7512L10.6715 20.4768C11.3259 20.1755 11.6531 20.0248 12 20.0248C12.3469 20.0248 12.6741 20.1755 13.3285 20.4768L13.9243 20.7512C16.2273 21.8115 17.3788 22.3417 18.1449 21.7602C18.9109 21.1787 18.7841 19.8706 18.5306 17.2544L18.465 16.5776C18.393 15.8341 18.357 15.4624 18.4641 15.1177C18.5713 14.773 18.8096 14.4944 19.2861 13.9372L19.7199 13.4299C21.3968 11.4691 22.2352 10.4886 21.9426 9.54773C21.65 8.60682 20.4201 8.32856 17.9605 7.77203L17.3241 7.62805C16.6251 7.4699 16.2757 7.39083 15.9951 7.17781C15.7144 6.96479 15.5345 6.64193 15.1745 5.99623L14.8468 5.40837C13.5802 3.13612 12.9469 2 12 2C11.0531 2 10.4198 3.13613 9.15316 5.40838L8.82547 5.99623C8.46553 6.64194 8.28555 6.96479 8.00494 7.17781C7.72433 7.39083 7.37485 7.4699 6.67589 7.62805Z"

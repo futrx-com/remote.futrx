@@ -2,8 +2,8 @@ import { ComposerSkeleton } from "@/modules/chat/ui/web/composer/ComposerSkeleto
 import { MessageSkeleton } from "@/modules/chat/ui/web/messages/MessageSkeleton.web.tsx";
 import type { HandoffCompaction } from "@/modules/chat/models/chat.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
-import type { ComponentChildren, RefObject } from "preact";
-import { useMemo } from "preact/hooks";
+import { type ReactNode, type RefObject } from "react";
+import { useMemo } from "react";
 import { THREAD_STARTER_SETS } from "@/modules/chat/constants/chat.ts";
 import type { ChatMeta, ChatStatus } from "@/modules/chat/models/chat.ts";
 import type {
@@ -69,9 +69,9 @@ export function ChatThread({
   error: string | null;
   composer: ChatComposerProps;
   showJump: boolean;
-  scrollRef: RefObject<HTMLDivElement>;
-  contentRef: RefObject<HTMLDivElement>;
-  bottomRef: RefObject<HTMLDivElement>;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  contentRef: RefObject<HTMLDivElement | null>;
+  bottomRef: RefObject<HTMLDivElement | null>;
   onHamburger: () => void;
   onScroll: () => void;
   onJumpToBottom: () => void;
@@ -87,7 +87,7 @@ export function ChatThread({
   onRewind: (t: number, text: string) => void;
   /** Workspace controls. Rendered in the header on desktop and in the toolbar
    *  strip below it on mobile — only ever one of the two is visible. */
-  actions: ComponentChildren;
+  actions: ReactNode;
   projectName?: string;
   projectStatus?: ProjectStatus;
   streamingPresentation: "blocks" | "tokens";
@@ -109,10 +109,10 @@ export function ChatThread({
 
   return (
     <div
-      class="codex-thread flex-1 h-full flex min-h-0 overflow-hidden bg-canvas"
+      className="codex-thread flex-1 h-full flex min-h-0 overflow-hidden bg-canvas"
       data-empty={empty ? "true" : "false"}
     >
-      <div class="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <ThreadHeader
           find={find}
           chat={chat}
@@ -122,12 +122,12 @@ export function ChatThread({
           onHamburger={onHamburger}
         />
         {actions && (
-          <div class="workspace-action-toolbar relative z-30 flex flex-none justify-end border-b border-line px-2.5 py-1.5 md:hidden">
+          <div className="workspace-action-toolbar relative z-30 flex flex-none justify-end border-b border-line px-2.5 py-1.5 md:hidden">
             {actions}
           </div>
         )}
 
-        <div class="thread-stage-body relative">
+        <div className="thread-stage-body relative">
           <MessageList
             status={status}
             locallyStartedTurn={locallyStartedTurn}
@@ -157,8 +157,8 @@ export function ChatThread({
           />
           {status === "loading" && blocks.length === 0 && <MessageSkeleton />}
           {empty && (
-            <div class="absolute inset-0 flex flex-col overflow-y-auto py-4">
-              <div class="my-auto w-full flex-none">
+            <div className="absolute inset-0 flex flex-col overflow-y-auto py-4">
+              <div className="my-auto w-full flex-none">
                 <ThreadEmptyState />
                 {!composer.text && (
                   <StarterPrompts starters={starters} onPick={onPickStarter} />
@@ -166,9 +166,9 @@ export function ChatThread({
               </div>
             </div>
           )}
-          {!empty && <div class="scroll-edge-top" aria-hidden="true" />}
+          {!empty && <div className="scroll-edge-top" aria-hidden="true" />}
           {!empty && !showJump && (
-            <div class="scroll-edge-bottom" aria-hidden="true" />
+            <div className="scroll-edge-bottom" aria-hidden="true" />
           )}
           <ChatFindBar find={find} />
           {showJump && (

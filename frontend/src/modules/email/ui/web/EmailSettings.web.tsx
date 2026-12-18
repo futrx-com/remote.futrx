@@ -1,4 +1,4 @@
-import { useEmailSettingsController } from "@/modules/email/hooks/useEmailSettingsController.web.ts";
+import { useEmailSettingsController } from "@/modules/email/hooks/useEmailSettingsController.ts";
 import { Check, Loader, Mail } from "@/core/ui/web/icons.web.tsx";
 import { EmailProviderSelector } from "@/modules/email/ui/web/EmailProviderSelector.web.tsx";
 import { SMTPConnectionFields } from "@/modules/email/ui/web/SMTPConnectionFields.web.tsx";
@@ -31,31 +31,31 @@ export function EmailSettings({
   } = useEmailSettingsController();
 
   return (
-    <section class="rounded-card border border-line bg-surface overflow-hidden">
-      <header class="px-4 py-3 flex items-start gap-3 border-b border-line">
-        <div class="h-9 w-9 rounded-md bg-tint border border-line grid place-items-center flex-none">
-          <Mail class="w-4 h-4 text-ink-200" />
+    <section className="rounded-card border border-line bg-surface overflow-hidden">
+      <header className="px-4 py-3 flex items-start gap-3 border-b border-line">
+        <div className="h-9 w-9 rounded-md bg-tint border border-line grid place-items-center flex-none">
+          <Mail className="w-4 h-4 text-ink-200" />
         </div>
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2">
-            <div class="text-[14.5px] font-semibold text-ink-50">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <div className="text-[14.5px] font-semibold text-ink-50">
               Email delivery
             </div>
             {loading ? (
-              <Loader class="w-3.5 h-3.5 text-ink-300 animate-spin" />
+              <Loader className="w-3.5 h-3.5 text-ink-300 animate-spin" />
             ) : configured ? (
-              <span class="inline-flex items-center gap-1 text-[11px] text-accent-green">
-                <Check class="w-3.5 h-3.5" /> configured
+              <span className="inline-flex items-center gap-1 text-[11px] text-accent-green">
+                <Check className="w-3.5 h-3.5" /> configured
               </span>
             ) : null}
           </div>
-          <div class="text-[12px] text-ink-300 mt-1 leading-relaxed">
+          <div className="text-[12px] text-ink-300 mt-1 leading-relaxed">
             Send mail from this server through an SMTP account.
           </div>
         </div>
       </header>
 
-      <form onSubmit={save} class="p-3 space-y-3">
+      <form onSubmit={save} className="p-3 space-y-3">
         <EmailProviderSelector
           providerId={form.providerId}
           onSelect={selectProvider}
@@ -70,21 +70,21 @@ export function EmailSettings({
           onUsername={setUsername}
           onPassword={setPassword}
         />
-        {error && <div class="text-xs text-accent-red">{error}</div>}
-        <div class="flex items-center gap-2">
+        {error && <div className="text-xs text-accent-red">{error}</div>}
+        <div className="flex items-center gap-2">
           <button
             type="submit"
             disabled={saving || loading}
-            class="btn btn-primary disabled:opacity-50 inline-flex items-center gap-2"
+            className="btn btn-primary disabled:opacity-50 inline-flex items-center gap-2"
           >
-            {saving && <Loader class="w-3.5 h-3.5 animate-spin" />}
+            {saving && <Loader className="w-3.5 h-3.5 animate-spin" />}
             {configured ? "Update email settings" : "Save email settings"}
           </button>
           {configured && (
             <button
               type="button"
               onClick={remove}
-              class="btn btn-secondary disabled:opacity-50"
+              className="btn btn-secondary disabled:opacity-50"
             >
               Remove
             </button>

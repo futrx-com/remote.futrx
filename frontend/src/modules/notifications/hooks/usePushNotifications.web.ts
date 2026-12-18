@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "react";
 import { pushService } from "@/modules/notifications/services/pushService.web.ts";
 import { pushSubscriptionService } from "@/modules/notifications/services/pushSubscriptionService.web.ts";
 import type { PushDeviceState } from "@/modules/notifications/models/push.web.ts";
@@ -6,7 +6,7 @@ import type {
   PushBlocker,
   PushStatus,
 } from "@/modules/notifications/models/push.web.ts";
-import { messageOf } from "@/core/errors/web/messageOf.web.ts";
+import { messageOf } from "@/core/errors/messageOf.ts";
 
 export interface PushNotifications {
   status: PushStatus;

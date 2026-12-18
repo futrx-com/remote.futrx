@@ -56,7 +56,7 @@ function route(req) {
   )
     return path;
   if (
-    !/^\/(?:auth\/(?:me|logout|local\/login|2fa\/(?:verify|cancel)|apple\/(?:start|poll))|api\/(?:chats(?:\/[a-f0-9]+(?:\/(?:transcript|read|rewind))?)?|projects(?:\/[\w-]+\/applications(?:\/[\w-]+\/(?:start|stop))?)?|server\/info|me\/settings|usage\/summary|push\/config|admin\/(?:users|permissions\/roles|email|audit)|agent-auth|agent-capabilities|admin\/update\/(?:status|apply)|applications(?:\/(?:marketplace|ui|catalog|[\w-]+\/(?:start|stop)))?|uploads(?:\/[\w-]+)?)|ws\/(?:workspace|chat\/[a-f0-9]+))(?:\?[^#]*)?$/.test(
+    !/^\/(?:auth\/(?:me|logout|local\/login|2fa\/(?:verify|cancel)|apple\/(?:start|poll))|api\/(?:chats(?:\/[a-f0-9]+(?:\/(?:transcript|read|unread|rewind|fork))?)?|projects(?:\/[\w-]+\/applications(?:\/[\w-]+\/(?:start|stop))?)?|server\/info|me\/settings|usage\/summary|push\/config|admin\/(?:users|permissions\/(?:roles|effective)|email|audit)|agent-auth|agent-capabilities|admin\/update\/(?:status|apply)|applications(?:\/(?:marketplace|ui|catalog|[\w-]+\/(?:start|stop)))?|uploads(?:\/[\w-]+)?)|ws\/(?:workspace|chat\/[a-f0-9]+|agent-auth\/[a-z0-9-]+))(?:\?[^#]*)?$/.test(
       path,
     )
   )
@@ -82,7 +82,10 @@ const app = http.createServer((req, res) => {
   if (
     !path ||
     req.headers["sec-fetch-site"] !== "same-origin" ||
-    !["GET", "POST", "PATCH"].includes(req.method)
+    !(
+      ["GET", "POST", "PATCH"].includes(req.method) ||
+      (req.method === "DELETE" && /^\/api\/chats\/[a-f0-9]+$/.test(path))
+    )
   )
     return res.writeHead(403).end();
   const headers = {

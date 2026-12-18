@@ -1,4 +1,4 @@
-import type { Question } from "@/modules/chat/models/askUserQuestion.web.ts";
+import type { Question } from "@/modules/chat/models/askUserQuestion.ts";
 
 export function QuestionProgress({
   questions,
@@ -14,15 +14,15 @@ export function QuestionProgress({
   if (total <= 1) return null;
 
   return (
-    <span class="flex items-center gap-1.5 text-accent-blue/80">
-      <span class="font-mono text-[10.5px]">
+    <span className="flex items-center gap-1.5 text-accent-blue/80">
+      <span className="font-mono text-[10.5px]">
         {page + 1} / {total}
       </span>
-      <span class="flex gap-1">
+      <span className="flex gap-1">
         {questions.map((_, index) => (
           <span
             key={index}
-            class={`w-1.5 h-1.5 rounded-full
+            className={`w-1.5 h-1.5 rounded-full
               ${
                 index === page
                   ? "bg-accent-blue"

@@ -1,5 +1,5 @@
-import { useTimeFormat } from "@/core/hooks/web/useTimeFormat.web.ts";
-import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import type {
   SelfUpdateProgress,
   SelfUpdateRun,
@@ -23,25 +23,25 @@ export function UpdateRunCard({
   const setupFailures = run.progress?.setupFailures ?? [];
 
   return (
-    <section class="rounded-card border border-line bg-surface overflow-hidden">
-      <header class="px-4 py-3 border-b border-line">
+    <section className="rounded-card border border-line bg-surface overflow-hidden">
+      <header className="px-4 py-3 border-b border-line">
         {run.state === "running" && (
-          <div class="flex items-center gap-2 text-[13.5px] font-semibold text-ink-50">
-            <Loader class="w-4 h-4 animate-spin text-accent-blue" />
+          <div className="flex items-center gap-2 text-[13.5px] font-semibold text-ink-50">
+            <Loader className="w-4 h-4 animate-spin text-accent-blue" />
             {run.updateKind === "application"
               ? `Deploying application release ${run.target}…`
               : `Updating infrastructure to ${run.target}…`}
           </div>
         )}
         {run.state === "succeeded" && (
-          <div class="text-[13.5px] font-semibold text-accent-green">
+          <div className="text-[13.5px] font-semibold text-accent-green">
             {run.updateKind === "application" ? "Deployed" : "Updated to"}{" "}
             {run.target}
           </div>
         )}
         {run.state === "failed" && (
-          <div class="flex items-center gap-2 text-[13.5px] font-semibold text-accent-red">
-            <AlertCircle class="w-4 h-4 flex-none" />
+          <div className="flex items-center gap-2 text-[13.5px] font-semibold text-accent-red">
+            <AlertCircle className="w-4 h-4 flex-none" />
             {run.updateKind === "application"
               ? "Deployment of"
               : "Update to"}{" "}
@@ -49,7 +49,7 @@ export function UpdateRunCard({
             {typeof run.exitCode === "number" ? ` (exit ${run.exitCode})` : ""}
           </div>
         )}
-        <div class="text-[12px] text-ink-300 mt-0.5">
+        <div className="text-[12px] text-ink-300 mt-0.5">
           Started {formatUpdateTime(run.startedAt)}
           {run.startedBy ? ` by ${run.startedBy}` : ""}
           {run.finishedAt
@@ -57,7 +57,7 @@ export function UpdateRunCard({
             : ""}
         </div>
         {run.state === "running" && restarting && (
-          <div class="mt-2 text-[12px] text-accent-yellow">
+          <div className="mt-2 text-[12px] text-accent-yellow">
             {run.updateKind === "application"
               ? "The application is restarting. The update continues in the background and this page will reconnect automatically."
               : "The application is briefly restarting. The update continues in the background and this page will reconnect automatically."}
@@ -67,7 +67,7 @@ export function UpdateRunCard({
           <UpdateProgress progress={run.progress} />
         )}
         {setupFailures.length > 0 && (
-          <div class="mt-2 text-[12px] text-accent-yellow" role="status">
+          <div className="mt-2 text-[12px] text-accent-yellow" role="status">
             {setupFailures.length}{" "}
             {plural(
               setupFailures.length,
@@ -84,10 +84,10 @@ export function UpdateRunCard({
             type="button"
             onClick={() => void onRetry(run.target)}
             disabled={applying}
-            class="btn btn-primary btn-sm mt-2.5 font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="btn btn-primary btn-sm mt-2.5 font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <RotateCcw
-              class={`w-3.5 h-3.5 ${applying ? "animate-spin" : ""}`}
+              className={`w-3.5 h-3.5 ${applying ? "animate-spin" : ""}`}
             />
             {applying
               ? run.updateKind === "application"
@@ -100,14 +100,14 @@ export function UpdateRunCard({
         )}
       </header>
       {run.log && (
-        <div class="bg-inset">
-          <div class="px-4 pt-2.5 text-[10.5px] text-ink-400">
+        <div className="bg-inset">
+          <div className="px-4 pt-2.5 text-[10.5px] text-ink-400">
             Installer log
             {run.logUpdatedAt
               ? ` · updated ${formatUpdateRelativeTime(run.logUpdatedAt)}`
               : ""}
           </div>
-          <pre class="m-0 px-4 pb-3 pt-1.5 text-[11px] leading-snug font-mono text-ink-200 max-h-72 overflow-auto whitespace-pre-wrap">
+          <pre className="m-0 px-4 pb-3 pt-1.5 text-[11px] leading-snug font-mono text-ink-200 max-h-72 overflow-auto whitespace-pre-wrap">
             {run.log}
           </pre>
         </div>
@@ -122,24 +122,24 @@ function UpdateProgress({ progress }: { progress: SelfUpdateProgress }) {
   const completed = Math.min(progress.completed ?? 0, progress.total ?? 0);
 
   return (
-    <div class="mt-3 rounded-md border border-line bg-inset px-3 py-2.5">
-      <div class="flex items-center justify-between gap-3 text-[12px]">
-        <span class="font-medium text-ink-100">{progress.message}</span>
+    <div className="mt-3 rounded-md border border-line bg-inset px-3 py-2.5">
+      <div className="flex items-center justify-between gap-3 text-[12px]">
+        <span className="font-medium text-ink-100">{progress.message}</span>
         {progress.total != null && progress.total > 0 && (
-          <span class="flex-none font-mono text-ink-300">
+          <span className="flex-none font-mono text-ink-300">
             {completed}/{progress.total}
           </span>
         )}
       </div>
       {progress.currentItem && (
-        <div class="mt-1 text-[11.5px] text-ink-300">
+        <div className="mt-1 text-[11.5px] text-ink-300">
           Current workspace:{" "}
-          <span class="font-mono text-ink-200">{progress.currentItem}</span>
+          <span className="font-mono text-ink-200">{progress.currentItem}</span>
         </div>
       )}
       {progress.total != null && progress.total > 0 && (
         <div
-          class="mt-2 h-1.5 overflow-hidden rounded-full bg-tint-strong"
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-tint-strong"
           role="progressbar"
           aria-label={progress.message}
           aria-valuemin={0}
@@ -147,14 +147,14 @@ function UpdateProgress({ progress }: { progress: SelfUpdateProgress }) {
           aria-valuenow={completed}
         >
           <div
-            class="h-full rounded-full bg-accent-blue transition-[width] duration-300"
+            className="h-full rounded-full bg-accent-blue transition-[width] duration-300"
             style={{
               width: `${Math.min(100, (completed / progress.total) * 100)}%`,
             }}
           />
         </div>
       )}
-      <div class="mt-1.5 text-[10.5px] text-ink-400">
+      <div className="mt-1.5 text-[10.5px] text-ink-400">
         Progress updated {formatUpdateRelativeTime(progress.updatedAt)}
       </div>
     </div>

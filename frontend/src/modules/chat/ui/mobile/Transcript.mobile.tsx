@@ -6,7 +6,8 @@ import {
 } from "@/modules/chat/ui/mobile/RunMotion";
 import { useTurnInsights } from "@/modules/chat/hooks/useTurnInsights";
 import { useTurnPresentation } from "@/modules/chat/hooks/useTurnPresentation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useChatJumpRequest } from "@/modules/chat/hooks/useChatJumpRequest";
 import {
   Pressable,
   ScrollView,
@@ -553,25 +554,37 @@ function Details({
 }
 export function Transcript({
   state: s,
-  query,
+  onReveal,
 }: {
   state: WorkspaceState;
-  query: string;
+  onReveal: (query: string) => void;
 }) {
   const t = useTheme();
   const wide = useWindowDimensions().width >= 768;
   const list = useRef<ScrollView>(null);
   const follow = useRef(true);
   const [jump, setJump] = useState(false);
+  const [reveal, setReveal] = useState<{ time: number; revision: number }>();
+  const { request, take } = useChatJumpRequest(s.active ?? "");
+  useEffect(() => {
+    if (!request || !s.ready || s.busy || !take(request)) return;
+    onReveal(request.query);
+    follow.current = false;
+    void s.run(async () => {
+      await s.showAround(request.hit.startSeq);
+      setReveal((current) => ({
+        time: request.hit.t,
+        revision: (current?.revision ?? 0) + 1,
+      }));
+    });
+  }, [request, take, s.ready, s.busy, s.run, s.showAround, onReveal]);
   const last = s.blocks[s.blocks.length - 1];
   const pending =
-    s.running && !query && (last?.type !== "assistant" || last.isComplete);
-  const indexed = s.blocks.map((block, index) => ({ block, index }));
-  const blocks = query
-    ? indexed.filter(({ block: b }) =>
-        JSON.stringify(b).toLowerCase().includes(query.toLowerCase()),
-      )
-    : indexed;
+    s.running && !s.hasNewer && (last?.type !== "assistant" || last.isComplete);
+  const blocks = s.blocks.map((block, index) => ({ block, index }));
+  const target = reveal
+    ? s.blocks.findLastIndex((block) => block.t <= reveal.time)
+    : -1;
   return (
     <View className="flex-1">
       <MotionPreference>
@@ -589,7 +602,7 @@ export function Transcript({
             setJump(!follow.current);
           }}
           onContentSizeChange={() => {
-            if (follow.current && !query)
+            if (follow.current && !s.hasNewer)
               list.current?.scrollToEnd({ animated: false });
           }}
           contentContainerStyle={{
@@ -611,30 +624,57 @@ export function Transcript({
             />
           )}
           {blocks.map(({ block: b, index: i }) => (
-            <Message
-              startedAt={
-                s.blocks[i - 1]?.type === "user" ? s.blocks[i - 1].t : undefined
+            <View
+              key={`${b.type}-${b.t}-${i}-${i === target ? reveal?.revision : ""}`}
+              onLayout={
+                i === target
+                  ? ({ nativeEvent }) => {
+                      const y = nativeEvent.layout.y;
+                      requestAnimationFrame(() =>
+                        list.current?.scrollTo({
+                          y: Math.max(0, y - 16),
+                          animated: false,
+                        }),
+                      );
+                    }
+                  : undefined
               }
-              key={b.type + "-" + b.t + "-" + i}
-              state={s}
-              block={b}
-            />
+            >
+              {i === target && (
+                <View
+                  key={reveal?.revision}
+                  className="mb-1 h-0.5 rounded-full bg-accent-blue/60"
+                />
+              )}
+              <Message
+                startedAt={
+                  s.blocks[i - 1]?.type === "user"
+                    ? s.blocks[i - 1].t
+                    : undefined
+                }
+                state={s}
+                block={b}
+              />
+            </View>
           ))}
+          {s.hasNewer && (
+            <Action
+              label="Load newer messages"
+              disabled={s.busy}
+              onPress={() => s.run(s.loadNewer)}
+            />
+          )}
           {pending && (
             <LiveRun startedAt={last?.type === "user" ? last.t : undefined} />
           )}
           {!pending &&
             !blocks.length &&
-            (query || !s.loaded || (s.active && !s.ready) ? (
+            (!s.loaded || (s.active && !s.ready) ? (
               <Text
                 className="font-sans text-center text-sm"
                 style={{ color: t.muted }}
               >
-                {query
-                  ? "No matches"
-                  : s.error
-                    ? "Unable to load conversation"
-                    : "Connecting…"}
+                {s.error ? "Unable to load conversation" : "Connecting…"}
               </Text>
             ) : (
               <View className="px-1 pb-5 items-center gap-2">
@@ -663,7 +703,7 @@ export function Transcript({
             ))}
         </ScrollView>
       </MotionPreference>
-      {jump && (
+      {(jump || s.hasNewer) && (
         <View
           className="absolute bottom-1 self-center rounded-full border"
           style={{ backgroundColor: t.surface, borderColor: t.composerEdge }}
@@ -671,7 +711,14 @@ export function Transcript({
           <Tool
             name="ArrowDown"
             label="Jump to latest"
-            onPress={() => list.current?.scrollToEnd()}
+            onPress={() =>
+              void s.run(async () => {
+                await s.returnToLatest();
+                setReveal(undefined);
+                follow.current = true;
+                requestAnimationFrame(() => list.current?.scrollToEnd());
+              })
+            }
           />
         </View>
       )}

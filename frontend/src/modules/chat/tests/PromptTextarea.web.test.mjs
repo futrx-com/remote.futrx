@@ -13,7 +13,6 @@ const { outputText } = ts.transpileModule(
   {
     compilerOptions: {
       jsx: ts.JsxEmit.ReactJSX,
-      jsxImportSource: "preact",
       module: ts.ModuleKind.CommonJS,
     },
   },
@@ -55,11 +54,11 @@ function press(overrides = {}, handled = false, touchInput = false) {
       ctrlKey: false,
       metaKey: false,
       shiftKey: false,
-      isComposing: false,
       preventDefault() {
         prevented = true;
       },
       ...overrides,
+      nativeEvent: { isComposing: overrides.isComposing ?? false },
     });
     return { sends, prevented, props: textarea.props };
   } finally {
@@ -104,7 +103,7 @@ test("command palette consumption takes priority over sending", () => {
 
 test("keyboard hints advertise Enter to send", () => {
   const { props } = press();
-  assert.equal(props.enterkeyhint, "send");
+  assert.equal(props.enterKeyHint, "send");
   assert.equal(props["aria-keyshortcuts"], "Enter Control+Enter Meta+Enter");
 });
 
@@ -112,7 +111,7 @@ test("Return on a touch device preserves native newline behavior", () => {
   const result = press({}, false, true);
   assert.equal(result.sends, 0);
   assert.equal(result.prevented, false);
-  assert.equal(result.props.enterkeyhint, "enter");
+  assert.equal(result.props.enterKeyHint, "enter");
   assert.equal(result.props["aria-keyshortcuts"], "Control+Enter Meta+Enter");
 });
 

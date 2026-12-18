@@ -23,7 +23,7 @@ export function EmptyState({
 }) {
   return (
     <div
-      class={`${VARIANTS[variant]} ${compact ? "px-3 py-2.5" : PADDING[variant]}`}
+      className={`${VARIANTS[variant]} ${compact ? "px-3 py-2.5" : PADDING[variant]}`}
     >
       {text}
     </div>

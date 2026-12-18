@@ -1,4 +1,4 @@
-import { useLimitResetText } from "@/modules/chat/hooks/useLimitResetText.web.ts";
+import { useLimitResetText } from "@/modules/chat/hooks/useLimitResetText.ts";
 import { AlertCircle } from "@/core/ui/web/icons.web.tsx";
 
 export function ErrorMessage({ message, t }: { message: string; t?: number }) {
@@ -13,20 +13,20 @@ export function ErrorMessage({ message, t }: { message: string; t?: number }) {
     );
 
   return (
-    <div class="flex items-start gap-2.5 rounded-card border border-line bg-tint px-3 py-2.5 text-sm text-ink-100">
+    <div className="flex items-start gap-2.5 rounded-card border border-line bg-tint px-3 py-2.5 text-sm text-ink-100">
       <AlertCircle
-        class="mt-0.5 h-4 w-4 flex-none text-accent-red"
+        className="mt-0.5 h-4 w-4 flex-none text-accent-red"
         aria-hidden="true"
       />
       {usageLimit ? (
-        <div class="min-w-0 flex-1">
-          <p class="font-semibold">Usage limit reached</p>
-          <p class="mt-1 text-ink-300 [overflow-wrap:anywhere]">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">Usage limit reached</p>
+          <p className="mt-1 text-ink-300 [overflow-wrap:anywhere]">
             Try again at {usageLimit[1]} or add credits to continue.
           </p>
-          <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             <a
-              class="rounded-sm font-medium underline underline-offset-2"
+              className="rounded-sm font-medium underline underline-offset-2"
               href="https://chatgpt.com/codex/settings/usage"
               target="_blank"
               rel="noopener noreferrer"
@@ -34,7 +34,7 @@ export function ErrorMessage({ message, t }: { message: string; t?: number }) {
               Manage usage
             </a>
             <a
-              class="rounded-sm text-ink-300 underline underline-offset-2"
+              className="rounded-sm text-ink-300 underline underline-offset-2"
               href="https://chatgpt.com/explore/pro"
               target="_blank"
               rel="noopener noreferrer"
@@ -45,7 +45,7 @@ export function ErrorMessage({ message, t }: { message: string; t?: number }) {
         </div>
       ) : (
         <div
-          class="min-w-0 flex-1 [overflow-wrap:anywhere]"
+          className="min-w-0 flex-1 [overflow-wrap:anywhere]"
           title={text === message ? undefined : message}
         >
           {text}

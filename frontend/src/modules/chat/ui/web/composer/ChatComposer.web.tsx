@@ -1,7 +1,11 @@
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  ClipboardEvent as ReactClipboardEvent,
+} from "react";
 import { BackgroundTasks } from "@/modules/chat/ui/web/composer/BackgroundTasks.web.tsx";
 import type { BackgroundActivity } from "@/modules/chat/models/backgroundTask.ts";
-import type { RefObject } from "preact";
-import { useMemo, useRef, useState } from "preact/hooks";
+import { type RefObject } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   modelShortLabel,
   providerDisplayLabel,
@@ -12,9 +16,9 @@ import type {
 } from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
-import { useCommandQuery } from "@/modules/chat/hooks/useCommandPalette.web.ts";
-import { useComposerAgentCapabilities } from "@/modules/chat/hooks/useComposerAgentCapabilities.web.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { useCommandQuery } from "@/modules/chat/hooks/useCommandPalette.ts";
+import { useComposerAgentCapabilities } from "@/modules/chat/hooks/useComposerAgentCapabilities.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useIsNarrow } from "@/core/hooks/web/useIsNarrow.web.ts";
 import { COMPOSER_NARROW_WIDTH } from "@/core/constants/web/viewport.web.ts";
 import { ChevronDown } from "@/core/ui/web/icons.web.tsx";
@@ -26,7 +30,7 @@ import {
   type CommandPaletteHandle,
 } from "@/modules/chat/ui/web/composer/CommandPalette.web.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import { ComposerAgentControls } from "@/modules/chat/ui/web/composer/ComposerAgentControls.web.tsx";
 import { ComposerDropOverlay } from "@/modules/chat/ui/web/composer/ComposerDropOverlay.web.tsx";
 import { ComposerExecutionControls } from "@/modules/chat/ui/web/composer/ComposerExecutionControls.web.tsx";
@@ -37,7 +41,7 @@ import { SendControls } from "@/modules/chat/ui/web/composer/SendControls.web.ts
 import type {
   ComposerPreferenceActions,
   ComposerPreferences,
-} from "@/modules/chat/models/composerPreferences.web.ts";
+} from "@/modules/chat/models/composerPreferences.ts";
 
 export interface ChatComposerProps {
   chatId?: string;
@@ -54,11 +58,11 @@ export interface ChatComposerProps {
   uploading: boolean;
   dragging: boolean;
   text: string;
-  textareaRef: RefObject<HTMLTextAreaElement>;
-  fileInputRef: RefObject<HTMLInputElement>;
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  fileInputRef: RefObject<HTMLInputElement | null>;
   onTextChange: (text: string) => void;
   onFilesSelected: (files: File[]) => void;
-  onPaste: (event: ClipboardEvent) => void;
+  onPaste: (event: ReactClipboardEvent) => void;
   onSend: () => void;
   onCancel: () => void;
   onRemoveQueued: (id: string) => void;
@@ -177,7 +181,7 @@ export function ChatComposer({
     });
   }
 
-  function handleCommandKeyDown(event: KeyboardEvent): boolean {
+  function handleCommandKeyDown(event: ReactKeyboardEvent): boolean {
     if (command.query === null) return false;
     if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
       command.dismiss();
@@ -187,8 +191,8 @@ export function ChatComposer({
   }
 
   return (
-    <div class="codex-composer-shell relative z-20 flex-none bg-canvas">
-      <div class="relative mx-auto w-full max-w-[54rem]">
+    <div className="codex-composer-shell relative z-20 flex-none bg-canvas">
+      <div className="relative mx-auto w-full max-w-[54rem]">
         {dragging && <ComposerDropOverlay />}
 
         {skillsEnabled && command.query !== null && (
@@ -222,7 +226,7 @@ export function ChatComposer({
         <div
           ref={cardRef}
           data-narrow={narrow ? "true" : "false"}
-          class="codex-composer-card mx-3 mb-3 overflow-visible"
+          className="codex-composer-card mx-3 mb-3 overflow-visible"
           data-working={streaming && !background?.waiting ? "true" : "false"}
         >
           <form
@@ -230,7 +234,7 @@ export function ChatComposer({
               event.preventDefault();
               onSend();
             }}
-            class="codex-composer-form composer-form flex flex-col px-3 pt-2.5"
+            className="codex-composer-form composer-form flex flex-col px-3 pt-2.5"
           >
             <PromptTextarea
               textareaRef={textareaRef}
@@ -245,7 +249,7 @@ export function ChatComposer({
               onKeyDown={handleCommandKeyDown}
             />
 
-            <div class="codex-composer-control-deck flex min-w-0 items-center gap-1.5 pt-1.5">
+            <div className="codex-composer-control-deck flex min-w-0 items-center gap-1.5 pt-1.5">
               {/* Outside the md-only wrapper below, so a contributed action is
                 reachable on a phone too. */}
               <ExtensionSlot
@@ -255,7 +259,7 @@ export function ChatComposer({
 
               {/* Beside an open pane this wraps as two whole groups, agent then
                 execution, never control by control. */}
-              <div class="hidden min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 md:flex">
+              <div className="hidden min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 md:flex">
                 <ComposerAgentControls
                   projectId={projectId}
                   model={preferences.model}
@@ -292,18 +296,18 @@ export function ChatComposer({
               <button
                 type="button"
                 onClick={toggleMobileSettings}
-                class={`codex-mobile-settings-trigger flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-control px-2 text-left transition md:hidden
+                className={`codex-mobile-settings-trigger flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-control px-2 text-left transition md:hidden
                       ${mobileSettingsOpen ? "bg-accent-blue/[0.14] text-accent-blue" : "text-ink-300 hover:bg-tint-strong"}`}
                 aria-label={`${mobileSettingsOpen ? "Hide" : "Show"} composer settings. ${settingsSummary}`}
                 aria-controls="mobile-composer-settings"
                 aria-expanded={mobileSettingsOpen}
               >
                 <ProviderIcon provider={preferences.provider} />
-                <span class="min-w-0 flex-1 truncate text-[12px] font-medium">
+                <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
                   {settingsSummary}
                 </span>
                 <ChevronDown
-                  class={`h-3 w-3 flex-none transition-transform ${mobileSettingsOpen ? "rotate-180" : ""}`}
+                  className={`h-3 w-3 flex-none transition-transform ${mobileSettingsOpen ? "rotate-180" : ""}`}
                   aria-hidden="true"
                 />
               </button>
@@ -329,11 +333,11 @@ export function ChatComposer({
           {mobileSettingsOpen && (
             <div
               id="mobile-composer-settings"
-              class="codex-mobile-settings-panel border-t border-line px-2.5 pb-2.5 pt-2 md:hidden"
+              className="codex-mobile-settings-panel border-t border-line px-2.5 pb-2.5 pt-2 md:hidden"
               role="group"
               aria-label="Composer settings"
             >
-              <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
+              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
                 Provider, account, and model
               </div>
               <ComposerAgentControls
@@ -359,7 +363,7 @@ export function ChatComposer({
 
               {hasExecutionControls && (
                 <>
-                  <div class="mb-1.5 mt-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                  <div className="mb-1.5 mt-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
                     Execution
                   </div>
                   <ComposerExecutionControls

@@ -1,5 +1,5 @@
 import { PasswordChangeForm } from "@/modules/auth/ui/web/security/PasswordChangeForm.web.tsx";
-import type { SecuritySettingsController } from "@/modules/auth/hooks/useSecuritySettings.web.ts";
+import type { SecuritySettingsController } from "@/modules/auth/hooks/useSecuritySettings.ts";
 import { SecurityAlertBanner } from "@/modules/auth/ui/web/security/SecurityAlertBanner.web.tsx";
 import { SecurityPreferenceToggle } from "@/modules/auth/ui/web/security/SecurityPreferenceToggle.web.tsx";
 import { SessionHistoryList } from "@/modules/auth/ui/web/security/SessionHistoryList.web.tsx";
@@ -15,15 +15,15 @@ export function SecuritySettings({
 
   if (loading && !settings) {
     return (
-      <div class="flex items-center gap-2 text-[13px] text-ink-300">
-        <Loader class="w-4 h-4 animate-spin" /> Loading security settings…
+      <div className="flex items-center gap-2 text-[13px] text-ink-300">
+        <Loader className="w-4 h-4 animate-spin" /> Loading security settings…
       </div>
     );
   }
 
   return (
-    <div class="space-y-4">
-      {error && <div class="text-xs text-accent-red">{error}</div>}
+    <div className="space-y-4">
+      {error && <div className="text-xs text-accent-red">{error}</div>}
       {settings?.securityAlert && (
         <SecurityAlertBanner
           alert={settings.securityAlert}

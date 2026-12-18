@@ -1,4 +1,5 @@
-import { useRef } from "preact/hooks";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useRef } from "react";
 
 export interface HarnessTab<T extends string> {
   id: T;
@@ -26,7 +27,7 @@ export function HarnessTabList<T extends string>({
 }) {
   const listRef = useRef<HTMLDivElement>(null);
 
-  function move(event: KeyboardEvent, index: number) {
+  function move(event: ReactKeyboardEvent, index: number) {
     const last = tabs.length - 1;
     const next =
       event.key === "ArrowRight"
@@ -55,7 +56,7 @@ export function HarnessTabList<T extends string>({
       ref={listRef}
       role="tablist"
       aria-label={label}
-      class="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg bg-tint p-1"
+      className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg bg-tint p-1"
     >
       {tabs.map((tab, index) => {
         const active = tab.id === selected;
@@ -71,7 +72,7 @@ export function HarnessTabList<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onSelect(tab.id)}
             onKeyDown={(event) => move(event, index)}
-            class={`inline-flex flex-none items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
+            className={`inline-flex flex-none items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
               active
                 ? "bg-tint-strong text-ink-50"
                 : "text-ink-300 hover:text-ink-100"
@@ -79,7 +80,7 @@ export function HarnessTabList<T extends string>({
           >
             {tab.label}
             <span
-              class={`rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums ${
+              className={`rounded-full px-1.5 text-[11px] leading-[18px] tabular-nums ${
                 active ? "bg-tint-active text-ink-100" : "bg-tint text-ink-400"
               }`}
             >

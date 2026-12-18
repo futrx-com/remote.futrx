@@ -37,65 +37,65 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
   const enabled = push.status === "on";
 
   return (
-    <section class="overflow-hidden rounded-card border border-line bg-surface">
-      <header class="px-4 py-3 flex items-start gap-3 border-b border-line">
-        <div class="mt-0.5 grid h-8 w-8 flex-none place-items-center rounded-control bg-tint">
+    <section className="overflow-hidden rounded-card border border-line bg-surface">
+      <header className="px-4 py-3 flex items-start gap-3 border-b border-line">
+        <div className="mt-0.5 grid h-8 w-8 flex-none place-items-center rounded-control bg-tint">
           {enabled ? (
-            <Bell class="w-4 h-4 text-accent-blue" />
+            <Bell className="w-4 h-4 text-accent-blue" />
           ) : (
-            <BellOff class="w-4 h-4 text-ink-200" />
+            <BellOff className="w-4 h-4 text-ink-200" />
           )}
         </div>
-        <div class="flex-1 min-w-0">
-          <div class="text-[14.5px] font-semibold text-ink-50">
+        <div className="flex-1 min-w-0">
+          <div className="text-[14.5px] font-semibold text-ink-50">
             Push notifications
           </div>
-          <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
+          <div className="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
             Manage alerts for this browser.
           </div>
         </div>
         {(push.status === "loading" || push.busy) && (
-          <Loader class="w-4 h-4 mt-2 text-ink-300 animate-spin" />
+          <Loader className="w-4 h-4 mt-2 text-ink-300 animate-spin" />
         )}
       </header>
 
-      <div class="p-4 space-y-4">
+      <div className="p-4 space-y-4">
         {push.status === "blocked" && push.blocker ? (
-          <div class="rounded-lg border border-line bg-tint p-3 flex items-start gap-3">
-            <Smartphone class="w-4 h-4 mt-0.5 flex-none text-ink-300" />
-            <div class="min-w-0">
-              <div class="text-[13px] text-ink-100">
+          <div className="rounded-lg border border-line bg-tint p-3 flex items-start gap-3">
+            <Smartphone className="w-4 h-4 mt-0.5 flex-none text-ink-300" />
+            <div className="min-w-0">
+              <div className="text-[13px] text-ink-100">
                 {blockerCopy[push.blocker].title}
               </div>
-              <p class="text-[12px] text-ink-300 mt-1 leading-relaxed">
+              <p className="text-[12px] text-ink-300 mt-1 leading-relaxed">
                 {blockerCopy[push.blocker].detail}
               </p>
             </div>
           </div>
         ) : (
           <>
-            <ul class="space-y-1.5 text-[12.5px] text-ink-300">
-              <li class="flex items-start gap-2">
-                <span class="mt-1.5 w-1 h-1 rounded-full bg-accent-blue flex-none" />
+            <ul className="space-y-1.5 text-[12.5px] text-ink-300">
+              <li className="flex items-start gap-2">
+                <span className="mt-1.5 w-1 h-1 rounded-full bg-accent-blue flex-none" />
                 The agent asks a question and is waiting on your answer
               </li>
-              <li class="flex items-start gap-2">
-                <span class="mt-1.5 w-1 h-1 rounded-full bg-ink-400 flex-none" />
+              <li className="flex items-start gap-2">
+                <span className="mt-1.5 w-1 h-1 rounded-full bg-ink-400 flex-none" />
                 A turn finishes, or a run fails
               </li>
-              <li class="flex items-start gap-2">
-                <span class="mt-1.5 w-1 h-1 rounded-full bg-ink-400 flex-none" />
+              <li className="flex items-start gap-2">
+                <span className="mt-1.5 w-1 h-1 rounded-full bg-ink-400 flex-none" />
                 An application starts work and its turn finishes while you are
                 away
               </li>
             </ul>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={push.busy || push.status === "loading"}
                 onClick={() => void (enabled ? push.disable() : push.enable())}
-                class={`h-9 px-3.5 rounded-md text-[13px] font-medium transition inline-flex items-center gap-2
+                className={`h-9 px-3.5 rounded-md text-[13px] font-medium transition inline-flex items-center gap-2
                         disabled:opacity-60 disabled:cursor-wait ${
                           enabled
                             ? "border border-line text-ink-100 hover:bg-tint-strong"
@@ -103,9 +103,9 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
                         }`}
               >
                 {enabled ? (
-                  <BellOff class="w-3.5 h-3.5" />
+                  <BellOff className="w-3.5 h-3.5" />
                 ) : (
-                  <Bell class="w-3.5 h-3.5" />
+                  <Bell className="w-3.5 h-3.5" />
                 )}
                 {enabled
                   ? "Turn off on this device"
@@ -117,7 +117,7 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
                   type="button"
                   disabled={push.testing}
                   onClick={() => void push.sendTest()}
-                  class="h-9 px-3.5 rounded-md text-[13px] border border-line text-ink-200
+                  className="h-9 px-3.5 rounded-md text-[13px] border border-line text-ink-200
                          hover:text-ink-50 hover:bg-tint-strong transition
                          disabled:opacity-60 disabled:cursor-wait"
                 >
@@ -126,7 +126,7 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
               )}
             </div>
 
-            <p class="text-[11.5px] text-ink-400 leading-relaxed">
+            <p className="text-[11.5px] text-ink-400 leading-relaxed">
               Notifications are per device — turn them on once on each phone or
               computer you want alerted. Nothing is sent while you are already
               looking at that chat.
@@ -134,12 +134,12 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
           </>
         )}
 
-        <div class="text-[12px] empty:hidden" role="status">
+        <div className="text-[12px] empty:hidden" role="status">
           {push.error ? (
-            <span class="text-accent-red">{push.error}</span>
+            <span className="text-accent-red">{push.error}</span>
           ) : push.notice ? (
-            <span class="inline-flex items-center gap-1 text-accent-green">
-              <Check class="w-3.5 h-3.5" /> {push.notice}
+            <span className="inline-flex items-center gap-1 text-accent-green">
+              <Check className="w-3.5 h-3.5" /> {push.notice}
             </span>
           ) : null}
         </div>

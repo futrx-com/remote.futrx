@@ -1,8 +1,9 @@
-import { useState } from "preact/hooks";
-import { localAuthService } from "@/modules/auth/services/authService.web.ts";
+import type { SyntheticEvent } from "react";
+import { useState } from "react";
+import { localAuthService } from "@/modules/auth/services/authService.ts";
 import type { LoginMode } from "@/modules/auth/models/auth.ts";
 import { localAuthFormState } from "@/modules/auth/services/localAuthFormState.ts";
-import { returnUrlPolicy } from "@/modules/auth/services/returnUrlPolicy.web.ts";
+import { returnUrlPolicy } from "@/modules/auth/services/returnUrlPolicy.ts";
 import { usePendingTwoFactorChallenge } from "@/modules/auth/hooks/usePendingTwoFactorChallenge.ts";
 import { useSetupToken } from "@/modules/auth/hooks/useSetupToken.web.ts";
 
@@ -52,7 +53,7 @@ export function useLocalAuthController({
   ////////////////
   // Handlers
   ////////////////
-  async function submit(event: Event) {
+  async function submit(event: SyntheticEvent) {
     event.preventDefault();
     const submission = localAuthFormState.prepareSubmission({
       mode,

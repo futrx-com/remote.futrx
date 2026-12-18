@@ -1,10 +1,8 @@
-import { useTimeFormat } from "@/core/hooks/web/useTimeFormat.web.ts";
-import { useState } from "preact/hooks";
-import type { ComponentChildren } from "preact";
-import type {
-  AuditEntry,
-  AuditFilters,
-} from "@/modules/audit/models/audit.web.ts";
+import type { SyntheticEvent } from "react";
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
+import { useState } from "react";
+import { type ReactNode } from "react";
+import type { AuditEntry, AuditFilters } from "@/modules/audit/models/audit.ts";
 import {
   AlertCircle,
   Check,
@@ -41,68 +39,68 @@ export function AuditLogSettings({
   onLoadMore: () => Promise<void>;
 }) {
   return (
-    <div class="space-y-4">
-      <section class="rounded-card border border-line bg-surface overflow-hidden">
-        <header class="px-5 py-4 flex flex-wrap items-start gap-3 border-b border-line">
-          <div class="flex-1 min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-[15px] font-semibold text-ink-50">
+    <div className="space-y-4">
+      <section className="rounded-card border border-line bg-surface overflow-hidden">
+        <header className="px-5 py-4 flex flex-wrap items-start gap-3 border-b border-line">
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[15px] font-semibold text-ink-50">
                 Activity log
               </h2>
-              <span class="rounded-full border border-line bg-inset px-2 py-0.5 text-[11px] text-ink-300 tabular-nums">
+              <span className="rounded-full border border-line bg-inset px-2 py-0.5 text-[11px] text-ink-300 tabular-nums">
                 {entries.length} loaded
               </span>
             </div>
-            <p class="text-[12.5px] text-ink-300 mt-1 leading-relaxed max-w-3xl">
+            <p className="text-[12.5px] text-ink-300 mt-1 leading-relaxed max-w-3xl">
               Who signed in, changed projects, read secrets, ran agents, and
               changed settings. Entries are append-only and kept for the
               configured retention window.
             </p>
           </div>
-          <div class="flex items-center gap-1 flex-none">
+          <div className="flex items-center gap-1 flex-none">
             <button
               type="button"
               onClick={() => void onRefresh()}
               aria-label="Refresh audit log"
               disabled={loading}
-              class="h-10 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200
+              className="h-10 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200
                    hover:text-ink-50 hover:bg-tint-strong disabled:opacity-60"
             >
               <RotateCcw
-                class={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+                className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
               />
-              <span class="hidden sm:inline">Refresh</span>
+              <span className="hidden sm:inline">Refresh</span>
             </button>
             <a
               href={exportUrl}
               download="audit-log.jsonl"
               aria-label="Export audit log"
-              class="h-10 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200
+              className="h-10 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200
                    hover:text-ink-50 hover:bg-tint-strong"
               title="Download the matching date range as JSONL"
             >
-              <Download class="w-3.5 h-3.5" />
-              <span class="hidden sm:inline">Export</span>
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Export</span>
             </a>
           </div>
         </header>
 
-        <div class="p-4 space-y-4">
+        <div className="p-4 space-y-4">
           <AuditFilterBar filters={filters} onApply={onFiltersChange} />
 
           {error && (
-            <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
-              <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
-              <div class="text-accent-red break-words">{error}</div>
+            <div className="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
+              <AlertCircle className="w-4 h-4 mt-0.5 flex-none text-accent-red" />
+              <div className="text-accent-red break-words">{error}</div>
             </div>
           )}
 
           {loading && entries.length === 0 ? (
-            <div class="rounded-lg border border-line bg-inset px-3 py-12 flex items-center justify-center gap-2 text-[13px] text-ink-300">
-              <Loader class="w-4 h-4 animate-spin" /> Loading audit entries…
+            <div className="rounded-lg border border-line bg-inset px-3 py-12 flex items-center justify-center gap-2 text-[13px] text-ink-300">
+              <Loader className="w-4 h-4 animate-spin" /> Loading audit entries…
             </div>
           ) : entries.length === 0 ? (
-            <div class="rounded-lg border border-line bg-inset px-3 py-8 text-center text-[13px] text-ink-300">
+            <div className="rounded-lg border border-line bg-inset px-3 py-8 text-center text-[13px] text-ink-300">
               No audit entries match these filters.
             </div>
           ) : (
@@ -110,12 +108,12 @@ export function AuditLogSettings({
           )}
 
           {hasMore && (
-            <div class="flex justify-center">
+            <div className="flex justify-center">
               <button
                 type="button"
                 onClick={() => void onLoadMore()}
                 disabled={loadingMore}
-                class="h-8 px-3 rounded-md text-[12px] text-ink-300 hover:text-ink-100
+                className="h-8 px-3 rounded-md text-[12px] text-ink-300 hover:text-ink-100
                      hover:bg-tint-strong border border-line disabled:opacity-50"
               >
                 {loadingMore ? "Loading older entries…" : "Load older entries"}
@@ -155,7 +153,7 @@ function AuditFilterBar({
   const update = (patch: Partial<AuditFilters>) =>
     setDraft((current) => ({ ...current, ...patch }));
 
-  const submit = (event: Event) => {
+  const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     onApply(draft);
   };
@@ -169,14 +167,14 @@ function AuditFilterBar({
   return (
     <form
       onSubmit={submit}
-      class="rounded-lg border border-line bg-inset/60 p-4 space-y-3"
+      className="rounded-lg border border-line bg-inset/60 p-4 space-y-3"
     >
-      <div class="mb-1 flex items-start justify-between gap-3">
+      <div className="mb-1 flex items-start justify-between gap-3">
         <div>
-          <h3 class="text-[13px] font-semibold text-ink-100">
+          <h3 className="text-[13px] font-semibold text-ink-100">
             Filter activity
           </h3>
-          <p class="mt-0.5 text-[11.5px] text-ink-400">
+          <p className="mt-0.5 text-[11.5px] text-ink-400">
             Narrow the log by project, person, action, or time.
           </p>
         </div>
@@ -184,14 +182,14 @@ function AuditFilterBar({
           <button
             type="button"
             onClick={clear}
-            class="h-10 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[12px] text-ink-300
+            className="h-10 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[12px] text-ink-300
                    hover:text-ink-100 hover:bg-tint-strong"
           >
-            <X class="w-3.5 h-3.5" /> Clear filters
+            <X className="w-3.5 h-3.5" /> Clear filters
           </button>
         )}
       </div>
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <FilterField label="Project ID">
           <input
             type="text"
@@ -199,7 +197,7 @@ function AuditFilterBar({
             onInput={(event) =>
               update({ project: (event.target as HTMLInputElement).value })
             }
-            class="h-10 w-full rounded-md border border-line bg-inset px-3 text-ink-100"
+            className="h-10 w-full rounded-md border border-line bg-inset px-3 text-ink-100"
           />
         </FilterField>
         <FilterField label="Actor">
@@ -210,9 +208,9 @@ function AuditFilterBar({
               update({ actor: (event.target as HTMLInputElement).value })
             }
             placeholder="someone@example.com"
-            spellcheck={false}
+            spellCheck={false}
             autoComplete="off"
-            class="h-10 w-full rounded-md border border-line bg-inset px-3 text-[12px] text-ink-100
+            className="h-10 w-full rounded-md border border-line bg-inset px-3 text-[12px] text-ink-100
                    placeholder-ink-400 focus:outline-none focus:border-accent-blue/60"
           />
         </FilterField>
@@ -224,14 +222,14 @@ function AuditFilterBar({
               update({ action: (event.target as HTMLInputElement).value })
             }
             placeholder="project.secret."
-            spellcheck={false}
+            spellCheck={false}
             autoComplete="off"
-            class="h-10 w-full rounded-md border border-line bg-inset px-3 text-[12px] text-ink-100
+            className="h-10 w-full rounded-md border border-line bg-inset px-3 text-[12px] text-ink-100
                    placeholder-ink-400 focus:outline-none focus:border-accent-blue/60"
           />
         </FilterField>
       </div>
-      <div class="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         <FilterField label="From">
           <input
             type="datetime-local"
@@ -239,7 +237,7 @@ function AuditFilterBar({
             onInput={(event) =>
               update({ from: (event.target as HTMLInputElement).value })
             }
-            class="h-10 w-full rounded-md border border-line bg-inset px-3 text-[12px] text-ink-100
+            className="h-10 w-full rounded-md border border-line bg-inset px-3 text-[12px] text-ink-100
                    focus:outline-none focus:border-accent-blue/60"
           />
         </FilterField>
@@ -250,21 +248,21 @@ function AuditFilterBar({
             onInput={(event) =>
               update({ to: (event.target as HTMLInputElement).value })
             }
-            class="h-10 w-full rounded-md border border-line bg-inset px-3 text-[12px] text-ink-100
+            className="h-10 w-full rounded-md border border-line bg-inset px-3 text-[12px] text-ink-100
                    focus:outline-none focus:border-accent-blue/60"
           />
         </FilterField>
       </div>
-      <div class="flex flex-wrap items-center gap-2 pt-1">
+      <div className="flex flex-wrap items-center gap-2 pt-1">
         <button
           type="submit"
           disabled={!dirty}
-          class="h-10 px-3 rounded-md bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px]
+          className="h-10 px-3 rounded-md bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px]
                  font-medium disabled:opacity-50"
         >
           Apply filters
         </button>
-        <span class="ml-auto text-[11.5px] text-ink-400">
+        <span className="ml-auto text-[11.5px] text-ink-400">
           Action matches on prefix, so <code>project.</code> selects every
           project action.
         </span>
@@ -278,11 +276,11 @@ function FilterField({
   children,
 }: {
   label: string;
-  children: ComponentChildren;
+  children: ReactNode;
 }) {
   return (
-    <label class="block min-w-0">
-      <span class="mb-1 block text-[10px] uppercase tracking-wide text-ink-300">
+    <label className="block min-w-0">
+      <span className="mb-1 block text-[10px] uppercase tracking-wide text-ink-300">
         {label}
       </span>
       {children}
@@ -294,9 +292,9 @@ function AuditTable({ entries }: { entries: AuditEntry[] }) {
   const { formatTimestampString } = useTimeFormat();
 
   return (
-    <div class="overflow-x-auto touch-scroll border border-line rounded-lg">
-      <table class="w-full min-w-[40rem] text-[12.5px] border-collapse">
-        <thead class="bg-inset">
+    <div className="overflow-x-auto touch-scroll border border-line rounded-lg">
+      <table className="w-full min-w-[40rem] text-[12.5px] border-collapse">
+        <thead className="bg-inset">
           <tr>
             <AuditHeaderCell>Time</AuditHeaderCell>
             <AuditHeaderCell>Actor</AuditHeaderCell>
@@ -310,28 +308,31 @@ function AuditTable({ entries }: { entries: AuditEntry[] }) {
           {entries.map((entry) => (
             <tr
               key={auditRowKey(entry)}
-              class="hover:bg-tint/60 transition-colors"
+              className="hover:bg-tint/60 transition-colors"
             >
               <AuditCell>
-                <span class="whitespace-nowrap text-ink-200" title={entry.at}>
+                <span
+                  className="whitespace-nowrap text-ink-200"
+                  title={entry.at}
+                >
                   {formatTimestampString(entry.at)}
                 </span>
               </AuditCell>
               <AuditCell>
                 <span
-                  class="text-ink-100 break-all"
+                  className="text-ink-100 break-all"
                   title={entry.actor.sub ?? ""}
                 >
                   {entry.actor.email || "system"}
                 </span>
                 {entry.actor.isAdmin && (
-                  <span class="ml-1.5 inline-flex items-center h-4 px-1 rounded text-[10px] text-accent-blue bg-accent-blue/[0.14]">
+                  <span className="ml-1.5 inline-flex items-center h-4 px-1 rounded text-[10px] text-accent-blue bg-accent-blue/[0.14]">
                     admin
                   </span>
                 )}
               </AuditCell>
               <AuditCell>
-                <span class="text-ink-100 whitespace-nowrap">
+                <span className="text-ink-100 whitespace-nowrap">
                   {entry.action}
                 </span>
               </AuditCell>
@@ -339,7 +340,7 @@ function AuditTable({ entries }: { entries: AuditEntry[] }) {
                 <AuditTargetCell entry={entry} />
               </AuditCell>
               <AuditCell>
-                <span class="whitespace-nowrap text-ink-300">
+                <span className="whitespace-nowrap text-ink-300">
                   {entry.ip || "—"}
                 </span>
               </AuditCell>
@@ -354,23 +355,25 @@ function AuditTable({ entries }: { entries: AuditEntry[] }) {
   );
 }
 
-function AuditHeaderCell({ children }: { children: ComponentChildren }) {
+function AuditHeaderCell({ children }: { children: ReactNode }) {
   return (
-    <th class="text-left px-3.5 py-3 font-semibold border-b border-line text-ink-200 whitespace-nowrap">
+    <th className="text-left px-3.5 py-3 font-semibold border-b border-line text-ink-200 whitespace-nowrap">
       {children}
     </th>
   );
 }
 
-function AuditCell({ children }: { children: ComponentChildren }) {
-  return <td class="px-3.5 py-3 border-b border-line align-top">{children}</td>;
+function AuditCell({ children }: { children: ReactNode }) {
+  return (
+    <td className="px-3.5 py-3 border-b border-line align-top">{children}</td>
+  );
 }
 
 function AuditTargetCell({ entry }: { entry: AuditEntry }) {
   const label = entry.target?.name || entry.target?.id;
-  if (!label) return <span class="text-ink-400">—</span>;
+  if (!label) return <span className="text-ink-400">—</span>;
   return (
-    <span class="text-ink-200 break-all" title={entry.target?.id ?? ""}>
+    <span className="text-ink-200 break-all" title={entry.target?.id ?? ""}>
       {entry.target?.type ? `${entry.target.type}: ` : ""}
       {label}
     </span>
@@ -380,18 +383,18 @@ function AuditTargetCell({ entry }: { entry: AuditEntry }) {
 function AuditStatus({ entry }: { entry: AuditEntry }) {
   if (entry.ok) {
     return (
-      <span class="inline-flex items-center gap-1 text-accent-green whitespace-nowrap">
-        <Check class="w-3 h-3" /> ok
+      <span className="inline-flex items-center gap-1 text-accent-green whitespace-nowrap">
+        <Check className="w-3 h-3" /> ok
       </span>
     );
   }
   return (
     <span
-      class="inline-flex items-center gap-1 text-accent-red"
+      className="inline-flex items-center gap-1 text-accent-red"
       title={entry.error ?? ""}
     >
-      <AlertCircle class="w-3 h-3 flex-none" />
-      <span class="break-all">{entry.error || "failed"}</span>
+      <AlertCircle className="w-3 h-3 flex-none" />
+      <span className="break-all">{entry.error || "failed"}</span>
     </span>
   );
 }

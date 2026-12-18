@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { PasswordChangeInput } from "@/modules/auth/models/security.web.ts";
-import { passwordChangeFormState } from "@/modules/auth/services/passwordChangeFormState.web.ts";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { PasswordChangeInput } from "@/modules/auth/models/security.ts";
+import { passwordChangeFormState } from "@/modules/auth/services/passwordChangeFormState.ts";
 
 export function usePasswordChangeForm({
   twoFactorEnabled,
@@ -22,7 +22,7 @@ export function usePasswordChangeForm({
     const form = formRef.current;
     return () => {
       mounted.current = false;
-      // Capture the node before Preact clears its ref; wipe detached nodes too.
+      // Capture the node before React clears its ref; wipe detached nodes too.
       form?.reset();
       form?.querySelectorAll("input").forEach((input) => {
         input.value = "";

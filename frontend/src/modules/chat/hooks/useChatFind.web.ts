@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { RefObject } from "preact";
-import { CHAT_SEARCH_PAGE_LIMIT } from "@/core/constants/web/api.web.ts";
-import { shortcutService } from "@/core/services/web/shortcutService.web.ts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject } from "react";
+import { CHAT_SEARCH_PAGE_LIMIT } from "@/core/constants/api.ts";
+import { shortcutService } from "@/core/services/shortcutService.ts";
 import { chatFindHighlightService } from "@/modules/chat/state/chatFindHighlightService.web.ts";
-import { chatService } from "@/modules/chat/services/chatService.web.ts";
-import type { ConversationSearchHit } from "@/core/models/web/conversationSearch.web.ts";
-import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
-import { useShortcut } from "@/core/hooks/web/useShortcut.web.ts";
+import { chatService } from "@/modules/chat/services/chatService.ts";
+import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";
+import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
+import { useShortcut } from "@/core/hooks/useShortcut";
 import { useChatFindHighlights } from "@/modules/chat/hooks/useChatFindHighlights.web.ts";
 
 /**
@@ -66,8 +66,8 @@ export function useChatFind({
   revealHit,
 }: {
   chatId: string;
-  scrollRef: RefObject<HTMLDivElement>;
-  contentRef: RefObject<HTMLDivElement>;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  contentRef: RefObject<HTMLDivElement | null>;
   revision: number;
   /** Make the message holding `hit` part of the rendered thread. */
   revealHit: (hit: ConversationSearchHit) => Promise<void>;

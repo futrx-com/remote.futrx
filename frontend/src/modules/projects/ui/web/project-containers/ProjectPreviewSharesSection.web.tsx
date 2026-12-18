@@ -1,5 +1,5 @@
-import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
-import { useState } from "preact/hooks";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import { useState } from "react";
 import type {
   CreatedProjectShare,
   ProjectShare,
@@ -8,12 +8,12 @@ import type {
 import {
   PROJECT_SHARE_DEFAULT_TTL_HOURS,
   PROJECT_SHARE_TTL_OPTIONS,
-} from "@/modules/projects/constants/project.web.ts";
+} from "@/modules/projects/constants/project.ts";
 import { Select } from "@/core/ui/web/Select.web.tsx";
 import {
   useActiveShares,
   useSharePortRows,
-} from "@/modules/projects/hooks/useSharePresentation.web.ts";
+} from "@/modules/projects/hooks/useSharePresentation.ts";
 import {
   AlertCircle,
   Check,
@@ -57,9 +57,9 @@ export function ProjectPreviewSharesSection({
   return (
     <>
       {record.error && (
-        <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
-          <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
-          <div class="text-accent-red break-words">{record.error}</div>
+        <div className="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
+          <AlertCircle className="w-4 h-4 mt-0.5 flex-none text-accent-red" />
+          <div className="text-accent-red break-words">{record.error}</div>
         </div>
       )}
 
@@ -75,7 +75,7 @@ export function ProjectPreviewSharesSection({
           compact
         />
       ) : (
-        <div class="space-y-2">
+        <div className="space-y-2">
           {rows.map((row) => (
             <SharePortRow
               key={row.port}
@@ -90,7 +90,7 @@ export function ProjectPreviewSharesSection({
 
       <ActiveSharesList shares={shares} onRevoke={revoke} />
 
-      <p class="text-[11.5px] text-ink-400 leading-relaxed">
+      <p className="text-[11.5px] text-ink-400 leading-relaxed">
         Anyone holding a link can open that one preview port until it expires or
         you revoke it — no sign-in, no invitation. Links never reach the IDE,
         the Agent Browser, another port, or this application. The link is shown
@@ -120,35 +120,35 @@ function IssuedLink({
   };
 
   return (
-    <div class="rounded-md border border-accent-blue/30 bg-accent-blue/[0.08] px-3 py-2.5 space-y-2">
-      <div class="flex items-center gap-2">
-        <ExternalLink class="w-4 h-4 flex-none text-accent-blue" />
-        <div class="text-[12.5px] font-semibold text-ink-50">
+    <div className="rounded-md border border-accent-blue/30 bg-accent-blue/[0.08] px-3 py-2.5 space-y-2">
+      <div className="flex items-center gap-2">
+        <ExternalLink className="w-4 h-4 flex-none text-accent-blue" />
+        <div className="text-[12.5px] font-semibold text-ink-50">
           Public link for port {share.port} — copy it now
         </div>
         <IconButton
           onClick={onDismiss}
           label="Hide link"
           title="Hide link"
-          class="ml-auto"
+          className="ml-auto"
         >
-          <X class="w-3.5 h-3.5" />
+          <X className="w-3.5 h-3.5" />
         </IconButton>
       </div>
-      <div class="flex items-start gap-2">
-        <code class="flex-1 min-w-0 text-[12px] font-mono text-ink-100 break-all">
+      <div className="flex items-start gap-2">
+        <code className="flex-1 min-w-0 text-[12px] font-mono text-ink-100 break-all">
           {share.url}
         </code>
         <button
           type="button"
           onClick={copy}
-          class="h-8 px-2.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium inline-flex items-center gap-1.5 flex-none"
+          className="h-8 px-2.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium inline-flex items-center gap-1.5 flex-none"
         >
-          {copied ? <Check class="w-3.5 h-3.5" /> : null}
+          {copied ? <Check className="w-3.5 h-3.5" /> : null}
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <div class="text-[11.5px] text-ink-300">
+      <div className="text-[11.5px] text-ink-300">
         This is the only time the link is shown. Closing this leaves the link
         active — revoke it below if it was not copied.
       </div>
@@ -186,24 +186,24 @@ function SharePortRow({
   };
 
   return (
-    <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 space-y-1">
-      <div class="flex items-center gap-2 flex-wrap">
-        <span class="font-mono text-[12.5px] text-ink-50">:{port}</span>
+    <div className="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 space-y-1">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="font-mono text-[12.5px] text-ink-50">:{port}</span>
         {process && (
-          <span class="text-[11.5px] text-ink-400 truncate">{process}</span>
+          <span className="text-[11.5px] text-ink-400 truncate">{process}</span>
         )}
         {shareCount > 0 && (
-          <span class="text-[11px] text-ink-300 rounded px-1.5 py-0.5 bg-white/[0.06] border border-white/10">
+          <span className="text-[11px] text-ink-300 rounded px-1.5 py-0.5 bg-white/[0.06] border border-white/10">
             {shareCount} {plural(shareCount, "link")}
           </span>
         )}
-        <div class="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           <Select
             value={String(ttlHours)}
             onChange={(value) => setTtlHours(Number(value))}
             ariaLabel={`Link lifetime for port ${port}`}
             wrapperClass="w-auto"
-            class="w-auto h-8 px-2 rounded text-[12px]"
+            className="w-auto h-8 px-2 rounded text-[12px]"
             options={PROJECT_SHARE_TTL_OPTIONS.map((option) => ({
               value: String(option.hours),
               label: option.label,
@@ -213,13 +213,13 @@ function SharePortRow({
             type="button"
             onClick={share}
             disabled={busy}
-            class="h-8 px-3 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium disabled:opacity-50"
+            className="h-8 px-3 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium disabled:opacity-50"
           >
             {busy ? "Creating…" : "Share"}
           </button>
         </div>
       </div>
-      {err && <div class="text-[11.5px] text-accent-red">{err}</div>}
+      {err && <div className="text-[11.5px] text-accent-red">{err}</div>}
     </div>
   );
 }
@@ -235,7 +235,7 @@ function ActiveSharesList({
   if (live.length === 0)
     return <EmptyState text="No active public links." compact />;
   return (
-    <div class="space-y-2">
+    <div className="space-y-2">
       {live.map(({ share, expiry }) => (
         <ActiveShareRow
           key={share.id}
@@ -274,16 +274,21 @@ function ActiveShareRow({
   };
 
   return (
-    <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 space-y-1">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="font-mono text-[12.5px] text-ink-50">:{share.port}</span>
+    <div className="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 space-y-1">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="font-mono text-[12.5px] text-ink-50">
+          :{share.port}
+        </span>
         {share.label && (
-          <span class="text-[12px] text-ink-200 truncate" title={share.label}>
+          <span
+            className="text-[12px] text-ink-200 truncate"
+            title={share.label}
+          >
             {share.label}
           </span>
         )}
-        <span class="text-[11px] text-ink-400 inline-flex items-center gap-1 whitespace-nowrap ml-auto">
-          <Clock class="w-3 h-3" />
+        <span className="text-[11px] text-ink-400 inline-flex items-center gap-1 whitespace-nowrap ml-auto">
+          <Clock className="w-3 h-3" />
           {expiry}
         </span>
         <RemoveButton
@@ -294,11 +299,11 @@ function ActiveShareRow({
         />
       </div>
       {share.createdBy && (
-        <div class="text-[11px] text-ink-400 truncate">
+        <div className="text-[11px] text-ink-400 truncate">
           created by {share.createdBy}
         </div>
       )}
-      {err && <div class="text-[11.5px] text-accent-red">{err}</div>}
+      {err && <div className="text-[11.5px] text-accent-red">{err}</div>}
     </div>
   );
 }

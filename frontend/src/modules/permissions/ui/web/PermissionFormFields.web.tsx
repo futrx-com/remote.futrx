@@ -1,7 +1,7 @@
-import { useId } from "preact/hooks";
-import { usePermissionAccountTargets } from "@/modules/permissions/hooks/usePermissionAccountTargets.web.ts";
+import { useId } from "react";
+import { usePermissionAccountTargets } from "@/modules/permissions/hooks/usePermissionAccountTargets.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { RbacScopeKind } from "@/modules/permissions/models/rbac.web.ts";
+import type { RbacScopeKind } from "@/modules/permissions/models/rbac.ts";
 import { Select } from "@/core/ui/web/Select.web.tsx";
 
 const SELECT_CLASS = "h-9 text-[13px]";
@@ -32,7 +32,7 @@ export function ScopeFields({
         value={kind}
         onChange={(value) => onKindChange(value as RbacScopeKind)}
         disabled={offered.length === 0}
-        class={SELECT_CLASS}
+        className={SELECT_CLASS}
         ariaLabel="Scope"
         options={offered.map((offeredKind) => ({
           value: offeredKind,
@@ -47,10 +47,10 @@ export function ScopeFields({
             onInput={(e) =>
               onProjectChange((e.target as HTMLInputElement).value)
             }
-            class={INPUT_CLASS}
+            className={INPUT_CLASS}
             aria-label="Provider account"
             placeholder="provider:account-id or provider:default"
-            spellcheck={false}
+            spellCheck={false}
           />
           <datalist id={accountListId}>
             {accounts.map((account) => (
@@ -65,7 +65,7 @@ export function ScopeFields({
         <Select
           value={projectId}
           onChange={onProjectChange}
-          class={SELECT_CLASS}
+          className={SELECT_CLASS}
           ariaLabel="Project"
           options={[
             { value: "", label: "Choose project…" },

@@ -1,18 +1,22 @@
-import { Fragment, type ComponentChildren } from "preact";
-import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  SyntheticEvent,
+} from "react";
+import { Fragment, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import { MoreHorizontal } from "@/core/ui/web/icons.web.tsx";
 
 export interface RowMenuItem {
   label: string;
-  icon: ComponentChildren;
+  icon: ReactNode;
   danger?: boolean;
   /** Something waiting behind this item: a count or a release tag. */
   badge?: string;
   /** Draws a rule above the item, to set it apart from the ones before. */
   separated?: boolean;
-  onSelect: (event: Event) => void;
+  onSelect: (event: SyntheticEvent) => void;
 }
 
 const MENU_WIDTH = 184;
@@ -22,17 +26,17 @@ const MENU_WIDTH = 184;
 export function RowMenu({
   label,
   items,
-  class: className = "",
+  className = "",
   trigger,
   header,
   openAbove = false,
 }: {
   label: string;
   items: RowMenuItem[];
-  class?: string;
+  className?: string;
   /** Replaces the "more" icon; `class` then styles the whole button, and the
    *  menu is at least as wide as it. */
-  trigger?: ComponentChildren;
+  trigger?: ReactNode;
   /** A caption above the items. */
   header?: string;
   openAbove?: boolean;
@@ -87,7 +91,7 @@ export function RowMenu({
         ?.focus({ preventScroll: true });
   }, [open]);
 
-  function toggle(event: Event) {
+  function toggle(event: SyntheticEvent) {
     event.stopPropagation();
     if (open) return close();
     const rect = triggerRef.current!.getBoundingClientRect();
@@ -122,7 +126,7 @@ export function RowMenu({
     });
   }
 
-  function onMenuKeyDown(event: KeyboardEvent) {
+  function onMenuKeyDown(event: ReactKeyboardEvent) {
     if (event.key === "Tab") return close();
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
@@ -140,7 +144,7 @@ export function RowMenu({
         ref={triggerRef}
         type="button"
         onClick={toggle}
-        class={
+        className={
           trigger
             ? className
             : `pressable grid h-7 w-7 flex-none place-items-center rounded-lg text-ink-400 hover:bg-tint-strong hover:text-ink-50 ${className} ${open ? "!opacity-100" : ""}`
@@ -150,7 +154,7 @@ export function RowMenu({
         aria-expanded={open}
         title={trigger ? label : "More"}
       >
-        {trigger ?? <MoreHorizontal class="h-4 w-4" />}
+        {trigger ?? <MoreHorizontal className="h-4 w-4" />}
       </button>
       {position &&
         createPortal(
@@ -159,7 +163,7 @@ export function RowMenu({
             role="menu"
             aria-label={label}
             onKeyDown={onMenuKeyDown}
-            class={`${openAbove ? "menu-pop-up" : "menu-pop"} fixed z-[60] overflow-y-auto rounded-xl border border-line bg-raised p-1 shadow-pop`}
+            className={`${openAbove ? "menu-pop-up" : "menu-pop"} fixed z-[60] overflow-y-auto rounded-xl border border-line bg-raised p-1 shadow-pop`}
             style={{
               top: position.top,
               bottom: position.bottom,
@@ -173,7 +177,7 @@ export function RowMenu({
           >
             {header && (
               <div
-                class="h-8 truncate px-2.5 text-xs leading-8 text-ink-400"
+                className="h-8 truncate px-2.5 text-xs leading-8 text-ink-400"
                 title={header}
               >
                 {header}
@@ -182,7 +186,7 @@ export function RowMenu({
             {items.map((item) => (
               <Fragment key={item.label}>
                 {item.separated && (
-                  <div role="separator" class="mx-1 my-1 h-px bg-line" />
+                  <div role="separator" className="mx-1 my-1 h-px bg-line" />
                 )}
                 <button
                   type="button"
@@ -191,15 +195,15 @@ export function RowMenu({
                     close();
                     item.onSelect(event);
                   }}
-                  class={`flex h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] max-md:h-11
+                  className={`flex h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] max-md:h-11
                         ${item.danger ? "text-accent-red hover:bg-accent-red/10" : "text-ink-100 hover:bg-tint-strong"}`}
                 >
-                  <span class="grid h-4 w-4 place-items-center opacity-80">
+                  <span className="grid h-4 w-4 place-items-center opacity-80">
                     {item.icon}
                   </span>
-                  <span class="min-w-0 flex-1 truncate">{item.label}</span>
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
                   {item.badge && (
-                    <span class="max-w-[6rem] truncate rounded-full bg-accent-blue/15 px-2 py-0.5 text-[11px] font-medium text-accent-blue">
+                    <span className="max-w-[6rem] truncate rounded-full bg-accent-blue/15 px-2 py-0.5 text-[11px] font-medium text-accent-blue">
                       {item.badge}
                     </span>
                   )}

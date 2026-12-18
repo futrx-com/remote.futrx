@@ -1,4 +1,4 @@
-import type { ComponentType } from "preact";
+import { type ComponentType } from "react";
 import type { ProjectSettingsTab } from "@/core/models/routes.ts";
 import {
   Info,
@@ -15,7 +15,7 @@ export const PROJECT_SETTINGS_TABS: Array<{
   description: string;
   /** Titles and controls on the page, so search finds them. */
   features: string[];
-  Icon: ComponentType<{ class?: string }>;
+  Icon: ComponentType<{ className?: string }>;
 }> = [
   {
     id: "info",

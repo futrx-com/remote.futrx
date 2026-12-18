@@ -1,7 +1,7 @@
 import "./settings.css";
-import type { ComponentChildren, ComponentType } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { useSettingsSearch } from "@/core/hooks/web/useSettingsSearch.web.ts";
+import { type ReactNode, type ComponentType } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useSettingsSearch } from "@/core/hooks/useSettingsSearch.ts";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -16,7 +16,7 @@ export interface SettingsShellItem<Id extends string> {
   description: string;
   /** Titles and controls on the page, so search finds them. Keep in step with it. */
   features: string[];
-  Icon: ComponentType<{ class?: string }>;
+  Icon: ComponentType<{ className?: string }>;
 }
 
 export interface SettingsShellGroup<Id extends string> {
@@ -41,8 +41,8 @@ export function SettingsShell<Id extends string>({
   onSelect: (id: Id) => void;
   onBack: () => void;
   /** Controls beside the page heading. */
-  actions?: ComponentChildren;
-  children: ComponentChildren;
+  actions?: ReactNode;
+  children: ReactNode;
 }) {
   const items = groups.flatMap((group) => group.items);
   const active = items.find((item) => item.id === activeId) ?? items[0];
@@ -54,22 +54,22 @@ export function SettingsShell<Id extends string>({
   }, [activeId]);
 
   return (
-    <div class="settings-page flex flex-1 flex-col min-h-0 min-w-0 overflow-hidden">
-      <header class="codex-header top-chrome mobile-fixed-header z-20 flex-none border-b border-line px-3 pb-2 flex items-center gap-2 min-h-[52px]">
+    <div className="settings-page flex flex-1 flex-col min-h-0 min-w-0 overflow-hidden">
+      <header className="codex-header top-chrome mobile-fixed-header z-20 flex-none border-b border-line px-3 pb-2 flex items-center gap-2 min-h-[52px]">
         <button
           type="button"
           onClick={onBack}
-          class="inline-flex flex-none items-center gap-1.5 h-10 px-2 text-ink-200 hover:text-ink-50
+          className="inline-flex flex-none items-center gap-1.5 h-10 px-2 text-ink-200 hover:text-ink-50
                  hover:bg-tint-strong rounded-md text-sm"
         >
-          <ChevronLeft class="w-4 h-4" /> Back to chat
+          <ChevronLeft className="w-4 h-4" /> Back to chat
         </button>
-        <div class="min-w-0 flex-1 truncate text-sm font-semibold text-ink-50">
+        <div className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-50">
           {title}
         </div>
       </header>
 
-      <div class="settings-layout flex flex-1 min-h-0 overflow-hidden">
+      <div className="settings-layout flex flex-1 min-h-0 overflow-hidden">
         <SettingsNavigation
           groups={groups}
           activeId={activeId}
@@ -80,14 +80,14 @@ export function SettingsShell<Id extends string>({
         <main
           ref={panel}
           aria-labelledby="settings-section-title"
-          class="flex-1 min-w-0 min-h-0 overflow-y-auto touch-scroll"
+          className="flex-1 min-w-0 min-h-0 overflow-y-auto touch-scroll"
         >
-          <div class="settings-content" data-section={activeId}>
-            <header class="settings-section-heading">
-              <span class="settings-section-icon" aria-hidden="true">
-                <ActiveIcon class="h-5 w-5" />
+          <div className="settings-content" data-section={activeId}>
+            <header className="settings-section-heading">
+              <span className="settings-section-icon" aria-hidden="true">
+                <ActiveIcon className="h-5 w-5" />
               </span>
-              <div class="min-w-0 flex-1">
+              <div className="min-w-0 flex-1">
                 <h1 id="settings-section-title">{active.label}</h1>
                 <p>{active.description}</p>
               </div>
@@ -128,34 +128,37 @@ function SettingsNavigation<Id extends string>({
     .filter((section) => section.items.length > 0);
 
   return (
-    <aside class="settings-sidebar">
-      <div class="settings-sidebar-header">
-        <div class="flex min-h-9 items-center gap-2.5 ps-2.5">
+    <aside className="settings-sidebar">
+      <div className="settings-sidebar-header">
+        <div className="flex min-h-9 items-center gap-2.5 ps-2.5">
           <img
             src="/brand-mark.png"
             alt=""
             aria-hidden="true"
-            class="h-6 w-6 flex-none"
+            className="h-6 w-6 flex-none"
           />
-          <span class="truncate text-base font-semibold text-ink-50">
+          <span className="truncate text-base font-semibold text-ink-50">
             Remote
           </span>
         </div>
         <button
           type="button"
           onClick={onBack}
-          class="sidebar-nav-item pressable mt-3"
+          className="sidebar-nav-item pressable mt-3"
         >
           <ArrowLeft
-            class="sidebar-nav-icon rtl:rotate-180"
+            className="sidebar-nav-icon rtl:rotate-180"
             aria-hidden="true"
           />
           Back to chat
         </button>
       </div>
-      <nav class="settings-nav scrollbar-thin" aria-label="Settings sections">
-        <label class="settings-search">
-          <Search class="h-4 w-4 flex-none" aria-hidden="true" />
+      <nav
+        className="settings-nav scrollbar-thin"
+        aria-label="Settings sections"
+      >
+        <label className="settings-search">
+          <Search className="h-4 w-4 flex-none" aria-hidden="true" />
           <input
             type="search"
             value={query}
@@ -164,37 +167,37 @@ function SettingsNavigation<Id extends string>({
             aria-label="Search settings sections"
           />
         </label>
-        <div class="settings-nav-groups">
+        <div className="settings-nav-groups">
           {sections.map(({ label, items }) => (
-            <div key={label} class="settings-nav-group">
-              <h2 class="truncate">{label}</h2>
+            <div key={label} className="settings-nav-group">
+              <h2 className="truncate">{label}</h2>
               {items.map(({ id, label, Icon, feature }) => (
                 <button
                   key={id}
                   type="button"
                   aria-current={id === activeId ? "page" : undefined}
                   onClick={() => onSelect(id)}
-                  class="settings-nav-item"
+                  className="settings-nav-item"
                 >
-                  <Icon class="h-4 w-4 flex-none" />
-                  <span class="flex-1 min-w-0">
-                    <span class="block">{label}</span>
+                  <Icon className="h-4 w-4 flex-none" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block">{label}</span>
                     {feature && (
-                      <span class="block truncate text-xs font-normal text-ink-400">
+                      <span className="block truncate text-xs font-normal text-ink-400">
                         {feature}
                       </span>
                     )}
                   </span>
-                  {id === activeId && <ChevronRight class="h-3.5 w-3.5" />}
+                  {id === activeId && <ChevronRight className="h-3.5 w-3.5" />}
                 </button>
               ))}
             </div>
           ))}
           {sections.length === 0 && (
-            <p class="settings-search-empty">No sections match “{query}”</p>
+            <p className="settings-search-empty">No sections match “{query}”</p>
           )}
         </div>
-        <div class="settings-picker">
+        <div className="settings-picker">
           <Select
             value={activeId}
             ariaLabel="Settings section"

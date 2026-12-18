@@ -8,7 +8,7 @@ import { X } from "@/core/ui/web/icons.web.tsx";
 export function RemoveButton(props: Omit<IconButtonProps, "tone" | "size">) {
   return (
     <IconButton {...props} tone="danger">
-      <X class="w-3.5 h-3.5" />
+      <X className="w-3.5 h-3.5" />
     </IconButton>
   );
 }

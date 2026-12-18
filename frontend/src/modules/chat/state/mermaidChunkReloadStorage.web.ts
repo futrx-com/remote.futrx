@@ -1,4 +1,4 @@
-import { SESSION_STORAGE_KEYS } from "@/core/constants/web/storageKeys.web.ts";
+import { SESSION_STORAGE_KEYS } from "@/core/constants/storageKeys.ts";
 
 /**
  * Records that this tab is reloading for `build` after a diagram chunk failed.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AppApplication } from "@/modules/applications/models/application.ts";
-import { describePermissions } from "@/modules/applications/services/applicationPresentation.web.ts";
+import { describePermissions } from "@/modules/applications/services/applicationPresentation.ts";
 
 const app = (permissions?: AppApplication["permissions"]) =>
   ({ id: "notes", name: "Notes", permissions }) as AppApplication;

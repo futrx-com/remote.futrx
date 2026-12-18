@@ -1,16 +1,16 @@
-import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
-import { useState } from "preact/hooks";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import { useState } from "react";
 import type {
   RbacBinding,
   RbacDefinition,
   RbacRole,
   RbacRoleInput,
-} from "@/modules/permissions/models/rbac.web.ts";
-import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.web.ts";
+} from "@/modules/permissions/models/rbac.ts";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
 import {
   INERT_PERMISSION_LABEL,
   PERMISSIONS_EMPTY_COPY,
-} from "@/modules/permissions/constants/permissions.web.ts";
+} from "@/modules/permissions/constants/permissions.ts";
 import { DeleteRoleModal } from "@/modules/permissions/ui/web/DeleteRoleModal.web.tsx";
 import {
   PermissionBadge,
@@ -62,11 +62,11 @@ export function RolesList({
         <button
           type="button"
           onClick={() => setModal({ kind: "create" })}
-          class="grid h-9 w-9 flex-none place-items-center rounded-control text-ink-300 transition-colors hover:bg-tint-strong hover:text-ink-50"
+          className="grid h-9 w-9 flex-none place-items-center rounded-control text-ink-300 transition-colors hover:bg-tint-strong hover:text-ink-50"
           aria-label="Create role"
           title="Create role"
         >
-          <Plus class="h-4 w-4" aria-hidden="true" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
         </button>
       }
     >
@@ -76,7 +76,7 @@ export function RolesList({
         roles.map((role) => (
           <PermissionsRow key={role.id}>
             <span
-              class="text-[12.5px] text-ink-50 truncate"
+              className="text-[12.5px] text-ink-50 truncate"
               title={role.description || role.name}
             >
               {role.name}
@@ -89,11 +89,11 @@ export function RolesList({
                 {INERT_PERMISSION_LABEL}
               </PermissionBadge>
             )}
-            <div class="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setModal({ kind: "edit", role })}
-                class="h-7 px-2 rounded text-[11px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong disabled:opacity-50"
+                className="h-7 px-2 rounded text-[11px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong disabled:opacity-50"
               >
                 edit
               </button>

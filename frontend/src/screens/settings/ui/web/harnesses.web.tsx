@@ -1,4 +1,4 @@
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { HarnessAuthSettingsList } from "@/modules/harnesses/ui/web/HarnessAuthSettings.web.tsx";
 import { SettingsNotice } from "@/core/ui/web/SettingsNotice.web.tsx";
 
@@ -13,17 +13,17 @@ export function HarnessesSettingsPage() {
     );
   }
   return (
-    <div class="rounded-card border border-line bg-surface overflow-hidden">
-      <div class="px-4 py-3 border-b border-line">
-        <div class="text-[14.5px] font-semibold text-ink-50">
+    <div className="rounded-card border border-line bg-surface overflow-hidden">
+      <div className="px-4 py-3 border-b border-line">
+        <div className="text-[14.5px] font-semibold text-ink-50">
           Harness authentication
         </div>
-        <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
+        <div className="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
           Configure each harness using its declared host-managed,
           project-external, or no-auth flow.
         </div>
       </div>
-      <div class="p-3 space-y-3">
+      <div className="p-3 space-y-3">
         <HarnessAuthSettingsList />
       </div>
     </div>

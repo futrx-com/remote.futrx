@@ -1,7 +1,7 @@
-import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.web.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { useSyncExtensions } from "@/modules/applications/hooks/useExtensions.web.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { useGlobalApplications } from "@/modules/applications/hooks/useApplications.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useGlobalApplications } from "@/modules/applications/hooks/useApplications.ts";
 import { ApplicationsSection } from "@/modules/applications/ui/web/ApplicationsSection.web.tsx";
 import { SettingsNotice } from "@/core/ui/web/SettingsNotice.web.tsx";
 

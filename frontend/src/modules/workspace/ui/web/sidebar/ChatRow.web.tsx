@@ -1,8 +1,12 @@
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  SyntheticEvent,
+} from "react";
 import { ChatStatusIndicators } from "@/modules/workspace/ui/web/ChatStatusIndicators.web.tsx";
-import { useShortcutRules } from "@/core/hooks/web/useShortcutRules.web.ts";
-import { useRelativeTimeFormat } from "@/modules/workspace/hooks/useRelativeTimeFormat.web.ts";
-import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useShortcutRules } from "@/core/hooks/useShortcutRules.ts";
+import { useRelativeTimeFormat } from "@/modules/workspace/hooks/useRelativeTimeFormat.ts";
+import { type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/constants/chat.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { Edit, Eye, EyeOff, GitFork, Trash } from "@/core/ui/web/icons.web.tsx";
@@ -21,12 +25,12 @@ export function ChatRow({
   chat: ChatMeta;
   active: boolean;
   onSelect: () => void;
-  onDelete: (event: Event) => void;
-  onToggleUnread: (event: Event) => void;
-  onFork: (event: Event) => void;
+  onDelete: (event: SyntheticEvent) => void;
+  onToggleUnread: (event: SyntheticEvent) => void;
+  onFork: (event: SyntheticEvent) => void;
   onRename: (title: string) => void;
   /** Extra context ahead of the status marker, such as a project badge. */
-  leading?: ComponentChildren;
+  leading?: ReactNode;
 }) {
   const { shortcutService } = useShortcutRules();
   const { relativeTimeService } = useRelativeTimeFormat();
@@ -46,7 +50,7 @@ export function ChatRow({
     inputRef.current?.select();
   }, [editing]);
 
-  function startEditing(event: Event) {
+  function startEditing(event: SyntheticEvent) {
     event.stopPropagation();
     finished.current = false;
     setDraft(chat.title || "");
@@ -63,11 +67,11 @@ export function ChatRow({
     if (save) onRename(value);
   }
 
-  function onEditKeyDown(event: KeyboardEvent) {
-    if (event.key === "Enter" && !event.isComposing) {
+  function onEditKeyDown(event: ReactKeyboardEvent) {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
       event.preventDefault();
       finishEditing(true);
-    } else if (shortcutService.isDismiss(event)) {
+    } else if (shortcutService.isDismiss(event.nativeEvent)) {
       // Answer Escape here so it cancels the rename rather than also closing
       // whatever surface holds the sidebar.
       event.preventDefault();
@@ -80,12 +84,12 @@ export function ChatRow({
 
   return (
     <div
-      class="group sidebar-row min-h-8"
+      className="group sidebar-row min-h-8"
       data-active={active ? "true" : "false"}
       data-unread={unread ? "true" : "false"}
     >
       {editing ? (
-        <div class="sidebar-chat-edit flex min-w-0 flex-1 items-center gap-2 py-3 pl-2 pr-1">
+        <div className="sidebar-chat-edit flex min-w-0 flex-1 items-center gap-2 py-3 pl-2 pr-1">
           <input
             ref={inputRef}
             value={draft}
@@ -96,7 +100,7 @@ export function ChatRow({
             }
             onKeyDown={onEditKeyDown}
             onBlur={() => finishEditing(true)}
-            class="h-6 min-w-0 flex-1 rounded-md border border-accent-blue/60 bg-inset px-1.5
+            className="h-6 min-w-0 flex-1 rounded-md border border-accent-blue/60 bg-inset px-1.5
                    text-sm leading-5 text-ink-50 focus:outline-none"
           />
         </div>
@@ -104,13 +108,13 @@ export function ChatRow({
         <button
           type="button"
           onClick={onSelect}
-          onDblClick={startEditing}
+          onDoubleClick={startEditing}
           aria-current={active ? "page" : undefined}
-          class="sidebar-chat-select flex min-w-0 flex-1 items-center gap-2 self-stretch py-1 ps-2.5 pe-1.5 text-start"
+          className="sidebar-chat-select flex min-w-0 flex-1 items-center gap-2 self-stretch py-1 ps-2.5 pe-1.5 text-start"
         >
           <span
             dir="auto"
-            class={`min-w-0 flex-1 truncate text-sm leading-5
+            className={`min-w-0 flex-1 truncate text-sm leading-5
                     ${active ? "font-medium text-ink-50" : unread ? "font-medium text-ink-50" : "text-ink-200"}`}
           >
             {chat.title || "Untitled"}
@@ -125,38 +129,38 @@ export function ChatRow({
       {!editing && (
         <>
           <span
-            class="sidebar-chat-age pointer-events-none hidden flex-none pr-2.5 text-xs tabular-nums text-ink-400
+            className="sidebar-chat-age pointer-events-none hidden flex-none pr-2.5 text-xs tabular-nums text-ink-400
                    md:group-hover:block md:group-focus-within:block"
             title={relativeTimeService.ago(chat.lastMessageAt)}
           >
             {relativeTimeService.shortAgo(chat.lastMessageAt)}
           </span>
-          <div class="sidebar-chat-actions flex flex-none pr-0.5 md:hidden md:group-hover:flex md:group-focus-within:flex md:has-[[aria-expanded=true]]:flex">
+          <div className="sidebar-chat-actions flex flex-none pr-0.5 md:hidden md:group-hover:flex md:group-focus-within:flex md:has-[[aria-expanded=true]]:flex">
             <RowMenu
               label={`Actions for ${title}`}
               items={[
                 {
                   label: "Rename",
-                  icon: <Edit class="h-3.5 w-3.5" />,
+                  icon: <Edit className="h-3.5 w-3.5" />,
                   onSelect: startEditing,
                 },
                 {
                   label: rawUnread ? "Mark as read" : "Mark as unread",
                   icon: rawUnread ? (
-                    <Eye class="h-3.5 w-3.5" />
+                    <Eye className="h-3.5 w-3.5" />
                   ) : (
-                    <EyeOff class="h-3.5 w-3.5" />
+                    <EyeOff className="h-3.5 w-3.5" />
                   ),
                   onSelect: onToggleUnread,
                 },
                 {
                   label: "Fork chat",
-                  icon: <GitFork class="h-3.5 w-3.5" />,
+                  icon: <GitFork className="h-3.5 w-3.5" />,
                   onSelect: onFork,
                 },
                 {
                   label: "Delete",
-                  icon: <Trash class="h-3.5 w-3.5" />,
+                  icon: <Trash className="h-3.5 w-3.5" />,
                   danger: true,
                   onSelect: onDelete,
                 },

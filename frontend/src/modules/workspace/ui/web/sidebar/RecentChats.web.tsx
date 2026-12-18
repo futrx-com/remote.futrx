@@ -1,4 +1,5 @@
-import { useMemo, useState } from "preact/hooks";
+import type { SyntheticEvent } from "react";
+import { useMemo, useState } from "react";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { ChatRow } from "@/modules/workspace/ui/web/sidebar/ChatRow.web.tsx";
 
@@ -17,9 +18,9 @@ export function RecentChats({
   chats: ChatMeta[];
   activeChatId: string | null;
   onSelectChat: (chatId: string) => void;
-  onDeleteChat: (chat: ChatMeta, event: Event) => void;
-  onToggleChatUnread: (chat: ChatMeta, event: Event) => void;
-  onForkChat: (chat: ChatMeta, event: Event) => void;
+  onDeleteChat: (chat: ChatMeta, event: SyntheticEvent) => void;
+  onToggleChatUnread: (chat: ChatMeta, event: SyntheticEvent) => void;
+  onForkChat: (chat: ChatMeta, event: SyntheticEvent) => void;
   onRenameChat: (chat: ChatMeta, title: string) => void;
 }) {
   const [limit, setLimit] = useState(RECENT_PAGE);
@@ -37,10 +38,10 @@ export function RecentChats({
 
   return (
     <section
-      class="project-chats flex-none"
+      className="project-chats flex-none"
       aria-label="Chats without a project"
     >
-      <h2 class="sidebar-section-label">Other chats</h2>
+      <h2 className="sidebar-section-label">Other chats</h2>
       {shown.map((chat) => (
         <ChatRow
           key={chat.id}
@@ -57,7 +58,7 @@ export function RecentChats({
         <button
           type="button"
           onClick={() => setLimit((current) => current + RECENT_PAGE)}
-          class="min-h-8 w-full rounded-lg ps-2.5 pe-2 text-start text-sm text-ink-300 transition-colors hover:bg-tint hover:text-ink-100"
+          className="min-h-8 w-full rounded-lg ps-2.5 pe-2 text-start text-sm text-ink-300 transition-colors hover:bg-tint hover:text-ink-100"
         >
           Show more
         </button>

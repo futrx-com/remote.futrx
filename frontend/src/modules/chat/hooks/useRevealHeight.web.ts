@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "react";
 
 export function useRevealHeight<T extends HTMLElement>(
   animate: boolean,

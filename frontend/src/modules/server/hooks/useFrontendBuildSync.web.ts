@@ -1,10 +1,10 @@
-import { useEffect } from "preact/hooks";
-import { FRONTEND_BUILD } from "@/core/constants/web/build.web.ts";
+import { useEffect } from "react";
+import { FRONTEND_BUILD } from "@/core/constants/build.ts";
 import {
   readReloadedFor,
   writeReloadedFor,
 } from "@/modules/server/state/frontendBuildReloadStorage.web.ts";
-import { frontendBuildStore } from "@/modules/server/state/frontendBuildStore.web.ts";
+import { frontendBuildStore } from "@/modules/server/state/frontendBuildStore.ts";
 import { frontendBuildReloadState } from "@/modules/server/services/frontendBuildReloadState.web.ts";
 
 /**
@@ -56,7 +56,7 @@ export function useFrontendBuildSync(): void {
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pageshow", onPageShow);
     window.addEventListener("online", check);
-    const interval = window.setInterval(() => {
+    const interval = setInterval(() => {
       if (document.visibilityState === "visible") check();
     }, FRONTEND_BUILD.checkIntervalMs);
     check();
@@ -66,7 +66,7 @@ export function useFrontendBuildSync(): void {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener("online", check);
-      window.clearInterval(interval);
+      clearInterval(interval);
     };
   }, []);
 }

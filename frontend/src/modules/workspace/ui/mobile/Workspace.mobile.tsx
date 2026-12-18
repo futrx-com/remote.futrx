@@ -1,3 +1,9 @@
+import { useNativePushLifecycle } from "@/modules/notifications/hooks/useNativePushLifecycle";
+import { useNativeSurfaces } from "@/modules/applications/hooks/useNativeSurfaces";
+import { ProjectInfo } from "@/modules/projects/ui/mobile/ProjectInfo";
+import { CreateProjectModal } from "@/modules/projects/ui/mobile/CreateProjectModal";
+import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation";
+import { FindResults } from "@/modules/chat/ui/mobile/FindResults";
 import { AppDrawer } from "@/modules/applications/ui/mobile/AppDrawer";
 import { useEffect, useState } from "react";
 import {
@@ -8,12 +14,14 @@ import {
   ScrollView,
   StatusBar,
   Text,
-  TextInput,
   View,
   useColorScheme,
   useWindowDimensions,
 } from "react-native";
+import { AppProviders } from "@/core/providers/mobile/AppProviders";
+import { themeVars } from "@/styles/themeVars";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useNativeSidebarSearch } from "@/modules/workspace/hooks/useNativeSidebarSearch";
 import { useWorkspace } from "@/modules/workspace/hooks/useMobileWorkspace";
 import {
   Tool,
@@ -51,7 +59,16 @@ export function Workspace({
       : palette.dark;
   return (
     <ThemeContext.Provider value={theme}>
-      <Shell state={state} url={url} />
+      <AppProviders admin={state.session?.isAdmin === true}>
+        <View
+          style={[
+            { flex: 1 },
+            themeVars[theme === palette.dark ? "dark" : "light"],
+          ]}
+        >
+          <Shell state={state} url={url} />
+        </View>
+      </AppProviders>
     </ThemeContext.Provider>
   );
 }
@@ -63,37 +80,73 @@ function Shell({
   url: string;
 }) {
   const t = useTheme();
+  const sidebarSearch = useNativeSidebarSearch(s);
   const desktop = useWindowDimensions().width >= 768;
   const [collapsed, collapse] = useState(false);
   const pinned = desktop && !collapsed;
   const project = s.projects.find((p) => p.id === s.projectId);
   const [sidebar, show] = useState(false);
+  const pathname = new URL(url).pathname;
+  const [projectForm, showProjectForm] = useState(false);
+  const [infoProjectId, setInfoProjectId] = useState(
+    pathname.match(/^\/projects\/([^/]+)\/settings(?:\/|$)/)?.[1],
+  );
+  const infoProject = s.projects.find((item) => item.id === infoProjectId);
+  function openProject(id: string) {
+    change("");
+    setInfoProjectId(id);
+  }
+  const createProject = () => showProjectForm(true);
   const [panel, setPanel] = useState(
-    new URL(url).pathname.split("/settings/")[1] || "",
+    pathname.startsWith("/settings/")
+      ? pathname.slice("/settings/".length)
+      : "",
   );
   const [drawer, launch] = useState("");
   useEffect(() => launch(""), [s.projectId]);
   const [search, toggle] = useState(false);
   const [query, find] = useState("");
+  const [focusFind, setFocusFind] = useState(false);
+  const [findResultsOpen, showFindResults] = useState(false);
+  const openMatch = useChatJumpNavigation(query, () => showFindResults(false));
+  const activeChatId = s.active;
+  function showMatch(query: string) {
+    if (!search) setFocusFind(false);
+    toggle(true);
+    find(query);
+    showFindResults(false);
+  }
   function change(name: string) {
     show(false);
     launch("");
     setPanel(name);
+    setInfoProjectId(undefined);
   }
   useEffect(() => {
     const listener = BackHandler.addEventListener("hardwareBackPress", () => {
       if (sidebar) show(false);
       else if (drawer) launch("");
       else if (panel) setPanel("");
+      else if (infoProjectId) setInfoProjectId(undefined);
       else if (search) toggle(false);
       else return false;
       return true;
     });
     return () => listener.remove();
-  }, [sidebar, panel, search, drawer]);
+  }, [sidebar, panel, search, drawer, infoProjectId]);
+  useNativePushLifecycle({
+    origin: s.origin,
+    account: s.session?.email,
+    chatId: panel || infoProjectId || drawer || sidebar ? undefined : s.active,
+    openChat: (id) => {
+      change("");
+      s.open(id);
+    },
+  });
   const extensions = s.extensions.filter(
     (app) => app.global || app.projectIds?.includes(s.projectId || ""),
   );
+  const surfaces = useNativeSurfaces(extensions, s.projectId);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.canvas }}>
       <StatusBar
@@ -104,17 +157,26 @@ function Shell({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View style={{ flex: 1, flexDirection: "row" }}>
-          {pinned && (
+          {pinned && !panel && (
             <Sidebar
               desktop
+              search={sidebarSearch}
+              createProject={createProject}
+              openProject={openProject}
               state={s}
               close={() => collapse(true)}
               panel={change}
             />
           )}
           <View style={{ flex: 1, minWidth: 0 }}>
-            {panel ? (
-              <Panel key={panel} id={panel} state={s} change={change} />
+            {infoProject ? (
+              <ProjectInfo
+                key={infoProject.id}
+                project={infoProject}
+                onClose={() => setInfoProjectId(undefined)}
+              />
+            ) : panel ? (
+              <Panel id={panel} state={s} change={change} />
             ) : (
               <>
                 <View
@@ -140,52 +202,40 @@ function Shell({
                         onPress={() => (desktop ? collapse(false) : show(true))}
                       />
                     )}
-                    {search ? (
-                      <TextInput
-                        autoFocus
-                        accessibilityLabel="Find in chat"
-                        placeholder="Find in chat"
-                        placeholderTextColor={t.muted}
-                        className="flex-1 min-w-0 font-sans text-base"
-                        style={{ color: t.text }}
-                        value={query}
-                        onChangeText={find}
+                    <Pressable
+                      disabled={desktop}
+                      onPress={() => show(true)}
+                      className="flex-1 flex-row gap-2 items-center min-h-11"
+                    >
+                      <Icon
+                        name={s.projectId ? "Folder" : "Compose"}
+                        size={18}
                       />
-                    ) : (
-                      <Pressable
-                        disabled={desktop}
-                        onPress={() => show(true)}
-                        className="flex-1 flex-row gap-2 items-center min-h-11"
-                      >
-                        <Icon
-                          name={s.projectId ? "Folder" : "Compose"}
-                          size={18}
-                        />
-                        {desktop && project && (
-                          <Text
-                            numberOfLines={1}
-                            className="font-sans text-sm"
-                            style={{ maxWidth: "40%", color: t.muted }}
-                          >
-                            {project.name} /
-                          </Text>
-                        )}
+                      {desktop && project && (
                         <Text
                           numberOfLines={1}
-                          className="font-medium flex-1 text-sm"
-                          style={{ color: t.bright }}
+                          className="font-sans text-sm"
+                          style={{ maxWidth: "40%", color: t.muted }}
                         >
-                          {s.chat?.title || "New chat"}
+                          {project.name} /
                         </Text>
-                      </Pressable>
-                    )}
+                      )}
+                      <Text
+                        numberOfLines={1}
+                        className="font-medium flex-1 text-sm"
+                        style={{ color: t.bright }}
+                      >
+                        {s.chat?.title || "New chat"}
+                      </Text>
+                    </Pressable>
                     <Tool
-                      name={search ? "X" : "Search"}
-                      size={18}
-                      label={search ? "Close search" : "Find messages"}
+                      name="Search"
+                      disabled={!activeChatId}
+                      label="Find in chat"
                       onPress={() => {
+                        setFocusFind(!search);
                         toggle(!search);
-                        find("");
+                        if (!search) showFindResults(true);
                       }}
                     />
                   </View>
@@ -221,8 +271,15 @@ function Shell({
                     <Tool
                       size={18}
                       name="PanelRight"
-                      label="Applications"
-                      onPress={() => launch(drawer ? "" : "launcher")}
+                      label={
+                        drawer === "launcher"
+                          ? "Close surfaces"
+                          : "Open surfaces"
+                      }
+                      disabled={!surfaces.length}
+                      onPress={() =>
+                        launch(drawer === "launcher" ? "" : "launcher")
+                      }
                     />
                   </View>
                 </View>
@@ -234,11 +291,31 @@ function Shell({
                     Reconnecting…
                   </Text>
                 )}
-                <Transcript
-                  key={"thread-" + s.active}
-                  state={s}
-                  query={search ? query : ""}
-                />
+                <View style={{ flex: 1 }}>
+                  <Transcript
+                    key={"thread-" + s.active}
+                    state={s}
+                    onReveal={showMatch}
+                  />
+                  {search && activeChatId && (
+                    <FindResults
+                      key={activeChatId}
+                      chatId={activeChatId}
+                      query={query}
+                      focus={focusFind}
+                      listOpen={findResultsOpen}
+                      onChange={(text) => {
+                        find(text);
+                        showFindResults(true);
+                      }}
+                      onShowResults={() => showFindResults(true)}
+                      onClose={() => toggle(false)}
+                      onSelect={(hit) =>
+                        openMatch({ ...hit, chatId: activeChatId })
+                      }
+                    />
+                  )}
+                </View>
                 <View
                   style={{
                     alignSelf: "center",
@@ -252,11 +329,33 @@ function Shell({
               </>
             )}
           </View>
-          <AppDrawer state={s} apps={extensions} id={drawer} launch={launch} />
+          <AppDrawer
+            state={s}
+            apps={extensions}
+            surfaces={surfaces}
+            id={drawer}
+            launch={launch}
+          />
         </View>
         {!desktop && sidebar && (
-          <Sidebar state={s} close={() => show(false)} panel={change} />
+          <Sidebar
+            state={s}
+            search={sidebarSearch}
+            createProject={createProject}
+            openProject={openProject}
+            close={() => show(false)}
+            panel={change}
+          />
         )}
+        <CreateProjectModal
+          open={projectForm}
+          projects={s.projects}
+          onClose={() => showProjectForm(false)}
+          onCreate={async (name) => {
+            await s.addProject(name);
+            change("");
+          }}
+        />
         {!!s.error && (
           <View
             className="absolute left-3 right-3 top-3 z-50 px-3 flex-row rounded-xl items-center"

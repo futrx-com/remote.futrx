@@ -1,15 +1,12 @@
 import { useState } from "react";
-import { createTwoFactorService } from "@/modules/auth/services/authService";
+import { twoFactorService } from "@/modules/auth/services/authService.ts";
 
 interface PendingTwoFactorChallengeOptions {
-  /** Which Remote server to ask; only mobile needs to say. */
-  origin?: string;
   initiallyPending: boolean;
   onVerified: () => Promise<void>;
 }
 
 export function usePendingTwoFactorChallenge({
-  origin,
   initiallyPending,
   onVerified,
 }: PendingTwoFactorChallengeOptions) {
@@ -28,7 +25,7 @@ export function usePendingTwoFactorChallenge({
     setSubmitting(true);
     setError(null);
     try {
-      await createTwoFactorService(origin).verify(code.trim());
+      await twoFactorService.verify(code.trim());
       setPending(false);
       await onVerified();
     } catch (cause) {
@@ -43,7 +40,7 @@ export function usePendingTwoFactorChallenge({
     setError(null);
     setPending(false);
     try {
-      await createTwoFactorService(origin).cancel();
+      await twoFactorService.cancel();
     } catch {
       // Best-effort: the pending cookie also just expires on its own.
     }

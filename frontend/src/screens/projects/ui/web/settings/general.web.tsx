@@ -1,13 +1,13 @@
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.web.ts";
-import { useServerInfo } from "@/modules/server/hooks/useServerInfo.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
+import { useServerInfo } from "@/modules/server/hooks/useServerInfo.ts";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
 import { Edit, Settings } from "@/core/ui/web/icons.web.tsx";
 import { ProjectActions } from "@/modules/projects/ui/web/project-containers/ProjectActions.web.tsx";
 import { ProjectNameSettings } from "@/modules/projects/ui/web/project-containers/ProjectNameSettings.web.tsx";
 import { ProjectResourceLimits } from "@/modules/projects/ui/web/project-containers/ProjectResourceLimits.web.tsx";
-import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.web.ts";
+import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.ts";
 import { ProjectSettingsPanel } from "@/modules/projects/ui/web/ProjectSettingsPanels.web.tsx";
 
 /** `/projects/:projectId/settings/general` — name, resource limits and lifecycle. */
@@ -21,7 +21,7 @@ export function ProjectGeneralPage() {
   const infoRecord = controller.info.record;
 
   return (
-    <div class="space-y-4">
+    <div className="space-y-4">
       <ExtensionSlot
         name={EXTENSION_SLOTS.projectSettingsPanel}
         scope="project"

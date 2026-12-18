@@ -62,10 +62,10 @@ const PAIRED_PREFIX = /^with(?:claude|codex)-/;
 
 export function ProviderIcon({
   provider: id,
-  class: className = "h-3.5 w-3.5",
+  className = "h-3.5 w-3.5",
 }: {
   provider: string;
-  class?: string;
+  className?: string;
 }) {
   const provider =
     colourLogos[id] || monoLogos[id] ? id : id.replace(PAIRED_PREFIX, "");
@@ -75,7 +75,7 @@ export function ProviderIcon({
         src={colourLogos[provider]}
         alt=""
         aria-hidden="true"
-        class={`flex-none ${className}`}
+        className={`flex-none ${className}`}
       />
     );
   }
@@ -83,10 +83,10 @@ export function ProviderIcon({
     return (
       <span
         aria-hidden="true"
-        class={`grid flex-none place-items-center [&>svg]:h-full [&>svg]:w-full ${className}`}
+        className={`grid flex-none place-items-center [&>svg]:h-full [&>svg]:w-full ${className}`}
         dangerouslySetInnerHTML={{ __html: monoLogos[provider] }}
       />
     );
   }
-  return <Bot class={`flex-none ${className}`} aria-hidden="true" />;
+  return <Bot className={`flex-none ${className}`} aria-hidden="true" />;
 }

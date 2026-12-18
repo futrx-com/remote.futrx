@@ -1,5 +1,5 @@
-import type { RbacDefinition } from "@/modules/permissions/models/rbac.web.ts";
-import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.web.ts";
+import type { RbacDefinition } from "@/modules/permissions/models/rbac.ts";
+import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
 import {
   PermissionBadge,
   PermissionsRow,
@@ -24,7 +24,7 @@ export function DefinitionsList({
         definitions.map((definition) => (
           <PermissionsRow key={definition.key}>
             <span
-              class="font-mono text-[12px] text-ink-50 truncate"
+              className="font-mono text-[12px] text-ink-50 truncate"
               title={definition.key}
             >
               {definition.key}
@@ -38,7 +38,7 @@ export function DefinitionsList({
             {definition.delegable && (
               <PermissionBadge tone="highlight">delegable</PermissionBadge>
             )}
-            <div class="basis-full text-[11.5px] text-ink-300 leading-snug">
+            <div className="basis-full text-[11.5px] text-ink-300 leading-snug">
               {definition.description}
             </div>
           </PermissionsRow>

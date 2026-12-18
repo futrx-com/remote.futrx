@@ -1,11 +1,12 @@
+import type { MouseEvent as ReactMouseEvent } from "react";
 import { MediaPreview } from "@/modules/chat/ui/web/files/MediaPreview.web.tsx";
-import type { useFile } from "@/core/hooks/web/useFile.web.ts";
-import type { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.web.ts";
-import type { useExtractImageSyntax } from "@/modules/chat/hooks/useExtractImageSyntax.web.ts";
-import type { useBidi } from "@/modules/chat/hooks/useBidi.web.ts";
-import type { WorkspaceLinkContext } from "@/modules/chat/hooks/useWorkspaceLink.web.ts";
-import type { ComponentChildren } from "preact";
-import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.web.ts";
+import type { useFile } from "@/core/hooks/useFile.ts";
+import type { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.ts";
+import type { useExtractImageSyntax } from "@/modules/chat/hooks/useExtractImageSyntax.ts";
+import type { useBidi } from "@/modules/chat/hooks/useBidi.ts";
+import type { WorkspaceLinkContext } from "@/modules/chat/hooks/useWorkspaceLink.ts";
+import { type ReactNode } from "react";
+import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
 
 import { isChatMediaOpenUrl } from "@/core/constants/routes.ts";
 
@@ -38,8 +39,8 @@ export function createInlineRenderer({
     text: string,
     keyPrefix: string,
     context: InlineRenderContext = {},
-  ): ComponentChildren[] {
-    const nodes: ComponentChildren[] = [];
+  ): ReactNode[] {
+    const nodes: ReactNode[] = [];
     let plain = "";
     let index = 0;
 
@@ -71,7 +72,7 @@ export function createInlineRenderer({
               key={`${keyPrefix}-${nodes.length}`}
               dir="ltr"
               style={{ unicodeBidi: "isolate" }}
-              class="bg-tint-strong text-ink-100 px-1 py-0.5 rounded text-[12.5px] font-mono break-all [overflow-wrap:anywhere]"
+              className="bg-tint-strong text-ink-100 px-1 py-0.5 rounded text-[12.5px] font-mono break-all [overflow-wrap:anywhere]"
             >
               {text.slice(index + 1, end)}
             </code>,
@@ -148,7 +149,7 @@ export function createInlineRenderer({
                   rel="noopener noreferrer"
                   dir={isLtr ? "ltr" : undefined}
                   style={isLtr ? { unicodeBidi: "isolate" } : undefined}
-                  class="text-[var(--link)] underline-offset-2 hover:underline break-all [overflow-wrap:anywhere]"
+                  className="text-[var(--link)] underline-offset-2 hover:underline break-all [overflow-wrap:anywhere]"
                   onClick={(event) => maybeOpenMediaViewer(event, href)}
                 >
                   {renderInline(
@@ -177,7 +178,7 @@ export function createInlineRenderer({
             rel="noopener noreferrer"
             dir="ltr"
             style={{ unicodeBidi: "isolate" }}
-            class="text-[var(--link)] underline-offset-2 hover:underline break-all [overflow-wrap:anywhere]"
+            className="text-[var(--link)] underline-offset-2 hover:underline break-all [overflow-wrap:anywhere]"
           >
             {href}
           </a>,
@@ -199,7 +200,7 @@ export function createInlineRenderer({
     alt: string,
     rawSrc: string,
     key: string,
-  ): ComponentChildren {
+  ): ReactNode {
     const preview = renderMediaPreview(src, alt, key, rawSrc, alt || "image");
     if (preview) return preview;
     return (
@@ -208,14 +209,14 @@ export function createInlineRenderer({
         href={src}
         target="_blank"
         rel="noopener noreferrer"
-        class="my-1 inline-flex max-w-full overflow-hidden rounded-lg border border-line bg-surface"
+        className="my-1 inline-flex max-w-full overflow-hidden rounded-lg border border-line bg-surface"
         title={rawSrc}
       >
         <img
           src={src}
           alt={alt || rawSrc}
           loading="lazy"
-          class="block max-w-full max-h-72 object-contain bg-surface"
+          className="block max-w-full max-h-72 object-contain bg-surface"
         />
       </a>
     );
@@ -247,10 +248,10 @@ export function createInlineRenderer({
     keyPrefix: string,
     nodeOffset: number,
     context: InlineRenderContext,
-  ): ComponentChildren[] {
+  ): ReactNode[] {
     if (!context.isRtl && !isRtlText(text)) return [text];
 
-    const nodes: ComponentChildren[] = [];
+    const nodes: ReactNode[] = [];
     for (const segment of splitBidiSegments(text)) {
       if (segment.isLtr) {
         nodes.push(
@@ -331,7 +332,7 @@ export function createInlineRenderer({
   // Media links produced by internalPathOpenUrl point at the inline media-open
   // endpoint; render those in the in-app viewer instead of a new tab. Modified
   // clicks (cmd/ctrl/shift/middle) keep the browser's default behavior.
-  function maybeOpenMediaViewer(event: MouseEvent, href: string): void {
+  function maybeOpenMediaViewer(event: ReactMouseEvent, href: string): void {
     if (event.defaultPrevented) return;
     if (
       event.button !== 0 ||

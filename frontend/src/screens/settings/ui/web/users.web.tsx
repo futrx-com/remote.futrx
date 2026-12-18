@@ -1,7 +1,7 @@
-import { PLATFORM_SCOPE } from "@/modules/users/constants/user-roles.web.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { usePermissionAdministration } from "@/modules/permissions/hooks/usePermissionAdministration.web.ts";
-import { useUserDirectory } from "@/modules/users/hooks/useUserDirectory.web.ts";
+import { PLATFORM_SCOPE } from "@/modules/users/constants/user-roles.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { usePermissionAdministration } from "@/modules/permissions/hooks/usePermissionAdministration.ts";
+import { useUserDirectory } from "@/modules/users/hooks/useUserDirectory.ts";
 import { UsersPanel } from "@/modules/users/ui/web/UsersPanel.web.tsx";
 import { GoogleOAuthSettings } from "@/modules/auth/ui/web/GoogleOAuthSettings.web.tsx";
 
@@ -12,7 +12,7 @@ export function UsersSettingsPage() {
   const permissions = usePermissionAdministration(auth.isAdmin);
 
   return (
-    <div class="space-y-4">
+    <div className="space-y-4">
       {auth.isAdmin && <GoogleOAuthSettings />}
       <UsersPanel
         currentEmail={auth.email}

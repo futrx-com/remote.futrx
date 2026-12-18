@@ -97,6 +97,10 @@ class ChatAttachmentService {
     return { message, paths };
   }
 
+  createObjectUrl(file: Blob): string {
+    return URL.createObjectURL(file);
+  }
+
   revokeObjectUrl(attachment: Attachment): void {
     if (attachment.objectUrl) URL.revokeObjectURL(attachment.objectUrl);
   }

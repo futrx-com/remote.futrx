@@ -1,3 +1,5 @@
+import { SurfaceLauncher } from "@/modules/chat/ui/mobile/SurfaceLauncher";
+import type { SurfaceLauncherItem } from "@/modules/chat/ui/mobile/SurfaceLauncher";
 import { useEffect, useState } from "react";
 import {
   Linking,
@@ -306,16 +308,20 @@ function projectURL(
 export function AppDrawer({
   state: s,
   apps,
+  surfaces,
   id,
   launch,
 }: {
   state: WorkspaceState;
   apps: AppUIExtension[];
+  surfaces: SurfaceLauncherItem[];
   id: string;
   launch: (id: string) => void;
 }) {
   const t = useTheme();
   const { width } = useWindowDimensions();
+  const launcher = id === "launcher";
+  const docked = width >= (launcher ? 768 : 1100);
   const ext = apps.find((e) => e.application.id === id);
   const ExtensionBackendTargets = useExtensionBackendTargets();
   const scratch = apps.find((e) => e.application.id === "scratch-tab");
@@ -349,34 +355,43 @@ export function AppDrawer({
     <View
       style={{
         display: id ? "flex" : "none",
-        position: width >= 1100 ? "relative" : "absolute",
+        position: docked ? "relative" : "absolute",
         top: 0,
         bottom: 0,
         right: 0,
-        width: width >= 1100 ? Math.min(620, width * 0.43) : "100%",
+        width: docked ? (launcher ? 352 : Math.min(620, width * 0.43)) : "100%",
         backgroundColor: t.canvas,
         borderLeftWidth: 1,
         borderColor: t.line,
         zIndex: 20,
       }}
     >
-      <View
-        className="flex-row items-center border-b px-3 min-h-14 gap-2"
-        style={{ borderColor: t.line }}
-      >
-        <Tool
-          name="Boxes"
-          label="Show apps"
-          onPress={() => launch("launcher")}
+      {launcher ? (
+        <SurfaceLauncher
+          surfaces={surfaces}
+          onOpen={launch}
+          onClose={() => launch("")}
         />
-        <Text
-          className="flex-1 font-semibold text-sm"
-          style={{ color: t.bright }}
+      ) : (
+        <View
+          className="flex-row items-center border-b px-3 min-h-14 gap-2"
+          style={{ borderColor: t.line }}
         >
-          {ext?.application.name || "Applications"}
-        </Text>
-        <Tool name="X" label="Back to chat" onPress={() => launch("")} />
-      </View>
+          <Tool
+            name="Boxes"
+            label="Show surfaces"
+            disabled={!surfaces.length}
+            onPress={() => launch("launcher")}
+          />
+          <Text
+            className="flex-1 font-semibold text-sm"
+            style={{ color: t.bright }}
+          >
+            {ext?.application.name || "Applications"}
+          </Text>
+          <Tool name="X" label="Back to chat" onPress={() => launch("")} />
+        </View>
+      )}
       {Object.keys(editors).map((k) => (
         <View
           key={k}
@@ -392,75 +407,60 @@ export function AppDrawer({
           />
         </View>
       ))}
-      {editing
-        ? !route && (
-            <Text style={{ padding: 16, color: t.muted }}>
-              Open a project with a running Scratch Tab backend.
-            </Text>
-          )
-        : !!id && (
-            <ScrollView className="px-3 pt-2">
-              {!ext ? (
-                <>
-                  {apps.map(({ application: a }) => (
-                    <Row
-                      key={a.id}
-                      label={a.name}
-                      name="Boxes"
-                      onPress={() => launch(a.id)}
-                    />
-                  ))}
-                  {!apps.length && (
-                    <Text style={{ color: t.muted }}>
-                      No running apps in this chat.
-                    </Text>
-                  )}
-                </>
-              ) : (
-                <>
-                  {url && (
-                    <Row
-                      name="Globe"
-                      label={"Open " + ext.application.name + " in browser"}
-                      onPress={() => {
-                        if (Platform.OS === "web")
-                          window.open(url, "_blank", "noopener,noreferrer");
-                        else
-                          void Linking.openURL(url).catch((e) =>
-                            s.setError(e.message),
-                          );
-                      }}
-                    />
-                  )}
-                  {id === "file-manager" || id === "project-browser" ? (
-                    <ProjectTools
-                      key={id + s.projectId}
-                      state={s}
-                      app={id === "file-manager" ? "files" : "browser-lab"}
-                      openFile={
-                        route
-                          ? (path) => {
-                              setEditors((old) => ({
-                                ...old,
-                                [key]: { path },
-                              }));
-                              launch("scratch-tab");
-                            }
-                          : undefined
-                      }
-                    />
-                  ) : (
-                    !url && (
-                      <Text style={{ color: t.muted, padding: 12 }}>
-                        This extension has no native view or project web
-                        address. Open it in Remote on desktop.
-                      </Text>
-                    )
-                  )}
-                </>
-              )}
-            </ScrollView>
-          )}
+      {!launcher &&
+        (editing
+          ? !route && (
+              <Text style={{ padding: 16, color: t.muted }}>
+                Open a project with a running Scratch Tab backend.
+              </Text>
+            )
+          : !!id && (
+              <ScrollView className="px-3 pt-2">
+                {ext && (
+                  <>
+                    {url && (
+                      <Row
+                        name="Globe"
+                        label={"Open " + ext.application.name + " in browser"}
+                        onPress={() => {
+                          if (Platform.OS === "web")
+                            window.open(url, "_blank", "noopener,noreferrer");
+                          else
+                            void Linking.openURL(url).catch((e) =>
+                              s.setError(e.message),
+                            );
+                        }}
+                      />
+                    )}
+                    {id === "file-manager" || id === "project-browser" ? (
+                      <ProjectTools
+                        key={id + s.projectId}
+                        state={s}
+                        app={id === "file-manager" ? "files" : "browser-lab"}
+                        openFile={
+                          route
+                            ? (path) => {
+                                setEditors((old) => ({
+                                  ...old,
+                                  [key]: { path },
+                                }));
+                                launch("scratch-tab");
+                              }
+                            : undefined
+                        }
+                      />
+                    ) : (
+                      !url && (
+                        <Text style={{ color: t.muted, padding: 12 }}>
+                          This extension has no native view or project web
+                          address. Open it in Remote on desktop.
+                        </Text>
+                      )
+                    )}
+                  </>
+                )}
+              </ScrollView>
+            ))}
     </View>
   );
 }

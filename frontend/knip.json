@@ -1,4 +1,27 @@
 {
   "entry": ["public/sw.js!", "scripts/new-module.ts"],
-  "ignoreExportsUsedInFile": true
+  "ignoreExportsUsedInFile": true,
+  "paths": {
+    "@/core/transport/http/http": ["./src/core/transport/http/web/http.web.ts"],
+    "@/core/transport/http/apiRequest": [
+      "./src/core/transport/http/web/apiRequest.web.ts"
+    ],
+    "@/core/transport/socket/webSocketUrl": [
+      "./src/core/transport/socket/web/webSocketUrl.web.ts"
+    ],
+    "@/core/constants/runtime": ["./src/core/constants/web/runtime.web.ts"],
+    "@/core/state/persistent/storage": [
+      "./src/core/state/persistent/web/storage.web.ts"
+    ],
+    "@/core/state/persistent/browserStorageService": [
+      "./src/core/state/persistent/web/browserStorageService.web.ts"
+    ],
+    "@/core/services/appLifecycleService": [
+      "./src/core/services/web/appLifecycleService.web.ts"
+    ],
+    "@/core/hooks/useShortcut": ["./src/core/hooks/web/useShortcut.web.ts"],
+    "@/modules/settings/state/appearanceThemeState": [
+      "./src/modules/settings/state/appearanceThemeState.web.ts"
+    ]
+  }
 }

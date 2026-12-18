@@ -1,37 +1,39 @@
-import { useWorkspaceData } from "@/modules/workspace/hooks/useWorkspaceData";
-import { useChat } from "@/modules/chat/hooks/useChat";
-import type { UserSettings } from "@/modules/settings/models/settings";
-import type { AppUIExtension } from "@/modules/applications/models/application";
-import { chatAttachmentService as attachments } from "@/modules/chat/services/chatAttachmentService";
+import { nativePush } from "@/modules/notifications/services/nativePush";
 import { useEffect, useRef, useState } from "react";
-import type { ChatMeta } from "@/modules/chat/models/chat";
-import type { ProjectMeta } from "@/modules/projects/models/project";
-import { useMobileChatAgent } from "@/modules/chat/hooks/useMobileChatAgent";
-import { DEFAULT_USER_SETTINGS } from "@/modules/settings/constants/settings";
-import { normalizeUserSettings } from "@/modules/settings/services/userSettingsNormalizer";
-import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate";
+import { ApiError } from "@/core/errors/apiError";
 import {
   request,
   RequestError,
+  serverOrigin,
 } from "@/core/services/mobile/mobileRemoteService";
+import type { AppUIExtension } from "@/modules/applications/models/application";
+import { applicationsService } from "@/modules/applications/services/applicationsService";
+import { useChat } from "@/modules/chat/hooks/useChat";
+import { useChatReadMarker } from "@/modules/chat/hooks/useChatReadMarker";
+import { useMobileChatAgent } from "@/modules/chat/hooks/useMobileChatAgent";
+import type { ChatMeta } from "@/modules/chat/models/chat";
+import { chatAttachmentService as attachments } from "@/modules/chat/services/chatAttachmentService";
+import { chatService } from "@/modules/chat/services/chatService";
+import { projectService } from "@/modules/projects/services/projectService";
+import { selfUpdateRequestService } from "@/modules/server/services/selfUpdateRequestService";
+import { useUserSettings } from "@/modules/settings/hooks/useUserSettings";
+import type { AppearanceTheme } from "@/modules/settings/models/settings";
+import { useWorkspaceData } from "@/modules/workspace/hooks/useWorkspaceData";
 
 type Session = { email: string; isAdmin: boolean; authenticated: boolean };
 export function useWorkspace(url: string, disconnect: () => void) {
   const { origin, pathname } = new URL(url);
+  // Set during render so it is in place before any shared hook's first request.
+  serverOrigin.set(origin);
   const [session, setSession] = useState<Session>();
   const [extensions, setExtensions] = useState<AppUIExtension[]>([]);
-  const [preferences, setPreferences] = useState<UserSettings>(
-    DEFAULT_USER_SETTINGS,
-  );
-  const [mode, setMode] = useState("dark");
-  async function changeTheme(theme: string) {
-    await request(origin, "/api/me/settings", "PATCH", {
-      appearance: { theme },
-    });
-    setMode(theme);
-  }
+  const userSettings = useUserSettings(true);
+  const preferences = userSettings.settings;
+  const mode = preferences.appearance.theme;
+  const changeTheme = (theme: string) =>
+    userSettings.setTheme(theme as AppearanceTheme);
   const { projects, chats, loaded, connected, seedChat, seedProject } =
-    useWorkspaceData(true, origin);
+    useWorkspaceData(true);
   const [active, select] = useState<string | undefined>(
     pathname.startsWith("/chats/") ? pathname.split("/")[2] : undefined,
   );
@@ -60,17 +62,16 @@ export function useWorkspace(url: string, disconnect: () => void) {
     lastKnownChat.current = chat?.id;
   }, [active, chat, chats, loaded]);
   const projectId = active ? chat?.projectId : project;
-  const [expanded, toggle] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    if (projectId) toggle((old) => ({ ...old, [projectId]: true }));
-  }, [projectId]);
   const key = active || "new-" + (projectId || "");
   const draft = drafts[key] ?? "";
   function setDraft(text: string) {
     setDrafts((all) => ({ ...all, [key]: text }));
   }
   function fail(reason: unknown) {
-    if (reason instanceof RequestError && reason.status === 401) {
+    if (
+      (reason instanceof ApiError || reason instanceof RequestError) &&
+      reason.status === 401
+    ) {
       disconnect();
       return;
     }
@@ -92,19 +93,6 @@ export function useWorkspace(url: string, disconnect: () => void) {
   }
   useEffect(() => {
     let live = true;
-    request<AppUIExtension[]>(origin, "/api/applications/ui")
-      .then((list) => {
-        if (live && Array.isArray(list)) setExtensions(list);
-      })
-      .catch(fail);
-    request<UserSettings>(origin, "/api/me/settings")
-      .then((data) => {
-        if (live && data) {
-          setPreferences(normalizeUserSettings(data));
-          if (data.appearance) setMode(data.appearance.theme);
-        }
-      })
-      .catch(fail);
     request<Session>(origin, "/auth/me")
       .then((user) => {
         if (!live) return;
@@ -114,7 +102,8 @@ export function useWorkspace(url: string, disconnect: () => void) {
         }
         setSession(user);
         if (user.isAdmin)
-          request<SelfUpdateStatus>(origin, "/api/admin/update/status")
+          selfUpdateRequestService
+            .status()
             .then((status) => {
               if (live && status.lastCheck?.updateAvailable)
                 setUpdate(status.lastCheck.latestTag || "");
@@ -126,6 +115,21 @@ export function useWorkspace(url: string, disconnect: () => void) {
       live = false;
     };
   }, [origin]);
+  const [extensionsRevision, setExtensionsRevision] = useState(0);
+  useEffect(() => {
+    let live = true;
+    applicationsService
+      .uiExtensions()
+      .then((list) => {
+        if (live && Array.isArray(list)) setExtensions(list);
+      })
+      .catch((error) => {
+        if (live) fail(error);
+      });
+    return () => {
+      live = false;
+    };
+  }, [origin, extensionsRevision]);
   function open(id: string, project?: string) {
     setError("");
     setProject(project);
@@ -134,7 +138,6 @@ export function useWorkspace(url: string, disconnect: () => void) {
 
   const pending = useRef<{ id: string; text: string } | null>(null);
   const thread = useChat(active ?? "", {
-    origin,
     revision,
     restoreCanceledPrompt(id, text) {
       setDrafts((all) => (all[id]?.trim() ? all : { ...all, [id]: text }));
@@ -144,26 +147,22 @@ export function useWorkspace(url: string, disconnect: () => void) {
   const running = activeThread && thread.status === "streaming";
 
   const agent = useMobileChatAgent({
-    origin,
+    userId: session?.email || "anonymous",
     chat,
     loadedMeta: activeThread ? thread.meta : null,
     projectId,
     running,
     settings: preferences,
-    setSettings: setPreferences,
+    setChatSettings: userSettings.setChatSettings,
     patchChat: patch,
     onError: fail,
   });
 
-  useEffect(() => {
-    if (!activeThread) return;
-    void request(
-      origin,
-      "/api/chats/" + encodeURIComponent(active) + "/read",
-      "POST",
-      {},
-    ).catch(() => {});
-  }, [origin, active, activeThread]);
+  useChatReadMarker({
+    chatId: active ?? "",
+    eventCount: activeThread ? thread.eventCount : 0,
+    status: activeThread ? thread.status : "loading",
+  });
 
   useEffect(() => {
     const next = pending.current;
@@ -180,12 +179,7 @@ export function useWorkspace(url: string, disconnect: () => void) {
   }, [active, thread.sendPrompt, thread.canSendPrompt]);
 
   async function create() {
-    const row = await request<ChatMeta>(
-      origin,
-      "/api/chats",
-      "POST",
-      agent.chatInput(),
-    );
+    const row = await chatService.create(agent.chatInput());
     seedChat(row);
     open(row.id);
     return row;
@@ -207,26 +201,34 @@ export function useWorkspace(url: string, disconnect: () => void) {
     setDraft("");
   }
   async function patch(body: Partial<ChatMeta>, id = active) {
-    const row = await request<ChatMeta>(
-      origin,
-      "/api/chats/" + id,
-      "PATCH",
-      body,
-    );
+    if (!id) return;
+    const row = await chatService.update(id, body);
     seedChat(row);
   }
   async function rewind(t: number, text: string) {
     await thread.rewind(t);
     setDraft(text);
   }
+  async function forkChat(id: string) {
+    const row = await chatService.fork(id);
+    seedChat(row);
+    open(row.id);
+  }
+  async function toggleChatUnread(chat: ChatMeta) {
+    const unread = (chat.lastMessageAt || 0) > (chat.lastReadAt || 0);
+    seedChat(
+      unread
+        ? await chatService.markRead(chat.id)
+        : await chatService.markUnread(chat.id),
+    );
+  }
   async function addProject(name: string) {
-    const row = await request<ProjectMeta>(origin, "/api/projects", "POST", {
-      name,
-    });
+    const row = await projectService.create(name);
     seedProject(row);
     open("", row.id);
   }
   async function logout() {
+    if (session?.email) await nativePush.disable(origin, session.email);
     await request(origin, "/auth/logout", "POST", {});
     disconnect();
   }
@@ -245,9 +247,11 @@ export function useWorkspace(url: string, disconnect: () => void) {
     });
   }
   return {
-    expanded,
-    toggle,
+    deleteChat: async (id: string) => void (await chatService.delete(id)),
+    forkChat,
+    toggleChatUnread,
     extensions,
+    refreshExtensions: () => setExtensionsRevision((revision) => revision + 1),
     mode,
     changeTheme,
     attach,
@@ -265,6 +269,10 @@ export function useWorkspace(url: string, disconnect: () => void) {
     blocks: activeThread ? thread.blocks : [],
     before: activeThread && thread.hasOlder,
     older: thread.loadOlder,
+    hasNewer: activeThread && thread.hasNewer,
+    loadNewer: thread.loadNewer,
+    showAround: thread.showAround,
+    returnToLatest: thread.returnToLatest,
     running,
     open,
     send,
@@ -275,7 +283,7 @@ export function useWorkspace(url: string, disconnect: () => void) {
     logout,
     run,
     busy,
-    error: error || (active ? thread.error : null),
+    error: error || userSettings.error || (active ? thread.error : null),
     setError,
     ...agent,
     rewind,

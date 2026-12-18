@@ -2,22 +2,22 @@
 // slot. Each contribution owns a plain <div> and draws into it with DOM APIs,
 // so extension code never touches the SPA's component tree.
 
-import { useEffect, useMemo, useRef } from "preact/hooks";
+import { useEffect, useMemo, useRef } from "react";
 import type {
   ExtensionRender,
   ExtensionSlotContext,
   ExtensionSlotName,
 } from "@/modules/applications/models/extension.ts";
-import { useExtensionContributions } from "@/modules/applications/hooks/useExtensionContributions.web.ts";
+import { useExtensionContributions } from "@/modules/applications/hooks/useExtensionContributions.ts";
 
 export type ExtensionSlotProps = Omit<ExtensionSlotContext, "slot"> & {
   name: ExtensionSlotName;
-  class?: string;
+  className?: string;
 };
 
 export function ExtensionSlot({
   name,
-  class: className,
+  className,
   scope,
   instance,
   projectId,
@@ -57,7 +57,7 @@ export function ExtensionSlot({
       {contributions.map((contribution) => (
         <ContributionHost
           key={contribution.id}
-          class={className}
+          className={className}
           renderContribution={contribution.render}
           context={context}
         />
@@ -69,11 +69,11 @@ export function ExtensionSlot({
 function ContributionHost({
   renderContribution,
   context,
-  class: className,
+  className,
 }: {
   renderContribution: ExtensionRender;
   context: ExtensionSlotContext;
-  class?: string;
+  className?: string;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
 
@@ -98,5 +98,5 @@ function ContributionHost({
     };
   }, [renderContribution, context]);
 
-  return <div ref={hostRef} class={className ?? "contents"} />;
+  return <div ref={hostRef} className={className ?? "contents"} />;
 }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "preact/hooks";
+import type { SyntheticEvent } from "react";
+import { useEffect, useState } from "react";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { Loader } from "@/core/ui/web/icons.web.tsx";
 
@@ -28,7 +29,7 @@ export function ProjectNameSettings({
     : undefined;
   const unchanged = trimmed === project.name;
 
-  const submit = async (event: Event) => {
+  const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
     if (!trimmed || unchanged || validationError) return;
     setSaving(true);
@@ -44,38 +45,38 @@ export function ProjectNameSettings({
 
   if (!canRename) {
     return (
-      <div class="rounded-md border border-line bg-tint px-3 py-2.5 text-[12.5px] text-ink-300">
+      <div className="rounded-md border border-line bg-tint px-3 py-2.5 text-[12.5px] text-ink-300">
         You do not have permission to rename this project.
       </div>
     );
   }
 
   return (
-    <form class="space-y-2" onSubmit={submit}>
-      <div class="flex flex-col gap-2 sm:flex-row">
+    <form className="space-y-2" onSubmit={submit}>
+      <div className="flex flex-col gap-2 sm:flex-row">
         <input
           type="text"
           value={name}
           onInput={(event) => setName(event.currentTarget.value)}
           aria-label="Project name"
-          spellcheck={false}
-          class="h-10 flex-1 min-w-0 rounded-md border border-line bg-inset px-3 text-[13px] text-ink-50 outline-none focus:border-accent-blue/60 focus:ring-1 focus:ring-accent-blue/25"
+          spellCheck={false}
+          className="h-10 flex-1 min-w-0 rounded-md border border-line bg-inset px-3 text-[13px] text-ink-50 outline-none focus:border-accent-blue/60 focus:ring-1 focus:ring-accent-blue/25"
         />
         <button
           type="submit"
           disabled={!trimmed || unchanged || !!validationError || saving}
-          class="btn btn-primary btn-sm text-[13px] font-medium disabled:opacity-50 inline-flex items-center justify-center gap-2"
+          className="btn btn-primary btn-sm text-[13px] font-medium disabled:opacity-50 inline-flex items-center justify-center gap-2"
         >
-          {saving && <Loader class="w-3.5 h-3.5 animate-spin" />}
+          {saving && <Loader className="w-3.5 h-3.5 animate-spin" />}
           Save
         </button>
       </div>
-      <div class="text-[12px] text-ink-400">
+      <div className="text-[12px] text-ink-400">
         The container and workspace keep the name{" "}
-        <code class="font-mono">{project.slug}</code>.
+        <code className="font-mono">{project.slug}</code>.
       </div>
       {(validationError || error) && (
-        <div class="rounded-md border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2 text-[12.5px] text-accent-red">
+        <div className="rounded-md border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2 text-[12.5px] text-accent-red">
           {validationError || error}
         </div>
       )}

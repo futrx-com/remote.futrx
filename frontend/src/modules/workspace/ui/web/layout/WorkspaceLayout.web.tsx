@@ -1,19 +1,19 @@
-import type { ComponentChildren } from "preact";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { useSelfUpdateContext } from "@/modules/server/hooks/useSelfUpdateContext.web.ts";
+import { type ReactNode } from "react";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useSelfUpdateContext } from "@/modules/server/hooks/useSelfUpdateContext.ts";
 import { AppShell } from "@/modules/workspace/ui/web/layout/AppShell.web.tsx";
 import { CreateProjectModal } from "@/modules/projects/ui/web/CreateProjectModal.web.tsx";
-import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.web.ts";
-import { useCommandPalette } from "@/modules/workspace/hooks/useCommandPalette.web.ts";
-import { usePaletteSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
+import { useCommandPalette } from "@/modules/workspace/hooks/useCommandPalette.ts";
+import { usePaletteSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { CommandPalette } from "@/modules/workspace/ui/web/search/CommandPalette.web.tsx";
-import { useActiveProjectExtensions } from "@/modules/applications/hooks/useActiveProjectExtensions.web.ts";
+import { useActiveProjectExtensions } from "@/modules/applications/hooks/useActiveProjectExtensions.ts";
 import { SidebarContainer } from "@/modules/workspace/ui/web/SidebarContainer.web.tsx";
 import { WorkspaceProviders } from "@/core/providers/web/WorkspaceProviders.web.tsx";
 
 /** The chrome around every workspace page: sidebar, palette and modals.
  *  Settings brings its own sidebar, so the chat one steps aside there. */
-export function WorkspaceLayout({ children }: { children: ComponentChildren }) {
+export function WorkspaceLayout({ children }: { children: ReactNode }) {
   const workspace = useWorkspaceContext();
   const { auth } = useAuthContext();
   const selfUpdate = useSelfUpdateContext();
@@ -65,7 +65,7 @@ export function WorkspaceRoute({
   children,
 }: {
   enabled: boolean;
-  children: ComponentChildren;
+  children: ReactNode;
 }) {
   return (
     <WorkspaceProviders enabled={enabled}>

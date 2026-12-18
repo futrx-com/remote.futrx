@@ -1,6 +1,6 @@
-import { requestJson } from "@/core/transport/http/web/apiRequest.web.ts";
+import { requestJson } from "@/core/transport/http/apiRequest";
 import { API_ROUTES } from "@/core/constants/routes.ts";
-import { sendHttpRequest } from "@/core/transport/http/web/http.web.ts";
+import { sendHttpRequest } from "@/core/transport/http/http";
 import type {
   PushConfig,
   PushPresencePayload,

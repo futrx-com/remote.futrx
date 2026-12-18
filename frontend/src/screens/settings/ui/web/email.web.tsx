@@ -1,4 +1,4 @@
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { EmailSettings } from "@/modules/email/ui/web/EmailSettings.web.tsx";
 import { SettingsNotice } from "@/core/ui/web/SettingsNotice.web.tsx";
 

@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "preact/hooks";
-import type { ChatSearchHit } from "@/core/models/web/conversationSearch.web.ts";
-import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.web.ts";
+import { useEffect, useRef } from "react";
+import type { ChatSearchHit } from "@/core/models/conversationSearch.ts";
+import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
 import { MessageHitRow } from "@/modules/workspace/ui/web/search/MessageHitRow.web.tsx";
 
 /**
@@ -43,23 +43,26 @@ export function SidebarMessageResults({
     return null;
 
   return (
-    <section aria-label="Matching messages" class="pt-2">
-      <div class="flex items-baseline justify-between px-2 pb-1 pt-2">
-        <span class="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ink-400">
+    <section aria-label="Matching messages" className="pt-2">
+      <div className="flex items-baseline justify-between px-2 pb-1 pt-2">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ink-400">
           Messages
         </span>
-        <span class="text-[11px] tabular-nums text-ink-400" aria-live="polite">
+        <span
+          className="text-[11px] tabular-nums text-ink-400"
+          aria-live="polite"
+        >
           {messages.loading
             ? "Searching…"
             : `${messages.hits.length}${messages.hasMore ? "+" : ""}`}
         </span>
       </div>
       {messages.error && (
-        <p role="alert" class="px-2 text-[12px] text-accent-red">
+        <p role="alert" className="px-2 text-[12px] text-accent-red">
           {messages.error}
         </p>
       )}
-      <div class="space-y-0.5">
+      <div className="space-y-0.5">
         {messages.hits.map((hit) => (
           <MessageHitRow
             key={`${hit.chatId}-${hit.itemId}`}
@@ -72,12 +75,16 @@ export function SidebarMessageResults({
       {messages.hasMore && (
         <div
           ref={endRef}
-          class="px-2.5 py-2 text-center text-[11px] text-ink-400"
+          className="px-2.5 py-2 text-center text-[11px] text-ink-400"
         >
           {messages.loadingMore ? (
             "Loading more…"
           ) : (
-            <button type="button" onClick={loadMore} class="hover:text-ink-100">
+            <button
+              type="button"
+              onClick={loadMore}
+              className="hover:text-ink-100"
+            >
               Load more messages
             </button>
           )}

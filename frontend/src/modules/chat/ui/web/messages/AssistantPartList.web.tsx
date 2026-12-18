@@ -1,4 +1,4 @@
-import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.web.ts";
+import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.ts";
 import { providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
 import type { AssistantMessagePart } from "@/modules/chat/models/chatMessage.ts";
 import { ToolCall } from "@/modules/chat/ui/web/tool-calls/ToolCall.web.tsx";
@@ -52,7 +52,7 @@ export function AssistantPartList({
         return (
           <div
             key={`part-${index}`}
-            class={`min-w-0 ${secondary?.has(index) ? "turn-work turn-enter run-step" : timeline ? "run-step" : ""}`}
+            className={`min-w-0 ${secondary?.has(index) ? "turn-work turn-enter run-step" : timeline ? "run-step" : ""}`}
             data-node={
               (part.kind === "tool" && part.name !== "AskUserQuestion") ||
               part.kind === "thinking"
@@ -77,7 +77,7 @@ function renderPart(
 ) {
   if (part.kind === "text") {
     return (
-      <div class="codex-prose min-w-0 max-w-full text-[15px] leading-[1.72] text-ink-100 [overflow-wrap:anywhere]">
+      <div className="codex-prose min-w-0 max-w-full text-[15px] leading-[1.72] text-ink-100 [overflow-wrap:anywhere]">
         <StreamingText
           text={part.text}
           hydrated={index === context.hydratedPartIndex}
@@ -129,9 +129,9 @@ function renderPart(
       ? providerDisplayLabel(part.provider)
       : "Agent";
     return (
-      <div class="my-2 flex items-center gap-2 text-[12px] text-accent-red">
+      <div className="my-2 flex items-center gap-2 text-[12px] text-accent-red">
         <span
-          class="h-1.5 w-1.5 rounded-full bg-accent-red"
+          className="h-1.5 w-1.5 rounded-full bg-accent-red"
           aria-hidden="true"
         />
         {providerLabel} turn: {part.status}

@@ -1,5 +1,5 @@
-import { useBidi } from "@/modules/chat/hooks/useBidi.web.ts";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useBidi } from "@/modules/chat/hooks/useBidi.ts";
+import { useEffect, useRef, useState } from "react";
 import { Markdown } from "@/modules/chat/ui/web/markdown/Markdown.web.tsx";
 
 interface TokenStreamingTextProps {
@@ -65,11 +65,11 @@ export function TokenStreamingText({
   const align = getTextAlignClass(displayed);
 
   return (
-    <div class="relative">
+    <div className="relative">
       {streaming ? (
         <div
           dir={dir}
-          class={`whitespace-pre-wrap [overflow-wrap:anywhere] ${align}`}
+          className={`whitespace-pre-wrap [overflow-wrap:anywhere] ${align}`}
           style={{ unicodeBidi: "plaintext" }}
         >
           {displayed}
@@ -81,7 +81,7 @@ export function TokenStreamingText({
       )}
       {showCaret && (
         <span
-          class="inline-block w-1.5 h-4 -mb-0.5 mx-0.5 align-middle bg-accent-blue/80 animate-pulse-fast rounded-sm"
+          className="inline-block w-1.5 h-4 -mb-0.5 mx-0.5 align-middle bg-accent-blue/80 animate-pulse-fast rounded-sm"
           aria-hidden="true"
         />
       )}

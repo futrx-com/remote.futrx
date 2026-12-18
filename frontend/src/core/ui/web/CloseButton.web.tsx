@@ -11,7 +11,7 @@ export function CloseButton({
 }: Omit<IconButtonProps, "label"> & { label?: string }) {
   return (
     <IconButton {...rest} label={label}>
-      <X class="h-4 w-4" />
+      <X className="h-4 w-4" />
     </IconButton>
   );
 }

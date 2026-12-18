@@ -1,6 +1,6 @@
-import { useState } from "preact/hooks";
-import type { RbacRole } from "@/modules/permissions/models/rbac.web.ts";
-import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.web.ts";
+import { useState } from "react";
+import type { RbacRole } from "@/modules/permissions/models/rbac.ts";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
 import { Loader } from "@/core/ui/web/icons.web.tsx";
 import { Modal } from "@/core/ui/web/Modal.web.tsx";
 
@@ -51,7 +51,7 @@ export function DeleteRoleModal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            class="rounded-lg border border-line-strong px-3.5 py-2 text-[13px] text-ink-200 transition-colors hover:bg-tint hover:text-ink-100 disabled:opacity-45"
+            className="rounded-lg border border-line-strong px-3.5 py-2 text-[13px] text-ink-200 transition-colors hover:bg-tint hover:text-ink-100 disabled:opacity-45"
           >
             Cancel
           </button>
@@ -59,26 +59,26 @@ export function DeleteRoleModal({
             type="button"
             onClick={() => void submit()}
             disabled={!canSubmit || busy}
-            class="inline-flex items-center gap-[7px] rounded-lg border border-accent-red/40 bg-accent-red px-[15px] py-2 text-[13px] font-semibold text-ink-900 transition-colors hover:bg-accent-red/90 disabled:cursor-not-allowed disabled:border-line disabled:bg-tint-strong disabled:text-ink-400"
+            className="inline-flex items-center gap-[7px] rounded-lg border border-accent-red/40 bg-accent-red px-[15px] py-2 text-[13px] font-semibold text-ink-900 transition-colors hover:bg-accent-red/90 disabled:cursor-not-allowed disabled:border-line disabled:bg-tint-strong disabled:text-ink-400"
           >
-            {busy && <Loader class="h-3.5 w-3.5 animate-spin" />}
+            {busy && <Loader className="h-3.5 w-3.5 animate-spin" />}
             {busy ? "Removing…" : "Remove"}
           </button>
         </>
       }
     >
-      <div class="rounded-[10px] border border-accent-red/25 bg-accent-red/[0.07] px-3.5 py-3 text-[13px] leading-5 text-ink-200">
-        Role <span class="font-mono text-ink-50">{role.name}</span> will be
+      <div className="rounded-[10px] border border-accent-red/25 bg-accent-red/[0.07] px-3.5 py-3 text-[13px] leading-5 text-ink-200">
+        Role <span className="font-mono text-ink-50">{role.name}</span> will be
         deleted.
       </div>
       {showUnbind && (
-        <label class="flex items-start gap-2 text-[13px] text-ink-200">
+        <label className="flex items-start gap-2 text-[13px] text-ink-200">
           <input
             type="checkbox"
             checked={unbind}
             onChange={(e) => setUnbind((e.target as HTMLInputElement).checked)}
             disabled={busy}
-            class="mt-0.5"
+            className="mt-0.5"
           />
           <span>
             Also remove its bindings
@@ -90,13 +90,13 @@ export function DeleteRoleModal({
         value={typed}
         onInput={(e) => setTyped((e.target as HTMLInputElement).value)}
         placeholder={role.name}
-        autocomplete="off"
-        spellcheck={false}
+        autoComplete="off"
+        spellCheck={false}
         disabled={busy}
-        class="theme-submenu-surface w-full rounded-[9px] border border-line-strong bg-raised px-3 py-2.5 font-mono text-sm text-ink-100 outline-none transition-[border-color,box-shadow] duration-150 focus:border-accent-red/60 focus:shadow-[0_0_0_3px_rgba(255,123,114,.12)]"
+        className="theme-submenu-surface w-full rounded-[9px] border border-line-strong bg-raised px-3 py-2.5 font-mono text-sm text-ink-100 outline-none transition-[border-color,box-shadow] duration-150 focus:border-accent-red/60 focus:shadow-[0_0_0_3px_rgba(255,123,114,.12)]"
         aria-label={`Type ${role.name} to confirm`}
       />
-      {err && <div class="text-xs text-accent-red">{err}</div>}
+      {err && <div className="text-xs text-accent-red">{err}</div>}
     </Modal>
   );
 }

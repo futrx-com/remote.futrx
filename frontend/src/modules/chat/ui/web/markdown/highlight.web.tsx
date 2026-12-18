@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import { type ReactNode } from "react";
 
 type TokenKind = "comment" | "string" | "keyword" | "number" | "literal";
 
@@ -127,21 +127,21 @@ const literals = new Set([
   "False",
 ]);
 
-export function highlightCode(code: string, lang?: string): ComponentChildren {
+export function highlightCode(code: string, lang?: string): ReactNode {
   const normalized = normalizeLang(lang);
   if (normalized === "diff") return renderDiff(code);
   if (!normalized || normalized === "markdown") return code;
   return tokenize(code, normalized).map((token, index) => {
     if (typeof token === "string") return token;
     return (
-      <span key={index} class={`md-code-${token.kind}`}>
+      <span key={index} className={`md-code-${token.kind}`}>
         {token.text}
       </span>
     );
   });
 }
 
-function renderDiff(code: string): ComponentChildren[] {
+function renderDiff(code: string): ReactNode[] {
   const lines = code.split("\n");
   return lines.map((line, index) => {
     const kind = line.startsWith("+")
@@ -154,7 +154,7 @@ function renderDiff(code: string): ComponentChildren[] {
           ? "meta"
           : "";
     return (
-      <span key={index} class={kind ? `md-code-${kind}` : undefined}>
+      <span key={index} className={kind ? `md-code-${kind}` : undefined}>
         {line}
         {index < lines.length - 1 ? "\n" : ""}
       </span>

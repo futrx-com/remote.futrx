@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "preact/hooks";
-import type { ConversationSearchHit } from "@/core/models/web/conversationSearch.web.ts";
+import { useEffect, useRef } from "react";
+import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";
 import { MessageHitRow } from "@/modules/workspace/ui/web/search/MessageHitRow.web.tsx";
 
 /** Distance from the list's end, in pixels, at which the next page loads. */
@@ -52,7 +52,7 @@ export function ChatFindResults({
       ref={listRef}
       onScroll={maybeLoadMore}
       aria-label="Search results"
-      class="mt-1.5 flex max-h-[min(60vh,32rem)] w-[min(34rem,calc(100vw-3rem))] flex-col gap-1
+      className="mt-1.5 flex max-h-[min(60vh,32rem)] w-[min(34rem,calc(100vw-3rem))] flex-col gap-1
              overflow-y-auto overscroll-contain border-t border-line pt-1.5 scrollbar-thin"
     >
       {hits.map((hit, index) => (
@@ -67,7 +67,7 @@ export function ChatFindResults({
       ))}
       {hasMore && (
         <li
-          class="px-2.5 py-2 text-center text-[11px] text-ink-400"
+          className="px-2.5 py-2 text-center text-[11px] text-ink-400"
           aria-live="polite"
         >
           {loadingMore ? "Loading more…" : "Scroll for older matches"}

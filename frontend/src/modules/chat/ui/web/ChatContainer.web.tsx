@@ -1,10 +1,10 @@
-import { useStreamingPresentation } from "@/modules/chat/hooks/useStreamingPresentation.web.ts";
-import { useChatAttachment } from "@/modules/chat/hooks/useChatAttachment.web.ts";
-import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.web.ts";
+import { useStreamingPresentation } from "@/modules/chat/hooks/useStreamingPresentation.ts";
+import { useChatAttachment } from "@/modules/chat/hooks/useChatAttachment.ts";
+import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { ConversationSearchHit } from "@/core/models/web/conversationSearch.web.ts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";
 import { ExtensionDrawer } from "@/modules/chat/ui/web/extensions/ExtensionDrawer.web.tsx";
 import { ChatThread } from "@/modules/chat/ui/web/ChatThread.web.tsx";
 import { MediaViewerOverlay } from "@/modules/chat/ui/web/files/MediaViewerOverlay.web.tsx";
@@ -13,17 +13,17 @@ import { WorkspaceActions } from "@/modules/chat/ui/web/header/WorkspaceActions.
 
 import { useChat } from "@/modules/chat/hooks/useChat.ts";
 import { useChatComposerController } from "@/modules/chat/hooks/useChatComposerController.web.ts";
-import { useChatDrawerController } from "@/modules/chat/hooks/useChatDrawerController.web.ts";
+import { useChatDrawerController } from "@/modules/chat/hooks/useChatDrawerController.ts";
 
-import { useExtensionDrawers } from "@/modules/applications/hooks/useExtensionDrawers.web.ts";
+import { useExtensionDrawers } from "@/modules/applications/hooks/useExtensionDrawers.ts";
 import { useChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
-import { useChatJumpRequest } from "@/modules/chat/hooks/useChatJumpRequest.web.ts";
-import { useChatPreferences } from "@/modules/chat/hooks/useChatPreferences.web.ts";
-import { useAgentCapabilities } from "@/modules/chat/hooks/useAgentCapabilities.web.ts";
+import { useChatJumpRequest } from "@/modules/chat/hooks/useChatJumpRequest.ts";
+import { useChatPreferences } from "@/modules/chat/hooks/useChatPreferences.ts";
+import { useAgentCapabilities } from "@/modules/chat/hooks/useAgentCapabilities.ts";
 
-import { useChatReadMarker } from "@/modules/chat/hooks/useChatReadMarker.web.ts";
-import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
-import { useChatRunFinishedEvent } from "@/modules/chat/hooks/useChatRunFinishedEvent.web.ts";
+import { useChatReadMarker } from "@/modules/chat/hooks/useChatReadMarker.ts";
+import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
+import { useChatRunFinishedEvent } from "@/modules/chat/hooks/useChatRunFinishedEvent.ts";
 import { SurfaceLauncher } from "@/modules/chat/ui/web/surfaces/SurfaceLauncher.web.tsx";
 
 export function ChatContainer({
@@ -187,7 +187,7 @@ export function ChatContainer({
     label: drawer.label,
     icon: (
       <span
-        class="grid h-full w-full [&>svg]:h-full [&>svg]:w-full"
+        className="grid h-full w-full [&>svg]:h-full [&>svg]:w-full"
         dangerouslySetInnerHTML={{ __html: drawer.icon }}
       />
     ),
@@ -298,14 +298,14 @@ export function ChatContainer({
   };
 
   return (
-    <div class="relative flex-1 h-full min-h-0 overflow-hidden">
+    <div className="relative flex-1 h-full min-h-0 overflow-hidden">
       <div
-        class="flex h-full min-h-0 w-full overflow-hidden"
+        className="flex h-full min-h-0 w-full overflow-hidden"
         data-extension-open={docked}
       >
         <div
           ref={composer.drag.dropRef}
-          class="workspace-chat min-w-0 flex-1 h-full"
+          className="workspace-chat min-w-0 flex-1 h-full"
           data-pane-open={!!activePane}
         >
           <ChatThread

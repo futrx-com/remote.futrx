@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 
-import { fileOpenerStore } from "@/core/state/memory/web/fileOpenerStore.web.ts";
-import { resolveFileOpener } from "@/core/services/web/resolveFileOpener.web.ts";
-import { applicationsApi } from "@/modules/applications/transport/applicationsApi.web.ts";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
+import { fileOpenerStore } from "@/core/state/memory/fileOpenerStore.ts";
+import { resolveFileOpener } from "@/core/services/resolveFileOpener.ts";
+import { applicationsApi } from "@/modules/applications/transport/applicationsApi.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import type { AppUIExtension } from "@/modules/applications/models/application.ts";
 import type {
   ExtensionApi,
   ExtensionRegistry,
 } from "@/modules/applications/models/extension.ts";
-import { extensionEventService } from "@/core/state/memory/web/extensionEvents.web.ts";
-import { createExtensionStore } from "@/modules/applications/state/extensionStore.web.ts";
+import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
+import { createExtensionStore } from "@/modules/applications/state/extensionStore.ts";
 import {
   ExtensionHost,
   type LoadEntryModule,

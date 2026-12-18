@@ -1,4 +1,4 @@
-import { SESSION_STORAGE_KEYS } from "@/core/constants/web/storageKeys.web.ts";
+import { SESSION_STORAGE_KEYS } from "@/core/constants/storageKeys.ts";
 
 // Which build this tab last reloaded for, kept in sessionStorage so a reload
 // loop stops after one attempt per build.

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { MAX_PALETTE_RESULTS } from "@/modules/workspace/constants/search.web.ts";
-import { commandPaletteKeyService } from "@/modules/workspace/services/commandPaletteKeyService.web.ts";
-import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MAX_PALETTE_RESULTS } from "@/modules/workspace/constants/search.ts";
+import { commandPaletteKeyService } from "@/modules/workspace/services/commandPaletteKeyService.ts";
+import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 
 /** Adapt search results and keyboard decisions to the palette's local interaction. */
 export function useSearchPaletteController({
@@ -64,8 +65,8 @@ export function useSearchPaletteController({
     onClose();
   }
 
-  function onKeyDown(event: KeyboardEvent) {
-    const action = commandPaletteKeyService.next(event, {
+  function onKeyDown(event: ReactKeyboardEvent) {
+    const action = commandPaletteKeyService.next(event.nativeEvent, {
       activeIndex,
       resultCount: results.length,
       filtersOpen,

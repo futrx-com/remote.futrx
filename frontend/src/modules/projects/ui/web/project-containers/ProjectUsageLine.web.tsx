@@ -1,6 +1,6 @@
-import { useUsageFormat } from "@/core/hooks/web/useUsageFormat.web.ts";
-import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
-import type { UsageSummary } from "@/modules/usage/models/usage.web.ts";
+import { useUsageFormat } from "@/core/hooks/useUsageFormat.ts";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import type { UsageSummary } from "@/modules/usage/models/usage.ts";
 
 import { Activity } from "@/core/ui/web/icons.web.tsx";
 
@@ -33,10 +33,10 @@ export function ProjectUsageLine({
           } ${plural(totals.runs, "run")}`;
 
   return (
-    <div class="mt-2 inline-flex items-center gap-2 text-[12px] text-ink-300">
-      <Activity class="w-3.5 h-3.5 text-accent-green flex-none" />
-      <span class="text-ink-400">This month:</span>
-      <span class="text-ink-200">{detail}</span>
+    <div className="mt-2 inline-flex items-center gap-2 text-[12px] text-ink-300">
+      <Activity className="w-3.5 h-3.5 text-accent-green flex-none" />
+      <span className="text-ink-400">This month:</span>
+      <span className="text-ink-200">{detail}</span>
     </div>
   );
 }

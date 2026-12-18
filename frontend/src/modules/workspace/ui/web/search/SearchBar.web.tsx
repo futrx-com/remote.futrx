@@ -1,12 +1,12 @@
-import { useRef, useState } from "preact/hooks";
+import { useRef, useState } from "react";
 import type {
   FilterControl,
   QueryControl,
-} from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
-import { useDismissKeyDown } from "@/core/hooks/web/useDismissKeyDown.web.ts";
+} from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
+import { useDismissKeyDown } from "@/core/hooks/useDismissKeyDown.ts";
 import { useDismissOnOutside } from "@/core/hooks/web/useDismissOnOutside.web.ts";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import { ActiveFilterChips } from "@/modules/workspace/ui/web/search/ActiveFilterChips.web.tsx";
 import { FilterPanel } from "@/modules/workspace/ui/web/search/FilterPanel.web.tsx";
 import { Search, SlidersHorizontal, X } from "@/core/ui/web/icons.web.tsx";
@@ -45,11 +45,11 @@ export function SearchBar({
   const showClear = search.query.length > 0;
 
   return (
-    <div ref={rootRef} class="relative">
-      <div class="sidebar-search flex h-10 items-center rounded-xl border border-line-strong bg-canvas ps-2.5 pe-1 transition-colors max-md:h-12 focus-within:border-accent-blue/60 focus-within:ring-2 focus-within:ring-accent-blue/15">
-        <label class="flex h-full min-w-0 flex-1 items-center gap-2.5">
+    <div ref={rootRef} className="relative">
+      <div className="sidebar-search flex h-10 items-center rounded-xl border border-line-strong bg-canvas ps-2.5 pe-1 transition-colors max-md:h-12 focus-within:border-accent-blue/60 focus-within:ring-2 focus-within:ring-accent-blue/15">
+        <label className="flex h-full min-w-0 flex-1 items-center gap-2.5">
           <Search
-            class="size-[17px] flex-none text-ink-300"
+            className="size-[17px] flex-none text-ink-300"
             aria-hidden="true"
           />
           <input
@@ -60,9 +60,9 @@ export function SearchBar({
             }
             onKeyDown={onKeyDown}
             placeholder="Search"
-            class="min-w-0 flex-1 bg-transparent text-sm max-md:text-base text-ink-100 placeholder:text-ink-400 focus:outline-none"
-            autocomplete="off"
-            spellcheck={false}
+            className="min-w-0 flex-1 bg-transparent text-sm max-md:text-base text-ink-100 placeholder:text-ink-400 focus:outline-none"
+            autoComplete="off"
+            spellCheck={false}
             // An Arabic or Hebrew query reads right-to-left; let the browser
             // pick the direction from what was typed rather than forcing LTR.
             dir="auto"
@@ -76,21 +76,21 @@ export function SearchBar({
               search.setQuery("");
               inputRef.current?.focus();
             }}
-            class="grid size-7 max-md:size-11 flex-none place-items-center rounded text-ink-400 hover:bg-tint-strong hover:text-ink-100 transition-colors"
+            className="grid size-7 max-md:size-11 flex-none place-items-center rounded text-ink-400 hover:bg-tint-strong hover:text-ink-100 transition-colors"
             aria-label="Clear search"
           >
-            <X class="size-3.5" aria-hidden="true" />
+            <X className="size-3.5" aria-hidden="true" />
           </button>
         )}
         <ExtensionSlot name={EXTENSION_SLOTS.sidebarSearchActions} />
         <span
           aria-hidden="true"
-          class="mx-1 h-4 w-px flex-none bg-line-strong"
+          className="mx-1 h-4 w-px flex-none bg-line-strong"
         />
         <button
           type="button"
           onClick={() => setFiltersOpen((open) => !open)}
-          class={`relative grid h-8 w-8 flex-none place-items-center rounded-lg max-md:h-11 max-md:w-11 transition-colors
+          className={`relative grid h-8 w-8 flex-none place-items-center rounded-lg max-md:h-11 max-md:w-11 transition-colors
                   ${
                     filtersOpen || search.hasActiveFilters
                       ? "bg-accent-blue/[0.16] text-accent-blue"
@@ -101,9 +101,9 @@ export function SearchBar({
           aria-expanded={filtersOpen}
           title="Filters"
         >
-          <SlidersHorizontal class="size-4" aria-hidden="true" />
+          <SlidersHorizontal className="size-4" aria-hidden="true" />
           {search.activeFilterCount > 0 && (
-            <span class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent-blue px-1 text-[9.5px] font-bold leading-none text-on-accent">
+            <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent-blue px-1 text-[9.5px] font-bold leading-none text-on-accent">
               {search.activeFilterCount}
             </span>
           )}
@@ -113,7 +113,7 @@ export function SearchBar({
       <ActiveFilterChips search={search} />
 
       {filtersOpen && (
-        <div class="absolute left-0 right-0 top-full z-50 mt-1.5">
+        <div className="absolute left-0 right-0 top-full z-50 mt-1.5">
           <FilterPanel
             search={search}
             resultCount={resultCount}

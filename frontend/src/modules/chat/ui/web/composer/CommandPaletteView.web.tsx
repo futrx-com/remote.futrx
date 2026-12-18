@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 
 const PALETTE_MAX_HEIGHT = 308;
@@ -89,7 +89,7 @@ export function CommandPaletteView({
 
   return (
     <div
-      class="theme-menu-surface codex-command-palette fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-line-strong bg-raised shadow-pop"
+      className="theme-menu-surface codex-command-palette fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-line-strong bg-raised shadow-pop"
       style={{
         left: `${left}px`,
         bottom: `${bottom}px`,
@@ -101,24 +101,26 @@ export function CommandPaletteView({
       aria-label="Skills"
       data-testid="command-palette"
     >
-      <div class="flex flex-none items-center gap-2 border-b border-line px-4 py-2.5 text-xs text-ink-300">
-        <span class="font-semibold text-ink-100">Skills</span>
-        {!loading && <span class="tabular-nums">{items.length}</span>}
-        <span class="ms-auto hidden md:inline">
+      <div className="flex flex-none items-center gap-2 border-b border-line px-4 py-2.5 text-xs text-ink-300">
+        <span className="font-semibold text-ink-100">Skills</span>
+        {!loading && <span className="tabular-nums">{items.length}</span>}
+        <span className="ms-auto hidden md:inline">
           Tab to insert · Esc to dismiss
         </span>
       </div>
 
       <div
         ref={listRef}
-        class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5"
       >
         {error ? (
-          <div class="px-3 py-3 text-[12px] text-accent-red">{error}</div>
+          <div className="px-3 py-3 text-[12px] text-accent-red">{error}</div>
         ) : loading ? (
-          <div class="px-3 py-3 text-[12px] text-ink-400">Loading skills…</div>
+          <div className="px-3 py-3 text-[12px] text-ink-400">
+            Loading skills…
+          </div>
         ) : items.length === 0 ? (
-          <div class="px-3 py-3 text-[12px] text-ink-400">
+          <div className="px-3 py-3 text-[12px] text-ink-400">
             {registeredCount === 0
               ? "No skills available"
               : "No matching skills"}
@@ -135,24 +137,24 @@ export function CommandPaletteView({
               onMouseEnter={() => onHighlight(index)}
               role="option"
               aria-selected={highlighted === index}
-              class={`block w-full min-h-11 rounded-xl px-2.5 py-2 text-start ${
+              className={`block w-full min-h-11 rounded-xl px-2.5 py-2 text-start ${
                 highlighted === index
                   ? "bg-tint-active text-ink-100"
                   : "text-ink-200 hover:bg-tint-strong"
               }`}
             >
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="truncate text-[13px] font-medium">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="truncate text-[13px] font-medium">
                   /{(skill.command || skill.name).replace(/^[/$]+/, "")}
                 </span>
                 {skill.source && (
-                  <span class="ms-auto flex-none text-xs capitalize text-ink-300">
+                  <span className="ms-auto flex-none text-xs capitalize text-ink-300">
                     {skill.source}
                   </span>
                 )}
               </div>
               {skill.description && (
-                <div class="mt-0.5 truncate text-xs leading-4 text-ink-300">
+                <div className="mt-0.5 truncate text-xs leading-4 text-ink-300">
                   {skill.description}
                 </div>
               )}

@@ -4,8 +4,8 @@ import {
   openWorkspaceFile,
   workspaceFileEditorUrl,
 } from "@/core/state/memory/web/openWorkspaceFile.web.ts";
-import { fileOpenerStore } from "@/core/state/memory/web/fileOpenerStore.web.ts";
-import { mediaViewerStore } from "@/core/state/memory/web/mediaViewerStore.web.ts";
+import { fileOpenerStore } from "@/core/state/memory/fileOpenerStore.ts";
+import { mediaViewerStore } from "@/core/state/memory/mediaViewerStore.ts";
 
 // Just enough of the browser for openWorkspaceFile: a page whose link
 // handlers may claim a click, and tabs the browser may refuse to open.

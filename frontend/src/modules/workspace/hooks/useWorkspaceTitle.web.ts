@@ -1,10 +1,10 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { WorkspaceView } from "@/core/models/routes.ts";
 import {
   browserTitleForWorkspace,
   BASE_TITLE,
-} from "@/modules/workspace/services/browserTitleService.web.ts";
+} from "@/modules/workspace/services/browserTitleService.ts";
 import { isPushPageFocused } from "@/modules/notifications/services/pushPageFocus.web.ts";
 
 export function useWorkspaceTitle({

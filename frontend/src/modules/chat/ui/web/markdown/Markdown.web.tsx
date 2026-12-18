@@ -1,22 +1,22 @@
 import { CopyButton } from "@/modules/chat/ui/web/messages/CopyButton.web.tsx";
 import { DataTable } from "./DataTable.web.tsx";
-import { useBidi } from "@/modules/chat/hooks/useBidi.web.ts";
-import { useBlockParser } from "@/modules/chat/hooks/useBlockParser.web.ts";
-import { useMermaidSupport } from "@/modules/chat/hooks/useMermaidSupport.web.ts";
-import { useFile } from "@/core/hooks/web/useFile.web.ts";
-import { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.web.ts";
-import { useExtractImageSyntax } from "@/modules/chat/hooks/useExtractImageSyntax.web.ts";
-import { cloneElement } from "preact";
-import { memo } from "preact/compat";
-import { useMemo, useState } from "preact/hooks";
-import { useWorkspaceFileUrl } from "@/modules/applications/hooks/useWorkspaceFileUrl.web.ts";
+import { useBidi } from "@/modules/chat/hooks/useBidi.ts";
+import { useBlockParser } from "@/modules/chat/hooks/useBlockParser.ts";
+import { useMermaidSupport } from "@/modules/chat/hooks/useMermaidSupport.ts";
+import { useFile } from "@/core/hooks/useFile.ts";
+import { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.ts";
+import { useExtractImageSyntax } from "@/modules/chat/hooks/useExtractImageSyntax.ts";
+import { cloneElement } from "react";
+import { memo } from "react";
+import { useMemo, useState } from "react";
+import { useWorkspaceFileUrl } from "@/modules/applications/hooks/useWorkspaceFileUrl.ts";
 
 import { highlightCode } from "@/modules/chat/ui/web/markdown/highlight.web.tsx";
 import {
   createInlineRenderer,
   type InlineRenderContext,
 } from "@/modules/chat/ui/web/markdown/inlineParser.web.tsx";
-import type { MarkdownBlock } from "@/modules/chat/models/markdown.web.ts";
+import type { MarkdownBlock } from "@/modules/chat/models/markdown.ts";
 
 import { useRevealHeight } from "@/modules/chat/hooks/useRevealHeight.web.ts";
 
@@ -179,7 +179,7 @@ function createMarkdownRenderer({
       case "table":
         return renderTable(block, key, context, reveal);
       case "hr":
-        return <hr key={key} class={`my-3 border-line${reveal}`} />;
+        return <hr key={key} className={`my-3 border-line${reveal}`} />;
     }
   }
 
@@ -194,7 +194,7 @@ function createMarkdownRenderer({
       <p
         key={key}
         dir={isRtl ? "rtl" : "ltr"}
-        class={`my-1.5 leading-relaxed break-words [overflow-wrap:anywhere] ${getTextAlignClass(text)}${reveal}`}
+        className={`my-1.5 leading-relaxed break-words [overflow-wrap:anywhere] ${getTextAlignClass(text)}${reveal}`}
       >
         {renderInline(text, key, { ...context, isRtl })}
       </p>
@@ -213,7 +213,7 @@ function createMarkdownRenderer({
       // Streaming reveal needs a DOM ref; MermaidBlock owns its own DOM lifecycle.
       if (reveal) {
         return (
-          <div key={key} class={reveal}>
+          <div key={key} className={reveal}>
             <MermaidBlock source={block.text} idHint={block.lang} />
           </div>
         );
@@ -224,21 +224,21 @@ function createMarkdownRenderer({
       <div
         key={key}
         dir="ltr"
-        class={`relative my-3 rounded-lg border border-line bg-surface overflow-hidden text-left${reveal}`}
+        className={`relative my-3 rounded-lg border border-line bg-surface overflow-hidden text-left${reveal}`}
       >
         <div
           dir="ltr"
           data-find-skip
-          class="flex min-h-9 items-center justify-between gap-2 border-b border-line bg-tint py-1 pl-3.5 pr-1.5 text-left"
+          className="flex min-h-9 items-center justify-between gap-2 border-b border-line bg-tint py-1 pl-3.5 pr-1.5 text-left"
         >
-          <span class="font-mono text-[11.5px] text-ink-400">
+          <span className="font-mono text-[11.5px] text-ink-400">
             {block.lang || "text"}
           </span>
           <CopyButton text={() => block.text} label="Copy code" />
         </div>
         <pre
           dir="ltr"
-          class="md-code overflow-x-auto touch-scroll-x p-3 text-[12.5px] leading-relaxed font-mono text-left"
+          className="md-code overflow-x-auto touch-scroll-x p-3 text-[12.5px] leading-relaxed font-mono text-left"
         >
           <code dir="ltr">{highlightCode(block.text, block.lang)}</code>
         </pre>
@@ -267,7 +267,7 @@ function createMarkdownRenderer({
       <blockquote
         key={key}
         dir={hasRtl ? "rtl" : "ltr"}
-        class={`${borderClass} my-2 text-ink-200 italic min-w-0 break-words [overflow-wrap:anywhere]${reveal}`}
+        className={`${borderClass} my-2 text-ink-200 italic min-w-0 break-words [overflow-wrap:anywhere]${reveal}`}
       >
         {block.children.map((child, index) =>
           renderBlock(child, `${key}-q-${index}`, blockquoteContext),
@@ -284,7 +284,7 @@ function createMarkdownRenderer({
   ) {
     // The wrapper is a plain element so the streaming reveal can hold a ref to it.
     return (
-      <div key={key} class={`max-w-full${reveal}`}>
+      <div key={key} className={`max-w-full${reveal}`}>
         <DataTable
           header={block.header}
           rows={block.rows}
@@ -313,7 +313,7 @@ function createMarkdownRenderer({
         <h1
           key={key}
           dir={dir}
-          class={`text-xl font-bold mt-3 mb-1.5 break-words [overflow-wrap:anywhere] ${align}${reveal}`}
+          className={`text-xl font-bold mt-3 mb-1.5 break-words [overflow-wrap:anywhere] ${align}${reveal}`}
         >
           {renderInline(text, key, headingContext)}
         </h1>
@@ -324,7 +324,7 @@ function createMarkdownRenderer({
         <h2
           key={key}
           dir={dir}
-          class={`text-lg font-bold mt-3 mb-1.5 break-words [overflow-wrap:anywhere] ${align}${reveal}`}
+          className={`text-lg font-bold mt-3 mb-1.5 break-words [overflow-wrap:anywhere] ${align}${reveal}`}
         >
           {renderInline(text, key, headingContext)}
         </h2>
@@ -334,7 +334,7 @@ function createMarkdownRenderer({
       <h3
         key={key}
         dir={dir}
-        class={`text-base font-bold mt-2 mb-1 break-words [overflow-wrap:anywhere] ${align}${reveal}`}
+        className={`text-base font-bold mt-2 mb-1 break-words [overflow-wrap:anywhere] ${align}${reveal}`}
       >
         {renderInline(text, key, headingContext)}
       </h3>
@@ -360,7 +360,7 @@ function createMarkdownRenderer({
       });
       if (item.checked === undefined) {
         return (
-          <li key={index} dir={dir} class={align}>
+          <li key={index} dir={dir} className={align}>
             {content}
           </li>
         );
@@ -369,13 +369,13 @@ function createMarkdownRenderer({
         <li
           key={index}
           dir={dir}
-          class={`list-none ${isRtl ? "-mr-5" : "-ml-5"} flex items-start gap-2 ${align}`}
+          className={`list-none ${isRtl ? "-mr-5" : "-ml-5"} flex items-start gap-2 ${align}`}
         >
           <input
             type="checkbox"
             checked={item.checked}
             disabled
-            class="mt-1 h-3.5 w-3.5 flex-none"
+            className="mt-1 h-3.5 w-3.5 flex-none"
           />
           <span>{content}</span>
         </li>
@@ -384,13 +384,13 @@ function createMarkdownRenderer({
 
     if (block.ordered) {
       return (
-        <ol key={key} dir={dir} class={className} start={block.start}>
+        <ol key={key} dir={dir} className={className} start={block.start}>
           {items}
         </ol>
       );
     }
     return (
-      <ul key={key} dir={dir} class={className}>
+      <ul key={key} dir={dir} className={className}>
         {items}
       </ul>
     );

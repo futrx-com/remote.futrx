@@ -1,5 +1,5 @@
-import type { ComponentChildren } from "preact";
-import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
+import { type ReactNode } from "react";
+import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import { CloseButton } from "@/core/ui/web/CloseButton.web.tsx";
 
 const WIDTHS = {
@@ -35,9 +35,9 @@ export function Modal({
   width?: keyof typeof WIDTHS;
   /** Sit above other modals (e.g. a confirm opened from inside a form). */
   stacked?: boolean;
-  footer?: ComponentChildren;
+  footer?: ReactNode;
   onClose: () => void;
-  children: ComponentChildren;
+  children: ReactNode;
 }) {
   const close = () => {
     if (!busy) onClose();
@@ -48,39 +48,39 @@ export function Modal({
 
   return (
     <div
-      class={`fixed inset-0 ${stacked ? "z-[60]" : "z-50"} flex items-center justify-center safe-dialog modal-dialog`}
+      className={`fixed inset-0 ${stacked ? "z-[60]" : "z-50"} flex items-center justify-center safe-dialog modal-dialog`}
     >
       <div
-        class="absolute inset-0 bg-black/55 backdrop-blur-[3px] modal-backdrop-fade"
+        className="absolute inset-0 bg-black/55 backdrop-blur-[3px] modal-backdrop-fade"
         onClick={close}
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        class={`theme-menu-surface modal-card-pop relative w-full ${WIDTHS[width]} max-h-full overflow-y-auto overflow-x-hidden rounded-[14px] border border-line bg-ink-800 text-ink-50 shadow-[0_24px_64px_rgba(0,0,0,.6)]`}
+        className={`theme-menu-surface modal-card-pop relative w-full ${WIDTHS[width]} max-h-full overflow-y-auto overflow-x-hidden rounded-[14px] border border-line bg-ink-800 text-ink-50 shadow-[0_24px_64px_rgba(0,0,0,.6)]`}
       >
-        <div class="flex items-start justify-between gap-4 px-5 pb-3.5 pt-[18px]">
-          <div class="flex flex-col gap-[3px]">
+        <div className="flex items-start justify-between gap-4 px-5 pb-3.5 pt-[18px]">
+          <div className="flex flex-col gap-[3px]">
             <div
               id={titleId}
-              class="text-[15px] font-semibold tracking-[-0.01em]"
+              className="text-[15px] font-semibold tracking-[-0.01em]"
             >
               {title}
             </div>
             {subtitle && (
-              <div class="text-[12.5px] text-ink-300">{subtitle}</div>
+              <div className="text-[12.5px] text-ink-300">{subtitle}</div>
             )}
           </div>
           <CloseButton onClick={close} disabled={busy} />
         </div>
 
-        <div class="flex flex-col gap-3.5 border-t border-line p-5">
+        <div className="flex flex-col gap-3.5 border-t border-line p-5">
           {children}
         </div>
 
         {footer && (
-          <div class="flex items-center justify-end gap-2 border-t border-line bg-tint px-5 py-3.5">
+          <div className="flex items-center justify-end gap-2 border-t border-line bg-tint px-5 py-3.5">
             {footer}
           </div>
         )}

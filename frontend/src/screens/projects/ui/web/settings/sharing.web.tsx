@@ -1,10 +1,10 @@
-import { useProjectSettingsPresentation } from "@/modules/projects/hooks/useProjectSettingsPresentation.web.ts";
-import { useSharesDescription } from "@/modules/projects/hooks/useSharePresentation.web.ts";
-import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.web.ts";
+import { useProjectSettingsPresentation } from "@/modules/projects/hooks/useProjectSettingsPresentation.ts";
+import { useSharesDescription } from "@/modules/projects/hooks/useSharePresentation.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
 import { ExternalLink, Users } from "@/core/ui/web/icons.web.tsx";
 import { ProjectPreviewSharesSection } from "@/modules/projects/ui/web/project-containers/ProjectPreviewSharesSection.web.tsx";
 import { ProjectSharingSection } from "@/modules/projects/ui/web/project-containers/ProjectSharingSection.web.tsx";
-import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.web.ts";
+import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.ts";
 import { ProjectSettingsPanel } from "@/modules/projects/ui/web/ProjectSettingsPanels.web.tsx";
 
 /** `/projects/:projectId/settings/sharing` — members and public preview links. */
@@ -17,7 +17,7 @@ export function ProjectSharingPage() {
   const description = useSharesDescription(shares.record);
 
   return (
-    <div class="space-y-4">
+    <div className="space-y-4">
       {permissions["projects.access.manage"] === true && (
         <ProjectSettingsPanel
           title="Project access"

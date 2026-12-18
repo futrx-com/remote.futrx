@@ -1,4 +1,8 @@
-import type { RefObject } from "preact";
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  ClipboardEvent as ReactClipboardEvent,
+} from "react";
+import { type RefObject } from "react";
 
 export function PromptTextarea({
   textareaRef,
@@ -12,18 +16,18 @@ export function PromptTextarea({
   onSend,
   onKeyDown,
 }: {
-  textareaRef: RefObject<HTMLTextAreaElement>;
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
   text: string;
   uploading: boolean;
   streaming: boolean;
   disconnected: boolean;
   onDismissSuggestions: () => void;
   onTextChange: (text: string) => void;
-  onPaste: (event: ClipboardEvent) => void;
+  onPaste: (event: ReactClipboardEvent) => void;
   onSend: () => void;
   // Return true to signal the key was handled (e.g. by the slash palette) so
   // the default composer handling below is skipped.
-  onKeyDown?: (event: KeyboardEvent) => boolean;
+  onKeyDown?: (event: ReactKeyboardEvent) => boolean;
 }) {
   // Touch keyboards need Return for multiline prompts; sending has its own button.
   const touchInput =
@@ -51,25 +55,25 @@ export function PromptTextarea({
           event.key === "Enter" &&
           (!touchInput || event.ctrlKey || event.metaKey) &&
           !event.shiftKey &&
-          !event.isComposing
+          !event.nativeEvent.isComposing
         ) {
           event.preventDefault();
           onSend();
         }
       }}
-      onPaste={(event) => onPaste(event as ClipboardEvent)}
+      onPaste={onPaste}
       rows={1}
-      enterkeyhint={touchInput ? "enter" : "send"}
+      enterKeyHint={touchInput ? "enter" : "send"}
       aria-label="Message"
       aria-keyshortcuts={
         touchInput
           ? "Control+Enter Meta+Enter"
           : "Enter Control+Enter Meta+Enter"
       }
-      autocomplete="off"
-      autocapitalize="off"
-      autocorrect="off"
-      spellcheck={false}
+      autoComplete="off"
+      autoCapitalize="off"
+      autoCorrect="off"
+      spellCheck={false}
       placeholder={
         uploading
           ? "Uploading..."
@@ -82,7 +86,7 @@ export function PromptTextarea({
               : "Describe what you want to do"
       }
       disabled={disconnected}
-      class="codex-composer-textarea w-full resize-none border-0 bg-transparent px-1.5 py-1.5
+      className="codex-composer-textarea w-full resize-none border-0 bg-transparent px-1.5 py-1.5
              text-[16px] leading-relaxed text-ink-100 placeholder:text-ink-400
              focus:outline-none disabled:opacity-60
              min-h-[48px] max-h-[220px] sm:text-[15px]"

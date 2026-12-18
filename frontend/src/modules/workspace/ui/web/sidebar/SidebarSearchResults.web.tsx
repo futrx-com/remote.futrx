@@ -1,6 +1,6 @@
-import type { ChatSearchHit } from "@/core/models/web/conversationSearch.web.ts";
-import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.web.ts";
-import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
+import type { ChatSearchHit } from "@/core/models/conversationSearch.ts";
+import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
+import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { SearchResultRow } from "@/modules/workspace/ui/web/search/SearchResultRow.web.tsx";
 import { SidebarMessageResults } from "@/modules/workspace/ui/web/sidebar/SidebarMessageResults.web.tsx";
 import { SidebarNoMatches } from "@/modules/workspace/ui/web/sidebar/SidebarEmptyState.web.tsx";
@@ -24,12 +24,12 @@ export function SidebarSearchResults({
   return (
     <>
       {search.loading && (
-        <p role="status" class="px-2 py-2 text-xs text-ink-400">
+        <p role="status" className="px-2 py-2 text-xs text-ink-400">
           Searching chats…
         </p>
       )}
       {search.error && (
-        <p role="alert" class="px-2 py-2 text-xs text-accent-red">
+        <p role="alert" className="px-2 py-2 text-xs text-accent-red">
           {search.error}
         </p>
       )}

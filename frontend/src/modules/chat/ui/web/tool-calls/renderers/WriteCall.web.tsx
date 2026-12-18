@@ -1,6 +1,6 @@
-import { useToolCall } from "@/modules/chat/hooks/useToolCall.web.ts";
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.ts";
 import { File } from "@/core/ui/web/icons.web.tsx";
-import type { ToolCallProps } from "@/modules/chat/models/toolCalls.web.ts";
+import type { ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
 import { CodeBlock } from "@/modules/chat/ui/web/tool-calls/CodeBlock.web.tsx";
 import { ToolShell } from "@/modules/chat/ui/web/tool-calls/ToolShell.web.tsx";
 
@@ -19,11 +19,11 @@ export function WriteCall({
   const content = (input?.content as string) ?? "";
   return (
     <ToolShell
-      icon={<File class="w-4 h-4" />}
+      icon={<File className="w-4 h-4" />}
       label={
         <>
-          <span class="text-ink-300">Write</span>{" "}
-          <span class="font-mono">{shortPath(path)}</span>
+          <span className="text-ink-300">Write</span>{" "}
+          <span className="font-mono">{shortPath(path)}</span>
         </>
       }
       badge={
@@ -40,7 +40,7 @@ export function WriteCall({
       <CodeBlock text={truncate(content, 8000)} />
       {output && (isError || outputExpanded) ? (
         <div
-          class={`border-t border-ink-500 p-3 font-mono text-xs ${isError ? "text-accent-red" : "text-ink-300"}`}
+          className={`border-t border-ink-500 p-3 font-mono text-xs ${isError ? "text-accent-red" : "text-ink-300"}`}
         >
           {output}
         </div>

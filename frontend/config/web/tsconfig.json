@@ -5,20 +5,32 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "isolatedModules": true,
     "moduleDetection": "force",
-    "jsx": "preserve",
-    "jsxImportSource": "preact",
+    "jsx": "react-jsx",
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "paths": {
+      "@/core/transport/http/http": ["../../src/core/transport/http/web/http"],
+      "@/core/transport/http/apiRequest": [
+        "../../src/core/transport/http/web/apiRequest"
+      ],
+      "@/core/transport/socket/webSocketUrl": [
+        "../../src/core/transport/socket/web/webSocketUrl"
+      ],
+      "@/core/constants/runtime": ["../../src/core/constants/web/runtime"],
       "@/core/state/persistent/storage": [
         "../../src/core/state/persistent/web/storage"
       ],
-      "@/*": ["../../src/*"],
-      "react": ["../../node_modules/preact/compat/"],
-      "react-dom": ["../../node_modules/preact/compat/"]
+      "@/core/state/persistent/browserStorageService": [
+        "../../src/core/state/persistent/web/browserStorageService"
+      ],
+      "@/core/services/appLifecycleService": [
+        "../../src/core/services/web/appLifecycleService"
+      ],
+      "@/core/hooks/useShortcut": ["../../src/core/hooks/web/useShortcut"],
+      "@/*": ["../../src/*"]
     },
     "moduleSuffixes": [".web", ""]
   },

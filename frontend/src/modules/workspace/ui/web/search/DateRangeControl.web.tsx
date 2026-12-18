@@ -1,11 +1,11 @@
 import {
   DATE_FIELD_OPTIONS,
   DATE_PRESET_OPTIONS,
-} from "@/modules/workspace/constants/search.web.ts";
+} from "@/modules/workspace/constants/search.ts";
 import type {
   DateFilter,
   DatePresetId,
-} from "@/modules/workspace/models/search.web.ts";
+} from "@/modules/workspace/models/search.ts";
 
 /**
  * Date presets plus a custom range, and a choice of which timestamp to test.
@@ -26,8 +26,8 @@ export function DateRangeControl({
   }
 
   return (
-    <div class="space-y-2">
-      <div class="flex flex-wrap gap-1">
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1">
         {DATE_PRESET_OPTIONS.map((option) => {
           const active = value.preset === option.value;
           return (
@@ -35,7 +35,7 @@ export function DateRangeControl({
               key={option.value}
               type="button"
               onClick={() => choosePreset(option.value)}
-              class={`rounded-control px-2 py-1 text-[11px] font-medium transition-colors
+              className={`rounded-control px-2 py-1 text-[11px] font-medium transition-colors
                       ${
                         active
                           ? "bg-accent-blue/[0.16] text-accent-blue"
@@ -50,7 +50,7 @@ export function DateRangeControl({
       </div>
 
       {value.preset === "custom" && (
-        <div class="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <input
             type="date"
             value={value.from ?? ""}
@@ -60,11 +60,11 @@ export function DateRangeControl({
                 from: (event.currentTarget as HTMLInputElement).value,
               })
             }
-            class="min-w-0 flex-1 h-8 rounded-control bg-inset border border-line px-2
+            className="min-w-0 flex-1 h-8 rounded-control bg-inset border border-line px-2
                    text-[11.5px] text-ink-100 focus:outline-none focus:border-accent-blue/60"
             aria-label="From date"
           />
-          <span class="flex-none text-[11px] text-ink-400">to</span>
+          <span className="flex-none text-[11px] text-ink-400">to</span>
           <input
             type="date"
             value={value.to ?? ""}
@@ -74,7 +74,7 @@ export function DateRangeControl({
                 to: (event.currentTarget as HTMLInputElement).value,
               })
             }
-            class="min-w-0 flex-1 h-8 rounded-control bg-inset border border-line px-2
+            className="min-w-0 flex-1 h-8 rounded-control bg-inset border border-line px-2
                    text-[11.5px] text-ink-100 focus:outline-none focus:border-accent-blue/60"
             aria-label="To date"
           />
@@ -82,7 +82,7 @@ export function DateRangeControl({
       )}
 
       <div
-        class="flex gap-1 rounded-control bg-tint p-0.5"
+        className="flex gap-1 rounded-control bg-tint p-0.5"
         role="radiogroup"
         aria-label="Date field"
       >
@@ -95,7 +95,7 @@ export function DateRangeControl({
               role="radio"
               aria-checked={active}
               onClick={() => onChange({ ...value, field: option.value })}
-              class={`flex-1 rounded px-2 py-1 text-[11px] font-medium transition-colors
+              className={`flex-1 rounded px-2 py-1 text-[11px] font-medium transition-colors
                       ${active ? "bg-accent-blue/[0.18] text-accent-blue" : "text-ink-300 hover:text-ink-100"}`}
             >
               {option.label}

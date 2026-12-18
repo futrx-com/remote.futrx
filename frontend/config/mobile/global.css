@@ -1,3 +1,13 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* The shared row shapes of the web sidebar (styles/workspace.css). */
+@layer components {
+  .sidebar-nav-item {
+    @apply flex h-9 w-full flex-row items-center gap-3 rounded-lg px-2.5 hover:bg-tint max-md:h-11;
+  }
+  .sidebar-section-label {
+    @apply px-2 pb-1.5 pt-[18px];
+  }
+}

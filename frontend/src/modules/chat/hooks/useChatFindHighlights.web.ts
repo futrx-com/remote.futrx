@@ -1,7 +1,7 @@
-import { foldCachedText } from "@/core/state/memory/web/textFoldCache.web.ts";
-import type { RefObject } from "preact";
-import { useCallback, useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import type { ConversationSearchHit } from "@/core/models/web/conversationSearch.web.ts";
+import { foldCachedText } from "@/core/state/memory/textFoldCache.ts";
+import { type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";
 import {
   CHAT_BLOCK_TIME_ATTRIBUTE,
   CHAT_FIND_SKIP_SELECTOR,
@@ -36,8 +36,8 @@ export function useChatFindHighlights({
   revision,
   revealHit,
 }: {
-  contentRef: RefObject<HTMLDivElement>;
-  scrollRef: RefObject<HTMLDivElement>;
+  contentRef: RefObject<HTMLDivElement | null>;
+  scrollRef: RefObject<HTMLDivElement | null>;
   open: boolean;
   query: string;
   selectedIndex: number;

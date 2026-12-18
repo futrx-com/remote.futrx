@@ -1,11 +1,11 @@
-import type { RefObject } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { type RefObject } from "react";
+import { useEffect, useState } from "react";
 
 /** Whether an element is currently narrower than `width` pixels. Measured on
  *  the element, since a docked pane narrows the chat without resizing the
  *  window. */
 export function useIsNarrow(
-  ref: RefObject<HTMLElement>,
+  ref: RefObject<HTMLElement | null>,
   width: number,
 ): boolean {
   const [narrow, setNarrow] = useState(false);

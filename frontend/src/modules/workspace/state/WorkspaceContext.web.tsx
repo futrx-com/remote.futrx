@@ -1,58 +1,32 @@
-import type { ComponentChildren } from "preact";
-import { createContext } from "preact";
-import { useCallback, useEffect, useMemo } from "preact/hooks";
+import { type ReactNode } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import { chatApi } from "@/modules/chat/transport/chatApi.web.ts";
+import { chatApi } from "@/modules/chat/transport/chatApi.ts";
 import { createChatInput } from "@/modules/chat/services/createChatInput.ts";
-import { projectApi } from "@/modules/projects/transport/projectApi.web.ts";
+import { projectApi } from "@/modules/projects/transport/projectApi.ts";
 import { useWorkspaceData } from "@/modules/workspace/hooks/useWorkspaceData.ts";
 import { useWorkspacePushLifecycle } from "@/modules/notifications/hooks/useWorkspacePushLifecycle.web.ts";
 import { useWorkspaceTitle } from "@/modules/workspace/hooks/useWorkspaceTitle.web.ts";
 import { useWorkspaceNavigation } from "@/modules/workspace/hooks/useWorkspaceNavigation.web.ts";
-import { useUserSettingsContext } from "@/modules/settings/hooks/useUserSettingsContext.web.ts";
+import { useUserSettingsContext } from "@/modules/settings/hooks/useUserSettingsContext.ts";
 import type { WorkspaceUiState } from "@/modules/workspace/models/workspace.ts";
 import type { ProjectSettingsTab, SettingsTab } from "@/core/models/routes.ts";
-import { workspaceSidebarService } from "@/modules/workspace/services/workspaceSidebarService.web.ts";
-import { harnessCapabilityCatalogStore } from "@/core/state/memory/web/harnessCapabilityCatalogStore.web.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { workspaceSidebarService } from "@/modules/workspace/services/workspaceSidebarService.ts";
+import { harnessCapabilityCatalogStore } from "@/core/state/memory/harnessCapabilityCatalogStore.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 
-export interface WorkspaceContextValue {
-  chats: ChatMeta[];
-  projects: ProjectMeta[];
-  activeChat: ChatMeta | null;
-  /** False until the first workspace snapshot lands. An empty list before that
-   *  means "not known yet" — surfaces must show placeholders, not empty states. */
-  loaded: boolean;
-  ui: WorkspaceUiState;
-  selectChat: (chatId: string | null) => void;
-  openSidebar: () => void;
-  closeSidebar: () => void;
-  showChat: () => void;
-  showSettings: (tab?: SettingsTab) => void;
-  selectSettingsTab: (tab: SettingsTab) => void;
-  showProjectSettings: (projectId: string, tab?: ProjectSettingsTab) => void;
-  openCreateProject: () => void;
-  closeCreateProject: () => void;
-  createProject: (name: string) => Promise<ProjectMeta>;
-  createChat: (projectId?: string) => Promise<ChatMeta>;
-  deleteChat: (chatId: string) => Promise<void>;
-  forkChat: (chatId: string) => Promise<ChatMeta>;
-  renameChat: (chatId: string, title: string) => Promise<void>;
-  deleteProject: (projectId: string) => Promise<void>;
-  reorderProjects: (projectIds: string[]) => Promise<void>;
-}
-
-export const WorkspaceContext = createContext<WorkspaceContextValue | null>(
-  null,
-);
+import {
+  WorkspaceContext,
+  type WorkspaceContextValue,
+} from "@/modules/workspace/state/workspaceValue.ts";
 
 export function WorkspaceProvider({
   enabled,
   children,
 }: {
   enabled: boolean;
-  children: ComponentChildren;
+  children: ReactNode;
 }) {
   ////////////////
   // Local State
@@ -174,8 +148,8 @@ export function WorkspaceProvider({
   ////////////////
   // Context Value
   ////////////////
-  // preact force-renders every subscriber whenever the provider's value fails a
-  // `!=` check, so a fresh literal here repainted the whole workspace subtree on
+  // React re-renders every subscriber whenever the provider's value fails a
+  // `Object.is` check, so a fresh literal here repainted the whole workspace subtree on
   // any render of this provider — including ones driven by upstream auth or
   // settings ticks this tree does not read.
   const value = useMemo<WorkspaceContextValue>(

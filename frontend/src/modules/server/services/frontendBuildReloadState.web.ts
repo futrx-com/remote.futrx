@@ -1,4 +1,4 @@
-import type { FrontendBuildPage } from "@/modules/server/models/frontendBuild.web.ts";
+import type { FrontendBuildPage } from "@/modules/server/models/frontendBuild.ts";
 
 // When a page that is running an older frontend moves itself onto the one the
 // server now serves. Kept apart from the hook so the rule can be read and

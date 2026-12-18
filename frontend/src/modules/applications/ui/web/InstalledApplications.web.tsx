@@ -1,14 +1,14 @@
-import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.web.ts";
-import { useState } from "preact/hooks";
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
+import { useState } from "react";
 import type {
   AppCredentials,
   AppApplication,
   AppInstance,
   AppInstanceStatus,
 } from "@/modules/applications/models/application.ts";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
-import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
-import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
+import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
 import {
   Check,
@@ -96,20 +96,20 @@ export function InstalledRow({
   };
 
   return (
-    <div class="rounded-md border border-line bg-tint px-3 py-2.5 space-y-1.5">
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <span class="flex-none text-ink-300">
+    <div className="rounded-md border border-line bg-tint px-3 py-2.5 space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2 min-w-0">
+        <span className="flex-none text-ink-300">
           <AppIcon
             application={
               application ?? { id: instance.applicationId, name: instance.name }
             }
-            class="w-4 h-4"
+            className="w-4 h-4"
           />
         </span>
-        <span class="text-[13px] font-medium text-ink-50 truncate">
+        <span className="text-[13px] font-medium text-ink-50 truncate">
           {instance.name}
         </span>
-        <span class="text-[11px] text-ink-400 font-mono">
+        <span className="text-[11px] text-ink-400 font-mono">
           {instance.applicationId}
         </span>
         <StatusBadge status={instance.status} />
@@ -119,12 +119,12 @@ export function InstalledRow({
         {pendingUpgrade && (
           <span
             title={`Installed at ${instance.applicationVersion || "an unknown version"}. Starting it re-runs the install script at ${pendingUpgrade}.`}
-            class="text-[10.5px] px-1.5 py-0.5 rounded border border-accent-yellow/30 text-accent-yellow whitespace-nowrap"
+            className="text-[10.5px] px-1.5 py-0.5 rounded border border-accent-yellow/30 text-accent-yellow whitespace-nowrap"
           >
             {pendingUpgrade} on start
           </span>
         )}
-        <div class="ml-auto flex flex-wrap items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center gap-1">
           <ExtensionSlot
             name={EXTENSION_SLOTS.applicationCardActions}
             scope={controller.scope}
@@ -138,7 +138,7 @@ export function InstalledRow({
               onClick={() => void run(() => controller.stop(instance.id))}
               disabled={busy}
             >
-              <Square class="w-3.5 h-3.5" />
+              <Square className="w-3.5 h-3.5" />
             </IconButton>
           ) : lifecycleAction === "start" ? (
             <IconButton
@@ -147,7 +147,7 @@ export function InstalledRow({
               onClick={() => void run(() => controller.start(instance.id))}
               disabled={busy}
             >
-              <Play class="w-3.5 h-3.5" />
+              <Play className="w-3.5 h-3.5" />
             </IconButton>
           ) : null}
           <IconButton
@@ -157,23 +157,23 @@ export function InstalledRow({
             disabled={busy}
             tone="danger"
           >
-            <Trash class="w-3.5 h-3.5" />
+            <Trash className="w-3.5 h-3.5" />
           </IconButton>
         </div>
       </div>
 
       {connectionAssigned ? (
-        <div class="flex items-center gap-2 text-[12px] text-ink-300 flex-wrap">
-          <span class="text-ink-400">host</span>
+        <div className="flex items-center gap-2 text-[12px] text-ink-300 flex-wrap">
+          <span className="text-ink-400">host</span>
           {editingPort ? (
-            <span class="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1">
               <input
                 value={portDraft}
                 inputMode="numeric"
                 onInput={(event) =>
                   setPortDraft((event.target as HTMLInputElement).value)
                 }
-                class="h-7 w-20 px-2 rounded border border-line bg-inset text-[12px] font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50"
+                className="h-7 w-20 px-2 rounded border border-line bg-inset text-[12px] font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50"
               />
               <IconButton
                 label="Save port"
@@ -181,7 +181,7 @@ export function InstalledRow({
                 onClick={savePort}
                 disabled={busy}
               >
-                <Check class="w-3.5 h-3.5" />
+                <Check className="w-3.5 h-3.5" />
               </IconButton>
               <IconButton
                 label="Cancel"
@@ -192,7 +192,7 @@ export function InstalledRow({
                 }}
                 disabled={busy}
               >
-                <X class="w-3.5 h-3.5" />
+                <X className="w-3.5 h-3.5" />
               </IconButton>
             </span>
           ) : (
@@ -200,31 +200,33 @@ export function InstalledRow({
               type="button"
               onClick={() => setEditingPort(true)}
               title="Change host port"
-              class="font-mono text-ink-100 hover:text-accent-blue underline decoration-dotted underline-offset-2"
+              className="font-mono text-ink-100 hover:text-accent-blue underline decoration-dotted underline-offset-2"
             >
               {instance.bindAddress}:{instance.externalPort}
             </button>
           )}
-          <span class="text-ink-400">→ container</span>
-          <span class="font-mono text-ink-100">{instance.internalPort}</span>
+          <span className="text-ink-400">→ container</span>
+          <span className="font-mono text-ink-100">
+            {instance.internalPort}
+          </span>
           {instance.envPublic &&
             Object.entries(instance.envPublic).map(([key, value]) => (
-              <span key={key} class="text-ink-400 font-mono">
-                · {key}=<span class="text-ink-200">{value}</span>
+              <span key={key} className="text-ink-400 font-mono">
+                · {key}=<span className="text-ink-200">{value}</span>
               </span>
             ))}
         </div>
       ) : applicationHasPort ? (
-        <div class="text-[12px] text-ink-400">
+        <div className="text-[12px] text-ink-400">
           Connection details were not assigned before this attempt failed.
         </div>
       ) : (
-        <div class="text-[12px] text-ink-400 flex items-center gap-2 flex-wrap">
+        <div className="text-[12px] text-ink-400 flex items-center gap-2 flex-wrap">
           <span>{instanceSummary(application, running)}</span>
           {instance.envPublic &&
             Object.entries(instance.envPublic).map(([key, value]) => (
-              <span key={key} class="font-mono">
-                · {key}=<span class="text-ink-200">{value}</span>
+              <span key={key} className="font-mono">
+                · {key}=<span className="text-ink-200">{value}</span>
               </span>
             ))}
         </div>
@@ -238,7 +240,7 @@ export function InstalledRow({
         <InstanceError message={instance.error} />
       )}
       {err && (
-        <div class="text-[11.5px] text-accent-red break-words">{err}</div>
+        <div className="text-[11.5px] text-accent-red break-words">{err}</div>
       )}
     </div>
   );
@@ -248,17 +250,17 @@ function InstanceError({ message }: { message: string }) {
   return (
     <div
       role="alert"
-      class="rounded-md border border-accent-red/25 bg-accent-red/[0.06] px-2.5 py-2 text-[11.5px] text-accent-red"
+      className="rounded-md border border-accent-red/25 bg-accent-red/[0.06] px-2.5 py-2 text-[11.5px] text-accent-red"
     >
       <div>
         This attempt failed. Retry the installation or uninstall the failed
         attempt.
       </div>
-      <details class="mt-1.5">
-        <summary class="w-fit cursor-pointer select-none text-ink-300 hover:text-ink-100">
+      <details className="mt-1.5">
+        <summary className="w-fit cursor-pointer select-none text-ink-300 hover:text-ink-100">
           Technical details
         </summary>
-        <pre class="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-inset p-2 font-mono text-[11px] text-accent-red">
+        <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-inset p-2 font-mono text-[11px] text-accent-red">
           {message}
         </pre>
       </details>
@@ -302,18 +304,18 @@ function ConnectionDetails({
   const fromHost = `${instance.bindAddress}:${instance.externalPort}`;
 
   return (
-    <div class="space-y-1.5">
+    <div className="space-y-1.5">
       <button
         type="button"
         onClick={toggle}
-        class="text-[11.5px] text-ink-300 hover:text-accent-blue inline-flex items-center gap-1"
+        className="text-[11.5px] text-ink-300 hover:text-accent-blue inline-flex items-center gap-1"
       >
-        <Eye class="w-3.5 h-3.5" />
+        <Eye className="w-3.5 h-3.5" />
         {open ? "Hide connection" : "Connection & credentials"}
       </button>
 
       {open && (
-        <div class="rounded-md border border-line bg-inset p-2.5 space-y-1.5 text-[12px]">
+        <div className="rounded-md border border-line bg-inset p-2.5 space-y-1.5 text-[12px]">
           <CopyLine label="Host (containers)" value={fromContainers} />
           <CopyLine label="Host (host)" value={fromHost} />
           <CopyLine
@@ -322,8 +324,8 @@ function ConnectionDetails({
           />
           <CopyLine label="Port (host)" value={String(instance.externalPort)} />
 
-          {loading && <div class="text-ink-400">Loading credentials…</div>}
-          {err && <div class="text-accent-red break-words">{err}</div>}
+          {loading && <div className="text-ink-400">Loading credentials…</div>}
+          {err && <div className="text-accent-red break-words">{err}</div>}
 
           {credentials && (
             <>
@@ -339,7 +341,7 @@ function ConnectionDetails({
               {!credentials.username &&
                 !credentials.password &&
                 !credentials.database && (
-                  <div class="text-ink-400">No credentials required.</div>
+                  <div className="text-ink-400">No credentials required.</div>
                 )}
             </>
           )}
@@ -351,13 +353,13 @@ function ConnectionDetails({
 
 function CopyLine({ label, value }: { label: string; value: string }) {
   return (
-    <div class="flex items-center gap-2">
-      <span class="text-ink-400 w-40">{label}</span>
-      <code class="flex-1 font-mono text-ink-100 break-all">{value}</code>
+    <div className="flex items-center gap-2">
+      <span className="text-ink-400 w-40">{label}</span>
+      <code className="flex-1 font-mono text-ink-100 break-all">{value}</code>
       <button
         type="button"
         onClick={() => void navigator.clipboard?.writeText(value)}
-        class="text-[11px] text-ink-300 hover:text-ink-100"
+        className="text-[11px] text-ink-300 hover:text-ink-100"
       >
         copy
       </button>
@@ -368,22 +370,22 @@ function CopyLine({ label, value }: { label: string; value: string }) {
 function SecretLine({ label, value }: { label: string; value: string }) {
   const [shown, setShown] = useState(false);
   return (
-    <div class="flex items-center gap-2">
-      <span class="text-ink-400 w-40">{label}</span>
-      <code class="flex-1 font-mono text-ink-100 break-all">
+    <div className="flex items-center gap-2">
+      <span className="text-ink-400 w-40">{label}</span>
+      <code className="flex-1 font-mono text-ink-100 break-all">
         {shown ? value : "•".repeat(Math.min(16, value.length || 8))}
       </code>
       <button
         type="button"
         onClick={() => setShown((current) => !current)}
-        class="text-[11px] text-ink-300 hover:text-ink-100"
+        className="text-[11px] text-ink-300 hover:text-ink-100"
       >
         {shown ? "hide" : "show"}
       </button>
       <button
         type="button"
         onClick={() => void navigator.clipboard?.writeText(value)}
-        class="text-[11px] text-ink-300 hover:text-ink-100"
+        className="text-[11px] text-ink-300 hover:text-ink-100"
       >
         copy
       </button>
@@ -400,7 +402,7 @@ function StatusBadge({ status }: { status: AppInstanceStatus }) {
   };
   return (
     <span
-      class={`text-[10.5px] px-1.5 py-0.5 rounded border ${styles[status]}`}
+      className={`text-[10.5px] px-1.5 py-0.5 rounded border ${styles[status]}`}
     >
       {status}
     </span>

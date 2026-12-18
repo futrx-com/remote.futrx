@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef } from "react";
 import { QRGenerator } from "@/core/ui/web/QRGenerator.web.js";
 
 const qrGenerator = new QRGenerator();
@@ -6,11 +6,11 @@ const qrGenerator = new QRGenerator();
 export function QrCode({
   value,
   size = 200,
-  class: className,
+  className,
 }: {
   value: string;
   size?: number;
-  class?: string;
+  className?: string;
 }) {
   const imgRef = useRef<HTMLImageElement>(null);
 
@@ -36,7 +36,7 @@ export function QrCode({
       width={size}
       height={size}
       alt="Two-factor authentication QR code"
-      class={className}
+      className={className}
     />
   );
 }

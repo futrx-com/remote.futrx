@@ -1,13 +1,13 @@
 import { useStore } from "zustand";
 import { useEffect, useMemo } from "react";
-import { createWorkspaceSubscription } from "@/modules/workspace/services/workspaceService";
+import { workspaceService } from "@/modules/workspace/services/workspaceService.ts";
 import { createWorkspaceStore } from "@/modules/workspace/state/workspaceStore";
 
 /** Subscribe to the server's live chat and project summaries. */
-export function useWorkspaceData(enabled: boolean, origin?: string) {
+export function useWorkspaceData(enabled: boolean) {
   const store = useMemo(
-    () => createWorkspaceStore(createWorkspaceSubscription(origin)),
-    [origin],
+    () => createWorkspaceStore(workspaceService.subscribe),
+    [],
   );
   const snapshot = useStore(store, (state) => state.snapshot);
   const connected = useStore(store, (state) => state.connected);

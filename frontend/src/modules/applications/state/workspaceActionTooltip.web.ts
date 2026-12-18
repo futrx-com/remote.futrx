@@ -1,5 +1,5 @@
-import { shortcutService } from "@/core/services/web/shortcutService.web.ts";
-import { workspaceActionTooltipClass } from "@/core/services/web/workspaceActionTooltip.web.ts";
+import { shortcutService } from "@/core/services/shortcutService.ts";
+import { workspaceActionTooltipClass } from "@/core/services/workspaceActionTooltip.ts";
 
 let nextTooltipId = 0;
 

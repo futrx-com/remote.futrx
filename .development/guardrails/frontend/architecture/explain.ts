@@ -123,7 +123,7 @@ const ENTRIES: Entry[] = [
   {
     pattern: /^services hold no state \((?:let )?(.+)\)$/,
     section: "Modules",
-    quote: "Keep services free of mutable state, Preact, and Zustand.",
+    quote: "Keep services free of mutable state, React, and Zustand.",
     explain: ([, name]) => ({
       title: `Service keeps state in \`${name}\``,
       why: `\`${name}\` keeps a value between calls, so the service is no longer stateless. A service must behave the same on every call.`,
@@ -133,18 +133,18 @@ const ENTRIES: Entry[] = [
   {
     pattern: /^services stay free of (\S+)$/,
     section: "Modules",
-    quote: "Keep services free of mutable state, Preact, and Zustand.",
+    quote: "Keep services free of mutable state, React, and Zustand.",
     explain: ([, library]) => ({
       title: `Service imports \`${library}\``,
-      why: "Services are plain TypeScript, so they work without Preact or Zustand.",
-      fix: "Move the Preact or Zustand code into a hook or `state/`, and keep the service plain.",
+      why: "Services are plain TypeScript, so they work without React or Zustand.",
+      fix: "Move the React or Zustand code into a hook or `state/`, and keep the service plain.",
     }),
   },
   {
     pattern: /^ui\/ holds only \.tsx$/,
     section: "Modules",
     quote:
-      "Reusable Preact components and effects tied to their rendering or lifecycle. Use `.tsx` files.",
+      "Reusable React components and effects tied to their rendering or lifecycle. Use `.tsx` files.",
     explain: () => ({
       title: "Non-component file in `ui/`",
       why: "`ui/` holds only `.tsx` components.",

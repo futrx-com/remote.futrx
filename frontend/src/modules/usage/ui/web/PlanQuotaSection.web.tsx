@@ -2,8 +2,8 @@ import type {
   PlanQuotaAccount,
   PlanQuotaWindow,
   QuotaTone,
-} from "@/modules/usage/models/planQuota.web.ts";
-import { usePlanQuota } from "@/modules/usage/hooks/usePlanQuota.web.ts";
+} from "@/modules/usage/models/planQuota.ts";
+import { usePlanQuota } from "@/modules/usage/hooks/usePlanQuota.ts";
 import { Loader } from "@/core/ui/web/icons.web.tsx";
 
 const PLAN_QUOTA_TONE_TEXT_CLASSES: Record<QuotaTone, string> = {
@@ -31,20 +31,20 @@ export function PlanQuotaSection() {
   if (!loading && providers.length === 0) return null;
 
   return (
-    <section class="space-y-3">
+    <section className="space-y-3">
       <header>
-        <h2 class="text-base font-semibold text-ink-50">Plan limits</h2>
-        <p class="mt-1 text-[13px] text-ink-300">
+        <h2 className="text-base font-semibold text-ink-50">Plan limits</h2>
+        <p className="mt-1 text-[13px] text-ink-300">
           Limits reported by your connected subscription accounts.
         </p>
       </header>
       <div>
         {loading && providers.length === 0 ? (
-          <div class="flex items-center gap-2 text-[12px] text-ink-400">
-            <Loader class="w-3.5 h-3.5 animate-spin" /> Reading plan limits…
+          <div className="flex items-center gap-2 text-[12px] text-ink-400">
+            <Loader className="w-3.5 h-3.5 animate-spin" /> Reading plan limits…
           </div>
         ) : (
-          <ul class="grid gap-3">
+          <ul className="grid gap-3">
             {providers.flatMap((provider) =>
               provider.accounts.map((account) => (
                 <AccountPlan
@@ -69,25 +69,29 @@ function AccountPlan({
   providerLabel: string;
 }) {
   return (
-    <li class="min-w-0 rounded-lg border border-line bg-surface p-4">
-      <h3 class="mb-2 text-sm font-semibold text-ink-50">{providerLabel}</h3>
+    <li className="min-w-0 rounded-lg border border-line bg-surface p-4">
+      <h3 className="mb-2 text-sm font-semibold text-ink-50">
+        {providerLabel}
+      </h3>
       {account.label && (
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span class="truncate text-[12px] font-medium text-ink-200">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="truncate text-[12px] font-medium text-ink-200">
             {account.label}
           </span>
           {account.active && (
-            <span class="rounded-full bg-accent-green/10 px-2 py-0.5 text-[10px] font-medium text-accent-green">
+            <span className="rounded-full bg-accent-green/10 px-2 py-0.5 text-[10px] font-medium text-accent-green">
               Active
             </span>
           )}
           {account.detail && (
-            <span class="break-all text-xs text-ink-300">{account.detail}</span>
+            <span className="break-all text-xs text-ink-300">
+              {account.detail}
+            </span>
           )}
         </div>
       )}
       {account.error && (
-        <p class="mt-1 text-[11px] text-accent-red">
+        <p className="mt-1 text-[11px] text-accent-red">
           Couldn't read current limits: {account.error}
         </p>
       )}
@@ -108,16 +112,16 @@ function AccountPlan({
 function WindowRow({ window }: { window: PlanQuotaWindow }) {
   const toneClass = PLAN_QUOTA_TONE_TEXT_CLASSES[window.tone];
   return (
-    <div class="mt-3 first:mt-0">
-      <div class="flex items-baseline justify-between gap-2">
-        <span class="text-[13px] text-ink-200">{window.label}</span>
-        <span class={`text-[12px] font-medium tabular-nums ${toneClass}`}>
+    <div className="mt-3 first:mt-0">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[13px] text-ink-200">{window.label}</span>
+        <span className={`text-[12px] font-medium tabular-nums ${toneClass}`}>
           {window.value}
         </span>
       </div>
       {window.barPercent != null && (
         <div
-          class="mt-2 h-2 overflow-hidden rounded-full bg-tint-strong"
+          className="mt-2 h-2 overflow-hidden rounded-full bg-tint-strong"
           role="progressbar"
           aria-label={window.label}
           aria-valuemin={0}
@@ -126,7 +130,7 @@ function WindowRow({ window }: { window: PlanQuotaWindow }) {
           aria-valuetext={window.value}
         >
           <div
-            class={`h-full rounded-full bg-current ${toneClass}`}
+            className={`h-full rounded-full bg-current ${toneClass}`}
             style={{
               width: `${Math.max(0, Math.min(100, window.barPercent))}%`,
             }}
@@ -134,7 +138,7 @@ function WindowRow({ window }: { window: PlanQuotaWindow }) {
         </div>
       )}
       {(window.reset || window.updated) && (
-        <p class="mt-0.5 text-[11px] text-ink-400">
+        <p className="mt-0.5 text-[11px] text-ink-400">
           {window.reset && (
             <span title={window.resetIn || undefined}>{window.reset}</span>
           )}

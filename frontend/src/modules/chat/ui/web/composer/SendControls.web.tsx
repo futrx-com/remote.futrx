@@ -17,24 +17,24 @@ export function SendControls({
   // brings the queue button back beside it.
   const showSubmit = !streaming || hasContent;
   return (
-    <div class="codex-send-controls flex flex-none items-center gap-1.5">
+    <div className="codex-send-controls flex flex-none items-center gap-1.5">
       {streaming && (
         <button
           type="button"
           onClick={onCancel}
-          class="codex-cancel-button pressable grid h-9 w-9 flex-none place-items-center rounded-full
+          className="codex-cancel-button pressable grid h-9 w-9 flex-none place-items-center rounded-full
                  bg-ink-50 text-canvas hover:opacity-90"
           aria-label="Cancel"
           title="Stop generating (Esc)"
         >
-          <Square class="h-3 w-3 fill-current" />
+          <Square className="h-3 w-3 fill-current" />
         </button>
       )}
       {showSubmit && (
         <button
           type="submit"
           disabled={!canSend}
-          class="codex-send-button pressable grid h-9 w-9 flex-none place-items-center rounded-full
+          className="codex-send-button pressable grid h-9 w-9 flex-none place-items-center rounded-full
                  hover:brightness-110"
           aria-label={streaming ? "Queue prompt" : "Send"}
           title={
@@ -47,7 +47,11 @@ export function SendControls({
                 : "Send"
           }
         >
-          {streaming ? <Clock class="h-4 w-4" /> : <ArrowUp class="h-4 w-4" />}
+          {streaming ? (
+            <Clock className="h-4 w-4" />
+          ) : (
+            <ArrowUp className="h-4 w-4" />
+          )}
         </button>
       )}
     </div>

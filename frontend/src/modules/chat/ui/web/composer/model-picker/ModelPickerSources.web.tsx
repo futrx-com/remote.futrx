@@ -1,6 +1,6 @@
 import { Loader, Lock, RotateCcw, Star } from "@/core/ui/web/icons.web.tsx";
 import { ProviderIcon } from "@/core/ui/web/ProviderIcon.web.tsx";
-import type { ModelPickerView } from "@/modules/chat/models/modelPicker.web.ts";
+import type { ModelPickerView } from "@/modules/chat/models/modelPicker.ts";
 import type { ComposerProviderOption } from "@/modules/harnesses/models/harnessCapabilities.ts";
 
 export function ModelPickerSources({
@@ -19,16 +19,19 @@ export function ModelPickerSources({
   onRefresh: () => Promise<void>;
 }) {
   return (
-    <nav class="model-picker-sources no-scrollbar" aria-label="Model sources">
+    <nav
+      className="model-picker-sources no-scrollbar"
+      aria-label="Model sources"
+    >
       <button
         type="button"
-        class="model-picker-source"
+        className="model-picker-source"
         aria-pressed={!searching && view.kind === "favorites"}
         onClick={() => onShow({ kind: "favorites" })}
         aria-label="Favorite models"
         title="Favorite models"
       >
-        <Star class="h-5 w-5" aria-hidden="true" />
+        <Star className="h-5 w-5" aria-hidden="true" />
         <span>Favorites</span>
       </button>
       {[...providerOptions]
@@ -39,7 +42,7 @@ export function ModelPickerSources({
           <button
             key={option.value}
             type="button"
-            class="model-picker-source"
+            className="model-picker-source"
             aria-pressed={
               !searching &&
               view.kind === "provider" &&
@@ -55,11 +58,11 @@ export function ModelPickerSources({
                 : option.label
             }
           >
-            <ProviderIcon provider={option.value} class="h-5 w-5" />
-            <span class="max-w-full truncate">{option.label}</span>
+            <ProviderIcon provider={option.value} className="h-5 w-5" />
+            <span className="max-w-full truncate">{option.label}</span>
             {option.disabled && (
               <Lock
-                class="absolute top-1 right-1 h-2.5 w-2.5"
+                className="absolute top-1 right-1 h-2.5 w-2.5"
                 aria-hidden="true"
               />
             )}
@@ -67,16 +70,19 @@ export function ModelPickerSources({
         ))}
       <button
         type="button"
-        class="model-picker-source ml-auto disabled:opacity-50 md:ml-0 md:mt-auto"
+        className="model-picker-source ml-auto disabled:opacity-50 md:ml-0 md:mt-auto"
         onClick={() => void onRefresh()}
         disabled={refreshing}
         aria-label={refreshing ? "Refreshing models" : "Refresh models"}
         title={refreshing ? "Refreshing models" : "Refresh models"}
       >
         {refreshing ? (
-          <Loader class="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+          <Loader
+            className="h-4 w-4 motion-safe:animate-spin"
+            aria-hidden="true"
+          />
         ) : (
-          <RotateCcw class="h-4 w-4" aria-hidden="true" />
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />
         )}
         <span>Refresh</span>
       </button>

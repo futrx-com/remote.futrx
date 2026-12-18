@@ -1,9 +1,9 @@
-import { useState } from "preact/hooks";
+import { useState } from "react";
 import {
   DecisionButton,
   RequestDetails,
 } from "@/modules/chat/ui/web/interactions/InteractionControls.web.tsx";
-import type { InteractionFormProps } from "@/modules/chat/models/interactions.web.ts";
+import type { InteractionFormProps } from "@/modules/chat/models/interactions.ts";
 
 export function ElicitationInteractionForm({
   input,
@@ -22,7 +22,7 @@ export function ElicitationInteractionForm({
   }
 
   return (
-    <div class="space-y-3">
+    <div className="space-y-3">
       <RequestDetails input={input} />
       <textarea
         value={content}
@@ -30,11 +30,11 @@ export function ElicitationInteractionForm({
         onInput={(event) =>
           setContent((event.currentTarget as HTMLTextAreaElement).value)
         }
-        class="min-h-24 w-full rounded-control border border-line bg-canvas p-2 font-mono text-[11px] text-ink-100 outline-none focus:border-accent-blue"
+        className="min-h-24 w-full rounded-control border border-line bg-canvas p-2 font-mono text-[11px] text-ink-100 outline-none focus:border-accent-blue"
         aria-label="Elicitation response JSON"
       />
-      {error && <p class="text-[11px] text-accent-red">{error}</p>}
-      <div class="flex flex-wrap gap-2">
+      {error && <p className="text-[11px] text-accent-red">{error}</p>}
+      <div className="flex flex-wrap gap-2">
         <DecisionButton disabled={disabled} onClick={accept}>
           Accept
         </DecisionButton>

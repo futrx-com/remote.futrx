@@ -1,10 +1,10 @@
-import { useToolCall } from "@/modules/chat/hooks/useToolCall.web.ts";
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.ts";
 import { AskUserQuestion } from "@/modules/chat/ui/web/tool-calls/ask-user-question/AskUserQuestion.web.tsx";
 import type {
   AskInput,
   ToolCallProps,
-} from "@/modules/chat/models/toolCalls.web.ts";
-import { useTranscriptContent } from "@/modules/chat/hooks/useTranscriptContent.web.ts";
+} from "@/modules/chat/models/toolCalls.ts";
+import { useTranscriptContent } from "@/modules/chat/hooks/useTranscriptContent.ts";
 import { BashCall } from "@/modules/chat/ui/web/tool-calls/renderers/BashCall.web.tsx";
 import { EditCall } from "@/modules/chat/ui/web/tool-calls/renderers/EditCall.web.tsx";
 import { GenericCall } from "@/modules/chat/ui/web/tool-calls/renderers/GenericCall.web.tsx";
@@ -87,7 +87,7 @@ export function ToolCall(props: ToolCallProps) {
     <>
       {rendered}
       {response.error && (
-        <div class="-mt-1 mb-2 px-2 text-[11px] text-accent-red">
+        <div className="-mt-1 mb-2 px-2 text-[11px] text-accent-red">
           {response.error}
         </div>
       )}

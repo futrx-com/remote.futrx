@@ -1,0 +1,13 @@
+import { auditApi } from "@/modules/audit/transport/auditApi.ts";
+import { AuditLogService } from "@/modules/audit/state/auditLogService.ts";
+import { createAuditLogStore } from "@/modules/audit/state/auditLogStore.ts";
+
+/** Audit filters, results and in-flight request sequencing share one mount. */
+export function createAuditLog() {
+  const store = createAuditLogStore();
+  return {
+    store,
+    commands: new AuditLogService(auditApi, store),
+    exportUrl: auditApi.exportUrl,
+  };
+}

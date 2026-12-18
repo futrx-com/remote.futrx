@@ -5,9 +5,26 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "paths": {
+      "@/core/transport/http/http": [
+        "../../src/core/transport/http/mobile/http"
+      ],
+      "@/core/transport/http/apiRequest": [
+        "../../src/core/transport/http/mobile/apiRequest"
+      ],
+      "@/core/transport/socket/webSocketUrl": [
+        "../../src/core/transport/socket/mobile/webSocketUrl"
+      ],
+      "@/core/constants/runtime": ["../../src/core/constants/mobile/runtime"],
       "@/core/state/persistent/storage": [
         "../../src/core/state/persistent/mobile/storage"
       ],
+      "@/core/state/persistent/browserStorageService": [
+        "../../src/core/state/persistent/mobile/browserStorageService"
+      ],
+      "@/core/services/appLifecycleService": [
+        "../../src/core/services/mobile/appLifecycleService"
+      ],
+      "@/core/hooks/useShortcut": ["../../src/core/hooks/mobile/useShortcut"],
       "@/*": ["../../src/*"]
     },
     "moduleSuffixes": [".mobile", ""]
@@ -16,6 +33,8 @@
     "*.ts",
     "../../src/**/*.mobile.ts",
     "../../src/**/*.mobile.tsx",
+    "../../src/core/{constants,errors,hooks,models,services,state,transport}/**/*.ts",
+    "../../src/modules/*/{constants,errors,hooks,models,services,state,transport}/**/*.ts",
     "../../src/screens/*/ui/mobile/**/*",
     "../../src/modules/*/ui/mobile/**/*",
     "../../src/core/ui/mobile/**/*",

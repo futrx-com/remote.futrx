@@ -1,7 +1,8 @@
+import type { SyntheticEvent } from "react";
 import { ZoomViewport } from "@/modules/chat/ui/web/files/ZoomViewport.web.tsx";
 import type { MediaViewerItem } from "@/core/models/workspaceFiles.ts";
-import { useMediaViewer } from "@/modules/chat/hooks/useMediaViewer.web.ts";
-import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
+import { useMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
+import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import { Download, ExternalLink, X } from "@/core/ui/web/icons.web.tsx";
 import { SafeArea } from "@/core/ui/web/SafeArea.web.tsx";
 
@@ -19,47 +20,47 @@ export function MediaViewerOverlay() {
   return (
     <SafeArea
       edges={["left", "right", "bottom"]}
-      class="media-viewer safe-top fixed inset-0 z-[70] bg-black/65 backdrop-blur-[2px] flex flex-col"
+      className="media-viewer safe-top fixed inset-0 z-[70] bg-black/65 backdrop-blur-[2px] flex flex-col"
       role="dialog"
       aria-modal="true"
       aria-label={item.name}
       onClick={() => close()}
     >
       <header
-        class="mobile-fixed-header flex-none flex justify-end items-center gap-1.5 p-3"
+        className="mobile-fixed-header flex-none flex justify-end items-center gap-1.5 p-3"
         onClick={(event) => event.stopPropagation()}
       >
         <a
           href={item.url}
           target="_blank"
           rel="noopener noreferrer"
-          class="size-9 rounded-full bg-neutral-800/95 hover:bg-neutral-700 text-white grid place-items-center"
+          className="size-9 rounded-full bg-neutral-800/95 hover:bg-neutral-700 text-white grid place-items-center"
           title="Open in new tab"
           aria-label="Open media in new tab"
         >
-          <ExternalLink class="w-4 h-4" />
+          <ExternalLink className="w-4 h-4" />
         </a>
         <a
           href={item.url}
           download={item.name}
-          class="size-9 rounded-full bg-neutral-800/95 hover:bg-neutral-700 text-white grid place-items-center"
+          className="size-9 rounded-full bg-neutral-800/95 hover:bg-neutral-700 text-white grid place-items-center"
           title={`Download ${item.name}`}
           aria-label={`Download ${item.name}`}
         >
-          <Download class="w-4 h-4" />
+          <Download className="w-4 h-4" />
         </a>
         <button
           type="button"
-          class="size-9 rounded-full bg-neutral-800/95 hover:bg-neutral-700 text-white grid place-items-center"
+          className="size-9 rounded-full bg-neutral-800/95 hover:bg-neutral-700 text-white grid place-items-center"
           aria-label="Close media viewer"
           title="Close viewer"
           onClick={close}
         >
-          <X class="size-4" />
+          <X className="size-4" />
         </button>
       </header>
 
-      <div class="flex-1 min-h-0 flex items-center justify-center px-3 pb-12">
+      <div className="flex-1 min-h-0 flex items-center justify-center px-3 pb-12">
         <MediaContent item={item} />
       </div>
     </SafeArea>
@@ -67,7 +68,7 @@ export function MediaViewerOverlay() {
 }
 
 function MediaContent({ item }: { item: MediaViewerItem }) {
-  const stop = (event: Event) => event.stopPropagation();
+  const stop = (event: SyntheticEvent) => event.stopPropagation();
   switch (item.kind) {
     case "image":
       return (
@@ -75,7 +76,7 @@ function MediaContent({ item }: { item: MediaViewerItem }) {
           <img
             src={item.url}
             alt={item.name}
-            class="max-w-full max-h-full object-contain rounded-2xl shadow-2xl"
+            className="max-w-full max-h-full object-contain rounded-2xl shadow-2xl"
             onClick={stop}
           />
         </ZoomViewport>
@@ -87,20 +88,23 @@ function MediaContent({ item }: { item: MediaViewerItem }) {
           controls
           autoPlay
           playsInline
-          class="w-full h-full object-contain rounded-2xl shadow-2xl bg-black"
+          className="w-full h-full object-contain rounded-2xl shadow-2xl bg-black"
           onClick={stop}
         />
       );
     case "audio":
       return (
         <div
-          class="w-[440px] max-w-[86vw] rounded-lg border border-line bg-surface p-4 shadow-2xl"
+          className="w-[440px] max-w-[86vw] rounded-lg border border-line bg-surface p-4 shadow-2xl"
           onClick={stop}
         >
-          <div class="mb-3 truncate text-[13px] text-ink-100" title={item.name}>
+          <div
+            className="mb-3 truncate text-[13px] text-ink-100"
+            title={item.name}
+          >
             {item.name}
           </div>
-          <audio src={item.url} controls autoPlay class="w-full" />
+          <audio src={item.url} controls autoPlay className="w-full" />
         </div>
       );
     case "pdf":
@@ -108,7 +112,7 @@ function MediaContent({ item }: { item: MediaViewerItem }) {
         <iframe
           src={item.url}
           title={item.name}
-          class="w-[920px] max-w-[92vw] h-full min-h-0 rounded-md bg-white shadow-2xl"
+          className="w-[920px] max-w-[92vw] h-full min-h-0 rounded-md bg-white shadow-2xl"
           onClick={stop}
         />
       );

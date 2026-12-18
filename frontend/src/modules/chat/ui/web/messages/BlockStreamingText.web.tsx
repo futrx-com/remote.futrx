@@ -1,5 +1,5 @@
-import { useBlockParser } from "@/modules/chat/hooks/useBlockParser.web.ts";
-import { useMemo, useRef } from "preact/hooks";
+import { useBlockParser } from "@/modules/chat/hooks/useBlockParser.ts";
+import { useMemo, useRef } from "react";
 import { MarkdownBlocks } from "@/modules/chat/ui/web/markdown/Markdown.web.tsx";
 
 interface BlockStreamingTextProps {

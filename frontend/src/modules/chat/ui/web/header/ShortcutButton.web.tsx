@@ -1,8 +1,8 @@
-import { useRef } from "preact/hooks";
+import { useRef } from "react";
 import { CloseButton } from "@/core/ui/web/CloseButton.web.tsx";
-import { useShortcutRules } from "@/core/hooks/web/useShortcutRules.web.ts";
+import { useShortcutRules } from "@/core/hooks/useShortcutRules.ts";
 import type { ChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
-import { useOpenCommandPalette } from "@/modules/workspace/hooks/useOpenCommandPalette.web.ts";
+import { useOpenCommandPalette } from "@/modules/workspace/hooks/useOpenCommandPalette.ts";
 
 export function ShortcutButton({
   find,
@@ -23,15 +23,15 @@ export function ShortcutButton({
         title="Keyboard shortcuts"
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
-        class="hidden h-8 w-8 flex-none place-items-center rounded-control text-ink-300 transition-colors hover:bg-tint-strong hover:text-ink-50 md:grid"
+        className="hidden h-8 w-8 flex-none place-items-center rounded-control text-ink-300 transition-colors hover:bg-tint-strong hover:text-ink-50 md:grid"
       >
         <svg
           viewBox="0 0 24 24"
-          class="size-5"
+          className="size-5"
           fill="none"
           stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
+          strokeWidth="1.6"
+          strokeLinecap="round"
           aria-hidden="true"
         >
           <rect x="2" y="5" width="20" height="14" rx="3" />
@@ -41,19 +41,23 @@ export function ShortcutButton({
       <dialog
         ref={dialog}
         aria-label="Keyboard shortcuts"
-        class="theme-menu-surface m-auto max-h-[85dvh] w-[min(28rem,92vw)] overflow-y-auto rounded-[14px] border border-line bg-ink-800 p-0 text-ink-50 shadow-2xl backdrop:bg-black/55"
+        className="theme-menu-surface m-auto max-h-[85dvh] w-[min(28rem,92vw)] overflow-y-auto rounded-[14px] border border-line bg-ink-800 p-0 text-ink-50 shadow-2xl backdrop:bg-black/55"
         onClick={(event) => {
           if (event.target === event.currentTarget) close();
         }}
         onKeyDown={(event) => {
-          if (shortcutService.isDismiss(event)) event.stopPropagation();
-          if (shortcutService.isFind(event) || shortcutService.isPalette(event))
+          if (shortcutService.isDismiss(event.nativeEvent))
+            event.stopPropagation();
+          if (
+            shortcutService.isFind(event.nativeEvent) ||
+            shortcutService.isPalette(event.nativeEvent)
+          )
             close();
         }}
       >
-        <div class="p-5">
-          <div class="flex items-center justify-between">
-            <h2 class="text-[15px] font-semibold">Keyboard shortcuts</h2>
+        <div className="p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold">Keyboard shortcuts</h2>
             <CloseButton onClick={close} />
           </div>
           <ShortcutGroups
@@ -130,8 +134,10 @@ function ShortcutGroups({
   return (
     <>
       {groups.map((group) => (
-        <section key={group.title} class="mt-4 border-t border-line pt-3">
-          <h3 class="mb-1 text-xs font-medium text-ink-400">{group.title}</h3>
+        <section key={group.title} className="mt-4 border-t border-line pt-3">
+          <h3 className="mb-1 text-xs font-medium text-ink-400">
+            {group.title}
+          </h3>
           {group.rows.map(([label, keys, action]) => {
             const content = (
               <>
@@ -139,7 +145,7 @@ function ShortcutGroups({
                   {label}
                   {action && <span aria-hidden="true"> →</span>}
                 </span>
-                <kbd class="shrink-0 rounded-md border border-line bg-tint px-1.5 py-0.5 font-sans text-xs text-ink-300">
+                <kbd className="shrink-0 rounded-md border border-line bg-tint px-1.5 py-0.5 font-sans text-xs text-ink-300">
                   {keys}
                 </kbd>
               </>
@@ -150,7 +156,7 @@ function ShortcutGroups({
               <button
                 key={label}
                 type="button"
-                class={
+                className={
                   row +
                   " -mx-2 w-[calc(100%+1rem)] rounded-md px-2 py-1 text-left hover:bg-tint-strong"
                 }
@@ -159,7 +165,7 @@ function ShortcutGroups({
                 {content}
               </button>
             ) : (
-              <div key={label} class={row}>
+              <div key={label} className={row}>
                 {content}
               </div>
             );

@@ -17,11 +17,11 @@ export function AccountMenu({
 }) {
   const waiting = items.some((item) => item.badge);
   const avatar = (
-    <span class="relative grid h-7 w-7 flex-none place-items-center rounded-full bg-tint-strong text-xs font-semibold text-ink-200">
+    <span className="relative grid h-7 w-7 flex-none place-items-center rounded-full bg-tint-strong text-xs font-semibold text-ink-200">
       {(email[0] || "?").toUpperCase()}
       {waiting && (
         <span
-          class="absolute -end-0.5 -top-0.5 size-2 rounded-full bg-accent-blue ring-2 ring-app"
+          className="absolute -end-0.5 -top-0.5 size-2 rounded-full bg-accent-blue ring-2 ring-app"
           aria-hidden="true"
         />
       )}
@@ -34,7 +34,7 @@ export function AccountMenu({
       header={compact ? email : undefined}
       items={items}
       openAbove
-      class={
+      className={
         compact
           ? "pressable grid h-8 w-8 flex-none place-items-center rounded-lg hover:bg-tint-strong"
           : "sidebar-nav-item pressable aria-expanded:bg-tint-strong"
@@ -45,11 +45,11 @@ export function AccountMenu({
         ) : (
           <>
             {avatar}
-            <span class="min-w-0 flex-1 truncate font-normal text-ink-300">
+            <span className="min-w-0 flex-1 truncate font-normal text-ink-300">
               {email}
             </span>
             <ChevronDown
-              class="h-3.5 w-3.5 flex-none rotate-180 text-ink-200"
+              className="h-3.5 w-3.5 flex-none rotate-180 text-ink-200"
               aria-hidden="true"
             />
           </>

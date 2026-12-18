@@ -1,6 +1,6 @@
-import { useToolCall } from "@/modules/chat/hooks/useToolCall.web.ts";
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.ts";
 import { TerminalIcon } from "@/core/ui/web/icons.web.tsx";
-import type { ToolCallProps } from "@/modules/chat/models/toolCalls.web.ts";
+import type { ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
 import { CodeBlock } from "@/modules/chat/ui/web/tool-calls/CodeBlock.web.tsx";
 import { ToolShell } from "@/modules/chat/ui/web/tool-calls/ToolShell.web.tsx";
 import { DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS } from "@/modules/chat/constants/chat.ts";
@@ -19,24 +19,28 @@ export function GenericCall({
 
   return (
     <ToolShell
-      icon={<TerminalIcon class="w-4 h-4" />}
-      label={<span class="text-ink-300">{name}</span>}
+      icon={<TerminalIcon className="w-4 h-4" />}
+      label={<span className="text-ink-300">{name}</span>}
       status={status}
       isError={isError}
       revealSignal={outputExpanded}
       onOpen={onOpen}
       loadingResponse={loadingResponse}
     >
-      <div class="divide-y divide-ink-500">
+      <div className="divide-y divide-ink-500">
         {input && Object.keys(input).length > 0 && (
           <div>
-            <div class="px-3 py-1 text-[11px] text-ink-300 bg-tint">Input</div>
+            <div className="px-3 py-1 text-[11px] text-ink-300 bg-tint">
+              Input
+            </div>
             <CodeBlock text={JSON.stringify(input, null, 2)} lang="json" />
           </div>
         )}
         {output && (
           <div>
-            <div class="px-3 py-1 text-[11px] text-ink-300 bg-tint">Output</div>
+            <div className="px-3 py-1 text-[11px] text-ink-300 bg-tint">
+              Output
+            </div>
             <CodeBlock
               text={
                 outputExpanded

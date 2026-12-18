@@ -1,6 +1,7 @@
 package main
 
 import (
+	pushexpo "github.com/futrx-com/remote.futrx.com/internal/modules/push/integration/expo"
 	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/modules/push/integration/webpush"
 	pushservice "github.com/futrx-com/remote.futrx.com/internal/modules/push/service"
 	pushtransport "github.com/futrx-com/remote.futrx.com/internal/modules/push/transport"
@@ -29,7 +30,11 @@ func newPush(dataDir, baseURL string) (*pushservice.Service, error) {
 			if err != nil {
 				return nil, err
 			}
-			return pushwebpush.NewClient(key, baseURL, pushwebpush.NewSafeHTTPClient())
+			web, err := pushwebpush.NewClient(key, baseURL, pushwebpush.NewSafeHTTPClient())
+			if err != nil {
+				return nil, err
+			}
+			return pushexpo.NewClient(web, baseURL), nil
 		},
 	)
 }

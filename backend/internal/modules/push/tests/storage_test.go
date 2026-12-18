@@ -497,3 +497,54 @@ func TestVAPIDKeysRefuseAKeyTheyCannotPersist(t *testing.T) {
 		t.Fatalf("VAPIDKeys() = %q, %q, %v; want a write error and no key", private, public, err)
 	}
 }
+
+func TestExpoRegistrationFollowsCurrentAccount(t *testing.T) {
+	ctx := context.Background()
+	store, err := storage.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	native := push.Subscription{Transport: push.ExpoTransport, Endpoint: "ExponentPushToken[test-device]"}
+	browser := storedSubscription("https://push.example.org/browser", 1)
+	if err := store.Save(ctx, "first@example.org", browser); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(ctx, "first@example.org", native); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(ctx, "second@example.org", native); err != nil {
+		t.Fatal(err)
+	}
+	first, err := store.List(ctx, "first@example.org")
+	if err != nil || len(first) != 1 || first[0].Endpoint != browser.Endpoint {
+		t.Fatalf("first account devices: %v, %v", first, err)
+	}
+	second, err := store.List(ctx, "second@example.org")
+	if err != nil || len(second) != 1 || second[0].Endpoint != native.Endpoint {
+		t.Fatalf("second account devices: %v, %v", second, err)
+	}
+	if err := store.Delete(ctx, "second@example.org", native.Endpoint); err != nil {
+		t.Fatal(err)
+	}
+	first, err = store.List(ctx, "first@example.org")
+	if err != nil || len(first) != 1 || first[0].Endpoint != browser.Endpoint {
+		t.Fatalf("retired account device reappeared: %v, %v", first, err)
+	}
+}
+
+func TestExpoRegistrationRejectsArbitraryTargets(t *testing.T) {
+	valid := push.Subscription{Transport: push.ExpoTransport, Endpoint: "ExpoPushToken[abc-123_XYZ]"}
+	if err := valid.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []push.Subscription{
+		{Transport: push.ExpoTransport, Endpoint: "https://example.org"},
+		{Transport: push.ExpoTransport, Endpoint: "ExpoPushToken[abc]suffix"},
+		{Transport: push.ExpoTransport, Endpoint: "ExpoPushToken[abc]", Auth: "extra"},
+		{Transport: "unknown", Endpoint: "ExpoPushToken[abc]"},
+	} {
+		if err := invalid.Validate(); !errors.Is(err, push.ErrInvalidEndpoint) {
+			t.Fatalf("expected invalid endpoint, got %v", err)
+		}
+	}
+}

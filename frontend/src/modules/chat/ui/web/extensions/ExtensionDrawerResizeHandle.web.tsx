@@ -1,3 +1,4 @@
+import type { PointerEvent as ReactPointerEvent } from "react";
 export function ExtensionDrawerResizeHandle({
   title,
   resizing,
@@ -5,13 +6,13 @@ export function ExtensionDrawerResizeHandle({
 }: {
   title: string;
   resizing: boolean;
-  onPointerDown: (event: PointerEvent) => void;
+  onPointerDown: (event: ReactPointerEvent) => void;
 }) {
   return (
     <button
       type="button"
       onPointerDown={onPointerDown}
-      class="pane-resize-handle hidden sm:block"
+      className="pane-resize-handle hidden sm:block"
       data-resizing={resizing ? "true" : "false"}
       title={`Drag to resize ${title}`}
       aria-label={`Resize ${title}`}

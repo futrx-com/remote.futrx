@@ -4,14 +4,14 @@ import type {
   RbacAssignmentInput,
   RbacAssignmentTarget,
   RbacDefinition,
-} from "@/modules/permissions/models/rbac.web.ts";
-import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.web.ts";
-import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
+} from "@/modules/permissions/models/rbac.ts";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AddAssignmentForm } from "@/modules/permissions/ui/web/AddAssignmentForm.web.tsx";
 import {
   INERT_PERMISSION_LABEL,
   PERMISSIONS_EMPTY_COPY,
-} from "@/modules/permissions/constants/permissions.web.ts";
+} from "@/modules/permissions/constants/permissions.ts";
 import {
   EffectBadge,
   PermissionBadge,
@@ -75,13 +75,13 @@ export function AssignmentsList({
         assignments.map((assignment) => (
           <PermissionsRow key={assignment.id}>
             <span
-              class="text-[12.5px] text-ink-50 truncate"
+              className="text-[12.5px] text-ink-50 truncate"
               title={assignment.userEmail}
             >
               {assignment.userEmail}
             </span>
             <span
-              class="font-mono text-[12px] text-ink-200 truncate"
+              className="font-mono text-[12px] text-ink-200 truncate"
               title={assignment.permission}
             >
               {assignment.permission}
@@ -93,7 +93,7 @@ export function AssignmentsList({
                 {INERT_PERMISSION_LABEL}
               </PermissionBadge>
             )}
-            <div class="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex items-center gap-1">
               <RemoveButton
                 onClick={() => void remove(assignment)}
                 label="Remove assignment"

@@ -1,6 +1,7 @@
+import type { CSSProperties, HTMLAttributes } from "react";
 import { useSafeAreaInsets } from "@/core/hooks/web/useSafeAreaInsets.web.ts";
 import type { SafeAreaEdge } from "@/core/hooks/web/useSafeAreaInsets.web.ts";
-import type { ComponentChildren, JSX } from "preact";
+import { type ReactNode } from "react";
 
 /**
  * A container that pads its content clear of the device safe-area insets
@@ -24,9 +25,9 @@ export function SafeArea({
   ...rest
 }: {
   edges?: readonly SafeAreaEdge[];
-  style?: JSX.CSSProperties;
-  children?: ComponentChildren;
-} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "style">) {
+  style?: CSSProperties;
+  children?: ReactNode;
+} & Omit<HTMLAttributes<HTMLDivElement>, "style">) {
   const { safeAreaStyle } = useSafeAreaInsets();
 
   return (

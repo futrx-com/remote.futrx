@@ -1,5 +1,5 @@
 import { AgentToolList } from "@/modules/chat/ui/web/messages/CollaborationCard.web.tsx";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import {
   Bot,
   Terminal,
@@ -51,28 +51,28 @@ function TaskRow({
           ? "text-accent-red"
           : "text-accent-yellow";
   return (
-    <div class="border-t border-line">
+    <div className="border-t border-line">
       <button
         type="button"
-        class="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-tint"
+        className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-tint"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
         <Icon
-          class={`h-4 w-4 flex-none ${color} ${task.status === "running" ? "animate-spin" : ""}`}
+          className={`h-4 w-4 flex-none ${color} ${task.status === "running" ? "animate-spin" : ""}`}
         />
-        <span class="min-w-0 flex-1">
-          <span class="block truncate text-[13px] font-medium text-ink-100">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-medium text-ink-100">
             {task.title}
           </span>
-          <span class="flex items-center gap-1.5 text-[11px] text-ink-400">
+          <span className="flex items-center gap-1.5 text-[11px] text-ink-400">
             {agent ? (
-              <Bot class="h-3.5 w-3.5" />
+              <Bot className="h-3.5 w-3.5" />
             ) : (
-              <Terminal class="h-3.5 w-3.5" />
+              <Terminal className="h-3.5 w-3.5" />
             )}
             {agent ? "Subagent" : task.kind === "shell" ? "Shell" : "Task"} ·{" "}
-            <span class={`capitalize ${color}`}>{task.status}</span>
+            <span className={`capitalize ${color}`}>{task.status}</span>
             {task.tools?.length
               ? " · " +
                 task.tools.length +
@@ -80,10 +80,10 @@ function TaskRow({
               : null}
           </span>
         </span>
-        <span class="text-[11px] tabular-nums text-ink-400">
+        <span className="text-[11px] tabular-nums text-ink-400">
           {elapsed(task, now)}
         </span>
-        <span class="rounded-md border border-line px-2 py-1 text-[11px] text-ink-200">
+        <span className="rounded-md border border-line px-2 py-1 text-[11px] text-ink-200">
           {open
             ? "Hide"
             : task.kind === "shell" && task.details
@@ -92,27 +92,27 @@ function TaskRow({
         </span>
       </button>
       {open && (
-        <div class="mx-3 mb-2 overflow-hidden rounded-lg bg-inset p-3 text-xs text-ink-200">
-          <p class="break-words">{task.title}</p>
+        <div className="mx-3 mb-2 overflow-hidden rounded-lg bg-inset p-3 text-xs text-ink-200">
+          <p className="break-words">{task.title}</p>
           {task.status === "unknown" && (
-            <p class="mt-1 text-accent-yellow">
+            <p className="mt-1 text-accent-yellow">
               The harness hasn’t confirmed the outcome.
             </p>
           )}
           {agent &&
             (task.tools?.length ? (
-              <div class="mt-2">
+              <div className="mt-2">
                 <AgentToolList tools={task.tools} chatId={chatId} />
               </div>
             ) : (
-              <p class="mt-2 text-ink-400">
+              <p className="mt-2 text-ink-400">
                 {task.status === "running"
                   ? "No tool calls reported yet."
                   : "No tool calls were recorded for this subagent."}
               </p>
             ))}
           {task.details && (
-            <pre class="mt-2 whitespace-pre-wrap break-words font-mono text-[11px]">
+            <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-[11px]">
               {task.details}
             </pre>
           )}
@@ -155,32 +155,32 @@ export function BackgroundTasks({
   return (
     <section
       aria-label={label}
-      class="mx-3 mb-2 overflow-hidden rounded-xl border border-line bg-surface"
+      className="mx-3 mb-2 overflow-hidden rounded-xl border border-line bg-surface"
     >
       <button
         type="button"
         aria-expanded={!collapsed}
-        class="flex w-full items-center gap-2 px-3 py-2 text-[12px] font-medium text-ink-100 hover:bg-tint"
+        className="flex w-full items-center gap-2 px-3 py-2 text-[12px] font-medium text-ink-100 hover:bg-tint"
         onClick={() => setCollapsed(!collapsed)}
       >
-        <Clock class="h-4 w-4 text-ink-300" />
+        <Clock className="h-4 w-4 text-ink-300" />
         {label}
         <span
-          class="rounded-full bg-tint-strong px-2 py-0.5 text-[11px] text-ink-300"
+          className="rounded-full bg-tint-strong px-2 py-0.5 text-[11px] text-ink-300"
           aria-live="polite"
         >
           {summary}
         </span>
         <ChevronDown
-          class={`ml-auto h-4 w-4 ${collapsed ? "" : "rotate-180"}`}
+          className={`ml-auto h-4 w-4 ${collapsed ? "" : "rotate-180"}`}
         />
       </button>
       {!collapsed && (
-        <div class="max-h-[min(30dvh,18rem)] overflow-y-auto overscroll-contain">
+        <div className="max-h-[min(30dvh,18rem)] overflow-y-auto overscroll-contain">
           {tasks.map((task, i) => (
             <div key={task.id}>
               {i === firstEarlier && (
-                <div class="border-t border-line bg-tint px-3 py-1 text-[11px] text-ink-400">
+                <div className="border-t border-line bg-tint px-3 py-1 text-[11px] text-ink-400">
                   Earlier subagents
                 </div>
               )}

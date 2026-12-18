@@ -1,12 +1,9 @@
-import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import { Select } from "@/core/ui/web/Select.web.tsx";
-import { useEffect, useRef, useState } from "preact/hooks";
-import type {
-  FacetView,
-  SortId,
-} from "@/modules/workspace/models/search.web.ts";
-import type { FilterControl } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
-import { SORT_OPTIONS } from "@/modules/workspace/constants/search.web.ts";
+import { useEffect, useRef, useState } from "react";
+import type { FacetView, SortId } from "@/modules/workspace/models/search.ts";
+import type { FilterControl } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
+import { SORT_OPTIONS } from "@/modules/workspace/constants/search.ts";
 import { DateRangeControl } from "@/modules/workspace/ui/web/search/DateRangeControl.web.tsx";
 import { FilterSection } from "@/modules/workspace/ui/web/search/FilterSection.web.tsx";
 import { MultiSelectList } from "@/modules/workspace/ui/web/search/MultiSelectList.web.tsx";
@@ -96,15 +93,15 @@ export function FilterPanelBody({
       tabIndex={-1}
       role="dialog"
       aria-label="Search filters"
-      class="flex h-full min-h-0 flex-col overflow-hidden focus:outline-none"
+      className="flex h-full min-h-0 flex-col overflow-hidden focus:outline-none"
     >
-      <header class="flex flex-none items-center gap-2 border-b border-line px-3 py-2">
-        <span class="text-[12px] font-semibold text-ink-50">Filters</span>
+      <header className="flex flex-none items-center gap-2 border-b border-line px-3 py-2">
+        <span className="text-[12px] font-semibold text-ink-50">Filters</span>
         {search.hasActiveFilters && (
           <button
             type="button"
             onClick={search.resetFilters}
-            class="rounded px-1.5 py-0.5 text-[11px] text-ink-300 hover:bg-tint-strong hover:text-ink-50 transition-colors"
+            className="rounded px-1.5 py-0.5 text-[11px] text-ink-300 hover:bg-tint-strong hover:text-ink-50 transition-colors"
           >
             Reset all
           </button>
@@ -112,14 +109,14 @@ export function FilterPanelBody({
         <button
           type="button"
           onClick={onClose}
-          class="ml-auto grid h-6 w-6 flex-none place-items-center rounded text-ink-300 hover:bg-tint-strong hover:text-ink-50 transition-colors"
+          className="ml-auto grid h-6 w-6 flex-none place-items-center rounded text-ink-300 hover:bg-tint-strong hover:text-ink-50 transition-colors"
           aria-label="Close filters"
         >
-          <X class="h-3.5 w-3.5" />
+          <X className="h-3.5 w-3.5" />
         </button>
       </header>
 
-      <div class="min-h-0 flex-1 overflow-y-auto touch-scroll scrollbar-thin px-1 py-1">
+      <div className="min-h-0 flex-1 overflow-y-auto touch-scroll scrollbar-thin px-1 py-1">
         {basicFacets.map((facet) => (
           <FacetFilterSection
             key={facet.id}
@@ -152,7 +149,7 @@ export function FilterPanelBody({
           )}
           onToggle={() => toggleSection("advanced")}
         >
-          <div class="space-y-1">
+          <div className="space-y-1">
             {advancedFacets.map((facet) => (
               <FacetFilterSection
                 key={facet.id}
@@ -166,18 +163,18 @@ export function FilterPanelBody({
         </FilterSection>
       </div>
 
-      <footer class="flex flex-none items-center gap-2 border-t border-line px-2.5 py-2">
-        <span class="text-[11.5px] text-ink-300">
+      <footer className="flex flex-none items-center gap-2 border-t border-line px-2.5 py-2">
+        <span className="text-[11.5px] text-ink-300">
           {resultCount} {plural(resultCount, "chat")}
         </span>
-        <label class="ml-auto flex items-center gap-1.5 text-[11px] text-ink-400">
+        <label className="ml-auto flex items-center gap-1.5 text-[11px] text-ink-400">
           Sort
           <Select
             value={search.sort}
             onChange={(value) => search.setSort(value as SortId)}
             ariaLabel="Sort chats"
             wrapperClass="w-auto shrink-0"
-            class="w-auto rounded-control px-1.5 text-[11px]"
+            className="w-auto rounded-control px-1.5 text-[11px]"
             options={SORT_OPTIONS.map((option) => ({
               value: option.value,
               label: option.label,
@@ -197,7 +194,7 @@ export function FilterPanel(props: {
 }) {
   return (
     <div
-      class="theme-menu-surface flex max-h-[min(70vh,32rem)] flex-col overflow-hidden rounded-card
+      className="theme-menu-surface flex max-h-[min(70vh,32rem)] flex-col overflow-hidden rounded-card
              border border-line bg-raised shadow-pop"
     >
       <FilterPanelBody {...props} />

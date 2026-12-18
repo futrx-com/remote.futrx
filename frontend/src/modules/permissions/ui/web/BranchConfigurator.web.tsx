@@ -1,10 +1,10 @@
-import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.web.ts";
-import { useState } from "preact/hooks";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
+import { useState } from "react";
 import type {
   PermissionBranch,
   PermissionEntry,
   RuleState,
-} from "@/modules/permissions/models/rbac.web.ts";
+} from "@/modules/permissions/models/rbac.ts";
 import { ChevronLeft, Lock, Search } from "@/core/ui/web/icons.web.tsx";
 
 const STATE_OPTIONS: { state: RuleState; label: string; active: string }[] = [
@@ -41,7 +41,7 @@ function StateSwitch({
     <div
       role="radiogroup"
       aria-label={`${entry.definition.key} access`}
-      class="inline-flex flex-none rounded-lg border border-line bg-tint p-0.5"
+      className="inline-flex flex-none rounded-lg border border-line bg-tint p-0.5"
     >
       {STATE_OPTIONS.map((option) => (
         <button
@@ -51,7 +51,7 @@ function StateSwitch({
           aria-checked={entry.state === option.state}
           disabled={locked}
           onClick={() => onChange(option.state)}
-          class={`h-6 rounded-md px-2 text-[11.5px] font-medium transition-colors disabled:cursor-not-allowed ${
+          className={`h-6 rounded-md px-2 text-[11.5px] font-medium transition-colors disabled:cursor-not-allowed ${
             entry.state === option.state
               ? option.active
               : "text-ink-300 hover:text-ink-100 disabled:hover:text-ink-300"
@@ -82,28 +82,31 @@ function EntryRow({
         : "border-l-transparent";
   return (
     <div
-      class={`flex items-center gap-3 rounded-md border border-line border-l-2 bg-tint px-3 py-2 ${edge}`}
+      className={`flex items-center gap-3 rounded-md border border-line border-l-2 bg-tint px-3 py-2 ${edge}`}
     >
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-1.5">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
           <span
-            class="truncate font-mono text-[12.5px] text-ink-50"
+            className="truncate font-mono text-[12.5px] text-ink-50"
             title={entry.definition.key}
           >
             {entry.action}
           </span>
           {entry.customized && (
             <span
-              class="h-1.5 w-1.5 flex-none rounded-full bg-accent-blue"
+              className="h-1.5 w-1.5 flex-none rounded-full bg-accent-blue"
               title="Changed from saved"
             />
           )}
           {!entry.editable && (
-            <Lock class="h-3 w-3 flex-none text-ink-400" aria-label="Locked" />
+            <Lock
+              className="h-3 w-3 flex-none text-ink-400"
+              aria-label="Locked"
+            />
           )}
         </div>
         <div
-          class="truncate text-[11.5px] text-ink-300"
+          className="truncate text-[11.5px] text-ink-300"
           title={entry.definition.description}
         >
           {entry.state === "inherit"
@@ -140,28 +143,28 @@ export function BranchConfigurator({
     .filter((category) => category.entries.length > 0);
 
   return (
-    <section class="branch-card-flip flex flex-col gap-3 rounded-card border border-accent-blue/40 bg-surface p-4">
-      <header class="flex flex-wrap items-center gap-2">
+    <section className="branch-card-flip flex flex-col gap-3 rounded-card border border-accent-blue/40 bg-surface p-4">
+      <header className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={onBack}
-          class="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] text-ink-300 transition-colors hover:bg-tint-strong hover:text-ink-100"
+          className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] text-ink-300 transition-colors hover:bg-tint-strong hover:text-ink-100"
         >
-          <ChevronLeft class="h-3.5 w-3.5" /> All branches
+          <ChevronLeft className="h-3.5 w-3.5" /> All branches
         </button>
-        <h3 class="text-[14.5px] font-semibold capitalize text-ink-50">
+        <h3 className="text-[14.5px] font-semibold capitalize text-ink-50">
           {label}
         </h3>
-        <span class="text-[12px] text-ink-300">
+        <span className="text-[12px] text-ink-300">
           {branch.allowed} allowed · {branch.denied} denied · {branch.total}{" "}
           total
         </span>
-        <div class="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1">
           <button
             type="button"
             disabled={disabled}
             onClick={() => onSetBranch("allow")}
-            class="h-7 rounded-md px-2 text-[11.5px] text-ink-300 hover:bg-tint-strong hover:text-accent-green disabled:opacity-50"
+            className="h-7 rounded-md px-2 text-[11.5px] text-ink-300 hover:bg-tint-strong hover:text-accent-green disabled:opacity-50"
           >
             Allow all
           </button>
@@ -169,33 +172,33 @@ export function BranchConfigurator({
             type="button"
             disabled={disabled}
             onClick={() => onSetBranch("inherit")}
-            class="h-7 rounded-md px-2 text-[11.5px] text-ink-300 hover:bg-tint-strong hover:text-ink-100 disabled:opacity-50"
+            className="h-7 rounded-md px-2 text-[11.5px] text-ink-300 hover:bg-tint-strong hover:text-ink-100 disabled:opacity-50"
           >
             Reset all
           </button>
         </div>
       </header>
-      <label class="flex items-center gap-2 rounded-lg border border-line bg-tint px-2.5">
-        <Search class="h-3.5 w-3.5 flex-none text-ink-400" />
+      <label className="flex items-center gap-2 rounded-lg border border-line bg-tint px-2.5">
+        <Search className="h-3.5 w-3.5 flex-none text-ink-400" />
         <input
           value={query}
           onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
           placeholder={`Filter ${label} permissions`}
           aria-label="Filter permissions"
-          autocomplete="off"
-          spellcheck={false}
-          class="h-8 w-full bg-transparent text-[12.5px] text-ink-100 outline-none placeholder:text-ink-400"
+          autoComplete="off"
+          spellCheck={false}
+          className="h-8 w-full bg-transparent text-[12.5px] text-ink-100 outline-none placeholder:text-ink-400"
         />
       </label>
-      <div class="flex max-h-[46vh] flex-col gap-3 overflow-y-auto pr-1">
+      <div className="flex max-h-[46vh] flex-col gap-3 overflow-y-auto pr-1">
         {categories.length === 0 && (
-          <div class="py-4 text-center text-[12.5px] text-ink-300">
+          <div className="py-4 text-center text-[12.5px] text-ink-300">
             No permissions match.
           </div>
         )}
         {categories.map((category) => (
-          <div key={category.name} class="flex flex-col gap-1.5">
-            <div class="text-[11px] uppercase tracking-[0.08em] text-ink-300">
+          <div key={category.name} className="flex flex-col gap-1.5">
+            <div className="text-[11px] uppercase tracking-[0.08em] text-ink-300">
               {category.name}
             </div>
             {category.entries.map((entry) => (

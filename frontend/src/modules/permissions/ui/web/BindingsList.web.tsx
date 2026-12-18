@@ -5,10 +5,10 @@ import type {
   RbacBindingTarget,
   RbacDefinition,
   RbacRole,
-} from "@/modules/permissions/models/rbac.web.ts";
-import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
+} from "@/modules/permissions/models/rbac.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AddBindingForm } from "@/modules/permissions/ui/web/AddBindingForm.web.tsx";
-import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.web.ts";
+import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
 import {
   PermissionBadge,
   PermissionsRow,
@@ -75,7 +75,7 @@ export function BindingsList({
         bindings.map((binding) => (
           <PermissionsRow key={binding.id}>
             <span
-              class="text-[12.5px] text-ink-50 truncate"
+              className="text-[12.5px] text-ink-50 truncate"
               title={binding.userEmail}
             >
               {binding.userEmail}
@@ -84,7 +84,7 @@ export function BindingsList({
               {roleName(binding.roleId)}
             </PermissionBadge>
             <ScopeBadge scope={binding.scope} />
-            <div class="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex items-center gap-1">
               <RemoveButton
                 onClick={() => void remove(binding)}
                 label="Unbind role"

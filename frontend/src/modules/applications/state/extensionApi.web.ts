@@ -6,7 +6,7 @@ import {
   EXTENSION_API_VERSION,
   EXTENSION_SLOTS,
   SLOT_ICON_APPEARANCE,
-} from "@/modules/applications/constants/extensions.web.ts";
+} from "@/modules/applications/constants/extensions.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
 import type {
   AppBackendInstance,
@@ -20,10 +20,10 @@ import type {
   ExtensionSlotContext,
   ExtensionVisibility,
 } from "@/modules/applications/models/extension.ts";
-import { extensionEventService } from "@/core/state/memory/web/extensionEvents.web.ts";
-import { createBackendApi } from "@/modules/applications/transport/extensionBackend.web.ts";
+import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
+import { createBackendApi } from "@/modules/applications/transport/extensionBackend.ts";
 import { openExtensionPopup } from "@/modules/applications/services/extensionPopup.web.ts";
-import { fileOpenerStore } from "@/core/state/memory/web/fileOpenerStore.web.ts";
+import { fileOpenerStore } from "@/core/state/memory/fileOpenerStore.ts";
 import { attachWorkspaceActionTooltip } from "@/modules/applications/state/workspaceActionTooltip.web.ts";
 
 const BUTTON_BASE =

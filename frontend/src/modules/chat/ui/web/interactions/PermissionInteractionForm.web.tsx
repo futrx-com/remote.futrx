@@ -1,9 +1,9 @@
-import { useIsRecord } from "@/core/hooks/web/useIsRecord.web.ts";
+import { useIsRecord } from "@/core/hooks/useIsRecord.ts";
 import {
   DecisionButton,
   RequestDetails,
 } from "@/modules/chat/ui/web/interactions/InteractionControls.web.tsx";
-import type { InteractionFormProps } from "@/modules/chat/models/interactions.web.ts";
+import type { InteractionFormProps } from "@/modules/chat/models/interactions.ts";
 
 export function PermissionInteractionForm({
   input,
@@ -14,12 +14,12 @@ export function PermissionInteractionForm({
 
   const permissions = isRecord(input.permissions) ? input.permissions : {};
   return (
-    <div class="space-y-3">
+    <div className="space-y-3">
       {typeof input.reason === "string" && (
-        <p class="text-[13px] text-ink-200">{input.reason}</p>
+        <p className="text-[13px] text-ink-200">{input.reason}</p>
       )}
       <RequestDetails input={input} />
-      <div class="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
         <DecisionButton
           disabled={disabled}
           onClick={() =>

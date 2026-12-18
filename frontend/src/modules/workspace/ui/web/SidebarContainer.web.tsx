@@ -1,9 +1,9 @@
-import { useWorkspaceChatGroups } from "@/modules/workspace/hooks/useWorkspaceChatGroups.web.ts";
-import { useMarketplace } from "@/modules/applications/hooks/useMarketplace.web.ts";
-import { useWorkspaceSidebar } from "@/modules/workspace/hooks/useWorkspaceSidebar.web.ts";
-import { useCallback, useMemo } from "preact/hooks";
-import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation.web.ts";
-import { useMessageSearch } from "@/modules/chat/hooks/useMessageSearch.web.ts";
+import { useWorkspaceChatGroups } from "@/modules/workspace/hooks/useWorkspaceChatGroups.ts";
+import { useMarketplace } from "@/modules/applications/hooks/useMarketplace.ts";
+import { useWorkspaceSidebar } from "@/modules/workspace/hooks/useWorkspaceSidebar.ts";
+import { useCallback, useMemo } from "react";
+import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation.ts";
+import { useMessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
 import type { SidebarDestination } from "@/modules/workspace/ui/web/sidebar/SidebarNav.web.tsx";
 import {
   Activity,
@@ -18,11 +18,11 @@ import {
 import type { SettingsTab } from "@/core/models/routes.ts";
 import type { RowMenuItem } from "@/modules/workspace/ui/web/sidebar/RowMenu.web.tsx";
 import { Sidebar } from "@/modules/workspace/ui/web/sidebar/Sidebar.web.tsx";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.web.ts";
-import { useSidebarState } from "@/modules/workspace/hooks/useSidebarState.web.ts";
-import { useSidebarSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.web.ts";
-import { useWorkspaceCommands } from "@/modules/workspace/hooks/useWorkspaceCommands.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
+import { useSidebarState } from "@/modules/workspace/hooks/useSidebarState.ts";
+import { useSidebarSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
+import { useWorkspaceCommands } from "@/modules/workspace/hooks/useWorkspaceCommands.ts";
 
 import { useAccountSignOut } from "@/modules/auth/hooks/useAccountSignOut.web.ts";
 
@@ -93,7 +93,7 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
     badge?: string,
   ): RowMenuItem => ({
     label,
-    icon: <Icon class="h-3.5 w-3.5" />,
+    icon: <Icon className="h-3.5 w-3.5" />,
     badge,
     onSelect: go(() => workspace.showSettings(tab)),
   });
@@ -106,7 +106,7 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
     settingsItem("Updates", Download, "updates", updateTag ?? undefined),
     {
       label: "Log out",
-      icon: <LogOut class="h-3.5 w-3.5" />,
+      icon: <LogOut className="h-3.5 w-3.5" />,
       separated: true,
       onSelect: signOut,
     },

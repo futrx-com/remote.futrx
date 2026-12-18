@@ -1,4 +1,4 @@
-import type { MatchSpan } from "@/core/models/web/textMatch.web.ts";
+import type { MatchSpan } from "@/core/models/textMatch.ts";
 
 /**
  * Render text with the matched ranges emphasized. Spans are offsets into the
@@ -8,15 +8,15 @@ import type { MatchSpan } from "@/core/models/web/textMatch.web.ts";
 export function HighlightedText({
   text,
   spans,
-  class: className,
+  className,
 }: {
   text: string;
   spans: readonly MatchSpan[];
-  class?: string;
+  className?: string;
 }) {
-  if (spans.length === 0) return <span class={className}>{text}</span>;
+  if (spans.length === 0) return <span className={className}>{text}</span>;
 
-  const parts: preact.ComponentChildren[] = [];
+  const parts: import("react").ReactNode[] = [];
   let cursor = 0;
   for (let i = 0; i < spans.length; i += 1) {
     const span = spans[i];
@@ -27,7 +27,7 @@ export function HighlightedText({
       parts.push(
         <mark
           key={`${start}-${end}`}
-          class="bg-accent-blue/25 text-accent-blue rounded-[2px] px-px"
+          className="bg-accent-blue/25 text-accent-blue rounded-[2px] px-px"
         >
           {text.slice(start, end)}
         </mark>,
@@ -37,5 +37,5 @@ export function HighlightedText({
   }
   if (cursor < text.length) parts.push(text.slice(cursor));
 
-  return <span class={className}>{parts}</span>;
+  return <span className={className}>{parts}</span>;
 }

@@ -1,6 +1,6 @@
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { useSelfUpdateContext } from "@/modules/server/hooks/useSelfUpdateContext.web.ts";
-import { useReleaseNotes } from "@/modules/server/hooks/useReleaseNotes.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useSelfUpdateContext } from "@/modules/server/hooks/useSelfUpdateContext.ts";
+import { useReleaseNotes } from "@/modules/server/hooks/useReleaseNotes.ts";
 import { UpdatesSettings } from "@/modules/server/ui/web/UpdatesSettings.web.tsx";
 import { SettingsNotice } from "@/core/ui/web/SettingsNotice.web.tsx";
 

@@ -1,4 +1,4 @@
-import { useEffect } from "preact/hooks";
+import { useEffect } from "react";
 
 import { pushSubscriptionService } from "@/modules/notifications/services/pushSubscriptionService.web.ts";
 

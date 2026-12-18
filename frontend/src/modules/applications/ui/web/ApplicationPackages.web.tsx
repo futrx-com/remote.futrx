@@ -1,14 +1,14 @@
 import { IconButton } from "@/core/ui/web/IconButton.web.tsx";
 import { Folder, Server, Trash } from "@/core/ui/web/icons.web.tsx";
-import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.web.ts";
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
 import type {
   AppPackage,
   AppPackageInstall,
   AppScope,
 } from "@/modules/applications/models/application.ts";
-import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 
-import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.web.ts";
+import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 export function RemovePackageButton({
   pkg,
   controller,
@@ -56,7 +56,7 @@ export function RemovePackageButton({
       title="Remove from server"
       onClick={() => void remove()}
     >
-      <Trash class="h-4 w-4" />
+      <Trash className="h-4 w-4" />
     </IconButton>
   );
 }
@@ -85,9 +85,9 @@ function RemovalConsequences({
       back.
       {installs.length > 0 && (
         <>
-          <span class="mt-2 block">Uninstalling first removes:</span>
+          <span className="mt-2 block">Uninstalling first removes:</span>
           <InstallLocations installs={installs} projectNames={projectNames} />
-          <span class="mt-2 block">
+          <span className="mt-2 block">
             Anything those copies provisioned in a container — a database and
             its data included — goes with them.
           </span>
@@ -105,7 +105,7 @@ export function InstallLocations({
   projectNames?: ReadonlyMap<string, string>;
 }) {
   return (
-    <ul class="space-y-1">
+    <ul className="space-y-1">
       {installs.map((copy) => {
         const global = copy.scope === "global";
         const Icon = global ? Server : Folder;
@@ -118,24 +118,24 @@ export function InstallLocations({
         return (
           <li
             key={copy.instanceId}
-            class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-tint px-2.5 py-2 text-xs"
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-tint px-2.5 py-2 text-xs"
           >
-            <Icon class="h-3.5 w-3.5 shrink-0 text-ink-400" />
+            <Icon className="h-3.5 w-3.5 shrink-0 text-ink-400" />
             <span
-              class="min-w-0 flex-1 break-words text-ink-100"
+              className="min-w-0 flex-1 break-words text-ink-100"
               title={global ? undefined : copy.projectId}
             >
               {name}
             </span>
-            <span class="font-mono text-ink-300">
+            <span className="font-mono text-ink-300">
               {copy.applicationVersion
                 ? "Version " + copy.applicationVersion
                 : "Version unknown"}
             </span>
-            <span class="inline-flex items-center gap-1.5 capitalize text-ink-300">
+            <span className="inline-flex items-center gap-1.5 capitalize text-ink-300">
               <span
                 aria-hidden="true"
-                class={`h-1.5 w-1.5 rounded-full ${{ running: "bg-accent-green", stopped: "bg-ink-400", error: "bg-accent-red", installing: "bg-accent-blue" }[copy.status]}`}
+                className={`h-1.5 w-1.5 rounded-full ${{ running: "bg-accent-green", stopped: "bg-ink-400", error: "bg-accent-red", installing: "bg-accent-blue" }[copy.status]}`}
               />
               {copy.status}
             </span>

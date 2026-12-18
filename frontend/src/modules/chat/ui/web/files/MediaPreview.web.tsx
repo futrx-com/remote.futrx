@@ -1,5 +1,5 @@
 import { Play } from "@/core/ui/web/icons.web.tsx";
-import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.web.ts";
+import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
 export function MediaPreview({
   url,
   name,
@@ -28,9 +28,9 @@ export function MediaPreview({
         e.preventDefault();
         openMediaViewer({ url, name, kind });
       }}
-      class={`group relative inline-flex max-w-full flex-col overflow-hidden rounded-xl border border-line bg-surface align-middle hover:ring-2 hover:ring-accent-blue/55 ${attachment ? "size-20" : "my-2 w-fit"}`}
+      className={`group relative inline-flex max-w-full flex-col overflow-hidden rounded-xl border border-line bg-surface align-middle hover:ring-2 hover:ring-accent-blue/55 ${attachment ? "size-20" : "my-2 w-fit"}`}
     >
-      <span class="relative grid place-items-center overflow-hidden bg-black/10">
+      <span className="relative grid place-items-center overflow-hidden bg-black/10">
         {kind === "video" ? (
           <>
             <video
@@ -38,10 +38,10 @@ export function MediaPreview({
               preload="metadata"
               muted
               playsInline
-              class={`pointer-events-none w-full ${attachment ? "h-20 object-cover" : "object-contain max-h-80 min-h-32"}`}
+              className={`pointer-events-none w-full ${attachment ? "h-20 object-cover" : "object-contain max-h-80 min-h-32"}`}
             />
-            <span class="absolute grid size-9 place-items-center rounded-full border border-white/30 bg-black/65 text-white shadow-lg group-hover:bg-black/85">
-              <Play class="size-5" />
+            <span className="absolute grid size-9 place-items-center rounded-full border border-white/30 bg-black/65 text-white shadow-lg group-hover:bg-black/85">
+              <Play className="size-5" />
             </span>
           </>
         ) : (
@@ -49,12 +49,12 @@ export function MediaPreview({
             src={url}
             alt={alt || name}
             loading="lazy"
-            class={`block ${attachment ? "size-20 object-cover" : "max-w-full object-contain max-h-72"}`}
+            className={`block ${attachment ? "size-20 object-cover" : "max-w-full object-contain max-h-72"}`}
           />
         )}
       </span>
       {!attachment && kind === "video" && (
-        <span class="truncate px-3 py-2 text-left text-xs text-ink-100">
+        <span className="truncate px-3 py-2 text-left text-xs text-ink-100">
           {alt || name}
         </span>
       )}

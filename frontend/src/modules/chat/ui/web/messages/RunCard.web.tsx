@@ -3,7 +3,7 @@ import type {
   TurnActivityState,
   TurnTally,
 } from "@/modules/chat/models/turnInsight.ts";
-import { useNow } from "@/core/hooks/web/useNow.web.ts";
+import { useNow } from "@/core/hooks/useNow.ts";
 import {
   ChevronDown,
   Loader,
@@ -31,10 +31,10 @@ export function LiveRunCard({
   const now = useNow(true);
   const Header = onToggle ? "button" : "div";
   return (
-    <div class="turn-enter">
+    <div className="turn-enter">
       <Header
         type={onToggle ? "button" : undefined}
-        class={
+        className={
           onToggle
             ? disclosureClass
             : "flex items-center gap-2 py-1 text-[13px] leading-5"
@@ -44,33 +44,39 @@ export function LiveRunCard({
       >
         {activity.waiting ? (
           <MessageSquare
-            class="mt-0.5 h-4 w-4 flex-none text-accent-yellow"
+            className="mt-0.5 h-4 w-4 flex-none text-accent-yellow"
             aria-hidden="true"
           />
         ) : (
           <Loader
-            class="mt-0.5 h-4 w-4 flex-none text-accent-blue motion-safe:animate-spin"
+            className="mt-0.5 h-4 w-4 flex-none text-accent-blue motion-safe:animate-spin"
             aria-hidden="true"
           />
         )}
-        <span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span dir="auto" class="min-w-0 break-words font-medium text-ink-100">
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <span
+            dir="auto"
+            className="min-w-0 break-words font-medium text-ink-100"
+          >
             {activity.label}
           </span>
           {/* Keep the ticking duration out of live announcements. */}
-          <span class="text-xs tabular-nums text-ink-300" aria-hidden="true">
+          <span
+            className="text-xs tabular-nums text-ink-300"
+            aria-hidden="true"
+          >
             {turnPresentationService.duration(now - startedAt)}
             {steps > 0 && ` · ${steps} ${steps === 1 ? "step" : "steps"}`}
           </span>
         </span>
         {onToggle && (
           <ChevronDown
-            class="run-chevron h-3.5 w-3.5 flex-none"
+            className="run-chevron h-3.5 w-3.5 flex-none"
             aria-hidden="true"
           />
         )}
       </Header>
-      <span class="sr-only" role="status">
+      <span className="sr-only" role="status">
         {activity.label}
       </span>
     </div>
@@ -102,23 +108,26 @@ export function WorkedRunCard({
   return (
     <button
       type="button"
-      class={`${disclosureClass} w-full flex-wrap justify-between gap-y-0 border-b border-transparent py-2 aria-expanded:border-[var(--line)]`}
+      className={`${disclosureClass} w-full flex-wrap justify-between gap-y-0 border-b border-transparent py-2 aria-expanded:border-[var(--line)]`}
       aria-expanded={open}
       onClick={onToggle}
     >
-      <span class="inline-flex items-center gap-1.5 tabular-nums">
+      <span className="inline-flex items-center gap-1.5 tabular-nums">
         {label}
         <ChevronDown
-          class="run-chevron h-3.5 w-3.5 flex-none"
+          className="run-chevron h-3.5 w-3.5 flex-none"
           aria-hidden="true"
         />
       </span>
-      <span class="flex flex-wrap items-baseline gap-x-3 text-xs tabular-nums">
+      <span className="flex flex-wrap items-baseline gap-x-3 text-xs tabular-nums">
         {tallies.length > 0 && (
           <span>{tallies.map((tally) => tally.label).join(" · ")}</span>
         )}
         {completedAt && (
-          <time class="whitespace-nowrap" dateTime={completedAt.toISOString()}>
+          <time
+            className="whitespace-nowrap"
+            dateTime={completedAt.toISOString()}
+          >
             {completionTimeFormat.format(completedAt)}
           </time>
         )}

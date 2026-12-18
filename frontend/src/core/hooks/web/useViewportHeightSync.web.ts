@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "preact/hooks";
+import { useLayoutEffect } from "react";
 import { VIEWPORT_FOCUS_SETTLE_DELAY_MS } from "@/core/constants/web/viewport.web.ts";
 import { viewportHeightService } from "@/core/services/web/viewportHeightService.web.ts";
 

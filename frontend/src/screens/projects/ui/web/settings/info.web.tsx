@@ -1,6 +1,6 @@
-import { useProjectUsage } from "@/modules/usage/hooks/useProjectUsage.web.ts";
+import { useProjectUsage } from "@/modules/usage/hooks/useProjectUsage.ts";
 import { ProjectInfoSection } from "@/modules/projects/ui/web/project-containers/ProjectInfoSection.web.tsx";
-import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.web.ts";
+import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.ts";
 import { ProjectHeader } from "@/modules/projects/ui/web/ProjectSettingsPanels.web.tsx";
 
 /** `/projects/:projectId/settings/info` */
@@ -9,7 +9,7 @@ export function ProjectInfoPage() {
   const usage = useProjectUsage(project.id);
   const infoRecord = controller.info.record;
   return (
-    <div class="space-y-3">
+    <div className="space-y-3">
       <ProjectHeader
         project={project}
         info={infoRecord.data}

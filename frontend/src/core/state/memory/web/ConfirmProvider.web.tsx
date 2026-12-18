@@ -1,15 +1,15 @@
-import type { ComponentChildren } from "preact";
+import { type ReactNode } from "react";
 import {
   ConfirmContext,
   useConfirmController,
-} from "@/core/state/memory/web/ConfirmContext.web.ts";
+} from "@/core/state/memory/ConfirmContext.ts";
 import { ConfirmDialog } from "@/core/ui/web/ConfirmDialog.web.tsx";
 
 /**
  * Binds the confirm state machine to the dialog that draws it. The two halves
  * meet here, in `state/`, so `ConfirmContext` never imports the dialog.
  */
-export function ConfirmProvider({ children }: { children: ComponentChildren }) {
+export function ConfirmProvider({ children }: { children: ReactNode }) {
   const { confirm, options, pending, error, cancel, accept } =
     useConfirmController();
 

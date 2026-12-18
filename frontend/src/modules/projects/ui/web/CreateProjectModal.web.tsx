@@ -1,7 +1,7 @@
-import { useCreateProjectForm } from "@/modules/projects/hooks/useCreateProjectForm.web.ts";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useCreateProjectForm } from "@/modules/projects/hooks/useCreateProjectForm.ts";
+import { useEffect, useRef, useState } from "react";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import { PROJECT_MAX_SLUG_LEN } from "@/modules/projects/constants/project.web.ts";
+import { PROJECT_MAX_SLUG_LEN } from "@/modules/projects/constants/project.ts";
 
 import { Loader } from "@/core/ui/web/icons.web.tsx";
 import { Modal } from "@/core/ui/web/Modal.web.tsx";
@@ -91,7 +91,7 @@ export function CreateProjectModal({
           <button
             type="button"
             onClick={close}
-            class="rounded-lg border border-line-strong px-3.5 py-2 text-[13px] text-ink-200 transition-colors hover:bg-tint hover:text-ink-100"
+            className="rounded-lg border border-line-strong px-3.5 py-2 text-[13px] text-ink-200 transition-colors hover:bg-tint hover:text-ink-100"
           >
             {creating ? "Close" : "Cancel"}
           </button>
@@ -99,22 +99,22 @@ export function CreateProjectModal({
             type="button"
             onClick={() => void submit()}
             disabled={!canSubmit}
-            class={`inline-flex items-center gap-[7px] rounded-lg border border-transparent px-[15px] py-2 text-[13px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-[7px] rounded-lg border border-transparent px-[15px] py-2 text-[13px] font-medium transition-colors ${
               validation.ok
                 ? "bg-accent-blue text-on-accent"
                 : "cursor-not-allowed bg-tint-strong text-ink-400"
             } ${creating ? "opacity-80" : ""}`}
           >
-            {creating && <Loader class="h-3.5 w-3.5 animate-spin" />}
+            {creating && <Loader className="h-3.5 w-3.5 animate-spin" />}
             {creating ? "Creating…" : "Create project"}
           </button>
         </>
       }
     >
-      <div class="flex flex-col gap-[7px]">
+      <div className="flex flex-col gap-[7px]">
         <label
-          for="create-project-name"
-          class="text-xs uppercase tracking-[0.08em] text-ink-300"
+          htmlFor="create-project-name"
+          className="text-xs uppercase tracking-[0.08em] text-ink-300"
         >
           Project name
         </label>
@@ -133,11 +133,11 @@ export function CreateProjectModal({
             if (event.key === "Enter") void submit();
           }}
           placeholder="e.g. futrx-web"
-          autocomplete="off"
-          spellcheck={false}
+          autoComplete="off"
+          spellCheck={false}
           maxLength={MAX_NAME_LEN}
           disabled={creating}
-          class={`theme-submenu-surface w-full rounded-[9px] border bg-raised px-3 py-2.5 font-mono text-sm text-ink-100 outline-none transition-[border-color,box-shadow] duration-150 ${
+          className={`theme-submenu-surface w-full rounded-[9px] border bg-raised px-3 py-2.5 font-mono text-sm text-ink-100 outline-none transition-[border-color,box-shadow] duration-150 ${
             showError
               ? "border-accent-red/60 shadow-[0_0_0_3px_rgba(255,123,114,.12)]"
               : touched && (validation.ok || creating)
@@ -145,28 +145,28 @@ export function CreateProjectModal({
                 : "border-line-strong"
           }`}
         />
-        <div class="flex min-h-[18px] items-center justify-between gap-3">
+        <div className="flex min-h-[18px] items-center justify-between gap-3">
           <div
-            class={`text-xs ${showError ? "text-accent-red" : "text-ink-400"}`}
+            className={`text-xs ${showError ? "text-accent-red" : "text-ink-400"}`}
           >
             {hint}
           </div>
-          <div class="text-[11.5px] tabular-nums text-ink-400">
+          <div className="text-[11.5px] tabular-nums text-ink-400">
             {name ? `${name.trim().length}/${PROJECT_MAX_SLUG_LEN}` : ""}
           </div>
         </div>
       </div>
 
-      <div class="flex flex-col gap-2 rounded-[10px] border border-line bg-tint px-3.5 py-3">
-        <div class="flex items-baseline justify-between gap-3">
-          <span class="text-xs text-ink-300">Container</span>
-          <span class="font-mono text-[12.5px] text-ink-200">
+      <div className="flex flex-col gap-2 rounded-[10px] border border-line bg-tint px-3.5 py-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-xs text-ink-300">Container</span>
+          <span className="font-mono text-[12.5px] text-ink-200">
             {slug || "—"}
           </span>
         </div>
-        <div class="flex items-baseline justify-between gap-3">
-          <span class="text-xs text-ink-300">Path</span>
-          <span class="truncate font-mono text-[12.5px] text-ink-200">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-xs text-ink-300">Path</span>
+          <span className="truncate font-mono text-[12.5px] text-ink-200">
             {createProjectForm.pathPreview(projects, slug)}
           </span>
         </div>

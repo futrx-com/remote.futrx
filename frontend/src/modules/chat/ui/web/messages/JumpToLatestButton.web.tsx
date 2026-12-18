@@ -8,11 +8,11 @@ export function JumpToLatestButton({
   onClick: () => void;
 }) {
   return (
-    <div class="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2">
+    <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2">
       <button
         type="button"
         onClick={onClick}
-        class={`menu-pop pressable inline-flex h-8 items-center justify-center rounded-full border border-line-strong bg-surface text-ink-50 shadow-sm hover:bg-raised ${running ? "w-10 gap-1" : "w-8"}`}
+        className={`menu-pop pressable inline-flex h-8 items-center justify-center rounded-full border border-line-strong bg-surface text-ink-50 shadow-sm hover:bg-raised ${running ? "w-10 gap-1" : "w-8"}`}
         aria-label="Scroll to end"
         title="Scroll to end"
       >
@@ -21,12 +21,12 @@ export function JumpToLatestButton({
             <span
               key={index}
               aria-hidden="true"
-              class="jump-dot size-1 rounded-full bg-current"
+              className="jump-dot size-1 rounded-full bg-current"
               style={{ animationDelay: `${index * 120}ms` }}
             />
           ))
         ) : (
-          <ArrowDown class="size-5" aria-hidden="true" />
+          <ArrowDown className="size-5" aria-hidden="true" />
         )}
       </button>
     </div>

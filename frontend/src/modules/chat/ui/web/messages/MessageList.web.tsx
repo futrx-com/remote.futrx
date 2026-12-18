@@ -1,11 +1,11 @@
-import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
-import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.web.ts";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.ts";
 import {
   INITIAL_VISIBLE_BLOCKS,
   LOAD_MORE_BLOCKS,
 } from "@/modules/chat/constants/chat.ts";
-import type { RefObject } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { type RefObject } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CHAT_BLOCK_TIME_ATTRIBUTE } from "@/modules/chat/constants/chat.ts";
 import type {
   ChatStatus,
@@ -58,9 +58,9 @@ export function MessageList({
   error: string | null;
   chatId: string;
   cwd?: string;
-  scrollRef: RefObject<HTMLDivElement>;
-  contentRef: RefObject<HTMLDivElement>;
-  bottomRef: RefObject<HTMLDivElement>;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  contentRef: RefObject<HTMLDivElement | null>;
+  bottomRef: RefObject<HTMLDivElement | null>;
   onScroll: () => void;
   onAnswerQuestion: (text: string) => boolean;
   onRespondInteraction?: ChatInteractionResponder;
@@ -138,26 +138,26 @@ export function MessageList({
       ref={scrollRef}
       onScroll={onScroll}
       aria-busy={status === "loading"}
-      class="codex-message-scroll h-full overflow-y-auto overflow-x-hidden touch-scroll scrollbar-thin px-4 pb-10 pt-5 sm:px-6 md:px-8 md:pt-8"
+      className="codex-message-scroll h-full overflow-y-auto overflow-x-hidden touch-scroll scrollbar-thin px-4 pb-10 pt-5 sm:px-6 md:px-8 md:pt-8"
     >
       {/* Position the reading column so WebKit paints selection gaps inside it. */}
       <div
         ref={contentRef}
-        class="relative mx-auto w-full min-w-0 max-w-[48rem] space-y-6 md:space-y-8"
+        className="relative mx-auto w-full min-w-0 max-w-[48rem] space-y-6 md:space-y-8"
       >
         {(hiddenCount > 0 || hasOlder) && (
-          <div class="flex justify-center">
+          <div className="flex justify-center">
             <button
               type="button"
               onClick={showOlder}
               disabled={loadingOlder}
               aria-busy={loadingOlder}
-              class="inline-flex h-8 max-md:h-11 items-center gap-2 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
+              className="inline-flex h-8 max-md:h-11 items-center gap-2 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
             >
               {loadingOlder && (
                 <Loader
                   aria-hidden="true"
-                  class="size-3.5 motion-safe:animate-spin"
+                  className="size-3.5 motion-safe:animate-spin"
                 />
               )}
               {hiddenCount > 0
@@ -209,18 +209,18 @@ export function MessageList({
         })}
 
         {hasNewer && (
-          <div class="flex justify-center">
+          <div className="flex justify-center">
             <button
               type="button"
               onClick={() => void onLoadNewer?.()}
               disabled={loadingNewer}
               aria-busy={loadingNewer}
-              class="inline-flex h-8 max-md:h-11 items-center gap-2 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
+              className="inline-flex h-8 max-md:h-11 items-center gap-2 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
             >
               {loadingNewer && (
                 <Loader
                   aria-hidden="true"
-                  class="size-3.5 motion-safe:animate-spin"
+                  className="size-3.5 motion-safe:animate-spin"
                 />
               )}
               {loadingNewer ? "Loading newer messages" : "Load newer messages"}
@@ -240,12 +240,12 @@ export function MessageList({
 
         {error &&
           !(lastBlock?.type === "error" && lastBlock.message === error) && (
-            <div class="rounded-card border border-accent-red/25 bg-accent-red/[0.08] p-3 text-[13px] text-accent-red [overflow-wrap:anywhere]">
+            <div className="rounded-card border border-accent-red/25 bg-accent-red/[0.08] p-3 text-[13px] text-accent-red [overflow-wrap:anywhere]">
               {error}
             </div>
           )}
 
-        <div ref={bottomRef} class="h-px" aria-hidden="true" />
+        <div ref={bottomRef} className="h-px" aria-hidden="true" />
       </div>
     </div>
   );

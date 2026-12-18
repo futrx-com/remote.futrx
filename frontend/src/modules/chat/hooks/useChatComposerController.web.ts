@@ -1,14 +1,15 @@
+import type { ClipboardEvent as ReactClipboardEvent } from "react";
 import { useStore } from "zustand";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatStatus, PromptOutcome } from "@/modules/chat/models/chat.ts";
 import { chatAttachmentService } from "@/modules/chat/services/chatAttachmentService.ts";
-import { chatComposerSessionStore } from "@/modules/chat/state/composerSessionStore.web.ts";
-import { promptQueueState } from "@/modules/chat/services/promptQueueState.web.ts";
-import { useChatRewind } from "@/modules/chat/hooks/useChatRewind.web.ts";
-import { useAttachmentUpload } from "@/modules/chat/hooks/useAttachmentUpload.web.ts";
+import { chatComposerSessionStore } from "@/modules/chat/state/composerSessionStore.ts";
+import { promptQueueState } from "@/modules/chat/services/promptQueueState.ts";
+import { useChatRewind } from "@/modules/chat/hooks/useChatRewind.ts";
+import { useAttachmentUpload } from "@/modules/chat/hooks/useAttachmentUpload.ts";
 import { useAutosizeTextarea } from "@/modules/chat/hooks/useAutosizeTextarea.web.ts";
 import { useDragUpload } from "@/modules/chat/hooks/useDragUpload.web.ts";
-import { usePromptQueue } from "@/modules/chat/hooks/usePromptQueue.web.ts";
+import { usePromptQueue } from "@/modules/chat/hooks/usePromptQueue.ts";
 import { useThreadScroll } from "@/modules/chat/hooks/useThreadScroll.web.ts";
 
 export function useChatComposerController({
@@ -122,7 +123,7 @@ export function useChatComposerController({
     }
   }
 
-  function handlePaste(event: ClipboardEvent) {
+  function handlePaste(event: ReactClipboardEvent) {
     const items = event.clipboardData?.items;
     if (!items) return;
     const files: File[] = [];

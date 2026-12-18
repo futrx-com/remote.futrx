@@ -1,5 +1,5 @@
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { useServerInfo } from "@/modules/server/hooks/useServerInfo.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useServerInfo } from "@/modules/server/hooks/useServerInfo.ts";
 import { ServerInfoSettings } from "@/modules/server/ui/web/ServerInfoSettings.web.tsx";
 
 /** `/settings/info` */

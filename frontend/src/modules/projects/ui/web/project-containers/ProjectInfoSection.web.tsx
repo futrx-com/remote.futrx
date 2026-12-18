@@ -1,7 +1,7 @@
-import { useTimeFormat } from "@/core/hooks/web/useTimeFormat.web.ts";
-import { useBytes } from "@/core/hooks/web/useBytes.web.ts";
-import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
-import { useState } from "preact/hooks";
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
+import { useBytes } from "@/core/hooks/useBytes.ts";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import { useState } from "react";
 
 import type {
   AgentContainerStatus,
@@ -36,13 +36,13 @@ export function ProjectInfoSection({
 
   if (record.error) {
     return (
-      <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
-        <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
-        <div class="min-w-0">
-          <div class="font-medium text-accent-red">
+      <div className="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
+        <AlertCircle className="w-4 h-4 mt-0.5 flex-none text-accent-red" />
+        <div className="min-w-0">
+          <div className="font-medium text-accent-red">
             Container endpoint unavailable
           </div>
-          <div class="text-ink-200 mt-0.5 break-words">
+          <div className="text-ink-200 mt-0.5 break-words">
             GET /api/projects/{project.id}/container returned {record.error}.
           </div>
         </div>
@@ -117,7 +117,7 @@ export function ContainerStateBadge({ state }: { state: string }) {
           : "text-ink-300 bg-tint";
   return (
     <span
-      class={`inline-flex items-center h-5 px-1.5 rounded text-[11px] font-medium ${tone}`}
+      className={`inline-flex items-center h-5 px-1.5 rounded text-[11px] font-medium ${tone}`}
     >
       {state.toLowerCase()}
     </span>
@@ -194,7 +194,7 @@ function DisksPanel({ disks }: { disks: DiskUsage[] }) {
 
   return (
     <Section compact title="Disk usage (inside container)">
-      <div class="space-y-2">
+      <div className="space-y-2">
         {disks.map((disk) => {
           const percent =
             disk.totalBytes && disk.usedBytes != null
@@ -203,28 +203,28 @@ function DisksPanel({ disks }: { disks: DiskUsage[] }) {
           return (
             <div
               key={disk.mountPath}
-              class="rounded-md border border-line bg-tint px-3 py-2"
+              className="rounded-md border border-line bg-tint px-3 py-2"
             >
-              <div class="flex items-center justify-between gap-2 min-w-0">
-                <div class="font-mono text-[12.5px] text-ink-100 truncate">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="font-mono text-[12.5px] text-ink-100 truncate">
                   {disk.mountPath}
                 </div>
-                <div class="text-[11px] text-ink-300 font-mono whitespace-nowrap">
+                <div className="text-[11px] text-ink-300 font-mono whitespace-nowrap">
                   {formatBytes(disk.usedBytes)} / {formatBytes(disk.totalBytes)}
                   {percent != null && (
-                    <span class="ml-1.5 text-ink-400">({percent}%)</span>
+                    <span className="ml-1.5 text-ink-400">({percent}%)</span>
                   )}
                 </div>
               </div>
               {percent != null && (
-                <div class="mt-1.5 h-1 rounded-full bg-tint overflow-hidden">
+                <div className="mt-1.5 h-1 rounded-full bg-tint overflow-hidden">
                   <div
-                    class={`h-full ${percent > 85 ? "bg-accent-red" : percent > 60 ? "bg-accent-orange" : "bg-accent-green"}`}
+                    className={`h-full ${percent > 85 ? "bg-accent-red" : percent > 60 ? "bg-accent-orange" : "bg-accent-green"}`}
                     style={{ width: `${Math.min(100, percent)}%` }}
                   />
                 </div>
               )}
-              <div class="mt-1 text-[11px] text-ink-400 font-mono truncate">
+              <div className="mt-1 text-[11px] text-ink-400 font-mono truncate">
                 {disk.filesystem} · avail {formatBytes(disk.availBytes)}
               </div>
             </div>
@@ -266,46 +266,46 @@ function NetworkPanel({
 
   return (
     <Section compact title="Network">
-      <div class="space-y-2">
+      <div className="space-y-2">
         {noIPv4 && (
-          <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
-            <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
-            <div class="text-accent-red break-words">
+          <div className="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
+            <AlertCircle className="w-4 h-4 mt-0.5 flex-none text-accent-red" />
+            <div className="text-accent-red break-words">
               No IPv4 address — the container has no internet access. Use
               "Repair network" to re-run DHCP.
             </div>
           </div>
         )}
         {repairErr && (
-          <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
-            <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
-            <div class="text-accent-red break-words">{repairErr}</div>
+          <div className="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
+            <AlertCircle className="w-4 h-4 mt-0.5 flex-none text-accent-red" />
+            <div className="text-accent-red break-words">{repairErr}</div>
           </div>
         )}
         {ifaces.map((network) => (
           <div
             key={network.name}
-            class="rounded-md border border-line bg-tint px-3 py-2 space-y-1"
+            className="rounded-md border border-line bg-tint px-3 py-2 space-y-1"
           >
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="font-mono text-[12.5px] text-ink-100">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-mono text-[12.5px] text-ink-100">
                 {network.name}
               </span>
-              <span class="text-[11px] text-ink-400">
+              <span className="text-[11px] text-ink-400">
                 {network.state ?? "—"}
               </span>
               {network.macAddress && (
-                <span class="ml-auto font-mono text-[11px] text-ink-400">
+                <span className="ml-auto font-mono text-[11px] text-ink-400">
                   {network.macAddress}
                 </span>
               )}
             </div>
             {network.addresses && network.addresses.length > 0 && (
-              <div class="font-mono text-[12px] text-ink-200 break-all">
+              <div className="font-mono text-[12px] text-ink-200 break-all">
                 {network.addresses.join(", ")}
               </div>
             )}
-            <div class="text-[11px] text-ink-400 font-mono">
+            <div className="text-[11px] text-ink-400 font-mono">
               rx {formatBytes(network.bytesReceived)} · tx{" "}
               {formatBytes(network.bytesSent)}
               {network.mtu ? ` · mtu ${network.mtu}` : ""}
@@ -318,7 +318,7 @@ function NetworkPanel({
         type="button"
         onClick={() => void repair()}
         disabled={repairing}
-        class="mt-2 h-9 w-full rounded-md border border-line bg-tint px-3 text-[13px] font-medium text-ink-100 hover:bg-tint-strong disabled:opacity-45 disabled:cursor-not-allowed"
+        className="mt-2 h-9 w-full rounded-md border border-line bg-tint px-3 text-[13px] font-medium text-ink-100 hover:bg-tint-strong disabled:opacity-45 disabled:cursor-not-allowed"
         title="Re-runs DHCP on eth0 inside the container. Fixes the 'running but no internet' state."
       >
         {repairing ? "Repairing network..." : "Repair network"}
@@ -424,16 +424,16 @@ function providerLabel(
 function AuthBundlesPanel({ bundles }: { bundles: AuthBundleStatus[] }) {
   return (
     <Section compact title="Auth bundles">
-      <div class="space-y-3">
+      <div className="space-y-3">
         {bundles.map((bundle) => (
           <div
             key={bundle.name}
-            class="rounded-md border border-line bg-tint p-2.5 space-y-2"
+            className="rounded-md border border-line bg-tint p-2.5 space-y-2"
           >
-            <div class="text-[12.5px] font-semibold text-ink-100">
+            <div className="text-[12.5px] font-semibold text-ink-100">
               {bundle.name}
             </div>
-            <div class="space-y-1.5">
+            <div className="space-y-1.5">
               {bundle.files.map((file) => (
                 <AuthFileRow key={file.containerPath} file={file} />
               ))}
@@ -467,12 +467,12 @@ function AuthFileRow({ file }: { file: AuthBundleFileStatus }) {
             ? "host only"
             : "container only";
   return (
-    <div class="rounded border border-line bg-inset px-2.5 py-1.5">
-      <div class="font-mono text-[11.5px] text-ink-200 break-all">
+    <div className="rounded border border-line bg-inset px-2.5 py-1.5">
+      <div className="font-mono text-[11.5px] text-ink-200 break-all">
         {file.containerPath}
       </div>
-      <div class={`text-[11px] mt-0.5 ${tone}`}>{label}</div>
-      <div class="text-[10.5px] font-mono text-ink-400 mt-0.5">
+      <div className={`text-[11px] mt-0.5 ${tone}`}>{label}</div>
+      <div className="text-[10.5px] font-mono text-ink-400 mt-0.5">
         host {file.hostExists ? formatUnixDateTime(file.hostMtime) : "—"} ·
         container{" "}
         {file.containerExists ? formatUnixDateTime(file.containerMtime) : "—"}

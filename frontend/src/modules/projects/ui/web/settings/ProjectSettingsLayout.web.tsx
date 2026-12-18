@@ -1,20 +1,18 @@
-import type { VNode } from "preact";
-import { Router } from "preact-iso";
+import { Suspense } from "react";
+import { Outlet } from "react-router";
 import type { ProjectSettingsTab } from "@/core/models/routes.ts";
-import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.web.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { EmptyState } from "@/core/ui/web/EmptyState.web.tsx";
 import { Loader, RotateCcw } from "@/core/ui/web/icons.web.tsx";
 import { SettingsShell } from "@/core/ui/web/SettingsShell.web.tsx";
-import type { ProjectSettingsState } from "@/modules/projects/hooks/useProjectSettingsState.web.ts";
+import type { ProjectSettingsState } from "@/modules/projects/hooks/useProjectSettingsState.ts";
 import { PROJECT_SETTINGS_TABS } from "@/modules/projects/constants/projectSettingsTabs.web.ts";
 
 /** `/projects/:projectId/settings/*`: the settings frame around the active tab's page. */
 export function ProjectSettingsLayout({
   state,
-  children,
 }: {
   state: ProjectSettingsState;
-  children?: VNode[];
 }) {
   const workspace = useWorkspaceContext();
   const { project, controller, activeTab, selectTab, context } = state;
@@ -32,7 +30,7 @@ export function ProjectSettingsLayout({
           type="button"
           onClick={() => void controller.refresh()}
           disabled={controller.refreshing}
-          class="inline-flex h-11 min-w-11 flex-none items-center justify-center gap-2 rounded-lg px-3 text-sm text-ink-100 hover:bg-tint-strong hover:text-ink-50 disabled:cursor-wait"
+          className="inline-flex h-11 min-w-11 flex-none items-center justify-center gap-2 rounded-lg px-3 text-sm text-ink-100 hover:bg-tint-strong hover:text-ink-50 disabled:cursor-wait"
           aria-label={
             controller.refreshing
               ? "Refreshing project settings"
@@ -41,18 +39,20 @@ export function ProjectSettingsLayout({
           title="Refresh project settings"
         >
           {controller.refreshing ? (
-            <Loader class="w-4 h-4 motion-safe:animate-spin" />
+            <Loader className="w-4 h-4 motion-safe:animate-spin" />
           ) : (
-            <RotateCcw class="w-4 h-4" />
+            <RotateCcw className="w-4 h-4" />
           )}
-          <span class="hidden sm:inline">
+          <span className="hidden sm:inline">
             {controller.refreshing ? "Refreshing…" : "Refresh"}
           </span>
         </button>
       }
     >
       {context ? (
-        <Router>{children}</Router>
+        <Suspense>
+          <Outlet />
+        </Suspense>
       ) : (
         <EmptyState text="This project is not available." />
       )}

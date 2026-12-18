@@ -1,5 +1,5 @@
 import type { MarketplaceListing } from "@/modules/applications/models/application.ts";
-import type { useMarketplaceActions } from "@/modules/applications/hooks/useMarketplaceActions.web.ts";
+import type { useMarketplaceActions } from "@/modules/applications/hooks/useMarketplaceActions.ts";
 
 export function ReleaseButton({
   release,
@@ -18,7 +18,7 @@ export function ReleaseButton({
           ? "Update the server package and running copies. Stopped copies update on start."
           : "Make this application available on this server"
       }
-      class="shrink-0 rounded-control bg-accent-blue/15 px-3 py-1.5 text-xs font-medium text-accent-blue disabled:opacity-50"
+      className="shrink-0 rounded-control bg-accent-blue/15 px-3 py-1.5 text-xs font-medium text-accent-blue disabled:opacity-50"
     >
       {actions.busy === release.id
         ? "Applying…"

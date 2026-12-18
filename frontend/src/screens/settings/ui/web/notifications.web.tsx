@@ -1,4 +1,4 @@
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { usePushNotifications } from "@/modules/notifications/hooks/usePushNotifications.web.ts";
 import { NotificationSettings } from "@/modules/notifications/ui/web/NotificationSettings.web.tsx";
 

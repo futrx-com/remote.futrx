@@ -1,6 +1,6 @@
 import { Check, Star } from "@/core/ui/web/icons.web.tsx";
 import { ProviderIcon } from "@/core/ui/web/ProviderIcon.web.tsx";
-import type { ModelPickerEntry } from "@/modules/chat/models/modelPicker.web.ts";
+import type { ModelPickerEntry } from "@/modules/chat/models/modelPicker.ts";
 
 const SHORTCUT_ROWS = 9;
 
@@ -36,7 +36,7 @@ export function ModelPickerRow({
   return (
     <li
       role="presentation"
-      class="model-picker-row"
+      className="model-picker-row"
       data-highlighted={highlighted ? "true" : undefined}
       data-selected={selected ? "true" : undefined}
     >
@@ -52,26 +52,29 @@ export function ModelPickerRow({
         onMouseMove={() => {
           if (!highlighted) onHighlight();
         }}
-        class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md py-2 pl-2 pr-1 text-left disabled:cursor-not-allowed disabled:opacity-45"
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md py-2 pl-2 pr-1 text-left disabled:cursor-not-allowed disabled:opacity-45"
       >
-        <span class="min-w-0 flex-1">
-          <span class="block truncate text-[13px] font-medium text-ink-50">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-medium text-ink-50">
             {row.label}
           </span>
-          <span class="mt-0.5 flex items-center gap-1.5 text-xs text-ink-300">
-            <ProviderIcon provider={row.provider} class="h-3 w-3 flex-none" />
-            <span class="truncate">{details}</span>
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-300">
+            <ProviderIcon
+              provider={row.provider}
+              className="h-3 w-3 flex-none"
+            />
+            <span className="truncate">{details}</span>
           </span>
         </span>
         {selected && (
           <Check
-            class="h-3.5 w-3.5 flex-none text-accent-blue"
+            className="h-3.5 w-3.5 flex-none text-accent-blue"
             aria-hidden="true"
           />
         )}
         {index < SHORTCUT_ROWS && !blocked && (
           <kbd
-            class="hidden flex-none rounded border border-line bg-tint-strong px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-ink-300 md:block"
+            className="hidden flex-none rounded border border-line bg-tint-strong px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-ink-300 md:block"
             aria-hidden="true"
           >
             {isMac ? "⌘" : "Ctrl "}
@@ -89,10 +92,10 @@ export function ModelPickerRow({
             : `Add ${row.label} to favorites`
         }
         title={starred ? "Remove from favorites" : "Add to favorites"}
-        class={`model-picker-icon-button self-center
+        className={`model-picker-icon-button self-center
                               ${starred ? "text-accent-blue" : "text-ink-400 hover:text-ink-100"}`}
       >
-        <Star class={`h-4 w-4 ${starred ? "fill-current" : ""}`} />
+        <Star className={`h-4 w-4 ${starred ? "fill-current" : ""}`} />
       </button>
     </li>
   );

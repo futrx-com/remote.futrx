@@ -1,3 +1,4 @@
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   useCallback,
   useEffect,
@@ -5,7 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
-} from "preact/hooks";
+} from "react";
 import { Check, ChevronDown } from "@/core/ui/web/icons.web.tsx";
 import { useDismissOnOutside } from "@/core/hooks/web/useDismissOnOutside.web.ts";
 
@@ -35,7 +36,7 @@ export function Select({
   onChange,
   ariaLabel,
   title,
-  class: className = "",
+  className = "",
   wrapperClass = "w-full",
   disabled = false,
   placeholder,
@@ -46,7 +47,7 @@ export function Select({
   onChange: (value: string) => void;
   ariaLabel: string;
   title?: string;
-  class?: string;
+  className?: string;
   wrapperClass?: string;
   disabled?: boolean;
   placeholder?: string;
@@ -113,7 +114,7 @@ export function Select({
     }
   }
 
-  function onKeyDown(event: KeyboardEvent) {
+  function onKeyDown(event: ReactKeyboardEvent) {
     if (disabled) return;
     if (!open) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -187,7 +188,7 @@ export function Select({
   return (
     <div
       ref={rootRef}
-      class={`relative min-w-0 ${wrapperClass}`}
+      className={`relative min-w-0 ${wrapperClass}`}
       onKeyDown={onKeyDown}
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null;
@@ -206,13 +207,13 @@ export function Select({
         title={title}
         disabled={disabled}
         onClick={() => (open ? close() : openAt(selectedIndex))}
-        class={`flex h-full min-h-9 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-line bg-inset px-2.5 text-left text-[13px] text-ink-100 transition-colors hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+        className={`flex h-full min-h-9 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-line bg-inset px-2.5 text-left text-[13px] text-ink-100 transition-colors hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       >
-        <span class="min-w-0 flex-1 truncate">
+        <span className="min-w-0 flex-1 truncate">
           {selectedOption?.label ?? placeholder ?? "Choose…"}
         </span>
         <ChevronDown
-          class={`h-4 w-4 flex-none text-ink-400 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`h-4 w-4 flex-none text-ink-400 transition-transform ${open ? "rotate-180" : ""}`}
           aria-hidden="true"
         />
       </button>
@@ -222,7 +223,7 @@ export function Select({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
-          class={`absolute inset-x-0 z-50 max-h-72 min-w-full overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-xl ${openAbove ? "bottom-full mb-1" : "top-full mt-1"}`}
+          className={`absolute inset-x-0 z-50 max-h-72 min-w-full overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-xl ${openAbove ? "bottom-full mb-1" : "top-full mt-1"}`}
         >
           {sections.map((section, sectionIndex) => {
             const previousCount = sections
@@ -235,7 +236,7 @@ export function Select({
                 aria-label={section.label || undefined}
               >
                 {section.label && (
-                  <div class="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+                  <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
                     {section.label}
                   </div>
                 )}
@@ -255,7 +256,7 @@ export function Select({
                         if (!option.disabled) setActiveIndex(index);
                       }}
                       onClick={() => choose(option)}
-                      class={`flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2.5 text-[13px] ${
+                      className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2.5 text-[13px] ${
                         option.disabled
                           ? "cursor-not-allowed text-ink-500"
                           : active
@@ -263,11 +264,11 @@ export function Select({
                             : "text-ink-200 hover:bg-tint-strong hover:text-ink-50"
                       }`}
                     >
-                      <span class="min-w-0 flex-1 truncate">
+                      <span className="min-w-0 flex-1 truncate">
                         {option.label}
                       </span>
                       {selected && (
-                        <Check class="h-3.5 w-3.5 flex-none text-accent-blue" />
+                        <Check className="h-3.5 w-3.5 flex-none text-accent-blue" />
                       )}
                     </div>
                   );

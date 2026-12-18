@@ -1,18 +1,20 @@
-import { useExtensionDrawerContext } from "@/modules/chat/hooks/useExtensionDrawerContext.web.ts";
-import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.web.ts";
+import type { CSSProperties } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import { useExtensionDrawerContext } from "@/modules/chat/hooks/useExtensionDrawerContext.ts";
+import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.ts";
 // Hosts one drawer an application registered with `remote.ui.registerDrawer`.
 // The pane, its header and its resize handle belong to the SPA; the application
 // only draws into the body, with DOM APIs, as it does in a slot.
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "react";
 import type {
   ExtensionDrawerAction,
   ExtensionDrawerContribution,
   ExtensionDrawerStatus,
   ExtensionDrawerTarget,
 } from "@/modules/applications/models/extension.ts";
-import { EXTENSION_DRAWER_WIDTH } from "@/modules/applications/constants/extensions.web.ts";
-import { useExtensionDrawerWidth } from "@/modules/chat/hooks/useDrawerWidth.web.ts";
+import { EXTENSION_DRAWER_WIDTH } from "@/modules/applications/constants/extensions.ts";
+import { useExtensionDrawerWidth } from "@/modules/chat/hooks/useDrawerWidth.ts";
 
 import { Loader } from "@/core/ui/web/icons.web.tsx";
 import { ExtensionDrawerResizeHandle } from "@/modules/chat/ui/web/extensions/ExtensionDrawerResizeHandle.web.tsx";
@@ -116,7 +118,7 @@ export function ExtensionDrawer({
     return () => window.removeEventListener("resize", clampToContainer);
   }, [open, drawer.minWidth]);
 
-  function handleResizeStart(event: PointerEvent) {
+  function handleResizeStart(event: ReactPointerEvent) {
     if (event.button !== 0) return;
     event.preventDefault();
     setResizing(true);
@@ -158,10 +160,16 @@ export function ExtensionDrawer({
     <aside
       ref={asideRef}
       id={extensionDrawerState.paneElementId(drawer.id)}
-      class={`workspace-pane workspace-extension-pane absolute inset-y-0 right-0 md:relative z-20 h-full flex-none overflow-hidden bg-canvas border-l border-line
+      className={`workspace-pane workspace-extension-pane absolute inset-y-0 right-0 md:relative z-20 h-full flex-none overflow-hidden bg-canvas border-l border-line
               ${resizing ? "transition-none" : "md:motion-safe:transition-[width,opacity] md:motion-safe:duration-200 md:ease-out"}
               ${open ? "opacity-100" : "opacity-0 md:border-l-0 pointer-events-none"}`}
-      style={`--workspace-extension-width: ${width}px; --workspace-extension-content-width: ${width}px; --workspace-extension-max-width: max(${drawer.minWidth}px, calc(100% - ${EXTENSION_DRAWER_WIDTH.minChat}px));`}
+      style={
+        {
+          "--workspace-extension-width": `${width}px`,
+          "--workspace-extension-content-width": `${width}px`,
+          "--workspace-extension-max-width": `max(${drawer.minWidth}px, calc(100% - ${EXTENSION_DRAWER_WIDTH.minChat}px))`,
+        } as CSSProperties
+      }
       inert={!open}
       aria-hidden={!open}
       aria-label={drawer.title}
@@ -172,23 +180,23 @@ export function ExtensionDrawer({
         onPointerDown={handleResizeStart}
       />
       <div
-        class={`h-full min-h-0 w-full flex flex-col md:motion-safe:transition-transform md:motion-safe:duration-200 md:ease-out ${open ? "" : "md:translate-x-full"}`}
+        className={`h-full min-h-0 w-full flex flex-col md:motion-safe:transition-transform md:motion-safe:duration-200 md:ease-out ${open ? "" : "md:translate-x-full"}`}
       >
-        <header class="workspace-pane-header surface-header mobile-fixed-header">
-          <div class="surface-tab">
+        <header className="workspace-pane-header surface-header mobile-fixed-header">
+          <div className="surface-tab">
             <span
               aria-hidden="true"
-              class="grid h-3.5 w-3.5 flex-none place-items-center [&>svg]:h-full [&>svg]:w-full"
+              className="grid h-3.5 w-3.5 flex-none place-items-center [&>svg]:h-full [&>svg]:w-full"
               dangerouslySetInnerHTML={{ __html: drawer.icon }}
             />
-            <h2 class="truncate">{drawer.title}</h2>
+            <h2 className="truncate">{drawer.title}</h2>
             {status && status.active !== undefined && (
               <span
-                class={`h-1.5 w-1.5 flex-none rounded-full ${status.active ? "bg-accent-green" : "bg-ink-400"}`}
+                className={`h-1.5 w-1.5 flex-none rounded-full ${status.active ? "bg-accent-green" : "bg-ink-400"}`}
               />
             )}
           </div>
-          <div class="surface-status truncate" title={status?.label}>
+          <div className="surface-status truncate" title={status?.label}>
             {status?.label}
           </div>
           {actions.map((action) => (
@@ -197,16 +205,16 @@ export function ExtensionDrawer({
               type="button"
               onClick={() => runAction(drawer.id, action)}
               disabled={action.disabled || action.busy}
-              class="surface-action"
+              className="surface-action"
               title={action.label}
               aria-label={action.label}
             >
               {action.busy ? (
-                <Loader class="w-4 h-4 animate-spin" />
+                <Loader className="w-4 h-4 animate-spin" />
               ) : (
                 <span
                   aria-hidden="true"
-                  class="grid h-4 w-4 place-items-center [&>svg]:h-full [&>svg]:w-full"
+                  className="grid h-4 w-4 place-items-center [&>svg]:h-full [&>svg]:w-full"
                   dangerouslySetInnerHTML={{ __html: action.icon }}
                 />
               )}
@@ -214,7 +222,7 @@ export function ExtensionDrawer({
           ))}
           <CloseButton
             onClick={onClose}
-            class="surface-action"
+            className="surface-action"
             title={`Close ${drawer.title}`}
             label={`Close ${drawer.title}`}
             data-workspace-pane-close
@@ -226,7 +234,7 @@ export function ExtensionDrawer({
         {/* An <iframe> in the body would swallow the drag's pointer events. */}
         <div
           ref={bodyRef}
-          class={`workspace-extension-body relative flex-1 min-h-0 ${resizing ? "pointer-events-none" : ""}`}
+          className={`workspace-extension-body relative flex-1 min-h-0 ${resizing ? "pointer-events-none" : ""}`}
         />
       </div>
     </aside>

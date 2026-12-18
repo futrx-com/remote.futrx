@@ -1,11 +1,11 @@
-import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.web.ts";
-import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.web.ts";
-import type { RbacRole } from "@/modules/permissions/models/rbac.web.ts";
+import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
+import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
+import type { RbacRole } from "@/modules/permissions/models/rbac.ts";
 import {
   ADMIN_ROLE_ID,
   MEMBER_ROLE_ID,
   USER_ROLES,
-} from "@/modules/users/constants/user-roles.web.ts";
+} from "@/modules/users/constants/user-roles.ts";
 import { Select } from "@/core/ui/web/Select.web.tsx";
 
 // Lists every base role and every custom role known to the system.
@@ -16,7 +16,7 @@ export function RoleSelect({
   disabled,
   ariaLabel,
   title,
-  class: className,
+  className,
   wrapperClass = "w-full",
   onSelect,
 }: {
@@ -26,7 +26,7 @@ export function RoleSelect({
   disabled?: boolean;
   ariaLabel: string;
   title?: string;
-  class: string;
+  className: string;
   wrapperClass?: string;
   onSelect: (choice: RoleChoice) => void;
 }) {
@@ -43,7 +43,7 @@ export function RoleSelect({
       onChange={(choice) => onSelect(decodeRoleChoice(choice))}
       ariaLabel={ariaLabel}
       title={title}
-      class={className}
+      className={className}
       wrapperClass={wrapperClass}
       placeholder="Select role"
       groups={[

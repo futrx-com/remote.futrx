@@ -1,11 +1,11 @@
-import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.web.ts";
-import { useState } from "preact/hooks";
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
+import { useState } from "react";
 import type {
   AppApplication,
   AppInstallRun,
 } from "@/modules/applications/models/application.ts";
-import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.web.ts";
-import { useApplicationInstallForm } from "@/modules/applications/hooks/useApplicationInstallForm.web.ts";
+import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
+import { useApplicationInstallForm } from "@/modules/applications/hooks/useApplicationInstallForm.ts";
 
 import { ApplicationPermissions } from "@/modules/applications/ui/web/ApplicationPermissions.web.tsx";
 import { ApplicationInstallRunCard } from "@/modules/applications/ui/web/ApplicationInstallRunCard.web.tsx";
@@ -38,12 +38,12 @@ export function InstallControl({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          class="h-8 px-2.5 flex-none rounded border border-line text-ink-200 text-[12px] font-medium inline-flex items-center gap-1"
+          className="h-8 px-2.5 flex-none rounded border border-line text-ink-200 text-[12px] font-medium inline-flex items-center gap-1"
         >
           {run.state === "running" ? (
-            <Loader class="w-3.5 h-3.5 animate-spin" />
+            <Loader className="w-3.5 h-3.5 animate-spin" />
           ) : (
-            <Check class="w-3.5 h-3.5" />
+            <Check className="w-3.5 h-3.5" />
           )}
           {run.state === "running" ? "View progress" : "View log"}
         </button>
@@ -57,12 +57,12 @@ export function InstallControl({
               ? "The last install failed. Retrying removes that attempt and installs again."
               : undefined
           }
-          class="h-8 px-2.5 flex-none rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium inline-flex items-center gap-1"
+          className="h-8 px-2.5 flex-none rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium inline-flex items-center gap-1"
         >
           {failed || run?.state === "failed" ? (
-            <RotateCcw class="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5" />
           ) : (
-            <Plus class="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" />
           )}
           {failed || run?.state === "failed"
             ? "Retry"
@@ -121,7 +121,7 @@ function InstallDialog({
 
   return (
     <div
-      class="fixed inset-0 z-50 grid grid-rows-[minmax(0,1fr)] place-items-center bg-black/60 safe-dialog"
+      className="fixed inset-0 z-50 grid grid-rows-[minmax(0,1fr)] place-items-center bg-black/60 safe-dialog"
       onClick={onClose}
     >
       {/* The field list is as long as the application's env[] makes it, so the
@@ -134,39 +134,39 @@ function InstallDialog({
           else void submit(event);
         }}
         onClick={(event) => event.stopPropagation()}
-        class={`${application.env?.some((variable) => variable.format === "json") ? "max-w-2xl" : "max-w-md"} w-full min-w-0 max-h-full flex flex-col rounded-lg border border-line bg-surface shadow-xl`}
+        className={`${application.env?.some((variable) => variable.format === "json") ? "max-w-2xl" : "max-w-md"} w-full min-w-0 max-h-full flex flex-col rounded-lg border border-line bg-surface shadow-xl`}
       >
-        <div class="flex-none flex items-center gap-2 px-4 pt-4 pb-3">
-          <Server class="w-4 h-4 text-ink-200" />
-          <h3 class="text-[14px] font-semibold text-ink-50">
+        <div className="flex-none flex items-center gap-2 px-4 pt-4 pb-3">
+          <Server className="w-4 h-4 text-ink-200" />
+          <h3 className="text-[14px] font-semibold text-ink-50">
             Install {application.name}
           </h3>
-          <CloseButton onClick={onClose} class="ml-auto" />
+          <CloseButton onClick={onClose} className="ml-auto" />
         </div>
 
-        <div class="flex-1 min-h-0 min-w-0 overflow-y-auto touch-scroll px-4 pb-3 space-y-3">
+        <div className="flex-1 min-h-0 min-w-0 overflow-y-auto touch-scroll px-4 pb-3 space-y-3">
           {!busy && !succeeded && (
-            <fieldset disabled={submitting} class="space-y-3">
-              <label class="block space-y-1">
-                <span class="text-[11.5px] text-ink-300">Display name</span>
+            <fieldset disabled={submitting} className="space-y-3">
+              <label className="block space-y-1">
+                <span className="text-[11.5px] text-ink-300">Display name</span>
                 <input
                   value={name}
                   onInput={(event) =>
                     setName((event.target as HTMLInputElement).value)
                   }
-                  class="w-full h-9 px-2.5 rounded border border-line bg-inset text-[13px] text-ink-50 focus:outline-none focus:border-accent-blue/50"
+                  className="w-full h-9 px-2.5 rounded border border-line bg-inset text-[13px] text-ink-50 focus:outline-none focus:border-accent-blue/50"
                 />
               </label>
 
               {(application.env ?? []).map((variable) => (
-                <label key={variable.key} class="block space-y-1">
-                  <span class="text-[11.5px] text-ink-300">
+                <label key={variable.key} className="block space-y-1">
+                  <span className="text-[11.5px] text-ink-300">
                     {variable.label || variable.key}
                     {variable.required && (
-                      <span class="text-accent-red"> *</span>
+                      <span className="text-accent-red"> *</span>
                     )}
                     {variable.generate === "password" && (
-                      <span class="text-ink-400">
+                      <span className="text-ink-400">
                         {" "}
                         — leave blank to auto-generate
                       </span>
@@ -177,7 +177,7 @@ function InstallDialog({
                       <textarea
                         value={env[variable.key] ?? variable.default ?? ""}
                         rows={16}
-                        spellcheck={false}
+                        spellCheck={false}
                         onInput={(event) =>
                           setEnv((current) => ({
                             ...current,
@@ -186,9 +186,9 @@ function InstallDialog({
                             ).value,
                           }))
                         }
-                        class="w-full min-h-48 px-2.5 py-2 rounded border border-line bg-inset text-[12px] leading-relaxed font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50 resize-y"
+                        className="w-full min-h-48 px-2.5 py-2 rounded border border-line bg-inset text-[12px] leading-relaxed font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50 resize-y"
                       />
-                      <span class="block text-[11px] text-ink-400">
+                      <span className="block text-[11px] text-ink-400">
                         Edit the complete JSON object before installing.
                         {variable.secret &&
                           " The saved value is hidden from installed app details."}
@@ -202,7 +202,7 @@ function InstallDialog({
                         variable.default ? `default: ${variable.default}` : ""
                       }
                       autoComplete="off"
-                      spellcheck={false}
+                      spellCheck={false}
                       onInput={(event) =>
                         setEnv((current) => ({
                           ...current,
@@ -210,17 +210,17 @@ function InstallDialog({
                             .value,
                         }))
                       }
-                      class="w-full h-9 px-2.5 rounded border border-line bg-inset text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
+                      className="w-full h-9 px-2.5 rounded border border-line bg-inset text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
                     />
                   )}
                 </label>
               ))}
 
               {asksForPort && (
-                <label class="block space-y-1">
-                  <span class="text-[11.5px] text-ink-300">
+                <label className="block space-y-1">
+                  <span className="text-[11.5px] text-ink-300">
                     Host port{" "}
-                    <span class="text-ink-400">
+                    <span className="text-ink-400">
                       — blank auto-picks a free one (internal{" "}
                       {application.port.internal})
                     </span>
@@ -235,7 +235,7 @@ function InstallDialog({
                     onInput={(event) =>
                       setExternalPort((event.target as HTMLInputElement).value)
                     }
-                    class="w-full h-9 px-2.5 rounded border border-line bg-inset text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
+                    className="w-full h-9 px-2.5 rounded border border-line bg-inset text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
                   />
                 </label>
               )}
@@ -246,13 +246,13 @@ function InstallDialog({
           )}
           {run && <ApplicationInstallRunCard run={run} />}
           {run?.state === "running" && controller.error && (
-            <div role="alert" class="text-[12px] text-accent-yellow">
+            <div role="alert" className="text-[12px] text-accent-yellow">
               Could not refresh installation progress. The server may still be
               installing.
               <button
                 type="button"
                 onClick={() => void controller.reload()}
-                class="ml-1 underline"
+                className="ml-1 underline"
               >
                 Reconnect
               </button>
@@ -260,9 +260,9 @@ function InstallDialog({
           )}
         </div>
 
-        <div class="flex-none px-4 pt-3 pb-4 space-y-2 border-t border-line">
+        <div className="flex-none px-4 pt-3 pb-4 space-y-2 border-t border-line">
           {busy && (
-            <p class="text-[12px] text-ink-300">
+            <p className="text-[12px] text-ink-300">
               You can close this dialog and return using View progress.
             </p>
           )}
@@ -276,17 +276,17 @@ function InstallDialog({
               ref={(node) => {
                 if (node) node.scrollTop = node.scrollHeight;
               }}
-              class="max-h-24 overflow-y-auto touch-scroll rounded border border-accent-red/25 bg-accent-red/[0.06] px-2 py-1.5 text-[11.5px] leading-relaxed font-mono text-accent-red whitespace-pre-wrap break-all"
+              className="max-h-24 overflow-y-auto touch-scroll rounded border border-accent-red/25 bg-accent-red/[0.06] px-2 py-1.5 text-[11.5px] leading-relaxed font-mono text-accent-red whitespace-pre-wrap break-all"
             >
               {err}
             </div>
           )}
 
-          <div class="flex justify-end gap-2">
+          <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              class="h-9 px-3 rounded text-[13px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong"
+              className="h-9 px-3 rounded text-[13px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong"
             >
               {busy || succeeded ? "Close" : "Cancel"}
             </button>
@@ -294,11 +294,11 @@ function InstallDialog({
               <button
                 type="submit"
                 disabled={busy}
-                class="h-9 px-3.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[13px] font-medium disabled:opacity-50 inline-flex items-center gap-1.5"
+                className="h-9 px-3.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[13px] font-medium disabled:opacity-50 inline-flex items-center gap-1.5"
               >
-                {busy && <Loader class="w-3.5 h-3.5 animate-spin" />}
+                {busy && <Loader className="w-3.5 h-3.5 animate-spin" />}
                 {!busy && run?.state === "failed" && (
-                  <RotateCcw class="w-3.5 h-3.5" />
+                  <RotateCcw className="w-3.5 h-3.5" />
                 )}
                 {busy
                   ? "Installing…"

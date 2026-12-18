@@ -1,4 +1,6 @@
-import { Route, Router, lazy } from "preact-iso";
+import { Suspense } from "react";
+import { Route, Routes } from "react-router";
+import { lazyPage as lazy } from "@/core/ui/web/lazyPage.web.tsx";
 
 // Pages load lazily so the sign-in screens stay small; AuthGate fetches them
 // alongside the workspace shell once the gate opens.
@@ -118,39 +120,43 @@ const PAGES = [
 export const preloadPages = () =>
   Promise.all(PAGES.map((page) => page.preload()));
 
-/** Every route in the app. Nested routes render inside their layout's own `<Router>`. */
+/** Every route in the app. Nested routes render in their layout's `<Outlet>`. */
 export function AppRouter() {
   return (
-    <Router>
-      <Route path="/chats/*" component={ChatPage} />
+    <Suspense>
+      <Routes>
+        <Route path="/chats/*" element={<ChatPage />} />
 
-      <Route path="/settings/*" component={GlobalSettingsLayout}>
-        <Route path="/appearance" component={AppearanceSettingsPage} />
-        <Route path="/notifications" component={NotificationsSettingsPage} />
-        <Route path="/harnesses" component={HarnessesSettingsPage} />
-        <Route path="/usage" component={UsageSettingsPage} />
-        <Route path="/users" component={UsersSettingsPage} />
-        <Route path="/permissions" component={PermissionsSettingsPage} />
-        <Route path="/audit" component={AuditSettingsPage} />
-        <Route path="/security" component={SecuritySettingsPage} />
-        <Route path="/applications" component={ApplicationsSettingsPage} />
-        <Route path="/updates" component={UpdatesSettingsPage} />
-        <Route path="/info" component={InfoSettingsPage} />
-        <Route path="/email" component={EmailSettingsPage} />
-      </Route>
+        <Route path="/settings" element={<GlobalSettingsLayout />}>
+          <Route path="appearance" element={<AppearanceSettingsPage />} />
+          <Route path="notifications" element={<NotificationsSettingsPage />} />
+          <Route path="harnesses" element={<HarnessesSettingsPage />} />
+          <Route path="usage" element={<UsageSettingsPage />} />
+          <Route path="users" element={<UsersSettingsPage />} />
+          <Route path="permissions" element={<PermissionsSettingsPage />} />
+          <Route path="audit" element={<AuditSettingsPage />} />
+          <Route path="security" element={<SecuritySettingsPage />} />
+          <Route path="applications" element={<ApplicationsSettingsPage />} />
+          <Route path="updates" element={<UpdatesSettingsPage />} />
+          <Route path="info" element={<InfoSettingsPage />} />
+          <Route path="email" element={<EmailSettingsPage />} />
+          <Route path="*" element={null} />
+        </Route>
 
-      <Route
-        path="/projects/:projectId/settings/*"
-        component={ProjectSettingsRoute}
-      >
-        <Route path="/info" component={ProjectInfoPage} />
-        <Route path="/general" component={ProjectGeneralPage} />
-        <Route path="/secrets" component={ProjectSecretsPage} />
-        <Route path="/applications" component={ProjectApplicationsPage} />
-        <Route path="/sharing" component={ProjectSharingPage} />
-      </Route>
+        <Route
+          path="/projects/:projectId/settings"
+          element={<ProjectSettingsRoute />}
+        >
+          <Route path="info" element={<ProjectInfoPage />} />
+          <Route path="general" element={<ProjectGeneralPage />} />
+          <Route path="secrets" element={<ProjectSecretsPage />} />
+          <Route path="applications" element={<ProjectApplicationsPage />} />
+          <Route path="sharing" element={<ProjectSharingPage />} />
+          <Route path="*" element={null} />
+        </Route>
 
-      <Route default component={ChatPage} />
-    </Router>
+        <Route path="*" element={<ChatPage />} />
+      </Routes>
+    </Suspense>
   );
 }

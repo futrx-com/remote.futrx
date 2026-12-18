@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import { type ReactNode } from "react";
 
 const VARIANTS = {
   /** Its own small card; long values are cut off. */
@@ -31,10 +31,10 @@ export function Field({
 }) {
   const style = VARIANTS[variant];
   return (
-    <div class={`min-w-0 ${style.box}`}>
-      <dt class={style.label}>{label}</dt>
+    <div className={`min-w-0 ${style.box}`}>
+      <dt className={style.label}>{label}</dt>
       <dd
-        class={`text-[12.5px] ${style.value} ${mono ? "font-mono" : ""} ${
+        className={`text-[12.5px] ${style.value} ${mono ? "font-mono" : ""} ${
           tone === "warn" ? "text-accent-orange" : "text-ink-100"
         }`}
         title={value}
@@ -45,6 +45,6 @@ export function Field({
   );
 }
 
-export function FieldGrid({ children }: { children: ComponentChildren }) {
-  return <dl class="grid gap-2 sm:grid-cols-2">{children}</dl>;
+export function FieldGrid({ children }: { children: ReactNode }) {
+  return <dl className="grid gap-2 sm:grid-cols-2">{children}</dl>;
 }

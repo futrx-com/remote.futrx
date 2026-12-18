@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { DEFAULT_USER_SETTINGS } from "@/modules/settings/constants/settings.ts";
-import { STORAGE_KEYS } from "@/core/constants/web/storageKeys.web.ts";
+import { STORAGE_KEYS } from "@/core/constants/storageKeys.ts";
 import { appearanceThemeState } from "@/modules/settings/state/appearanceThemeState.web.ts";
 
 /** Stands in for the browser: a theme cache plus an OS that prefers dark. */

@@ -1,12 +1,12 @@
 import type { AgentTool as SubagentTool } from "@/modules/chat/models/backgroundTask.ts";
-import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
-import { useTimeFormat } from "@/core/hooks/web/useTimeFormat.web.ts";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import type { AssistantMessagePart } from "@/modules/chat/models/chatMessage.ts";
-import { useState } from "preact/hooks";
+import { useState } from "react";
 import { ChevronDown, ChevronRight, Loader } from "@/core/ui/web/icons.web.tsx";
 import { Markdown } from "@/modules/chat/ui/web/markdown/Markdown.web.tsx";
 import { CodeBlock } from "@/modules/chat/ui/web/tool-calls/CodeBlock.web.tsx";
-import { useTranscriptContent } from "@/modules/chat/hooks/useTranscriptContent.web.ts";
+import { useTranscriptContent } from "@/modules/chat/hooks/useTranscriptContent.ts";
 
 type CollaborationPart = Extract<
   AssistantMessagePart,
@@ -41,45 +41,47 @@ export function CollaborationCard({
   const status = part.status || "inProgress";
   const [expanded, setExpanded] = useState(() => !isTerminalStatus(status));
   return (
-    <section class="my-2 overflow-hidden rounded-xl border border-line bg-surface">
-      <header class="bg-tint">
+    <section className="my-2 overflow-hidden rounded-xl border border-line bg-surface">
+      <header className="bg-tint">
         <button
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((current) => !current)}
-          class="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-tint-strong"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-tint-strong"
         >
           {expanded ? (
             <ChevronDown
-              class="h-3.5 w-3.5 flex-none text-ink-300"
+              className="h-3.5 w-3.5 flex-none text-ink-300"
               aria-hidden="true"
             />
           ) : (
             <ChevronRight
-              class="h-3.5 w-3.5 flex-none text-ink-300"
+              className="h-3.5 w-3.5 flex-none text-ink-300"
               aria-hidden="true"
             />
           )}
-          <div class="min-w-0 flex-1">
-            <div class="text-[12px] font-semibold text-ink-100">{label}</div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[12px] font-semibold text-ink-100">
+              {label}
+            </div>
             {receivers.length > 0 && (
               <div
-                class="mt-0.5 truncate font-mono text-[10px] text-ink-400"
+                className="mt-0.5 truncate font-mono text-[10px] text-ink-400"
                 title={receivers.join(", ")}
               >
                 {receivers.map(shortThreadID).join(", ")}
               </div>
             )}
           </div>
-          <span class="flex-none rounded-full border border-line-strong px-2 py-0.5 text-[10px] text-ink-300">
+          <span className="flex-none rounded-full border border-line-strong px-2 py-0.5 text-[10px] text-ink-300">
             {statusLabel(status)}
           </span>
         </button>
       </header>
       {expanded && (
-        <div class="space-y-2 border-t border-line p-3">
+        <div className="space-y-2 border-t border-line p-3">
           {typeof part.data.prompt === "string" && (
-            <p class="text-[12px] leading-relaxed text-ink-300">
+            <p className="text-[12px] leading-relaxed text-ink-300">
               {part.data.prompt}
             </p>
           )}
@@ -92,20 +94,22 @@ export function CollaborationCard({
             />
           )}
           {Object.entries(states).length === 0 ? (
-            <p class="text-[11px] text-ink-400">{emptyStateMessage(status)}</p>
+            <p className="text-[11px] text-ink-400">
+              {emptyStateMessage(status)}
+            </p>
           ) : (
             Object.entries(states).map(([threadId, value]) => {
               const state = isObject(value) ? value : {};
               return (
                 <div
                   key={threadId}
-                  class="rounded-control border border-line bg-canvas px-2.5 py-2"
+                  className="rounded-control border border-line bg-canvas px-2.5 py-2"
                 >
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="truncate font-mono text-[10px] text-ink-300">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-[10px] text-ink-300">
                       {threadId}
                     </span>
-                    <span class="text-[10px] text-ink-400">
+                    <span className="text-[10px] text-ink-400">
                       {typeof state.status === "string"
                         ? state.status
                         : "unknown"}
@@ -130,7 +134,7 @@ export function CollaborationCard({
                   )}
                   {isSubagentThread &&
                     !(typeof state.message === "string" && state.message) && (
-                      <div class="mt-2 text-[11px] text-ink-400">
+                      <div className="mt-2 text-[11px] text-ink-400">
                         {status === "inProgress" || status === "idle"
                           ? "Working…"
                           : "No final report was provided."}
@@ -162,35 +166,35 @@ function SubagentTools({
   const [expanded, setExpanded] = useState(false);
   const toolNames = unique(tools.map((tool) => tool.name));
   return (
-    <div class="overflow-hidden rounded-control border border-line bg-canvas">
+    <div className="overflow-hidden rounded-control border border-line bg-canvas">
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((current) => !current)}
-        class="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-tint"
+        className="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-tint"
       >
         {expanded ? (
           <ChevronDown
-            class="h-3 w-3 flex-none text-ink-400"
+            className="h-3 w-3 flex-none text-ink-400"
             aria-hidden="true"
           />
         ) : (
           <ChevronRight
-            class="h-3 w-3 flex-none text-ink-400"
+            className="h-3 w-3 flex-none text-ink-400"
             aria-hidden="true"
           />
         )}
-        <span class="text-[11px] font-medium text-ink-300">
+        <span className="text-[11px] font-medium text-ink-300">
           {toolCount} {plural(toolCount, "tool")} used
         </span>
         <span
-          class="min-w-0 flex-1 truncate text-[10px] text-ink-400"
+          className="min-w-0 flex-1 truncate text-[10px] text-ink-400"
           title={toolNames.join(", ")}
         >
           {toolNames.join(", ")}
         </span>
         {failedToolCount > 0 && (
-          <span class="flex-none text-[10px] text-accent-red">
+          <span className="flex-none text-[10px] text-accent-red">
             {failedToolCount} failed
           </span>
         )}
@@ -208,7 +212,7 @@ export function AgentToolList({
   chatId?: string;
 }) {
   return (
-    <ol class="divide-y divide-line border-t border-line bg-inset">
+    <ol className="divide-y divide-line border-t border-line bg-inset">
       {subagentTools(tools).map((tool, index) => (
         <SubagentToolDetails
           key={tool.id || `${tool.name}-${index}`}
@@ -279,74 +283,74 @@ function SubagentToolDetails({
             void fullInput.load();
           setExpanded((current) => !current);
         }}
-        class="flex w-full items-center gap-2 px-3 py-1.5 text-left enabled:hover:bg-tint disabled:cursor-default"
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-left enabled:hover:bg-tint disabled:cursor-default"
       >
         {hasDetails ? (
           expanded ? (
             <ChevronDown
-              class="h-3 w-3 flex-none text-ink-400"
+              className="h-3 w-3 flex-none text-ink-400"
               aria-hidden="true"
             />
           ) : (
             <ChevronRight
-              class="h-3 w-3 flex-none text-ink-400"
+              className="h-3 w-3 flex-none text-ink-400"
               aria-hidden="true"
             />
           )
         ) : (
-          <span class="h-3 w-3 flex-none" />
+          <span className="h-3 w-3 flex-none" />
         )}
-        <span class="w-4 flex-none text-right font-mono text-[9px] text-ink-500">
+        <span className="w-4 flex-none text-right font-mono text-[9px] text-ink-500">
           {index + 1}
         </span>
         <span
-          class="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-200"
+          className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-200"
           title={command || tool.name}
         >
           {command || tool.name}
         </span>
         {timing.label && (
           <span
-            class="flex-none font-mono text-[9px] text-ink-500"
+            className="flex-none font-mono text-[9px] text-ink-500"
             title={timing.title}
           >
             {timing.label}
           </span>
         )}
         {response.loading && (
-          <Loader class="h-3 w-3 flex-none animate-spin text-ink-400" />
+          <Loader className="h-3 w-3 flex-none animate-spin text-ink-400" />
         )}
         <span
-          class={`flex-none text-[10px] ${tool.isError ? "text-accent-red" : "text-ink-400"}`}
+          className={`flex-none text-[10px] ${tool.isError ? "text-accent-red" : "text-ink-400"}`}
         >
           {tool.isError ? "failed" : statusLabel(tool.status)}
         </span>
       </button>
       {expanded && hasDetails && (
-        <div class="divide-y divide-line border-t border-line bg-canvas">
+        <div className="divide-y divide-line border-t border-line bg-canvas">
           {tool.input !== undefined && (
             <div>
-              <div class="bg-tint px-3 py-1 text-[10px] font-medium text-ink-400">
+              <div className="bg-tint px-3 py-1 text-[10px] font-medium text-ink-400">
                 {command ? "Command" : "Input"}
               </div>
-              <pre class="whitespace-pre-wrap break-words p-3 font-mono text-[12px]">
+              <pre className="whitespace-pre-wrap break-words p-3 font-mono text-[12px]">
                 {command || fullInput.content || formatToolInput(tool.input)}
               </pre>
               {fullInput.error && (
-                <p class="text-accent-red">{fullInput.error}</p>
+                <p className="text-accent-red">{fullInput.error}</p>
               )}
             </div>
           )}
           {(tool.output !== undefined || tool.outputRef !== undefined) && (
             <div>
-              <div class="bg-tint px-3 py-1 text-[10px] font-medium text-ink-400">
+              <div className="bg-tint px-3 py-1 text-[10px] font-medium text-ink-400">
                 Output
               </div>
               {response.content !== undefined && (
                 <CodeBlock text={response.content} />
               )}
               {response.error && (
-                <div class="px-3 py-2 text-[10px] text-accent-red">
+                <div className="px-3 py-2 text-[10px] text-accent-red">
                   {response.error}
                 </div>
               )}
@@ -378,22 +382,22 @@ function SubagentMessage({
     contentBytes: messageBytes,
   });
   return (
-    <div class="codex-prose mt-2 text-[12px] leading-relaxed text-ink-200">
+    <div className="codex-prose mt-2 text-[12px] leading-relaxed text-ink-200">
       <Markdown chatId={chatId} cwd={cwd}>
         {response.content ?? message}
       </Markdown>
       {response.canExpand && (
-        <div class="mt-2 flex items-center gap-2 text-[10px]">
+        <div className="mt-2 flex items-center gap-2 text-[10px]">
           <button
             type="button"
             disabled={response.disabled}
             onClick={() => void response.load()}
-            class="text-accent-blue hover:underline disabled:opacity-50"
+            className="text-accent-blue hover:underline disabled:opacity-50"
           >
             {response.label}
           </button>
           {response.error && (
-            <span class="text-accent-red">{response.error}</span>
+            <span className="text-accent-red">{response.error}</span>
           )}
         </div>
       )}

@@ -1,4 +1,4 @@
-import { applicationsApi } from "@/modules/applications/transport/applicationsApi.web.ts";
+import { applicationsApi } from "@/modules/applications/transport/applicationsApi.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
 import type {
   AppApplication,
@@ -9,9 +9,9 @@ import type {
   ExtensionRegistry,
   ExtensionVisibility,
 } from "@/modules/applications/models/extension.ts";
-import { extensionEventService } from "@/core/state/memory/web/extensionEvents.web.ts";
-import { fileOpenerStore } from "@/core/state/memory/web/fileOpenerStore.web.ts";
-import { extensionRegistry } from "@/modules/applications/state/extensionStore.web.ts";
+import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
+import { fileOpenerStore } from "@/core/state/memory/fileOpenerStore.ts";
+import { extensionRegistry } from "@/modules/applications/state/extensionStore.ts";
 import { createExtensionApi } from "@/modules/applications/state/extensionApi.web.ts";
 
 type EntryModule = {

@@ -1,6 +1,6 @@
-import { usePermissionsView } from "@/modules/permissions/hooks/usePermissionsView.web.ts";
+import { usePermissionsView } from "@/modules/permissions/hooks/usePermissionsView.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { PermissionsController } from "@/modules/permissions/hooks/usePermissionAdministration.web.ts";
+import type { PermissionsController } from "@/modules/permissions/hooks/usePermissionAdministration.ts";
 
 import { AlertCircle, Loader } from "@/core/ui/web/icons.web.tsx";
 import { AssignmentsList } from "@/modules/permissions/ui/web/AssignmentsList.web.tsx";
@@ -23,23 +23,23 @@ export function PermissionsSettings({
 
   if (view === "loading") {
     return (
-      <div class="flex items-center gap-2 text-[13px] text-ink-300">
-        <Loader class="w-4 h-4 animate-spin" /> Loading permissions…
+      <div className="flex items-center gap-2 text-[13px] text-ink-300">
+        <Loader className="w-4 h-4 animate-spin" /> Loading permissions…
       </div>
     );
   }
 
   if (view === "error") {
     return (
-      <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
-        <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
-        <div class="text-accent-red break-words">{error}</div>
+      <div className="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
+        <AlertCircle className="w-4 h-4 mt-0.5 flex-none text-accent-red" />
+        <div className="text-accent-red break-words">{error}</div>
       </div>
     );
   }
 
   return (
-    <div class="space-y-4">
+    <div className="space-y-4">
       <RolesList
         roles={roles}
         bindings={bindings}

@@ -1,14 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import type { AgentAuthProvider } from "@/core/models/auth.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 import type {
   ComposerModelOption,
   ComposerProviderOption,
 } from "@/modules/harnesses/models/harnessCapabilities.ts";
-import type { ModelPickerEntry } from "@/modules/chat/models/modelPicker.web.ts";
-import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
-import { useHarnessAccountSelection } from "@/core/hooks/web/useHarnessAccountSelection.web.ts";
+import type { ModelPickerEntry } from "@/modules/chat/models/modelPicker.ts";
+import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
+import { useHarnessAccountSelection } from "@/core/hooks/useHarnessAccountSelection.ts";
 import { ChevronDown, Loader, Lock } from "@/core/ui/web/icons.web.tsx";
 import { ProviderIcon } from "@/core/ui/web/ProviderIcon.web.tsx";
 import { ModelPickerPanel } from "@/modules/chat/ui/web/composer/ModelPickerPanel.web.tsx";
@@ -174,13 +174,13 @@ export function ComposerAgentPicker({
   return (
     <div
       ref={rootRef}
-      class="codex-agent-picker relative min-w-0 max-w-[15rem] flex-initial"
+      className="codex-agent-picker relative min-w-0 max-w-[15rem] flex-initial"
     >
       <button
         ref={triggerRef}
         type="button"
         onClick={() => (open ? close() : openPicker())}
-        class={`flex h-8 w-full min-w-0 items-center gap-1.5 rounded-lg px-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50
+        className={`flex h-8 w-full min-w-0 items-center gap-1.5 rounded-lg px-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50
                 ${open ? "bg-tint-active text-ink-50" : "text-ink-300 hover:bg-tint-strong hover:text-ink-100"}`}
         disabled={streaming || loading}
         title={triggerTitle}
@@ -189,23 +189,23 @@ export function ComposerAgentPicker({
         aria-expanded={open}
       >
         {loading ? (
-          <Loader class="h-3.5 w-3.5 flex-none animate-spin text-ink-300" />
+          <Loader className="h-3.5 w-3.5 flex-none animate-spin text-ink-300" />
         ) : unavailableReason ? (
-          <Lock class="h-3.5 w-3.5 flex-none text-accent-yellow" />
+          <Lock className="h-3.5 w-3.5 flex-none text-accent-yellow" />
         ) : (
-          <ProviderIcon provider={provider} class="h-3.5 w-3.5" />
+          <ProviderIcon provider={provider} className="h-3.5 w-3.5" />
         )}
-        <span class="min-w-0 flex-1 truncate text-[12.5px] font-medium">
+        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">
           {loading ? "Loading agents…" : shortLabel}
         </span>
-        {!loading && <ChevronDown class="h-3 w-3 flex-none" />}
+        {!loading && <ChevronDown className="h-3 w-3 flex-none" />}
       </button>
 
       {open && !loading && !streaming && (
         <>
           <button
             type="button"
-            class="fixed inset-0 z-40 cursor-default bg-black/55 md:hidden"
+            className="fixed inset-0 z-40 cursor-default bg-black/55 md:hidden"
             aria-label="Close model picker"
             tabIndex={-1}
             onClick={closeAndRestoreFocus}

@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import { type ReactNode } from "react";
 import { PanelLeft } from "@/core/ui/web/icons.web.tsx";
 import type { SidebarDestination } from "@/modules/workspace/ui/web/sidebar/SidebarNav.web.tsx";
 
@@ -10,12 +10,12 @@ export function WorkspaceNavigationRail({
 }: {
   destinations: SidebarDestination[];
   onExpand: () => void;
-  account?: ComponentChildren;
+  account?: ReactNode;
 }) {
   return (
     <nav
       aria-label="Workspace navigation"
-      class="sidebar-rail absolute inset-y-0 right-0 hidden w-11 flex-col items-center gap-1 overflow-y-auto bg-sidebar pb-2 pt-3.5 md:flex"
+      className="sidebar-rail absolute inset-y-0 right-0 hidden w-11 flex-col items-center gap-1 overflow-y-auto bg-sidebar pb-2 pt-3.5 md:flex"
     >
       {/* First, at the height of the header's collapse button, so the toggle
           stays on one line whichever way the sidebar is. */}
@@ -25,10 +25,10 @@ export function WorkspaceNavigationRail({
         title="Expand sidebar"
         aria-expanded={false}
         onClick={onExpand}
-        class="pressable mb-2 grid h-8 w-8 flex-none place-items-center rounded-lg text-ink-300
+        className="pressable mb-2 grid h-8 w-8 flex-none place-items-center rounded-lg text-ink-300
                hover:bg-tint-strong hover:text-ink-50"
       >
-        <PanelLeft class="h-[17px] w-[17px]" aria-hidden="true" />
+        <PanelLeft className="h-[17px] w-[17px]" aria-hidden="true" />
       </button>
       {destinations.map(({ id, label, Icon, onClick, active, badge }) => (
         <button
@@ -38,19 +38,19 @@ export function WorkspaceNavigationRail({
           title={badge ? `${label} · ${badge} available` : label}
           aria-current={active ? "page" : undefined}
           onClick={onClick}
-          class="pressable relative grid h-8 w-8 flex-none place-items-center rounded-lg text-ink-300
+          className="pressable relative grid h-8 w-8 flex-none place-items-center rounded-lg text-ink-300
                  hover:bg-tint-strong hover:text-ink-50 aria-[current=page]:bg-tint-strong aria-[current=page]:text-ink-50"
         >
-          <Icon class="h-[17px] w-[17px]" aria-hidden="true" />
+          <Icon className="h-[17px] w-[17px]" aria-hidden="true" />
           {badge && (
             <span
-              class="absolute end-1.5 top-1.5 size-1.5 rounded-full bg-accent-blue"
+              className="absolute end-1.5 top-1.5 size-1.5 rounded-full bg-accent-blue"
               aria-hidden="true"
             />
           )}
         </button>
       ))}
-      <div class="mt-auto">{account}</div>
+      <div className="mt-auto">{account}</div>
     </nav>
   );
 }

@@ -1,13 +1,14 @@
-import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.web.ts";
-import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.web.ts";
-import { useState } from "preact/hooks";
+import type { SyntheticEvent } from "react";
+import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
+import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
+import { useState } from "react";
 import type {
   RbacBinding,
   RbacRole,
-} from "@/modules/permissions/models/rbac.web.ts";
-import type { User, UserRole } from "@/modules/users/models/user.web.ts";
-import { DEFAULT_USER_ROLE } from "@/modules/users/constants/user-roles.web.ts";
-import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
+} from "@/modules/permissions/models/rbac.ts";
+import type { User, UserRole } from "@/modules/users/models/user.ts";
+import { DEFAULT_USER_ROLE } from "@/modules/users/constants/user-roles.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AlertCircle, Check, Loader, X } from "@/core/ui/web/icons.web.tsx";
 import { RoleSelect } from "@/modules/users/ui/web/RoleSelect.web.tsx";
 
@@ -64,30 +65,32 @@ export function UsersPanel({
 
   if (!isAdmin) {
     return (
-      <section class="rounded-card border border-line bg-surface p-4 text-[13px] text-ink-300">
+      <section className="rounded-card border border-line bg-surface p-4 text-[13px] text-ink-300">
         Users are admin-only. Ask your admin to add or remove people.
       </section>
     );
   }
 
   return (
-    <section class="rounded-card border border-line bg-surface overflow-hidden">
-      <header class="px-4 py-3 flex items-start gap-3 border-b border-line">
-        <div class="flex-1 min-w-0">
-          <div class="text-[14.5px] font-semibold text-ink-50">Users</div>
-          <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
+    <section className="rounded-card border border-line bg-surface overflow-hidden">
+      <header className="px-4 py-3 flex items-start gap-3 border-b border-line">
+        <div className="flex-1 min-w-0">
+          <div className="text-[14.5px] font-semibold text-ink-50">Users</div>
+          <div className="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
             Anyone listed here can sign in. Admins manage users and delete
             projects; members can be added to specific projects.
           </div>
         </div>
-        {loading && <Loader class="w-4 h-4 mt-2 text-ink-300 animate-spin" />}
+        {loading && (
+          <Loader className="w-4 h-4 mt-2 text-ink-300 animate-spin" />
+        )}
       </header>
 
-      <div class="p-3 space-y-3">
+      <div className="p-3 space-y-3">
         {error && (
-          <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
-            <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
-            <div class="text-accent-red break-words">{error}</div>
+          <div className="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
+            <AlertCircle className="w-4 h-4 mt-0.5 flex-none text-accent-red" />
+            <div className="text-accent-red break-words">{error}</div>
           </div>
         )}
         {canAddUsers ? (
@@ -97,7 +100,7 @@ export function UsersPanel({
             onBindRole={onBindRole}
           />
         ) : (
-          <div class="rounded-md border border-accent-yellow/25 bg-accent-yellow/[0.08] px-3 py-2.5 text-[12.5px] text-accent-yellow">
+          <div className="rounded-md border border-accent-yellow/25 bg-accent-yellow/[0.08] px-3 py-2.5 text-[12.5px] text-accent-yellow">
             Configure Google sign-in above before adding users.
           </div>
         )}
@@ -134,7 +137,7 @@ function AddUserForm({
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const submit = async (e: Event) => {
+  const submit = async (e: SyntheticEvent) => {
     e.preventDefault();
     const em = email.trim().toLowerCase();
     if (!em) {
@@ -162,34 +165,34 @@ function AddUserForm({
   return (
     <form
       onSubmit={submit}
-      class="rounded-md border border-line bg-tint p-2.5 space-y-2"
+      className="rounded-md border border-line bg-tint p-2.5 space-y-2"
     >
-      <div class="grid gap-2 sm:grid-cols-[2fr_auto_auto] items-center">
+      <div className="grid gap-2 sm:grid-cols-[2fr_auto_auto] items-center">
         <input
           type="email"
           value={email}
           onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
           placeholder="someone@example.com"
-          spellcheck={false}
+          spellCheck={false}
           autoComplete="off"
-          class="h-9 px-2.5 rounded border border-line bg-inset text-[13px] text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
+          className="h-9 px-2.5 rounded border border-line bg-inset text-[13px] text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
         />
         <RoleSelect
           value={choice}
           customRoles={customRoles}
           onSelect={setChoice}
           ariaLabel="Role for new user"
-          class="h-9 px-2 rounded border border-line bg-inset text-[13px] text-ink-50 focus:outline-none focus:border-accent-blue/50"
+          className="h-9 px-2 rounded border border-line bg-inset text-[13px] text-ink-50 focus:outline-none focus:border-accent-blue/50"
         />
         <button
           type="submit"
           disabled={submitting}
-          class="btn btn-primary btn-sm disabled:opacity-50"
+          className="btn btn-primary btn-sm disabled:opacity-50"
         >
           {submitting ? "Adding…" : "Add"}
         </button>
       </div>
-      {err && <div class="text-[11.5px] text-accent-red">{err}</div>}
+      {err && <div className="text-[11.5px] text-accent-red">{err}</div>}
     </form>
   );
 }
@@ -219,20 +222,20 @@ function UserList({
 
   if (loading) {
     return (
-      <div class="rounded-md border border-line bg-tint px-3 py-4 text-center text-[12.5px] text-ink-300">
+      <div className="rounded-md border border-line bg-tint px-3 py-4 text-center text-[12.5px] text-ink-300">
         Loading users…
       </div>
     );
   }
   if (users.length === 0) {
     return (
-      <div class="rounded-md border border-line bg-tint px-3 py-2.5 text-[13px] text-ink-300">
+      <div className="rounded-md border border-line bg-tint px-3 py-2.5 text-[13px] text-ink-300">
         No users yet.
       </div>
     );
   }
   return (
-    <div class="space-y-2">
+    <div className="space-y-2">
       {users.map((u) => (
         <UserRow
           key={u.email}
@@ -309,19 +312,19 @@ function UserRow({
   };
 
   return (
-    <div class="rounded-md border border-line bg-tint px-3 py-2 space-y-1">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="text-[12.5px] text-ink-50 truncate" title={user.email}>
+    <div className="rounded-md border border-line bg-tint px-3 py-2 space-y-1">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="text-[12.5px] text-ink-50 truncate" title={user.email}>
           {user.email}
         </span>
         {user.role === "admin" && (
-          <span class="inline-flex items-center h-5 px-1.5 rounded text-[11px] font-medium text-accent-blue bg-accent-blue/[0.14]">
+          <span className="inline-flex items-center h-5 px-1.5 rounded text-[11px] font-medium text-accent-blue bg-accent-blue/[0.14]">
             admin
           </span>
         )}
         {isMember && (
           <span
-            class="inline-flex items-center h-5 px-1.5 rounded text-[11px] font-medium text-ink-100 bg-tint-strong"
+            className="inline-flex items-center h-5 px-1.5 rounded text-[11px] font-medium text-ink-100 bg-tint-strong"
             title="Default role for users without another role"
           >
             member
@@ -330,7 +333,7 @@ function UserRow({
         {boundRoles.map((role) => (
           <span
             key={role.id}
-            class="inline-flex items-center h-5 pl-1.5 pr-0.5 rounded text-[11px] font-medium text-accent-blue bg-accent-blue/[0.14]"
+            className="inline-flex items-center h-5 pl-1.5 pr-0.5 rounded text-[11px] font-medium text-accent-blue bg-accent-blue/[0.14]"
             title={role.description || role.name}
           >
             {role.name}
@@ -338,20 +341,20 @@ function UserRow({
               type="button"
               onClick={() => run(() => onUnbindRole(role.id))}
               disabled={busy}
-              class="ml-0.5 h-4 w-4 grid place-items-center rounded hover:bg-tint-strong disabled:opacity-50"
+              className="ml-0.5 h-4 w-4 grid place-items-center rounded hover:bg-tint-strong disabled:opacity-50"
               aria-label={`Unbind ${role.name} from ${user.email}`}
               title="Unbind role"
             >
-              <X class="w-3 h-3" />
+              <X className="w-3 h-3" />
             </button>
           </span>
         ))}
         {isSelf && (
-          <span class="inline-flex items-center h-5 px-1.5 rounded text-[11px] text-accent-green bg-accent-green/[0.10]">
-            <Check class="w-3 h-3 mr-1" /> you
+          <span className="inline-flex items-center h-5 px-1.5 rounded text-[11px] text-accent-green bg-accent-green/[0.10]">
+            <Check className="w-3 h-3 mr-1" /> you
           </span>
         )}
-        <div class="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1">
           <RoleSelect
             value={
               user.role !== "admin" && boundRoles.length > 0
@@ -365,7 +368,7 @@ function UserRow({
             ariaLabel={`Role for ${user.email}`}
             title="Change role"
             wrapperClass="w-auto"
-            class="h-7 px-1.5 rounded border border-line bg-inset text-[11.5px] text-ink-50 focus:outline-none focus:border-accent-blue/50 disabled:opacity-50"
+            className="h-7 px-1.5 rounded border border-line bg-inset text-[11.5px] text-ink-50 focus:outline-none focus:border-accent-blue/50 disabled:opacity-50"
           />
           <RemoveButton
             onClick={() => run(onRemove)}
@@ -375,7 +378,7 @@ function UserRow({
           />
         </div>
       </div>
-      {err && <div class="text-[11.5px] text-accent-red">{err}</div>}
+      {err && <div className="text-[11.5px] text-accent-red">{err}</div>}
     </div>
   );
 }

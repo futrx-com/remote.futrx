@@ -1,8 +1,8 @@
-import { useCallback } from "preact/hooks";
+import { useCallback } from "react";
 import {
   recoveryCodeFileService,
   type RecoveryCodeFileFormat,
-} from "@/modules/auth/services/recoveryCodeFileService.web.ts";
+} from "@/modules/auth/services/recoveryCodeFileService.ts";
 import { fileDownloadService } from "@/modules/auth/services/fileDownloadService.web.ts";
 
 export function useDownloadRecoveryCodes(codes: string[]) {

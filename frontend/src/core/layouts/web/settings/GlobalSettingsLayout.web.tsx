@@ -1,25 +1,15 @@
-import type { VNode } from "preact";
-import { useLayoutEffect } from "preact/hooks";
-import { Router } from "preact-iso";
+import { useLayoutEffect } from "react";
+import { Suspense } from "react";
+import { Outlet } from "react-router";
 import type { SettingsTab } from "@/core/models/routes.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { SettingsShell } from "@/core/ui/web/SettingsShell.web.tsx";
 import { GLOBAL_SETTINGS_TABS } from "@/core/layouts/web/settings/tabs.web.ts";
 
-const groups: Array<{ label: string; sections: SettingsTab[] }> = [
-  {
-    label: "Preferences",
-    sections: ["appearance", "notifications", "security"],
-  },
-  {
-    label: "Administration",
-    sections: ["harnesses", "usage", "users", "permissions", "audit"],
-  },
-  { label: "Server", sections: ["applications", "email", "updates", "info"] },
-];
+import { GLOBAL_SETTINGS_GROUPS } from "@/core/constants/globalSettings.ts";
 
-export function GlobalSettingsLayout({ children }: { children?: VNode[] }) {
+export function GlobalSettingsLayout() {
   const { auth } = useAuthContext();
   const workspace = useWorkspaceContext();
   const activeTab = workspace.ui.settingsTab;
@@ -32,7 +22,7 @@ export function GlobalSettingsLayout({ children }: { children?: VNode[] }) {
     if (hiddenFromUser) workspace.showSettings(GLOBAL_SETTINGS_TABS[0].id);
   }, [hiddenFromUser, workspace.showSettings]);
 
-  const sections = groups.map(({ label, sections }) => ({
+  const sections = GLOBAL_SETTINGS_GROUPS.map(({ label, sections }) => ({
     label,
     items: sections.flatMap((id) =>
       GLOBAL_SETTINGS_TABS.filter(
@@ -49,7 +39,11 @@ export function GlobalSettingsLayout({ children }: { children?: VNode[] }) {
       onSelect={workspace.selectSettingsTab}
       onBack={workspace.showChat}
     >
-      {!hiddenFromUser && <Router>{children}</Router>}
+      {!hiddenFromUser && (
+        <Suspense>
+          <Outlet />
+        </Suspense>
+      )}
     </SettingsShell>
   );
 }

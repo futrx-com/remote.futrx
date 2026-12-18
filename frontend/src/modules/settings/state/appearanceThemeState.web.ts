@@ -2,8 +2,8 @@ import {
   SYSTEM_LIGHT_MEDIA_QUERY,
   VALID_APPEARANCE_THEMES,
 } from "@/modules/settings/constants/settings.ts";
-import { STORAGE_KEYS } from "@/core/constants/web/storageKeys.web.ts";
-import { browserStorageService } from "@/core/state/persistent/web/browserStorageService.web.ts";
+import { STORAGE_KEYS } from "@/core/constants/storageKeys.ts";
+import { browserStorageService } from "@/core/state/persistent/browserStorageService";
 import type { AppearanceTheme } from "@/modules/settings/models/settings.ts";
 
 class AppearanceThemeState {

@@ -1,8 +1,8 @@
-import { useChatFindSender } from "@/core/hooks/web/useChatFindSender.web.ts";
-import { useSearchExcerpt } from "@/core/hooks/web/useSearchExcerpt.web.ts";
-import { useTimeFormat } from "@/core/hooks/web/useTimeFormat.web.ts";
-import type { ChatFindSenderRole } from "@/core/hooks/web/useChatFindSender.web.ts";
-import type { ConversationSearchHit } from "@/core/models/web/conversationSearch.web.ts";
+import { useChatFindSender } from "@/core/hooks/useChatFindSender.ts";
+import { useSearchExcerpt } from "@/core/hooks/useSearchExcerpt.ts";
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
+import type { ChatFindSenderRole } from "@/core/hooks/useChatFindSender.ts";
+import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";
 
 import { HighlightedText } from "@/core/ui/web/HighlightedText.web.tsx";
 import {
@@ -65,33 +65,35 @@ export function MessageHitRow({
       {...rest}
       onClick={onSelect}
       aria-current={selected ? "true" : undefined}
-      class={`flex w-full gap-2.5 rounded-control border px-2.5 py-2 text-left transition-colors ${
+      className={`flex w-full gap-2.5 rounded-control border px-2.5 py-2 text-left transition-colors ${
         selected
           ? "border-accent-blue/40 bg-accent-blue/[0.08]"
           : "border-transparent hover:bg-tint-strong"
       }`}
     >
       <span
-        class={`grid h-7 w-7 flex-none place-items-center rounded-full ${avatarClass[sender.role]}`}
+        className={`grid h-7 w-7 flex-none place-items-center rounded-full ${avatarClass[sender.role]}`}
       >
-        <Icon class="h-3.5 w-3.5" />
+        <Icon className="h-3.5 w-3.5" />
       </span>
-      <span class="min-w-0 flex-1">
-        <span class="flex items-baseline justify-between gap-2">
-          <span class="truncate text-[12.5px] font-semibold text-ink-100">
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-[12.5px] font-semibold text-ink-100">
             {sender.label}
           </span>
-          <span class="flex-none text-[11px] tabular-nums text-ink-400">
+          <span className="flex-none text-[11px] tabular-nums text-ink-400">
             {formatMonthDayTime(hit.t)}
           </span>
         </span>
         {context && (
-          <span class="block truncate text-[11px] text-ink-400">{context}</span>
+          <span className="block truncate text-[11px] text-ink-400">
+            {context}
+          </span>
         )}
         <HighlightedText
           text={excerpt.text}
           spans={excerpt.spans}
-          class="mt-0.5 line-clamp-3 break-words text-[12.5px] leading-snug text-ink-200"
+          className="mt-0.5 line-clamp-3 break-words text-[12.5px] leading-snug text-ink-200"
         />
       </span>
     </button>

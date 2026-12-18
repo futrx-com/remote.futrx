@@ -1,9 +1,9 @@
 import type { ApplicationDirectoryCard } from "@/modules/applications/models/application.ts";
-import { useState } from "preact/hooks";
-import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.web.ts";
-import { useMarketplaceActions } from "@/modules/applications/hooks/useMarketplaceActions.web.ts";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
-import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.web.ts";
+import { useState } from "react";
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
+import { useMarketplaceActions } from "@/modules/applications/hooks/useMarketplaceActions.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
+import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { EmptyState } from "@/core/ui/web/EmptyState.web.tsx";
 import { ExtensionSlot } from "./ExtensionSlot.web.tsx";
 import { ApplicationPermissions } from "./ApplicationPermissions.web.tsx";
@@ -51,11 +51,11 @@ export function ApplicationsSection({
     marketplace?.error,
   ].filter(Boolean);
   return (
-    <div class="space-y-3">
+    <div className="space-y-3">
       <div
         role="group"
         aria-label="Application lists"
-        class="inline-flex gap-1 rounded-lg bg-tint p-1"
+        className="inline-flex gap-1 rounded-lg bg-tint p-1"
       >
         {(["installed", "marketplace"] as const).map((key) => (
           <button
@@ -63,7 +63,7 @@ export function ApplicationsSection({
             type="button"
             aria-pressed={key === view}
             onClick={() => setView(key)}
-            class={`rounded-md px-3 py-1.5 text-[13px] font-medium ${key === view ? "bg-tint-strong text-ink-50" : "text-ink-300 hover:text-ink-100"}`}
+            className={`rounded-md px-3 py-1.5 text-[13px] font-medium ${key === view ? "bg-tint-strong text-ink-50" : "text-ink-300 hover:text-ink-100"}`}
           >
             {key === "installed"
               ? "Installed"
@@ -74,7 +74,7 @@ export function ApplicationsSection({
         ))}
       </div>
       {errors.length > 0 && (
-        <div role="alert" class="space-y-1 text-xs text-accent-red">
+        <div role="alert" className="space-y-1 text-xs text-accent-red">
           {errors.map((error, i) => (
             <p key={i}>{error}</p>
           ))}
@@ -86,11 +86,11 @@ export function ApplicationsSection({
         </div>
       )}
       {actions.feedback && (
-        <p role="status" class="text-xs text-ink-200">
+        <p role="status" className="text-xs text-ink-200">
           {actions.feedback}
         </p>
       )}
-      <div class="space-y-2">
+      <div className="space-y-2">
         {visible.map((app) => (
           <ApplicationCard
             key={view + app.id}
@@ -120,7 +120,7 @@ export function ApplicationsSection({
         name={EXTENSION_SLOTS.applicationsPanel}
         scope={controller.scope}
         projectId={controller.projectId}
-        class="block"
+        className="block"
       />
     </div>
   );
@@ -162,17 +162,17 @@ function ApplicationCard({
     : release?.version || application?.version;
   const description = release?.description || application?.description;
   return (
-    <article class="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-strong">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <article className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <AppIcon
           application={application ?? app}
-          class="h-5 w-5 shrink-0 text-ink-300"
+          className="h-5 w-5 shrink-0 text-ink-300"
         />
-        <div class="min-w-0 flex-1">
-          <h3 class="break-words text-[13px] font-medium text-ink-50">
+        <div className="min-w-0 flex-1">
+          <h3 className="break-words text-[13px] font-medium text-ink-50">
             {app.name}
           </h3>
-          <p class="text-xs text-ink-400">
+          <p className="text-xs text-ink-400">
             {version ? "Version " + version : "Version unknown"}
             {pkg?.error || failed || run?.state === "failed"
               ? " · Needs attention"
@@ -181,7 +181,7 @@ function ApplicationCard({
                 : ""}
           </p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {release && (release.update || release.available) && (
             <ReleaseButton release={release} actions={actions} />
           )}
@@ -194,15 +194,15 @@ function ApplicationCard({
               onClick={() => setExpanded(!expanded)}
             >
               {expanded ? (
-                <ChevronDown class="w-4 h-4" />
+                <ChevronDown className="w-4 h-4" />
               ) : (
-                <ChevronRight class="w-4 h-4" />
+                <ChevronRight className="w-4 h-4" />
               )}
             </IconButton>
           ) : scope === "project" && !installedHere ? (
             installControl
           ) : app.installed && !release?.update && !release?.available ? (
-            <span class="text-xs text-ink-400">
+            <span className="text-xs text-ink-400">
               {scope === "global" ? "On server" : "Installed"}
             </span>
           ) : null}
@@ -213,35 +213,37 @@ function ApplicationCard({
           role="progressbar"
           aria-label={`Updating ${app.name}`}
           aria-valuetext="Update in progress"
-          class="mt-2 h-1.5 overflow-hidden rounded-full bg-tint-strong"
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-tint-strong"
         >
-          <div class="marketplace-update-progress h-full w-2/5 rounded-full bg-accent-blue" />
+          <div className="marketplace-update-progress h-full w-2/5 rounded-full bg-accent-blue" />
         </div>
       )}
       {!installedView && description && (
-        <p class="mt-1.5 text-xs text-ink-300">{description}</p>
+        <p className="mt-1.5 text-xs text-ink-300">{description}</p>
       )}
       {!installedView && (
-        <ApplicationPermissions application={application} class="mt-2" />
+        <ApplicationPermissions application={application} className="mt-2" />
       )}
       {installedView && expanded && (
-        <div class="mt-3 space-y-3 border-t border-line pt-3">
-          {description && <p class="text-xs text-ink-300">{description}</p>}
+        <div className="mt-3 space-y-3 border-t border-line pt-3">
+          {description && <p className="text-xs text-ink-300">{description}</p>}
           {pkg?.error && (
-            <p role="alert" class="text-xs text-accent-red">
+            <p role="alert" className="text-xs text-accent-red">
               {pkg.error}
             </p>
           )}
           {scope === "global" && pkg && (
-            <div class="space-y-1.5">
-              <h4 class="text-xs font-medium text-ink-300">Installations</h4>
+            <div className="space-y-1.5">
+              <h4 className="text-xs font-medium text-ink-300">
+                Installations
+              </h4>
               {pkg.installs?.length ? (
                 <InstallLocations
                   installs={pkg.installs}
                   projectNames={projectNames}
                 />
               ) : (
-                <p class="text-xs text-ink-400">No installations yet.</p>
+                <p className="text-xs text-ink-400">No installations yet.</p>
               )}
             </div>
           )}

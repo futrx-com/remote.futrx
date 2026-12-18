@@ -2,7 +2,7 @@ import {
   DecisionButton,
   RequestDetails,
 } from "@/modules/chat/ui/web/interactions/InteractionControls.web.tsx";
-import type { InteractionFormProps } from "@/modules/chat/models/interactions.web.ts";
+import type { InteractionFormProps } from "@/modules/chat/models/interactions.ts";
 
 export function ApprovalInteractionForm({
   input,
@@ -11,9 +11,9 @@ export function ApprovalInteractionForm({
   onSubmit,
 }: InteractionFormProps & { supportsCancellation: boolean }) {
   return (
-    <div class="space-y-3">
+    <div className="space-y-3">
       <RequestDetails input={input} />
-      <div class="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
         <DecisionButton
           disabled={disabled}
           onClick={() => onSubmit({ kind: "approve", scope: "once" })}
@@ -42,7 +42,7 @@ export function ApprovalInteractionForm({
           </DecisionButton>
         )}
       </div>
-      <p class="text-[10px] text-ink-400">
+      <p className="text-[10px] text-ink-400">
         “Allow for session” applies to matching requests in this agent session.
       </p>
     </div>

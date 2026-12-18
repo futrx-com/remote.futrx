@@ -1,4 +1,4 @@
-import { useCallback } from "preact/hooks";
+import { useCallback } from "react";
 
 import { pushSubscriptionService } from "@/modules/notifications/services/pushSubscriptionService.web.ts";
 

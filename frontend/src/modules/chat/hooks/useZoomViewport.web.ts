@@ -1,5 +1,8 @@
-import type { TargetedPointerEvent, TargetedTouchEvent } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import type {
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 const initialView = { x: 0, y: 0, scale: 1 };
 
@@ -96,12 +99,50 @@ export function useZoomViewport(diagram?: "inline" | "fullscreen") {
       if (!gesture.current) zoomAtPointer(pinch, factor);
     }
 
+    // These are bound natively because React's touchmove listener is passive,
+    // which would ignore the preventDefault that stops the page from zooming.
+    function trackTouches(event: TouchEvent) {
+      gesture.current = measureTouches(event.targetTouches);
+    }
+
+    function moveTouches(event: TouchEvent) {
+      const previous = gesture.current;
+      const next = measureTouches(event.targetTouches);
+      gesture.current = next;
+      if (!previous || !next) return;
+      if (event.targetTouches.length === 1) {
+        if (diagram === "fullscreen")
+          pan(next.x - previous.x, next.y - previous.y);
+        return;
+      }
+
+      if (event.cancelable) event.preventDefault();
+      if (!previous.distance || !next.distance) return;
+      const rect = node!.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      zoom(
+        next.distance / previous.distance,
+        previous.x - centerX,
+        previous.y - centerY,
+        next.x - previous.x,
+        next.y - previous.y,
+      );
+    }
+
     const events = ["gesturestart", "gesturechange", "gestureend"];
     node.addEventListener("wheel", onWheel, { passive: false });
+    node.addEventListener("touchmove", moveTouches, { passive: false });
+    const touchEvents = ["touchstart", "touchend", "touchcancel"] as const;
+    for (const type of touchEvents)
+      node.addEventListener(type, trackTouches, { passive: true });
     for (const type of events)
       node.addEventListener(type, onGesture, { passive: false });
     return () => {
       node.removeEventListener("wheel", onWheel);
+      node.removeEventListener("touchmove", moveTouches);
+      for (const type of touchEvents)
+        node.removeEventListener(type, trackTouches);
       for (const type of events) node.removeEventListener(type, onGesture);
     };
   }, [diagram]);
@@ -114,41 +155,8 @@ export function useZoomViewport(diagram?: "inline" | "fullscreen") {
     setView({ ...initialView, scale });
   }
 
-  function trackTouches(event: TargetedTouchEvent<HTMLDivElement>) {
-    gesture.current = measureTouches(event.targetTouches);
-  }
-
-  function moveTouches(event: TargetedTouchEvent<HTMLDivElement>) {
-    const previous = gesture.current;
-    const next = measureTouches(event.targetTouches);
-    gesture.current = next;
-    if (!previous || !next) return;
-    if (event.targetTouches.length === 1) {
-      if (diagram === "fullscreen")
-        pan(next.x - previous.x, next.y - previous.y);
-      return;
-    }
-
-    if (event.cancelable) event.preventDefault();
-    if (!previous.distance || !next.distance) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    zoom(
-      next.distance / previous.distance,
-      previous.x - centerX,
-      previous.y - centerY,
-      next.x - previous.x,
-      next.y - previous.y,
-    );
-  }
-
   const surfaceEvents = {
-    onTouchStart: diagram ? trackTouches : undefined,
-    onTouchMove: diagram ? moveTouches : undefined,
-    onTouchEnd: diagram ? trackTouches : undefined,
-    onTouchCancel: diagram ? trackTouches : undefined,
-    onPointerDown(event: TargetedPointerEvent<HTMLDivElement>) {
+    onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
       if (diagram && event.pointerType === "touch") return;
       if (event.button !== 0 || !event.isPrimary) return;
       startedOnContent.current = false;
@@ -173,7 +181,7 @@ export function useZoomViewport(diagram?: "inline" | "fullscreen") {
         y: event.clientY,
       };
     },
-    onPointerMove(event: TargetedPointerEvent<HTMLDivElement>) {
+    onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
       const pointer = drag.current;
       if (!pointer || pointer.id !== event.pointerId) return;
       pan(event.clientX - pointer.x, event.clientY - pointer.y);
@@ -183,10 +191,10 @@ export function useZoomViewport(diagram?: "inline" | "fullscreen") {
     onLostPointerCapture() {
       drag.current = null;
     },
-    onClick(event: MouseEvent) {
+    onClick(event: ReactMouseEvent) {
       if (diagram || startedOnContent.current) event.stopPropagation();
     },
-    onDblClick() {
+    onDoubleClick() {
       if (view.scale === 1) zoom(2);
       else reset();
     },

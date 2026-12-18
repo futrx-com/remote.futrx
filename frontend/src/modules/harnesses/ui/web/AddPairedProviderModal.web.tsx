@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   AgentAuthProvider,
   PairedHarnessFamily,
@@ -6,9 +7,9 @@ import type {
 import { Check, ExternalLink, Loader } from "@/core/ui/web/icons.web.tsx";
 import { Modal } from "@/core/ui/web/Modal.web.tsx";
 import { ProviderIcon } from "@/core/ui/web/ProviderIcon.web.tsx";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { ACCOUNT_LABEL_MAX_LENGTH } from "@/modules/harnesses/constants/accounts.web.ts";
-import { usePairedProviderForm } from "@/modules/harnesses/hooks/usePairedProviderForm.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { ACCOUNT_LABEL_MAX_LENGTH } from "@/modules/harnesses/constants/accounts.ts";
+import { usePairedProviderForm } from "@/modules/harnesses/hooks/usePairedProviderForm.ts";
 
 const LABEL_CLASS = "text-xs uppercase tracking-[0.08em] text-ink-300";
 const FIELD_CLASS =
@@ -96,8 +97,8 @@ export function AddPairedProviderModal({
       onClose();
   }
 
-  function submitOnEnter(event: KeyboardEvent) {
-    if (event.key === "Enter" && !event.isComposing) {
+  function submitOnEnter(event: ReactKeyboardEvent) {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void submit();
     }
@@ -117,7 +118,7 @@ export function AddPairedProviderModal({
             type="button"
             onClick={close}
             disabled={busy}
-            class="rounded-lg border border-line-strong px-3.5 py-2 text-[13px] text-ink-200 transition-colors hover:bg-tint hover:text-ink-100 disabled:opacity-45"
+            className="rounded-lg border border-line-strong px-3.5 py-2 text-[13px] text-ink-200 transition-colors hover:bg-tint hover:text-ink-100 disabled:opacity-45"
           >
             Cancel
           </button>
@@ -125,27 +126,27 @@ export function AddPairedProviderModal({
             type="button"
             onClick={() => void submit()}
             disabled={!ready || busy}
-            class={`inline-flex items-center gap-[7px] rounded-lg border border-transparent px-[15px] py-2 text-[13px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-[7px] rounded-lg border border-transparent px-[15px] py-2 text-[13px] font-medium transition-colors ${
               ready
                 ? "bg-accent-blue text-on-accent"
                 : "cursor-not-allowed bg-tint-strong text-ink-400"
             } ${busy ? "opacity-80" : ""}`}
           >
-            {busy && <Loader class="h-3.5 w-3.5 animate-spin" />}
+            {busy && <Loader className="h-3.5 w-3.5 animate-spin" />}
             {busy ? "Adding…" : "Add provider"}
           </button>
         </>
       }
     >
-      <div class="flex flex-col gap-[7px]">
-        <div id="add-paired-provider-family" class={LABEL_CLASS}>
+      <div className="flex flex-col gap-[7px]">
+        <div id="add-paired-provider-family" className={LABEL_CLASS}>
           Run with
         </div>
         <div
           ref={familyGroupRef}
           role="radiogroup"
           aria-labelledby="add-paired-provider-family"
-          class="flex gap-1 rounded-lg bg-tint p-1"
+          className="flex gap-1 rounded-lg bg-tint p-1"
         >
           {families.map((item) => {
             const checked = item.family === family;
@@ -157,7 +158,7 @@ export function AddPairedProviderModal({
                 aria-checked={checked}
                 onClick={() => chooseFamily(item.family)}
                 disabled={busy}
-                class={`flex-1 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors disabled:cursor-not-allowed ${
+                className={`flex-1 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors disabled:cursor-not-allowed ${
                   checked
                     ? "bg-tint-strong text-ink-50"
                     : "text-ink-300 hover:text-ink-100 disabled:hover:text-ink-300"
@@ -170,12 +171,12 @@ export function AddPairedProviderModal({
         </div>
       </div>
 
-      <div class="flex flex-col gap-[7px]">
-        <div id="add-paired-provider-vendor" class={LABEL_CLASS}>
+      <div className="flex flex-col gap-[7px]">
+        <div id="add-paired-provider-vendor" className={LABEL_CLASS}>
           Provider
         </div>
         {addable.length === 0 ? (
-          <div class="rounded-[10px] border border-dashed border-line px-3 py-4 text-center text-[12.5px] text-ink-400">
+          <div className="rounded-[10px] border border-dashed border-line px-3 py-4 text-center text-[12.5px] text-ink-400">
             Every provider {current?.familyLabel ?? "this CLI"} can use is
             already added.
           </div>
@@ -183,7 +184,7 @@ export function AddPairedProviderModal({
           <div
             role="radiogroup"
             aria-labelledby="add-paired-provider-vendor"
-            class="grid grid-cols-2 gap-2"
+            className="grid grid-cols-2 gap-2"
           >
             {addable.map((item) => {
               const checked = item.provider === provider;
@@ -197,20 +198,23 @@ export function AddPairedProviderModal({
                   title={vendor}
                   onClick={() => chooseProvider(item)}
                   disabled={busy}
-                  class={`flex min-w-0 items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed ${
+                  className={`flex min-w-0 items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed ${
                     checked
                       ? "border-accent-blue/50 bg-accent-blue/[0.08] text-ink-50"
                       : "border-line bg-tint text-ink-200 hover:bg-tint-strong hover:text-ink-100"
                   }`}
                 >
-                  <span class="grid h-8 w-8 flex-none place-items-center rounded-md border border-line bg-tint text-ink-200">
-                    <ProviderIcon provider={item.provider} class="h-4 w-4" />
+                  <span className="grid h-8 w-8 flex-none place-items-center rounded-md border border-line bg-tint text-ink-200">
+                    <ProviderIcon
+                      provider={item.provider}
+                      className="h-4 w-4"
+                    />
                   </span>
-                  <span class="min-w-0 flex-1 truncate text-[13px] font-medium">
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
                     {vendor}
                   </span>
                   {checked && (
-                    <Check class="h-3.5 w-3.5 flex-none text-accent-blue" />
+                    <Check className="h-3.5 w-3.5 flex-none text-accent-blue" />
                   )}
                 </button>
               );
@@ -221,8 +225,8 @@ export function AddPairedProviderModal({
 
       {entry && (
         <>
-          <div class="flex flex-col gap-[7px]">
-            <label for="add-paired-provider-label" class={LABEL_CLASS}>
+          <div className="flex flex-col gap-[7px]">
+            <label htmlFor="add-paired-provider-label" className={LABEL_CLASS}>
               Account label
             </label>
             <input
@@ -236,19 +240,19 @@ export function AddPairedProviderModal({
               }
               onKeyDown={submitOnEnter}
               placeholder={pairedProviderForm.vendorName(entry)}
-              autocomplete="off"
-              spellcheck={false}
+              autoComplete="off"
+              spellCheck={false}
               disabled={busy}
-              class={FIELD_CLASS}
+              className={FIELD_CLASS}
             />
-            <div class="text-xs text-ink-400">
+            <div className="text-xs text-ink-400">
               Names this key where a chat picks its account.
             </div>
           </div>
 
-          <div class="flex flex-col gap-[7px]">
-            <div class="flex items-baseline justify-between gap-3">
-              <label for="add-paired-provider-key" class={LABEL_CLASS}>
+          <div className="flex flex-col gap-[7px]">
+            <div className="flex items-baseline justify-between gap-3">
+              <label htmlFor="add-paired-provider-key" className={LABEL_CLASS}>
                 {credentialLabel}
               </label>
               {createURL && (
@@ -256,9 +260,9 @@ export function AddPairedProviderModal({
                   href={createURL}
                   target="_blank"
                   rel="noreferrer"
-                  class="inline-flex flex-none items-center gap-1 text-[12px] font-medium text-accent-blue hover:underline"
+                  className="inline-flex flex-none items-center gap-1 text-[12px] font-medium text-accent-blue hover:underline"
                 >
-                  <ExternalLink class="h-3.5 w-3.5" />
+                  <ExternalLink className="h-3.5 w-3.5" />
                   {entry.authentication.apiKey?.createLabel || "Create API key"}
                 </a>
               )}
@@ -271,14 +275,14 @@ export function AddPairedProviderModal({
               onInput={(event) => setAPIKey(event.currentTarget.value)}
               onKeyDown={submitOnEnter}
               placeholder={credentialLabel}
-              autocomplete="off"
-              autocapitalize="off"
-              autocorrect="off"
-              spellcheck={false}
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
               disabled={busy}
-              class={`${FIELD_CLASS} font-mono`}
+              className={`${FIELD_CLASS} font-mono`}
             />
-            <div class="text-xs text-ink-400">
+            <div className="text-xs text-ink-400">
               Remote checks the key with {pairedProviderForm.vendorName(entry)}{" "}
               before saving it, and never displays it again.
             </div>
@@ -289,7 +293,7 @@ export function AddPairedProviderModal({
       {error && (
         <div
           role="alert"
-          class="break-words rounded-[9px] border border-accent-red/25 bg-accent-red/[0.08] px-3 py-2 text-[12.5px] text-accent-red"
+          className="break-words rounded-[9px] border border-accent-red/25 bg-accent-red/[0.08] px-3 py-2 text-[12.5px] text-accent-red"
         >
           {error}
         </div>

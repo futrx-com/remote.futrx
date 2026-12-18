@@ -1,10 +1,10 @@
-import { useState } from "preact/hooks";
+import { useState } from "react";
 import { AnsweredUserInput } from "@/modules/chat/ui/web/interactions/AnsweredUserInput.web.tsx";
 import { ApprovalInteractionForm } from "@/modules/chat/ui/web/interactions/ApprovalInteractionForm.web.tsx";
 import { ElicitationInteractionForm } from "@/modules/chat/ui/web/interactions/ElicitationInteractionForm.web.tsx";
 import { GenericInteractionForm } from "@/modules/chat/ui/web/interactions/GenericInteractionForm.web.tsx";
 import { PermissionInteractionForm } from "@/modules/chat/ui/web/interactions/PermissionInteractionForm.web.tsx";
-import type { InteractionPart } from "@/modules/chat/models/interactions.web.ts";
+import type { InteractionPart } from "@/modules/chat/models/interactions.ts";
 import { UserInputInteractionForm } from "@/modules/chat/ui/web/interactions/UserInputInteractionForm.web.tsx";
 import type {
   ChatInteractionIntent,
@@ -43,21 +43,21 @@ export function InteractionCard({
   }
 
   return (
-    <section class="my-2 overflow-hidden rounded-xl border border-accent-blue/35 bg-accent-blue/[0.05]">
-      <header class="flex items-center justify-between gap-3 border-b border-accent-blue/20 bg-accent-blue/[0.08] px-3 py-2">
-        <div class="min-w-0">
-          <div class="text-[11px] font-semibold text-accent-blue">
+    <section className="my-2 overflow-hidden rounded-xl border border-accent-blue/35 bg-accent-blue/[0.05]">
+      <header className="flex items-center justify-between gap-3 border-b border-accent-blue/20 bg-accent-blue/[0.08] px-3 py-2">
+        <div className="min-w-0">
+          <div className="text-[11px] font-semibold text-accent-blue">
             Agent needs your decision
           </div>
-          <div class="truncate font-mono text-[10px] text-ink-400">
+          <div className="truncate font-mono text-[10px] text-ink-400">
             {part.method}
           </div>
         </div>
-        <span class="rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-300">
+        <span className="rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-300">
           {submitting && part.status === "pending" ? "sending" : part.status}
         </span>
       </header>
-      <div class="p-3">
+      <div className="p-3">
         {resolvedQuestions.length > 0 ? (
           <AnsweredUserInput
             questions={resolvedQuestions}
@@ -69,7 +69,7 @@ export function InteractionCard({
             }
           />
         ) : part.status !== "pending" ? (
-          <p class="text-[12px] text-ink-300">
+          <p className="text-[12px] text-ink-300">
             Request {humanStatus(part.status)}.
           </p>
         ) : part.interactionKind === "user_input" ? (
@@ -105,7 +105,7 @@ export function InteractionCard({
           />
         )}
         {localError && (
-          <p class="mt-2 text-[11px] text-accent-red">{localError}</p>
+          <p className="mt-2 text-[11px] text-accent-red">{localError}</p>
         )}
       </div>
     </section>

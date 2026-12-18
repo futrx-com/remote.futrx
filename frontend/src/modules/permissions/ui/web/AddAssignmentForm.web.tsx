@@ -1,12 +1,13 @@
-import { useState } from "preact/hooks";
+import type { SyntheticEvent } from "react";
+import { useState } from "react";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type {
   RbacAssignmentInput,
   RbacDefinition,
   RbacEffect,
   RbacScopeKind,
-} from "@/modules/permissions/models/rbac.web.ts";
-import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.web.ts";
+} from "@/modules/permissions/models/rbac.ts";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
 import { Select } from "@/core/ui/web/Select.web.tsx";
 import {
   INPUT_CLASS,
@@ -38,7 +39,7 @@ export function AddAssignmentForm({
   );
   const kind = permissionForms.effectiveScopeKind(offered, scopeKind);
 
-  const submit = async (e: Event) => {
+  const submit = async (e: SyntheticEvent) => {
     e.preventDefault();
     const result = permissionForms.validateAssignment(
       { userEmail, permission, effect, scopeKind: kind, projectId },
@@ -64,22 +65,22 @@ export function AddAssignmentForm({
   return (
     <form
       onSubmit={submit}
-      class="rounded-md border border-line bg-tint p-2.5 space-y-2"
+      className="rounded-md border border-line bg-tint p-2.5 space-y-2"
     >
-      <div class="grid gap-2 sm:grid-cols-2 items-center">
+      <div className="grid gap-2 sm:grid-cols-2 items-center">
         <input
           type="email"
           value={userEmail}
           onInput={(e) => setUserEmail((e.target as HTMLInputElement).value)}
           placeholder="someone@example.com"
-          spellcheck={false}
+          spellCheck={false}
           autoComplete="off"
-          class={INPUT_CLASS}
+          className={INPUT_CLASS}
         />
         <Select
           value={permission}
           onChange={setPermission}
-          class={`${SELECT_CLASS} font-mono`}
+          className={`${SELECT_CLASS} font-mono`}
           ariaLabel="Permission"
           placeholder="Choose permission…"
           options={definitions.map((definition) => ({
@@ -90,7 +91,7 @@ export function AddAssignmentForm({
         <Select
           value={effect}
           onChange={(value) => setEffect(value as RbacEffect)}
-          class={SELECT_CLASS}
+          className={SELECT_CLASS}
           ariaLabel="Effect"
           options={[
             { value: "allow", label: "allow" },
@@ -108,12 +109,12 @@ export function AddAssignmentForm({
         <button
           type="submit"
           disabled={submitting}
-          class="btn btn-primary btn-sm disabled:opacity-50"
+          className="btn btn-primary btn-sm disabled:opacity-50"
         >
           {submitting ? "Saving…" : "Set assignment"}
         </button>
       </div>
-      {err && <div class="text-[11.5px] text-accent-red">{err}</div>}
+      {err && <div className="text-[11.5px] text-accent-red">{err}</div>}
     </form>
   );
 }

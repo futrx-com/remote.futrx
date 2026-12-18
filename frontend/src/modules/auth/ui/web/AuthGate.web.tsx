@@ -1,18 +1,18 @@
-import type { ComponentChildren, ComponentType } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { type ReactNode, type ComponentType } from "react";
+import { useEffect, useState } from "react";
 import { LoginScreen } from "@/modules/auth/ui/web/LoginScreen.web.tsx";
 import { AdminSetupWaiting } from "@/modules/auth/ui/web/AdminSetupWaiting.web.tsx";
 import { ProviderAuthWaiting } from "@/modules/auth/ui/web/ProviderAuthWaiting.web.tsx";
 import { ProviderLoginScreen } from "@/modules/auth/ui/web/ProviderLoginScreen.web.tsx";
 import { LoadingScreen } from "@/core/ui/web/LoadingScreen.web.tsx";
 import { WorkspaceSkeleton } from "@/modules/workspace/ui/web/layout/WorkspaceSkeleton.web.tsx";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { useAdminSetupPolling } from "@/modules/auth/hooks/useAdminSetupPolling.web.ts";
-import { useWorkspaceBootHint } from "@/modules/workspace/hooks/useWorkspaceBootHint.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAdminSetupPolling } from "@/modules/auth/hooks/useAdminSetupPolling.ts";
+import { useWorkspaceBootHint } from "@/modules/workspace/hooks/useWorkspaceBootHint.ts";
 
 type WorkspaceRouteComponent = ComponentType<{
   enabled: boolean;
-  children: ComponentChildren;
+  children: ReactNode;
 }>;
 
 /**
@@ -25,7 +25,7 @@ export function AuthGate({
   children,
   preload,
 }: {
-  children: ComponentChildren;
+  children: ReactNode;
   preload?: () => Promise<unknown>;
 }) {
   const {

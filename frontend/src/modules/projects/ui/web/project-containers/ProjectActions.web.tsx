@@ -1,6 +1,6 @@
-import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.web.ts";
-import { useState } from "preact/hooks";
-import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
+import { useState } from "react";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { AlertCircle } from "@/core/ui/web/icons.web.tsx";
 import { DeleteProjectModal } from "@/modules/projects/ui/web/DeleteProjectModal.web.tsx";
@@ -62,7 +62,7 @@ export function ProjectActions({
   }
 
   return (
-    <div class="space-y-3">
+    <div className="space-y-3">
       <DeleteProjectModal
         open={deleteOpen}
         projectName={project.name}
@@ -71,7 +71,7 @@ export function ProjectActions({
       />
       {(project.setupFailed || project.setupRepair) && (
         <div
-          class="rounded-lg border border-accent-yellow/30 bg-accent-yellow/[0.08] px-3 py-2.5 text-[13px]"
+          className="rounded-lg border border-accent-yellow/30 bg-accent-yellow/[0.08] px-3 py-2.5 text-[13px]"
           role="status"
         >
           {project.setupRepair?.state === "running"
@@ -80,7 +80,7 @@ export function ProjectActions({
               "Automatic setup repair is waiting for the update and active chats to finish."}
           {project.setupRepair?.chatId && (
             <a
-              class="mt-1 block text-accent-blue underline"
+              className="mt-1 block text-accent-blue underline"
               href={`/chats/${encodeURIComponent(project.setupRepair.chatId)}`}
             >
               Open repair chat
@@ -89,22 +89,22 @@ export function ProjectActions({
         </div>
       )}
       {project.errorMsg && (
-        <div class="max-h-48 overflow-auto rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px] text-accent-red whitespace-pre-wrap break-words">
+        <div className="max-h-48 overflow-auto rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px] text-accent-red whitespace-pre-wrap break-words">
           {project.errorMsg}
         </div>
       )}
       {err && (
-        <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
-          <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
-          <div class="text-accent-red break-words">{err}</div>
+        <div className="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
+          <AlertCircle className="w-4 h-4 mt-0.5 flex-none text-accent-red" />
+          <div className="text-accent-red break-words">{err}</div>
         </div>
       )}
-      <div class="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-2">
         <button
           type="button"
           onClick={() => void run("start", onStart)}
           disabled={!lifecycleAllowed || !canStart || busy !== null}
-          class="h-10 rounded-md border border-line bg-tint px-3 text-[13px] font-medium text-ink-100 hover:bg-tint-strong disabled:opacity-45 disabled:cursor-not-allowed"
+          className="h-10 rounded-md border border-line bg-tint px-3 text-[13px] font-medium text-ink-100 hover:bg-tint-strong disabled:opacity-45 disabled:cursor-not-allowed"
         >
           {busy === "start" ? "Starting..." : "Start project"}
         </button>
@@ -112,7 +112,7 @@ export function ProjectActions({
           type="button"
           onClick={() => void run("stop", onStop)}
           disabled={!lifecycleAllowed || !canStop || busy !== null}
-          class="h-10 rounded-md border border-line bg-tint px-3 text-[13px] font-medium text-ink-100 hover:bg-tint-strong disabled:opacity-45 disabled:cursor-not-allowed"
+          className="h-10 rounded-md border border-line bg-tint px-3 text-[13px] font-medium text-ink-100 hover:bg-tint-strong disabled:opacity-45 disabled:cursor-not-allowed"
         >
           {busy === "stop" ? "Stopping..." : "Stop project"}
         </button>
@@ -122,7 +122,7 @@ export function ProjectActions({
         onClick={() => void run("restart", onRestart)}
         disabled={!lifecycleAllowed || !canRestart || busy !== null}
         title="Host-side kill + fresh boot. Works even when the workspace is unresponsive at its resource limits."
-        class="h-10 w-full rounded-md border border-line bg-tint px-3 text-[13px] font-medium text-ink-100 hover:bg-tint-strong disabled:opacity-45 disabled:cursor-not-allowed"
+        className="h-10 w-full rounded-md border border-line bg-tint px-3 text-[13px] font-medium text-ink-100 hover:bg-tint-strong disabled:opacity-45 disabled:cursor-not-allowed"
       >
         {busy === "restart" ? "Restarting..." : "Force restart"}
       </button>
@@ -130,7 +130,7 @@ export function ProjectActions({
         type="button"
         onClick={() => setDeleteOpen(true)}
         disabled={!controlsAllowed || busy !== null}
-        class="h-10 w-full rounded-md border border-accent-red/30 bg-accent-red/[0.08] px-3 text-[13px] font-semibold text-accent-red hover:bg-accent-red/[0.14] disabled:opacity-45 disabled:cursor-not-allowed"
+        className="h-10 w-full rounded-md border border-accent-red/30 bg-accent-red/[0.08] px-3 text-[13px] font-semibold text-accent-red hover:bg-accent-red/[0.14] disabled:opacity-45 disabled:cursor-not-allowed"
       >
         Delete project
       </button>

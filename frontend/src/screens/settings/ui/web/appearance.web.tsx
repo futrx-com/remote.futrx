@@ -1,4 +1,4 @@
-import { useUserSettingsContext } from "@/modules/settings/hooks/useUserSettingsContext.web.ts";
+import { useUserSettingsContext } from "@/modules/settings/hooks/useUserSettingsContext.ts";
 import { AppearanceSettings } from "@/modules/settings/ui/web/AppearanceSettings.web.tsx";
 
 /** `/settings/appearance` */

@@ -1,7 +1,7 @@
-import { useState } from "preact/hooks";
+import { useState } from "react";
 import type { ChatInteractionQuestion } from "@/modules/chat/models/chatInteraction.ts";
 import { DecisionButton } from "@/modules/chat/ui/web/interactions/InteractionControls.web.tsx";
-import type { InteractionFormProps } from "@/modules/chat/models/interactions.web.ts";
+import type { InteractionFormProps } from "@/modules/chat/models/interactions.ts";
 
 export function UserInputInteractionForm({
   input,
@@ -29,9 +29,9 @@ export function UserInputInteractionForm({
   }
 
   return (
-    <div class="space-y-4">
+    <div className="space-y-4">
       {typeof input.autoResolutionMs === "number" && (
-        <p class="text-[10px] text-ink-400">
+        <p className="text-[10px] text-ink-400">
           The agent may auto-resolve this request after{" "}
           {Math.ceil(input.autoResolutionMs / 1000)} seconds.
         </p>
@@ -40,17 +40,17 @@ export function UserInputInteractionForm({
         const id = question.id || String(index);
         const options = Array.isArray(question.options) ? question.options : [];
         return (
-          <fieldset key={id} class="space-y-2" disabled={disabled}>
-            <legend class="text-[13px] font-medium leading-snug text-ink-100">
+          <fieldset key={id} className="space-y-2" disabled={disabled}>
+            <legend className="text-[13px] font-medium leading-snug text-ink-100">
               {question.header && (
-                <span class="mr-2 font-mono text-[10px] text-ink-400">
+                <span className="mr-2 font-mono text-[10px] text-ink-400">
                   {question.header}
                 </span>
               )}
               {question.question || "The agent is requesting input"}
             </legend>
             {options.length > 0 && (
-              <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {options.map((option, optionIndex) => (
                   <button
                     key={`${id}-${optionIndex}`}
@@ -61,11 +61,11 @@ export function UserInputInteractionForm({
                         [id]: option.label || "",
                       }))
                     }
-                    class={`rounded-control border px-2.5 py-2 text-left text-[12px] transition ${answers[id] === option.label ? "border-accent-blue bg-accent-blue/10 text-ink-100" : "border-line bg-surface text-ink-200 hover:border-line-strong"}`}
+                    className={`rounded-control border px-2.5 py-2 text-left text-[12px] transition ${answers[id] === option.label ? "border-accent-blue bg-accent-blue/10 text-ink-100" : "border-line bg-surface text-ink-200 hover:border-line-strong"}`}
                   >
-                    <span class="block font-medium">{option.label}</span>
+                    <span className="block font-medium">{option.label}</span>
                     {option.description && (
-                      <span class="mt-0.5 block text-[10px] text-ink-400">
+                      <span className="mt-0.5 block text-[10px] text-ink-400">
                         {option.description}
                       </span>
                     )}
@@ -77,7 +77,7 @@ export function UserInputInteractionForm({
               <input
                 type={question.isSecret ? "password" : "text"}
                 value={answers[id] || ""}
-                autocomplete="off"
+                autoComplete="off"
                 placeholder={
                   question.isSecret
                     ? "Secret answer (not saved to chat history)"
@@ -89,7 +89,7 @@ export function UserInputInteractionForm({
                     [id]: (event.currentTarget as HTMLInputElement).value,
                   }))
                 }
-                class="h-9 w-full rounded-control border border-line bg-canvas px-2.5 text-[12px] text-ink-100 outline-none focus:border-accent-blue"
+                className="h-9 w-full rounded-control border border-line bg-canvas px-2.5 text-[12px] text-ink-100 outline-none focus:border-accent-blue"
               />
             )}
           </fieldset>

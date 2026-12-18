@@ -1,7 +1,7 @@
-import { sendHttpRequest } from "@/core/transport/http/web/http.web.ts";
-import type { HttpMethod } from "@/core/transport/http/web/http.web.ts";
-import { API_RESPONSE_STATUS } from "@/core/constants/web/api.web.ts";
-import { ApiError } from "@/core/errors/web/apiError.web.ts";
+import { sendHttpRequest } from "@/core/transport/http/http";
+import type { HttpMethod } from "@/core/transport/http/http";
+import { API_RESPONSE_STATUS } from "@/core/constants/api.ts";
+import { ApiError } from "@/core/errors/apiError.ts";
 
 export async function requestJson<T>(
   method: HttpMethod,

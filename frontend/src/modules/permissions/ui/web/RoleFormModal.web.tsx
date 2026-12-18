@@ -1,19 +1,19 @@
-import { useTextFormat } from "@/core/hooks/web/useTextFormat.web.ts";
-import { useState } from "preact/hooks";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import { useState } from "react";
 import type {
   RbacDefinition,
   RbacRole,
   RbacRoleInput,
   RbacRoleRule,
-} from "@/modules/permissions/models/rbac.web.ts";
-import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.web.ts";
+} from "@/modules/permissions/models/rbac.ts";
+import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
 import { Loader } from "@/core/ui/web/icons.web.tsx";
 import { BranchConfigurator } from "@/modules/permissions/ui/web/BranchConfigurator.web.tsx";
 import { BranchOverviewCard } from "@/modules/permissions/ui/web/BranchOverviewCard.web.tsx";
 import {
   INERT_PERMISSION_HINT,
   INERT_PERMISSION_LABEL,
-} from "@/modules/permissions/constants/permissions.web.ts";
+} from "@/modules/permissions/constants/permissions.ts";
 import { PermissionBadge } from "@/modules/permissions/ui/web/PermissionsPrimitives.web.tsx";
 import { RemoveButton } from "@/core/ui/web/RemoveButton.web.tsx";
 import { Modal } from "@/core/ui/web/Modal.web.tsx";
@@ -95,7 +95,7 @@ export function RoleFormModal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            class="rounded-lg border border-line-strong px-3.5 py-2 text-[13px] text-ink-200 transition-colors hover:bg-tint hover:text-ink-100 disabled:opacity-45"
+            className="rounded-lg border border-line-strong px-3.5 py-2 text-[13px] text-ink-200 transition-colors hover:bg-tint hover:text-ink-100 disabled:opacity-45"
           >
             Cancel
           </button>
@@ -103,18 +103,18 @@ export function RoleFormModal({
             type="button"
             onClick={() => void submit()}
             disabled={busy}
-            class="inline-flex items-center gap-[7px] rounded-lg border border-accent-blue/40 bg-accent-blue px-[15px] py-2 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-blue/90 disabled:cursor-not-allowed disabled:border-line disabled:bg-tint-strong disabled:text-ink-400"
+            className="inline-flex items-center gap-[7px] rounded-lg border border-accent-blue/40 bg-accent-blue px-[15px] py-2 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-blue/90 disabled:cursor-not-allowed disabled:border-line disabled:bg-tint-strong disabled:text-ink-400"
           >
-            {busy && <Loader class="h-3.5 w-3.5 animate-spin" />}
+            {busy && <Loader className="h-3.5 w-3.5 animate-spin" />}
             {busy ? "Saving…" : "Save"}
           </button>
         </>
       }
     >
-      <div class="flex flex-col gap-[7px]">
+      <div className="flex flex-col gap-[7px]">
         <label
-          for="role-name"
-          class="text-xs uppercase tracking-[0.08em] text-ink-300"
+          htmlFor="role-name"
+          className="text-xs uppercase tracking-[0.08em] text-ink-300"
         >
           Name
         </label>
@@ -122,16 +122,16 @@ export function RoleFormModal({
           id="role-name"
           value={name}
           onInput={(e) => setName((e.target as HTMLInputElement).value)}
-          autocomplete="off"
-          spellcheck={false}
+          autoComplete="off"
+          spellCheck={false}
           disabled={busy}
-          class={FIELD_CLASS}
+          className={FIELD_CLASS}
         />
       </div>
-      <div class="flex flex-col gap-[7px]">
+      <div className="flex flex-col gap-[7px]">
         <label
-          for="role-description"
-          class="text-xs uppercase tracking-[0.08em] text-ink-300"
+          htmlFor="role-description"
+          className="text-xs uppercase tracking-[0.08em] text-ink-300"
         >
           Description
         </label>
@@ -143,15 +143,15 @@ export function RoleFormModal({
           }
           rows={2}
           disabled={busy}
-          class={FIELD_CLASS}
+          className={FIELD_CLASS}
         />
       </div>
-      <div class="flex flex-col gap-[7px]">
-        <div class="flex items-center justify-between">
-          <div class="text-xs uppercase tracking-[0.08em] text-ink-300">
+      <div className="flex flex-col gap-[7px]">
+        <div className="flex items-center justify-between">
+          <div className="text-xs uppercase tracking-[0.08em] text-ink-300">
             Permissions
           </div>
-          <div class="text-[11.5px] text-ink-300">
+          <div className="text-[11.5px] text-ink-300">
             {rules.length} {plural(rules.length, "rule")} selected
           </div>
         </div>
@@ -173,11 +173,11 @@ export function RoleFormModal({
             }
           />
         ) : branches.length === 0 ? (
-          <div class="text-[12.5px] text-ink-300">
+          <div className="text-[12.5px] text-ink-300">
             No permissions are available to grant.
           </div>
         ) : (
-          <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {branches.map((branch) => (
               <BranchOverviewCard
                 key={branch.id}
@@ -191,24 +191,24 @@ export function RoleFormModal({
 
       {inertRules.length > 0 && (
         <section
-          class="flex flex-col gap-1.5"
+          className="flex flex-col gap-1.5"
           aria-labelledby="role-inert-rules-title"
         >
           <h4
             id="role-inert-rules-title"
-            class="text-xs uppercase tracking-[0.08em] text-ink-300"
+            className="text-xs uppercase tracking-[0.08em] text-ink-300"
           >
             {INERT_PERMISSION_LABEL}
           </h4>
-          <p class="text-[11.5px] text-ink-300">{INERT_PERMISSION_HINT}</p>
-          <ul class="flex flex-col gap-1.5">
+          <p className="text-[11.5px] text-ink-300">{INERT_PERMISSION_HINT}</p>
+          <ul className="flex flex-col gap-1.5">
             {inertRules.map((rule) => (
               <li
                 key={rule.permission}
-                class="flex items-center gap-2 rounded-md border border-line bg-tint px-3 py-2"
+                className="flex items-center gap-2 rounded-md border border-line bg-tint px-3 py-2"
               >
                 <span
-                  class="min-w-0 truncate font-mono text-[12px] text-ink-300"
+                  className="min-w-0 truncate font-mono text-[12px] text-ink-300"
                   title={rule.permission}
                 >
                   {rule.permission}
@@ -219,7 +219,7 @@ export function RoleFormModal({
                 <PermissionBadge tone="neutral">
                   {INERT_PERMISSION_LABEL}
                 </PermissionBadge>
-                <div class="ml-auto">
+                <div className="ml-auto">
                   <RemoveButton
                     onClick={() =>
                       setRules((current) =>
@@ -240,7 +240,7 @@ export function RoleFormModal({
         </section>
       )}
 
-      {err && <div class="text-xs text-accent-red">{err}</div>}
+      {err && <div className="text-xs text-accent-red">{err}</div>}
     </Modal>
   );
 }

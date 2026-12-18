@@ -3,10 +3,10 @@ import type {
   FileOpenResult,
 } from "@/core/models/workspaceFiles.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
-import { fileService } from "@/core/services/web/fileService.web.ts";
-import { resolveFileOpener } from "@/core/services/web/resolveFileOpener.web.ts";
-import { fileOpenerStore } from "@/core/state/memory/web/fileOpenerStore.web.ts";
-import { mediaViewerStore } from "@/core/state/memory/web/mediaViewerStore.web.ts";
+import { fileService } from "@/core/services/fileService.ts";
+import { resolveFileOpener } from "@/core/services/resolveFileOpener.ts";
+import { fileOpenerStore } from "@/core/state/memory/fileOpenerStore.ts";
+import { mediaViewerStore } from "@/core/state/memory/mediaViewerStore.ts";
 
 /** Shared file opening for application surfaces, chat links and media viewers. */
 export function openWorkspaceFile(

@@ -1,7 +1,9 @@
+import { ApiError } from "@/core/errors/apiError";
 import {
   request,
-  RequestError as AuthRequestError,
+  serverOrigin,
 } from "@/core/services/mobile/mobileRemoteService";
+import { localAuthService } from "@/modules/auth/services/authService";
 import type { SettingsTab } from "@/core/models/routes";
 import { usePersistentStorage } from "@/core/hooks/usePersistentStorage";
 import { useEffect, useState } from "react";
@@ -97,7 +99,6 @@ export function useMobileLogin(tab?: SettingsTab) {
   const [signedIn, setSignedIn] = useState(false);
   const [error, setError] = useState("");
   const twoFactor = usePendingTwoFactorChallenge({
-    origin,
     initiallyPending: false,
     onVerified: async () => {
       twoFactor.setCode("");
@@ -239,21 +240,22 @@ export function useMobileLogin(tab?: SettingsTab) {
         });
         if (!input.valid) throw new Error(input.error);
         if (!password) throw new Error("Password is required.");
-        const result = await authRequest(server, "/auth/local/login", {
-          email: input.email,
-          password,
-        }).catch((cause) => {
-          if (cause instanceof AuthRequestError && cause.status === 401) {
-            throw new Error(
-              "Sign-in failed. Check the administrator email and local password for this Remote server.",
-            );
-          }
-          throw cause;
-        });
+        // The shared services talk to whichever server was last chosen.
+        serverOrigin.set(server);
+        const result = await localAuthService
+          .login(input.email, password)
+          .catch((cause) => {
+            if (cause instanceof ApiError && cause.status === 401) {
+              throw new Error(
+                "Sign-in failed. Check the administrator email and local password for this Remote server.",
+              );
+            }
+            throw cause;
+          });
         await rememberServer(server);
         setPassword("");
-        if (result?.twoFactorRequired) twoFactor.begin();
-        else if (result?.authenticated) setSignedIn(true);
+        if (result.twoFactorRequired) twoFactor.begin();
+        else if (result.session?.authenticated) setSignedIn(true);
         else throw new Error("The server did not start a session.");
       }),
     verify: () => twoFactor.submit(),
@@ -268,6 +270,7 @@ export function useMobileLogin(tab?: SettingsTab) {
     signInWithApple: () =>
       run(async () => {
         const origin = selectedServer();
+        serverOrigin.set(origin);
         const result = await authRequest(origin, "/auth/apple/start");
         if (
           typeof result?.id !== "string" ||

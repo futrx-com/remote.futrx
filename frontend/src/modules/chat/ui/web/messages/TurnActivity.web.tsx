@@ -1,6 +1,6 @@
 import { providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
 import type { HandoffCompaction } from "@/modules/chat/models/chat.ts";
-import { useState } from "preact/hooks";
+import { useState } from "react";
 import { LiveRunCard } from "@/modules/chat/ui/web/messages/RunCard.web.tsx";
 
 /** The run card for a turn that has nothing on screen to show yet. */

@@ -39,11 +39,13 @@ This includes hooks, services, state, transport, UI, and assets. Shared source
 files have no platform suffix. Keep fixed tool entry points and public URLs
 under their required names.
 
-In a module, only `ui/` has platform folders; every other layer is flat. Its files sit directly in `constants/`, `hooks/`, `models/`, `services/`, `state/`, `transport/` or `tests/`, told apart by suffix: `hooks/useNow.web.ts`, `services/chatSession.mobile.ts` and the shared `hooks/useChat.ts`.
+In a module, only `ui/` has platform folders; every other layer is flat. Its files sit directly in `constants/`, `hooks/`, `models/`, `services/`, `state/`, `transport/` or `tests/`, told apart by suffix: `hooks/useThreadScroll.web.ts`, `state/appearanceThemeState.mobile.ts` and the shared `hooks/useChat.ts`.
 
 In `core/`, every other layer keeps platform files in its `web/`, `mobile/` and `desktop/` folders, and shared files beside those folders. `state/` is split by kind first, then by platform, as in `state/memory/web/`.
 
-A shared file imports a module that each platform implements without the suffix, as in `@/modules/chat/services/chatSession`. In `core/`, where the platform is also a folder, list each such path under `paths` in both `config/web/tsconfig.json` and `config/mobile/tsconfig.json`; Vite and Vitest read the web list.
+A shared file imports a module that each platform implements without the suffix, as in `@/modules/settings/state/appearanceThemeState`. In `core/`, where the platform is also a folder, list each such path under `paths` in both `config/web/tsconfig.json` and `config/mobile/tsconfig.json`; Vite and Vitest read the web list.
+
+Hooks and services are shared by default. When one needs something only a platform can do (HTTP, sockets, storage, app focus, keyboard shortcuts), put that one thing behind a module each platform implements and keep the rest shared.
 
 Web, mobile and desktop code each import their own and shared files, and shared code imports shared files only. Such a shared import is allowed when both a web and a mobile file exist. The check reads the platform from the file suffix (or the `ui/web/`, `ui/mobile/` or `ui/desktop/` folder) of both the importer and the file the import resolves to.
 
@@ -86,7 +88,7 @@ Solid arrows are the direction imports may go. Red dashed arrows ending in ✗ a
 
 | Layer                   | What belongs there                                                                                                                   |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `ui/web/`               | Reusable Preact components and effects tied to their rendering or lifecycle. Use `.tsx` files.                                       |
+| `ui/web/`               | Reusable React components and effects tied to their rendering or lifecycle. Use `.tsx` files.                                        |
 | `ui/mobile/`            | Reusable React Native components rendered by routes in `src/screens/<feature>/ui/mobile/`.                                           |
 | `ui/desktop/`           | Reusable desktop-specific components.                                                                                                |
 | `hooks/`                | `use*` interfaces that expose services and state to pages and components.                                                            |
@@ -97,7 +99,7 @@ Solid arrows are the direction imports may go. Red dashed arrows ending in ✗ a
 | `tests/`                | Tests organized by the layer they cover.                                                                                             |
 
 - Access services, state, and transport from UI through hooks. For example, `useTextFormat()` exposes operations grouped in `textFormatService`. Use a service for stateless helpers and keep the module layers free of `utils/`.
-- Keep services free of mutable state, Preact, and Zustand. Place HTTP calls in transport and call the transport client from the service. Put browser storage access and context creation in `state/`.
+- Keep services free of mutable state, React, and Zustand. Place HTTP calls in transport and call the transport client from the service. Put browser storage access and context creation in `state/`.
 - Keep module state private to its owner. Expose a hook for consumers that need to read or act on it. Put a store in `core/state/` when multiple modules share ownership.
 - Scaffold new modules with `npm run new-module -- <name>`. Keep the module README current with state ownership, persistence, the interfaces it exposes, and links to user documentation under `docs/`.
 

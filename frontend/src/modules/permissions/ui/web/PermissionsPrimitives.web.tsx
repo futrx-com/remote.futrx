@@ -1,13 +1,15 @@
-import type { ComponentChildren } from "preact";
+import { type ReactNode } from "react";
 import type {
   RbacEffect,
   RbacScope,
-} from "@/modules/permissions/models/rbac.web.ts";
+} from "@/modules/permissions/models/rbac.ts";
 
-export function PermissionsRow({ children }: { children: ComponentChildren }) {
+export function PermissionsRow({ children }: { children: ReactNode }) {
   return (
-    <div class="rounded-md border border-line bg-tint px-3 py-2 space-y-1">
-      <div class="flex items-center gap-2 min-w-0 flex-wrap">{children}</div>
+    <div className="rounded-md border border-line bg-tint px-3 py-2 space-y-1">
+      <div className="flex items-center gap-2 min-w-0 flex-wrap">
+        {children}
+      </div>
     </div>
   );
 }
@@ -21,7 +23,7 @@ export function PermissionBadge({
 }) {
   return (
     <span
-      class={`inline-flex items-center h-5 px-1.5 rounded text-[11px] font-medium ${BADGE_TONES[tone]}`}
+      className={`inline-flex items-center h-5 px-1.5 rounded text-[11px] font-medium ${BADGE_TONES[tone]}`}
     >
       {children}
     </span>

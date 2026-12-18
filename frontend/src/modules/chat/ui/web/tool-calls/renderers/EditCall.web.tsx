@@ -1,9 +1,9 @@
-import { useDiff } from "@/modules/chat/hooks/useDiff.web.ts";
-import { useToolCall } from "@/modules/chat/hooks/useToolCall.web.ts";
-import { useEffect, useMemo, useRef } from "preact/hooks";
+import { useDiff } from "@/modules/chat/hooks/useDiff.ts";
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.ts";
+import { useEffect, useMemo, useRef } from "react";
 
 import { Edit as EditIcon } from "@/core/ui/web/icons.web.tsx";
-import type { ToolCallProps } from "@/modules/chat/models/toolCalls.web.ts";
+import type { ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
 import { ToolShell } from "@/modules/chat/ui/web/tool-calls/ToolShell.web.tsx";
 
 export function EditCall({
@@ -43,11 +43,11 @@ export function EditCall({
 
   return (
     <ToolShell
-      icon={<EditIcon class="w-4 h-4" />}
+      icon={<EditIcon className="w-4 h-4" />}
       label={
         <>
-          <span class="text-ink-300">Edit</span>{" "}
-          <span class="font-mono">{shortPath(path)}</span>
+          <span className="text-ink-300">Edit</span>{" "}
+          <span className="font-mono">{shortPath(path)}</span>
         </>
       }
       badge={edits ? `${edits.length} edits` : undefined}
@@ -57,16 +57,16 @@ export function EditCall({
       onOpen={onOpen}
       loadingResponse={loadingResponse}
     >
-      <div class="divide-y divide-ink-500">
+      <div className="divide-y divide-ink-500">
         {patches.map((parts, index) => (
           <pre
             key={index}
-            class="overflow-x-auto touch-scroll-x p-3 text-[12.5px] leading-relaxed font-mono"
+            className="overflow-x-auto touch-scroll-x p-3 text-[12.5px] leading-relaxed font-mono"
           >
             {parts.map((part, partIndex) => (
               <span
                 key={partIndex}
-                class={
+                className={
                   part.added
                     ? "block bg-accent-green/15 text-accent-green"
                     : part.removed
@@ -83,7 +83,7 @@ export function EditCall({
       </div>
       {output && (isError || outputExpanded) ? (
         <div
-          class={`p-3 font-mono text-xs ${isError ? "text-accent-red" : "text-ink-300"}`}
+          className={`p-3 font-mono text-xs ${isError ? "text-accent-red" : "text-ink-300"}`}
         >
           {output}
         </div>

@@ -1,14 +1,14 @@
 import { ShortcutButton } from "./ShortcutButton.web.tsx";
 import type { ChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
-import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.web.ts";
-import { useWorkspaceActionTooltip } from "@/core/hooks/web/useWorkspaceActionTooltip.web.ts";
-import type { ComponentChildren } from "preact";
-import { useId, useState } from "preact/hooks";
-import { useDismissKeyDown } from "@/core/hooks/web/useDismissKeyDown.web.ts";
+import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.ts";
+import { useWorkspaceActionTooltip } from "@/core/hooks/useWorkspaceActionTooltip.ts";
+import { type ReactNode } from "react";
+import { useId, useState } from "react";
+import { useDismissKeyDown } from "@/core/hooks/useDismissKeyDown.ts";
 import { PanelRight } from "@/core/ui/web/icons.web.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
 
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import { DEFAULT_WORKSPACE_PATH } from "@/modules/workspace/constants/workspace.ts";
 
 // Two states only, and they never fight over the same property: Tailwind emits
@@ -59,7 +59,7 @@ export function WorkspaceActions({
 
   return (
     <div
-      class={`flex items-center gap-0.5 ${orientation === "horizontal" ? "flex-row" : "flex-col"}`}
+      className={`flex items-center gap-0.5 ${orientation === "horizontal" ? "flex-row" : "flex-col"}`}
     >
       <ExtensionSlot
         name={EXTENSION_SLOTS.chatHeaderActions}
@@ -76,7 +76,7 @@ export function WorkspaceActions({
             icon={
               <span
                 aria-hidden="true"
-                class={`grid place-items-center ${actionIcon} [&>svg]:h-full [&>svg]:w-full`}
+                className={`grid place-items-center ${actionIcon} [&>svg]:h-full [&>svg]:w-full`}
                 dangerouslySetInnerHTML={{ __html: drawer.icon }}
               />
             }
@@ -92,7 +92,7 @@ export function WorkspaceActions({
           />
         ))}
       <span
-        class="mx-1 h-4 w-px bg-line-strong first:hidden"
+        className="mx-1 h-4 w-px bg-line-strong first:hidden"
         aria-hidden="true"
       />
       <ShortcutButton find={find} />
@@ -102,7 +102,7 @@ export function WorkspaceActions({
             <PanelRight
               aria-hidden="true"
               focusable="false"
-              class={actionIcon}
+              className={actionIcon}
             />
           }
           onClick={onToggleSurfaces}
@@ -128,7 +128,7 @@ function WorkspaceAction({
   action,
   tooltipPlacement,
 }: {
-  icon: ComponentChildren;
+  icon: ReactNode;
   label: string;
   tooltip: string;
   onClick?: () => void;
@@ -172,7 +172,7 @@ function WorkspaceAction({
       <span
         id={tooltipId}
         role="tooltip"
-        class={workspaceActionTooltipClass(tooltipPlacement, isTooltipOpen)}
+        className={workspaceActionTooltipClass(tooltipPlacement, isTooltipOpen)}
       >
         {tooltip}
       </span>
@@ -187,7 +187,7 @@ function WorkspaceAction({
       aria-expanded={expanded}
       aria-controls={controls}
       data-workspace-action={action}
-      class={expanded ? actionExpanded : actionIdle}
+      className={expanded ? actionExpanded : actionIdle}
     >
       {content}
     </button>

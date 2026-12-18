@@ -1,4 +1,4 @@
-import type { ComponentChildren, JSX } from "preact";
+import { type ReactNode, type JSX } from "react";
 
 const SIZES = {
   md: "h-7 w-7 rounded",
@@ -20,7 +20,7 @@ export type IconButtonProps = Omit<
   size?: keyof typeof SIZES;
   tone?: keyof typeof TONES;
   /** Placement only (margins, order, visibility). */
-  class?: string;
+  className?: string;
 };
 
 /** A square, icon-only button. */
@@ -28,16 +28,16 @@ export function IconButton({
   label,
   size = "md",
   tone = "ghost",
-  class: className = "",
+  className = "",
   children,
   ...rest
-}: IconButtonProps & { children: ComponentChildren }) {
+}: IconButtonProps & { children: ReactNode }) {
   return (
     <button
       {...rest}
       type="button"
       aria-label={label}
-      class={`grid flex-none place-items-center transition-colors disabled:opacity-50 ${SIZES[size]} ${TONES[tone]} ${className}`}
+      className={`grid flex-none place-items-center transition-colors disabled:opacity-50 ${SIZES[size]} ${TONES[tone]} ${className}`}
     >
       {children}
     </button>

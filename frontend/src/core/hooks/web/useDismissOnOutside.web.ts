@@ -1,14 +1,14 @@
 // Shared popover dismissal behaviour.
 //
-import { useEffect } from "preact/hooks";
-import type { RefObject } from "preact";
-import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
+import { useEffect } from "react";
+import { type RefObject } from "react";
+import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 
 /** Close on an outside pointer press or Escape, while `open`. */
 export function useDismissOnOutside(
   open: boolean,
   onClose: () => void,
-  rootRef: RefObject<HTMLElement>,
+  rootRef: RefObject<HTMLElement | null>,
 ): void {
   useEffect(() => {
     if (!open) return;

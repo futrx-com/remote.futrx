@@ -1,7 +1,7 @@
 import { backgroundActivity } from "@/modules/chat/services/backgroundActivity.ts";
 import type { BackgroundActivity } from "@/modules/chat/models/backgroundTask.ts";
 import { useMemo, useCallback, useEffect, useRef, useState } from "react";
-import { createChatSession } from "@/modules/chat/services/chatSession";
+import { chatService } from "@/modules/chat/services/chatService.ts";
 import { restoreChatDraft } from "@/modules/chat/state/restoreChatDraft";
 import { CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT } from "@/modules/chat/constants/transcript";
 
@@ -63,16 +63,14 @@ interface UseChatResult {
  * meet without a gap.
  */
 interface ChatOptions {
-  origin?: string;
   revision?: number;
   restoreCanceledPrompt?: (id: string, text: string) => void;
 }
 
 export function useChat(
   chatId: string,
-  { origin, revision, restoreCanceledPrompt }: ChatOptions = {},
+  { revision, restoreCanceledPrompt }: ChatOptions = {},
 ): UseChatResult {
-  const chatService = useMemo(() => createChatSession(origin), [origin]);
   const restoreDraft = useRef(restoreCanceledPrompt);
   restoreDraft.current = restoreCanceledPrompt;
   const [meta, setMeta] = useState<ChatMeta | null>(null);
@@ -91,14 +89,11 @@ export function useChat(
     null,
   );
   const [loadedSession, setLoadedSession] = useState<{
-    service: typeof chatService;
     chatId: string;
     revision?: number;
   }>();
   const historyReadyForStream =
-    loadedSession?.service === chatService &&
-    loadedSession.chatId === chatId &&
-    loadedSession.revision === revision;
+    loadedSession?.chatId === chatId && loadedSession.revision === revision;
   const streamRef = useRef<ChatStream | null>(null);
   const pendingEventsRef = useRef<ChatEvent[]>([]);
   const pendingFrameRef = useRef<number | null>(null);
@@ -222,7 +217,7 @@ export function useChat(
             ? { assistantT: tail.t, partIndex }
             : null;
         setRenderState(initialState);
-        setLoadedSession({ service: chatService, chatId, revision });
+        setLoadedSession({ chatId, revision });
         setMeta(m);
         // The server reports whether a run holds the lock right now. Seeding
         // from it keeps queued prompts from firing into a mid-run chat before
@@ -239,7 +234,7 @@ export function useChat(
     return () => {
       cancelled = true;
     };
-  }, [chatId, chatService, revision]);
+  }, [chatId, revision]);
 
   // Open WS after the first transcript page establishes the latest sequence.
   useEffect(() => {
@@ -377,7 +372,6 @@ export function useChat(
   }, [
     meta?.id,
     chatId,
-    chatService,
     revision,
     historyReadyForStream,
     resetOlderLoad,
@@ -413,7 +407,7 @@ export function useChat(
           (await chatService.fetch(chatId)).running === true,
         sendCancel: () => streamRef.current?.cancel() ?? false,
       }),
-    [chatId, chatService],
+    [chatId],
   );
 
   const respondInteraction = useCallback<ChatInteractionResponder>(
@@ -449,7 +443,7 @@ export function useChat(
         throw error;
       }
     },
-    [chatId, chatService],
+    [chatId],
   );
 
   const returnToLatest = useCallback(async () => {
@@ -468,7 +462,7 @@ export function useChat(
         if (throwOnError) throw error;
       }
     },
-    [chatId, chatService],
+    [chatId],
   );
 
   return {

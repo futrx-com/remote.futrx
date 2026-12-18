@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "preact/hooks";
+import { useCallback, useEffect } from "react";
 import { extensionHost } from "@/modules/applications/state/extensionHost.web.ts";
 
 /**

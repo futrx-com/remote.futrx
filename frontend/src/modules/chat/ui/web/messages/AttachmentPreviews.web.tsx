@@ -1,13 +1,13 @@
 import { MediaPreview } from "@/modules/chat/ui/web/files/MediaPreview.web.tsx";
-import { useFile } from "@/core/hooks/web/useFile.web.ts";
-import { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.web.ts";
-import type { ComponentChildren } from "preact";
+import { useFile } from "@/core/hooks/useFile.ts";
+import { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.ts";
+import { type ReactNode } from "react";
 import type { MediaKind } from "@/core/models/workspaceFiles.ts";
-import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.web.ts";
+import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
 
 import { API_ROUTES, isChatMediaOpenUrl } from "@/core/constants/routes.ts";
 
-import { useWorkspaceFileUrl } from "@/modules/applications/hooks/useWorkspaceFileUrl.web.ts";
+import { useWorkspaceFileUrl } from "@/modules/applications/hooks/useWorkspaceFileUrl.ts";
 import { File as FileIcon } from "@/core/ui/web/icons.web.tsx";
 
 export function AttachmentPreviews({
@@ -22,7 +22,7 @@ export function AttachmentPreviews({
   if (!paths.length) return null;
   return (
     <div
-      class="flex max-w-full flex-wrap gap-2 mt-1"
+      className="flex max-w-full flex-wrap gap-2 mt-1"
       data-testid="attachment-previews"
     >
       {paths.map((path, index) => (
@@ -91,10 +91,10 @@ function AttachmentFile({
   // paths; otherwise shows the bare path as a label.
   const openFileUrl = useWorkspaceFileUrl();
   const internalUrl = internalPathOpenUrl(path, { chatId, cwd, openFileUrl });
-  const label: ComponentChildren = (
-    <span class="flex items-center gap-1.5 min-w-0">
-      <FileIcon class="w-3.5 h-3.5 text-accent-blue flex-none" />
-      <span class="truncate max-w-[180px] text-ink-100">{name}</span>
+  const label: ReactNode = (
+    <span className="flex items-center gap-1.5 min-w-0">
+      <FileIcon className="w-3.5 h-3.5 text-accent-blue flex-none" />
+      <span className="truncate max-w-[180px] text-ink-100">{name}</span>
     </span>
   );
   if (internalUrl) {
@@ -116,7 +116,7 @@ function AttachmentFile({
           event.preventDefault();
           openMediaViewer({ url: internalUrl, name, kind: mediaKind });
         }}
-        class="group flex items-center gap-1.5 bg-surface border border-line rounded-md px-2 py-1.5 text-xs min-h-10 hover:bg-tint-strong transition-colors"
+        className="group flex items-center gap-1.5 bg-surface border border-line rounded-md px-2 py-1.5 text-xs min-h-10 hover:bg-tint-strong transition-colors"
         title={path}
       >
         {label}
@@ -125,7 +125,7 @@ function AttachmentFile({
   }
   return (
     <div
-      class="flex items-center gap-1.5 bg-surface border border-line rounded-md px-2 py-1.5 text-xs min-h-10"
+      className="flex items-center gap-1.5 bg-surface border border-line rounded-md px-2 py-1.5 text-xs min-h-10"
       title={path}
     >
       {label}

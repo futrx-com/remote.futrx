@@ -1,9 +1,9 @@
 import { useSyncExtensions } from "@/modules/applications/hooks/useExtensions.web.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { useProjectApplications } from "@/modules/applications/hooks/useApplications.web.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useProjectApplications } from "@/modules/applications/hooks/useApplications.ts";
 import { ApplicationsSection } from "@/modules/applications/ui/web/ApplicationsSection.web.tsx";
 import { Server } from "@/core/ui/web/icons.web.tsx";
-import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.web.ts";
+import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.ts";
 import { ProjectSettingsPanel } from "@/modules/projects/ui/web/ProjectSettingsPanels.web.tsx";
 
 /** `/projects/:projectId/settings/applications` */

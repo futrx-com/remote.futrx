@@ -1,5 +1,5 @@
-import { useShortcutRules } from "@/core/hooks/web/useShortcutRules.web.ts";
-import { useEffect, useRef } from "preact/hooks";
+import { useShortcutRules } from "@/core/hooks/useShortcutRules.ts";
+import { useEffect, useRef } from "react";
 import { CHAT_FIND_SKIP_ATTRIBUTE } from "@/modules/chat/constants/chat.ts";
 import type { ChatFind } from "@/modules/chat/hooks/useChatFind.web.ts";
 
@@ -37,13 +37,13 @@ export function ChatFindBar({ find }: { find: ChatFind }) {
   return (
     <div
       {...{ [CHAT_FIND_SKIP_ATTRIBUTE]: true }}
-      class="absolute right-3 top-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-col gap-1
+      className="absolute right-3 top-3 z-30 flex max-w-[calc(100%-1.5rem)] flex-col gap-1
              rounded-card border border-line bg-raised px-2 py-1.5 shadow-pop"
       role="search"
       aria-label="Find in chat"
     >
-      <div class="flex items-center gap-1.5">
-        <Search class="h-3.5 w-3.5 flex-none text-ink-400" />
+      <div className="flex items-center gap-1.5">
+        <Search className="h-3.5 w-3.5 flex-none text-ink-400" />
         <input
           ref={inputRef}
           value={find.query}
@@ -57,7 +57,7 @@ export function ChatFindBar({ find }: { find: ChatFind }) {
               event.preventDefault();
               find.setListOpen(false);
               event.shiftKey ? find.previous() : find.next();
-            } else if (shortcutService.isFind(event)) {
+            } else if (shortcutService.isFind(event.nativeEvent)) {
               // Cmd/Ctrl+F again re-selects the query, as a browser's find
               // does, and stays with this bar rather than opening another.
               event.preventDefault();
@@ -66,14 +66,14 @@ export function ChatFindBar({ find }: { find: ChatFind }) {
             }
           }}
           placeholder="Find in chat"
-          class="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink-100 placeholder:text-ink-400 focus:outline-none"
+          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink-100 placeholder:text-ink-400 focus:outline-none"
           maxLength={512}
-          autocomplete="off"
-          spellcheck={false}
+          autoComplete="off"
+          spellCheck={false}
           aria-label="Find in chat"
         />
         <span
-          class={`flex-none tabular-nums text-[11px] ${
+          className={`flex-none tabular-nums text-[11px] ${
             status.kind === "empty" ? "text-accent-red" : "text-ink-400"
           }`}
           aria-live="polite"
@@ -94,35 +94,35 @@ export function ChatFindBar({ find }: { find: ChatFind }) {
           type="button"
           onClick={find.previous}
           disabled={!canStep}
-          class={stepButtonClass}
+          className={stepButtonClass}
           aria-label="Previous match"
           title="Previous match (Shift+Enter)"
         >
-          <ArrowUp class="h-3.5 w-3.5" />
+          <ArrowUp className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
           onClick={find.next}
           disabled={!canStep}
-          class={stepButtonClass}
+          className={stepButtonClass}
           aria-label="Next match"
           title="Next match (Enter)"
         >
-          <ArrowDown class="h-3.5 w-3.5" />
+          <ArrowDown className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
           onClick={find.close}
-          class={stepButtonClass}
+          className={stepButtonClass}
           aria-label="Close find"
           title="Close (Esc)"
         >
-          <X class="h-3.5 w-3.5" />
+          <X className="h-3.5 w-3.5" />
         </button>
       </div>
 
       {status.kind === "error" && (
-        <p role="alert" class="text-xs text-accent-red">
+        <p role="alert" className="text-xs text-accent-red">
           {status.message}
         </p>
       )}
@@ -140,7 +140,7 @@ export function ChatFindBar({ find }: { find: ChatFind }) {
           <button
             type="button"
             onClick={() => find.setListOpen(true)}
-            class="self-start rounded px-1 text-[11px] text-ink-400 transition-colors hover:text-ink-100"
+            className="self-start rounded px-1 text-[11px] text-ink-400 transition-colors hover:text-ink-100"
           >
             Show all results
           </button>

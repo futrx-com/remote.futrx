@@ -1,10 +1,10 @@
-import { createPortal } from "preact/compat";
+import { createPortal } from "react-dom";
 import { SafeArea } from "@/core/ui/web/SafeArea.web.tsx";
-import { useBidi } from "@/modules/chat/hooks/useBidi.web.ts";
-import { useTableData } from "@/modules/chat/hooks/useTableData.web.ts";
-import type { ComponentChildren } from "preact";
-import { useMemo, useState } from "preact/hooks";
-import { useDismissShortcut } from "@/core/hooks/web/useDismissShortcut.web.ts";
+import { useBidi } from "@/modules/chat/hooks/useBidi.ts";
+import { useTableData } from "@/modules/chat/hooks/useTableData.ts";
+import { type ReactNode } from "react";
+import { useMemo, useState } from "react";
+import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import {
   ChevronDown,
   Code,
@@ -16,7 +16,7 @@ import { CopyButton } from "@/modules/chat/ui/web/messages/CopyButton.web.tsx";
 /** A row-number column only needs to be as wide as its numbers. */
 const ordinalHeaders = /^(#|no\.?)$/i;
 
-import type { TableSortDirection } from "@/modules/chat/models/tableData.web.ts";
+import type { TableSortDirection } from "@/modules/chat/models/tableData.ts";
 
 interface Sort {
   column: number;
@@ -38,7 +38,7 @@ export function DataTable({
   rows: string[][];
   /** Off while the table is still streaming in. */
   sortable: boolean;
-  renderCell: (cell: string, key: string, isRtl: boolean) => ComponentChildren;
+  renderCell: (cell: string, key: string, isRtl: boolean) => ReactNode;
 }) {
   const { getTextAlignClass, isRtlText } = useBidi();
   const { tableDataService } = useTableData();
@@ -74,13 +74,13 @@ export function DataTable({
   }
 
   const table = (
-    <div class="data-table" data-expanded={expanded ? "true" : "false"}>
-      <div class="data-table-bar" data-find-skip>
+    <div className="data-table" data-expanded={expanded ? "true" : "false"}>
+      <div className="data-table-bar" data-find-skip>
         <span>
           {rows.length} {rows.length === 1 ? "row" : "rows"} · {header.length}{" "}
           columns
         </span>
-        <span class="flex items-center">
+        <span className="flex items-center">
           <CopyButton
             label="Copy table"
             text={() =>
@@ -98,7 +98,7 @@ export function DataTable({
           />
           <CopyButton
             label="Copy table as Markdown"
-            icon={<Code class="h-3.5 w-3.5" aria-hidden="true" />}
+            icon={<Code className="h-3.5 w-3.5" aria-hidden="true" />}
             text={() =>
               tableDataService.toMarkdown(
                 header,
@@ -109,21 +109,21 @@ export function DataTable({
           <button
             type="button"
             onClick={() => setExpanded((current) => !current)}
-            class="pressable grid size-7 max-md:size-10 place-items-center rounded-lg text-ink-400 hover:bg-tint-strong hover:text-ink-50"
+            className="pressable grid size-7 max-md:size-10 place-items-center rounded-lg text-ink-400 hover:bg-tint-strong hover:text-ink-50"
             aria-label={expanded ? "Exit full view" : "Expand table"}
             aria-pressed={expanded}
             title={expanded ? "Exit full view" : "Expand table"}
           >
             {expanded ? (
-              <Minimize class="h-3.5 w-3.5" />
+              <Minimize className="h-3.5 w-3.5" />
             ) : (
-              <Maximize class="h-3.5 w-3.5" />
+              <Maximize className="h-3.5 w-3.5" />
             )}
           </button>
         </span>
       </div>
-      <div class="data-table-scroll touch-scroll scrollbar-thin">
-        <table class="md-table">
+      <div className="data-table-scroll touch-scroll scrollbar-thin">
+        <table className="md-table">
           <thead>
             <tr>
               {header.map((cell, column) => {
@@ -143,23 +143,23 @@ export function DataTable({
                     aria-sort={
                       sort?.column === column ? sort.direction : undefined
                     }
-                    class={getTextAlignClass(cell)}
+                    className={getTextAlignClass(cell)}
                   >
                     {canSort ? (
                       <button
                         type="button"
-                        class="data-table-head"
+                        className="data-table-head"
                         onClick={() => cycle(column)}
                         title="Sort column"
                       >
                         {content}
                         <ChevronDown
-                          class="data-table-sort h-3 w-3 flex-none"
+                          className="data-table-sort h-3 w-3 flex-none"
                           aria-hidden="true"
                         />
                       </button>
                     ) : (
-                      <span class="data-table-head">{content}</span>
+                      <span className="data-table-head">{content}</span>
                     )}
                   </th>
                 );
@@ -176,7 +176,7 @@ export function DataTable({
                       key={column}
                       dir={isRtl ? "rtl" : "ltr"}
                       data-numeric={numeric[column] ? "true" : undefined}
-                      class={
+                      className={
                         numeric[column] ? undefined : getTextAlignClass(cell)
                       }
                     >
@@ -195,7 +195,7 @@ export function DataTable({
   if (!expanded) return table;
   return createPortal(
     <SafeArea
-      class="data-table-backdrop modal-backdrop-fade"
+      className="data-table-backdrop modal-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="Expanded table"

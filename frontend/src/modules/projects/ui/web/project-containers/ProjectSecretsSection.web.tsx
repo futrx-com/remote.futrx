@@ -1,20 +1,17 @@
-import { useTimeFormat } from "@/core/hooks/web/useTimeFormat.web.ts";
-import { useProjectContainerFormat } from "@/modules/projects/hooks/useProjectContainerFormat.web.ts";
-import { useState } from "preact/hooks";
+import type { SyntheticEvent } from "react";
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
+import { useProjectContainerFormat } from "@/modules/projects/hooks/useProjectContainerFormat.ts";
+import { useState } from "react";
 import type { ProjectSecret } from "@/modules/projects/models/project.ts";
 import type { SecretsRecord } from "@/modules/projects/models/project.ts";
-import { useConfirm } from "@/core/hooks/web/useConfirm.web.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AlertCircle } from "@/core/ui/web/icons.web.tsx";
 import { Loading } from "@/modules/projects/ui/web/project-containers/ProjectContainerPrimitives.web.tsx";
 
 import { RemoveButton } from "@/core/ui/web/RemoveButton.web.tsx";
 import { EmptyState } from "@/core/ui/web/EmptyState.web.tsx";
 
-/** Draft state for the "Add new secret" form, lifted to survive tab switches. */
-export interface SecretDraft {
-  key: string;
-  value: string;
-}
+import type { SecretDraft } from "@/modules/projects/models/project.ts";
 
 export function ProjectSecretsSection({
   record,
@@ -33,9 +30,9 @@ export function ProjectSecretsSection({
   return (
     <>
       {record.error && (
-        <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
-          <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
-          <div class="text-accent-red break-words">{record.error}</div>
+        <div className="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
+          <AlertCircle className="w-4 h-4 mt-0.5 flex-none text-accent-red" />
+          <div className="text-accent-red break-words">{record.error}</div>
         </div>
       )}
       <SecretEditor
@@ -49,11 +46,11 @@ export function ProjectSecretsSection({
         onSave={onSave}
         onDelete={onDelete}
       />
-      <p class="text-[11.5px] text-ink-400 leading-relaxed">
+      <p className="text-[11.5px] text-ink-400 leading-relaxed">
         Secrets are passed to the selected agent CLI as{" "}
-        <span class="font-mono">--env KEY=VALUE</span> on every prompt run. They
-        never land in the container's filesystem and are not synced back from
-        it.
+        <span className="font-mono">--env KEY=VALUE</span> on every prompt run.
+        They never land in the container's filesystem and are not synced back
+        from it.
       </p>
     </>
   );
@@ -72,7 +69,7 @@ function SecretEditor({
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const submit = async (event: Event) => {
+  const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
     const normalizedKey = draft.key.trim();
     if (!normalizedKey) {
@@ -101,16 +98,16 @@ function SecretEditor({
   return (
     <form
       onSubmit={submit}
-      class="rounded-md border border-line bg-tint p-2.5 space-y-2"
+      className="rounded-md border border-line bg-tint p-2.5 space-y-2"
     >
-      <div class="grid gap-2 sm:grid-cols-[1fr_2fr_auto] items-start">
+      <div className="grid gap-2 sm:grid-cols-[1fr_2fr_auto] items-start">
         <input
           value={draft.key}
           onInput={(event) =>
             onDraftChange({ key: (event.target as HTMLInputElement).value })
           }
           placeholder="KEY"
-          class="h-9 px-2.5 rounded border border-line bg-inset text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
+          className="h-9 px-2.5 rounded border border-line bg-inset text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
         />
         <textarea
           value={draft.value}
@@ -121,22 +118,22 @@ function SecretEditor({
           }
           placeholder="value (multi-line OK — paste PEM keys, JSON, etc.)"
           rows={1}
-          spellcheck={false}
+          spellCheck={false}
           autoComplete="off"
-          class="min-h-9 max-h-48 px-2.5 py-1.5 rounded border border-line bg-inset text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50 resize-y leading-[1.45] overflow-y-auto"
+          className="min-h-9 max-h-48 px-2.5 py-1.5 rounded border border-line bg-inset text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50 resize-y leading-[1.45] overflow-y-auto"
           style={{ fieldSizing: "content" } as any}
         />
         <button
           type="submit"
           disabled={submitting}
-          class="btn btn-primary btn-sm text-[13px] font-medium disabled:opacity-50"
+          className="btn btn-primary btn-sm text-[13px] font-medium disabled:opacity-50"
         >
           {submitting ? "Saving…" : "Add"}
         </button>
       </div>
-      {err && <div class="text-[11.5px] text-accent-red">{err}</div>}
+      {err && <div className="text-[11.5px] text-accent-red">{err}</div>}
       {hasDraft && !err && (
-        <p class="text-[11px] text-ink-400">
+        <p className="text-[11px] text-ink-400">
           Draft preserved — switch tabs freely and return to finish.
         </p>
       )}
@@ -158,7 +155,7 @@ function SecretsList({
   if (loading) return <Loading text="Loading secrets…" />;
   if (list.length === 0) return <EmptyState text="No secrets yet." compact />;
   return (
-    <div class="space-y-2">
+    <div className="space-y-2">
       {list.map((secret) => (
         <SecretRow
           key={secret.key}
@@ -222,31 +219,31 @@ function SecretRow({
   };
 
   return (
-    <div class="rounded-md border border-line bg-tint px-3 py-2 space-y-1">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="font-mono text-[12.5px] text-ink-50 truncate">
+    <div className="rounded-md border border-line bg-tint px-3 py-2 space-y-1">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="font-mono text-[12.5px] text-ink-50 truncate">
           {secret.key}
         </span>
-        <span class="text-[11px] text-ink-400 ml-auto whitespace-nowrap">
+        <span className="text-[11px] text-ink-400 ml-auto whitespace-nowrap">
           updated {formatUnixDateTime(secret.updatedAt)}
         </span>
       </div>
       {editing ? (
-        <div class="flex items-start gap-2 flex-wrap">
+        <div className="flex items-start gap-2 flex-wrap">
           <textarea
             value={draft}
             onInput={(event) =>
               setDraft((event.target as HTMLTextAreaElement).value)
             }
             rows={1}
-            spellcheck={false}
-            class="flex-1 min-h-8 max-h-48 px-2 py-1 rounded border border-line bg-inset text-[12.5px] font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50 resize-y leading-[1.45] overflow-y-auto"
+            spellCheck={false}
+            className="flex-1 min-h-8 max-h-48 px-2 py-1 rounded border border-line bg-inset text-[12.5px] font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50 resize-y leading-[1.45] overflow-y-auto"
             style={{ fieldSizing: "content" } as any}
           />
           <button
             type="button"
             onClick={() => setRevealed(!revealed)}
-            class="h-8 px-2 rounded text-[11px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong"
+            className="h-8 px-2 rounded text-[11px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong"
           >
             {revealed ? "hide" : "show"}
           </button>
@@ -254,7 +251,7 @@ function SecretRow({
             type="button"
             onClick={save}
             disabled={busy}
-            class="btn btn-primary btn-sm text-[12px] font-medium disabled:opacity-50"
+            className="btn btn-primary btn-sm text-[12px] font-medium disabled:opacity-50"
           >
             Save
           </button>
@@ -265,14 +262,14 @@ function SecretRow({
               setDraft(secret.value);
               setErr(null);
             }}
-            class="h-8 px-2 rounded text-[12px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong"
+            className="h-8 px-2 rounded text-[12px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong"
           >
             Cancel
           </button>
         </div>
       ) : (
-        <div class="flex items-center gap-2">
-          <code class="flex-1 text-[12.5px] font-mono text-ink-100 break-all min-w-0 whitespace-pre-wrap max-h-48 overflow-y-auto">
+        <div className="flex items-center gap-2">
+          <code className="flex-1 text-[12.5px] font-mono text-ink-100 break-all min-w-0 whitespace-pre-wrap max-h-48 overflow-y-auto">
             {revealed
               ? secret.value
               : hasNewlines(secret.value)
@@ -282,14 +279,14 @@ function SecretRow({
           <button
             type="button"
             onClick={() => setRevealed(!revealed)}
-            class="h-7 px-2 rounded text-[11px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong"
+            className="h-7 px-2 rounded text-[11px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong"
           >
             {revealed ? "hide" : "show"}
           </button>
           <button
             type="button"
             onClick={() => setEditing(true)}
-            class="h-7 px-2 rounded text-[11px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong"
+            className="h-7 px-2 rounded text-[11px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong"
           >
             edit
           </button>
@@ -301,7 +298,7 @@ function SecretRow({
           />
         </div>
       )}
-      {err && <div class="text-[11.5px] text-accent-red">{err}</div>}
+      {err && <div className="text-[11.5px] text-accent-red">{err}</div>}
     </div>
   );
 }

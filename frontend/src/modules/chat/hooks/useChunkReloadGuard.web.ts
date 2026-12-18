@@ -1,4 +1,4 @@
-import { FRONTEND_BUILD } from "@/core/constants/web/build.web.ts";
+import { FRONTEND_BUILD } from "@/core/constants/build.ts";
 import { claimChunkReload } from "@/modules/chat/state/mermaidChunkReloadStorage.web.ts";
 
 // A diagram chunk that fails to load usually means this page predates a deploy

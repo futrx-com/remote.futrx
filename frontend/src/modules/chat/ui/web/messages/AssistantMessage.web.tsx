@@ -1,8 +1,8 @@
-import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.web.ts";
+import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.ts";
 import { useTurnPresentation } from "@/modules/chat/hooks/useTurnPresentation.ts";
 import { useTurnInsights } from "@/modules/chat/hooks/useTurnInsights.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
-import { useMemo, useState } from "preact/hooks";
+import { useMemo, useState } from "react";
 import type { AssistantMessageBlock } from "@/modules/chat/models/chatMessage.ts";
 import { AssistantPartList } from "@/modules/chat/ui/web/messages/AssistantPartList.web.tsx";
 import { CopyButton } from "@/modules/chat/ui/web/messages/CopyButton.web.tsx";
@@ -73,7 +73,7 @@ export function AssistantMessage({
   );
 
   return (
-    <div class="codex-assistant-block group/turn min-w-0 max-w-full space-y-2">
+    <div className="codex-assistant-block group/turn min-w-0 max-w-full space-y-2">
       {live ? (
         <LiveRunCard
           startedAt={startedAt || block.t}
@@ -118,7 +118,7 @@ export function AssistantMessage({
       {!live && hasReplyText && (
         <div
           data-find-skip
-          class="-ml-1.5 flex items-center gap-1 md:opacity-0 md:transition-opacity md:group-hover/turn:opacity-100 md:group-focus-within/turn:opacity-100"
+          className="-ml-1.5 flex items-center gap-1 md:opacity-0 md:transition-opacity md:group-hover/turn:opacity-100 md:group-focus-within/turn:opacity-100"
         >
           <CopyButton text={replyText} label="Copy reply" />
         </div>

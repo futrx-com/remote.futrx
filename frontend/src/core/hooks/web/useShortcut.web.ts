@@ -7,8 +7,8 @@
 // needed a hand-rolled ref so the listener could see current state without
 // re-registering. Both problems are solved once here.
 
-import { useEffect, useRef } from "preact/hooks";
-import type { ShortcutChord } from "@/core/models/web/shortcuts.web.ts";
+import { useEffect, useRef } from "react";
+import type { ShortcutChord } from "@/core/models/shortcuts.ts";
 
 interface ShortcutOptions {
   /** Listen only while true; defaults to always. */

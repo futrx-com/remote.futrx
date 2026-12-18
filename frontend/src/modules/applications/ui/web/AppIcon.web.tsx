@@ -69,10 +69,10 @@ function assetPath(icon: string): string | null {
 
 export function AppIcon({
   application,
-  class: className = "w-4 h-4",
+  className = "w-4 h-4",
 }: {
   application: Pick<AppApplication, "id" | "icon" | "name">;
-  class?: string;
+  className?: string;
 }) {
   const icon = application.icon?.trim() ?? "";
   const asset = icon ? assetPath(icon) : null;
@@ -83,11 +83,11 @@ export function AppIcon({
         src={API_ROUTES.applications.uiAsset(application.id, asset)}
         alt=""
         aria-hidden="true"
-        class={`${className} object-contain`}
+        className={`${className} object-contain`}
       />
     );
   }
 
   const Icon = BUILT_IN[icon.toLowerCase()] ?? Server;
-  return <Icon class={className} />;
+  return <Icon className={className} />;
 }

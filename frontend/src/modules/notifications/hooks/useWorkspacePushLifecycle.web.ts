@@ -1,4 +1,4 @@
-import { useEffect } from "preact/hooks";
+import { useEffect } from "react";
 
 import type { WorkspaceView } from "@/core/models/routes.ts";
 import { pushNotificationStore } from "@/modules/notifications/state/pushNotificationStore.web.ts";

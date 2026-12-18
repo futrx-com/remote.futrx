@@ -1,5 +1,6 @@
-import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.web.ts";
-import { useId, useState } from "preact/hooks";
+import type { SyntheticEvent } from "react";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
+import { useId, useState } from "react";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { DropPosition } from "@/modules/workspace/models/workspace.ts";
@@ -14,7 +15,7 @@ import {
 import { ProjectIcon } from "@/modules/projects/ui/web/ProjectIcon.web.tsx";
 import { ProjectStatusDot } from "@/modules/projects/ui/web/ProjectStatusDot.web.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.web.tsx";
-import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.web.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import { ChatRow } from "@/modules/workspace/ui/web/sidebar/ChatRow.web.tsx";
 
 const projectStatusLabel: Record<ProjectMeta["status"], string> = {
@@ -63,9 +64,9 @@ export function ProjectGroup({
   onNewChat: () => void;
   onOpenContainer: (tab?: "general") => void;
   onSelectChat: (chatId: string) => void;
-  onDeleteChat: (chat: ChatMeta, event: Event) => void;
-  onToggleChatUnread: (chat: ChatMeta, event: Event) => void;
-  onForkChat: (chat: ChatMeta, event: Event) => void;
+  onDeleteChat: (chat: ChatMeta, event: SyntheticEvent) => void;
+  onToggleChatUnread: (chat: ChatMeta, event: SyntheticEvent) => void;
+  onForkChat: (chat: ChatMeta, event: SyntheticEvent) => void;
   onRenameChat: (chat: ChatMeta, title: string) => void;
   draggable?: boolean;
   dragging?: boolean;
@@ -96,7 +97,7 @@ export function ProjectGroup({
 
   return (
     <div
-      class={`sidebar-project relative min-h-0 ${dragging ? "opacity-40" : ""}`}
+      className={`sidebar-project relative min-h-0 ${dragging ? "opacity-40" : ""}`}
       onDragOver={onDragOver as any}
       onDragLeave={onDragLeave as any}
       onDrop={onDrop as any}
@@ -106,13 +107,13 @@ export function ProjectGroup({
       {dropPosition && (
         <div
           aria-hidden="true"
-          class={`pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-accent-blue
+          className={`pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-accent-blue
                   ${dropPosition === "before" ? "-top-px" : "-bottom-px"}`}
         />
       )}
 
       <div
-        class={`group/head sidebar-project-header sidebar-row relative min-h-9 pe-6 ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+        className={`group/head sidebar-project-header sidebar-row relative min-h-9 pe-6 ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
         draggable={draggable}
         onDragStart={onDragStart as any}
         onDragEnd={onDragEnd as any}
@@ -120,7 +121,7 @@ export function ProjectGroup({
         <button
           type="button"
           onClick={onToggle}
-          class="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg px-2.5 py-1 text-left"
+          className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg px-2.5 py-1 text-left"
           aria-expanded={!collapsed}
           aria-describedby={statusId}
           aria-label={
@@ -130,12 +131,12 @@ export function ProjectGroup({
           <ProjectIcon />
           <span
             dir="auto"
-            class="min-w-0 flex-1 truncate text-sm font-semibold text-ink-100"
+            className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-100"
             title={project.name}
           >
             {project.name}
           </span>
-          <span id={statusId} class="sr-only">
+          <span id={statusId} className="sr-only">
             {projectStatusLabel[project.status]}
           </span>
           {(provisioning ||
@@ -146,22 +147,22 @@ export function ProjectGroup({
           )}
           {hasActivity && collapsed && (
             <span
-              class="h-1.5 w-1.5 flex-none rounded-full bg-accent-blue"
+              className="h-1.5 w-1.5 flex-none rounded-full bg-accent-blue"
               title="Running or unread chats"
             />
           )}
           <span
-            class="absolute inset-y-0 end-0 grid w-6 place-items-center"
+            className="absolute inset-y-0 end-0 grid w-6 place-items-center"
             aria-hidden="true"
           >
             <ChevronRight
-              class={`h-3 w-3 text-ink-400 ${collapsed ? "rtl:rotate-180" : "rotate-90"}`}
+              className={`h-3 w-3 text-ink-400 ${collapsed ? "rtl:rotate-180" : "rotate-90"}`}
             />
           </span>
         </button>
 
         {/* Project-level actions stay out of the way until the header is touched. */}
-        <div class="flex flex-none items-center md:opacity-0 md:group-hover/head:opacity-100 md:group-focus-within/head:opacity-100">
+        <div className="flex flex-none items-center md:opacity-0 md:group-hover/head:opacity-100 md:group-focus-within/head:opacity-100">
           <ExtensionSlot
             name={EXTENSION_SLOTS.projectRowActions}
             projectId={project.id}
@@ -173,11 +174,11 @@ export function ProjectGroup({
               event.stopPropagation();
               onOpenContainer();
             }}
-            class={projectActionClass}
+            className={projectActionClass}
             aria-label={`Open container info for ${project.name}`}
             title="Container info"
           >
-            <Settings class="h-3.5 w-3.5" />
+            <Settings className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
@@ -186,7 +187,7 @@ export function ProjectGroup({
               onNewChat();
             }}
             disabled={provisioning || !canCreateChat}
-            class={`${projectActionClass} disabled:cursor-not-allowed disabled:opacity-40`}
+            className={`${projectActionClass} disabled:cursor-not-allowed disabled:opacity-40`}
             aria-label="New chat in project"
             title={
               provisioning
@@ -194,7 +195,7 @@ export function ProjectGroup({
                 : "New chat in this project"
             }
           >
-            <Compose class="h-3.5 w-3.5" />
+            <Compose className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
@@ -207,9 +208,9 @@ export function ProjectGroup({
       )}
 
       {!collapsed && (
-        <div class="project-chats">
+        <div className="project-chats">
           <div
-            class={
+            className={
               limit > CHATS_PER_PROJECT
                 ? "max-h-[min(40dvh,24rem)] overflow-y-auto touch-scroll scrollbar-thin"
                 : undefined
@@ -220,11 +221,11 @@ export function ProjectGroup({
                 type="button"
                 onClick={onNewChat}
                 disabled={provisioning || !canCreateChat}
-                class="inline-flex min-h-8 items-center gap-1.5 rounded-lg ps-4 pe-2
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg ps-4 pe-2
                        text-[12.5px] text-ink-400 transition-colors hover:bg-tint hover:text-ink-100
                        disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Plus class="h-3.5 w-3.5" /> New chat
+                <Plus className="h-3.5 w-3.5" /> New chat
               </button>
             ) : (
               shown.map((chat) => (
@@ -249,7 +250,7 @@ export function ProjectGroup({
                   remaining > 0 ? current + CHATS_PAGE : CHATS_PER_PROJECT,
                 )
               }
-              class="min-h-8 w-full rounded-lg ps-4 pe-2 text-start text-sm text-ink-300 transition-colors hover:bg-tint hover:text-ink-100"
+              className="min-h-8 w-full rounded-lg ps-4 pe-2 text-start text-sm text-ink-300 transition-colors hover:bg-tint hover:text-ink-100"
             >
               {remaining > 0 ? "Show more" : "Show less"}
             </button>
@@ -293,22 +294,22 @@ function ProjectErrorNotice({
       type="button"
       onClick={onOpen}
       aria-label={`${project.name} — ${summary}. View details`}
-      class="group/notice mb-1 flex min-h-9 w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-start transition-colors hover:bg-tint-strong focus-visible:bg-tint-strong max-md:min-h-11"
+      className="group/notice mb-1 flex min-h-9 w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-start transition-colors hover:bg-tint-strong focus-visible:bg-tint-strong max-md:min-h-11"
     >
       <span
-        class="grid size-[18px] flex-none place-items-center"
+        className="grid size-[18px] flex-none place-items-center"
         aria-hidden="true"
       >
         {repairing ? (
-          <Loader class="size-4 text-accent-blue motion-safe:animate-spin" />
+          <Loader className="size-4 text-accent-blue motion-safe:animate-spin" />
         ) : (
-          <AlertTriangle class="size-4 text-accent-yellow" />
+          <AlertTriangle className="size-4 text-accent-yellow" />
         )}
       </span>
-      <span class="min-w-0 flex-1 text-[13px] font-medium leading-5 text-ink-200">
+      <span className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-ink-200">
         {summary}
       </span>
-      <span class="flex-none text-xs font-medium text-ink-300 underline decoration-ink-400/50 underline-offset-[3px] group-hover/notice:text-ink-50">
+      <span className="flex-none text-xs font-medium text-ink-300 underline decoration-ink-400/50 underline-offset-[3px] group-hover/notice:text-ink-50">
         Details
       </span>
     </button>

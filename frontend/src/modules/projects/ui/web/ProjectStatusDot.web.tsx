@@ -4,7 +4,7 @@ export function ProjectStatusDot({ status }: { status: ProjectStatus }) {
   if (status === "provisioning") {
     return (
       <span
-        class="flex-none w-2 h-2 rounded-full bg-accent-yellow animate-pulse"
+        className="flex-none w-2 h-2 rounded-full bg-accent-yellow animate-pulse"
         title="Provisioning"
       />
     );
@@ -27,7 +27,7 @@ export function ProjectStatusDot({ status }: { status: ProjectStatus }) {
 
   return (
     <span
-      class={`flex-none w-2 h-2 rounded-full ${cls[status] ?? "bg-ink-400"}`}
+      className={`flex-none w-2 h-2 rounded-full ${cls[status] ?? "bg-ink-400"}`}
       title={label[status] ?? "Unknown"}
     />
   );

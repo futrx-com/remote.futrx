@@ -1,8 +1,9 @@
-import { useShortcutRules } from "@/core/hooks/web/useShortcutRules.web.ts";
-import { useHarnessAuthRegistry } from "@/core/hooks/web/useHarnessAuthRegistry.web.ts";
-import { useHarnessAccountSelection } from "@/core/hooks/web/useHarnessAccountSelection.web.ts";
-import { useModelPicker } from "@/modules/chat/hooks/useModelPicker.web.ts";
-import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useShortcutRules } from "@/core/hooks/useShortcutRules.ts";
+import { useHarnessAuthRegistry } from "@/core/hooks/useHarnessAuthRegistry.ts";
+import { useHarnessAccountSelection } from "@/core/hooks/useHarnessAccountSelection.ts";
+import { useModelPicker } from "@/modules/chat/hooks/useModelPicker.ts";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AgentAuthProvider } from "@/core/models/auth.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 import type {
@@ -12,9 +13,9 @@ import type {
 import type {
   ModelPickerEntry,
   ModelPickerView,
-} from "@/modules/chat/models/modelPicker.web.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.web.ts";
-import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.web.ts";
+} from "@/modules/chat/models/modelPicker.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { Lock, Search, X } from "@/core/ui/web/icons.web.tsx";
 import { ModelPickerAccountMenu } from "@/modules/chat/ui/web/composer/model-picker/ModelPickerAccountMenu.web.tsx";
 import { ModelPickerRow } from "@/modules/chat/ui/web/composer/model-picker/ModelPickerRow.web.tsx";
@@ -149,8 +150,8 @@ export function ModelPickerPanel({
   }
 
   // Number shortcuts work throughout the picker. Arrow keys and Enter act on search.
-  function onKeyDown(event: KeyboardEvent) {
-    if (shortcutService.isDismiss(event)) return;
+  function onKeyDown(event: ReactKeyboardEvent) {
+    if (shortcutService.isDismiss(event.nativeEvent)) return;
     if ((event.metaKey || event.ctrlKey) && /^[1-9]$/.test(event.key)) {
       const row = rows[Number(event.key) - 1];
       if (!row) return;
@@ -168,7 +169,7 @@ export function ModelPickerPanel({
           rows.length,
         ),
       );
-    } else if (event.key === "Enter" && !event.isComposing) {
+    } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
       event.preventDefault();
       if (rows[active]) onChoose(rows[active]);
     }
@@ -180,13 +181,13 @@ export function ModelPickerPanel({
 
   return (
     <div
-      class="model-picker menu-pop-up fixed md:max-h-[calc(100dvh-1.5rem)] z-50 flex flex-col md:absolute md:inset-x-auto md:bottom-full md:left-0 md:mb-2 md:w-[min(26rem,calc(100vw-1.5rem))]"
+      className="model-picker menu-pop-up fixed md:max-h-[calc(100dvh-1.5rem)] z-50 flex flex-col md:absolute md:inset-x-auto md:bottom-full md:left-0 md:mb-2 md:w-[min(26rem,calc(100vw-1.5rem))]"
       style={{ height: `${height}px` }}
       role="dialog"
       aria-label="Choose a model"
       onKeyDown={onKeyDown}
     >
-      <div class="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
         <ModelPickerSources
           providerOptions={providerOptions}
           view={view}
@@ -196,11 +197,11 @@ export function ModelPickerPanel({
           onRefresh={onRefresh}
         />
 
-        <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div class="mx-3 mb-2 flex flex-none items-center gap-1 border-b border-line">
-            <label class="model-picker-search flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="mx-3 mb-2 flex flex-none items-center gap-1 border-b border-line">
+            <label className="model-picker-search flex-1">
               <Search
-                class="h-4 w-4 flex-none text-ink-400"
+                className="h-4 w-4 flex-none text-ink-400"
                 aria-hidden="true"
               />
               <input
@@ -218,17 +219,17 @@ export function ModelPickerPanel({
                 aria-activedescendant={
                   rows[active] ? `${listId}-${active}` : undefined
                 }
-                autocomplete="off"
-                spellcheck={false}
+                autoComplete="off"
+                spellCheck={false}
               />
             </label>
             <button
               type="button"
-              class="model-picker-icon-button"
+              className="model-picker-icon-button"
               onClick={onClose}
               aria-label="Close model picker"
             >
-              <X class="h-4 w-4" />
+              <X className="h-4 w-4" />
             </button>
           </div>
 
@@ -241,20 +242,20 @@ export function ModelPickerPanel({
           />
 
           {noAccounts ? (
-            <p class="min-h-0 flex-1 overflow-y-auto px-5 py-8 text-center text-[13px] text-ink-300">
+            <p className="min-h-0 flex-1 overflow-y-auto px-5 py-8 text-center text-[13px] text-ink-300">
               No authorized accounts. Ask an administrator to grant account
               access.
             </p>
           ) : !searching && viewed?.disabled ? (
-            <div class="min-h-0 flex-1 overflow-y-auto px-5 py-8 text-center">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-8 text-center">
               <Lock
-                class="mx-auto h-5 w-5 text-accent-yellow"
+                className="mx-auto h-5 w-5 text-accent-yellow"
                 aria-hidden="true"
               />
-              <p class="mt-2 text-[13px] font-medium text-ink-100">
+              <p className="mt-2 text-[13px] font-medium text-ink-100">
                 {viewed.label} unavailable
               </p>
-              <p class="mt-1 text-[12px] leading-5 text-ink-400">
+              <p className="mt-1 text-[12px] leading-5 text-ink-400">
                 {needsSignIn && !auth.isAdmin
                   ? `Ask a server administrator to set up ${viewed.label}.`
                   : viewed.disabledReason ||
@@ -263,7 +264,7 @@ export function ModelPickerPanel({
               {needsSignIn && auth.isAdmin && (
                 <button
                   type="button"
-                  class="btn btn-primary btn-lg mt-4"
+                  className="btn btn-primary btn-lg mt-4"
                   onClick={() => showSettings("harnesses")}
                 >
                   Open agent settings
@@ -276,7 +277,7 @@ export function ModelPickerPanel({
               id={listId}
               role="listbox"
               aria-label="Models"
-              class="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2 touch-scroll scrollbar-thin"
+              className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2 touch-scroll scrollbar-thin"
             >
               {rows.map((row, index) => {
                 const starred = favorites.has(row.key);
@@ -314,7 +315,7 @@ export function ModelPickerPanel({
               {rows.length === 0 && (
                 <li
                   role="presentation"
-                  class="px-4 py-8 text-center text-[12.5px] leading-5 text-ink-400"
+                  className="px-4 py-8 text-center text-[12.5px] leading-5 text-ink-400"
                 >
                   {searching
                     ? "No models match your search"
@@ -328,7 +329,7 @@ export function ModelPickerPanel({
 
           {error && (
             <p
-              class="flex-none truncate border-t border-line px-3 py-1.5 text-[11.5px] text-accent-red"
+              className="flex-none truncate border-t border-line px-3 py-1.5 text-[11.5px] text-accent-red"
               role="status"
               title={error}
             >

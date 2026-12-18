@@ -1,30 +1,28 @@
-import { useEffect, useMemo, useState } from "react";
-import type { AgentAuthProvider } from "@/core/models/auth";
-import type { HarnessCapabilitiesCatalog } from "@/core/models/harnessCapabilities";
-import { API_ROUTES } from "@/core/constants/routes";
-import { request } from "@/core/services/mobile/mobileRemoteService";
+import { useEffect, useMemo } from "react";
 import {
   accountsForProvider,
   canUseAccount,
   resolveProviderAccountId,
 } from "@/core/services/harnessAccountSelectionService";
 import { harnessAuthRegistryService } from "@/core/services/harnessAuthRegistryService";
+import { useCapabilityCatalog } from "@/modules/chat/hooks/useCapabilityCatalog";
 import { agentCapabilityState } from "@/modules/chat/services/agentCapabilityState";
 import { chatPreferenceState } from "@/modules/chat/services/chatPreferenceState";
 import { createChatInput } from "@/modules/chat/services/createChatInput";
 import type { ChatMeta, UpdateChatInput } from "@/modules/chat/models/chat";
+import { useHarnessAuthRegistry } from "@/modules/harnesses/hooks/useHarnessAuthRegistry";
 import type { UserSettings } from "@/modules/settings/models/settings";
-import { normalizeUserSettings } from "@/modules/settings/services/userSettingsNormalizer";
+import type { UserSettingsContextValue } from "@/modules/settings/state/userSettingsValue";
 
 interface MobileChatAgentOptions {
-  origin: string;
+  userId: string;
   /** The open chat; undefined while drafting a new one. */
   chat?: ChatMeta;
   loadedMeta: ChatMeta | null;
   projectId?: string;
   running: boolean;
   settings: UserSettings;
-  setSettings: (settings: UserSettings) => void;
+  setChatSettings: UserSettingsContextValue["setChatSettings"];
   patchChat: (patch: UpdateChatInput, id: string) => Promise<void>;
   onError: (reason: unknown) => void;
 }
@@ -34,58 +32,23 @@ interface MobileChatAgentOptions {
  * the web composer's; this hook only feeds them from the chosen server.
  */
 export function useMobileChatAgent({
-  origin,
+  userId,
   chat,
   loadedMeta,
   projectId,
   running,
   settings,
-  setSettings,
+  setChatSettings,
   patchChat,
   onError,
 }: MobileChatAgentOptions) {
-  const [catalog, setCatalog] = useState<HarnessCapabilitiesCatalog | null>(
-    null,
-  );
-  const [loading, setLoading] = useState(true);
-  const [auth, setAuth] = useState<{
-    providers: AgentAuthProvider[];
-    checked: boolean;
-  }>({ providers: [], checked: false });
-
+  const registry = useHarnessAuthRegistry(true);
+  const auth = { providers: registry.providers, checked: registry.checked };
+  const { catalog, loading, error } = useCapabilityCatalog(userId, projectId);
   useEffect(() => {
-    let live = true;
-    request<{ providers: AgentAuthProvider[] }>(origin, "/api/agent-auth")
-      .then((data) => {
-        if (live) setAuth({ providers: data.providers ?? [], checked: true });
-      })
-      .catch(onError);
-    return () => {
-      live = false;
-    };
-  }, [origin]);
-
-  useEffect(() => {
-    let live = true;
-    setLoading(true);
-    request<HarnessCapabilitiesCatalog>(
-      origin,
-      "/api/agent-capabilities" +
-        (projectId ? "?projectId=" + encodeURIComponent(projectId) : ""),
-    )
-      .then((data) => {
-        if (live) setCatalog({ ...data, providers: data.providers ?? [] });
-      })
-      .catch((reason) => {
-        if (live) onError(reason);
-      })
-      .finally(() => {
-        if (live) setLoading(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [origin, projectId]);
+    const message = registry.error || error;
+    if (message) onError(Error(message));
+  }, [registry.error, error]);
 
   const defaults = projectId ? settings.projectChat : settings.chat;
   const draft = createChatInput(settings, projectId, auth.providers);
@@ -105,7 +68,7 @@ export function useMobileChatAgent({
         auth.checked,
         catalog,
       ),
-    [auth, catalog],
+    [auth.providers, auth.checked, catalog],
   );
   const { providerOptions, modelOptions } = agentCapabilityState.resolve(
     catalog,
@@ -138,24 +101,6 @@ export function useMobileChatAgent({
     .filter(Boolean)
     .join(" · ");
 
-  async function saveSettings(patch: Partial<UserSettings["chat"]>) {
-    const key = projectId ? "projectChat" : "chat";
-    const previous = settings;
-    setSettings({ ...settings, [key]: { ...settings[key], ...patch } });
-    try {
-      const saved = await request<UserSettings>(
-        origin,
-        API_ROUTES.settings,
-        "PATCH",
-        { [key]: patch },
-      );
-      setSettings(normalizeUserSettings(saved));
-    } catch (reason) {
-      setSettings(previous);
-      throw reason;
-    }
-  }
-
   /** Returns false when the choice cannot be made. */
   async function choose(next: {
     provider: string;
@@ -177,7 +122,7 @@ export function useMobileChatAgent({
     if (change)
       await Promise.all([
         chat ? patchChat(change.chat, chat.id) : undefined,
-        saveSettings(change.settings),
+        setChatSettings(projectId ? "project" : "host", change.settings),
       ]);
     return true;
   }
