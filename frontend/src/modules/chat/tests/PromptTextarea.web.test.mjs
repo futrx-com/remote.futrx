@@ -7,7 +7,7 @@ import ts from "typescript";
 // Transpiled here so the component can be called directly with a stub window.
 const { outputText } = ts.transpileModule(
   readFileSync(
-    new URL("../ui/web/composer/PromptTextarea.web.tsx", import.meta.url),
+    new URL("../ui/web/composer/PromptTextarea.tsx", import.meta.url),
     "utf8",
   ),
   {

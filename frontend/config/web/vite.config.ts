@@ -1,6 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { platformSeams } from "../platformSeams";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { FRONTEND_BUILD } from "../../src/core/constants/build.ts";
@@ -22,7 +21,6 @@ export default defineConfig({
       ".json",
     ],
     alias: [
-      ...platformSeams("web"),
       { find: "@", replacement: resolve(__dirname, "../../src") },
     ],
   },

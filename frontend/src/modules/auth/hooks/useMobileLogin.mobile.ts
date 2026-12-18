@@ -2,7 +2,7 @@ import { ApiError } from "@/core/errors/apiError";
 import {
   request,
   serverOrigin,
-} from "@/core/services/mobile/mobileRemoteService";
+} from "@/core/services/mobileRemoteService.mobile";
 import { localAuthService } from "@/modules/auth/services/authService";
 import type { SettingsTab } from "@/core/models/routes";
 import { usePersistentStorage } from "@/core/hooks/usePersistentStorage";

@@ -108,17 +108,37 @@ const ENTRIES: Entry[] = [
     }),
   },
   {
-    pattern: /^Unexpected use of 'fetch'/,
+    pattern: /^Unexpected use of '(fetch|XMLHttpRequest)'/,
     section: "Modules",
     quote:
       "Place HTTP calls in transport and call the transport client from the service.",
-    explain: () => ({
-      title: "Service calls `fetch` directly",
+    explain: ([, api]) => ({
+      title: `Direct HTTP request using ${api}`,
       why: "HTTP requests live in `transport/http/`, so services stay free of network details.",
       fix: "Add the request to a client in this module's `transport/http/` and call that client from the service.",
     }),
   },
 
+  {
+    pattern: /^cross-module imports must use hooks, models, or constants \((.+)\)$/,
+    section: "Core",
+    quote: "A module uses another module through its hooks, models, or constants.",
+    explain: ([, target]) => ({
+      title: `Direct import from another feature's implementation: ${target}`,
+      why: "Each feature owns its implementation. Other modules use its public interfaces.",
+      fix: "Expose an operation through the owning module's hooks, move shared code to core, or compose feature UI from a screen.",
+    }),
+  },
+  {
+    pattern: /^(?:web screen must be registered as a lazy route|web router is missing|lazy route import.*)$/,
+    section: "Entry points and pages",
+    quote: "Register them as lazy route components in the web router.",
+    explain: ([message]) => ({
+      title: message,
+      why: "The router needs a lazy component it can load and render for the page.",
+      fix: "Use a valid lazy import and register the component in a Route element in router.web.tsx.",
+    }),
+  },
   // ── Layer rules (layerRules.ts) ─────────────────────────────────────────
   {
     pattern: /^services hold no state \((?:let )?(.+)\)$/,
@@ -188,7 +208,7 @@ const ENTRIES: Entry[] = [
     quote: "Scaffold new modules with `npm run new-module -- <name>`.",
     explain: ([, path]) => ({
       title: `Module folder missing: \`${path}\``,
-      why: "Every module has the same folders: `ui/web`, `ui/mobile`, `ui/desktop`, `hooks`, `services`, `state`, `transport`, `models`, `constants`, `tests`, and a `README.md`.",
+      why: "Every module has the same folders: `ui`, `hooks`, `services`, `state`, `transport`, `models`, `constants`, `tests`, and a `README.md`.",
       fix: "Run `npm run new-module -- --all` in `frontend/` to add the missing folders.",
     }),
   },
@@ -196,7 +216,7 @@ const ENTRIES: Entry[] = [
     pattern: /^module layout: (\S+) breaks the flat layer$/,
     section: "Entry points and pages",
     quote:
-      "In a module, only `ui/` has platform folders; every other layer is flat.",
+      "Module layers other than `ui/` are flat.",
     explain: ([, path]) => ({
       title: `Folder inside a flat layer: \`${path}\``,
       why: "A module's layers other than `ui/` hold files only, told apart by their suffix.",
@@ -243,29 +263,48 @@ const ENTRIES: Entry[] = [
     }),
   },
   {
-    pattern:
-      /^(?:\.(\w+) files belong in \w+\/|files in (\w+)\/ end in \.\w+)$/,
+    pattern: /^module layout: (\S+) is a platform folder outside UI$/,
     section: "Entry points and pages",
-    quote:
-      "In `core/`, every other layer keeps platform files in its `web/`, `mobile/` and `desktop/` folders, and shared files beside those folders.",
-    explain: ([, suffix, folder]) => ({
-      title: "Platform file and folder do not match",
-      why: "A file's platform is read from both its folder and its suffix, so they have to agree.",
-      fix: suffix
-        ? `Move the file into the layer's \`${suffix}/\` folder.`
-        : `Add the \`.${folder}\` suffix, or move a shared file out of \`${folder}/\`.`,
+    quote: "Platform folders belong directly under `ui/`.",
+    explain: ([, path]) => ({
+      title: `Platform folder outside UI: \`${path}\``,
+      why: "UI directories carry the platform. Other layers use filename suffixes.",
+      fix: "Remove the platform folder and use the platform suffix on platform-specific files.",
     }),
   },
 
   {
-    pattern: /^state\/ is split by kind first, as in (.+)$/,
+    pattern:
+      /^module layout: (\S+) is (?:a missing UI platform folder|a UI file outside a platform folder)$/,
     section: "Entry points and pages",
-    quote:
-      "`state/` is split by kind first, then by platform, as in `state/memory/web/`.",
-    explain: ([, example]) => ({
-      title: "Platform folder outside a state kind",
-      why: "State is grouped by how it is kept before it is grouped by platform.",
-      fix: `Move the file under a kind, such as \`${example}\`.`,
+    quote: "Platform folders belong directly under `ui/`.",
+    explain: ([, path]) => ({
+      title: `UI platform layout issue: \`${path}\``,
+      why: "Each UI layer has a folder for web, mobile and desktop.",
+      fix: "Create missing platform folders and put UI files in the folder for their platform.",
+    }),
+  },
+
+  {
+    pattern: /^module layout: (\S+) has a UI platform suffix$/,
+    section: "Entry points and pages",
+    quote: "UI filenames omit the platform suffix.",
+    explain: ([, path]) => ({
+      title: `UI filename has a platform suffix: \`${path}\``,
+      why: "The UI directory already identifies its platform.",
+      fix: "Remove the platform suffix from the filename and update its imports.",
+    }),
+  },
+
+  {
+    pattern:
+      /^module layout: (\S+) is (?:a nested tests directory|a test file outside a tests directory)$/,
+    section: "Entry points and pages",
+    quote: "Test files belong in a dedicated `tests/` directory.",
+    explain: ([, path]) => ({
+      title: `Misplaced test or test directory: \`${path}\``,
+      why: "Each owner keeps its tests together.",
+      fix: "Move the tests into the owner's top-level tests directory.",
     }),
   },
 

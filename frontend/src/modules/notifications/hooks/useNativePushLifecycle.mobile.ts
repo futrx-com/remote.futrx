@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { API_ROUTES } from "@/core/constants/routes";
-import { request } from "@/core/services/mobile/mobileRemoteService";
+import { request } from "@/core/services/mobileRemoteService.mobile";
 import { nativePush } from "@/modules/notifications/services/nativePush";
 
 export function useNativePushLifecycle({

@@ -243,7 +243,7 @@ if (eslintNew.length > 0) {
 
 if (layout.length > 0) {
   failed = true;
-  console.log(color.red(`\n✗ ${layout.length} module layout problem(s)`));
+  console.log(color.red(`\n✗ ${layout.length} frontend layout problem(s)`));
   for (const problem of layout) console.log(`    ${problem}`);
   console.log(
     color.dim("  Run `npm run new-module -- --all` to add missing layers."),

@@ -11,11 +11,11 @@ const server = await createServer({
 });
 afterAll(() => server.close());
 const { ThreadHeader } = await server.ssrLoadModule(
-  "/src/modules/chat/ui/web/header/ThreadHeader.web.tsx",
+  "/src/modules/chat/ui/web/header/ThreadHeader.tsx",
 );
 
 const { WorkspaceActions } = await server.ssrLoadModule(
-  "/src/modules/chat/ui/web/header/WorkspaceActions.web.tsx",
+  "/src/modules/chat/ui/web/header/WorkspaceActions.tsx",
 );
 
 test("chat header exposes shortcuts and keeps search accessible without a keyboard", () => {

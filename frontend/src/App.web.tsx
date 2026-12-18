@@ -1,9 +1,9 @@
 import { BrowserRouter } from "react-router";
-import { useInAppLinks } from "@/core/hooks/web/useInAppLinks.web.ts";
-import { AppProviders } from "@/core/providers/web/AppProviders.web.tsx";
-import { AuthGate } from "@/modules/auth/ui/web/AuthGate.web.tsx";
+import { useInAppLinks } from "@/core/hooks/useInAppLinks.web.ts";
+import { AppProviders } from "@/core/providers/AppProviders.web.tsx";
+import { AuthGate } from "@/modules/auth/ui/web/AuthGate.tsx";
 import { AppRouter, preloadPages } from "@/router.web.tsx";
-import { useViewportHeightSync } from "@/core/hooks/web/useViewportHeightSync.web.ts";
+import { useViewportHeightSync } from "@/core/hooks/useViewportHeightSync.web.ts";
 import { useFrontendBuildSync } from "@/modules/server/hooks/useFrontendBuildSync.web.ts";
 import { WORKSPACE_LINK_SCOPE } from "@/core/constants/routes.ts";
 

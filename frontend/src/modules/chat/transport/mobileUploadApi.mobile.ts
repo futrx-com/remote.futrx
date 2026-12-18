@@ -1,4 +1,4 @@
-import { endpoint } from "@/core/transport/http/mobile/remoteConnection";
+import { endpoint } from "@/core/transport/http/remoteConnection.mobile";
 
 function encode(value: string) {
   const bytes = new TextEncoder().encode(value);

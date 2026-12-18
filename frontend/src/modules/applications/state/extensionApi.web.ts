@@ -1,7 +1,7 @@
 import {
   openWorkspaceFile,
   workspaceFileEditorUrl,
-} from "@/core/state/memory/web/openWorkspaceFile.web.ts";
+} from "@/core/state/memory/openWorkspaceFile.web.ts";
 import {
   EXTENSION_API_VERSION,
   EXTENSION_SLOTS,

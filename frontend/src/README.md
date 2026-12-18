@@ -27,11 +27,11 @@ Open the URL Vite prints. It defaults to port 5174 and proxies `/api` and `/ws` 
 
 Route entries are grouped by feature under `src/screens/<feature>/`, with
 `ui/mobile/`, `ui/web/`, and `ui/desktop/` subdirectories for each platform.
-Reusable feature components live with their modules.
-
-Other module layers are flat, with files told apart by their `.web`, `.mobile` or
-`.desktop` suffix. `core/` layers keep a folder per platform. The [frontend guardrails](../../.development/guardrails/frontend/README.md)
-describe the import rules.
+UI filenames omit the platform suffix, for example `ui/web/screen.tsx`.
+Reusable UI also uses these platform folders. In non-UI layers, platform
+variants sit side by side with `.web`, `.mobile` or `.desktop` suffixes.
+See the [frontend guardrails](../../.development/guardrails/frontend/README.md)
+for import rules.
 
 ## Shared theme
 

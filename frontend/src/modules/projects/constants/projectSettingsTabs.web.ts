@@ -6,7 +6,7 @@ import {
   Server,
   Settings,
   Users,
-} from "@/core/ui/web/icons.web.tsx";
+} from "@/core/ui/web/icons.tsx";
 
 /** Project settings tabs in navigation order. */
 export const PROJECT_SETTINGS_TABS: Array<{

@@ -8,7 +8,7 @@ Everything inside a chat: the composer, transcript, tool calls, approvals, find-
 
 ## Interfaces
 
-The chat page renders [`ChatContainer`](ui/web/ChatContainer.web.tsx). [`useChatFind`](hooks/useChatFind.web.ts) drives in-chat search and [`chatTranscriptApi.ts`](transport/chatTranscriptApi.web.ts) serves transcript and search requests.
+The chat page renders [`ChatContainer`](ui/web/ChatContainer.tsx). [`useChatFind`](hooks/useChatFind.web.ts) drives in-chat search and [`chatTranscriptApi.ts`](transport/chatTranscriptApi.web.ts) serves transcript and search requests.
 
 [User documentation](../../../../docs/02-user-guide/03-chat-and-agent-controls.md).
 

@@ -5,7 +5,7 @@ import {
   request,
   RequestError,
   serverOrigin,
-} from "@/core/services/mobile/mobileRemoteService";
+} from "@/core/services/mobileRemoteService.mobile";
 import type { AppUIExtension } from "@/modules/applications/models/application";
 import { applicationsService } from "@/modules/applications/services/applicationsService";
 import { useChat } from "@/modules/chat/hooks/useChat";

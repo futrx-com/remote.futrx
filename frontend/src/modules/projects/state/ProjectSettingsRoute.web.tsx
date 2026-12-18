@@ -1,6 +1,6 @@
 import { ProjectSettingsContext } from "@/modules/projects/state/ProjectSettingsContext.ts";
 import { useProjectSettingsState } from "@/modules/projects/hooks/useProjectSettingsState.ts";
-import { ProjectSettingsLayout } from "@/modules/projects/ui/web/settings/ProjectSettingsLayout.web.tsx";
+import { ProjectSettingsLayout } from "@/modules/projects/ui/web/settings/ProjectSettingsLayout.tsx";
 
 /** `/projects/:projectId/settings/*`: the shared project state around its frame. */
 export function ProjectSettingsRoute() {

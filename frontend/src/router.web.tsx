@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Route, Routes } from "react-router";
-import { lazyPage as lazy } from "@/core/ui/web/lazyPage.web.tsx";
+import { lazyPage as lazy } from "@/core/ui/web/lazyPage.tsx";
 
 // Pages load lazily so the sign-in screens stay small; AuthGate fetches them
 // alongside the workspace shell once the gate opens.
@@ -9,7 +9,7 @@ const ChatPage = lazy(() =>
 );
 
 const GlobalSettingsLayout = lazy(() =>
-  import("@/core/layouts/web/settings/GlobalSettingsLayout.web.tsx").then(
+  import("@/core/layouts/settings/GlobalSettingsLayout.web.tsx").then(
     (m) => m.GlobalSettingsLayout,
   ),
 );

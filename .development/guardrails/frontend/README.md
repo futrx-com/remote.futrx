@@ -34,20 +34,26 @@ navigation starts in `src/router.mobile.tsx`. Keep Expo and Vite configuration
 under `config/mobile/` and `config/web/`, respectively. Keep reusable native
 views and feature logic under `src/`.
 
-Use `.web`, `.mobile` or `.desktop` before the extension of platform-only source files.
-This includes hooks, services, state, transport, UI, and assets. Shared source
-files have no platform suffix. Keep fixed tool entry points and public URLs
-under their required names.
+Platform folders belong directly under `ui/`. Each UI layer has `web/`,
+`mobile/` and `desktop/` folders, including screens. UI filenames omit the
+platform suffix. Platform-specific files in other layers use `.web`, `.mobile`
+or `.desktop` before the extension. Shared files have no platform suffix. Keep
+fixed tool entry points and public URLs under their required names.
 
-In a module, only `ui/` has platform folders; every other layer is flat. Its files sit directly in `constants/`, `hooks/`, `models/`, `services/`, `state/`, `transport/` or `tests/`, told apart by suffix: `hooks/useThreadScroll.web.ts`, `state/appearanceThemeState.mobile.ts` and the shared `hooks/useChat.ts`.
+Module layers other than `ui/` are flat. Reusable UI can group files by
+component or responsibility within each platform folder. Core keeps folders for
+state kinds and transport protocols, with variants side by side, as in
+`state/persistent/storage.web.ts` and `state/persistent/storage.mobile.ts`.
 
-In `core/`, every other layer keeps platform files in its `web/`, `mobile/` and `desktop/` folders, and shared files beside those folders. `state/` is split by kind first, then by platform, as in `state/memory/web/`.
+Test files belong in a dedicated `tests/` directory. Put shared core tests in
+`src/core/tests/`, feature and screen tests in `tests/` directly under their
+owner, and app-wide tests in `src/tests/`.
 
-A shared file imports a module that each platform implements without the suffix, as in `@/modules/settings/state/appearanceThemeState`. In `core/`, where the platform is also a folder, list each such path under `paths` in both `config/web/tsconfig.json` and `config/mobile/tsconfig.json`; Vite and Vitest read the web list.
+A shared file imports a module that each platform implements without the suffix, as in `@/core/state/persistent/storage`. Each build resolves its own suffix.
 
 Hooks and services are shared by default. When one needs something only a platform can do (HTTP, sockets, storage, app focus, keyboard shortcuts), put that one thing behind a module each platform implements and keep the rest shared.
 
-Web, mobile and desktop code each import their own and shared files, and shared code imports shared files only. Such a shared import is allowed when both a web and a mobile file exist. The check reads the platform from the file suffix (or the `ui/web/`, `ui/mobile/` or `ui/desktop/` folder) of both the importer and the file the import resolves to.
+Web, mobile and desktop code each import their own and shared files, and shared code imports shared files only. Such a shared import is allowed when both a web and a mobile file exist. The check reads the platform from the UI platform directory or file suffix of both the importer and its target.
 
 The entry flow is `main.web.tsx → App.web.tsx → router.web.tsx → screens/<feature>/ui/web/`. These entry files live directly under `src/`. `App.web.tsx` composes app providers and mounts the router behind `AuthGate`, which belongs to `modules/auth/ui/web/`.
 
@@ -61,9 +67,10 @@ flowchart TB
   pages --> moduleHooks["Module hooks<br/>read state, run operations"]
 ```
 
-- Give every top-level page area a folder under `src/screens/`, with a subdirectory under `ui/` for each supported platform. Use `.web.tsx` for web screens and `.mobile.tsx` for mobile screens. Name parent screens `screen` with the platform suffix, as in `screens/chat/ui/web/screen.web.tsx`. Group settings routes under `screens/settings/ui/<platform>/`.
+- Give every top-level page area a folder under `src/screens/`, with a subdirectory under `ui/` for each supported platform. Name parent screens `screen.tsx`, as in `screens/chat/ui/web/screen.tsx`. Group settings routes under `screens/settings/ui/<platform>/`.
 - Keep pages focused on route parameters, layout, and choosing which module UI to render. Use module hooks to read state and invoke feature operations.
 - Add or update the route and its lazy import in `src/router.web.tsx` when you add or move a page. Keep feature UI and business logic in the owning module.
+- Web route entry points are `screen.tsx` files and files that export a component whose name ends in `Page`. Register them as lazy route components in the web router.
 
 ## Modules
 
@@ -88,15 +95,13 @@ Solid arrows are the direction imports may go. Red dashed arrows ending in ✗ a
 
 | Layer                   | What belongs there                                                                                                                   |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `ui/web/`               | Reusable React components and effects tied to their rendering or lifecycle. Use `.tsx` files.                                        |
-| `ui/mobile/`            | Reusable React Native components rendered by routes in `src/screens/<feature>/ui/mobile/`.                                           |
-| `ui/desktop/`           | Reusable desktop-specific components.                                                                                                |
+| `ui/`                   | Reusable React components and effects tied to their rendering or lifecycle. Use `.tsx` files.                                        |
 | `hooks/`                | `use*` interfaces that expose services and state to pages and components.                                                            |
 | `services/`             | Stateless business rules, formatting, and transformations. Group related operations under the service that owns that responsibility. |
 | `state/`                | Stores, contexts, providers, stateful commands, and browser persistence.                                                             |
 | `transport/`            | HTTP and WebSocket clients that handle the backend contract.                                                                         |
 | `models/`, `constants/` | Feature types, interfaces, and constants.                                                                                            |
-| `tests/`                | Tests organized by the layer they cover.                                                                                             |
+| `tests/`                | Tests for the owning feature.                                                                                                        |
 
 - Access services, state, and transport from UI through hooks. For example, `useTextFormat()` exposes operations grouped in `textFormatService`. Use a service for stateless helpers and keep the module layers free of `utils/`.
 - Keep services free of mutable state, React, and Zustand. Place HTTP calls in transport and call the transport client from the service. Put browser storage access and context creation in `state/`.
@@ -130,6 +135,6 @@ flowchart TB
   linkStyle 4,5 stroke:#d73a4a,stroke-width:2px
 ```
 
-`core/` never imports a module, and one module reaches another through its hooks, never its `state/`.
+Shared core layers never import feature modules. A module uses another module through its hooks, models, or constants.
 
 See the [frontend source guide](../../../frontend/src/README.md) for local setup and links to feature documentation.
