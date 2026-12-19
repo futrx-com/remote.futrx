@@ -1,6 +1,9 @@
 [
+  "mobile: screens/chat/ui/mobile/screen.tsx: empty file",
   "mobile: screens/chat/ui/screen: extra screens/auth/ui/screen",
   "mobile: screens/chat/ui/screen: missing modules/chat/ui/ChatContainer",
   "mobile: screens/chat/ui/screen: missing modules/chat/ui/ChatSkeleton",
-  "mobile: screens/chat/ui/screen: missing modules/workspace/ui/layout/NoChatSelected"
+  "mobile: screens/chat/ui/screen: missing modules/workspace/ui/layout/NoChatSelected",
+  "mobile: screens/projects/ui/mobile/screen.tsx: empty file",
+  "mobile: screens/workspace/ui/mobile/screen.tsx: empty file"
 ]

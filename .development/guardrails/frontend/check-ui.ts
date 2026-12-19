@@ -74,11 +74,14 @@ const WHAT: Record<TreeViolation["kind"], (v: TreeViolation) => string> = {
     `${v.trail.join(" > ")} does not import ${v.component} on ${v.platform}, but does on ${REFERENCE}`,
   "extra-component": (v) =>
     `${v.trail.join(" > ")} imports ${v.component} on ${v.platform}, but not on ${REFERENCE}`,
+  "empty-file": (v) =>
+    `${v.component} is empty: it only imports or re-exports another file and renders nothing itself`,
 };
 const FIX: Record<TreeViolation["kind"], string> = {
   "missing-screen": `Add the screen under screens/<feature>/ui/<platform>/ with the components ${REFERENCE}'s screen uses.`,
   "missing-component": `Import and render the component's platform version from this file.`,
   "extra-component": `Remove the import, or add it to the ${REFERENCE} version so both nest it the same way.`,
+  "empty-file": `Write the component out in this file instead of re-exporting another one, or delete the file.`,
 };
 
 const { added, fixed, remaining } = await compareWithUiBaseline();

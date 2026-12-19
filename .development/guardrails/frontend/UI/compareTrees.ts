@@ -8,6 +8,9 @@
 //   - a component web imports that the platform's version does not
 //
 //   - a component the platform imports that web's version does not
+//   - an empty file: a component file that only imports or re-exports another
+//     file (`export { default } from "…"`), so it renders nothing itself. A
+//     screen or component must be written out, not pointed at another one.
 //
 // The structure is identical, not just a superset: a component in the wrong
 // place is an extra at one level and a missing one at another. The one
@@ -17,6 +20,8 @@
 // new one fails, and so does a baseline entry that no longer happens.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import ts from "../architecture/typescript.ts";
+import { platformOf, sources } from "../architecture/layerRules.ts";
 import {
   extractForest,
   type ComponentForest,
@@ -36,7 +41,11 @@ export interface TreeViolation {
   /** Stable text kept in the baseline. */
   entry: string;
   platform: Platform;
-  kind: "missing-screen" | "missing-component" | "extra-component";
+  kind:
+    | "missing-screen"
+    | "missing-component"
+    | "extra-component"
+    | "empty-file";
   /** Names from the screen down to the component whose imports differ. */
   trail: string[];
   /** The screen or component that is missing or extra. */
@@ -106,9 +115,39 @@ export function compareForests(
   return out;
 }
 
+/** True when the file declares nothing of its own: only imports, re-exports and blank space. */
+function isEmptyComponent(module: ts.SourceFile): boolean {
+  if (module.statements.length === 0) return true;
+  return module.statements.every(
+    (statement) =>
+      ts.isImportDeclaration(statement) ||
+      (ts.isExportDeclaration(statement) && !!statement.moduleSpecifier),
+  );
+}
+
+/** Component files that only import or re-export another file. */
+export async function emptyFileViolations(): Promise<TreeViolation[]> {
+  const platforms: readonly Platform[] = [REFERENCE, ...COMPARED];
+  const out: TreeViolation[] = [];
+  for (const file of await sources()) {
+    const platform = platformOf(file.path);
+    if (!platform || !platforms.includes(platform)) continue;
+    if (!file.path.endsWith(".tsx") || !isEmptyComponent(file.module)) continue;
+    out.push({
+      entry: `${platform}: ${file.path}: empty file`,
+      platform,
+      kind: "empty-file",
+      trail: [],
+      component: file.path,
+      file: file.path,
+    });
+  }
+  return out;
+}
+
 export async function treeViolations(): Promise<TreeViolation[]> {
   const reference = await extractForest(REFERENCE);
-  const out: TreeViolation[] = [];
+  const out: TreeViolation[] = await emptyFileViolations();
   for (const platform of COMPARED) {
     out.push(
       ...compareForests(platform, reference, await extractForest(platform)),
