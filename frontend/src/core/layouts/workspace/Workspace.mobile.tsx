@@ -1,6 +1,8 @@
 import { useNativePushLifecycle } from "@/modules/notifications/hooks/useNativePushLifecycle";
 import { useNativeSurfaces } from "@/modules/applications/hooks/useNativeSurfaces";
-import { ProjectInfo } from "@/modules/projects/ui/mobile/ProjectInfo";
+import { ProjectSettingsLayout } from "@/core/layouts/settings/ProjectSettingsLayout.mobile.tsx";
+import { ProjectSettingsProvider } from "@/core/providers/ProjectSettingsProvider.mobile.tsx";
+import type { ProjectSettingsTab } from "@/core/models/routes";
 import { CreateProjectModal } from "@/modules/projects/ui/mobile/CreateProjectModal";
 import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation";
 import { FindResults } from "@/modules/chat/ui/mobile/FindResults";
@@ -24,17 +26,12 @@ import { themeVars } from "@/styles/themeVars";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNativeSidebarSearch } from "@/modules/workspace/hooks/useNativeSidebarSearch";
 import { useWorkspace } from "@/modules/workspace/hooks/useMobileWorkspace";
-import {
-  Tool,
-  Icon,
-  type Glyph,
-  useTheme,
-} from "@/core/ui/mobile/Controls";
+import { Tool, Icon, type Glyph, useTheme } from "@/core/ui/mobile/Controls";
 import { palette } from "@/styles/theme";
 import { Sidebar } from "@/modules/workspace/ui/mobile/Sidebar";
 import { Transcript } from "@/modules/chat/ui/mobile/Transcript";
 import { Composer } from "@/modules/chat/ui/mobile/Composer";
-import { Panel } from "@/screens/settings/ui/mobile/Panels";
+import { GlobalSettingsLayout } from "@/core/layouts/settings/GlobalSettingsLayout.mobile.tsx";
 
 function glyph(id: string): Glyph {
   if (/code|editor|scratch-tab/.test(id)) return "Code";
@@ -59,7 +56,7 @@ export function Workspace({
       : palette.dark;
   return (
     <MobileThemeProvider value={theme}>
-      <AppProviders admin={state.session?.isAdmin === true}>
+      <AppProviders session={state.session} userSettings={state.userSettings}>
         <View
           style={[
             { flex: 1 },
@@ -91,9 +88,14 @@ function Shell({
   const [infoProjectId, setInfoProjectId] = useState(
     pathname.match(/^\/projects\/([^/]+)\/settings(?:\/|$)/)?.[1],
   );
+  const [infoTab, setInfoTab] = useState<ProjectSettingsTab>(
+    (pathname.match(/^\/projects\/[^/]+\/settings\/([^/]+)/)?.[1] as
+      ProjectSettingsTab | undefined) ?? "info",
+  );
   const infoProject = s.projects.find((item) => item.id === infoProjectId);
   function openProject(id: string) {
     change("");
+    setInfoTab("info");
     setInfoProjectId(id);
   }
   const createProject = () => showProjectForm(true);
@@ -170,13 +172,31 @@ function Shell({
           )}
           <View style={{ flex: 1, minWidth: 0 }}>
             {infoProject ? (
-              <ProjectInfo
+              <ProjectSettingsProvider
                 key={infoProject.id}
-                project={infoProject}
-                onClose={() => setInfoProjectId(undefined)}
-              />
+                source={{
+                  projects: s.projects,
+                  projectId: infoProject.id,
+                  activeTab: infoTab,
+                  showTab: (_id, tab) => setInfoTab(tab),
+                  deleteProject: s.deleteProject,
+                  showChat: () => setInfoProjectId(undefined),
+                  openChat: (id) => {
+                    change("");
+                    s.open(id);
+                  },
+                }}
+              >
+                {(state) => (
+                  <ProjectSettingsLayout
+                    state={state}
+                    onBack={() => setInfoProjectId(undefined)}
+                    onApplicationsSettled={s.refreshExtensions}
+                  />
+                )}
+              </ProjectSettingsProvider>
             ) : panel ? (
-              <Panel id={panel} state={s} change={change} />
+              <GlobalSettingsLayout id={panel} state={s} change={change} />
             ) : (
               <>
                 <View

@@ -12,6 +12,8 @@ export interface ProjectSettingsContextValue {
   setSecretDraft: (patch: Partial<SecretDraft>) => void;
   renameProject: (name: string) => Promise<void>;
   deleteProject: () => Promise<void>;
+  /** Set where chats open without a link (native). */
+  openChat?: (chatId: string) => void;
 }
 
 export const ProjectSettingsContext =

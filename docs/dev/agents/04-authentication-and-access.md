@@ -430,4 +430,4 @@ Relevant code:
 - status WebSockets: `backend/internal/modules/harness/transport/socket.go`;
 - frontend orchestration:
   `frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.web.ts` and
-  `frontend/src/modules/harnesses/ui/web/HarnessAuthSettings.web.tsx`.
+  `frontend/src/modules/harnesses/ui/web/HarnessAuthSettings.tsx`.

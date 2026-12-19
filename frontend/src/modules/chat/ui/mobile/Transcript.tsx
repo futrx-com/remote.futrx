@@ -26,104 +26,7 @@ import type {
 import type { ChatInteractionQuestion } from "@/modules/chat/models/chatInteraction";
 import type { WorkspaceState } from "@/modules/workspace/hooks/useMobileWorkspace";
 import { Action, Icon, Row, Tool, useTheme } from "@/core/ui/mobile/Controls";
-
-export function Markdown({ value }: { value: string }) {
-  const t = useTheme();
-  return (
-    <View className="gap-2">
-      {value.split("```").map((chunk, i) => {
-        if (i % 2) {
-          const line = chunk.indexOf("\n");
-          const code = line < 0 ? chunk : chunk.slice(line + 1);
-          return (
-            <View
-              key={i}
-              className="rounded-lg border overflow-hidden"
-              style={{ borderColor: t.line, backgroundColor: t.surface }}
-            >
-              <View
-                className="h-9 border-b flex-row items-center pl-3.5 pr-1"
-                style={{
-                  borderColor: t.line,
-                  backgroundColor: "rgba(255,255,255,.025)",
-                }}
-              >
-                <Text
-                  className="flex-1 text-[12px]"
-                  style={{
-                    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
-                    color: t.subtle,
-                  }}
-                >
-                  {line < 0 ? "" : chunk.slice(0, line)}
-                </Text>
-                <Tool
-                  name="Copy"
-                  label="Copy code"
-                  onPress={() => void Clipboard.setStringAsync(code)}
-                />
-              </View>
-              <ScrollView horizontal nestedScrollEnabled>
-                <Text
-                  selectable
-                  className="p-3 text-[12px] leading-5"
-                  style={{
-                    color: t.text,
-                    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
-                  }}
-                >
-                  {code.trimEnd()}
-                </Text>
-              </ScrollView>
-            </View>
-          );
-        }
-        if (!chunk.trim()) return null;
-        return (
-          <Text
-            selectable
-            key={i}
-            className="font-sans text-[15px] leading-6"
-            style={{ color: t.text }}
-          >
-            {chunk
-              .trim()
-              .replace(/^- /gm, "• ")
-              .split(
-                /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*]+\*\*|`[^`]+`|^#{1,4} .+$)/gm,
-              )
-              .map((text, index) =>
-                index % 2 && text.startsWith("[") ? (
-                  <Text
-                    key={index}
-                    accessibilityRole="link"
-                    style={{ color: t.link }}
-                    onPress={() =>
-                      void Linking.openURL(
-                        text.slice(text.indexOf("](") + 2, -1),
-                      ).catch(() => {})
-                    }
-                  >
-                    {text.slice(1, text.indexOf("]("))}
-                  </Text>
-                ) : index % 2 ? (
-                  <Text
-                    key={index}
-                    className="font-semibold"
-                    style={{ color: t.bright }}
-                  >
-                    {text.replace(/^(#{1,4} |\*\*|`)|(\*\*|`)$/g, "")}
-                  </Text>
-                ) : (
-                  text
-                ),
-              )}
-          </Text>
-        );
-      })}
-    </View>
-  );
-}
+import { Markdown } from "@/modules/chat/ui/mobile/markdown/Markdown.tsx";
 
 function Interaction({
   part,
@@ -337,7 +240,7 @@ function Message({
             {part.text.trim()}
           </Text>
         ) : (
-          <Markdown key={index} value={part.text} />
+          <Markdown key={index}>{part.text}</Markdown>
         );
       case "interaction":
         return <Interaction key={part.id} part={part} state={s} />;

@@ -1,4 +1,5 @@
-import { Button, Div, Ico, Span } from "@/core/ui/mobile/Dom";
+import { Button, Div, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 import {
   useChatFindSender,
   type ChatFindSenderRole,

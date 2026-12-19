@@ -550,7 +550,7 @@ Nothing an extension does can take down the SPA — but note this is about
 ## What the API deliberately does not offer
 
 - **Arbitrary DOM access to the app.** You can reach `document` — it is the
-  same origin — but nothing outside your host elements is supported, and Preact
+  same origin — but nothing outside your host elements is supported, and React
   will overwrite your changes on the next render.
 - **Replacing or reordering existing UI.** Slots add; they do not substitute.
 - **A browser-side storage API.** Use `localStorage` under a key prefixed with

@@ -16,7 +16,7 @@ Read [Philosophy](00-philosophy.md) for the design rationale behind project-scop
 flowchart LR
     User["Browser user"] -->|"HTTPS"| Caddy["Caddy"]
     Caddy -->|"Main UI, API, WebSockets"| Go["Go backend"]
-    Go --> SPA["Embedded Preact SPA"]
+    Go --> SPA["Embedded React SPA"]
     Go --> Stores["JSON and JSONL stores"]
     Go --> Scheduler["Host scheduled-task loop"]
     Go --> Host["Host integrations"]

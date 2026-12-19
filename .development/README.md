@@ -26,6 +26,8 @@ Read the [frontend guardrails](guardrails/frontend/README.md) before changing co
 npm run check:architecture
 ```
 
+After editing a screen or UI component, also run `npm run check:ui`. It compares the component tree of every mobile and desktop screen with web's.
+
 ### Backend
 
 Read the [backend guardrails](guardrails/backend/README.md) before changing code in `backend/`. They cover where code goes, core, modules and their import rules, and tests. After editing, run the check from `backend/`:

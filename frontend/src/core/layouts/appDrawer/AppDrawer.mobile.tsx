@@ -16,7 +16,7 @@ import type { AppUIExtension } from "@/modules/applications/models/application";
 import type { WorkspaceState } from "@/modules/workspace/hooks/useMobileWorkspace";
 import { Action, Row, Tool, useTheme } from "@/core/ui/mobile/Controls";
 import { useMobileRemote } from "@/core/hooks/useMobileRemote.mobile";
-import { Markdown } from "@/modules/chat/ui/mobile/Transcript";
+import { Markdown } from "@/modules/chat/ui/mobile/markdown/Markdown.tsx";
 import { ProjectTools } from "@/modules/applications/ui/mobile/ProjectTools";
 
 type Doc = {
@@ -254,7 +254,7 @@ function Scratch({
           )}
           {preview ? (
             <ScrollView className="px-4">
-              <Markdown value={doc.content} />
+              <Markdown>{doc.content}</Markdown>
             </ScrollView>
           ) : (
             <TextInput

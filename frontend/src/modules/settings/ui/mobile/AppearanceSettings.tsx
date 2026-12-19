@@ -1,5 +1,6 @@
 import { View } from "react-native";
-import { Button, Div, Ico, Span } from "@/core/ui/mobile/Dom";
+import { Button, Div, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 import type { AppearanceTheme } from "@/modules/settings/models/settings";
 
 const options = [
@@ -15,13 +16,18 @@ const options = [
 
 export function AppearanceSettings({
   theme,
-  busy,
-  onSelect,
+  loading,
+  saving,
+  error,
+  onThemeChange,
 }: {
   theme: string;
-  busy: boolean;
-  onSelect: (theme: AppearanceTheme) => void;
+  loading: boolean;
+  saving: boolean;
+  error: string | null;
+  onThemeChange: (theme: AppearanceTheme) => void;
 }) {
+  const busy = loading || saving;
   return (
     <Div className="overflow-hidden rounded-card border border-line bg-surface">
       <Div className="flex items-start gap-3 border-b border-line bg-tint px-4 py-3">
@@ -44,7 +50,7 @@ export function AppearanceSettings({
             className={`min-w-0 flex-1 gap-2 rounded-[10px] border p-2 text-xs font-medium text-ink-200 ${id === theme ? "border-accent-blue bg-accent-blue/10" : "border-line-strong"}`}
             accessibilityState={{ selected: id === theme }}
             disabled={busy}
-            onClick={() => onSelect(id)}
+            onClick={() => onThemeChange(id)}
           >
             <View
               className="h-10 overflow-hidden rounded-md"
@@ -74,6 +80,14 @@ export function AppearanceSettings({
           </Button>
         ))}
       </Div>
+      {!!error && (
+        <Span
+          accessibilityRole="alert"
+          className="px-4 pb-4 text-xs text-accent-red"
+        >
+          {error}
+        </Span>
+      )}
     </Div>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Platform, ScrollView } from "react-native";
-import { Button, Div, Ico, Span } from "@/core/ui/mobile/Dom";
+import { Button, Div, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 import type { Glyph } from "@/core/ui/mobile/Controls";
 import { useSurfaceShortcuts } from "@/modules/chat/hooks/useSurfaceShortcuts";
 import type { SurfaceOption } from "@/modules/chat/models/surface";

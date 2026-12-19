@@ -8,7 +8,7 @@ module.exports = {
   slug: "remote",
   version,
   platforms: ["ios", "android", "web"],
-  plugins: ["expo-font", "expo-notifications"],
+  plugins: ["expo-font", "expo-notifications", "expo-video", "expo-audio"],
   ...(projectId ? { extra: { eas: { projectId } } } : {}),
   userInterfaceStyle: "automatic",
   ios: { bundleIdentifier: "com.futrx.remote" },

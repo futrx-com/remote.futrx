@@ -129,7 +129,7 @@ The build runs `tsc -b` before Vite, so type errors fail the build. Vitest uses
 | [Slot configuration](../../../frontend/src/modules/applications/tests/extensions.web.test.ts) | Slot names are unique, and every slot declares how its icons appear. |
 | [Backend routing](../../../frontend/src/modules/applications/tests/extensionBackend.web.test.ts) | Selecting a project or global installation, handling explicit instance IDs and unavailable backends, and escaping path segments in the request URL. |
 | [Extension host](../../../frontend/src/modules/applications/tests/extensionHost.web.test.ts) | Loading installed extensions, checking for changes when a tab regains focus, and reusing loaded extensions without registering them again. |
-| [Extension events](../../../frontend/src/core/state/tests/memory/web/extensionEvents.web.test.ts) | Delivery to subscribers, unsubscribe and application cleanup, and continued delivery when a handler throws. |
+| [Extension events](../../../frontend/src/core/tests/extensionEvents.test.ts) | Delivery to subscribers, unsubscribe and application cleanup, and continued delivery when a handler throws. |
 
 To run a single file once, run this from `frontend/`.
 

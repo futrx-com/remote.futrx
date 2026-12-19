@@ -32,6 +32,12 @@ function cookies(req) {
     .map((pair) => pair.slice(scope.length))
     .join("; ");
 }
+// Settings pages call these as well. They are the endpoints the app's own
+// settings screens use, forwarded with the signed-in user's own session; the
+// server still decides what that account may do. PUT and DELETE are allowed
+// here and nowhere else.
+const settingsPath =
+  /^\/(?:auth\/2fa\/(?:verify|cancel)|api\/(?:me\/(?:settings|security(?:\/(?:password|preferences|alerts\/ack|2fa\/(?:enroll|confirm|disable|recovery-codes\/regenerate)))?)|usage\/(?:summary|records)|agent-quota|push\/(?:config|subscriptions(?:\/status)?|test|presence)|server\/info|admin\/(?:usage\/(?:prices|rebuild)|audit(?:\/export)?|email(?:\/test)?|users(?:\/[^/?#]+(?:\/role)?)?|auth\/google|permissions\/(?:definitions|roles(?:\/[\w-]+)?|assignments|bindings)|update\/(?:status|check|apply|release-notes))|applications(?:\/(?:catalog(?:\/[\w-]+\/ui\/[^?#]+)?|ui|marketplace(?:\/[\w.-]+\/[\w.+-]+)?|installations|packages(?:\/[\w-]+)?|[\w-]+(?:\/(?:start|stop|credentials|port))?))?|projects\/[\w-]+(?:\/(?:start|stop|restart|container|limits|repair-network|apps|usage|secrets(?:\/[^/?#]+)?|shares(?:\/[\w-]+)?|access(?:\/[^/?#]+)?|applications(?:\/installations|\/[\w-]+(?:\/(?:start|stop|credentials|port))?)?))?|agent-auth|[a-z0-9-]+\/(?:login\/(?:start|code|cancel|device|api-key)|accounts(?:\/[\w.-]+)?)))(?:\?[^#]*)?$/;
 function route(req) {
   if (
     req.url === "/" &&
@@ -55,6 +61,7 @@ function route(req) {
     )
   )
     return path;
+  if (settingsPath.test(path)) return path;
   if (
     !/^\/(?:auth\/(?:me|logout|local\/login|2fa\/(?:verify|cancel)|apple\/(?:start|poll))|api\/(?:chats(?:\/[a-f0-9]+(?:\/(?:transcript|read|unread|rewind|fork))?)?|projects(?:\/[\w-]+\/applications(?:\/[\w-]+\/(?:start|stop))?)?|server\/info|me\/settings|usage\/summary|push\/config|admin\/(?:users|permissions\/(?:roles|effective)|email|audit)|agent-auth|agent-capabilities|admin\/update\/(?:status|apply)|applications(?:\/(?:marketplace|ui|catalog|[\w-]+\/(?:start|stop)))?|uploads(?:\/[\w-]+)?)|ws\/(?:workspace|chat\/[a-f0-9]+|agent-auth\/[a-z0-9-]+))(?:\?[^#]*)?$/.test(
       path,
@@ -84,6 +91,7 @@ const app = http.createServer((req, res) => {
     req.headers["sec-fetch-site"] !== "same-origin" ||
     !(
       ["GET", "POST", "PATCH"].includes(req.method) ||
+      (["PUT", "DELETE"].includes(req.method) && settingsPath.test(path)) ||
       (req.method === "DELETE" && /^\/api\/chats\/[a-f0-9]+$/.test(path))
     )
   )

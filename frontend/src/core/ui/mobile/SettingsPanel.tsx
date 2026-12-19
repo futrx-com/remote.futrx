@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Div, Ico, Span } from "@/core/ui/mobile/Dom";
+import { Div, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 import type { Glyph } from "@/core/ui/mobile/Controls";
 
 export function SettingsPanel({

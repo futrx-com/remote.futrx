@@ -6,6 +6,8 @@ type Blocker =
   "unsupported" | "unconfigured-build" | "permission" | "server-disabled";
 type Status = "loading" | "blocked" | "on" | "off";
 
+export type NativePush = ReturnType<typeof useNativePush>;
+
 export function useNativePush(origin: string, account: string) {
   const [status, setStatus] = useState<Status>("loading");
   const [blocker, setBlocker] = useState<Blocker>();

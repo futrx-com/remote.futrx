@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ScrollView } from "react-native";
-import { Div, Button, Span, Ico } from "@/core/ui/mobile/Dom";
+import { Div, Button, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 import {
   ChatRow,
   type ChatActions,

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ScrollView } from "react-native";
-import { Button, Div, Ico, Input, Span } from "@/core/ui/mobile/Dom";
+import { Button, Div, Input, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 import type { ConversationSearchHit } from "@/core/models/conversationSearch";
 import { useNativeChatFind } from "@/modules/chat/hooks/useNativeChatFind";
 import { MessageHitRow } from "@/core/ui/mobile/MessageHitRow";

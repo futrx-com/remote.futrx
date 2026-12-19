@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Platform } from "react-native";
 import { useMobileRemote } from "@/core/hooks/useMobileRemote.mobile";
-import { Button, Div, Ico, Input, Span } from "@/core/ui/mobile/Dom";
-import { SettingsPanel } from "@/core/ui/mobile/SettingsPanel";
-import { useAuditLog } from "@/modules/audit/hooks/useAuditLog";
-import type { AuditFilters } from "@/modules/audit/models/audit";
+import { Button, Div, Input, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
+import type { AuditEntry, AuditFilters } from "@/modules/audit/models/audit.ts";
 
 const fields = [
   ["project", "Project"],
@@ -17,46 +16,69 @@ const action =
   "flex min-h-9 items-center gap-1.5 rounded-md border border-line px-2.5 text-xs text-ink-200";
 
 export function AuditLogSettings({
-  origin,
-  admin,
+  entries,
+  filters,
+  loading,
+  loadingMore,
+  hasMore,
+  error,
+  exportUrl,
+  onFiltersChange,
+  onRefresh,
+  onLoadMore,
 }: {
-  origin: string;
-  admin: boolean;
+  entries: AuditEntry[];
+  filters: AuditFilters;
+  loading: boolean;
+  loadingMore: boolean;
+  hasMore: boolean;
+  error: string | null;
+  exportUrl: string;
+  onFiltersChange: (filters: AuditFilters) => void;
+  onRefresh: () => Promise<void>;
+  onLoadMore: () => Promise<void>;
 }) {
-  const audit = useAuditLog(admin);
-  const { endpoint } = useMobileRemote();
-  const [draft, setDraft] = useState<AuditFilters>(audit.filters);
+  const { endpoint, origin } = useMobileRemote();
+  const [draft, setDraft] = useState<AuditFilters>(filters);
   const [expanded, setExpanded] = useState<number>();
   const [filterError, setFilterError] = useState("");
-  if (!admin)
-    return (
-      <SettingsPanel
-        title="Audit log"
-        icon="Activity"
-        description="Audit logs are available to server administrators."
-      />
-    );
-  function update(filters: AuditFilters) {
+  function update(next: AuditFilters) {
     setExpanded(undefined);
-    audit.setFilters(filters);
+    onFiltersChange(next);
   }
 
   return (
-    <SettingsPanel
-      title="Activity log"
-      icon="Activity"
-      description="Who signed in, changed projects, read secrets, ran agents, and changed settings."
-      actions={
+    <Div className="overflow-hidden rounded-card border border-line-strong bg-surface">
+      <Div className="flex items-start gap-3 border-b border-line bg-tint px-4 py-3">
+        <Div className="grid h-8 w-8 place-items-center rounded-control bg-tint-strong text-ink-200">
+          <Ico name="Activity" className="h-4 w-4" />
+        </Div>
+        <Div className="min-w-0 flex-1">
+          <Div className="flex flex-wrap items-center gap-2">
+            <Span
+              accessibilityRole="header"
+              className="text-[14.5px] font-semibold text-ink-50"
+            >
+              Activity log
+            </Span>
+            <Span className="rounded-full border border-line bg-inset px-2 py-0.5 text-[11px] tabular-nums text-ink-300">
+              {entries.length} loaded
+            </Span>
+          </Div>
+          <Span className="mt-0.5 text-[12.5px] leading-snug text-ink-300">
+            Who signed in, changed projects, read secrets, ran agents, and
+            changed settings.
+          </Span>
+        </Div>
         <Button
           label="Refresh audit log"
-          onClick={() => void audit.refresh()}
-          disabled={audit.loading}
+          onClick={() => void onRefresh()}
+          disabled={loading}
           className={action}
         >
           <Ico name="RotateCcw" className="h-3.5 w-3.5" />
         </Button>
-      }
-    >
+      </Div>
       <Div className="gap-4 p-4">
         <Div className="gap-2">
           {fields.map(([id, label]) => (
@@ -112,7 +134,9 @@ export function AuditLogSettings({
               <Button
                 className={action}
                 onClick={() =>
-                  window.location.assign(endpoint(origin, audit.exportUrl))
+                  window.location.assign(
+                    endpoint(origin(), exportUrl),
+                  )
                 }
               >
                 <Ico name="Download" className="h-3.5 w-3.5" />
@@ -121,23 +145,23 @@ export function AuditLogSettings({
             )}
           </Div>
         </Div>
-        {!!(filterError || audit.error) && (
+        {!!(filterError || error) && (
           <Div
             accessibilityRole="alert"
             className="rounded-md border border-accent-red/30 px-3 py-2 text-xs text-accent-red"
           >
-            {filterError || audit.error}
+            {filterError || error}
           </Div>
         )}
         <Div className="overflow-hidden rounded-lg border border-line bg-inset">
-          {audit.entries.length === 0 && (
+          {entries.length === 0 && (
             <Span className="p-6 text-center text-[13px] text-ink-300">
-              {audit.loading
+              {loading
                 ? "Loading audit entries…"
                 : "No audit entries match these filters."}
             </Span>
           )}
-          {audit.entries.map((entry, index) => (
+          {entries.map((entry, index) => (
             <Div
               key={`${entry.at}-${entry.action}-${index}`}
               className="border-b border-line"
@@ -194,18 +218,16 @@ export function AuditLogSettings({
             </Div>
           ))}
         </Div>
-        {audit.hasMore && (
+        {hasMore && (
           <Button
-            onClick={() => void audit.loadMore()}
-            disabled={audit.loadingMore}
+            onClick={() => void onLoadMore()}
+            disabled={loadingMore}
             className={`${action} self-center`}
           >
-            {audit.loadingMore
-              ? "Loading older entries…"
-              : "Load older entries"}
+            {loadingMore ? "Loading older entries…" : "Load older entries"}
           </Button>
         )}
       </Div>
-    </SettingsPanel>
+    </Div>
   );
 }

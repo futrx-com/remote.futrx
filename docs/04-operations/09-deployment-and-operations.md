@@ -68,7 +68,7 @@ the production recovery path.
 
 ```mermaid
 flowchart LR
-    Frontend["Preact and TypeScript source"] --> Vite["tsc and Vite build"]
+    Frontend["React and TypeScript source"] --> Vite["tsc and Vite build"]
     Vite --> Public["backend/public embedded assets"]
     GoSource["Go source"] --> GoBuild["go build"]
     Public --> Binary["Single remote binary"]

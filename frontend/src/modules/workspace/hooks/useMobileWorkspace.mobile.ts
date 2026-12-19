@@ -250,6 +250,8 @@ export function useWorkspace(url: string, disconnect: () => void) {
     });
   }
   return {
+    deleteProject: async (id: string) =>
+      void (await projectOperations.delete(id)),
     deleteChat: async (id: string) => void (await chatOperations.delete(id)),
     forkChat,
     toggleChatUnread,
@@ -257,6 +259,7 @@ export function useWorkspace(url: string, disconnect: () => void) {
     refreshExtensions: () => setExtensionsRevision((revision) => revision + 1),
     mode,
     changeTheme,
+    userSettings,
     attach,
     respond: thread.respondInteraction,
     origin,

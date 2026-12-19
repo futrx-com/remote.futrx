@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Div, Button, Span, Input, Ico } from "@/core/ui/mobile/Dom";
+import { Div, Button, Span, Input } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 import { RowMenu } from "@/modules/workspace/ui/mobile/RowMenu";
 import { useRelativeTimeFormat } from "@/modules/workspace/hooks/useRelativeTimeFormat";
 import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/constants/chat";

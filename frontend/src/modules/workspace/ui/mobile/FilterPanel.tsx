@@ -6,7 +6,8 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Button, Div, Ico, Input, Span } from "@/core/ui/mobile/Dom";
+import { Button, Div, Input, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 import { useTheme } from "@/core/ui/mobile/Controls";
 import {
   DATE_FIELD_OPTIONS,

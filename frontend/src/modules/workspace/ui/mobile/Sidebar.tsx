@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Image, Modal, Pressable, ScrollView, View } from "react-native";
-import { Div, Button, Span, Ico } from "@/core/ui/mobile/Dom";
+import { Div, Button, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 import { useTheme } from "@/core/ui/mobile/Controls";
 import {
   ChatRow,

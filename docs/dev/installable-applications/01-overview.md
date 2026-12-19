@@ -257,7 +257,7 @@ and call its application's backend.
 
 The [extension store](../../../frontend/src/modules/applications/state/extensionStore.web.ts)
 keeps track of what each extension registered. When the chat header or another
-part of the app opens a [slot](../../../frontend/src/modules/applications/ui/web/ExtensionSlot.web.tsx),
+part of the app opens a [slot](../../../frontend/src/modules/applications/ui/web/ExtensionSlot.tsx),
 it adds the matching buttons or other controls to the DOM.
 The [slot reference](05-slots.md) lists the available locations.
 Drawer contributions open alongside chat and remember their width.
@@ -372,7 +372,7 @@ a deliberate change to the SPA. See [05 — Slots](05-slots.md).
 
 **Contributions are plain DOM.** An extension gets an `HTMLElement` and draws
 into it however it likes. It never touches the component tree, so extension
-code is ordinary JavaScript rather than Preact, and a throwing extension cannot
+code is ordinary JavaScript rather than React, and a throwing extension cannot
 break the render of the surface around it.
 
 **Failure is always local.** A broken entry module, a throwing predicate, a

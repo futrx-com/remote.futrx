@@ -1,7 +1,5 @@
 import { useEffect, useRef } from "react";
-import { QRGenerator } from "@/core/ui/web/QRGenerator.js";
-
-const qrGenerator = new QRGenerator();
+import { useQrGenerator } from "@/core/hooks/useQrGenerator.ts";
 
 export function QrCode({
   value,
@@ -12,6 +10,7 @@ export function QrCode({
   size?: number;
   className?: string;
 }) {
+  const qrGenerator = useQrGenerator();
   const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
@@ -28,7 +27,7 @@ export function QrCode({
     return () => {
       cancelled = true;
     };
-  }, [value, size]);
+  }, [qrGenerator, value, size]);
 
   return (
     <img

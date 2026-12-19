@@ -1,0 +1,6 @@
+[
+  "mobile: screens/chat/ui/screen: extra screens/auth/ui/screen",
+  "mobile: screens/chat/ui/screen: missing modules/chat/ui/ChatContainer",
+  "mobile: screens/chat/ui/screen: missing modules/chat/ui/ChatSkeleton",
+  "mobile: screens/chat/ui/screen: missing modules/workspace/ui/layout/NoChatSelected"
+]

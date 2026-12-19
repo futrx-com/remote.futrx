@@ -38,7 +38,7 @@ sudo bash /opt/remote.futrx/infra/update.sh
 In scope — the code in this repository:
 
 - The Go backend (`backend/`) — HTTP/WebSocket transport, services, file stores, integrations.
-- The Preact frontend (`frontend/`).
+- The React frontend (`frontend/`).
 - The installer, updater, and templates (`infra/`) and the CI workflows (`.github/`).
 - The base-image build and agent-provisioning recipes.
 

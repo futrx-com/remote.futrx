@@ -40,7 +40,7 @@ install script and, if needed, its application backend.
 - [frontend/src/modules/applications/models/application.ts](../../../frontend/src/modules/applications/models/application.ts)
 - [frontend/src/modules/applications/tests/prepareInstallRequest.test.ts](../../../frontend/src/modules/applications/tests/prepareInstallRequest.web.test.ts)
 - [frontend/src/modules/applications/services/prepareInstallRequest.ts](../../../frontend/src/modules/applications/services/prepareInstallRequest.web.ts)
-- [frontend/src/modules/applications/ui/web/ApplicationCatalog.tsx](../../../frontend/src/modules/applications/ui/web/ApplicationCatalog.web.tsx)
+- [frontend/src/modules/applications/ui/web/ApplicationCatalog.tsx](../../../frontend/src/modules/applications/ui/web/ApplicationCatalog.tsx)
 
 The included unit tests verify decisions and generated requests/commands.
 No live container installation, authenticated browser flow, or QA deployment

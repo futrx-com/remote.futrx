@@ -1,6 +1,7 @@
 import { HighlightedText } from "@/core/ui/mobile/HighlightedText";
 import { MessageHitRow } from "@/core/ui/mobile/MessageHitRow";
-import { Button, Div, Ico, Span } from "@/core/ui/mobile/Dom";
+import { Button, Div, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 import { modelShortLabel } from "@/modules/chat/constants/chat";
 import { useMessageSearch } from "@/modules/chat/hooks/useMessageSearch";
 import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation";

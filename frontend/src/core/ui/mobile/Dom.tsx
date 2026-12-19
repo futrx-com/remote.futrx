@@ -4,7 +4,13 @@
 //   - `flex` means a row (native Views default to a column);
 //   - text classes on a box reach the text and icons inside it;
 //   - `grid place-items-center`, `space-y-*` and `truncate` have equivalents.
-import { Children, type ReactNode, type Ref } from "react";
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  type ReactNode,
+  type Ref,
+} from "react";
 import {
   Pressable,
   Text,
@@ -16,10 +22,10 @@ import {
   type ViewProps,
   type ViewStyle,
 } from "react-native";
-import { cssInterop } from "nativewind";
-import * as Icons from "@/core/ui/mobile/icons";
 import {
+  InsideTextProvider,
   TextClassProvider,
+  useInsideText,
   useInheritedTextClass,
 } from "@/core/hooks/useInheritedTextClass.mobile";
 
@@ -34,10 +40,11 @@ const groups: [string, RegExp][] = [
   ["tracking", /^tracking-/],
   ["case", /^(uppercase|lowercase|capitalize)$/],
   ["decoration", /^(underline|line-through)$/],
+  ["style", /^(italic|not-italic)$/],
   ["numeric", /^tabular-nums$/],
 ];
 
-function groupOf(token: string) {
+export function groupOf(token: string) {
   const parts = token.split(":");
   const name = parts.pop()!;
   const found = groups.find(([, pattern]) => pattern.test(name));
@@ -53,7 +60,7 @@ export function mergeText(inherited: string, own: string) {
   return [...merged.values()].join(" ");
 }
 
-function split(className = "") {
+export function split(className = "") {
   const box: string[] = [];
   const text: string[] = [];
   for (const token of className.split(/\s+/).filter(Boolean)) {
@@ -71,11 +78,7 @@ function split(className = "") {
 }
 
 function wrap(children: ReactNode, className: string, lines?: number) {
-  const items = Children.toArray(children);
-  const textual = items.every(
-    (item) => typeof item === "string" || typeof item === "number",
-  );
-  if (!items.length || !textual) return children;
+  if (!Children.toArray(children).length || !inline(children)) return children;
   return (
     <Text numberOfLines={lines} className={className}>
       {children}
@@ -84,47 +87,73 @@ function wrap(children: ReactNode, className: string, lines?: number) {
 }
 
 type BoxProps = Omit<ViewProps, "children"> & {
+  /** The web `aria-label`. */
+  label?: string;
   className?: string;
   children?: ReactNode;
   ref?: Ref<View>;
 };
 
-export function Div({ className, children, ...props }: BoxProps) {
+export function Div({ className, children, label, ...props }: BoxProps) {
   const inherited = useInheritedTextClass();
   const { box, text } = split(className);
   const next = mergeText(inherited, text);
   return (
     <TextClassProvider value={next}>
-      <View {...props} className={box}>
+      <View {...props} accessibilityLabel={label} className={box}>
         {wrap(children, next)}
       </View>
     </TextClassProvider>
   );
 }
 
-export function Span({ className = "", children, ...props }: BoxProps) {
+function inline(children: ReactNode): boolean {
+  return Children.toArray(children).every(
+    (item) =>
+      typeof item === "string" ||
+      typeof item === "number" ||
+      (isValidElement(item) &&
+        (item.type === Span ||
+          (item.type === Fragment &&
+            inline((item.props as { children?: ReactNode }).children)))),
+  );
+}
+
+export function Span({
+  className = "",
+  children,
+  onClick,
+  label,
+  ...props
+}: BoxProps & { onClick?: () => void }) {
   const inherited = useInheritedTextClass();
+  const nested = useInsideText();
   if (/(^|\s)sr-only(\s|$)/.test(className)) return null;
-  const items = Children.toArray(children);
-  const textual =
-    items.length > 0 &&
-    items.every((i) => typeof i === "string" || typeof i === "number");
+  const hasChildren = Children.toArray(children).length > 0;
   const boxed = /(^|\s)(flex|inline-flex|grid)(\s|$)/.test(className);
-  if (!textual || boxed)
+  if (!hasChildren || !inline(children) || (boxed && !nested))
     return (
-      <Div {...props} className={className}>
+      <Div {...props} label={label} className={className}>
         {children}
       </Div>
     );
   const truncate = /(^|\s)truncate(\s|$)/.test(className);
   const { box, text } = split(className);
+  const background = box
+    .split(" ")
+    .filter((token) => /^bg-/.test(token))
+    .join(" ");
   return (
-    <Text
-      numberOfLines={truncate ? 1 : undefined}
-      className={`${mergeText(inherited, text)} ${box}`}
-    >
-      {children}
-    </Text>
+    <InsideTextProvider value>
+      <Text
+        numberOfLines={truncate ? 1 : undefined}
+        onPress={onClick}
+        accessibilityLabel={label}
+        className={`${mergeText(inherited, text)} ${nested ? background : box}`}
+      >
+        {children}
+      </Text>
+    </InsideTextProvider>
   );
 }
 
@@ -182,39 +211,4 @@ export function Input({
       style={[{ minWidth: 0, padding: 0 }, props.style]}
     />
   );
-}
-
-function Drawn({
-  name,
-  style,
-}: {
-  name: keyof typeof Icons;
-  style?: { color?: string; width?: number; height?: number };
-}) {
-  const Glyph = Icons[name];
-  return (
-    <Glyph
-      size={Number(style?.width ?? style?.height ?? 16)}
-      color={style?.color ?? "#888"}
-    />
-  );
-}
-
-const Styled = cssInterop(Drawn, { className: "style" });
-
-/** A web icon: size and colour come from classes, as with `currentColor`. */
-export function Ico({
-  name,
-  className = "",
-}: {
-  name: keyof typeof Icons;
-  className?: string;
-}) {
-  const inherited = useInheritedTextClass();
-  const { box, text } = split(className);
-  const color = mergeText(inherited, text)
-    .split(" ")
-    .filter((token) => groupOf(token)?.endsWith("|color"))
-    .join(" ");
-  return <Styled name={name} className={`${box} ${color}`} />;
 }

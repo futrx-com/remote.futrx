@@ -1,24 +1,42 @@
 import { useState, type ReactNode } from "react";
 import { Image, ScrollView, useWindowDimensions } from "react-native";
-import {
-  GLOBAL_SETTINGS_GROUPS,
-  GLOBAL_SETTINGS_TABS,
-} from "@/core/constants/globalSettings";
 import { useSettingsSearch } from "@/core/hooks/useSettingsSearch";
-import type { SettingsTab } from "@/core/models/routes";
-import { Button, Div, Ico, Input, Span } from "@/core/ui/mobile/Dom";
+import type { Glyph } from "@/core/ui/mobile/Controls";
+import { Button, Div, Input, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 
-export function SettingsShell({
-  id,
-  admin,
+export interface SettingsShellItem<Id extends string> {
+  id: Id;
+  label: string;
+  description: string;
+  /** Titles and controls on the page, so search finds them. Keep in step with it. */
+  features: string[];
+  icon: Glyph;
+}
+
+export interface SettingsShellGroup<Id extends string> {
+  label: string;
+  items: SettingsShellItem<Id>[];
+}
+
+/** The frame every settings area shares: its own sidebar and a titled page. */
+export function SettingsShell<Id extends string>({
+  title,
+  groups,
+  activeId,
   onSelect,
   onBack,
+  actions,
   children,
 }: {
-  id: string;
-  admin: boolean;
-  onSelect: (id: SettingsTab) => void;
+  /** Names the area in the top bar of narrow screens. */
+  title: string;
+  groups: SettingsShellGroup<Id>[];
+  activeId: Id;
+  onSelect: (id: Id) => void;
   onBack: () => void;
+  /** Controls beside the page heading. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const { width } = useWindowDimensions();
@@ -26,18 +44,18 @@ export function SettingsShell({
   const [query, setQuery] = useState("");
   const [picker, setPicker] = useState(false);
   const search = useSettingsSearch();
-  const tabs = GLOBAL_SETTINGS_TABS.filter((tab) => admin || !tab.adminOnly);
-  const active = tabs.find((tab) => tab.id === id) ?? tabs[0];
-  const sections = GLOBAL_SETTINGS_GROUPS.map(({ label, sections }) => ({
-    label,
-    items: sections.flatMap((id) => {
-      const item = tabs.find((tab) => tab.id === id);
-      if (!item) return [];
-      if (!query.trim()) return [{ ...item, feature: undefined }];
-      const match = search.match(item, query);
-      return match ? [{ ...item, feature: match.feature }] : [];
-    }),
-  })).filter(({ items }) => items.length);
+  const items = groups.flatMap((group) => group.items);
+  const active = items.find((item) => item.id === activeId) ?? items[0];
+  const sections = groups
+    .map(({ label, items }) => ({
+      label,
+      items: items.flatMap((item) => {
+        if (!query.trim()) return [{ ...item, feature: undefined }];
+        const match = search.match(item, query);
+        return match ? [{ ...item, feature: match.feature }] : [];
+      }),
+    }))
+    .filter(({ items }) => items.length);
   const back = (
     <Button
       onClick={onBack}
@@ -53,8 +71,9 @@ export function SettingsShell({
         <Div className="flex min-h-[52px] items-center gap-2 border-b border-line px-3 pb-2">
           {back}
           <Span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-50">
-            Settings
+            {title}
           </Span>
+          {actions}
         </Div>
       )}
       <Div className={wide ? "flex flex-1 bg-sidebar" : "flex-1"}>
@@ -169,6 +188,7 @@ export function SettingsShell({
                   {active.description}
                 </Span>
               </Div>
+              {wide && actions}
             </Div>
             {children}
           </Div>

@@ -137,4 +137,16 @@ flowchart TB
 
 Shared core layers never import feature modules. A module uses another module through its hooks, models, or constants.
 
+## Component trees
+
+Web is the reference for the component tree of every screen. Mobile and desktop must nest the same components in the same places. They may add whole screens of their own. If web's chat screen imports component X, and X imports Y, the chat screen of each other platform imports X, and X imports Y.
+
+```sh
+npm run check:ui
+```
+
+The check reads every screen under `src/screens/<feature>/ui/<platform>/` that no other screen of its platform imports. It follows each screen's imports through `.tsx` files, so hooks, services and type-only imports are not part of the tree. Components are compared by name without their platform: `modules/chat/ui/web/ChatThread.tsx` and `modules/chat/ui/mobile/ChatThread.tsx` are both `modules/chat/ui/ChatThread`.
+
+It reports a screen web has that a platform lacks, a component web imports that the platform's version does not, and a component the platform imports that web's version does not, at every depth. The nesting must match, so a component moved up or down a level is reported. The one allowance is a whole extra screen, such as mobile's welcome screen. Mobile's HTML-shaped primitives (`core/ui/mobile/Dom.tsx` and `Ico.tsx`) have no web counterpart, so the check treats them as transparent: what they import counts as imported by the component that uses them. Only mobile is compared for now. Desktop is skipped until the desktop app starts; add `"desktop"` to `COMPARED` in `UI/compareTrees.ts` then. Existing differences are frozen in `.development/guardrails/frontend/UI/ui-baseline.json`. A new one fails, and so does an entry that no longer happens, so the list only shrinks. Fix a difference by changing the platform to match web, then run `npm run check:ui -- --prune`. `--all` lists the known differences, and `--tree [screen] [--platform web|mobile|desktop]` prints the trees. Run the check beside `npm run check:architecture` after editing any screen or UI component.
+
 See the [frontend source guide](../../../frontend/src/README.md) for local setup and links to feature documentation.

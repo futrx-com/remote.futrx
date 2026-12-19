@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { View, type TextInput } from "react-native";
-import { Button, Div, Ico, Input, Span } from "@/core/ui/mobile/Dom";
+import { Button, Div, Input, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
 import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch";
 import { FilterPanel } from "./FilterPanel";
 

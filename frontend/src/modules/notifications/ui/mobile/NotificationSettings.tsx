@@ -1,6 +1,7 @@
 import { Linking } from "react-native";
-import { Button, Div, Ico, Span } from "@/core/ui/mobile/Dom";
-import { useNativePush } from "@/modules/notifications/hooks/useNativePush";
+import { Button, Div, Span } from "@/core/ui/mobile/Dom";
+import { Ico } from "@/core/ui/mobile/Ico";
+import type { NativePush } from "@/modules/notifications/hooks/useNativePush.mobile.ts";
 
 const reasons = {
   unsupported: [
@@ -27,14 +28,7 @@ const events = [
   "An application starts work and its turn finishes while you are away",
 ];
 
-export function NotificationSettings({
-  origin,
-  account,
-}: {
-  origin: string;
-  account: string;
-}) {
-  const push = useNativePush(origin, account);
+export function NotificationSettings({ push }: { push: NativePush }) {
   const enabled = push.status === "on";
   const reason = push.blocker ? reasons[push.blocker] : undefined;
   const waiting = push.status === "loading" || push.busy;

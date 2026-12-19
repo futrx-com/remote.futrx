@@ -31,7 +31,7 @@ export const SOURCE_ROOT = fileURLToPath(
 export const BASELINE_PATH = fileURLToPath(
   new URL("./architecture-baseline.json", import.meta.url),
 );
-const PLATFORMS = ["web", "mobile", "desktop"] as const;
+export const PLATFORMS = ["web", "mobile", "desktop"] as const;
 const TEST_ROOT = /^(?:core\/|(?:modules|screens)\/[^/]+\/)?tests(?=\/|$)/;
 const TEST_FILE = /\.(?:test|spec)(?:\.(?:web|mobile|desktop))?\.[cm]?[jt]sx?$/;
 const FLAT_LAYERS = [
@@ -61,7 +61,7 @@ const BROWSER_STORAGE = new Set([
   "indexedDB",
 ]);
 
-interface Source {
+export interface Source {
   path: string;
   segments: string[];
   module: ts.SourceFile;
@@ -413,7 +413,7 @@ function imports(module: ts.SourceFile): Import[] {
   });
 }
 
-type Platform = (typeof PLATFORMS)[number];
+export type Platform = (typeof PLATFORMS)[number];
 
 function suffixOf(path: string): Platform | null {
   return (
@@ -437,7 +437,7 @@ function uiPlatform(segments: string[]): Platform | null {
   return PLATFORMS.find((platform) => platform === segments[uiRoot]) ?? null;
 }
 
-function platformOf(path: string): Platform | null {
+export function platformOf(path: string): Platform | null {
   return uiPlatform(path.split("/").slice(0, -1)) ?? suffixOf(path);
 }
 
@@ -446,7 +446,7 @@ function platformOf(path: string): Platform | null {
  * are tried last to detect cross-platform imports. Shared code can omit the
  * suffix when both web and mobile implement the same path.
  */
-function resolveImport(
+export function resolveImport(
   paths: Set<string>,
   importer: string,
   specifier: string,
@@ -483,7 +483,7 @@ function resolveImport(
 }
 
 /** imports() plus import(), require() and import("…") types, at any depth. */
-function allImports(
+export function allImports(
   module: ts.SourceFile,
 ): { specifier: string; node: ts.Node; inlineType?: boolean }[] {
   const found: { specifier: string; node: ts.Node; inlineType?: boolean }[] = [...imports(module)];
@@ -517,7 +517,7 @@ async function moduleNames(): Promise<string[]> {
 }
 
 let cached: Promise<Source[]> | undefined;
-function sources(): Promise<Source[]> {
+export function sources(): Promise<Source[]> {
   cached ??= collect(SOURCE_ROOT).then((paths) =>
     Promise.all(
       paths.map(async (path) => {
