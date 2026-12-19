@@ -12,6 +12,6 @@ Owns access control in the frontend. The administration screens manage roles, di
 
 [`usePermissionAdministration`](hooks/usePermissionAdministration.ts) exposes administrative commands and the loaded collections. The [HTTP contract](transport/http/permissions.contract.md) describes the requests. Use [`useEffectivePermissions(projectId)`](hooks/useEffectivePermissions.ts) to decide which actions to show for a project, or omit the project for platform permissions. Missing results hide unavailable actions.
 
-[User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
+[User documentation](../../../../docs/02-user-guide/05-settings.md#permissions).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

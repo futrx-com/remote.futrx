@@ -10,6 +10,6 @@ Outbound email settings: choosing a provider, entering SMTP details, and sending
 
 The controller loads settings, saves provider configuration, and sends a test email through [`emailApi.ts`](transport/http/emailApi.ts).
 
-[User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
+[User documentation](../../../../docs/02-user-guide/05-settings.md#email).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

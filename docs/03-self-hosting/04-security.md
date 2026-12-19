@@ -1,0 +1,48 @@
+# Security
+
+This page explains what Remote protects, what it doesn't, its main limitations and how to harden your server.
+
+Remote limits the damage an agent can do. It is not a safe place to run hostile code or to host people you don't trust. Read this page before you give Remote valuable code or credentials.
+
+## What Remote protects
+
+- **Projects are kept apart.** Each project runs in its own unprivileged LXC container. Containers can't connect to each other over the network.
+- **Everything needs a sign-in.** The app, previews and installed apps check that you are signed in and a member of the project. A preview becomes public only when a project member creates a share link for it.
+- **Only Caddy faces the internet.** Remote listens on `127.0.0.1`. Caddy serves HTTPS with automatic certificates.
+- **SSH takes keys only.** The installer turns off SSH password login.
+- **Sign-ins are guarded.** After five failed password attempts, Remote blocks further tries for a while. Remote also supports two-factor authentication.
+
+## What Remote doesn't protect
+
+- **The kernel is shared.** All containers run on the server's Linux kernel. A kernel bug can let code escape its container.
+- **Administrators see everything.** An administrator can open every project, chat, file and secret. So can anyone with root on the server.
+- **Agents are root in their project.** Agents run as root inside the project container and can reach any site on the internet. Some, such as Claude Code in its default mode, run every command without asking you.
+- **Project secrets are open to the project.** Every agent in the project can read its secrets, and Remote also writes them to `/workspace/.env`. By default, every project member can read and change them.
+- **Agents act with your credentials.** The agent account or API key a chat uses is placed in the project so the agent can use it. The agent can read it, and it can use any token in the project secrets. Hidden instructions in a web page, file or repository (prompt injection) can steer an agent to misuse them.
+- **The Browser app shares your sessions.** If you sign in to a website in a project's Browser app, agents in that project can act on that site as you.
+- **Chats outside a project run on the server.** An agent in a loose chat runs directly on the server as root, not in a container. By default, every signed-in user can start one.
+- **Storage isn't a backup.** Project files survive container replacement and updates, but not a disk failure or a deleted project. See [Back up](03-operations.md#back-up).
+
+## Main limitations
+
+- **One server.** Remote runs on a single machine, with no clustering or failover. If the server is down, everything is down.
+- **Shared capacity.** All projects share the server's CPU, memory and disk. By default each container can use up to 4 GiB of memory, 6 CPUs and 2,000 processes.
+- **No disk quota for project files.** One project can fill the server's disk. There is also no limit on how many projects users create.
+- **No outbound filtering.** Remote doesn't limit where containers connect.
+- **No encryption at rest.** Secrets, saved agent accounts and the key that signs sessions are plain files that only root can read.
+- **Unsigned updates.** Updates trust the release tags in the GitHub repository. They don't check signatures.
+
+## Harden your server
+
+1. **Invite only people you trust.** Treat an invitation as broad access to your server.
+2. **Keep members off the server itself.** Open **Settings → Permissions** and edit the **member** role. Under `chats`, set the host **create** permission (`chats.host.create`) to **Deny**, so members can't start loose chats. Under `workspace`, deny the `host…` entries too.
+3. **Turn on two-factor authentication** in **Settings → Security**. If you use Remote from one device at a time, also turn on **Single active session**.
+4. **Give projects only the secrets they need.** Use tokens with narrow scopes and short lifetimes. If you think a project was compromised, rotate its secrets and the agent accounts it used.
+5. **Back up encrypted, off the server.** `/opt/remote.futrx/data` and `/root` hold every secret and sign-in. See [Operations](03-operations.md#back-up).
+6. **Keep Remote updated.** Security fixes ship in new releases. See [Updates](02-updates.md).
+7. **Watch disk space.** Check `df -h` now and then.
+8. **Review activity** in **Settings → Audit log**.
+
+## Report a vulnerability
+
+Don't open a public issue. Follow the steps in [SECURITY.md](../../SECURITY.md).

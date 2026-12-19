@@ -217,7 +217,7 @@ reusing another adapter's launch, protocol, and export.
 1. **Decide the contract.** Pick a stable ID (`[a-z][a-z0-9-]*`; it is stored
    in chats and settings, so changing it later is a data migration), the
    execution scopes, the sign-in, and the features the CLI really supports.
-   See [Adding an agent](../../../../../docs/dev/agents/07-adding-an-agent.md)
+   See [Adding an agent](../../../../../docs/dev/agents/01-adding-an-agent.md)
    for each choice.
 2. **Write the adapter** in `integration/<name>/`: `manifest.go`,
    `adapter.go` with every method of `Adapter`, `protocol.go`, and a
@@ -264,8 +264,5 @@ From [Backend guardrails](../../../../../.development/guardrails/backend/README.
 ## Read next
 
 - [Harness module README](../README.md): the service packages, storage, and routes
-- [Adding an agent](../../../../../docs/dev/agents/07-adding-an-agent.md): every contract decision in detail
-- [Runtime and event parsing](../../../../../docs/dev/agents/02-runtime-and-event-parsing.md)
-- [Capabilities, cache, and refresh](../../../../../docs/dev/agents/03-capabilities-cache-and-refresh.md)
-- [Authentication and access](../../../../../docs/dev/agents/04-authentication-and-access.md)
-- [The Codex app-server](../../../../../docs/dev/agents/08-codex-app-server-architecture.md)
+- [Agent integrations](../../../../../docs/dev/agents/README.md): registration, the main pieces, and how a turn runs
+- [Adding an agent](../../../../../docs/dev/agents/01-adding-an-agent.md): the step-by-step checklist

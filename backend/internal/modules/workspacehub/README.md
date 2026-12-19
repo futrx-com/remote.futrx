@@ -5,7 +5,7 @@
 The live list of chats and projects in the sidebar. Its frontend pair is
 `frontend/src/modules/workspace`, whose workspace store applies the snapshot
 and events; the end-to-end flow is in
-[API and realtime](../../../../docs/03-platform/08-api-and-realtime.md).
+[API and realtime](../../../../docs/dev/01-architecture.md#how-a-request-flows).
 
 - The `Hub`: an in-process fan-out of workspace events (`chat.upsert`,
   `chat.delete`, `project.upsert`, `project.delete`). Writers publish to it as
