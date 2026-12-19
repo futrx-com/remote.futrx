@@ -15,7 +15,7 @@
     "knip": "knip --production",
     "lint": "eslint src",
     "check:architecture": "node ../.development/guardrails/frontend/check-architecture.ts",
-    "check:ui": "node ../.development/guardrails/frontend/check-ui.ts",
+    "check:ui": "node ../.development/guardrails/frontend/UI/checkTree.ts",
     "new-module": "node scripts/new-module.ts",
     "format": "prettier --write . ../.development",
     "format:check": "prettier --check . ../.development",

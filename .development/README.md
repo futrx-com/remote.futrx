@@ -26,7 +26,7 @@ Read the [frontend guardrails](guardrails/frontend/README.md) before changing co
 npm run check:architecture
 ```
 
-After editing a screen or UI component, also run `npm run check:ui`. It compares the component tree of every mobile and desktop screen with web's.
+After editing a screen, a UI component or the UI tree, also run `npm run check:ui`. It checks that each platform builds its screens from the components the hand-written tree in `guardrails/frontend/UI/tree/` lists. To change the design, edit the tree first, then fix the code until the check passes.
 
 ### Backend
 

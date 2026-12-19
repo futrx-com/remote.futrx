@@ -1,0 +1,379 @@
+{
+  "applications": {
+    "AppIcon": {},
+    "ApplicationCatalog": {
+      "imports": [
+        "ApplicationPermissions",
+        "ApplicationInstallRunCard",
+        "CloseButton"
+      ]
+    },
+    "ApplicationInstallRunCard": {},
+    "ApplicationPackages": { "imports": ["IconButton"] },
+    "ApplicationPermissions": {},
+    "ApplicationsSection": {
+      "imports": [
+        "EmptyState",
+        "ExtensionSlot",
+        "ApplicationPermissions",
+        "ApplicationCatalog",
+        "InstalledApplications",
+        "MarketplaceApplications",
+        "IconButton",
+        "ApplicationPackages",
+        "AppIcon"
+      ]
+    },
+    "ExtensionSlot": {},
+    "InstalledApplications": {
+      "imports": ["ExtensionSlot", "AppIcon", "IconButton"]
+    },
+    "MarketplaceApplications": {}
+  },
+  "audit": {
+    "AuditLogSettings": {}
+  },
+  "auth": {
+    "GoogleOAuthSettings": {},
+    "security/PasswordChangeForm": {},
+    "security/SecurityAlertBanner": {},
+    "security/SecurityPreferenceToggle": {},
+    "security/SecuritySettings": {
+      "imports": [
+        "PasswordChangeForm",
+        "SecurityAlertBanner",
+        "SecurityPreferenceToggle",
+        "SessionHistoryList",
+        "TwoFactorSettings"
+      ]
+    },
+    "security/SessionHistoryList": {},
+    "security/TwoFactorDisableForm": {},
+    "security/TwoFactorEnrollForm": { "imports": ["QrCode"] },
+    "security/TwoFactorRecoveryCodes": {},
+    "security/TwoFactorRegenerateForm": {},
+    "security/TwoFactorSettings": {
+      "imports": [
+        "TwoFactorRecoveryCodes",
+        "TwoFactorEnrollForm",
+        "TwoFactorDisableForm",
+        "TwoFactorRegenerateForm"
+      ]
+    }
+  },
+  "chat": {
+    "ChatContainer": {
+      "imports": [
+        "ExtensionDrawer",
+        "ChatThread",
+        "MediaViewerOverlay",
+        "WorkspaceActions",
+        "SurfaceLauncher"
+      ]
+    },
+    "ChatSkeleton": {
+      "imports": ["ComposerSkeleton", "Skeleton", "MessageSkeleton"]
+    },
+    "ChatThread": {
+      "imports": [
+        "ComposerSkeleton",
+        "MessageSkeleton",
+        "ChatComposer",
+        "ChatFindBar",
+        "JumpToLatestButton",
+        "MessageList",
+        "ThreadHeader",
+        "ThreadEmptyState",
+        "StarterPrompts"
+      ]
+    },
+    "composer/AttachButton": {},
+    "composer/AttachmentChip": {},
+    "composer/AttachmentTray": { "imports": ["AttachmentChip"] },
+    "composer/BackgroundTasks": { "imports": ["CollaborationCard"] },
+    "composer/CommandPalette": { "imports": ["CommandPaletteView"] },
+    "composer/CommandPaletteView": {},
+    "composer/ComposerAgentControls": {
+      "imports": ["ComposerAgentPicker", "SkillPicker"]
+    },
+    "composer/ComposerAgentPicker": {
+      "imports": ["ProviderIcon", "ModelPickerPanel"]
+    },
+    "composer/ComposerDropOverlay": {},
+    "composer/ComposerExecutionControls": {},
+    "composer/ComposerSkeleton": { "imports": ["Skeleton"] },
+    "composer/ModelPickerPanel": {
+      "imports": [
+        "ModelPickerAccountMenu",
+        "ModelPickerRow",
+        "ModelPickerSources"
+      ]
+    },
+    "composer/PromptTextarea": {},
+    "composer/QueuedPromptList": {},
+    "composer/SelectedSkillChips": {},
+    "composer/SendControls": {},
+    "composer/SkillPicker": {},
+    "composer/model-picker/ModelPickerAccountMenu": {},
+    "composer/model-picker/ModelPickerRow": { "imports": ["ProviderIcon"] },
+    "composer/model-picker/ModelPickerSources": { "imports": ["ProviderIcon"] },
+    "extensions/ExtensionDrawer": {
+      "imports": ["ExtensionDrawerResizeHandle", "CloseButton"]
+    },
+    "extensions/ExtensionDrawerResizeHandle": {},
+    "files/MediaPreview": {},
+    "files/MediaViewerOverlay": { "imports": ["ZoomViewport", "SafeArea"] },
+    "files/ZoomViewport": {},
+    "find/ChatFindBar": { "imports": ["ChatFindResults"] },
+    "find/ChatFindResults": { "imports": ["MessageHitRow"] },
+    "header/ShortcutButton": { "imports": ["CloseButton"] },
+    "interactions/AnsweredUserInput": {},
+    "interactions/ApprovalInteractionForm": {
+      "imports": ["InteractionControls"]
+    },
+    "interactions/ElicitationInteractionForm": {
+      "imports": ["InteractionControls"]
+    },
+    "interactions/GenericInteractionForm": {
+      "imports": ["InteractionControls"]
+    },
+    "interactions/InteractionCard": {
+      "imports": [
+        "AnsweredUserInput",
+        "ApprovalInteractionForm",
+        "ElicitationInteractionForm",
+        "GenericInteractionForm",
+        "PermissionInteractionForm",
+        "UserInputInteractionForm"
+      ]
+    },
+    "interactions/InteractionControls": {},
+    "interactions/PermissionInteractionForm": {
+      "imports": ["InteractionControls"]
+    },
+    "interactions/UserInputInteractionForm": {
+      "imports": ["InteractionControls"]
+    },
+    "markdown/DataTable": { "imports": ["SafeArea", "CopyButton"] },
+    "markdown/Markdown": {
+      "imports": [
+        "CopyButton",
+        "DataTable",
+        "highlight",
+        "inlineParser",
+        "MermaidBlock"
+      ]
+    },
+    "markdown/MermaidBlock": {
+      "imports": ["SafeArea", "ZoomViewport", "CopyButton"]
+    },
+    "markdown/highlight": {},
+    "markdown/inlineParser": { "imports": ["MediaPreview"] },
+    "messages/AssistantMessage": {
+      "imports": ["AssistantPartList", "CopyButton", "FileChanges", "RunCard"]
+    },
+    "messages/AssistantPartList": {
+      "imports": [
+        "ToolCall",
+        "StreamingText",
+        "ThinkingBlock",
+        "InteractionCard",
+        "CollaborationCard"
+      ]
+    },
+    "messages/AttachmentPreviews": { "imports": ["MediaPreview"] },
+    "messages/BlockStreamingText": { "imports": ["Markdown"] },
+    "messages/CollaborationCard": { "imports": ["Markdown", "CodeBlock"] },
+    "messages/CopyButton": {},
+    "messages/ErrorMessage": {},
+    "messages/FileChanges": {},
+    "messages/JumpToLatestButton": {},
+    "messages/MessageBlock": {
+      "imports": ["AssistantMessage", "ErrorMessage", "UserMessage"]
+    },
+    "messages/MessageList": { "imports": ["MessageBlock", "TurnActivity"] },
+    "messages/MessageSkeleton": { "imports": ["Skeleton"] },
+    "messages/RunCard": {},
+    "messages/StarterPrompts": {},
+    "messages/StreamingText": {
+      "imports": ["Markdown", "BlockStreamingText", "TokenStreamingText"]
+    },
+    "messages/ThinkingBlock": {},
+    "messages/ThreadEmptyState": {},
+    "messages/TokenStreamingText": { "imports": ["Markdown"] },
+    "messages/TurnActivity": { "imports": ["RunCard"] },
+    "messages/UserMessage": { "imports": ["AttachmentPreviews", "CopyButton"] },
+    "surfaces/SurfaceLauncher": {},
+    "tool-calls/CodeBlock": {},
+    "tool-calls/ToolCall": {
+      "imports": [
+        "AskUserQuestion",
+        "BashCall",
+        "EditCall",
+        "GenericCall",
+        "PatchCall",
+        "ReadCall",
+        "SearchCall",
+        "WriteCall"
+      ]
+    },
+    "tool-calls/ToolShell": {},
+    "tool-calls/ask-user-question/AnsweredSummary": {},
+    "tool-calls/ask-user-question/AskUserQuestion": {
+      "imports": [
+        "AnsweredSummary",
+        "OtherAnswerOption",
+        "QuestionOption",
+        "QuestionPager",
+        "QuestionProgress"
+      ]
+    },
+    "tool-calls/ask-user-question/OtherAnswerOption": {},
+    "tool-calls/ask-user-question/QuestionOption": {},
+    "tool-calls/ask-user-question/QuestionPager": {},
+    "tool-calls/ask-user-question/QuestionProgress": {},
+    "tool-calls/renderers/BashCall": { "imports": ["CodeBlock", "ToolShell"] },
+    "tool-calls/renderers/EditCall": { "imports": ["ToolShell"] },
+    "tool-calls/renderers/GenericCall": {
+      "imports": ["CodeBlock", "ToolShell"]
+    },
+    "tool-calls/renderers/PatchCall": { "imports": ["CodeBlock", "ToolShell"] },
+    "tool-calls/renderers/ReadCall": { "imports": ["CodeBlock", "ToolShell"] },
+    "tool-calls/renderers/SearchCall": {
+      "imports": ["CodeBlock", "ToolShell"]
+    },
+    "tool-calls/renderers/WriteCall": { "imports": ["CodeBlock", "ToolShell"] }
+  },
+  "email": {
+    "EmailProviderSelector": {},
+    "EmailSettings": {
+      "imports": [
+        "EmailProviderSelector",
+        "SMTPConnectionFields",
+        "SMTPTestPanel"
+      ]
+    },
+    "SMTPConnectionFields": { "imports": ["Select"] },
+    "SMTPTestPanel": {}
+  },
+  "harnesses": {
+    "AddPairedProviderModal": { "imports": ["Modal", "ProviderIcon"] },
+    "HarnessAuthSettings": {
+      "imports": ["ProviderIcon", "AddPairedProviderModal", "HarnessTabList"]
+    },
+    "HarnessTabList": {}
+  },
+  "notifications": {
+    "NotificationSettings": {}
+  },
+  "permissions": {
+    "AddAssignmentForm": { "imports": ["Select", "PermissionFormFields"] },
+    "AddBindingForm": { "imports": ["Select", "PermissionFormFields"] },
+    "AssignmentsList": {
+      "imports": [
+        "AddAssignmentForm",
+        "PermissionsPrimitives",
+        "RemoveButton",
+        "Section",
+        "EmptyState"
+      ]
+    },
+    "BindingsList": {
+      "imports": [
+        "AddBindingForm",
+        "PermissionsPrimitives",
+        "RemoveButton",
+        "Section",
+        "EmptyState"
+      ]
+    },
+    "BranchConfigurator": {},
+    "BranchOverviewCard": {},
+    "DefinitionsList": {
+      "imports": ["PermissionsPrimitives", "Section", "EmptyState"]
+    },
+    "DeleteRoleModal": { "imports": ["Modal"] },
+    "PermissionFormFields": { "imports": ["Select"] },
+    "PermissionsPrimitives": {},
+    "PermissionsSettings": {
+      "imports": [
+        "AssignmentsList",
+        "BindingsList",
+        "DefinitionsList",
+        "RolesList"
+      ]
+    },
+    "RoleFormModal": {
+      "imports": [
+        "BranchConfigurator",
+        "BranchOverviewCard",
+        "PermissionsPrimitives",
+        "RemoveButton",
+        "Modal"
+      ]
+    },
+    "RolesList": {
+      "imports": [
+        "DeleteRoleModal",
+        "PermissionsPrimitives",
+        "RoleFormModal",
+        "RemoveButton",
+        "Section",
+        "EmptyState"
+      ]
+    }
+  },
+  "projects": {
+    "DeleteProjectModal": { "imports": ["Modal"] },
+    "ProjectSettingsPanels": {
+      "imports": ["ProjectInfoSection", "ProjectUsageLine"]
+    },
+    "ProjectStatusDot": {},
+    "project-containers/ProjectActions": { "imports": ["DeleteProjectModal"] },
+    "project-containers/ProjectContainerPrimitives": {},
+    "project-containers/ProjectInfoSection": {
+      "imports": ["ProjectContainerPrimitives", "Field", "Section"]
+    },
+    "project-containers/ProjectNameSettings": {},
+    "project-containers/ProjectPreviewSharesSection": {
+      "imports": [
+        "Select",
+        "ProjectContainerPrimitives",
+        "IconButton",
+        "RemoveButton",
+        "EmptyState"
+      ]
+    },
+    "project-containers/ProjectResourceLimits": {},
+    "project-containers/ProjectSecretsSection": {
+      "imports": ["ProjectContainerPrimitives", "RemoveButton", "EmptyState"]
+    },
+    "project-containers/ProjectSharingSection": {
+      "imports": ["ProjectContainerPrimitives", "RemoveButton", "EmptyState"]
+    },
+    "project-containers/ProjectUsageLine": {}
+  },
+  "server": {
+    "ServerInfoSettings": { "imports": ["Field", "Section", "EmptyState"] },
+    "UpdateRunCard": {},
+    "UpdatesSettings": { "imports": ["UpdateRunCard", "ReleaseNotes"] }
+  },
+  "settings": {
+    "AppearanceSettings": {}
+  },
+  "usage": {
+    "PlanQuotaSection": {},
+    "UsageBarChart": {},
+    "UsageSettings": {
+      "imports": ["PlanQuotaSection", "UsageBarChart", "UsageTables"]
+    },
+    "UsageTables": {}
+  },
+  "users": {
+    "RoleSelect": { "imports": ["Select"] },
+    "UsersPanel": { "imports": ["RoleSelect", "RemoveButton"] }
+  },
+  "workspace": {
+    "layout/NoChatSelected": {}
+  }
+}
