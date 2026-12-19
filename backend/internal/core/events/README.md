@@ -205,7 +205,7 @@ your own.
 Remote code does not publish to the `ApplicationBus` itself. It publishes typed
 events, and a bridge like `ApplicationEventBridge` gives them their one public
 shape. The application bus holds up to 256 waiting events and drops new ones
-when full. The [application events guide](../../../../docs/dev/installable-applications/18-application-events.md)
+when full. The [application events guide](../../../../docs/dev/installable-applications/05-agents-and-events.md#events)
 covers manifests, routing, and delivery to application backends.
 
 ## Testing
@@ -244,5 +244,5 @@ detector:
 go test -race ./internal/core/events/
 ```
 
-The [lifecycle events guide](../../../../docs/dev/lifecycle-events.md) goes
+The [lifecycle events guide](../../../../docs/dev/01-architecture.md#lifecycle-events) goes
 further into ownership, delivery guarantees, and adding new event families.

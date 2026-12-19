@@ -144,7 +144,7 @@ longer registered.
 - `integration/hostports` implements `PortAllocator`, skipping ports `ss`
   reports bound on the host.
 - `integration/marketplace` verifies the signed
-  [compiled release feed](../../../../docs/dev/installable-applications/16-uploaded-packages.md#using-a-compiled-release-feed)
+  [compiled release feed](../../../../docs/dev/installable-applications/07-publishing.md)
   at `https://remote.futrx.com/api/marketplace/v1/` with the embedded
   production public key. Only explicitly listed versions qualify
   for upgrades. The server and offline migration use the same feed and key.

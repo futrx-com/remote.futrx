@@ -1,134 +1,53 @@
-# Agent integration developer guide
+# Agent integrations
 
-This guide explains how Remote turns provider-owned agent code into one
-validated, provider-neutral platform: how modules are registered, how CLI
-output is parsed, how authentication and capabilities reach the frontend, and
-how provisioning policy reaches the host and project containers.
+This page explains how Remote installs, signs in to, and runs agent CLIs such as Claude Code and Codex, and where each part lives.
 
-Remote's agents are explicit, compiled-in modules. It does not scan directories,
-run package `init` hooks, or load plugins at runtime. Adding a source directory
-does nothing until its `NewFactory` constructor is added to the configuration
-composition list.
+An agent integration, or harness, connects Remote to one agent CLI. All of them live in the [harness module](../../../backend/internal/modules/harness/README.md). The rest of Remote sees one shared contract: a run request goes in, and chat events come out.
 
-## Mental model
+## How one is registered
 
-The words in this guide have distinct meanings:
+1. Each CLI has a package in [`harness/integration/<name>/`](../../../backend/internal/modules/harness/integration/) with an `Adapter` type.
+2. Its `factory.go` returns `runner.NewFactory(Adapter{}, host)`. The [runner bridge](../../../backend/internal/modules/harness/integration/runner/bridge.go) turns the adapter into a registered factory.
+3. `CLIs()` in [`builtin/builtin.go`](../../../backend/internal/modules/harness/integration/builtin/builtin.go) lists every factory. Its order is the agent picker's order.
+4. `cmd/remote` and the CLI install tools call `builtin.NewCatalog` at startup.
 
-| Term | Meaning |
-| --- | --- |
-| Provider | The runtime adapter that translates a neutral run into one provider's CLI or protocol and emits neutral events |
-| Module | The complete integration: descriptor, preparation policy, provider factory, authentication binding, features, and optional provisioning profile |
-| Factory | A generic validated module that owns shared preparation construction and invokes a provider-owned callback with narrowed dependencies |
-| Catalog | The validated, ordered collection of module factories used by every agent subsystem |
-| Runtime | The live provider/auth registries plus catalog policy, exposed as one consistent object |
-| Profile | Declarative CLI installation, persistent-state, credential, instruction, skill, and Browser MCP policy |
-| Project preparer | Factory-owned shared service that starts a project and applies profile-driven run prerequisites under the provider's declared policy |
+Nothing loads at runtime. A package missing from `CLIs()` does nothing, and the tests fail until you add it.
 
-```mermaid
-flowchart TD
-    Factories["Provider-owned NewFactory constructors"] --> Config["Explicit config composition"]
-    Config --> Validation["Factory and catalog validation"]
-    Validation --> Build["Catalog.Build application dependencies"]
-    Build -->|project-scoped modules| Preparation["Factory-owned project preparation"]
-    Build --> Runtime["Single agent Runtime"]
-    Validation --> ProjectProfiles["Project provisioning profiles"]
-    Validation --> HostProfiles["Host CLI profiles"]
-    Runtime --> Discovery["Capability discovery"]
-    Runtime --> API["Authentication API, WebSocket, and UI"]
-    Runtime --> Runs["Prompt execution and normalized events"]
-    Runs --> Preparation
-    Preparation --> NativeCommand["Provider-native launch and protocol"]
-    ProjectProfiles --> Containers["Base image, launch, repair, and durable mounts"]
-    HostProfiles --> Host["Host CLI convergence"]
-```
+## The main pieces
 
-The catalog is the immutable definition source, while `module.Runtime` is the
-single live projection exposed to application consumers. It encapsulates the
-provider and authentication registries and keeps them tied to the same
-validated catalog. Each provider package owns its CLI flags, protocols,
-parsers, authentication adapter, capability discovery, and provisioning
-policy. Shared services enforce scope and feature declarations and apply
-provisioning without provider-specific branches.
+The adapter describes the CLI and translates between it and Remote. The platform does the rest. The [adapter README](../../../backend/internal/modules/harness/service/adapter/README.md) has the details.
 
-The services layer owns the provider-neutral contracts in
-`internal/modules/harness/service`. Its subpackages own provisioning policy, module
-construction, authentication lifecycle, capability aggregation, and project
-preparation. `internal/modules/harness/integration` contains concrete CLI, protocol,
-parser, auth, and profile adapters plus their shared process/LXC execution
-mechanics. `internal/core/config` reads the environment once at startup, and
-the harness's fixed settings are constants in its `constants.go`; the wiring
-passes both in. Concrete adapters depend inward on service-owned contracts.
-Services never import or switch on a concrete provider type.
+| Piece | The adapter supplies | The platform runs it in |
+| --- | --- | --- |
+| Manifest | `Manifest()`: ID, label, scopes (host or project chats), install spec, features, sign-in methods, and folders | The runner bridge, which builds the provisioning profile from it |
+| Capabilities | `Capabilities()`: models, efforts, and modes, with a fallback list | `service/capability`, which caches them |
+| Runtime | `Launch()` for arguments, variables, and files; `NewProtocol()` to turn output lines into events; `ClassifyFailure()` to map CLI errors | `integration/runner` |
+| Sign-in | Pasted code, device code, API key, imported login, or external; optional `AccountKeeper` for saved accounts | `service/auth` and `service/accountaccess` |
+| Provisioning | `Install`, pinned in [`versions.env`](../../../backend/internal/modules/harness/service/provisioning/versions.env), plus `Home` and `PersistentState` | `service/provisioning`, `service/hostcli` on the host, and the [container module](../../../backend/internal/modules/container/README.md) in projects |
+| Handoff | Compaction rules, and an optional `ContextExporter` | `service/compaction`, when a chat changes agent |
 
-## Registration and parsing are separate paths
+## How a turn runs
 
-Registration happens once when a process builds the explicit module catalog.
-Parsing happens later inside the selected provider adapter, and there are two
-independent parser families:
+1. The [run module](../../../backend/internal/modules/run/README.md) looks up the chat's provider in the catalog.
+2. The bridge checks that the caller may use the login and prepares its home. In a project, it starts the container, installs the CLI if needed, and copies in the credentials.
+3. It calls `Launch` and starts the CLI, through `lxc exec` in a project.
+4. The `Protocol` turns output lines into events, which the run module stores and streams.
+5. The bridge copies a refreshed login back.
 
-| Path | Provider-native input | Normalized output | Consumer |
-| --- | --- | --- | --- |
-| Agent run | JSONL, JSON-RPC notifications, or raw stdout | `harness.Event` | Prompt service, chat store, WebSocket clients |
-| Capability discovery | Model/help/config output from the installed CLI | `harness.Capabilities` | Capability cache, API, composer controls |
+## Current integrations
 
-A provider may use the shared line-process runner, own a JSON-RPC loop, or
-stream raw chunks. It must still emit the same provider-neutral contracts.
-Capability parsing never parses a live chat turn, and runtime event parsing
-never owns the model catalog.
+| Package | Agent | Notes |
+| --- | --- | --- |
+| [`claude`](../../../backend/internal/modules/harness/integration/claude/) | Claude Code | stream-json; pasted-code sign-in, saved accounts, plan usage |
+| [`codex`](../../../backend/internal/modules/harness/integration/codex/) | Codex | app-server JSON-RPC; device-code sign-in, saved accounts, plan usage; the default |
+| [`kimi`](../../../backend/internal/modules/harness/integration/kimi/) | Kimi Code | print mode; device-code sign-in kept in a folder |
+| [`opencode`](../../../backend/internal/modules/harness/integration/opencode/) | OpenCode | ACP; an imported provider login per account |
+| [`deepseek`](../../../backend/internal/modules/harness/integration/deepseek/) | DeepSeek Harness (`dsh`) | headless JSON; project chats only; API key |
+| [`pi`](../../../backend/internal/modules/harness/integration/pi/) | Pi | JSONL RPC; an imported provider login per account |
+| [`antigravity`](../../../backend/internal/modules/harness/integration/antigravity/) | Antigravity (`agy`) | stream-json; Google sign-in, its own `HOME` per account |
+| [`withclaude`](../../../backend/internal/modules/harness/integration/withclaude/) | Claude Code with another vendor's models, such as "MiniMax (Claude)" | One harness per vendor; API key; project chats only |
+| [`withcodex`](../../../backend/internal/modules/harness/integration/withcodex/) | Codex with another vendor's models, such as "DeepSeek (Codex)" | One harness per vendor; API key; project chats only |
 
-## Documents
+[`vendors/`](../../../backend/internal/modules/harness/integration/vendors/) lists the vendors for the last two. The [integration README](../../../backend/internal/modules/harness/integration/README.md) compares every harness in detail.
 
-| Document | Explains |
-| --- | --- |
-| [Module contract and registration](01-module-contract-and-registration.md) | Factory ownership, validation, catalog construction, startup wiring, and catalog consumers |
-| [Runtime and event parsing](02-runtime-and-event-parsing.md) | Neutral run requests, CLI execution, provider-local parsers, normalized events, cancellation, and sessions |
-| [Capabilities, cache, and refresh](03-capabilities-cache-and-refresh.md) | Host/project discovery, provider probes, normalization, timeout, fallback behavior, cache keys, and invalidation |
-| [Authentication and access](04-authentication-and-access.md) | Auth modes and bindings, onboarding gate policy, credentials, API routes, WebSockets, and generic frontend rendering |
-| [Provisioning and updates](05-provisioning-and-updates.md) | Profiles, host installation, base images, runtime repair, persistent state, and release paths |
-| [Features and platform consumers](06-features-and-platform-consumers.md) | Current feature inventory, consumers, cross-layer extension workflow, and a worked general-command design |
-| [Adding an agent](07-adding-an-agent.md) | End-to-end implementation checklist, example factory, required tests, documentation, and release validation |
-| [Codex App Server architecture](08-codex-app-server-architecture.md) | Production JSON-RPC lifecycle, interaction round trips, native event persistence, cancellation, subagent reporting, and capability discovery |
-| [Codex App Server compatibility gaps](issues/codex-app-server-compatibility.md) | Open UI-client gaps, evidence, target boundary, implementation order, and acceptance criteria |
-
-## Core invariants
-
-- A provider ID is stable, lowercase, and unique across the catalog.
-- Registration order is intentional and is preserved in runtime,
-  authentication, provisioning, and capability views.
-- A project-scoped module has a complete provisioning profile. A host-only
-  remote integration may omit one.
-- A factory builds fresh runtime and authentication state; it does not retain a
-  mutable singleton between catalog builds.
-- Authentication mode, binding flow, runtime identity, and profile identity
-  agree with the descriptor.
-- Feature declarations are promises to shared services and the frontend, not
-  decorative metadata.
-- Providers own policy and translation; generic services own orchestration and
-  host/container mechanisms.
-- Factory dependencies give project providers only the shared
-  `ProjectPreparer`, optional post-run `CredentialCollector`, and global sync
-  timeout; they do not expose the project resolver or full container ports.
-  Provider adapters use that preparer rather than importing project services
-  or copying lifecycle/provisioning sequences into command files.
-
-Invalid modules fail during catalog construction or application startup rather
-than appearing partially in the UI.
-
-## Related architecture
-
-This developer guide focuses on extension mechanics. For the surrounding
-system behavior, read:
-
-- [Chat and agents](../../02-workspaces/04-chat-and-agents.md) for the complete
-  prompt and capability flow.
-- [Authentication, users, and access](../../02-workspaces/02-auth-users-and-access.md)
-  for application and provider access gates.
-- [Projects and containers](../../02-workspaces/03-projects-and-containers.md)
-  for workspace lifecycle and durable state.
-- [API and realtime transport](../../03-platform/08-api-and-realtime.md) for
-  agent HTTP and WebSocket surfaces.
-- [Deployment and operations](../../04-operations/09-deployment-and-operations.md)
-  for host convergence, base images, capability timeout, and update paths.
-- [Threat model](../../threat-model.md) and
-  [known limitations](../../known-limitations.md) before adding credentials,
-  unattended powers, or new network behavior.
+To add one, follow [Adding an agent](01-adding-an-agent.md).

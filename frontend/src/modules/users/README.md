@@ -12,6 +12,6 @@ Administrators can invite users, choose roles and assign saved harness accounts.
 
 Use `useUserDirectory` for listing and mutating users. [`userApi.ts`](transport/http/userApi.ts) implements server requests for the directory.
 
-[User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
+[User documentation](../../../../docs/02-user-guide/05-settings.md#users).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.
