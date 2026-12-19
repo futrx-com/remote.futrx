@@ -134,13 +134,13 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 		return p.request("session/set_mode", map[string]any{"sessionId": p.session, "modeId": mode}), nil
 	case "session/set_mode":
 		if req.Model != "" {
-			return p.request("session/set_model", map[string]any{"sessionId": p.session, "modelId": req.Model}), nil
+			return p.request("session/set_config_option", map[string]any{"sessionId": p.session, "configId": "model", "value": req.Model}), nil
 		}
 		if p.run.ModelProvider != "" && !strings.HasPrefix(p.model, p.run.ModelProvider+"/") {
 			return failed("Choose a model for the assigned OpenCode account", adapter.ErrInvalidInput), nil
 		}
 		return p.prompt(), nil
-	case "session/set_model":
+	case "session/set_config_option":
 		p.model = req.Model
 		return p.prompt(), nil
 	case "session/prompt":

@@ -2,7 +2,7 @@
 # cli-diff.sh — show what changes for Remote between two releases of an agent
 # CLI, before the pin in versions.env moves. See README.md in this folder.
 #
-#   .development/updates/cli-diff.sh <claude|codex|kimi|antigravity> [old] [new]
+#   .development/updates/cli-diff.sh <claude|codex|kimi|opencode|pi|deepseek|antigravity> [old] [new]
 #
 # old defaults to the version pinned in versions.env and new to the vendor's
 # latest release. The script installs both into a scratch folder, never into
@@ -32,6 +32,7 @@ pin() { sed -n "s/^$1=//p" "$versions"; }
 cli="$1"
 # Each CLI: its npm package (empty for a release archive), its binary, its pin,
 # and the commands, after the binary, whose help Remote depends on.
+launch=("")
 case "$cli" in
     claude)
         package="@anthropic-ai/claude-code" binary="claude" pin_name="CLAUDE_CODE_VERSION"
@@ -39,11 +40,27 @@ case "$cli" in
         ;;
     codex)
         package="@openai/codex" binary="codex" pin_name="CODEX_CLI_VERSION"
+        launch=("app-server")
         commands=("" "app-server" "login")
         ;;
     kimi)
         package="@moonshot-ai/kimi-code" binary="kimi" pin_name="KIMI_CODE_VERSION"
         commands=("" "login" "session" "session list" "acp" "fork" "export" "provider" "vis")
+        ;;
+    opencode)
+        package="@opencode/cli" binary="opencode" pin_name="OPENCODE_VERSION"
+        launch=("acp")
+        commands=("" "acp" "models")
+        ;;
+    pi)
+        package="@earendil-works/pi-coding-agent" binary="pi" pin_name="PI_CODING_AGENT_VERSION"
+        commands=("")
+        ;;
+    deepseek)
+        package="@deepseek-ai/dsh" binary="dsh" pin_name="DEEPSEEK_HARNESS_VERSION"
+        # --patch belongs to dsh itself, --json and --session-id to the profile.
+        launch=("" "--profile headless")
+        commands=("${launch[@]}")
         ;;
     antigravity)
         package="" binary="agy" pin_name="ANTIGRAVITY_CLI_VERSION"
@@ -52,10 +69,7 @@ case "$cli" in
     *) usage ;;
 esac
 
-# Codex launches app-server, whose flags differ from the interactive CLI.
-launch=""
-if [ "$cli" = codex ]; then launch="app-server"; fi
-if [ "${CLI_DIFF_FLAGS_ONLY:-0}" = 1 ]; then commands=("$launch"); fi
+if [ "${CLI_DIFF_FLAGS_ONLY:-0}" = 1 ]; then commands=("${launch[@]}"); fi
 
 latest() {
     if [ -n "$package" ]; then
@@ -77,12 +91,21 @@ else
     trap 'rm -rf "$work"' EXIT
 fi
 
+# OpenCode changed package names at v2.
+package_for() {
+    if [[ "$cli" = opencode && "$1" = 1.* ]]; then
+        echo opencode-ai
+    else
+        echo "$package"
+    fi
+}
+
 # install VERSION prints the path of VERSION's binary, installed under $work.
 install() {
     local version="$1" dir="$work/$1"
     mkdir -p "$dir"
     if [ -n "$package" ]; then
-        npm install --silent --no-audit --no-fund --prefix "$dir" "$package@$version" >"$dir/npm.log" 2>&1 ||
+        npm install --silent --no-audit --no-fund --prefix "$dir" "$(package_for "$version")@$version" >"$dir/npm.log" 2>&1 ||
             { cat "$dir/npm.log" >&2; return 1; }
         echo "$dir/node_modules/.bin/$binary"
         return
@@ -119,7 +142,9 @@ capture() {
 
 engines() {
     [ -n "$package" ] || { echo "(release archive: a standalone binary, no Node requirement)"; return; }
-    printf '%s: %s\n' "$1" "$(npm view "$package@$1" engines.node 2>/dev/null || echo none)"
+    local requirement
+    requirement="$(npm view "$(package_for "$1")@$1" engines.node)"
+    printf '%s: %s\n' "$1" "${requirement:-none}"
 }
 
 echo "# $cli: $old -> $new"
@@ -131,16 +156,22 @@ echo "Pinned Node major: $(pin NODE_MAJOR) (minimum $(pin NODE_MIN_VERSION))"
 
 old_bin="$(install "$old")"
 new_bin="$(install "$new")"
+# Keep each installed release fixed while taking its measurements.
+export DISABLE_AUTOUPDATER=1 KIMI_CODE_NO_AUTO_UPDATE=1 AGY_CLI_DISABLE_AUTO_UPDATE=true
+export OPENCODE_DISABLE_AUTOUPDATE=1 PI_OFFLINE=1 DSH_TELEMETRY_DISABLED=1
 capture "$old_bin" "$old"
 capture "$new_bin" "$new"
 echo
 echo "## Versions reported"
-echo "$old: $("$old_bin" --version 2>&1 | tail -1)"
-echo "$new: $("$new_bin" --version 2>&1 | tail -1)"
+echo "$old: $(HOME="$work/$old/home" "$old_bin" --version 2>&1 | tail -1)"
+echo "$new: $(HOME="$work/$new/home" "$new_bin" --version 2>&1 | tail -1)"
 
 echo
-name="help ${launch:-(top level)}.txt"
-node "$here/launch-flags.mjs" "$work/$old.out/$name" "$work/$new.out/$name"
+for command in "${launch[@]}"; do
+    name="help ${command:-(top level)}.txt"
+    if [ "${#launch[@]}" -gt 1 ]; then echo "Comparing \`$binary${command:+ $command}\`"; fi
+    node "$here/launch-flags.mjs" "$work/$old.out/$name" "$work/$new.out/$name"
+done
 if [ "${CLI_DIFF_FLAGS_ONLY:-0}" = 1 ]; then exit 0; fi
 echo
 echo "## Help of the commands Remote runs"

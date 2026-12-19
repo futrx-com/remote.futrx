@@ -22,6 +22,7 @@ type Adapter struct{}
 var (
 	_ adapter.RemoteHarnessAdapter = Adapter{}
 	_ adapter.ExtensionManager     = Adapter{}
+	_ adapter.CredentialChecker    = Adapter{}
 	_ adapter.AccountKeeper        = Adapter{}
 )
 
@@ -184,6 +185,12 @@ func (Adapter) SetExtensionEnabled(ctx context.Context, login adapter.Login, kin
 	return err
 }
 
+// CheckLogin accepts a legacy login or a unified login with its empty marker.
+func (Adapter) CheckLogin(ctx context.Context, login adapter.Login) error {
+	_, err := machineLogin(ctx, login.Machine)
+	return err
+}
+
 // ReadLogin returns the saved account's login the credential files hold:
 // agy's login file.
 func (Adapter) ReadLogin(_ string, files map[string][]byte) (json.RawMessage, error) {
@@ -204,9 +211,6 @@ func (Adapter) AccountIdentity(_ string, login json.RawMessage) map[string]strin
 // DescribeAccount asks agy in the login's home whether its login is usable,
 // and returns its email; see describeAccount.
 func (Adapter) DescribeAccount(ctx context.Context, login adapter.Login) (adapter.AccountProfile, error) {
-	if login.Machine == nil {
-		return adapter.AccountProfile{}, ErrNoMachine
-	}
 	return describeAccount(ctx, login.Machine)
 }
 

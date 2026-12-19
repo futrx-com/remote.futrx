@@ -3,6 +3,7 @@ package opencode
 
 import (
 	"context"
+	_ "embed"
 	"strings"
 	"time"
 
@@ -18,16 +19,21 @@ type Adapter struct{ nativeauth.Accounts }
 
 // Manifest keeps sessions with the project and the current account assignment.
 func (Adapter) Manifest() adapter.Manifest {
+	method := nativeauth.Method("opencode", "https://opencode.ai/docs/providers/",
+		"Enter `provider:key` or paste one API key or OpenAI OAuth entry from `opencode auth export` (a one-item array) or the legacy `auth.json`. Use a dedicated login so only Remote renews it.")
+	method.Credentials.Env = []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_PROJECT_CONFIG=1"}
 	return adapter.Manifest{
 		ID:     service.ProviderOpenCode,
 		Label:  "OpenCode",
 		Scopes: []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
 		Install: provisioning.CLISpec{
-			Name:               "OpenCode",
-			ImageLabel:         "opencode",
-			Binary:             "opencode",
-			VersionArgs:        []string{"--version"},
-			PackageName:        "opencode-ai",
+			Name:        "OpenCode",
+			ImageLabel:  "opencode",
+			Binary:      "opencode",
+			VersionArgs: []string{"--version"},
+			// Keep the v1 npm install directory. Installing @opencode/cli
+			// beside it fails with EEXIST on the shared opencode binary.
+			PackageName:        "opencode-ai@npm:@opencode/cli",
 			Version:            provisioning.MustCLIVersion("OPENCODE_VERSION"),
 			ReportVersion:      true,
 			CheckVersion:       true,
@@ -41,10 +47,7 @@ func (Adapter) Manifest() adapter.Manifest {
 			Turns:    adapter.TurnFeatures{PlanMode: true, Interactions: true},
 			Platform: adapter.PlatformFeatures{Streaming: adapter.StreamBlocks},
 		},
-		Auth: adapter.Auth{Methods: []adapter.SignInMethod{
-			nativeauth.Method("opencode", "https://opencode.ai/docs/providers/",
-				"Enter `provider:key` or paste a single OpenAI OAuth entry from OpenCode’s `auth.json`, including its outer braces. Use a dedicated login so only Remote renews it."),
-		}},
+		Auth:            adapter.Auth{Methods: []adapter.SignInMethod{method}},
 		Home:            adapter.Home{Dir: ".local/share/opencode", EnvVar: "XDG_DATA_HOME", ProjectScoped: true},
 		PersistentState: []provisioning.PersistentDirectory{{Device: "opencode-data", HostDirectory: "opencode", ContainerPath: "/root/.local/share/opencode"}},
 		Input:           adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
@@ -63,13 +66,26 @@ func (Adapter) Prepare(_ context.Context, run adapter.Run, login adapter.Login) 
 	return adapter.Preparation{Run: run}, nil
 }
 
-// Launch keeps user input off the command line.
+//go:embed sync-login.cjs
+var syncLogin string
+
+// Launch keeps user input and credentials off the command line. The helper
+// reads the private account file before ACP opens the session database.
 func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
-	env := []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_PROJECT_CONFIG=1"}
-	if run.ModelProvider != "" {
-		env = append(env, `OPENCODE_CONFIG_CONTENT={"enabled_providers":["`+run.ModelProvider+`"]}`, "XDG_CONFIG_HOME="+at.Home+"/config", "XDG_STATE_HOME="+at.Home+"/state")
+	if run.ModelProvider == "" {
+		return adapter.LaunchSpec{Args: []string{"acp"}}, nil
 	}
-	return adapter.LaunchSpec{Args: []string{"acp"}, Env: env}, nil
+	// Pass the script as an argument so stdin remains available for ACP.
+	const start = `node --no-warnings -e "$1" "$2" && exec opencode acp`
+	return adapter.LaunchSpec{
+		Program: "sh",
+		Args:    []string{"-c", start, "opencode", syncLogin, run.ModelProvider},
+		Env: []string{
+			`OPENCODE_CONFIG_CONTENT={"enabled_providers":["` + run.ModelProvider + `"]}`,
+			"XDG_CONFIG_HOME=" + at.Home + "/config",
+			"XDG_STATE_HOME=" + at.Home + "/state",
+		},
+	}, nil
 }
 
 // NewProtocol starts a fresh ACP client for this turn.
@@ -97,11 +113,9 @@ func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.C
 	var err error
 	if login.Machine != nil {
 		var data []byte
-		args := []string{"models"}
-		if login.ModelProvider != "" {
-			args = append(args, login.ModelProvider)
-		}
-		data, err = login.Machine.Output(ctx, args...)
+		// v2 lists all providers. Keep discovery inside the temporary
+		// account home and let the standalone server exit with the probe.
+		data, err = login.Machine.Output(ctx, "models", "--standalone")
 		if err == nil {
 			seen := map[string]bool{}
 			for _, line := range strings.Split(string(data), "\n") {

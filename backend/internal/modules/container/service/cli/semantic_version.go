@@ -5,9 +5,9 @@ import (
 	"strconv"
 )
 
-// semanticVersionPattern finds a major.minor.patch version, with an optional
-// prerelease, anywhere in a CLI's output.
-var semanticVersionPattern = regexp.MustCompile(`\b(\d+)\.(\d+)\.(\d+)(-([0-9A-Za-z.-]+))?`)
+// semanticVersionPattern finds a version with an optional v prefix and
+// prerelease anywhere in a CLI's output.
+var semanticVersionPattern = regexp.MustCompile(`\bv?(\d+)\.(\d+)\.(\d+)(-([0-9A-Za-z.-]+))?`)
 
 // semanticVersion is the numeric core and prerelease of a semantic version.
 type semanticVersion struct {

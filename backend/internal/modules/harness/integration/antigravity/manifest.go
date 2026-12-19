@@ -45,8 +45,12 @@ func manifest() adapter.Manifest {
 			Instructions: signInInstructions,
 			// agy prints a Google link and reads the code the user pastes,
 			// or the whole return address.
-			Login:         adapter.LoginCommand{Args: []string{"login", "--no-browser"}, URLPattern: loginURLPattern},
-			Credentials:   adapter.Credentials{Files: []string{loginFile}, Env: []string{fileLoginStorage}},
+			Login: adapter.LoginCommand{Args: []string{"login", "--no-browser"}, URLPattern: loginURLPattern},
+			Credentials: adapter.Credentials{
+				Files: []string{loginFile, legacyLoginFile, sessionFile},
+				// agy 1.5.30 still starts its updater if this is set to "1".
+				Env: []string{fileLoginStorage, "AGY_CLI_DISABLE_AUTO_UPDATE=true"},
+			},
 			SavedAccounts: true,
 		}}},
 		// agy finds its home only in HOME, so each saved account runs with a

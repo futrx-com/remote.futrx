@@ -4,6 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,7 +25,7 @@ func (openCodeMachine) WorkDir() string { return "/workspace" }
 
 // Output returns a duplicate, a diagnostic and two valid model IDs.
 func (openCodeMachine) Output(_ context.Context, args ...string) ([]byte, error) {
-	if strings.Join(args, " ") != "models" {
+	if strings.Join(args, " ") != "models --standalone" {
 		return nil, errors.New("unexpected command")
 	}
 	return []byte("a/model\nwarning: stale/cache\na/model\nb/family/model\n"), nil
@@ -28,9 +33,16 @@ func (openCodeMachine) Output(_ context.Context, args ...string) ([]byte, error)
 
 func TestOpenCodeCatalog(t *testing.T) {
 	a := opencode.Adapter{}
+	if !slices.Contains(a.Manifest().Auth.Methods[0].Credentials.Env, "OPENCODE_DISABLE_AUTOUPDATE=1") {
+		t.Fatal("OpenCode discovery and runs must disable self-updates")
+	}
 	live, err := a.Capabilities(t.Context(), adapter.Login{Machine: openCodeMachine{}})
 	if err != nil || live.Source != service.CapabilitySourceLive || len(live.Models) != 3 || live.Models[0].ID != "" || live.Models[2].ID != "b/family/model" {
 		t.Fatalf("catalog: %+v, %v", live, err)
+	}
+	assigned, err := a.Capabilities(t.Context(), adapter.Login{Machine: openCodeMachine{}, ModelProvider: "b"})
+	if err != nil || len(assigned.Models) != 2 || assigned.Models[1].ID != "b/family/model" {
+		t.Fatalf("assigned catalog: %+v, %v", assigned, err)
 	}
 	fallback, err := a.Capabilities(t.Context(), adapter.Login{})
 	if err != nil || fallback.Warning == "" || len(fallback.Models) != 1 || fallback.Source != service.CapabilitySourceFallback {
@@ -88,8 +100,14 @@ func openCodePrompt(t *testing.T, resume string) adapter.Protocol {
 	if !strings.Contains(string(out.Writes[0]), `"modeId":"plan"`) {
 		t.Fatalf("mode: %s", out.Writes)
 	}
-	acpFrame(t, p, `{"id":"session/set_mode","result":{}}`, "session/set_model")
-	out = acpFrame(t, p, `{"id":"session/set_model","result":{}}`, "session/prompt")
+	out = acpFrame(t, p, `{"id":"session/set_mode","result":{}}`, "session/set_config_option")
+	var set struct {
+		Params struct{ SessionID, ConfigID, Value string }
+	}
+	if json.Unmarshal(out.Writes[0], &set) != nil || set.Params.SessionID != "s" || set.Params.ConfigID != "model" || set.Params.Value != "a/model" {
+		t.Fatalf("model selection: %s", out.Writes)
+	}
+	out = acpFrame(t, p, `{"id":"session/set_config_option","result":{"configOptions":[{"id":"model","currentValue":"a/model"}]}}`, "session/prompt")
 	if len(out.Events) != 1 || out.Events[0].SessionID != "s" || out.Events[0].Model != "a/model" {
 		t.Fatalf("session event: %+v", out.Events)
 	}
@@ -156,5 +174,91 @@ func TestOpenCodeSetupFailure(t *testing.T) {
 	out := acpFrame(t, p, `{"id":"session/new","error":{"code":-32000,"message":"Authentication required"}}`, "")
 	if !out.CloseInput || out.Events[0].Kind != adapter.EventFailed || !errors.Is(out.Events[0].Err, adapter.ErrNotSignedIn) {
 		t.Fatalf("failure: %+v", out)
+	}
+}
+
+func TestOpenCodeV2LoginExport(t *testing.T) {
+	a := opencode.Adapter{}
+	read := func(raw string) (json.RawMessage, error) {
+		return a.ReadLogin("opencode", map[string][]byte{"opencode/auth.json": []byte(raw)})
+	}
+	token := fmt.Sprintf(`{"integrationID":"openai","value":{"type":"oauth","methodID":"chatgpt-headless","access":%q,"refresh":"test","expires":2000000000000,"metadata":{"accountID":"iris"}}}`, nativeToken("iris", "demo"))
+	key := `{"integrationID":"anthropic","value":{"type":"key","key":"demo","metadata":{"extra":true}}}`
+	login, err := read("[" + token + "]")
+	if err != nil || a.AccountIdentity("opencode", login)["subscription"] != "openai/iris" {
+		t.Fatalf("OAuth export: %v", err)
+	}
+	login, err = read("[" + key + "]")
+	if err != nil || a.ModelProvider(login) != "anthropic" || strings.Contains(string(login), "extra") {
+		t.Fatalf("key export: %v", err)
+	}
+	for _, input := range []string{"[]", "[" + key + "," + token + "]", strings.Replace("["+token+"]", "iris", "other", 1), `[{"integrationID":"anthropic","value":{"type":"external"}}]`} {
+		if _, err := read(input); !errors.Is(err, adapter.ErrNotSignedIn) {
+			t.Fatalf("invalid export accepted: %v", err)
+		}
+	}
+}
+
+// OpenCode migrates the login only on first use. Later turns must pick up
+// Remote's renewed access token without recreating the session database.
+func TestOpenCodeSyncsAssignedLoginBeforeACP(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node unavailable")
+	}
+	home := t.TempDir()
+	dir := filepath.Join(home, "opencode")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_DATA_HOME", home)
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	if err := os.WriteFile(filepath.Join(dir, "opencode"), []byte("#!/bin/sh\ntest \"$1\" = acp && cat\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	login := filepath.Join(dir, "auth.json")
+	write := func(data string) {
+		t.Helper()
+		if err := os.WriteFile(login, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	node := func(js string) string {
+		t.Helper()
+		cmd := exec.Command("node", "--no-warnings", "-e", `const db=new (require("node:sqlite").DatabaseSync)("opencode.db");`+js)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("fixture: %v %s", err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	run := func(provider string, ok bool) {
+		t.Helper()
+		spec, err := opencode.Adapter{}.Launch(adapter.Run{ModelProvider: provider}, adapter.LaunchContext{Home: home, AccountID: "test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(spec.Program, spec.Args...)
+		cmd.Stdin = strings.NewReader("acp input")
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != ok || ok && string(out) != "acp input" || !ok && strings.Contains(string(out), "secret") {
+			t.Fatalf("launch: %v %q", err, out)
+		}
+	}
+	node(`db.exec("CREATE TABLE credential (id TEXT PRIMARY KEY, integration_id TEXT, value TEXT, time_updated INTEGER)")`)
+	write(`{"openai":{"type":"oauth","refresh":"","access":"new","expires":123,"accountId":"iris"}}`)
+	run("openai", true) // v1 has an empty credential table before migration.
+	node(`db.exec("CREATE TABLE session_v2(id TEXT)");
+	db.prepare("INSERT INTO credential VALUES ('one','openai',?,0)").run(JSON.stringify({type:"oauth",refresh:"",access:"old",metadata:{accountID:"iris"}}))`)
+	run("openai", true)
+	run("openai", true)
+	write(`{"openai":{"type":"oauth","access":"secret","accountId":"other"}}`)
+	run("openai", false)
+	write(`{"openai":{"type":"oauth","access":"secret","refresh":"secret","accountId":"iris"}}`)
+	run("openai", false)
+	write("secret invalid JSON")
+	run("openai", false)
+	if got := node(`const v=JSON.parse(db.prepare("SELECT value FROM credential WHERE id='one'").get().value);console.log([v.access,v.expires,v.refresh,v.metadata.accountID].join("/"))`); got != "new/123//iris" {
+		t.Fatalf("unexpected credential: %s", got)
 	}
 }

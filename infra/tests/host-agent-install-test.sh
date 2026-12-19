@@ -49,7 +49,7 @@ grep -Fxq $'kimi\tkimi\t'"$KIMI_CODE_VERSION"$'\timage-repair\t@moonshot-ai/kimi
 grep -Fxq $'antigravity\tagy\t'"$ANTIGRAVITY_CLI_VERSION"$'\tscript\t-' <<<"$plan" || \
     fail "host plan is missing Antigravity"
 
-grep -Fxq $'opencode\topencode\t'"$OPENCODE_VERSION"$'\tnpm\topencode-ai' <<<"$plan" || \
+grep -Fxq $'opencode\topencode\t'"$OPENCODE_VERSION"$'\tnpm\topencode-ai@npm:@opencode/cli' <<<"$plan" || \
     fail "host plan is missing OpenCode"
 
 grep -Fxq $'pi\tpi\t'"$PI_CODING_AGENT_VERSION"$'\tnpm\t@earendil-works/pi-coding-agent' <<<"$plan" || \
