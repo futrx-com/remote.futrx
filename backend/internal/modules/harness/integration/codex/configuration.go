@@ -27,8 +27,7 @@ func NewCLISpec(name, imageLabel string) provisioning.CLISpec {
 // AppServerArgs builds the shared app-server
 // arguments around provider-specific Codex configuration arguments.
 func AppServerArgs(providerConfig []string, req service.RunRequest) []string {
-	args := make([]string, 1, 1+len(providerConfig)+4)
-	args[0] = CodexHarnessAppServer
+	args := []string{CodexHarnessAppServer, "-c", "check_for_update_on_startup=false"}
 	args = append(args, providerConfig...)
 	// Set process-wide policy at launch, before app-server initializes its tools.
 	if req.ContextOperation == service.CompactContext {

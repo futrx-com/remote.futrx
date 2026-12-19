@@ -63,7 +63,11 @@ func manifest() adapter.Manifest {
 				Timeout:      loginTimeout,
 				CodeTTL:      loginCodeTTL,
 			},
-			Credentials:   adapter.Credentials{Directory: credentialsDir, AuthPolicy: adapter.ManagedOAuth(), Env: []string{globalOAuthHost, globalBaseURL}, Settings: []string{configFile}},
+			Credentials: adapter.Credentials{
+				Directory: credentialsDir, AuthPolicy: adapter.ManagedOAuth(),
+				Env:      []string{globalOAuthHost, globalBaseURL, "KIMI_CODE_NO_AUTO_UPDATE=1"},
+				Settings: []string{configFile},
+			},
 			SavedAccounts: true,
 		}}},
 		Home:  adapter.Home{ProjectScoped: true, Dir: homeDir, EnvVar: homeVariable, Shared: []string{skillsDir}},

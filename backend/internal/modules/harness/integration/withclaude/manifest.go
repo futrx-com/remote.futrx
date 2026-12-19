@@ -53,7 +53,7 @@ func manifest(vendor vendor) adapter.Manifest {
 				Fields:      []adapter.KeyField{{Label: vendor.KeyLabel, EnvVar: tokenVariable, Secret: true}},
 				Env:         vendor.keyEnvironment(),
 			},
-			Credentials: adapter.Credentials{StripEnv: []string{
+			Credentials: adapter.Credentials{Env: []string{claude.DisableAutoUpdater}, StripEnv: []string{
 				// Another login would be used in the key's place, or sent to
 				// the vendor with it.
 				"ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "ANTHROPIC_CUSTOM_HEADERS",

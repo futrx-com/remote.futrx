@@ -83,7 +83,7 @@ case "$1" in
   models)
     file="$XDG_DATA_HOME/opencode/auth.json"
     grep -q private-refresh "$file" && exit 13
-    grep -q "\"$2\"" "$file" || exit 14
+    test "$2" = --standalone && test -s "$file" || exit 14
     printf '%s\n' openai/model anthropic/model google/model other/model ;;
   --mode)
     file="$PI_CODING_AGENT_DIR/auth.json"
@@ -134,7 +134,7 @@ case "$*" in
    read -r line; echo '{"id":"initialize","result":{"protocolVersion":1}}'
    read -r line; echo '{"id":"session/new","result":{"sessionId":"s"}}'
    read -r line; echo '{"id":"session/set_mode","result":{}}'
-   read -r line; echo '{"id":"session/set_model","result":{}}'
+   read -r line; echo '{"id":"session/set_config_option","result":{}}'
    read -r line; echo '{"method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"'"$user"'"}}}}'
    echo '{"id":"session/prompt","result":{"stopReason":"end_turn"}}' ;;
  *" pi --mode rpc"*)

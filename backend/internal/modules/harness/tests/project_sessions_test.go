@@ -23,7 +23,7 @@ case "$*" in
   *" realpath -e -- "*) for path do :; done; echo "$path"; exit 0 ;;
   *" cat -- "*) echo '{}'; exit 0 ;;
   *" replace-login "*) cat >> "$SIM_DIR/updates"; echo >> "$SIM_DIR/updates"; exit 0 ;;
-  *"codex app-server") ;;
+  *"codex app-server -c check_for_update_on_startup=false") ;;
   *) exit 0 ;;
 esac
 echo "$$" >> "$SIM_DIR/starts"

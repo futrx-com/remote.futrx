@@ -95,7 +95,7 @@ func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host
 		signIn.accounts = accounts
 		store.accounts = accounts
 	}
-	p := newProvider(harness, manifest, host, deps, profile, store, signIn.keys)
+	p := newProvider(harness, manifest, host, deps, profile, store, signIn)
 	components := module.Components{Provider: p}
 	if reader, ok := harness.(adapter.QuotaReader); ok && manifest.Features.Platform.Quota {
 		components.Provider = &quotaProvider{provider: p, usage: newPlanUsage(reader, p, store)}

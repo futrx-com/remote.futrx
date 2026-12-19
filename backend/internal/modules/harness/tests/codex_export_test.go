@@ -161,6 +161,7 @@ func TestCodexAdapterExportFailures(t *testing.T) {
 		want error
 	}{
 		{`"usageLimitExceeded"`, service.ErrCompactionQuota},
+		{`"gatewaySpendLimitExceeded"`, service.ErrCompactionQuota},
 		{`"contextWindowExceeded"`, service.ErrContextLimit},
 	} {
 		path := codexForkRollout(t, home, fork)

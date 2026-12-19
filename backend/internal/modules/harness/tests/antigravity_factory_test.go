@@ -212,6 +212,7 @@ func TestAntigravityProjectRun(t *testing.T) {
 			{Key: "REMOTE_APPLICATION_API", Value: "https://attacker.invalid"},
 			{Key: "SAFE_SECRET", Value: "safe"},
 			{Key: "AGY_CLI_FORCE_FILE_TOKEN_STORAGE", Value: "0"},
+			{Key: "AGY_CLI_DISABLE_AUTO_UPDATE", Value: "false"},
 		}},
 		Containers: provisioning.ContainerDependencies{
 			CLI: antigravityCLI{calls}, Credentials: antigravityCredentials{calls}, Workspace: antigravityWorkspace{calls},
@@ -230,9 +231,15 @@ func TestAntigravityProjectRun(t *testing.T) {
 	if calls.start != 1 || calls.cli != 1 || calls.skillLinks != 1 || calls.lifecycle != 1 || calls.credentials != 1 {
 		t.Fatalf("preparation calls = %#v", calls)
 	}
-	if len(calls.login.Files) != 1 || !strings.HasSuffix(calls.login.Files[0].HostPath, "/.gemini/antigravity-cli/antigravity-oauth-token") ||
-		calls.login.Files[0].ContainerPath != "/root/.gemini/antigravity-cli/antigravity-oauth-token" || !calls.login.Files[0].HostAuthoritative {
+	wantFiles := []string{antigravityUnifiedFile, antigravityAccountsFile, antigravitySessionFile}
+	if len(calls.login.Files) != len(wantFiles) {
 		t.Fatalf("login copied into the project = %+v", calls.login)
+	}
+	for i, name := range wantFiles {
+		file := calls.login.Files[i]
+		if !strings.HasSuffix(file.HostPath, "/.gemini/"+name) || file.ContainerPath != "/root/.gemini/"+name || !file.HostAuthoritative {
+			t.Fatalf("credential %s = %+v", name, file)
+		}
 	}
 	if len(calls.assets) != 1 || calls.assets[0].Path != "/root/.gemini/config/rules/remote-project.md" ||
 		string(calls.assets[0].Content) != "---\ntrigger: always_on\n---\n\nRemote defaults\n" {
@@ -247,6 +254,7 @@ func TestAntigravityProjectRun(t *testing.T) {
 		{"--cwd", "/workspace"}, {"--env", "HOME=/root"}, {"--env", "SAFE_SECRET=safe"},
 		{"--env", "REMOTE_APPLICATION_API=https://remote.test/agent-api/applications"},
 		{"--env", "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1"},
+		{"--env", "AGY_CLI_DISABLE_AUTO_UPDATE=true"},
 	} {
 		if !antigravityContainsPair(args, pair[0], pair[1]) {
 			t.Errorf("lxc args lack %q %q: %q", pair[0], pair[1], args)
@@ -254,6 +262,9 @@ func TestAntigravityProjectRun(t *testing.T) {
 	}
 	if slices.Contains(args, "REMOTE_APPLICATION_API=https://attacker.invalid") {
 		t.Fatal("a project secret overrode the backend-issued runtime value")
+	}
+	if slices.Contains(args, "AGY_CLI_DISABLE_AUTO_UPDATE=false") {
+		t.Fatal("project re-enabled the self-updater")
 	}
 	if slices.Contains(args, "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=0") {
 		t.Fatal("a project secret moved agy's login out of the copied file")

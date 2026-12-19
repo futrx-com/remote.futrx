@@ -71,13 +71,38 @@ func entry(raw []byte) (string, credential, bool) {
 	var one login
 	if json.Unmarshal(raw, &one) == nil && len(one) == 1 {
 		for id, c := range one {
-			return id, c, providerID.MatchString(id) && id != "constructor" && id != "prototype"
+			return id, c, validProvider(id)
 		}
 	}
 	return "", credential{}, false
 }
 
-// ReadLogin accepts the native object or the provider:key shorthand. Pi
+// validProvider excludes property names with special meaning in JavaScript.
+func validProvider(id string) bool {
+	return providerID.MatchString(id) && id != "constructor" && id != "prototype"
+}
+
+// importedEntry also accepts OpenCode 2's one-credential export. Convert
+// its key type to the auth.json format before applying the same checks.
+func importedEntry(method, raw string) (string, credential, bool) {
+	if method != "opencode" || !strings.HasPrefix(raw, "[") {
+		return entry([]byte(raw))
+	}
+	var exported []struct {
+		IntegrationID string     `json:"integrationID"`
+		Value         credential `json:"value"`
+	}
+	if json.Unmarshal([]byte(raw), &exported) != nil || len(exported) != 1 {
+		return "", credential{}, false
+	}
+	item := exported[0]
+	if item.Value.Type == "key" {
+		item.Value.Type = "api"
+	}
+	return item.IntegrationID, item.Value, validProvider(item.IntegrationID)
+}
+
+// ReadLogin accepts a native login or the provider:key shorthand. Pi
 // can execute commands and resolve variables in a key. Accept literals only.
 func (Accounts) ReadLogin(method string, files map[string][]byte) (json.RawMessage, error) {
 	raw := strings.TrimSpace(string(files[fileName(method)]))
@@ -85,10 +110,10 @@ func (Accounts) ReadLogin(method string, files map[string][]byte) (json.RawMessa
 	if method == "opencode" {
 		keyType, oauthID = "api", "openai"
 	}
-	id, c, ok := entry([]byte(raw))
+	id, c, ok := importedEntry(method, raw)
 	if !ok {
 		vendor, key, found := strings.Cut(raw, ":")
-		if !found || !providerID.MatchString(vendor) || vendor == "constructor" || vendor == "prototype" {
+		if !found || !validProvider(vendor) {
 			return nil, adapter.ErrNotSignedIn
 		}
 		id, c = vendor, credential{Type: keyType, Key: key}

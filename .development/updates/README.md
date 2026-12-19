@@ -13,6 +13,9 @@ pin reaches the host, the base image, and project containers.
 | `CLAUDE_CODE_VERSION`                            | Claude, every `(Claude)` pairing            | host and project containers                                                    |
 | `CODEX_CLI_VERSION`                              | Codex, every `(Codex)` pairing              | host and project containers                                                    |
 | `KIMI_CODE_VERSION`                              | Kimi                                        | host and project containers                                                    |
+| `OPENCODE_VERSION`                               | OpenCode                                    | host and project containers                                                    |
+| `PI_CODING_AGENT_VERSION`                        | Pi                                          | host and project containers                                                    |
+| `DEEPSEEK_HARNESS_VERSION`                       | DeepSeek Harness                            | project containers                                                             |
 | `ANTIGRAVITY_CLI_VERSION` and its two `*_SHA512` | Antigravity                                 | host and project containers                                                    |
 | `NODE_MAJOR`, `NODE_MIN_VERSION`                 | the host, the base image, and every npm CLI | host, base image; CI pins its own `node-version` in `.github/workflows/ci.yml` |
 | `GO_VERSION`                                     | the host toolchain                          | host; the `go` line of each `go.mod` names the same version                    |
@@ -55,6 +58,9 @@ each CLI, and those can change without a note. Check them directly:
    - Claude Code: <https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md>
    - Codex: <https://github.com/openai/codex/releases>
    - Kimi Code: <https://github.com/MoonshotAI/kimi-code> (`apps/kimi-code`)
+   - OpenCode: <https://github.com/anomalyco/opencode/releases>
+   - Pi: <https://github.com/earendil-works/pi/releases>
+   - DeepSeek Harness: <https://github.com/deepseek-ai/deepseek-harness/releases>
    - Antigravity: <https://github.com/google-antigravity/antigravity-cli/releases>
 
 3. **Run the tests.** `go test ./...` in `backend/`. The adapter tests replay

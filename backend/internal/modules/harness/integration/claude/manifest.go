@@ -62,6 +62,7 @@ func manifest() adapter.Manifest {
 			},
 			Credentials: adapter.Credentials{
 				Files:      []string{credentialsFile, globalConfigFile},
+				Env:        []string{DisableAutoUpdater},
 				AuthPolicy: adapter.ManagedOAuth(),
 				// The CLI keeps a login's tokens under
 				// CLAUDE_SECURESTORAGE_CONFIG_DIR when set, outside the home.
@@ -73,8 +74,10 @@ func manifest() adapter.Manifest {
 			ProjectScoped: true,
 			Dir:           homeDir,
 			EnvVar:        homeVariable,
-			Shared:        []string{"CLAUDE.md", "settings.json", "settings.local.json", "commands", "skills", "plugins"},
-			Beside:        []string{globalConfigFile},
+			// Claude Code 2.1.347+ reads user instructions only from the
+			// selected CLAUDE_CONFIG_DIR, including its rules directory.
+			Shared: []string{"CLAUDE.md", "rules", "settings.json", "settings.local.json", "commands", "skills", "plugins"},
+			Beside: []string{globalConfigFile},
 		},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{

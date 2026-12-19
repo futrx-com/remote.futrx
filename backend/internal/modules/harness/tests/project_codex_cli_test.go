@@ -80,11 +80,11 @@ func runProjectCodexCLI(t *testing.T, grants bool) {
 	rt, creds, dir := sharedCodex(t)
 	t.Setenv("MOCK_ENDPOINT", api.URL+"/v1")
 	script := `#!/bin/sh
-case "$*" in *"codex app-server") ;; *) exit 0 ;; esac
+case "$*" in *"codex app-server -c check_for_update_on_startup=false") ;; *) exit 0 ;; esac
 echo "$$" >> "$SIM_DIR/starts"
 cd "$SIM_DIR"
 exec env -i HOME="$SIM_DIR" CODEX_HOME="$SIM_DIR/test-home" PATH="$PATH" "$REMOTE_TEST_CODEX" app-server \
- -c 'model_provider="testlocal"' -c 'model_providers.testlocal.name="Test provider"' \
+ -c check_for_update_on_startup=false -c 'model_provider="testlocal"' -c 'model_providers.testlocal.name="Test provider"' \
  -c "model_providers.testlocal.base_url=\"$MOCK_ENDPOINT\"" -c 'model_providers.testlocal.wire_api="responses"' \
  -c 'model_providers.testlocal.supports_websockets=false' -c 'analytics.enabled=false' \
  -c 'features.apps=false' -c 'features.plugins=false' -c 'features.remote_control=false' 2>> "$SIM_DIR/stderr"

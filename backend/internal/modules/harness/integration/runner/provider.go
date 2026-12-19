@@ -39,6 +39,7 @@ type provider struct {
 	globalOptions module.GlobalOptions
 	// method is the first sign-in method, the one runs use, or none.
 	method   adapter.SignInMethod
+	signedIn func() bool
 	host     service.HostEnvironment
 	projects service.ProjectPreparer
 	assets   provisioning.RuntimeAssetProvisioner
@@ -107,9 +108,12 @@ var sessionIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 // project containers, and its credentials are what a project run copies
 // back when the sign-in method's runs refresh the login. store keeps the
 // saved accounts' logins, or is nil without them.
-func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, deps module.Dependencies, profile provisioning.Profile, store *accountStore, keys *auth.APIKeyService) *provider {
+func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, deps module.Dependencies, profile provisioning.Profile, store *accountStore, signIn *hostSignIn) *provider {
+	keys := signIn.keys
 	p := &provider{
 		keys:          keys,
+		signedIn:      signIn.signedIn,
+		method:        signIn.method,
 		harness:       harness,
 		manifest:      manifest,
 		globalOptions: deps.GlobalOptions,
@@ -122,9 +126,6 @@ func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest
 		collector:     deps.CredentialCollector,
 		credentials:   profile.Credentials.Clone(),
 		syncTimeout:   deps.CredentialSyncTimeout,
-	}
-	if len(manifest.Auth.Methods) > 0 {
-		p.method = manifest.Auth.Methods[0]
 	}
 	if store != nil {
 		p.access.accounts = store.accounts
@@ -520,7 +521,7 @@ func (p *provider) projectsUseHostLogin() bool {
 	if p.credentials.Empty() || p.method.Credentials.SeedOnLaunch {
 		return false
 	}
-	return loginPresent(p.manifest, p.method, p.host)
+	return p.signedIn()
 }
 
 // rules returns the harness's compaction rules: the manifest's, or the
