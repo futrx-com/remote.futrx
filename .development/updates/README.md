@@ -3,7 +3,7 @@
 Remote pins the agent CLIs it runs, Node, and Go in one file,
 [`versions.env`](../../backend/internal/modules/harness/service/provisioning/versions.env).
 Follow this guide whenever you change a pin. [Provisioning and
-updates](../../docs/dev/agents/05-provisioning-and-updates.md) explains how a
+updates](../../docs/dev/agents/README.md#the-main-pieces) explains how a
 pin reaches the host, the base image, and project containers.
 
 ## What is pinned
@@ -118,7 +118,7 @@ tests and the architecture check, and deploy with the full updater.
 
 A pin change touches protected infrastructure paths, so it needs a minor or
 major release; see [deployment and release
-implications](../../docs/dev/agents/05-provisioning-and-updates.md#deployment-and-release-implications).
+implications](../../docs/dev/agents/01-adding-an-agent.md).
 
 ## Automated launch flag review
 

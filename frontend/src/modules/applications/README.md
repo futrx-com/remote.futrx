@@ -10,7 +10,7 @@ Global and project controllers in [`useApplications.ts`](hooks/useApplications.t
 
 Use `useGlobalApplications` for platform administration or `useProjectApplications` for a selected project. [`applicationsApi.ts`](transport/http/applicationsApi.ts) handles platform requests. [`projectApplicationsApi.ts`](transport/http/projectApplicationsApi.ts) handles project installations.
 
-[User documentation](../../../../docs/02-user-guide/09-project-settings.md).
+[User documentation](../../../../docs/02-user-guide/01-projects.md#open-project-settings).
 
 ## Extension state and lifecycle
 
@@ -22,7 +22,7 @@ Use `useGlobalApplications` for platform administration or `useProjectApplicatio
 
 [`createExtensionApi`](state/memory/extensionApi.ts) gives each entry an application scoped [`ExtensionApi`](models/extension.ts). The interface includes API version and installation metadata, slot and drawer registration, buttons and popups, event subscriptions, view and asset URLs, file opening and opener registration, and calls to the application's backend through [`extensionBackend.ts`](transport/http/extensionBackend.ts).
 
-For users, see [Files, terminal, and application editors](../../../../docs/02-user-guide/05-files-terminal-and-application-editors.md). For application authors, see the [extension API reference](../../../../docs/dev/installable-applications/06-extension-api.md) and [scoping and visibility](../../../../docs/dev/installable-applications/08-scoping-and-visibility.md).
+For users, see [Using apps](../../../../docs/01-overview/03-using-apps.md). For application authors, see the [extension API reference](../../../../docs/dev/installable-applications/03-ui-extensions.md) and [scoping and visibility](../../../../docs/dev/installable-applications/README.md#where-an-app-runs).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.
 

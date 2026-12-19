@@ -23,6 +23,6 @@ be edited globally. Empty overrides restore harness defaults.
 
 The registry exposes managed login and account commands. [`harnessAuthApi.ts`](transport/http/harnessAuthApi.ts) implements server requests. Consumers read the mounted registry through the auth context.
 
-[User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
+[User documentation](../../../../docs/02-user-guide/03-agents-and-accounts.md).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.
