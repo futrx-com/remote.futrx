@@ -36,10 +36,6 @@ const (
 	skillsDir    = "skills"
 )
 
-// appServerCommand starts the app server, through which Codex runs, lists
-// its models, describes its login, and reads its plan limits.
-const appServerCommand = "app-server"
-
 // modelListPageSize is how many models one model/list page asks for.
 const modelListPageSize = 100
 

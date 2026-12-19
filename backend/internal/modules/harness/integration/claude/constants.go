@@ -5,6 +5,9 @@ import "time"
 // binary is the Claude Code CLI's command.
 const binary = "claude"
 
+// DisableAutoUpdater keeps Claude Code on Remote's pin across subscription and vendor runs.
+const DisableAutoUpdater = "DISABLE_AUTOUPDATER=1"
+
 // homeDir is where Claude Code keeps its state, relative to the user's
 // home, and homeVariable is the variable that moves it. containerHome is
 // that home inside a project container.

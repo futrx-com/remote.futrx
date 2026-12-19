@@ -60,7 +60,7 @@ func listModels(ctx context.Context, machine adapter.Machine) (modelListResponse
 		}},
 		Call{Method: "collaborationMode/list", Params: map[string]any{}},
 	)
-	converseErr := machine.Converse(ctx, exchange, appServerCommand)
+	converseErr := machine.Converse(ctx, exchange, AppServerArgs(nil, service.RunRequest{})...)
 	pages, err := exchange.Results("model/list")
 	if err != nil {
 		return modelListResponse{}, collaborationModeListResponse{}, errors.Join(fmt.Errorf("model/list: %w", err), converseErr)
@@ -135,7 +135,7 @@ func readQuota(ctx context.Context, machine adapter.Machine) ([]service.Quota, e
 	exchange := NewExchange(Call{
 		Method: "account/rateLimits/read", Params: map[string]bool{"excludeResetCreditDetails": true},
 	})
-	converseErr := machine.Converse(ctx, exchange, appServerCommand)
+	converseErr := machine.Converse(ctx, exchange, AppServerArgs(nil, service.RunRequest{})...)
 	results, err := exchange.Results("account/rateLimits/read")
 	if err != nil {
 		if ctx.Err() != nil {
@@ -164,7 +164,7 @@ func describeAccount(ctx context.Context, machine adapter.Machine) (adapter.Acco
 		return adapter.AccountProfile{}, ErrNotASubscription
 	}
 	exchange := NewExchange(Call{Method: "account/read", Params: map[string]bool{"refreshToken": true}})
-	converseErr := machine.Converse(ctx, exchange, appServerCommand)
+	converseErr := machine.Converse(ctx, exchange, AppServerArgs(nil, service.RunRequest{})...)
 	results, err := exchange.Results("account/read")
 	if err != nil {
 		return adapter.AccountProfile{}, errors.Join(fmt.Errorf("validate Codex account: %w", err), converseErr)

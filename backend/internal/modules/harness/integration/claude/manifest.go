@@ -62,6 +62,7 @@ func manifest() adapter.Manifest {
 			},
 			Credentials: adapter.Credentials{
 				Files:      []string{credentialsFile, globalConfigFile},
+				Env:        []string{DisableAutoUpdater},
 				AuthPolicy: adapter.ManagedOAuth(),
 				// The CLI keeps a login's tokens under
 				// CLAUDE_SECURESTORAGE_CONFIG_DIR when set, outside the home.

@@ -115,6 +115,25 @@ cd backend
 go run ./cmd/install-host-agents -plan
 ```
 
+### CLI self-updates
+
+Remote sets the following controls for commands it launches on the host and in projects.
+They leave explicit upgrades through the installer available. They do not change
+the environment of a separate terminal session.
+
+| CLI | Update policy |
+| --- | --- |
+| Antigravity | `AGY_CLI_DISABLE_AUTO_UPDATE=true`. The pinned CLI ignores `1` for this setting. |
+| Claude Code, including vendor pairings | `DISABLE_AUTOUPDATER=1` |
+| Kimi | `KIMI_CODE_NO_AUTO_UPDATE=1` |
+| OpenCode | `OPENCODE_DISABLE_AUTOUPDATE=1` for model discovery and ACP sessions |
+| Codex, including vendor pairings | `-c check_for_update_on_startup=false` on app-server commands |
+| Pi | `--offline` on RPC runs and discovery skips startup checks |
+| DeepSeek Harness | The pinned headless command has no automatic installer. |
+
+When changing a pin, verify that login, discovery and a turn leave the executable
+at the installed version. Check for detached update processes as well.
+
 ## Project base image
 
 `cmd/build-base-image` passes `Catalog.Profiles()` into the container stack. The
@@ -251,7 +270,7 @@ already exists.
 | Claude | Seeds `/root/.claude/.credentials.json` and `/root/.claude.json` from the resolved host paths (`CLAUDE_CONFIG_DIR/.credentials.json` and `CLAUDE_CONFIG_DIR/.claude.json` when the server sets it, `~/.claude/.credentials.json` and `~/.claude.json` otherwise) when the host's copy is newer, each optional: a project with no Remote login keeps any login made inside it. Both are pulled back when present, and a pulled login reaches the [saved-account vault](04-authentication-and-access.md#saved-accounts) only after validation. Launch seeding is disabled. Remote prepares the login at run time. A run on a saved account seeds and pulls its isolated home instead. The adapter bridge builds this policy from the manifest's `Credentials` (`Files`, `Refreshed`, `SeedOnLaunch`) and `Home.Beside`. |
 | Codex | Seeds and pulls `auth.json` from the resolved host Codex home (`CODEX_HOME`, the Snap data directory, or `~/.codex`); explicitly detected API-key mode in the host record is rejected, and subscription auth is the intended flow. The file is host-authoritative, so the selected [saved account](04-authentication-and-access.md#saved-accounts) replaces the project copy before every run. Launch seeding is disabled. |
 | Kimi | Synchronizes regular files under `.kimi-code/credentials` (`$KIMI_CODE_HOME/credentials` on a server that sets it), newer copy winning; container-only login is allowed, launch seeding is disabled, and host-empty state remains project-local. The adapter bridge builds this policy from the manifest's `Credentials.Directory` and `Refreshed`. While the host holds the login, its `config.toml`, where `kimi login` records the provider and models, is also published into the container's Kimi home before each run (`Credentials.Settings`) and never copied back; without it Kimi stops with "No model configured". |
-| Antigravity | Pushes the host's `~/.gemini/antigravity-cli/antigravity-oauth-token` (optional, host-authoritative) into `/root/.gemini/antigravity-cli/` before every run, so Remote's login replaces a project-terminal login; with no host login the project's own login/state survives through the persistent directory. Nothing is pulled back: Google refresh tokens do not rotate, and a pull would let a project replace the host login. |
+| Antigravity | Copies the legacy token, unified token and empty session marker from the selected home into its project counterpart under `.gemini/antigravity-cli/`. The marker selects the unified token. Default host files are optional and host-authoritative. Saved accounts use isolated homes and the account service validates changes before accepting them. |
 
 Claude, Codex and Kimi attempt a bounded pull after project execution.
 A rotating saved account also reconciles failed and canceled turns. A legacy

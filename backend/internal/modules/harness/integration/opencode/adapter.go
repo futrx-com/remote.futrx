@@ -18,6 +18,9 @@ type Adapter struct{ nativeauth.Accounts }
 
 // Manifest keeps sessions with the project and the current account assignment.
 func (Adapter) Manifest() adapter.Manifest {
+	method := nativeauth.Method("opencode", "https://opencode.ai/docs/providers/",
+		"Enter `provider:key` or paste a single OpenAI OAuth entry from OpenCode’s `auth.json`, including its outer braces. Use a dedicated login so only Remote renews it.")
+	method.Credentials.Env = []string{"OPENCODE_DISABLE_AUTOUPDATE=1"}
 	return adapter.Manifest{
 		ID:     service.ProviderOpenCode,
 		Label:  "OpenCode",
@@ -41,10 +44,7 @@ func (Adapter) Manifest() adapter.Manifest {
 			Turns:    adapter.TurnFeatures{PlanMode: true, Interactions: true},
 			Platform: adapter.PlatformFeatures{Streaming: adapter.StreamBlocks},
 		},
-		Auth: adapter.Auth{Methods: []adapter.SignInMethod{
-			nativeauth.Method("opencode", "https://opencode.ai/docs/providers/",
-				"Enter `provider:key` or paste a single OpenAI OAuth entry from OpenCode’s `auth.json`, including its outer braces. Use a dedicated login so only Remote renews it."),
-		}},
+		Auth:            adapter.Auth{Methods: []adapter.SignInMethod{method}},
 		Home:            adapter.Home{Dir: ".local/share/opencode", EnvVar: "XDG_DATA_HOME", ProjectScoped: true},
 		PersistentState: []provisioning.PersistentDirectory{{Device: "opencode-data", HostDirectory: "opencode", ContainerPath: "/root/.local/share/opencode"}},
 		Input:           adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
@@ -65,7 +65,7 @@ func (Adapter) Prepare(_ context.Context, run adapter.Run, login adapter.Login) 
 
 // Launch keeps user input off the command line.
 func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
-	env := []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_PROJECT_CONFIG=1"}
+	env := []string{"OPENCODE_DISABLE_PROJECT_CONFIG=1"}
 	if run.ModelProvider != "" {
 		env = append(env, `OPENCODE_CONFIG_CONTENT={"enabled_providers":["`+run.ModelProvider+`"]}`, "XDG_CONFIG_HOME="+at.Home+"/config", "XDG_STATE_HOME="+at.Home+"/state")
 	}

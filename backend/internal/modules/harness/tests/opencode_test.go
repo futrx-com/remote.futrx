@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -28,6 +29,9 @@ func (openCodeMachine) Output(_ context.Context, args ...string) ([]byte, error)
 
 func TestOpenCodeCatalog(t *testing.T) {
 	a := opencode.Adapter{}
+	if !slices.Contains(a.Manifest().Auth.Methods[0].Credentials.Env, "OPENCODE_DISABLE_AUTOUPDATE=1") {
+		t.Fatal("OpenCode discovery and runs must disable self-updates")
+	}
 	live, err := a.Capabilities(t.Context(), adapter.Login{Machine: openCodeMachine{}})
 	if err != nil || live.Source != service.CapabilitySourceLive || len(live.Models) != 3 || live.Models[0].ID != "" || live.Models[2].ID != "b/family/model" {
 		t.Fatalf("catalog: %+v, %v", live, err)

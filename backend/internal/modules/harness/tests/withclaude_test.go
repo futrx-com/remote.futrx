@@ -222,7 +222,7 @@ func TestWithClaudeRunsClaudeCodeAgainstTheVendor(t *testing.T) {
 			"ANTHROPIC_MODEL": model.ID, "ANTHROPIC_DEFAULT_SONNET_MODEL": model.ID, "ANTHROPIC_DEFAULT_OPUS_MODEL": model.ID,
 			"CLAUDE_CODE_SUBAGENT_MODEL": model.ID, "ANTHROPIC_DEFAULT_HAIKU_MODEL": env.vendor.Anthropic.FastModel,
 			"CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1000000", "CLAUDE_CONFIG_DIR": "/root/.withclaude/" + env.vendor.ID,
-			"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "OTHER": "kept",
+			"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "OTHER": "kept",
 		}
 		for name, value := range want {
 			if variables[name] != value {
