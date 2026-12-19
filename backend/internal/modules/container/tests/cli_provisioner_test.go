@@ -474,6 +474,8 @@ func TestCLIEnsureTreatsVersionOutputAsReadyOnlyAtOrAboveThePin(t *testing.T) {
 		want    bool
 	}{
 		{name: "output at pin", actual: "agent-cli 0.144.1", minimum: "0.144.1", want: true},
+		{name: "prefixed version", actual: "opencode v2.6.4", minimum: "2.6.4", want: true},
+		{name: "older prefixed version", actual: "opencode v2.6.3", minimum: "2.6.4", want: false},
 		{name: "output above pin", actual: "2.1.207 (Agent CLI)", minimum: "2.1.206", want: true},
 		{name: "older patch", actual: "agent-cli 0.144.0", minimum: "0.144.1", want: false},
 		{name: "same-core prerelease", actual: "agent-cli 0.144.1-alpha.2", minimum: "0.144.1", want: false},

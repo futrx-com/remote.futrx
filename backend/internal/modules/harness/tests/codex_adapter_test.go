@@ -437,6 +437,10 @@ func TestCodexAdapterReportsAFailedTurnOnce(t *testing.T) {
 		want       error
 	}{
 		{"context", `"contextWindowExceeded"`, service.ErrContextLimit},
+		{"gateway budget", `"gatewaySpendLimitExceeded"`, adapter.ErrRateLimited},
+		{"key budget", `"apiKeySpendLimitExceeded"`, adapter.ErrRateLimited},
+		{"project budget", `"projectSpendLimitExceeded"`, adapter.ErrRateLimited},
+		{"organization budget", `"organizationSpendLimitExceeded"`, adapter.ErrRateLimited},
 		{"login", `"unauthorized"`, adapter.ErrNotSignedIn},
 		{"other", `"internalServerError"`, nil},
 	} {
