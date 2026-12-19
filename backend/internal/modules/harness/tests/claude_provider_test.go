@@ -387,6 +387,9 @@ func TestClaudeBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing
 	if args := lxcArgs(); args != nil {
 		t.Fatalf("host command ran in a container: %#v", args)
 	}
+	if !slices.Contains(hostRun.env, "DISABLE_AUTOUPDATER=1") {
+		t.Fatal("host Claude can self-update")
+	}
 	for key, value := range runtimeEnv {
 		if !slices.Contains(hostRun.env, key+"="+value) {
 			t.Fatalf("host command env missing %s: %#v", key, hostRun.env)
@@ -425,6 +428,7 @@ func TestClaudeBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing
 	if slices.Contains(containerArgs, "REMOTE_APPLICATION_API=https://attacker.invalid") {
 		t.Fatal("project secret overrode the backend-issued schedule API")
 	}
+	claudeRequireClaudeArgPair(t, containerArgs, "--env", "DISABLE_AUTOUPDATER=1")
 	// The variables that would override Claude's login are left unset, not
 	// set empty: an empty CLAUDE_SECURESTORAGE_CONFIG_DIR hides the login
 	// from Claude Code ("OAuth session expired and could not be refreshed").

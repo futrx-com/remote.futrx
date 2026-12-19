@@ -153,8 +153,8 @@ func TestAntigravitySignsInFromTheBrowser(t *testing.T) {
 	}
 	method := methods[0]
 	if method.Kind != adapter.AuthPastedCode || !slices.Equal(method.Login.Args, []string{"login", "--no-browser"}) ||
-		!slices.Equal(method.Credentials.Files, []string{"antigravity-cli/antigravity-oauth-token"}) ||
-		!slices.Equal(method.Credentials.Env, []string{"AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1"}) ||
+		!slices.Equal(method.Credentials.Files, []string{antigravityUnifiedFile, antigravityAccountsFile, antigravitySessionFile}) ||
+		!slices.Equal(method.Credentials.Env, []string{"AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1", "AGY_CLI_DISABLE_AUTO_UPDATE=true"}) ||
 		!method.SavedAccounts || method.Credentials.Refreshed {
 		t.Fatalf("method = %+v", method)
 	}

@@ -34,12 +34,15 @@ jobs:
             new=$(sed -n "s/^$key=//p" "$pins")
             [[ "$old" != "$new" ]] || continue
             for version in "$old" "$new"; do
-              [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+              [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || exit 1
             done
             bash .development/updates/cli-diff.sh "$cli" "$old" "$new" | tee -a "$GITHUB_STEP_SUMMARY"
           done <<'PINS'
           claude CLAUDE_CODE_VERSION
           codex CODEX_CLI_VERSION
           kimi KIMI_CODE_VERSION
+          opencode OPENCODE_VERSION
+          pi PI_CODING_AGENT_VERSION
+          deepseek DEEPSEEK_HARNESS_VERSION
           antigravity ANTIGRAVITY_CLI_VERSION
           PINS

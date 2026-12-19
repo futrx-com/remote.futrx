@@ -19,7 +19,7 @@ type piMachine struct{ adapter.Machine }
 // Converse checks the probe runs without persisting an empty session.
 func (piMachine) Converse(_ context.Context, p adapter.Protocol, args ...string) error {
 	out, err := p.Start()
-	if err != nil || !slices.Contains(args, "--no-session") || len(out.Writes) != 1 || !strings.Contains(string(out.Writes[0]), "get_available_models") {
+	if err != nil || !slices.Contains(args, "--offline") || !slices.Contains(args, "--no-session") || len(out.Writes) != 1 || !strings.Contains(string(out.Writes[0]), "get_available_models") {
 		return errors.New("invalid Pi discovery request")
 	}
 	out, err = p.Decode([]byte(`{"type":"response","command":"get_available_models","success":true,"data":{"models":[{"provider":"one","id":"org/model","name":"Demo","contextWindow":64000,"input":["text","image"],"headers":{"token":"private"}},{"provider":"two","id":"org/model"}]}}`))
@@ -45,7 +45,7 @@ func TestPiCatalogAndLaunch(t *testing.T) {
 	req := service.RunRequest{ResumeID: "01a27c32-98ba-75fb-981f-22d789ba8394", Prompt: "private prompt"}
 	run := adapter.Run{Request: req}
 	spec, err := a.Launch(run, adapter.LaunchContext{Scope: adapter.ScopeProject})
-	if err != nil || !slices.Contains(spec.Args, req.ResumeID) || !slices.Contains(spec.Args, "--no-approve") || slices.Contains(spec.Args, req.Prompt) {
+	if err != nil || !slices.Contains(spec.Args, req.ResumeID) || !slices.Contains(spec.Args, "--offline") || !slices.Contains(spec.Args, "--no-approve") || slices.Contains(spec.Args, req.Prompt) {
 		t.Fatalf("launch: %+v %v", spec, err)
 	}
 	for _, id := range []string{"01a27", "/tmp/session.jsonl", "--continue"} {

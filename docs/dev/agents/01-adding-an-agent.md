@@ -19,6 +19,8 @@ The paths below are relative to [`backend/internal/modules/harness/`](../../../b
 
 Add a line such as `ACME_CLI_VERSION=1.2.3` to [`service/provisioning/versions.env`](../../../backend/internal/modules/harness/service/provisioning/versions.env). Read it in the manifest with `provisioning.MustCLIVersion("ACME_CLI_VERSION")`. Do not repeat the version anywhere else.
 
+Turn off the CLI's self-update for every command Remote launches, for example with an environment variable in `Credentials.Env` or a flag on the command. Otherwise a login, model discovery or a turn can move the CLI off its pinned version. The [OpenCode adapter](../../../backend/internal/modules/harness/integration/opencode/adapter.go) sets `OPENCODE_DISABLE_AUTOUPDATE=1`.
+
 ## 3. Write the adapter
 
 Create `integration/acme/` with these files:

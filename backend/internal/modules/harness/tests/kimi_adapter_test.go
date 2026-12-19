@@ -86,7 +86,7 @@ func TestKimiAdapterClaimsWhatKimiDoes(t *testing.T) {
 	method := manifest.Auth.Methods[0]
 	if len(manifest.Auth.Methods) != 1 || method.Kind != adapter.AuthDeviceCode || !slices.Equal(method.Login.Args, []string{"login"}) ||
 		method.Credentials.Directory != "credentials" || !method.Credentials.Refreshed || !method.SavedAccounts ||
-		!slices.Equal(method.Credentials.Env, []string{"KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai", "KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1"}) {
+		!slices.Equal(method.Credentials.Env, []string{"KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai", "KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1", "KIMI_CODE_NO_AUTO_UPDATE=1"}) {
 		t.Fatalf("sign-in methods = %+v", manifest.Auth.Methods)
 	}
 	if manifest.Home.Dir != ".kimi-code" || manifest.Home.EnvVar != "KIMI_CODE_HOME" || manifest.Skills.Invocation != adapter.SkillsSlashCommand {

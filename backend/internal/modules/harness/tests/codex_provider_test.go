@@ -160,7 +160,7 @@ func TestCodexArgsUseCodexAppServer(t *testing.T) {
 	}
 	args := codexReadRecordedArgs(t, record)
 
-	want := []string{"app-server"}
+	want := []string{"app-server", "-c", "check_for_update_on_startup=false"}
 	if !slices.Equal(args, want) {
 		t.Fatalf("args mismatch\n got: %#v\nwant: %#v", args, want)
 	}
@@ -183,7 +183,7 @@ func TestCodexSummaryLaunchConfig(t *testing.T) {
 		ResumeID: "source-thread", Fork: true,
 	}, nil)
 	args := codexReadRecordedArgs(t, record)
-	want := []string{"app-server", "-c", `model_providers.openai_local_compact.name="OpenAI"`, "-c", `model_providers.openai_local_compact.wire_api="responses"`, "-c", "model_providers.openai_local_compact.requires_openai_auth=true", "-c", `model_providers.openai_local_compact.capabilities.remote_compaction="unsupported"`, "-c", "features.token_budget=false", "-c", "mcp_servers={}", "-c", "features.shell_tool=false", "-c", "features.unified_exec=false", "-c", "features.apps=false", "-c", "features.hooks=false", "-c", "features.multi_agent=false", "-c", `web_search="disabled"`}
+	want := []string{"app-server", "-c", "check_for_update_on_startup=false", "-c", `model_providers.openai_local_compact.name="OpenAI"`, "-c", `model_providers.openai_local_compact.wire_api="responses"`, "-c", "model_providers.openai_local_compact.requires_openai_auth=true", "-c", `model_providers.openai_local_compact.capabilities.remote_compaction="unsupported"`, "-c", "features.token_budget=false", "-c", "mcp_servers={}", "-c", "features.shell_tool=false", "-c", "features.unified_exec=false", "-c", "features.apps=false", "-c", "features.hooks=false", "-c", "features.multi_agent=false", "-c", `web_search="disabled"`}
 	if !slices.Equal(args, want) {
 		t.Fatalf("summary launch: %q", args)
 	}
@@ -538,7 +538,7 @@ func TestCodexBuildCmdUsesTheSelectedChatsPrivateAccountHome(t *testing.T) {
 	}
 	command := args[separator+1:]
 	if len(command) < 3 || command[0] != "sh" || command[1] != "-c" ||
-		!slices.Equal(command[3:], []string{"remote-codex-account", containerHome, "/root/.codex", "3", "AGENTS.md", "config.toml", "skills", "codex", "app-server"}) {
+		!slices.Equal(command[3:], []string{"remote-codex-account", containerHome, "/root/.codex", "3", "AGENTS.md", "config.toml", "skills", "codex", "app-server", "-c", "check_for_update_on_startup=false"}) {
 		t.Fatalf("container command does not initialize the private account home: %#v", command)
 	}
 }

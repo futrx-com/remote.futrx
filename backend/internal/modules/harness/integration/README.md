@@ -27,7 +27,8 @@ and errors) stays in its folder here.
 
 Under **Settings → Harnesses**, add one named provider login per account.
 [`nativeauth/`](nativeauth/) accepts a literal `provider:key`, a native API
-key entry, or a dedicated ChatGPT OAuth entry from `auth.json`. OAuth uses
+key entry, or a dedicated ChatGPT OAuth entry from `auth.json`. For OpenCode
+2, paste a one-entry JSON array from `opencode auth export`. OAuth uses
 `openai` in OpenCode and `openai-codex` in Pi. Other OAuth schemes and
 multi-provider files are rejected. The administrator assigns each saved
 account to one user in **Settings → Users**.
@@ -44,6 +45,14 @@ Choose OpenCode in a host or project chat. Auto uses the session's model
 within the selected provider. OpenCode reads the workspace's `AGENTS.md`
 and Remote supplies platform instructions and selected skill names.
 Project data persists under `/root/.local/share/opencode`.
+
+OpenCode 2 imports `auth.json` only when creating or migrating its database.
+Before each ACP turn, [sync-login.cjs](opencode/sync-login.cjs) updates the
+assigned credential in the private account database from Remote's access-only
+file. Model discovery uses a fresh home and `models --standalone`. When
+upgrading OpenCode, verify both a v1 session migration and a second turn after
+an access token change. The helper depends on the v2 SQLite schema.
+
 An approval applies to one tool request, including when the UI offers a
 session grant. OpenCode's persistent approval would extend beyond that scope.
 

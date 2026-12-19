@@ -53,7 +53,7 @@ Kimi works the same way under **Kimi authentication**. Sign in on kimi.ai with y
 
 1. Under the agent's card, select **Add account** and enter a label.
 2. Paste the credential:
-   - **OpenCode** or **Pi**: the provider name and key together, such as `anthropic:YOUR_KEY`. Or paste one ChatGPT login entry from the tool's `auth.json`, including its outer braces. Use a login that only Remote uses.
+   - **OpenCode** or **Pi**: the provider name and key together, such as `anthropic:YOUR_KEY`. Or paste one ChatGPT login entry from the tool's `auth.json`, including its outer braces. For OpenCode you can also paste the output of `opencode auth export` when it holds one entry. Use a login that only Remote uses.
    - **DeepSeek Harness**: your DeepSeek API key. Select **Get a DeepSeek API key** if you need one.
 3. Select **Save account**, then assign it in **Settings → Users**.
 
