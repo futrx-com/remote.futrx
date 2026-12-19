@@ -137,16 +137,62 @@ flowchart TB
 
 Shared core layers never import feature modules. A module uses another module through its hooks, models, or constants.
 
-## Component trees
+## UI trees
 
-Web is the reference for the component tree of every screen. Mobile and desktop must nest the same components in the same places. They may add whole screens of their own. If web's chat screen imports component X, and X imports Y, the chat screen of each other platform imports X, and X imports Y.
+The ui tree is the design every platform builds its screens from. It is written by hand in [`UI/tree/`](UI/tree/), and web, mobile and desktop all follow it. When the design changes, change the tree first, then make each platform match it.
 
 ```sh
 npm run check:ui
 ```
 
-The check reads every screen under `src/screens/<feature>/ui/<platform>/` that no other screen of its platform imports. It follows each screen's imports through `.tsx` files, so hooks, services and type-only imports are not part of the tree. Components are compared by name without their platform: `modules/chat/ui/web/ChatThread.tsx` and `modules/chat/ui/mobile/ChatThread.tsx` are both `modules/chat/ui/ChatThread`.
+To change the design:
 
-It reports a screen web has that a platform lacks, a component web imports that the platform's version does not, and a component the platform imports that web's version does not, at every depth. It also reports an empty file: a `.tsx` component or screen that only imports or re-exports another file (`export { default } from "…"`) and renders nothing itself. Write the component out, or delete the file. The nesting must match, so a component moved up or down a level is reported. The one allowance is a whole extra screen, such as mobile's welcome screen. Mobile's HTML-shaped primitives (`core/ui/mobile/Dom.tsx` and `Ico.tsx`) have no web counterpart, so the check treats them as transparent: what they import counts as imported by the component that uses them. Only mobile is compared for now. Desktop is skipped until the desktop app starts; add `"desktop"` to `COMPARED` in `UI/compareTrees.ts` then. Existing differences are frozen in `.development/guardrails/frontend/UI/ui-baseline.json`. A new one fails, and so does an entry that no longer happens, so the list only shrinks. Fix a difference by changing the platform to match web, then run `npm run check:ui -- --prune`. `--all` lists the known differences, and `--tree [screen] [--platform web|mobile|desktop]` prints the trees. Run the check beside `npm run check:architecture` after editing any screen or UI component.
+1. Edit the tree in [`UI/tree/`](UI/tree/).
+2. Run `npm run check:ui`. Each line it prints names a file and what to change there: a file to add, an import to add or remove, or a screen that does not belong on that platform.
+3. Change the code, or ask a coding agent to, until the check passes on every platform. For a missing file, start from the same file on another platform.
+
+When the check fails and the design has not changed, fix the code, not the tree. Coding agents change the tree only when asked to.
+
+The tree starts at the screens. What wraps them is not part of it, such as web's `AuthGate` and sign-in form in `core/layouts/auth/` and the settings layouts the router mounts.
+
+The tree is three JSON files, laid out like `src/`:
+
+| File           | Lists                        | Shape                                      |
+| -------------- | ---------------------------- | ------------------------------------------ |
+| `screens.json` | Screens, by feature          | `{ "<feature>": { "<screen>": entry } }`   |
+| `modules.json` | Module components, by module | `{ "<module>": { "<component>": entry } }` |
+| `core.json`    | Core components, by layer    | `{ "<layer>": { "<component>": entry } }`  |
+
+An entry's place in the tree names its file, without the platform folder or suffix and without `.tsx`, so one entry covers every platform. `screens.json › settings › audit` is `screens/settings/ui/<platform>/audit.tsx`, `modules.json › chat › composer/AttachButton` is `modules/chat/ui/<platform>/composer/AttachButton.tsx`, and `core.json › layouts › chat/ChatComposer` is `core/layouts/chat/ChatComposer.<platform>.tsx`.
+
+An entry has two optional fields:
+
+- `imports` names the components the file imports, in any order. A component's name is the last part of its key, such as `AttachButton`, and is unique across `modules.json` and `core.json`.
+- `platforms` marks an entry that only some platforms have. An entry without it is shared, and every platform must have it.
+
+```json
+{
+  "settings": {
+    "audit": { "imports": ["AuditLogSettings", "SettingsNotice"] }
+  },
+  "auth": {
+    "Welcome": { "platforms": ["mobile"] }
+  }
+}
+```
+
+List a component once, under the folder its file is in, even when several components use it. Each of them names it in its own `imports`. Only component (`.tsx`) imports belong in the tree, so leave out hooks, services and type-only imports. Mobile's HTML-shaped primitives (`core/ui/mobile/Dom.tsx` and `Ico.tsx`) and the icon set (`core/ui/<platform>/icons.tsx`) are not components and are left out: what they import counts as imported by the component that uses them.
+
+To add a screen or component, add its entry and name it in its parent's `imports`. The check then asks for its file on every platform it belongs on. To move or rename a file, move or rename its entry and update every `imports` that names it.
+
+The check first reads the tree and fails on an unknown field, a repeated component name, a name in `imports` that is not in the tree, or a component that nothing imports. Then, for each platform, it fails when:
+
+- a screen the platform should have has no file, or the platform has a screen file the tree does not give it;
+- a component reached from the platform's screens through `imports` has no file;
+- a file does not import exactly the components its entry lists for the platform;
+- the platform has a file for an entry that `platforms` gives only to other platforms;
+- a `.tsx` file is empty: it only imports or re-exports another file (`export { default } from "…"`) and renders nothing itself. Write the component out, or delete the file.
+
+It checks web and mobile. Add `-- --platform web` to check one platform. Desktop is skipped until the desktop app starts; add `"desktop"` to `DEFAULT_PLATFORMS` in `UI/checkTree.ts` then. Run the check beside `npm run check:architecture` after editing any screen, UI component or the tree.
 
 See the [frontend source guide](../../../frontend/src/README.md) for local setup and links to feature documentation.

@@ -1,0 +1,53 @@
+{
+  "chat": {
+    "screen": { "imports": ["ChatContainer", "ChatSkeleton", "NoChatSelected"] }
+  },
+  "projects": {
+    "settings/applications": {
+      "imports": ["ApplicationsSection", "ProjectSettingsPanels"]
+    },
+    "settings/general": {
+      "imports": [
+        "ExtensionSlot",
+        "ProjectActions",
+        "ProjectNameSettings",
+        "ProjectResourceLimits",
+        "ProjectSettingsPanels"
+      ]
+    },
+    "settings/info": {
+      "imports": ["ProjectInfoSection", "ProjectSettingsPanels"]
+    },
+    "settings/secrets": {
+      "imports": [
+        "EmptyState",
+        "ProjectSecretsSection",
+        "ProjectSettingsPanels"
+      ]
+    },
+    "settings/sharing": {
+      "imports": [
+        "ProjectPreviewSharesSection",
+        "ProjectSharingSection",
+        "ProjectSettingsPanels"
+      ]
+    }
+  },
+  "settings": {
+    "appearance": { "imports": ["AppearanceSettings"] },
+    "applications": { "imports": ["ApplicationsSection", "SettingsNotice"] },
+    "audit": { "imports": ["AuditLogSettings", "SettingsNotice"] },
+    "email": { "imports": ["EmailSettings", "SettingsNotice"] },
+    "harnesses": { "imports": ["HarnessAuthSettings", "SettingsNotice"] },
+    "info": { "imports": ["ServerInfoSettings"] },
+    "notifications": { "imports": ["NotificationSettings"] },
+    "permissions": { "imports": ["PermissionsSettings", "SettingsNotice"] },
+    "security": { "imports": ["SecuritySettings"] },
+    "updates": { "imports": ["UpdatesSettings", "SettingsNotice"] },
+    "usage": { "imports": ["UsageSettings"] },
+    "users": { "imports": ["UsersPanel", "GoogleOAuthSettings"] }
+  },
+  "auth": {
+    "Welcome": { "platforms": ["mobile"] }
+  }
+}

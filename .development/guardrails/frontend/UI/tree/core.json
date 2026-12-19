@@ -1,0 +1,42 @@
+{
+  "layouts": {
+    "chat/ChatComposer": {
+      "imports": [
+        "BackgroundTasks",
+        "ProviderIcon",
+        "AttachmentTray",
+        "AttachButton",
+        "CommandPalette",
+        "ExtensionSlot",
+        "ComposerAgentControls",
+        "ComposerDropOverlay",
+        "ComposerExecutionControls",
+        "PromptTextarea",
+        "QueuedPromptList",
+        "SelectedSkillChips",
+        "SendControls"
+      ]
+    },
+    "chat/ThreadHeader": { "imports": ["ProjectIcon", "ProjectStatusDot"] },
+    "chat/WorkspaceActions": { "imports": ["ShortcutButton", "ExtensionSlot"] },
+    "server/ReleaseNotes": { "imports": ["Markdown"] }
+  },
+  "ui": {
+    "CloseButton": { "imports": ["IconButton"] },
+    "EmptyState": {},
+    "Field": {},
+    "HighlightedText": {},
+    "IconButton": {},
+    "MessageHitRow": { "imports": ["HighlightedText"] },
+    "Modal": { "imports": ["CloseButton"] },
+    "ProjectIcon": {},
+    "ProviderIcon": {},
+    "QrCode": {},
+    "RemoveButton": { "imports": ["IconButton"] },
+    "SafeArea": {},
+    "Section": {},
+    "Select": {},
+    "SettingsNotice": {},
+    "Skeleton": {}
+  }
+}
