@@ -8,7 +8,7 @@ import type {
 } from "@/modules/chat/models/chatMessage.ts";
 
 export function showTerminalTurnStatus(status: string): boolean {
-  return status === "failed";
+  return status === "failed" || status === "stopped";
 }
 
 export function hasVisibleAssistantContent(

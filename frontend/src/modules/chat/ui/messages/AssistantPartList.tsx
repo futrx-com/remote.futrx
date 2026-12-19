@@ -121,9 +121,9 @@ function renderPart(
   }
 
   if (part.kind === "turn-status") {
-    // The turn header represents a running turn. Only failures need a
-    // persistent transcript status line. An interruption ends the activity
-    // indicator without adding another message row.
+    if (part.status === "stopped") {
+      return <div class="text-sm text-ink-400">You stopped</div>;
+    }
     if (!showTerminalTurnStatus(part.status)) return null;
     const providerLabel = part.provider
       ? providerDisplayLabel(part.provider)

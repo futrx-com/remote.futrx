@@ -371,6 +371,9 @@ func (s *containerRuntime) setupEnvironment(ctx context.Context, id project.ID) 
 // confirmed script failure after checking the container is running; failed
 // container preparation must still stop CLI provisioning.
 func (s *containerRuntime) setStartError(ctx context.Context, id project.ID, cause error) (project.Meta, error) {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return project.Meta{}, cause
+	}
 	m, statusErr := s.repo.Update(ctx, id, func(m *project.Meta) {
 		m.Status, m.ErrorMsg = project.StatusError, cause.Error()
 		m.SetupFailed = errors.Is(cause, project.ErrSetupFailed)
