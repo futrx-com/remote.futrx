@@ -138,6 +138,17 @@ export async function layoutProblems(): Promise<string[]> {
           if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory())
             problems.push(`${path}/${platform} is a missing UI platform folder`);
         }
+        const empty = await Promise.all(
+          PLATFORMS.map(async (platform) =>
+            (
+              await readdir(join(SOURCE_ROOT, path, platform), {
+                recursive: true,
+              }).catch(() => [])
+            ).every((name) => basename(name) === ".gitkeep"),
+          ),
+        );
+        if (empty.every(Boolean))
+          problems.push(`${path} is empty: every platform folder holds only .gitkeep`);
       }
       if (
         PLATFORMS.some((platform) => platform === entry.name) &&
@@ -212,6 +223,16 @@ export async function locatedViolations(): Promise<
       !file.path.endsWith(".tsx")
     )
       add("ui/ holds only .tsx");
+    if (
+      layer === "ui" &&
+      file.path.endsWith(".tsx") &&
+      file.module.statements.every(
+        (statement) =>
+          ts.isImportDeclaration(statement) ||
+          (ts.isExportDeclaration(statement) && !!statement.moduleSpecifier),
+      )
+    )
+      add("ui/ file declares nothing, it only imports or re-exports");
     if (layer === "hooks" && !basename(file.path).startsWith("use"))
       add("hooks/ holds only use* hooks");
 

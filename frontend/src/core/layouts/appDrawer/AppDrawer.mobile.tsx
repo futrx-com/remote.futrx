@@ -1,5 +1,5 @@
-import { SurfaceLauncher } from "@/modules/chat/ui/mobile/SurfaceLauncher";
-import type { SurfaceLauncherItem } from "@/modules/chat/ui/mobile/SurfaceLauncher";
+import { SurfaceLauncher } from "@/modules/chat/ui/mobile/surfaces/SurfaceLauncher";
+import type { SurfaceLauncherItem } from "@/modules/chat/ui/mobile/surfaces/SurfaceLauncher";
 import { useEffect, useState } from "react";
 import {
   Linking,

@@ -1,6 +1,7 @@
 import { ShieldCheck } from "@/core/ui/mobile/icons";
 import { palette } from "@/styles/theme";
 import { Workspace } from "@/core/layouts/workspace/Workspace";
+import type { AuthSlots } from "@/core/layouts/workspace/slots.mobile";
 import type { SettingsTab } from "@/core/models/routes";
 import type { PropsWithChildren } from "react";
 import {
@@ -17,20 +18,29 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { Welcome } from "./Welcome";
 import { useMobileLogin } from "@/modules/auth/hooks/useMobileLogin";
 
 const theme = palette.dark;
 
-export default function Screen({ tab }: { tab?: SettingsTab } = {}) {
+export default function Screen({
+  tab,
+  slots,
+}: {
+  tab?: SettingsTab;
+  slots: AuthSlots;
+}) {
   const login = useMobileLogin(tab);
   if (login.intro === null) return <View style={styles.shell} />;
   if (login.intro && Platform.OS !== "web")
-    return <Welcome onFinish={login.finishIntro} />;
+    return <slots.Welcome onFinish={login.finishIntro} />;
 
   if (login.signedIn && login.workspaceUrl)
     return (
-      <Workspace url={login.workspaceUrl} onDisconnect={login.disconnect} />
+      <Workspace
+        url={login.workspaceUrl}
+        onDisconnect={login.disconnect}
+        slots={slots.workspace}
+      />
     );
 
   return (

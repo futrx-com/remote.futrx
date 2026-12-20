@@ -40,6 +40,8 @@ platform suffix. Platform-specific files in other layers use `.web`, `.mobile`
 or `.desktop` before the extension. Shared files have no platform suffix. Keep
 fixed tool entry points and public URLs under their required names.
 
+A UI file declares its own component. A file that only imports or re-exports another file is not allowed.
+
 Module layers other than `ui/` are flat. Reusable UI can group files by
 component or responsibility within each platform folder. Core keeps folders for
 state kinds and transport protocols, with variants side by side, as in

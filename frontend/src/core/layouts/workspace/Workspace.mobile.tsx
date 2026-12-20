@@ -1,9 +1,7 @@
 import { useNativePushLifecycle } from "@/modules/notifications/hooks/useNativePushLifecycle";
 import { useNativeSurfaces } from "@/modules/applications/hooks/useNativeSurfaces";
-import { ProjectSettingsLayout } from "@/core/layouts/settings/ProjectSettingsLayout.mobile.tsx";
-import { ProjectSettingsProvider } from "@/core/providers/ProjectSettingsProvider.mobile.tsx";
+import type { WorkspaceSlots } from "@/core/layouts/workspace/slots.mobile";
 import type { ProjectSettingsTab } from "@/core/models/routes";
-import { CreateProjectModal } from "@/modules/projects/ui/mobile/CreateProjectModal";
 import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation";
 import { FindResults } from "@/modules/chat/ui/mobile/FindResults";
 import { AppDrawer } from "@/core/layouts/appDrawer/AppDrawer";
@@ -21,7 +19,6 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { MobileThemeProvider } from "@/core/hooks/useMobileTheme.mobile";
-import { AppProviders } from "@/core/providers/AppProviders.mobile";
 import { themeVars } from "@/styles/themeVars";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNativeSidebarSearch } from "@/modules/workspace/hooks/useNativeSidebarSearch";
@@ -31,7 +28,6 @@ import { palette } from "@/styles/theme";
 import { Sidebar } from "@/modules/workspace/ui/mobile/Sidebar";
 import { Transcript } from "@/modules/chat/ui/mobile/Transcript";
 import { Composer } from "@/modules/chat/ui/mobile/Composer";
-import { GlobalSettingsLayout } from "@/core/layouts/settings/GlobalSettingsLayout.mobile.tsx";
 
 function glyph(id: string): Glyph {
   if (/code|editor|scratch-tab/.test(id)) return "Code";
@@ -44,9 +40,11 @@ function glyph(id: string): Glyph {
 export function Workspace({
   url,
   onDisconnect,
+  slots,
 }: {
   url: string;
   onDisconnect: () => void;
+  slots: WorkspaceSlots;
 }) {
   const state = useWorkspace(url, onDisconnect);
   const system = useColorScheme();
@@ -56,25 +54,27 @@ export function Workspace({
       : palette.dark;
   return (
     <MobileThemeProvider value={theme}>
-      <AppProviders session={state.session} userSettings={state.userSettings}>
+      <slots.Providers session={state.session} userSettings={state.userSettings}>
         <View
           style={[
             { flex: 1 },
             themeVars[theme === palette.dark ? "dark" : "light"],
           ]}
         >
-          <Shell state={state} url={url} />
+          <Shell state={state} url={url} slots={slots} />
         </View>
-      </AppProviders>
+      </slots.Providers>
     </MobileThemeProvider>
   );
 }
 function Shell({
   state: s,
   url,
+  slots,
 }: {
   state: ReturnType<typeof useWorkspace>;
   url: string;
+  slots: WorkspaceSlots;
 }) {
   const t = useTheme();
   const sidebarSearch = useNativeSidebarSearch(s);
@@ -172,7 +172,7 @@ function Shell({
           )}
           <View style={{ flex: 1, minWidth: 0 }}>
             {infoProject ? (
-              <ProjectSettingsProvider
+              <slots.ProjectSettings
                 key={infoProject.id}
                 source={{
                   projects: s.projects,
@@ -186,17 +186,11 @@ function Shell({
                     s.open(id);
                   },
                 }}
-              >
-                {(state) => (
-                  <ProjectSettingsLayout
-                    state={state}
-                    onBack={() => setInfoProjectId(undefined)}
-                    onApplicationsSettled={s.refreshExtensions}
-                  />
-                )}
-              </ProjectSettingsProvider>
+                onBack={() => setInfoProjectId(undefined)}
+                onApplicationsSettled={s.refreshExtensions}
+              />
             ) : panel ? (
-              <GlobalSettingsLayout id={panel} state={s} change={change} />
+              <slots.GlobalSettings id={panel} state={s} change={change} />
             ) : (
               <>
                 <View
@@ -367,7 +361,7 @@ function Shell({
             panel={change}
           />
         )}
-        <CreateProjectModal
+        <slots.CreateProject
           open={projectForm}
           projects={s.projects}
           onClose={() => showProjectForm(false)}

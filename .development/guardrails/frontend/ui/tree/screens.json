@@ -1,6 +1,9 @@
 {
   "chat": {
-    "screen": { "imports": ["ChatContainer", "ChatSkeleton", "NoChatSelected"] }
+    "screen": {
+      "platforms": ["web", "desktop"],
+      "imports": ["ChatContainer", "ChatSkeleton", "NoChatSelected"]
+    }
   },
   "projects": {
     "settings/applications": {
@@ -48,6 +51,7 @@
     "users": { "imports": ["UsersPanel", "GoogleOAuthSettings"] }
   },
   "auth": {
-    "Welcome": { "platforms": ["mobile"] }
+    "Welcome": { "platforms": ["mobile"] },
+    "screen": { "platforms": ["mobile"], "imports": ["Workspace"] }
   }
 }

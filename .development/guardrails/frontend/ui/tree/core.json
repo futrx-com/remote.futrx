@@ -1,6 +1,11 @@
 {
   "layouts": {
+    "appDrawer/AppDrawer": {
+      "platforms": ["mobile"],
+      "imports": ["Controls", "ProjectTools", "Markdown", "SurfaceLauncher"]
+    },
     "chat/ChatComposer": {
+      "platforms": ["web", "desktop"],
       "imports": [
         "BackgroundTasks",
         "ProviderIcon",
@@ -17,19 +22,37 @@
         "SendControls"
       ]
     },
-    "chat/ThreadHeader": { "imports": ["ProjectIcon", "ProjectStatusDot"] },
-    "chat/WorkspaceActions": { "imports": ["ShortcutButton", "ExtensionSlot"] },
-    "server/ReleaseNotes": { "imports": ["Markdown"] }
+    "chat/ThreadHeader": {
+      "platforms": ["web", "desktop"],
+      "imports": ["ProjectIcon", "ProjectStatusDot"]
+    },
+    "chat/WorkspaceActions": {
+      "platforms": ["web", "desktop"],
+      "imports": ["ShortcutButton", "ExtensionSlot"]
+    },
+    "server/ReleaseNotes": { "imports": ["Markdown"] },
+    "workspace/Workspace": {
+      "platforms": ["mobile"],
+      "imports": [
+        "AppDrawer",
+        "Composer",
+        "Controls",
+        "FindResults",
+        "Sidebar",
+        "Transcript"
+      ]
+    }
   },
   "ui": {
     "CloseButton": { "imports": ["IconButton"] },
+    "Controls": { "platforms": ["mobile"] },
     "EmptyState": {},
     "Field": {},
     "HighlightedText": {},
     "IconButton": {},
     "MessageHitRow": { "imports": ["HighlightedText"] },
     "Modal": { "imports": ["CloseButton"] },
-    "ProjectIcon": {},
+    "ProjectIcon": { "platforms": ["web", "desktop"] },
     "ProviderIcon": {},
     "QrCode": {},
     "RemoveButton": { "imports": ["IconButton"] },

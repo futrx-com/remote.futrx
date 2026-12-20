@@ -172,6 +172,17 @@ const ENTRIES: Entry[] = [
     }),
   },
   {
+    pattern: /^ui\/ file declares nothing, it only imports or re-exports$/,
+    section: "Entry points and pages",
+    quote:
+      "A UI file declares its own component. A file that only imports or re-exports another file is not allowed.",
+    explain: () => ({
+      title: "UI file only imports or re-exports",
+      why: "A file under `ui/` that only imports or re-exports another file renders nothing itself, so the real component lives somewhere else and this file hides where.",
+      fix: "Move the component's code into this file and delete the file it re-exports from, or delete this file.",
+    }),
+  },
+  {
     pattern: /^hooks\/ holds only use\* hooks$/,
     section: "Modules",
     quote:
