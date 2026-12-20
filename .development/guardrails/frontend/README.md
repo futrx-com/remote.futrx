@@ -139,7 +139,7 @@ Shared core layers never import feature modules. A module uses another module th
 
 ## UI trees
 
-The ui tree is the design every platform builds its screens from. It is written by hand in [`UI/tree/`](UI/tree/), and web, mobile and desktop all follow it. When the design changes, change the tree first, then make each platform match it.
+The ui tree is the design every platform builds its screens from. It is written by hand in [`ui/tree/`](ui/tree/), and web, mobile and desktop all follow it. When the design changes, change the tree first, then make each platform match it.
 
 ```sh
 npm run check:ui
@@ -147,7 +147,7 @@ npm run check:ui
 
 To change the design:
 
-1. Edit the tree in [`UI/tree/`](UI/tree/).
+1. Edit the tree in [`ui/tree/`](ui/tree/).
 2. Run `npm run check:ui`. Each line it prints names a file and what to change there: a file to add, an import to add or remove, or a screen that does not belong on that platform.
 3. Change the code, or ask a coding agent to, until the check passes on every platform. For a missing file, start from the same file on another platform.
 
@@ -193,6 +193,6 @@ The check first reads the tree and fails on an unknown field, a repeated compone
 - the platform has a file for an entry that `platforms` gives only to other platforms;
 - a `.tsx` file is empty: it only imports or re-exports another file (`export { default } from "…"`) and renders nothing itself. Write the component out, or delete the file.
 
-It checks web and mobile. Add `-- --platform web` to check one platform. Desktop is skipped until the desktop app starts; add `"desktop"` to `DEFAULT_PLATFORMS` in `UI/checkTree.ts` then. Run the check beside `npm run check:architecture` after editing any screen, UI component or the tree.
+It checks web and mobile. Add `-- --platform web` to check one platform. Desktop is skipped until the desktop app starts; add `"desktop"` to `DEFAULT_PLATFORMS` in `ui/checkTree.ts` then. Run the check beside `npm run check:architecture` after editing any screen, UI component or the tree.
 
 See the [frontend source guide](../../../frontend/src/README.md) for local setup and links to feature documentation.
