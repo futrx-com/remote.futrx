@@ -1,6 +1,7 @@
 // Treat the artifact as data, even on a passing run.
 const fs = require("node:fs");
 const path = require("node:path");
+const { screenshot } = require("./screenshot.cjs");
 
 const MARKER = "<!-- deploy-test-report -->";
 const ORIGIN = "https://screenshots.remote.futrx.com";
@@ -29,6 +30,7 @@ function readReport(dir) {
 // capture a partially filled form) belong only in the Actions artifact.
 async function publishGallery({ dir, screens, core, run, attempt }) {
   const files = new Map();
+  const urls = new Set();
   let total = 0;
   for (const view of VIEWS) {
     if (
@@ -47,12 +49,14 @@ async function publishGallery({ dir, screens, core, run, attempt }) {
       const source = path.join(dir, file);
       const stat = fs.lstatSync(source, { throwIfNoEntry: false });
       if (!stat?.isFile() || stat.size > 2 * 1024 * 1024) continue;
-      const data = fs.readFileSync(source);
-      if (data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") continue;
+      const url = `${ORIGIN}/${run}/${attempt}/${view}/${match[2]}.png`;
+      if (urls.has(url)) continue;
+      const data = screenshot(fs.readFileSync(source), view);
+      if (!data || data.length > 2 * 1024 * 1024) continue;
       total += data.length;
       if (total > 16 * 1024 * 1024)
         throw Error("Screenshot size limit exceeded");
-      const url = `${ORIGIN}/${run}/${attempt}/${view}/${match[2]}.png`;
+      urls.add(url);
       files.set(file, { url, data });
     }
   }
@@ -185,7 +189,14 @@ function render({ run, repo, artifact, report, gallery }) {
     : body;
 }
 
-async function reportDeploy({ github, context, core, dir, result }) {
+async function reportDeploy({
+  github,
+  context,
+  core,
+  dir,
+  result,
+  attempt = process.env.GITHUB_RUN_ATTEMPT,
+}) {
   const { pull_request: pull, workflow_run: completed } = context.payload;
   const repo = context.repo;
   const fullName = repo.owner + "/" + repo.repo;
@@ -228,10 +239,18 @@ async function reportDeploy({ github, context, core, dir, result }) {
   );
   const report = readReport(dir);
   let gallery;
+  // Fork runs have no upload privileges. Their default-branch reporter
+  // has its own identity, and only handles artifacts from the deploy test.
+  const canPublish = pull
+    ? context.eventName === "pull_request" && headRepo === fullName
+    : context.eventName === "workflow_run" &&
+      completed.path === ".github/workflows/deploy-test.yml" &&
+      open[0].base.ref === "qa" &&
+      headRepo !== fullName;
   if (
     report &&
-    pull &&
-    headRepo === fullName &&
+    canPublish &&
+    fullName === "futrx-com/remote.futrx" &&
     context.payload.repository.visibility === "public"
   ) {
     try {
@@ -239,8 +258,10 @@ async function reportDeploy({ github, context, core, dir, result }) {
         dir,
         screens: report.screens,
         core,
-        run: run.id,
-        attempt: process.env.GITHUB_RUN_ATTEMPT,
+        // The signed ID belongs to this job. Keep the original test ID
+        // for the artifact and run links above.
+        run: context.runId,
+        attempt,
       });
     } catch (error) {
       // Never log a request or identity token on error.
@@ -266,7 +287,7 @@ async function reportDeploy({ github, context, core, dir, result }) {
     ...repo,
     pull_number: number,
   });
-  if (!matches(pr)) return;
+  if (!matches(pr) || pr.base.ref !== open[0].base.ref) return;
   if (!current) await github.rest.issues.createComment({ ...issue, body });
   else if (current.body !== body)
     await github.rest.issues.updateComment({

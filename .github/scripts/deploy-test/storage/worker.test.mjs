@@ -25,6 +25,36 @@ test("only this public repo's deploy test can write its own run and attempt", ()
   }
 });
 
+test("the fork reporter can only upload from qa with its own run and attempt", () => {
+  const reporter = {
+    ...claims,
+    ref: "refs/heads/qa",
+    event_name: "workflow_run",
+    workflow_ref:
+      claims.repository + "/.github/workflows/deploy-report.yml@refs/heads/qa",
+  };
+  assert.ok(allowed(reporter, "99", "2"));
+  assert.equal(allowed(reporter, "100", "2"), false);
+  assert.equal(allowed(reporter, "99", "1"), false);
+  for (const change of [
+    { event_name: "pull_request" },
+    {
+      ref: "refs/heads/other",
+      workflow_ref: reporter.workflow_ref.replace(/qa$/, "other"),
+    },
+    {
+      workflow_ref: reporter.workflow_ref.replace(
+        "deploy-report",
+        "deploy-test",
+      ),
+    },
+    { repository_visibility: "private" },
+    { repository_id: "1" },
+  ]) {
+    assert.equal(allowed({ ...reporter, ...change }, "99", "2"), false);
+  }
+});
+
 test("validate the job identity and screenshot before writing to R2", async (t) => {
   const { privateKey, publicKey } = await generateKeyPair("RS256");
   const issuer = "https://token.actions.githubusercontent.com";
