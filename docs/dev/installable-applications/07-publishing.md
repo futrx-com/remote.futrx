@@ -58,7 +58,7 @@ Publishing asks for a check. It doesn't put your app live. The release shows whe
 | **Draft** | The check found something to fix. See the issue in your repository |
 | **Latest** | This version is live |
 
-The check builds static Linux archives for amd64 and arm64 from the tagged commit. It installs, updates, restarts and removes the app on a temporary server, and looks for security problems. As part of this, your app's code is sent to Anthropic's Claude for an automated security review.
+The check builds static Linux archives for amd64 and arm64 from the tagged commit. It installs, updates, restarts and removes the app on a temporary server, and looks for security problems. FutrX sends your app's source code and scan results to DeepSeek for an automated security review.
 
 After FutrX approves the release, the same archives are published through [futrx-com/remote-applications](https://github.com/futrx-com/remote-applications) with a signed catalog. Servers read the catalog from `https://remote.futrx.com/api/marketplace/v1/`, verify its signature with a key built into Remote, and check each archive's SHA-256.
 

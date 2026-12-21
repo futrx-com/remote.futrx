@@ -119,9 +119,9 @@ Otherwise prepare the version and release notes and give them these steps.
 5. Select **Publish release**.
 
 A bot then checks that exact commit. It builds the app, tries it on a
-temporary server and runs a security review, which sends the source to
-Anthropic's Claude. Do not release a repository whose contents cannot be
-shared that way.
+temporary server and sends the app's source code and scan results to
+DeepSeek for an automated security review. Only submit code you can share
+with DeepSeek.
 
 - **Something to fix.** The bot turns the release back into a draft and lists the problems in one issue in the repository, updated on every attempt. Fix them, merge into `main`, keep the same version number, then open the draft and select **Publish release** again. Dispute a wrong finding in that issue.
 - **Checks passed.** FutrX approves every release before it goes live. The release stays a pre-release until then and becomes **Latest** once it is live. FutrX builds, signs and publishes the archives. Never create release assets, manage signing keys or upload archives from the developer workflow.
