@@ -62,7 +62,7 @@ func newInstallFixture(t *testing.T) *installFixture {
 	r.On("dpkg --compare-versions")
 	r.On("node -v").Return("v" + node + "\n")
 	r.On("npm -v").Return("11.0.0\n")
-	r.On("ss -tln").Return("State Recv-Q Send-Q Local Address:Port Peer Address:Port\nLISTEN 0 4096 0.0.0.0:22 0.0.0.0:*\n")
+	r.On("ss -tlnp").Return("State Recv-Q Send-Q Local Address:Port Peer Address:Port\nLISTEN 0 4096 0.0.0.0:22 0.0.0.0:*\n")
 	r.On("caddy version").Return("v2.10.0 h1:abc\n")
 	r.On("caddy validate")
 	r.On("systemd-detect-virt").Fail(1, "")
@@ -211,7 +211,6 @@ func TestInstallSkipsTheDNSCheckOnRequest(t *testing.T) {
 
 func TestInstallRefusesPort80HeldByAnotherProcess(t *testing.T) {
 	f := newInstallFixture(t)
-	f.runner.On("ss -tln").Return("LISTEN 0 511 0.0.0.0:80 0.0.0.0:*\n")
 	f.runner.On("ss -tlnp").Return(`LISTEN 0 511 0.0.0.0:80 0.0.0.0:* users:(("nginx",pid=1,fd=6))` + "\n")
 	i := f.installer(installOptions{checkoutRef: "0.30.0"})
 	if err := i.Run(context.Background()); err == nil {
@@ -224,7 +223,6 @@ func TestInstallRefusesPort80HeldByAnotherProcess(t *testing.T) {
 
 func TestInstallAcceptsPortsHeldByCaddy(t *testing.T) {
 	f := newInstallFixture(t)
-	f.runner.On("ss -tln").Return("LISTEN 0 511 *:443 *:*\n")
 	f.runner.On("ss -tlnp").Return(`LISTEN 0 511 *:443 *:* users:(("caddy",pid=1,fd=6))` + "\n")
 	if err := f.installer(installOptions{checkoutRef: "0.30.0"}).Run(context.Background()); err != nil {
 		t.Fatal(err)
@@ -274,13 +272,48 @@ func TestInstallKeepsAnExistingOAuthConfig(t *testing.T) {
 	}
 }
 
-func TestPortListening(t *testing.T) {
+func TestLocalHTTPSCoexistsWithRunnerProxy(t *testing.T) {
+	const listener = `LISTEN 0 4096 127.0.0.2:443 0.0.0.0:* users:(("outbound-proxy",pid=2082,fd=4))`
+	f := newInstallFixture(t)
+	f.runner.On("ss -tlnp").Return(listener + "\n")
+	options := installOptions{skipDNSCheck: true, checkoutRef: "0.30.0"}
+	t.Setenv("FUTRX_LOCAL_HTTPS", "")
+	normal := f.installer(options)
+	if err := normal.checkPorts(t.Context()); err == nil {
+		t.Fatal("a normal install needs all HTTPS addresses, even with --skip-dns-check")
+	}
+	config, err := renderTemplate("Caddyfile", normal.templateValues())
+	if err != nil || strings.Contains(string(config), "default_bind") {
+		t.Fatalf("unexpected public Caddyfile: %v\n%s", err, config)
+	}
+	t.Setenv("FUTRX_LOCAL_HTTPS", "1")
+	if err := f.installer(options).Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	local := readFile(t, filepath.Join(f.root, "etc/caddy/Caddyfile"))
+	if !strings.Contains(local, "default_bind 127.0.0.1 10.1.2.1\n") {
+		t.Fatalf("expected localhost and the LXD bridge in Caddyfile:\n%s", local)
+	}
+}
+
+func TestPortConflict(t *testing.T) {
 	output := "State Recv-Q Send-Q Local Address:Port Peer\nLISTEN 0 4096 0.0.0.0:8080 0.0.0.0:*\nLISTEN 0 4096 [::]:443 [::]:*\n"
-	if portListening(output, "80") {
+	if portConflict(output, "80", false) != "" {
 		t.Error("8080 matched port 80")
 	}
-	if !portListening(output, "443") {
+	if portConflict(output, "443", false) == "" {
 		t.Error("[::]:443 did not match port 443")
+	}
+	prefix := "LISTEN 0 4096 127.0.0.2:443 0.0.0.0:*\n" +
+		"LISTEN 0 4096 127.0.0.1:443 0.0.0.0:* users:((\"caddy\",pid=1,fd=3))\n"
+	for _, address := range []string{"127.0.0.1", "10.1.2.1", "0.0.0.0", "*", "[::]"} {
+		line := "LISTEN 0 4096 " + address + ":443 *:*"
+		if got := portConflict(prefix+line, "443", true); got != line {
+			t.Errorf("expected conflict %q, got %q", line, got)
+		}
+	}
+	if portConflict("LISTEN 0 4096 127.0.0.2:80 *:*", "80", true) == "" {
+		t.Error("the HTTP redirect still needs port 80")
 	}
 }
 

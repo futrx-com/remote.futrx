@@ -1,0 +1,131 @@
+# Installs Remote from scratch on a throwaway GitHub machine, then uses it the
+# way a new administrator would: creates the admin account from the one-time
+# setup link, signs in, creates a project, and screenshots every page at
+# desktop and phone sizes. The screenshots, a report and the server logs are
+# attached to the run as the `deploy-test` artifact.
+#
+# It needs no secrets, so it runs for pull requests from forks too. Agent
+# chats are not covered: they need a real Claude, Codex or Kimi account. A
+# placeholder Kimi login opens the workspace instead (see
+# .github/scripts/deploy-test/connect-placeholder-agent.sh).
+#
+# For now this reports on its own and does not change pull request labels.
+name: Deploy test
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run.
+concurrency:
+  group: deploy-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install-and-tour:
+    name: install, sign in, and screenshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      REMOTE_HOST: remote.internal
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The workspace image and a project container need room the runner's
+      # preinstalled SDKs take up.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # For a pull request, github.sha is the merge of the pull request into
+      # its base branch: what would land.
+      - name: Install Remote
+        run: sudo bash .github/scripts/deploy-test/install-remote.sh "$REMOTE_HOST" "$GITHUB_SHA"
+
+      - name: Check the service and HTTPS
+        run: |
+          systemctl is-active remote.futrx
+          for attempt in $(seq 1 30); do
+            if curl -fsSk -o /dev/null "https://$REMOTE_HOST/"; then
+              echo "https://$REMOTE_HOST/ responds"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "https://$REMOTE_HOST/ did not respond" >&2
+          exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: .github/scripts/deploy-test/package-lock.json
+
+      - name: Install Playwright
+        working-directory: .github/scripts/deploy-test
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Create the admin, sign in, and screenshot every page
+        working-directory: .github/scripts/deploy-test
+        env:
+          REMOTE_URL: https://${{ env.REMOTE_HOST }}
+          OUTPUT_DIR: ${{ runner.temp }}/deploy-test
+          CONNECT_AGENT_COMMAND: sudo bash connect-placeholder-agent.sh /root/.kimi-code
+        run: |
+          # The link only works on this machine, which is deleted after the
+          # run, but keep it out of the log anyway.
+          setup_url="$(sudo remote setup-token | awk '/visit:/ {print $2}')"
+          echo "::add-mask::${setup_url#*token=}"
+          REMOTE_SETUP_URL="$setup_url" node ui-tour.mjs
+
+      - name: Collect server logs
+        if: always()
+        env:
+          OUTPUT_DIR: ${{ runner.temp }}/deploy-test
+        run: |
+          mkdir -p "$OUTPUT_DIR/logs"
+          redact() { sed -E 's/token=[A-Za-z0-9_-]+/token=<redacted>/g'; }
+          sudo journalctl -u remote.futrx --no-pager | redact > "$OUTPUT_DIR/logs/remote.log" || true
+          sudo journalctl -u caddy --no-pager > "$OUTPUT_DIR/logs/caddy.log" || true
+          sudo lxc list > "$OUTPUT_DIR/logs/lxc-list.txt" 2>&1 || true
+          { df -h; echo; free -m; } > "$OUTPUT_DIR/logs/resources.txt"
+
+      - name: Add the report to the run summary
+        if: always()
+        env:
+          OUTPUT_DIR: ${{ runner.temp }}/deploy-test
+        run: |
+          cat "$OUTPUT_DIR/report.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null ||
+            echo "No report: the tour did not run." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deploy-test
+          path: ${{ runner.temp }}/deploy-test
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
+
+  report:
+    needs: install-and-tour
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      id-token: write
+    uses: ./.github/workflows/deploy-report.yml
+    with:
+      result: ${{ needs.install-and-tour.result }}

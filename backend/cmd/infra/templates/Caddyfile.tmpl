@@ -9,6 +9,9 @@
 # application gateway validates sessions and project membership itself.
 
 {
+    {{- if .LocalHTTPS }}
+    default_bind 127.0.0.1 {{.BridgeIP}}
+    {{- end }}
     # Email used for Let's Encrypt ACME registration. Set to a real address
     # if you want renewal-failure emails from LE.
     # email you@example.com
