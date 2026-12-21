@@ -40,8 +40,6 @@ type installer struct {
 	console host.Console
 	// options are the parsed installer options.
 	options installOptions
-	// localHTTPS confines the deploy test's HTTPS listeners to loopback and LXD.
-	localHTTPS bool
 	// root prefixes every system path; "/" outside tests.
 	root string
 	// dns checks the public A record and detects the server's address.
@@ -66,6 +64,10 @@ type installer struct {
 	sleep func(time.Duration)
 }
 
+// localHostname is reserved for --local. The systemd unit's BASE_URL
+// carries this choice across infrastructure updates.
+const localHostname = "remote.internal"
+
 // installOptions are what infra/install.sh, an update, or an older release's
 // hand-off asks the installer to converge. The flags they render
 // (selectedArgs) are a cross-release contract.
@@ -86,6 +88,8 @@ type installOptions struct {
 	// googleClientSecret pairs with googleClientID. It arrives in the
 	// environment, never in argv.
 	googleClientSecret string
+	// local configures private DNS, listeners and certificate trust.
+	local bool
 	// skipDNSCheck skips the public DNS check.
 	skipDNSCheck bool
 	// rebuildBaseImage rebuilds the base image even when it is published.
@@ -121,7 +125,7 @@ var basePackages = []string{"git", "curl", "ca-certificates", "gnupg", "jq", "tm
 var ipv4HealUnits = []string{"lxc-ipv4-heal.service", "lxc-ipv4-heal.timer"}
 
 // installUsage is the install help text.
-const installUsage = `Usage: remote-infra install --hostname=<host> --install-dir=<dir> [options]
+const installUsage = `Usage: remote-infra install (--hostname=<host> | --local) --install-dir=<dir> [options]
 
 Converges the host after infra/install.sh has bootstrapped it. Unless
 --selected is given, it first selects the release (--checkout-ref, or the
@@ -131,6 +135,7 @@ selected release's own remote-infra. A release that predates remote-infra
 that release's own installer.
 
 Options:
+  --local                    use remote.internal and trust the local Caddy CA
   --service-port=<port>      backend loopback port (default 7682)
   --checkout-ref=<ref>       release tag or 40-character candidate SHA
   --os-id=<id>               /etc/os-release ID (read from the host when absent)
@@ -205,10 +210,18 @@ func runInstall(ctx context.Context, args []string) error {
 func parseInstallOptions(args []string, secret string) (installOptions, error) {
 	parsed, err := parseArguments(args, argumentSpec{
 		values: []string{"hostname", "install-dir", "service-port", "checkout-ref", "os-id", "google-client-id"},
-		flags:  []string{"skip-dns-check", "rebuild-base-image", "selected"},
+		flags:  []string{"local", "skip-dns-check", "rebuild-base-image", "selected"},
 	}, 1)
 	if err != nil {
 		return installOptions{}, err
+	}
+	if parsed.flags["local"] {
+		if _, ok := parsed.values["hostname"]; ok {
+			return installOptions{}, errors.New("--local cannot be combined with --hostname")
+		}
+		parsed.values["hostname"] = localHostname
+	} else if strings.EqualFold(parsed.values["hostname"], localHostname) {
+		return installOptions{}, fmt.Errorf("use --local to install %s", localHostname)
 	}
 	if err := requireValues(parsed, "hostname", "install-dir"); err != nil {
 		return installOptions{}, err
@@ -224,7 +237,8 @@ func parseInstallOptions(args []string, secret string) (installOptions, error) {
 		osID:               parsed.values["os-id"],
 		googleClientID:     parsed.values["google-client-id"],
 		googleClientSecret: secret,
-		skipDNSCheck:       parsed.flags["skip-dns-check"],
+		local:              parsed.flags["local"],
+		skipDNSCheck:       parsed.flags["skip-dns-check"] || parsed.flags["local"],
 		rebuildBaseImage:   parsed.flags["rebuild-base-image"],
 		selected:           parsed.flags["selected"],
 	}
@@ -259,7 +273,6 @@ func newInstaller(r host.Runner, console host.Console, options installOptions, r
 		runner:         r,
 		console:        console,
 		options:        options,
-		localHTTPS:     os.Getenv("FUTRX_LOCAL_HTTPS") == "1",
 		root:           root,
 		dns:            network.NewPublicDNS(),
 		health:         health.New(os.Stderr),
@@ -288,6 +301,9 @@ func aptShim(installDir string) []string {
 
 // Run converges the host, then prints the summary.
 func (i *installer) Run(ctx context.Context) error {
+	if i.options.local && !systemd.NewUnit(i.runner, "systemd-resolved").IsActive(ctx) {
+		return i.fail(nil, "--local requires an active systemd-resolved service for private DNS.")
+	}
 	if err := i.installBootUnits(ctx); err != nil {
 		return err
 	}
@@ -308,11 +324,18 @@ func (i *installer) Run(ctx context.Context) error {
 	if err := i.startBackend(ctx, values); err != nil {
 		return err
 	}
+	if i.options.local {
+		if err := i.caddySite.CheckLocal(ctx, values.Hostname); err != nil {
+			return i.fail(err, "Local HTTPS failed. Check that the host uses systemd-resolved for DNS.")
+		}
+	}
 	if err := i.ensureBaseImage(ctx); err != nil {
 		return err
 	}
-	if err := i.sshd.Apply(ctx); err != nil {
-		return i.fail(err, "SSH hardening failed.")
+	if !i.options.local {
+		if err := i.sshd.Apply(ctx); err != nil {
+			return i.fail(err, "SSH hardening failed.")
+		}
 	}
 	if err := i.installIPv4Heal(ctx, values); err != nil {
 		return err
@@ -335,6 +358,13 @@ func (i *installer) Run(ctx context.Context) error {
 func (i *installer) installBootUnits(ctx context.Context) error {
 	values := i.templateValues()
 	i.console.Step("Rendering boot units")
+	if values.LocalHTTPS {
+		// The bridge address may not exist when Caddy first starts at boot.
+		path := filepath.Join(systemdUnitDir, "caddy.service.d", "remote-local.conf")
+		if err := i.renderFile("caddy-local.conf", values, path, 0o644); err != nil {
+			return i.fail(err, "Could not configure Caddy startup for local HTTPS.")
+		}
+	}
 	if err := i.renderFile(forwardUnit, values, filepath.Join(systemdUnitDir, forwardUnit), 0o644); err != nil {
 		return i.fail(err, "Could not render %s.", forwardUnit)
 	}
@@ -405,6 +435,11 @@ func (i *installer) convergeHostDependencies(ctx context.Context) (templateValue
 	if err := i.apt.Install(ctx, basePackages...); err != nil {
 		return values, i.fail(err, "Base package installation failed.")
 	}
+	if i.options.local && desktopUser() != "" {
+		if err := i.apt.Install(ctx, "libnss3-tools"); err != nil {
+			return values, i.fail(err, "Could not install certutil for local HTTPS.")
+		}
+	}
 	// Several dev servers starting at once produce a short RSS spike a
 	// swapless box cannot survive. Provision swap before the memory-heavy
 	// builds below. Some hosts cannot have swap at all (swapon is refused
@@ -457,7 +492,9 @@ func (i *installer) convergeHostDependencies(ctx context.Context) (templateValue
 		missing = "missing"
 	}
 	i.console.Step("Configuring %s DNS: %s → %s", values.Bridge, values.Hostname, missing)
-	if err := network.NewBridgeDNS(i.runner).Ensure(ctx, values.Bridge, values.Hostname, values.BridgeIP); err != nil {
+	bridgeDNS := network.NewBridgeDNS(i.runner)
+	bridgeDNS.Wildcard = i.options.local
+	if err := bridgeDNS.Ensure(ctx, values.Bridge, values.Hostname, values.BridgeIP); err != nil {
 		return values, i.fail(err, "Container API DNS setup failed; stopping host convergence.")
 	}
 	i.console.OK("bridge DNS resolves %s only to %s", values.Hostname, values.BridgeIP)
@@ -477,10 +514,14 @@ func (i *installer) convergeHostDependencies(ctx context.Context) (templateValue
 
 // checkPorts refuses listeners that conflict with Caddy.
 func (i *installer) checkPorts(ctx context.Context) error {
-	i.console.Step("Checking ports 80 + 443 are free (or held by Caddy)")
+	ports := []string{"80", "443"}
+	if i.options.local {
+		ports = []string{"443"}
+	}
+	i.console.Step("Checking Caddy ports %s", strings.Join(ports, ", "))
 	listening, _ := i.runner.Output(ctx, host.Cmd("ss", "-tlnp"))
-	for _, port := range []string{"80", "443"} {
-		owner := portConflict(listening, port, i.localHTTPS)
+	for _, port := range ports {
+		owner := portConflict(listening, port, i.options.local)
 		if owner == "" {
 			continue
 		}
@@ -488,7 +529,7 @@ func (i *installer) checkPorts(ctx context.Context) error {
 		i.console.Errorf("\n  %s\n\n  Free the address Caddy needs, then re-run the installer. Inspect listeners with:\n    sudo ss -tlnp | grep ':%s '\n", owner, port)
 		return exitStatus(1)
 	}
-	i.console.OK("ports 80 + 443 OK")
+	i.console.OK("Caddy ports OK")
 	return nil
 }
 
@@ -588,7 +629,23 @@ func (i *installer) applyCaddyfile(ctx context.Context, values templateValues) e
 	if err := i.caddySite.Apply(ctx, rendered); err != nil {
 		return i.fail(err, "Caddy configuration failed.")
 	}
+	if values.LocalHTTPS {
+		i.console.Step("Trusting Caddy's local certificate authority on this machine")
+		if err := i.caddySite.TrustLocal(ctx, desktopUser()); err != nil {
+			return i.fail(err, "Could not trust the local certificate authority.")
+		}
+	}
 	return nil
+}
+
+// desktopUser is the user who invoked sudo, if any. Service updates and
+// direct root installs have no desktop profile to configure.
+func desktopUser() string {
+	user := os.Getenv("SUDO_USER")
+	if user == "root" {
+		return ""
+	}
+	return user
 }
 
 // startBackend installs the backend's launcher, profile and unit, applies host
@@ -693,14 +750,17 @@ func (i *installer) openUFW(ctx context.Context, bridge string) {
 	if !strings.Contains(status, "Status: active") {
 		return
 	}
-	i.console.Step("Opening UFW for 80 + 443 and %s", bridge)
-	for _, rule := range [][]string{
-		{"allow", "80/tcp"},
-		{"allow", "443/tcp"},
-		{"allow", "in", "on", bridge},
-		{"route", "allow", "in", "on", bridge},
-		{"route", "allow", "out", "on", bridge},
-	} {
+	i.console.Step("Configuring UFW for Caddy and %s", bridge)
+	var rules [][]string
+	if !i.options.local {
+		rules = append(rules, []string{"allow", "80/tcp"}, []string{"allow", "443/tcp"})
+	}
+	rules = append(rules,
+		[]string{"allow", "in", "on", bridge},
+		[]string{"route", "allow", "in", "on", bridge},
+		[]string{"route", "allow", "out", "on", bridge},
+	)
+	for _, rule := range rules {
 		if _, err := i.runner.Output(ctx, host.Cmd("ufw", rule...)); err != nil {
 			i.console.Warn("ufw %s failed: %v", strings.Join(rule, " "), err)
 		}
@@ -805,6 +865,13 @@ func (i *installer) installIPv4Heal(ctx context.Context, values templateValues) 
 // printSummary prints where the installation is and what to do next.
 func (i *installer) printSummary(authNote string) {
 	hostname := i.options.hostname
+	if i.options.local {
+		i.console.Printf("\nRemote installed locally at https://%s (this host and its LXD bridge).\n", hostname)
+		i.console.Printf("Run sudo remote setup-token and open the printed setup link on this machine.\n")
+		i.console.Printf("Create the administrator account and connect a coding agent.\n")
+		i.console.Printf("Apps use *.%s and previews use *.dev.%s. Restart open clients to load the local CA.\n", hostname, hostname)
+		return
+	}
 	i.console.Printf(`
 ═══════════════════════════════════════════════════════════════
  ✓ Installed at:  %[1]s
@@ -876,7 +943,7 @@ func (i *installer) templateValues() templateValues {
 		HostnameRegexp: hostnameRegexp(i.options.hostname),
 		InstallDir:     i.options.installDir,
 		ServicePort:    i.options.servicePort,
-		LocalHTTPS:     i.localHTTPS,
+		LocalHTTPS:     i.options.local,
 		Bridge:         lxd.Bridge,
 		HostCLIBinDir:  filepath.Join(i.hostCLIPrefix(), "bin"),
 	}
@@ -958,9 +1025,13 @@ func humanSize(size int64) string {
 // the install subcommand, every option, --checkout-ref=ref and --selected.
 // The secret is not among them; handoffEnv carries it.
 func (o installOptions) selectedArgs(ref string) []string {
+	target := "--hostname=" + o.hostname
+	if o.local {
+		target = "--local"
+	}
 	args := []string{
 		"install",
-		"--hostname=" + o.hostname,
+		target,
 		"--install-dir=" + o.installDir,
 		"--service-port=" + o.servicePort,
 		"--os-id=" + o.osID,
@@ -991,6 +1062,9 @@ func (o installOptions) needsSelection() bool {
 // runs that release's own installer instead. That installer only selects a
 // full commit SHA, so the command names the resolved commit.
 func (o installOptions) legacyHandoff(selection release.Selection) (shellHandoff, error) {
+	if o.local {
+		return shellHandoff{}, fmt.Errorf("%s does not support --local", selection.Ref)
+	}
 	command := fmt.Sprintf("curl -fsSL %s/%s/infra/install.sh | sudo bash -s -- %s --ref=%s",
 		legacyInstallerBaseURL, selection.Commit, shellquote.Quote(o.hostname), selection.Commit)
 	if o.skipDNSCheck {

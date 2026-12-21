@@ -252,6 +252,8 @@ The project computer is the capability boundary: agents can install tools, run s
 
 ## Quick start
 
+To use Remote on the same Linux machine without public DNS, follow [Run Remote locally](docs/03-self-hosting/05-run-locally.md). The steps below cover a public server.
+
 ### What you need
 
 - A fresh Ubuntu or Debian server

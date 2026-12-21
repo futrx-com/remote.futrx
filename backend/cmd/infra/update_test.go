@@ -350,3 +350,19 @@ func TestOptionsRejectAnIPAddressAsHostname(t *testing.T) {
 		}
 	}
 }
+
+func TestInfrastructureUpdatePreservesLocalMode(t *testing.T) {
+	f := newUpdateFixture(t)
+	writeFile(t, f.unit, "[Service]\nEnvironment=BASE_URL=https://remote.internal\n", 0o644)
+	u, _, _ := f.updater(t, updateOptions{kind: release.KindInfrastructure, skipWorkspaces: true})
+	if err := u.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !f.steps.install.local || f.steps.install.hostname != localHostname {
+		t.Fatalf("local update lost its mode: %+v", f.steps.install)
+	}
+	u.options.hostname = "public.example.com"
+	if _, err := u.hostname(); err == nil {
+		t.Fatal("local installation could become public during update")
+	}
+}

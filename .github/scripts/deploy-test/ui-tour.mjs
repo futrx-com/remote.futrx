@@ -272,7 +272,6 @@ async function run() {
 async function newPage(viewport, storageState) {
   const context = await browser.newContext({
     ...VIEWPORTS[viewport],
-    ignoreHTTPSErrors: true,
     locale: "en-US",
     timezoneId: "UTC",
     storageState,

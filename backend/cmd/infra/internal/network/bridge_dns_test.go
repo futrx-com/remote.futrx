@@ -200,3 +200,22 @@ func TestBridgeIPv4StripsPrefix(t *testing.T) {
 		t.Fatalf("BridgeIPv4 on failure = %q", got)
 	}
 }
+
+func TestBridgeDNSWildcardIsLocalOnly(t *testing.T) {
+	bridge := newFakeBridge(t)
+	bridge.state = customDNSMasq
+	dns := bridge.dns()
+	for _, wildcard := range []bool{true, true, false} {
+		dns.Wildcard = wildcard
+		if err := dns.Ensure(t.Context(), "lxdbr0", "remote.example.com", "10.8.0.1"); err != nil {
+			t.Fatal(err)
+		}
+		block := "local=/remote.example.com/\naddress=/remote.example.com/10.8.0.1\n"
+		if strings.Contains(bridge.state, block) != wildcard || !strings.HasPrefix(bridge.state, customDNSMasq) {
+			t.Fatalf("wildcard=%v: %s", wildcard, bridge.state)
+		}
+	}
+	if bridge.sets != 2 {
+		t.Fatalf("expected two config changes, got %d", bridge.sets)
+	}
+}

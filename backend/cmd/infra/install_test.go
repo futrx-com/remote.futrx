@@ -277,7 +277,6 @@ func TestLocalHTTPSCoexistsWithRunnerProxy(t *testing.T) {
 	f := newInstallFixture(t)
 	f.runner.On("ss -tlnp").Return(listener + "\n")
 	options := installOptions{skipDNSCheck: true, checkoutRef: "0.30.0"}
-	t.Setenv("FUTRX_LOCAL_HTTPS", "")
 	normal := f.installer(options)
 	if err := normal.checkPorts(t.Context()); err == nil {
 		t.Fatal("a normal install needs all HTTPS addresses, even with --skip-dns-check")
@@ -286,13 +285,62 @@ func TestLocalHTTPSCoexistsWithRunnerProxy(t *testing.T) {
 	if err != nil || strings.Contains(string(config), "default_bind") {
 		t.Fatalf("unexpected public Caddyfile: %v\n%s", err, config)
 	}
-	t.Setenv("FUTRX_LOCAL_HTTPS", "1")
+	t.Setenv("SUDO_USER", "alice")
+	options, err = parseInstallOptions([]string{"--local", "--install-dir=" + f.install}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	options, err = parseInstallOptions(options.selectedArgs("0.30.0")[1:], "")
+	if err != nil || !options.local || !options.selected || !options.skipDNSCheck || options.hostname != "remote.internal" {
+		t.Fatalf("local hand-off: %+v, %v", options, err)
+	}
+	f.dns.records = nil
+	r := f.runner
+	r.On("systemctl is-active --quiet systemd-resolved")
+	r.On("dig @10.1.2.1 remote.internal. A").Return(";; status: NOERROR,\nremote.internal. 0 IN A 10.1.2.1\n")
+	r.On("dig @10.1.2.1 remote.internal. AAAA").Return(";; status: NOERROR,\n")
+	r.Have("ufw")
+	r.On("ufw")
+	r.On("ufw status").Return("Status: active\n")
+	r.On("caddy trust")
+	r.On("runuser -u caddy -- cat").Return("public root")
+	r.On("runuser -u alice -- sh -ec")
+	r.On("curl --noproxy")
 	if err := f.installer(options).Run(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	local := readFile(t, filepath.Join(f.root, "etc/caddy/Caddyfile"))
-	if !strings.Contains(local, "default_bind 127.0.0.1 10.1.2.1\n") {
-		t.Fatalf("expected localhost and the LXD bridge in Caddyfile:\n%s", local)
+	for _, want := range []string{"default_bind 127.0.0.1 10.1.2.1\n", "local_certs", "auto_https disable_redirects", "skip_install_trust", "*.remote.internal {", "*.dev.remote.internal {", "forward_auth"} {
+		if !strings.Contains(local, want) {
+			t.Errorf("missing %q in local Caddyfile", want)
+		}
+	}
+	if strings.Contains(local, "on_demand") || r.Ran("sshd") || r.Ran("ufw allow 80") || r.Ran("ufw allow 443") {
+		t.Fatal("local installation enabled a public server setting")
+	}
+	if got := readFile(t, filepath.Join(f.root, resolvedDropInPath)); !strings.Contains(got, "DNS=10.1.2.1\nDomains=~lxd ~remote.internal\n") {
+		t.Errorf("local DNS routes: %s", got)
+	}
+	if got := readFile(t, filepath.Join(f.root, systemdUnitDir, "caddy.service.d/remote-local.conf")); !strings.Contains(got, "Restart=on-failure") {
+		t.Errorf("Caddy startup: %s", got)
+	}
+	calls := strings.Join(r.Calls(), "\n")
+	for _, want := range []string{"ufw allow in on lxdbr0", "caddy trust", "runuser -u alice -- sh", "address=/remote.internal/10.1.2.1", "-f https://remote.internal/", "https://app--example.remote.internal/", "https://example--5173.dev.remote.internal/"} {
+		if !strings.Contains(calls, want) {
+			t.Errorf("missing command containing %q", want)
+		}
+	}
+}
+
+func TestLocalInstallRequiresExplicitModeAndResolver(t *testing.T) {
+	f := newInstallFixture(t)
+	for _, args := range [][]string{{"--local", "--hostname=remote.example.com"}, {"--hostname=remote.internal"}} {
+		if _, err := parseInstallOptions(append(args, "--install-dir="+f.install), ""); err == nil {
+			t.Errorf("accepted %v", args)
+		}
+	}
+	if err := f.installer(installOptions{local: true, hostname: localHostname}).Run(t.Context()); err == nil || f.runner.Ran("/usr/bin/apt-get") {
+		t.Fatal("missing systemd-resolved should stop the installation early")
 	}
 }
 

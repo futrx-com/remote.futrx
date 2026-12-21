@@ -272,6 +272,7 @@ func (u updater) converge(ctx context.Context, ref string) error {
 	u.environment.apply()
 	install := installOptions{
 		hostname:         hostname,
+		local:            hostname == localHostname,
 		installDir:       u.installDir,
 		servicePort:      u.servicePort,
 		checkoutRef:      ref,
@@ -309,10 +310,14 @@ func (u updater) converge(ctx context.Context, ref string) error {
 // the backend's unit. During a rename migration only the legacy unit may
 // exist yet.
 func (u updater) hostname() (string, error) {
+	hostname, ok := installation.HostnameFromUnits(u.unitPaths...)
 	if u.options.hostname != "" {
+		if (hostname == localHostname) != (u.options.hostname == localHostname) {
+			return "", errors.New("an update cannot switch between local and public installations")
+		}
 		return u.options.hostname, nil
 	}
-	if hostname, ok := installation.HostnameFromUnits(u.unitPaths...); ok {
+	if ok {
 		return hostname, nil
 	}
 	u.console.Errorf("could not detect hostname from %s or %s — pass it explicitly:\n", u.unitPaths[0], u.unitPaths[1])

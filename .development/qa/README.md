@@ -38,9 +38,11 @@ rule enabled. After changing the Worker, run `npm ci`, `node --test` and
 Changing the tour viewport dimensions also requires updating the Worker's
 PNG size checks.
 
-The test script sets `FUTRX_LOCAL_HTTPS=1` for the installer. Caddy serves
-HTTPS on `127.0.0.1` and the LXD bridge so the runner's outbound proxy can
-keep `127.0.0.2:443`. Normal installations still use all interfaces.
+The workflow runs the [local installer](../../docs/03-self-hosting/05-run-locally.md)
+with `--local`. The installer verifies DNS and trusted HTTPS for the main
+site and both wildcard domains. The workflow checks Caddy's listeners and
+runs the tour with certificate verification enabled. Removing the runner's
+preinstalled Node is specific to the disposable machine.
 
 A placeholder Kimi login opens the workspace, so it does not test agent
 replies. Nor does it test public DNS, Let's Encrypt certificates, Google
