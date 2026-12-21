@@ -54,7 +54,10 @@ export function Workspace({
       : palette.dark;
   return (
     <MobileThemeProvider value={theme}>
-      <slots.Providers session={state.session} userSettings={state.userSettings}>
+      <slots.Providers
+        session={state.session}
+        userSettings={state.userSettings}
+      >
         <View
           style={[
             { flex: 1 },

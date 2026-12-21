@@ -62,7 +62,10 @@ export function HarnessRunSettings({
                 onClick={() => setSelected(p.provider)}
                 className={`flex shrink-0 items-center gap-2.5 rounded-md border px-3 py-2.5 text-left ${chosen ? "border-accent-blue/30 bg-accent-blue/10 text-ink-50" : "border-transparent text-ink-200 hover:bg-tint"}`}
               >
-                <ProviderIcon provider={p.provider} className="h-5 w-5 shrink-0" />
+                <ProviderIcon
+                  provider={p.provider}
+                  className="h-5 w-5 shrink-0"
+                />
                 <span className="min-w-0 break-words text-[13px] font-medium">
                   {p.label}
                 </span>

@@ -82,9 +82,7 @@ export function UserMessage({
         )}
         {/* Who sent it and what can be done with it stay quiet until asked
             for; touch screens, with no hover, always show them. */}
-        <Div
-          className="flex max-w-full items-center gap-1"
-        >
+        <Div className="flex max-w-full items-center gap-1">
           <Span className="min-w-0 pr-1 text-xs text-ink-400">
             {userEmail || "Unknown user"}
           </Span>

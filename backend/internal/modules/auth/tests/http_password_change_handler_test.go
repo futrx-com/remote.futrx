@@ -97,7 +97,7 @@ func newPasswordHTTPFixture(t *testing.T) *passwordHTTPFixture {
 	f := &passwordHTTPFixture{root: root, store: &passwordHTTPAuthStore{Store: storage.New(root)}, registry: &passwordHTTPRegistry{SessionRegistryStore: registry}, factors: &passwordHTTPFactors{TwoFactorStore: factor}}
 	f.auth = f.newService(t)
 	mux := http.NewServeMux()
-	transport.New(f.auth).RegisterRoutes(mux)
+	transport.New(f.auth, nil).RegisterRoutes(mux)
 	mux.Handle("/api/projects", coremiddleware.NewAuth(transport.NewSessions(f.auth)).Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })))
 	f.jar = newCookieJar(mux)
 	rec := f.jar.do(t, http.MethodPost, "/auth/local/claim", map[string]string{"email": passwordHTTPEmail, "password": passwordHTTPCurrent, "setupToken": setupTokenFor(t, f.auth)})

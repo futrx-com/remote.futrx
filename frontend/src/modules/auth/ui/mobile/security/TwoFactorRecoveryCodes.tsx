@@ -25,9 +25,7 @@ export function TwoFactorRecoveryCodes({
             key={code}
             className="w-[48%] rounded border border-line bg-inset px-2 py-1"
           >
-            <Span className="font-mono text-[12.5px] text-ink-100">
-              {code}
-            </Span>
+            <Span className="font-mono text-[12.5px] text-ink-100">{code}</Span>
           </Div>
         ))}
       </Div>

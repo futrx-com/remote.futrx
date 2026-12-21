@@ -5,12 +5,7 @@ import { useTableData } from "@/modules/chat/hooks/useTableData.ts";
 import { type ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
-import {
-  ChevronDown,
-  Code,
-  Maximize,
-  Minimize,
-} from "@/core/ui/web/icons.tsx";
+import { ChevronDown, Code, Maximize, Minimize } from "@/core/ui/web/icons.tsx";
 import { CopyButton } from "@/modules/chat/ui/web/messages/CopyButton.tsx";
 
 /** A row-number column only needs to be as wide as its numbers. */

@@ -46,7 +46,9 @@
     "notifications": { "imports": ["NotificationSettings"] },
     "permissions": { "imports": ["PermissionsSettings", "SettingsNotice"] },
     "security": { "imports": ["SecuritySettings"] },
-    "updates": { "imports": ["UpdatesSettings", "SettingsNotice", "AppUpdates"] },
+    "updates": {
+      "imports": ["UpdatesSettings", "SettingsNotice", "AppUpdates"]
+    },
     "usage": { "imports": ["UsageSettings"] },
     "users": { "imports": ["UsersPanel", "GoogleOAuthSettings"] }
   },

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"net/http"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/futrx-com/remote.futrx.com/internal/core/config"
 	"time"
 
 	coremiddleware "github.com/futrx-com/remote.futrx.com/internal/core/transport/middleware"
@@ -24,7 +27,9 @@ type userDirectoryAdapter struct {
 // newAuthRoutes returns the auth module's routes: signing in and out, the
 // session status, and the account security settings.
 func newAuthRoutes(authService *authservice.Service) *authtransport.Handler {
-	return authtransport.New(authService)
+	keyContext := oidc.ClientContext(context.Background(), &http.Client{Timeout: 10 * time.Second})
+	clientID, clientSecret := config.AppleOAuthCredentials()
+	return authtransport.New(authService, authservice.NewAppleAuthenticator(keyContext, authService.BaseURL(), clientID, clientSecret))
 }
 
 // newAuthMiddleware returns the auth middleware, which reads the browser

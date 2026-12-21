@@ -4,11 +4,7 @@ import type {
   TurnTally,
 } from "@/modules/chat/models/turnInsight.ts";
 import { useNow } from "@/core/hooks/useNow.ts";
-import {
-  ChevronDown,
-  Loader,
-  MessageSquare,
-} from "@/core/ui/web/icons.tsx";
+import { ChevronDown, Loader, MessageSquare } from "@/core/ui/web/icons.tsx";
 
 const disclosureClass =
   "inline-flex min-h-11 max-w-full items-center gap-2 rounded-md text-start text-[13px] leading-5 text-ink-300 hover:text-ink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue";

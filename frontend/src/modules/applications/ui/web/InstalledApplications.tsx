@@ -10,14 +10,7 @@ import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts"
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.tsx";
-import {
-  Check,
-  Eye,
-  Play,
-  Square,
-  Trash,
-  X,
-} from "@/core/ui/web/icons.tsx";
+import { Check, Eye, Play, Square, Trash, X } from "@/core/ui/web/icons.tsx";
 import { AppIcon } from "@/modules/applications/ui/web/AppIcon.tsx";
 
 import { IconButton } from "@/core/ui/web/IconButton.tsx";

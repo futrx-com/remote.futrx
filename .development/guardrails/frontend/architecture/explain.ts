@@ -120,9 +120,11 @@ const ENTRIES: Entry[] = [
   },
 
   {
-    pattern: /^cross-module imports must use hooks, models, or constants \((.+)\)$/,
+    pattern:
+      /^cross-module imports must use hooks, models, or constants \((.+)\)$/,
     section: "Core",
-    quote: "A module uses another module through its hooks, models, or constants.",
+    quote:
+      "A module uses another module through its hooks, models, or constants.",
     explain: ([, target]) => ({
       title: `Direct import from another feature's implementation: ${target}`,
       why: "Each feature owns its implementation. Other modules use its public interfaces.",
@@ -130,7 +132,8 @@ const ENTRIES: Entry[] = [
     }),
   },
   {
-    pattern: /^(?:web screen must be registered as a lazy route|web router is missing|lazy route import.*)$/,
+    pattern:
+      /^(?:web screen must be registered as a lazy route|web router is missing|lazy route import.*)$/,
     section: "Entry points and pages",
     quote: "Register them as lazy route components in the web router.",
     explain: ([message]) => ({
@@ -226,8 +229,7 @@ const ENTRIES: Entry[] = [
   {
     pattern: /^module layout: (\S+) breaks the flat layer$/,
     section: "Entry points and pages",
-    quote:
-      "Module layers other than `ui/` are flat.",
+    quote: "Module layers other than `ui/` are flat.",
     explain: ([, path]) => ({
       title: `Folder inside a flat layer: \`${path}\``,
       why: "A module's layers other than `ui/` hold files only, told apart by their suffix.",

@@ -246,7 +246,7 @@ func TestAuthRoutesMatchTheGolden(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	authtransport.New(authService).RegisterRoutes(mux)
+	authtransport.New(authService, nil).RegisterRoutes(mux)
 	newPreviewAccessRoutes(previewaccessservice.New(authService, nil)).RegisterRoutes(mux)
 	server := newAuthMiddleware(authService).RequireLocalAdminSetup(authService.LocalAdminConfigured).Wrap(mux)
 

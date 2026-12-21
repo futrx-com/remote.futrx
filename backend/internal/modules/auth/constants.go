@@ -117,3 +117,11 @@ const (
 	SessionsDir  = "sessions"
 	TwoFactorDir = "twofactor"
 )
+
+// Apple OAuth endpoints, cookie scope, and sign-in attempt lifetime.
+const (
+	AppleIssuer       = "https://appleid.apple.com"
+	AppleStateCookie  = "__Secure-remote_apple_state"
+	AppleCallbackPath = "/auth/apple/callback"
+	AppleAttemptTTL   = 10 * time.Minute
+)

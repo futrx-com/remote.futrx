@@ -299,7 +299,12 @@ function SubagentToolDetails({
           </Span>
         )}
         {response.loading && (
-          <Div className="animate-spin"><IcoOf as={Loader} className="h-3 w-3 flex-none animate-spin text-ink-400" /></Div>
+          <Div className="animate-spin">
+            <IcoOf
+              as={Loader}
+              className="h-3 w-3 flex-none animate-spin text-ink-400"
+            />
+          </Div>
         )}
         <Span
           className={`flex-none text-[10px] ${tool.isError ? "text-accent-red" : "text-ink-400"}`}

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/core/errors/apiError.ts";
-import { applicationsService, projectApplicationsService } from "@/modules/applications/services/applicationsService.ts";
+import {
+  applicationsService,
+  projectApplicationsService,
+} from "@/modules/applications/services/applicationsService.ts";
 import { API_RESPONSE_STATUS } from "@/core/constants/api.ts";
 import type {
   AppCredentials,
@@ -408,10 +411,14 @@ export function useProjectApplications({
       id
         ? {
             list: () => projectApplicationsService.listApplications(id),
-            install: (req) => projectApplicationsService.installApplication(id, req),
-            installations: () => projectApplicationsService.applicationInstallations(id),
-            start: (appId) => projectApplicationsService.startApplication(id, appId),
-            stop: (appId) => projectApplicationsService.stopApplication(id, appId),
+            install: (req) =>
+              projectApplicationsService.installApplication(id, req),
+            installations: () =>
+              projectApplicationsService.applicationInstallations(id),
+            start: (appId) =>
+              projectApplicationsService.startApplication(id, appId),
+            stop: (appId) =>
+              projectApplicationsService.stopApplication(id, appId),
             setPort: (appId, port) =>
               projectApplicationsService.setApplicationPort(id, appId, port),
             uninstall: (appId) =>

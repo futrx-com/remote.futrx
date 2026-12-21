@@ -1,7 +1,4 @@
-import {
-  IconButton,
-  type IconButtonProps,
-} from "@/core/ui/web/IconButton.tsx";
+import { IconButton, type IconButtonProps } from "@/core/ui/web/IconButton.tsx";
 import { X } from "@/core/ui/web/icons.tsx";
 
 /** The X that dismisses a modal, drawer or overlay. */

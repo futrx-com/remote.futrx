@@ -35,55 +35,65 @@ export function LiveRunCard({
           accessibilityState={{ expanded: open }}
           onClick={onToggle}
         >
-        {activity.waiting ? (
+          {activity.waiting ? (
+            <IcoOf
+              as={MessageSquare}
+              className="mt-0.5 h-4 w-4 flex-none text-accent-yellow"
+            />
+          ) : (
+            <Div className="animate-spin">
+              <IcoOf
+                as={Loader}
+                className="mt-0.5 h-4 w-4 flex-none text-accent-blue"
+              />
+            </Div>
+          )}
+          <Span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <Span className="min-w-0 font-medium text-ink-100">
+              {activity.label}
+            </Span>
+            {/* Keep the ticking duration out of live announcements. */}
+            <Span className="text-xs tabular-nums text-ink-300">
+              {turnPresentationService.duration(now - startedAt)}
+              {steps > 0 && ` · ${steps} ${steps === 1 ? "step" : "steps"}`}
+            </Span>
+          </Span>
           <IcoOf
-            as={MessageSquare}
-            className="mt-0.5 h-4 w-4 flex-none text-accent-yellow"
-          />
-        ) : (
-          <Div className="animate-spin"><IcoOf as={Loader} className="mt-0.5 h-4 w-4 flex-none text-accent-blue" /></Div>
-        )}
-        <Span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <Span className="min-w-0 font-medium text-ink-100">
-            {activity.label}
-          </Span>
-          {/* Keep the ticking duration out of live announcements. */}
-          <Span className="text-xs tabular-nums text-ink-300">
-            {turnPresentationService.duration(now - startedAt)}
-            {steps > 0 && ` · ${steps} ${steps === 1 ? "step" : "steps"}`}
-          </Span>
-        </Span>
-        <IcoOf
             as={ChevronDown}
             className={`h-3.5 w-3.5 flex-none ${open ? "rotate-180" : ""}`}
           />
         </Button>
       ) : (
         <Div className="flex items-center gap-2 py-1 text-[13px] leading-5">
-        {activity.waiting ? (
-          <IcoOf
-            as={MessageSquare}
-            className="mt-0.5 h-4 w-4 flex-none text-accent-yellow"
-          />
-        ) : (
-          <Div className="animate-spin"><IcoOf as={Loader} className="mt-0.5 h-4 w-4 flex-none text-accent-blue" /></Div>
-        )}
-        <Span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <Span className="min-w-0 font-medium text-ink-100">
-            {activity.label}
+          {activity.waiting ? (
+            <IcoOf
+              as={MessageSquare}
+              className="mt-0.5 h-4 w-4 flex-none text-accent-yellow"
+            />
+          ) : (
+            <Div className="animate-spin">
+              <IcoOf
+                as={Loader}
+                className="mt-0.5 h-4 w-4 flex-none text-accent-blue"
+              />
+            </Div>
+          )}
+          <Span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <Span className="min-w-0 font-medium text-ink-100">
+              {activity.label}
+            </Span>
+            {/* Keep the ticking duration out of live announcements. */}
+            <Span className="text-xs tabular-nums text-ink-300">
+              {turnPresentationService.duration(now - startedAt)}
+              {steps > 0 && ` · ${steps} ${steps === 1 ? "step" : "steps"}`}
+            </Span>
           </Span>
-          {/* Keep the ticking duration out of live announcements. */}
-          <Span className="text-xs tabular-nums text-ink-300">
-            {turnPresentationService.duration(now - startedAt)}
-            {steps > 0 && ` · ${steps} ${steps === 1 ? "step" : "steps"}`}
-          </Span>
-        </Span>
-        {onToggle && (
-          <IcoOf
-            as={ChevronDown}
-            className={`h-3.5 w-3.5 flex-none ${open ? "rotate-180" : ""}`}
-          />
-        )}
+          {onToggle && (
+            <IcoOf
+              as={ChevronDown}
+              className={`h-3.5 w-3.5 flex-none ${open ? "rotate-180" : ""}`}
+            />
+          )}
         </Div>
       )}
       <Span className="sr-only" accessibilityRole="summary">
@@ -123,7 +133,10 @@ export function WorkedRunCard({
     >
       <Span className="inline-flex items-center gap-1.5 tabular-nums">
         {label}
-        <IcoOf as={ChevronDown} className={`h-3.5 w-3.5 flex-none ${open ? "rotate-180" : ""}`} />
+        <IcoOf
+          as={ChevronDown}
+          className={`h-3.5 w-3.5 flex-none ${open ? "rotate-180" : ""}`}
+        />
       </Span>
       <Span className="flex flex-wrap items-baseline gap-x-3 text-xs tabular-nums">
         {tallies.length > 0 && (

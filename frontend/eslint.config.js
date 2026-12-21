@@ -49,8 +49,17 @@ export default tseslint.config(
     languageOptions: { parser: tseslint.parser },
     plugins: { boundaries },
     settings: {
-      "import/resolver": { typescript: { project: ["config/web/tsconfig.json", "config/mobile/tsconfig.json"] } },
-      "boundaries/dependency-nodes": ["import", "export", "dynamic-import", "require"],
+      "import/resolver": {
+        typescript: {
+          project: ["config/web/tsconfig.json", "config/mobile/tsconfig.json"],
+        },
+      },
+      "boundaries/dependency-nodes": [
+        "import",
+        "export",
+        "dynamic-import",
+        "require",
+      ],
       "boundaries/files": [
         { category: "app-ui", pattern: "src/{main,App}.web.tsx" },
       ],

@@ -109,3 +109,8 @@ func envInt(key string, def int) int {
 	}
 	return parsed
 }
+
+// AppleOAuthCredentials reads the optional Apple sign-in credentials.
+func AppleOAuthCredentials() (clientID, clientSecret string) {
+	return os.Getenv("REMOTE_APPLE_CLIENT_ID"), os.Getenv("REMOTE_APPLE_CLIENT_SECRET")
+}

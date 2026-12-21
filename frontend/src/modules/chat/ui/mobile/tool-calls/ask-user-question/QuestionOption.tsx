@@ -19,9 +19,7 @@ export function QuestionOption({
     <Button
       onClick={onClick}
       className={`text-left rounded-md border px-3 py-2.5 min-h-12 ${
-        active
-          ? "border-accent-blue bg-accent-blue/15"
-          : "border-line bg-tint"
+        active ? "border-accent-blue bg-accent-blue/15" : "border-line bg-tint"
       }`}
     >
       <Div className="flex items-start gap-2">

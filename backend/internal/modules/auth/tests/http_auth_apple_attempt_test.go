@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,15 +9,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/modules/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/auth/transport"
 )
 
 func TestAppleAttemptRequiresPairingCodeAndPollSecret(t *testing.T) {
-	t.Setenv("REMOTE_APPLE_CLIENT_ID", "com.example.remote")
-	t.Setenv("REMOTE_APPLE_CLIENT_SECRET", "test-client-secret")
 	svc, _ := newTestServiceWithLocalAdmin(t)
 	mux := http.NewServeMux()
-	transport.New(svc).RegisterRoutes(mux)
+	transport.New(svc, service.NewAppleAuthenticator(context.Background(), svc.BaseURL(), "com.example.remote", "test-client-secret")).RegisterRoutes(mux)
 
 	serve := func(req *http.Request) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()

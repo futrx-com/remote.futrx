@@ -78,7 +78,9 @@ export async function layoutProblems(): Promise<string[]> {
   for (const name of await moduleNames()) {
     const base = join(SOURCE_ROOT, "modules", name);
     for (const layer of REQUIRED_LAYERS) {
-      if (!statSync(join(base, layer), { throwIfNoEntry: false })?.isDirectory())
+      if (
+        !statSync(join(base, layer), { throwIfNoEntry: false })?.isDirectory()
+      )
         problems.push(`modules/${name}/${layer} is missing`);
     }
     if (!existsSync(join(base, "README.md")))
@@ -89,7 +91,10 @@ export async function layoutProblems(): Promise<string[]> {
     }
     for (const layer of FLAT_LAYERS) {
       if (layer === "tests") continue;
-      if (!statSync(join(base, layer), { throwIfNoEntry: false })?.isDirectory()) continue;
+      if (
+        !statSync(join(base, layer), { throwIfNoEntry: false })?.isDirectory()
+      )
+        continue;
       for (const entry of await readdir(join(base, layer), {
         withFileTypes: true,
       })) {
@@ -124,8 +129,12 @@ export async function layoutProblems(): Promise<string[]> {
       const areaRoot = segments.length === 2;
       if (
         (areaRoot && !entry.isDirectory()) ||
-        (!areaRoot && !uiRoot && !testRoot && path !== `screens/${segments[1]}/README.md`)
-      ) problems.push(`${path} belongs under its screen area's ui/ or tests/`);
+        (!areaRoot &&
+          !uiRoot &&
+          !testRoot &&
+          path !== `screens/${segments[1]}/README.md`)
+      )
+        problems.push(`${path} belongs under its screen area's ui/ or tests/`);
     }
     if (entry.isDirectory()) {
       if (segments[0] === "modules" && entry.name === "utils" && !testRoot)
@@ -136,7 +145,9 @@ export async function layoutProblems(): Promise<string[]> {
         for (const platform of PLATFORMS) {
           const directory = join(SOURCE_ROOT, path, platform);
           if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory())
-            problems.push(`${path}/${platform} is a missing UI platform folder`);
+            problems.push(
+              `${path}/${platform} is a missing UI platform folder`,
+            );
         }
         const empty = await Promise.all(
           PLATFORMS.map(async (platform) =>
@@ -148,7 +159,9 @@ export async function layoutProblems(): Promise<string[]> {
           ),
         );
         if (empty.every(Boolean))
-          problems.push(`${path} is empty: every platform folder holds only .gitkeep`);
+          problems.push(
+            `${path} is empty: every platform folder holds only .gitkeep`,
+          );
       }
       if (
         PLATFORMS.some((platform) => platform === entry.name) &&
@@ -157,16 +170,17 @@ export async function layoutProblems(): Promise<string[]> {
         problems.push(`${path} is a platform folder outside UI`);
     } else {
       if (
-        segments[0] === "screens" && platform &&
-        entry.name !== "screen.tsx" && /^(?:Screen|index)\.tsx$/.test(entry.name)
-      ) problems.push(`${path} must use screen.tsx for a parent screen`);
+        segments[0] === "screens" &&
+        platform &&
+        entry.name !== "screen.tsx" &&
+        /^(?:Screen|index)\.tsx$/.test(entry.name)
+      )
+        problems.push(`${path} must use screen.tsx for a parent screen`);
       if (TEST_FILE.test(entry.name) && !testRoot)
         problems.push(`${path} is a test file outside a tests directory`);
       if (uiRoot && !platform)
         problems.push(`${path} is a UI file outside a platform folder`);
-      if (
-        uiRoot && /\.(web|mobile|desktop)(?=\.|$)/.test(entry.name)
-      )
+      if (uiRoot && /\.(web|mobile|desktop)(?=\.|$)/.test(entry.name))
         problems.push(`${path} has a UI platform suffix`);
     }
   }
@@ -241,7 +255,9 @@ export async function locatedViolations(): Promise<
     for (const { specifier, node } of allImports(file.module)) {
       if (
         layer === "services" &&
-        /^(react|react-dom|react-native|react-router|react-router-dom|zustand)(\/|$)/.test(specifier)
+        /^(react|react-dom|react-native|react-router|react-router-dom|zustand)(\/|$)/.test(
+          specifier,
+        )
       ) {
         add(`services stay free of ${specifier}`, node);
       }
@@ -261,22 +277,39 @@ export async function locatedViolations(): Promise<
       const [targetRoot, targetOwner, targetLayer] = target.split("/");
       const [root, owner] = file.segments;
       if (inlineType) {
-        const dependencyLayer = targetRoot === "core" ? targetOwner : targetLayer;
+        const dependencyLayer =
+          targetRoot === "core" ? targetOwner : targetLayer;
         if (
-          (layer === "ui" && ["services", "state", "transport"].includes(dependencyLayer)) ||
+          (layer === "ui" &&
+            ["services", "state", "transport"].includes(dependencyLayer)) ||
           (layer === "hooks" && dependencyLayer === "transport") ||
-          (layer === "services" && ["state", "ui", "hooks", "layouts"].includes(dependencyLayer))
-        ) add(`${layer} cannot use an inline type import from ${dependencyLayer} (${target})`, node);
+          (layer === "services" &&
+            ["state", "ui", "hooks", "layouts"].includes(dependencyLayer))
+        )
+          add(
+            `${layer} cannot use an inline type import from ${dependencyLayer} (${target})`,
+            node,
+          );
         if (
-          root === "core" && targetRoot === "modules" &&
+          root === "core" &&
+          targetRoot === "modules" &&
           !["layouts", "providers"].includes(owner)
-        ) add(`shared core layers never import feature modules (${target})`, node);
+        )
+          add(
+            `shared core layers never import feature modules (${target})`,
+            node,
+          );
       }
       if (
-        root === "modules" && targetRoot === "modules" && owner !== targetOwner &&
+        root === "modules" &&
+        targetRoot === "modules" &&
+        owner !== targetOwner &&
         !["hooks", "models", "constants"].includes(targetLayer)
       ) {
-        add(`cross-module imports must use hooks, models, or constants (${target})`, node);
+        add(
+          `cross-module imports must use hooks, models, or constants (${target})`,
+          node,
+        );
       }
       if (sharedSeam || !to || to === from) continue;
       add(
@@ -293,11 +326,13 @@ export async function locatedViolations(): Promise<
         !ts.isImportDeclaration(statement) ||
         !ts.isStringLiteral(statement.moduleSpecifier) ||
         statement.moduleSpecifier.text !== "react"
-      ) continue;
+      )
+        continue;
       const clause = statement.importClause;
       if (clause?.name) reactNamespaces.add(clause.name.text);
       const bindings = clause?.namedBindings;
-      if (bindings && ts.isNamespaceImport(bindings)) reactNamespaces.add(bindings.name.text);
+      if (bindings && ts.isNamespaceImport(bindings))
+        reactNamespaces.add(bindings.name.text);
       if (bindings && ts.isNamedImports(bindings))
         for (const binding of bindings.elements)
           if ((binding.propertyName ?? binding.name).text === "createContext")
@@ -309,7 +344,8 @@ export async function locatedViolations(): Promise<
       }
       if (
         ts.isCallExpression(node) &&
-        ((ts.isIdentifier(node.expression) && contextFactories.has(node.expression.text)) ||
+        ((ts.isIdentifier(node.expression) &&
+          contextFactories.has(node.expression.text)) ||
           (ts.isPropertyAccessExpression(node.expression) &&
             node.expression.name.text === "createContext" &&
             ts.isIdentifier(node.expression.expression) &&
@@ -324,11 +360,15 @@ export async function locatedViolations(): Promise<
   }
   const router = files.find((file) => file.path === "router.web.tsx");
   if (router)
-    out.push(...checkWebRoutes(router.module, files, (specifier) =>
-      resolveImport(paths, router.path, specifier, "web")?.target ?? null,
-    ));
-  else
-    out.push({ entry: "router.web.tsx: web router is missing", line: null });
+    out.push(
+      ...checkWebRoutes(
+        router.module,
+        files,
+        (specifier) =>
+          resolveImport(paths, router.path, specifier, "web")?.target ?? null,
+      ),
+    );
+  else out.push({ entry: "router.web.tsx: web router is missing", line: null });
   return out;
 }
 
@@ -349,8 +389,10 @@ function serviceState(
   for (const statement of module.statements)
     if (ts.isVariableStatement(statement))
       for (const declaration of statement.declarationList.declarations)
-        if (ts.isIdentifier(declaration.name)) moduleBindings.add(declaration.name.text);
-  const mutatingMethod = /^(set|add|delete|clear|push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)$/;
+        if (ts.isIdentifier(declaration.name))
+          moduleBindings.add(declaration.name.text);
+  const mutatingMethod =
+    /^(set|add|delete|clear|push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)$/;
   const findMutations = (node: ts.Node): void => {
     if (
       ts.isCallExpression(node) &&
@@ -358,8 +400,10 @@ function serviceState(
       mutatingMethod.test(node.expression.name.text)
     ) {
       const receiver = node.expression.expression;
-      if (ts.isPropertyAccessExpression(receiver) &&
-          receiver.expression.kind === ts.SyntaxKind.ThisKeyword)
+      if (
+        ts.isPropertyAccessExpression(receiver) &&
+        receiver.expression.kind === ts.SyntaxKind.ThisKeyword
+      )
         mutated.add(receiver.name.text);
       if (ts.isIdentifier(receiver) && moduleBindings.has(receiver.text))
         found.push({ name: receiver.text, node });
@@ -507,7 +551,9 @@ export function resolveImport(
 export function allImports(
   module: ts.SourceFile,
 ): { specifier: string; node: ts.Node; inlineType?: boolean }[] {
-  const found: { specifier: string; node: ts.Node; inlineType?: boolean }[] = [...imports(module)];
+  const found: { specifier: string; node: ts.Node; inlineType?: boolean }[] = [
+    ...imports(module),
+  ];
   const visit = (node: ts.Node): void => {
     let argument: ts.Node | undefined;
     if (
@@ -520,7 +566,11 @@ export function allImports(
     else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
       argument = node.argument.literal;
     if (argument && ts.isStringLiteral(argument))
-      found.push({ specifier: argument.text, node: argument, inlineType: ts.isImportTypeNode(node) });
+      found.push({
+        specifier: argument.text,
+        node: argument,
+        inlineType: ts.isImportTypeNode(node),
+      });
     ts.forEachChild(node, visit);
   };
   visit(module);

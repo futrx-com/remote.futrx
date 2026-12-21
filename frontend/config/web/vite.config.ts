@@ -20,9 +20,7 @@ export default defineConfig({
       ".tsx",
       ".json",
     ],
-    alias: [
-      { find: "@", replacement: resolve(__dirname, "../../src") },
-    ],
+    alias: [{ find: "@", replacement: resolve(__dirname, "../../src") }],
   },
   build: {
     outDir: resolve(__dirname, "../../../backend/public"),

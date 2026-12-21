@@ -6,16 +6,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 // Load the actual TSX and its imports without a browser or a second JSX setup.
 const server = await createServer({
-  server: { middlewareMode: true, hmr: false },
+  server: { middlewareMode: true, ws: false },
   logLevel: "error",
 });
 afterAll(() => server.close());
 const { ThreadHeader } = await server.ssrLoadModule(
-  "/src/modules/chat/ui/web/header/ThreadHeader.tsx",
+  "/src/core/layouts/chat/ThreadHeader.web.tsx",
 );
 
 const { WorkspaceActions } = await server.ssrLoadModule(
-  "/src/modules/chat/ui/web/header/WorkspaceActions.tsx",
+  "/src/core/layouts/chat/WorkspaceActions.web.tsx",
 );
 
 test("chat header exposes shortcuts and keeps search accessible without a keyboard", () => {

@@ -55,7 +55,9 @@ export function Section({
           )}
         </div>
         {action}
-        {loading && <Loader className="w-4 h-4 mt-2 text-ink-300 animate-spin" />}
+        {loading && (
+          <Loader className="w-4 h-4 mt-2 text-ink-300 animate-spin" />
+        )}
       </header>
       {padded ? <div className="p-3 space-y-3">{children}</div> : children}
     </section>

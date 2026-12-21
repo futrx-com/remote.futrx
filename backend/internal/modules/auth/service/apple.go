@@ -4,23 +4,21 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"strings"
-	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/auth"
 	"golang.org/x/oauth2"
 )
 
-const appleIssuer = "https://appleid.apple.com"
-
+// AppleAuthenticator verifies Apple identities and completes sign-in.
 type AppleAuthenticator struct {
 	config   oauth2.Config
 	verifier *oidc.IDTokenVerifier
 }
 
-func NewAppleAuthenticator(baseURL, clientID, clientSecret string) *AppleAuthenticator {
+// NewAppleAuthenticator configures Apple OAuth when credentials and HTTPS are available.
+func NewAppleAuthenticator(keyContext context.Context, baseURL, clientID, clientSecret string) *AppleAuthenticator {
 	if !strings.HasPrefix(baseURL, "https://") || clientID == "" || clientSecret == "" {
 		return nil
 	}
@@ -29,21 +27,22 @@ func NewAppleAuthenticator(baseURL, clientID, clientSecret string) *AppleAuthent
 		config: oauth2.Config{
 			ClientID:     clientID,
 			ClientSecret: clientSecret,
-			RedirectURL:  baseURL + "/auth/apple/callback",
+			RedirectURL:  baseURL + auth.AppleCallbackPath,
 			Scopes:       []string{"email"},
 			Endpoint: oauth2.Endpoint{
-				AuthURL:   appleIssuer + "/auth/authorize",
-				TokenURL:  appleIssuer + "/auth/token",
+				AuthURL:   auth.AppleIssuer + "/auth/authorize",
+				TokenURL:  auth.AppleIssuer + "/auth/token",
 				AuthStyle: oauth2.AuthStyleInParams,
 			},
 		},
-		verifier: oidc.NewVerifier(appleIssuer,
-			oidc.NewRemoteKeySet(oidc.ClientContext(context.Background(), &http.Client{Timeout: 10 * time.Second}), appleIssuer+"/auth/keys"),
+		verifier: oidc.NewVerifier(auth.AppleIssuer,
+			oidc.NewRemoteKeySet(keyContext, auth.AppleIssuer+"/auth/keys"),
 			&oidc.Config{ClientID: clientID, SupportedSigningAlgs: []string{oidc.RS256}},
 		),
 	}
 }
 
+// AuthorizationURL builds the Apple authorization redirect.
 func (a *AppleAuthenticator) AuthorizationURL(state, nonce string) string {
 	return a.config.AuthCodeURL(state,
 		oauth2.SetAuthURLParam("response_mode", "form_post"),
@@ -51,6 +50,7 @@ func (a *AppleAuthenticator) AuthorizationURL(state, nonce string) string {
 	)
 }
 
+// CompleteLogin verifies the identity and applies local access rules.
 func (a *AppleAuthenticator) CompleteLogin(ctx context.Context, s *Service, code, nonce, ip, userAgent string) (LoginResult, error) {
 	token, err := a.config.Exchange(ctx, code)
 	if err != nil {

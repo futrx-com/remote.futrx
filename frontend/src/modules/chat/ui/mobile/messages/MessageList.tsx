@@ -160,7 +160,11 @@ export function MessageList({
               disabled={loadingOlder}
               className="inline-flex h-8 items-center gap-2 rounded-control px-3 text-[12px] text-ink-400"
             >
-              {loadingOlder && <Div className="animate-spin"><IcoOf as={Loader} className="size-3.5" /></Div>}
+              {loadingOlder && (
+                <Div className="animate-spin">
+                  <IcoOf as={Loader} className="size-3.5" />
+                </Div>
+              )}
               {hiddenCount > 0
                 ? `Show ${Math.min(hiddenCount, LOAD_MORE_BLOCKS)} older ${plural(Math.min(hiddenCount, LOAD_MORE_BLOCKS), "message")}`
                 : loadingOlder
@@ -216,7 +220,11 @@ export function MessageList({
               disabled={loadingNewer}
               className="inline-flex h-8 items-center gap-2 rounded-control px-3 text-[12px] text-ink-400"
             >
-              {loadingNewer && <Div className="animate-spin"><IcoOf as={Loader} className="size-3.5" /></Div>}
+              {loadingNewer && (
+                <Div className="animate-spin">
+                  <IcoOf as={Loader} className="size-3.5" />
+                </Div>
+              )}
               {loadingNewer ? "Loading newer messages" : "Load newer messages"}
             </Button>
           </Div>

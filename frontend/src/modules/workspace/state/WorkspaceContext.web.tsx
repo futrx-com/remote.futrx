@@ -85,9 +85,12 @@ export function WorkspaceProvider({
     [settings, agentAuth.providers, activateNewChat, chatOperations],
   );
 
-  const deleteChat = useCallback(async (chatId: string) => {
-    await chatOperations.delete(chatId);
-  }, [chatOperations]);
+  const deleteChat = useCallback(
+    async (chatId: string) => {
+      await chatOperations.delete(chatId);
+    },
+    [chatOperations],
+  );
 
   const forkChat = useCallback(
     async (chatId: string): Promise<ChatMeta> => {
@@ -116,9 +119,12 @@ export function WorkspaceProvider({
     [capabilityUserId, projectOperations],
   );
 
-  const reorderProjects = useCallback(async (projectIds: string[]) => {
-    await projectOperations.reorder(projectIds);
-  }, [projectOperations]);
+  const reorderProjects = useCallback(
+    async (projectIds: string[]) => {
+      await projectOperations.reorder(projectIds);
+    },
+    [projectOperations],
+  );
 
   ////////////////
   // Effects

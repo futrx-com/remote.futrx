@@ -1,7 +1,4 @@
-import {
-  IconButton,
-  type IconButtonProps,
-} from "@/core/ui/web/IconButton.tsx";
+import { IconButton, type IconButtonProps } from "@/core/ui/web/IconButton.tsx";
 import { X } from "@/core/ui/web/icons.tsx";
 
 /** The row-level X that removes, revokes or deletes the item beside it. */

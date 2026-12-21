@@ -32,9 +32,7 @@ export function TwoFactorEnrollForm({
             Scan with your authenticator app, or enter this secret manually:
           </Span>
           <Div className="rounded border border-line bg-inset px-2.5 py-2">
-            <Span className="text-[11.5px] text-ink-100">
-              {secret}
-            </Span>
+            <Span className="text-[11.5px] text-ink-100">{secret}</Span>
           </Div>
         </Div>
       </Div>

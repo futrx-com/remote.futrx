@@ -71,7 +71,9 @@ export function AccountSelection({
                           disabled={disabled}
                           onChange={() => editor.toggle(key)}
                         />
-                        <span className="break-words min-w-0">{account.label}</span>
+                        <span className="break-words min-w-0">
+                          {account.label}
+                        </span>
                         {disabled && (
                           <span
                             className="ml-auto truncate text-[11px]"

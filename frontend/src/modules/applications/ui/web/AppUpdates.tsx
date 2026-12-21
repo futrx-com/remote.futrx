@@ -55,7 +55,9 @@ export function AppUpdates() {
               className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
             >
               <div className="min-w-0 break-words">
-                <h3 className="text-[13px] font-medium text-ink-100">{app.name}</h3>
+                <h3 className="text-[13px] font-medium text-ink-100">
+                  {app.name}
+                </h3>
                 {app.localVersion && (
                   <p className="mt-0.5 text-xs text-ink-300">
                     Installed version {app.localVersion}

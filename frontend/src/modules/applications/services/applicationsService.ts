@@ -21,4 +21,7 @@ export const applicationsService = {
   uninstall: applicationsApi.uninstall.bind(applicationsApi),
 };
 
-export const projectApplicationsService = { ...projectAppsApi, ...projectApplicationsApi };
+export const projectApplicationsService = {
+  ...projectAppsApi,
+  ...projectApplicationsApi,
+};

@@ -72,7 +72,12 @@ export function ToolShell({
         )}
         <Span className="flex-1" />
         {running || loadingResponse ? (
-          <Div className="animate-spin"><IcoOf as={Loader} className="h-3.5 w-3.5 flex-none animate-spin text-ink-400" /></Div>
+          <Div className="animate-spin">
+            <IcoOf
+              as={Loader}
+              className="h-3.5 w-3.5 flex-none animate-spin text-ink-400"
+            />
+          </Div>
         ) : isError ? (
           <IcoOf
             as={AlertCircle}

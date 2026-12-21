@@ -2,7 +2,6 @@ package transport
 
 import (
 	"net/http"
-	"os"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/auth/service"
 )
@@ -22,11 +21,11 @@ type Handler struct {
 
 // New returns a Handler for svc. The password and second-factor routes share
 // one failed-attempt limiter.
-func New(svc *service.Service) *Handler {
+func New(svc *service.Service, provider *service.AppleAuthenticator) *Handler {
 	loginLimiter := newLocalLoginLimiter()
 	var apple *appleLoginHandler
-	if provider := service.NewAppleAuthenticator(svc.BaseURL(), os.Getenv("REMOTE_APPLE_CLIENT_ID"), os.Getenv("REMOTE_APPLE_CLIENT_SECRET")); provider != nil {
-		apple = &appleLoginHandler{service: svc, provider: provider}
+	if provider != nil {
+		apple = &appleLoginHandler{service: svc, provider: provider, confirmation: newAppleConfirmation()}
 	}
 	return &Handler{
 		appleLogin:   apple,

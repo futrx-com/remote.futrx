@@ -134,9 +134,7 @@ export function AuditLogSettings({
               <Button
                 className={action}
                 onClick={() =>
-                  window.location.assign(
-                    endpoint(origin(), exportUrl),
-                  )
+                  window.location.assign(endpoint(origin(), exportUrl))
                 }
               >
                 <Ico name="Download" className="h-3.5 w-3.5" />

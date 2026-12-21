@@ -1,12 +1,6 @@
 import { type ComponentType } from "react";
 import type { ProjectSettingsTab } from "@/core/models/routes.ts";
-import {
-  Info,
-  Key,
-  Server,
-  Settings,
-  Users,
-} from "@/core/ui/web/icons.tsx";
+import { Info, Key, Server, Settings, Users } from "@/core/ui/web/icons.tsx";
 
 /** Project settings tabs in navigation order. */
 export const PROJECT_SETTINGS_TABS: Array<{
