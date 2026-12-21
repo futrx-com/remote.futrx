@@ -18,6 +18,7 @@
 //   OUTPUT_DIR             where to write screenshots (default: screenshots)
 import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { lookup } from "node:dns/promises";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
@@ -75,8 +76,53 @@ const failures = [];
 /** The page the tour is on, for a screenshot of whatever stopped it. */
 let currentPage;
 
-const browser = await chromium.launch();
+// Probe all three HTTPS origins before opening the one-time setup URL.
+// The app and preview have no project yet. An auth redirect or 4xx is fine.
+async function checkOrigins(browser, hosts) {
+  const page = await browser.newPage();
+  try {
+    for (const host of hosts) {
+      const response = await page.goto(`https://${host}/`, {
+        waitUntil: "commit",
+      });
+      if (!response || response.status() >= 500) {
+        throw new Error(`Unable to reach ${host} (HTTP ${response?.status()})`);
+      }
+      console.log(`Chromium verified HTTPS for ${host}`);
+    }
+  } finally {
+    await page.close();
+  }
+}
+
+let browser = await chromium.launch();
 try {
+  if (process.env.GITHUB_ACTIONS && baseURL === "https://remote.internal") {
+    const hosts = [
+      "remote.internal",
+      "app--example.remote.internal",
+      "example--5173.dev.remote.internal",
+    ];
+    try {
+      await checkOrigins(browser, hosts);
+    } catch (error) {
+      if (!error.message.includes("net::ERR_NAME_NOT_RESOLVED")) throw error;
+      // Some hosted runners use a DNS proxy. When Chromium's own resolver
+      // misses the private zone, require Linux to resolve every name. Keep
+      // the original origins, SNI and normal certificate verification.
+      console.warn("Retrying Chromium with the host resolver's answers");
+      const rules = [];
+      for (const host of hosts) {
+        const { address } = await lookup(host, { family: 4 });
+        rules.push(`MAP ${host} ${address}`);
+      }
+      await browser.close();
+      browser = await chromium.launch({
+        args: [`--host-resolver-rules=${rules.join(",")}`],
+      });
+      await checkOrigins(browser, hosts);
+    }
+  }
   await run();
 } catch (error) {
   failures.push(`Stopped early: ${error.message.split("\n")[0]}`);

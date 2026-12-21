@@ -41,8 +41,10 @@ PNG size checks.
 The workflow runs the [local installer](../../docs/03-self-hosting/05-run-locally.md)
 with `--local`. The installer verifies DNS and trusted HTTPS for the main
 site and both wildcard domains. The workflow checks Caddy's listeners and
-runs the tour with certificate verification enabled. Removing the runner's
-preinstalled Node is specific to the disposable machine.
+opens all three origins in Chromium before the tour. If Chromium fails to
+resolve a name, the test retries with Linux's DNS answers for the three names.
+The test still requires working host DNS and trusted certificates. Removing
+the runner's preinstalled Node is specific to the disposable machine.
 
 A placeholder Kimi login opens the workspace, so it does not test agent
 replies. Nor does it test public DNS, Let's Encrypt certificates, Google

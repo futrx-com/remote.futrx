@@ -43,6 +43,6 @@ These addresses stay local. Sharing a link does not give another device access.
 
 ## Troubleshooting
 
-- **Name not found.** Run `getent ahostsv4 remote.internal` and `getent ahostsv4 demo--5173.dev.remote.internal`. Both should show the bridge address from `sudo lxc network get lxdbr0 ipv4.address`. Check that your DNS settings use `systemd-resolved` and that a VPN or proxy is not intercepting these names.
+- **Name not found.** Run `getent ahostsv4 remote.internal` and `getent ahostsv4 demo--5173.dev.remote.internal`. Both should show the bridge address from `sudo lxc network get lxdbr0 ipv4.address`. Check that your DNS settings use `systemd-resolved` and that a VPN or proxy is not intercepting these names. If both lookups work but the client cannot find the site, check whether it uses a separate DNS provider and switch it to the system resolver.
 - **Certificate warning.** Restart the client and try `curl -I https://remote.internal`. The installer trusts the CA in the system store and, when run with `sudo`, the invoking user's Chromium NSS database. If curl works but a client uses a separate trust store, import only the public certificate from `/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt` in that client. Keep certificate verification enabled.
 - **Connection refused.** Check `systemctl status caddy remote.futrx` and `sudo journalctl -u caddy -n 30`. Confirm port 443 is available on loopback and the LXD bridge.
