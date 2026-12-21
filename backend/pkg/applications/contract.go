@@ -1,17 +1,13 @@
-// Package applications is the contract an installable application's Go backend is
-// written against.
+// Package applications defines the contract between Remote and a host backend.
 //
-// An application ships a backend/api/ Go entry point and may keep supporting
-// host packages beside it under backend/ (for example backend/lifecycle/). The
-// server compiles that host module and runs api as a separate process, talking
-// to it over hashicorp/go-plugin. The backend implements Backend; the SPA
-// reaches it through /api/applications/<instance>/backend/<path>, so a backend
-// author writes Go and gets an HTTP endpoint their ui/ extension can call.
+// The marketplace packages the compiled program as bin/host. Remote starts a
+// separate process for each active instance and communicates with it through
+// hashicorp/go-plugin. Browser extensions call the instance through
+// /api/applications/<instance>/backend/<path>.
 //
-// This package holds only the wire types and the interface. It has no
-// dependencies outside the standard library, so the service layer can speak
-// about backends without importing the RPC machinery — that lives in
-// pkg/applications/rpc, which is what a backend's main() calls.
+// This package defines the wire types and Backend interface using the standard
+// library. The host and the backend entry point use pkg/applications/rpc for
+// the transport.
 package applications
 
 // APIVersion is the version of this contract. A backend reports the version it

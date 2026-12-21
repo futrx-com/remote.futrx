@@ -1,94 +1,84 @@
-# Remote application capability selection
+# Architecture and capabilities
 
-Use this reference to translate requested behavior into the smallest package shape. Confirm exact schemas in the current repository documentation before writing files.
+Read the rules shipped in the private app checkout. Paths below are relative
+to that repository unless labeled as package paths. The chapter numbers refer
+to `docs/dev/installable-applications/` at the SDK's Core pin. Check both the
+loader contract and the stricter submission rules. A legacy layout that
+loads in Core can still fail review.
 
-## Package shape
+| Read under `.development/guardrails/` | When | Core chapters |
+| --- | --- | --- |
+| `application/README.md`, `coverage.md` | Every change | 01–03, 11, 13, 16–17 |
+| `backend/README.md` | Host, commands, events, agent features, permissions | 12, 15, 18, 25–26 |
+| `frontend/README.md`, `frontend/architecture.md`, `frontend/lifecycle.md`, `frontend/styling.md`, `frontend/accessibility.md`, `frontend/testing.md` | Browser and workspace contributions | 05–06, 08–10, 19, 23 |
+| `infrastructure/README.md` | Provisioning, services, ports, settings, cleanup | 04, 17, 21–22, 24 |
 
-```text
-<application>/
-  README.md
-  application.json
-  infra/
-    install.sh                  optional custom container provisioning
-  backend/
-    main.go                     optional host executable and composition root
-    api/                        optional request-handling package
-    lifecycle/                  optional publisher/subscriber ownership
-    container/                  optional programs built inside the target LXD container
-      main.go                   one binary named after the application ID, or
-      cmd/<binary>/main.go      explicitly named or multiple binaries
-  ui/                           optional browser extension
-    scripts/main.js
-    style/*.css
-    views/*.html
-    assets/*
-  skills/<skill>/SKILL.md       optional workflow published into projects
-```
+## Package boundaries
 
-The host backend and container programs are different build contexts. Do not add `go.mod`, `go.sum`, `go.work`, or `go.work.sum` to the host backend tree; Remote generates that module and excludes `backend/container/`. A container tree may use the separately documented container build behavior.
-
-## Map requirements to capabilities
-
-| User requirement | Select | Do not invent |
-|---|---|---|
-| Browser button, panel, popup, docked drawer, or contextual action | `ui/` | backend or container infrastructure when no server work exists |
-| Server-side computation or protected host operation called by the UI | `backend/main.go` plus `backend/api/` | LXD container, port, or service |
-| Command that must execute inside the project/application container | `backend/container/` | host backend unless the browser or Remote server must call it |
-| Long-running process inside a container | manifest `service`; usually a container-built or provisioned executable | a systemd unit written by `infra/install.sh` |
-| Custom account, directory, package, configuration, or state provisioning | idempotent `infra/install.sh` | generic service lifecycle already represented in the manifest |
-| Network listener that users or a host backend must reach | `port.internal` and only the needed port options | connection metadata or credentials unrelated to that listener |
-| Service readiness | `healthcheck` tied to the actual internal listener | a placeholder endpoint |
-| Configurable install value | `env[]`, consumed by installer, service, or backend | unused inputs |
-| Real connection credentials for a database/service | `connection`, mapped to real declared env values | user/password/database fields for an app with no such resources |
-| Host CLI downloaded for backend use | checksum-pinned `hostTools[]` | mutable or unverified downloads |
-| Business event emitted by the application | manifest `publishers[]` plus one typed lifecycle owner per publisher | an application-implemented runtime or publisher registration hook |
-| Consumption of another publisher's event | `subscriptions[]` plus `EventSubscriber` behavior | subscriptions merely to observe core lifecycle; core publishes its lifecycle automatically |
-| Agent workflow installed with the app | `skills/<name>/SKILL.md` | a project skill for behavior unrelated to the application |
-
-## Host backend boundaries
+Use exactly one package at `applications/<first character>/<id>/`. The ID
+matches the repository suffix and manifest, starts with a lowercase ASCII
+letter or digit and uses only lowercase letters, digits and dashes. Use
+regular files and directories only. Omit unused folders. The permitted
+package root contains the following entries.
 
 ```text
-backend/main.go
-  receives core Runtime
-  constructs concrete lifecycle publishers
-  injects their interfaces into api.New(...)
-  calls rpc.Serve or rpc.ServeWithRuntime
-
-backend/api/
-  implements Describe, Init, and Handle
-  owns routes and request/response translation
-  invokes injected business capabilities
-
-backend/lifecycle/<publisher>.go
-  owns the API-facing interface for that publisher
-  owns the concrete emitter
-  owns local publisher/event/version constants and payload construction
+application.json
+README.md
+backend/
+  main.go
+  internal/<domain>/
+  container/
+    cmd/<command>/main.go
+    internal/<domain>/
+infra/
+ui/
+skills/<name>/SKILL.md
+tests/
+docs/
 ```
 
-Multiple manifest publishers are multiple lifecycle owners, even when every concrete publisher receives the same core-owned `applications.EventEmitter`. Do not collapse them into a generic application publisher just to reduce constructor arguments.
+- Choose supported scopes and at least one real executable. Use a host for protected server work and a container command for operations inside the target container. A UI, installer, service or project skill can accompany the executable. Check each declared field against code and an observable result.
+- Authors submit source. The build compiles host and container programs separately for the target Linux architecture. Verified releases supply `bin/host` and/or `bin/container/<command>`. Remote caches the host executable and installs commands under `/usr/local/bin`. Never compile on the customer's server, commit binary outputs or mix source and executables in a release.
+- Skills, UI assets and provisioning files remain readable package files. Use `skills/<name>/SKILL.md` only for an app-specific project workflow. Check which runtime files the pinned tools ship. Do not rely on source, tests or unpublished side files being available at runtime.
 
-## Questions that justify clarification
+## Match the feature to its owner
 
-Ask the user only when the answer cannot be inferred and changes the product substantially, for example:
+| Need | Use |
+| --- | --- |
+| Project command | `backend/container/cmd/<command>/main.go` and a narrowly defined input/output contract |
+| Supervised container process | Manifest `service`, a real listener via `port.internal` when needed, and a matching `healthcheck`. Let Remote manage systemd and proxying. |
+| Custom provisioning | `infra/install.sh` plus tracked cleanup. Map real credentials through declared `env[]` and `connection` only when applicable. |
+| Protected host operation | `backend/main.go` and an internal domain. Use checksum-pinned `hostTools[]` for required host downloads. |
+| Workspace action, view or file opener | A public extension slot or opener in `ui/`. Use the project web route contract for separately served web content. |
+| Lifecycle notification or integration | Typed `publishers[]` or `subscriptions[]` with handlers. Remote already emits its own lifecycle events. |
 
-- global, project, or both scopes;
-- whether a process is one-shot or supervised;
-- whether data must survive stop, uninstall, or project deletion;
-- whether a UI action needs privileged server work;
-- the actual schema and audience of an event payload;
-- whether a value is a secret or ordinary configuration.
+## Go and access control
 
-Names, descriptions, sensible initial version strings, internal helper structure, and ordinary test placement usually do not require another question.
+- Use formatted Go throughout `backend/`. No scripts or embedded JavaScript. Keep executable files in `package main` with imports and `func main()` only. Container commands may declare the build stamp `var version`. Main wires dependencies and delegates behavior.
+- Put implementations under `backend/internal/<domain>/` or `backend/container/internal/<domain>/`. Name the package for its directory and responsibility, avoiding generic helpers or shared models. Keep operations, handlers, state, types and errors with their domain. Keep interfaces with the consumer and methods with their type.
+- Use imports such as `futrx.local/catalog/applications/<id>/backend/internal/files`, omitting the letter directory. No module or workspace files in the host tree. Use public `pkg/applications` on the host and `pkg/applicationtest` for host tests. No Core internals, cross-app imports, Remote imports in container code or imports across host and container. Cross that boundary through a command or protocol.
+- Wire `rpc.Serve` or `rpc.ServeWithRuntime` in host main. Implement `Describe`, `Init` and `Handle` with the owning domains. Validate input, path containment, installation and caller before privileged work. A backend can run with service privileges. Use `Request.Caller` supplied by Remote. Never trust browser identity, visibility or client-provided permissions.
+- Check target Core support for manifest permissions. Use a valid key segment for the app ID (no leading digit, consecutive dashes or trailing dash). When declared, Remote gates access via `project-use` or `platform-use`. Enforce finer actions in handlers with `req.Caller.Can("action")`. Test allowed and denied calls and cross-project isolation.
+- Declare real publishers in the manifest. Inject `Runtime.Events` in main. Keep each typed emitter, event identity, version and payload with the owning domain. Add subscriptions and subscriber behavior only for consumed events. Validate payloads, exclude secrets and test the trigger and emitted contract separately.
+- Enable `background`, `agentTurns` and `agentTools` independently as needed. Scope turns and commands to their installation and enforce authorization for agent calls too. Exercise stop, restart, duplicate work and failures.
 
-## Completion pressure test
+## UI
 
-Before handoff, account for every manifest field and folder:
+- Use native modules and the public extension API. Declare the entry as `ui/scripts/main.js` when explicit. Export a single `activate` function there. Wire registrations and delegate to features. Never import the entry from production code.
+- Use `ui/scripts/<lowercase-kebab-feature>/<role>.js`. Choose exact filenames from the SDK's allowed table. Put transport and backend calls in `api.js`, coordinate operations in a controller, render data and emit callbacks in a view. Keep state and validation pure. Keep DOM and views out of APIs, transport and controllers out of views.
+- Use literal relative imports resolving to packaged modules or JSON. Avoid cycles, private SPA internals, remote code, other apps and test dependencies. Keep optional templates in `ui/views/` and images in `ui/assets/`. Keep third-party distributions in `ui/vendor/` with their license and document provenance.
+- Register once. Mount synchronously with current scope, local state and immediate cleanup. Cancel pending work, ignore stale replies, disconnect observers and remove global listeners and timers. Test close, reopen and project switches during delayed requests.
+- Load styles from `ui/style/` via discovery or manifest. Avoid CSS imports and static inline styles. Scope selectors to an app ID or `remote-<id>` class, prefix keyframes and use theme tokens. Render untrusted data as text. Label controls and icon actions. Test focus, keyboard use, themes, narrow layouts and recovery after errors.
 
-- What real resource or behavior does it represent?
-- Which implementation consumes it?
-- How can a user or test observe it?
-- Who owns its lifecycle and cleanup?
-- Does uninstall remove it, intentionally leave it in a project container, or delete a dedicated global container?
-- Can any secret cross into logs, ordinary API responses, health output, or documentation?
+## Provisioning and cleanup
 
-Remove anything without a concrete answer.
+- Prefer manifest services, ports, health checks and pinned host tools. Declare only consumed inputs. Mark secrets, omit fictitious connection data and keep credentials out of defaults, arguments, logs, health responses, events and ordinary API output.
+- Use idempotent Bash hooks with a Bash shebang and `set -euo pipefail` before commands. Download to temporary files and verify pinned checksums before execution. Never pipe downloads into a shell. Keep JS and TS out of `infra/`, including inline code and archives. Use a readable gzip tar for payloads. Choose a payload or container Go commands, never both.
+- Custom install, preinstall or payload requires a nonempty `infra/uninstall.sh` and `"uninstall": "infra/uninstall.sh"` in the manifest. Record resources actually created. Handle partial installs and repeated cleanup. Preserve pre-existing users, packages, shared dependencies and project data.
+- Remote manages commands, markers, services and project skills. An upgrade can stop on locally modified files. Inspect conflicts before moving anything. Explicit uninstall removes tracked files even after local edits. Never recursively delete a skill directory. The project cleanup hook needs a running container. Global removal deletes the dedicated container without running that hook.
+
+## Tests and coverage
+
+- Keep all tests in the package's `tests/`. Put catalog and installer tests at its root. Mirror Go packages with `*_test.go` under `tests/backend/` and `tests/backend/container/`. Use the source package name or its external `_test` form. Run gofmt, check shell syntax with `bash -n` and run the SDK checks. Also test and vet a separate container module if present.
+- Mirror UI modules in `tests/ui/scripts/` with `.test.mjs` files. Put browser suites under `tests/ui/` and harnesses in `tests/ui/support/`. Browser coverage cannot replace Node unit coverage.
+- Each active layer needs **50% overall and 80% changed** independently. Host and container measure statements and changed blocks separately. UI measures script lines. Local checks compare edits to HEAD. After commit, check against the fetched PR base to include earlier commits. Fix uncovered behavior and exercise negative paths.

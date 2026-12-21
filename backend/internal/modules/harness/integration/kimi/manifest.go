@@ -26,15 +26,19 @@ import (
 //     earlier turn starts a fresh session.
 //   - Plan mode: Kimi refuses --plan with --prompt; its plan mode needs the
 //     interactive terminal.
-//   - Input beyond text and skills, MCP servers, and options: print mode
-//     takes one text prompt and no MCP configuration, and Remote offers no
-//     Kimi controls yet.
+//   - Input beyond text and skills and MCP servers: print mode
+//     takes one text prompt and no MCP configuration.
 //   - Quota: Kimi reports no plan limits headlessly.
 //   - Control over its own compaction: Kimi cannot turn it off, and reads
 //     its threshold (loop_control.compaction_trigger_ratio) only from
 //     config.toml, with no flag or variable a run could set.
 func manifest() adapter.Manifest {
 	return adapter.Manifest{
+		Options: adapter.OptionSet{{
+			Global: true, ID: optionDefaultModel, Label: "Default model alias", Type: adapter.OptionString, SessionBound: true,
+			Description: "Use a configured Kimi model alias when starting a chat without an explicit model. Leave blank to use the account default.",
+			Pattern:     `^[a-zA-Z0-9][a-zA-Z0-9._:\x2f@+\x2d]{0,255}$`,
+		}},
 		ID:                service.ProviderKimi,
 		Label:             "Kimi",
 		Scopes:            []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
@@ -59,10 +63,14 @@ func manifest() adapter.Manifest {
 				Timeout:      loginTimeout,
 				CodeTTL:      loginCodeTTL,
 			},
-			Credentials:   adapter.Credentials{Directory: credentialsDir, AuthPolicy: adapter.ManagedOAuth(), Env: []string{globalOAuthHost, globalBaseURL}, Settings: []string{configFile}},
+			Credentials: adapter.Credentials{
+				Directory: credentialsDir, AuthPolicy: adapter.ManagedOAuth(),
+				Env:      []string{globalOAuthHost, globalBaseURL, "KIMI_CODE_NO_AUTO_UPDATE=1"},
+				Settings: []string{configFile},
+			},
 			SavedAccounts: true,
 		}}},
-		Home:  adapter.Home{Dir: homeDir, EnvVar: homeVariable, Shared: []string{skillsDir}},
+		Home:  adapter.Home{ProjectScoped: true, Dir: homeDir, EnvVar: homeVariable, Shared: []string{skillsDir}},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{
 			{Root: adapter.SkillRootWorkspace, Path: ".kimi-code/" + skillsDir},

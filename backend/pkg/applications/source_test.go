@@ -8,9 +8,8 @@ import (
 	"testing"
 )
 
-// The embedded SDK is what backends compile against. A new file that is not in
-// the embed list would compile in this repository and fail on the server, so
-// the completeness of that list is the invariant worth pinning.
+// Development builds copy the embedded SDK into a temporary module. Missing
+// files can break those builds even when the SDK builds in this checkout.
 func TestSourceCoversEveryFile(t *testing.T) {
 	embedded := map[string]bool{}
 	if err := fs.WalkDir(Source(), ".", func(path string, entry fs.DirEntry, err error) error {

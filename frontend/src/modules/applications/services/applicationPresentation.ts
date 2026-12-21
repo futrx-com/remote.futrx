@@ -102,13 +102,8 @@ export function instanceSummary(
 }
 
 /**
- * A stopped copy whose app has since moved to a new version. An upload
- * re-provisions the copies that are running and leaves stopped ones alone, so
- * this is the one state where the version an instance holds and the version
- * the catalog offers can drift — and starting it is what closes the gap.
- *
- * Only apps that reach a container can be stale: a UI or backend extension
- * provisions nothing, so a version bump changes nothing to re-run.
+ * A stopped container copy catches up on its next start. Show the pending
+ * version when the catalog has changed since that copy was provisioned.
  */
 export function pendingUpgradeVersion(
   instance: AppInstance,
@@ -132,24 +127,37 @@ export function uninstallConsequence(
   instance: AppInstance,
   application: AppApplication | undefined,
 ): string {
-  if (!hasContainer(application)) {
+  // The installed copy can still own files dropped by a newer release.
+  const commands = application?.container || instance.containerBuildVersion;
+  const skills =
+    instance.scope === "project" &&
+    (application?.skills?.length || instance.managedSkills);
+  if (
+    !hasContainer(application) &&
+    !commands &&
+    !skills &&
+    !(instance.scope === "global" && instance.containerName)
+  ) {
     return `“${instance.name}” stops contributing to the interface, and any backend it runs is stopped and its data deleted. Nothing is removed from any container.`;
   }
-  // Infrastructure without a port has no host port to release; saying otherwise
-  // would promise the user something the uninstall does not do.
-  if (application && !hasPortBinding(application)) {
-    if (application.uninstall) {
-      return `“${instance.name}” is stopped and disabled in the project container, then its cleanup script removes application-owned packages and files.`;
-    }
-    return `“${instance.name}” is stopped and disabled in the project container. Installed packages and any data it wrote stay there.`;
-  }
+  const port = hasAssignedConnection(instance, application)
+    ? ` The host port ${instance.bindAddress}:${instance.externalPort} is released.`
+    : "";
   if (instance.scope === "global") {
-    return `“${instance.name}” runs in its own container, which is deleted along with its data. The host port ${instance.bindAddress}:${instance.externalPort} is released.`;
+    return `The dedicated container for “${instance.name}” and all its data will be deleted.${port}`;
   }
+  const files = [commands && "commands", skills && "skills"]
+    .filter(Boolean)
+    .join(" and ");
+  const managed = files
+    ? ` Remote deletes the app’s managed ${files}, including local edits and replacements.`
+    : "";
   const cleanup = application?.uninstall
-    ? "Its cleanup script removes application-owned packages and files."
-    : "Installed packages and data stay in the project container.";
-  return `“${instance.name}” is stopped and disabled, and the host port ${instance.bindAddress}:${instance.externalPort} is released. ${cleanup}`;
+    ? " Its cleanup script removes application-owned packages and files."
+    : managed
+      ? ""
+      : " Installed packages and data stay in the project container.";
+  return `“${instance.name}” will be uninstalled from the project container.${managed}${cleanup}${port}`;
 }
 
 /**

@@ -17,6 +17,7 @@ import (
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
 	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/capability"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
+	harnessoptions "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/options"
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/quota"
 	harnessskills "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/skills"
@@ -74,13 +75,11 @@ type serviceDependencies struct {
 	AppRegistry  applicationsservice.Registry
 	AppInstaller applicationsservice.Installer
 	AppPorts     applicationsservice.PortAllocator
-	// AppBackends runs the application backends applications ship in their backend/ directory.
-	// Leaving it nil keeps every other application capability working and
-	// reports backend calls as unavailable.
+	// AppBackends runs verified bin/host executables. Without a host, backend
+	// calls are unavailable.
 	AppBackends applicationsservice.BackendHost
-	// AppPackages is the writable half of the application catalog: the store
-	// of packages an administrator uploaded. Nil leaves the catalog to whatever
-	// the binary was built with.
+	// AppPackages manages the releases stored on this server. Leave it nil to
+	// disable package management.
 	AppPackages applicationsservice.PackageCatalog
 	// ApplicationPermissions receives the permissions installed applications
 	// declare each time the catalog changes. Optional.
@@ -144,6 +143,7 @@ type serverServices struct {
 	Shares              *projectshareservice.Service
 	Prompt              *runservice.Service
 	Harnesses           *harnessmodule.Runtime
+	GlobalOptions       *harnessoptions.Global
 	HarnessCapabilities *harnesscapability.Service
 	Runs                *runservice.Hub
 	Workspace           *workspacehubservice.Service
@@ -259,20 +259,25 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			},
 		}),
 	)
-	harnessCredentials := harnessauth.OpenCredentials(deps.DataDir)
+	harnessCredentials, err := harnessauth.OpenOwnership(deps.DataDir, permissionService, deps.Users, auditLog)
+	if err != nil {
+		return serverServices{}, fmt.Errorf("open harness assignments: %w", err)
+	}
+	globalOptions := harnessoptions.OpenGlobal(deps.DataDir, deps.HarnessModules, permissionService)
 	harnessRuntime, err := deps.HarnessModules.Build(harnessmodule.BuildDependencies{
+		GlobalOptions:         globalOptions.LaunchValues,
 		Projects:              harnessProjectResolver{projects: projectService},
 		Containers:            deps.HarnessContainers,
 		APIKeys:               harnessCredentials,
-		Accounts:              harnessauth.NewAccountVault(harnessCredentials, permissionService).WithAudit(auditLog),
-		AccountAuthorizer:     permissionService,
+		Accounts:              harnessauth.NewAccountVault(harnessCredentials, harnessCredentials).WithAudit(auditLog),
+		AccountAuthorizer:     harnessCredentials,
 		CredentialSyncTimeout: deps.HarnessOptions.CredentialSyncTimeout,
 		Launcher:              newHarnessLauncher(deps.HarnessOptions.Environ),
 	})
 	if err != nil {
 		return serverServices{}, fmt.Errorf("build agent modules: %w", err)
 	}
-	accountAccess := harnessaccountaccess.New(permissionService, harnessRuntime.Bindings())
+	accountAccess := harnessaccountaccess.New(harnessCredentials, harnessRuntime.Bindings())
 	runs = runservice.NewHub(chats)
 	runs.SetRunningSubscriber(func(id chat.ID, _ bool) {
 		chats.publishChat(context.Background(), id)
@@ -304,6 +309,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	}
 	chatAccessService := chatservice.NewAccessService(chatService, projectService)
 	userService := newUsers(deps.Users, deps.Auth, auditLog, userservice.AccountCleanup{
+		Accounts:        harnessCredentials,
 		Projects:        projectService,
 		Permissions:     permissionService,
 		Subscriptions:   pushService,
@@ -357,6 +363,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			TransientCacheTTL: deps.HarnessOptions.TransientCapabilityCacheTTL,
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
+		harnesscapability.WithAccountScope(harnessCredentials.CacheScope),
 		harnesscapability.WithContainerStates(deps.ContainerStates),
 	)
 	// Handoffs save the images they take out of history in the chat's
@@ -468,6 +475,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		Shares:              shareService,
 		Prompt:              promptService,
 		Harnesses:           harnessRuntime,
+		GlobalOptions:       globalOptions,
 		HarnessCapabilities: harnessCapabilities,
 		Runs:                runs,
 		Workspace:           workspacehubservice.New(workspace, chatService, projectService),

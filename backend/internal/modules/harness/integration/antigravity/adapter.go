@@ -22,6 +22,7 @@ type Adapter struct{}
 var (
 	_ adapter.RemoteHarnessAdapter = Adapter{}
 	_ adapter.ExtensionManager     = Adapter{}
+	_ adapter.CredentialChecker    = Adapter{}
 	_ adapter.AccountKeeper        = Adapter{}
 )
 
@@ -36,7 +37,11 @@ func (Adapter) Manifest() adapter.Manifest {
 // with platform instructions also places them as an always-on rule file.
 func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	req := run.Request
-	args := []string{"--input-format", "stream-json", "--output-format", "stream-json", "--print-timeout", printTimeout}
+	timeout, ok := run.Options.String(optionPrintTimeout)
+	if !ok {
+		timeout = printTimeout
+	}
+	args := []string{"--input-format", "stream-json", "--output-format", "stream-json", "--print-timeout", timeout}
 	if req.Mode == service.RunModePlan {
 		// Plan uses agy's native mode and keeps its permission prompts.
 		args = append(args, "--mode", string(service.RunModePlan))
@@ -180,6 +185,12 @@ func (Adapter) SetExtensionEnabled(ctx context.Context, login adapter.Login, kin
 	return err
 }
 
+// CheckLogin accepts a legacy login or a unified login with its empty marker.
+func (Adapter) CheckLogin(ctx context.Context, login adapter.Login) error {
+	_, err := machineLogin(ctx, login.Machine)
+	return err
+}
+
 // ReadLogin returns the saved account's login the credential files hold:
 // agy's login file.
 func (Adapter) ReadLogin(_ string, files map[string][]byte) (json.RawMessage, error) {
@@ -200,9 +211,6 @@ func (Adapter) AccountIdentity(_ string, login json.RawMessage) map[string]strin
 // DescribeAccount asks agy in the login's home whether its login is usable,
 // and returns its email; see describeAccount.
 func (Adapter) DescribeAccount(ctx context.Context, login adapter.Login) (adapter.AccountProfile, error) {
-	if login.Machine == nil {
-		return adapter.AccountProfile{}, ErrNoMachine
-	}
 	return describeAccount(ctx, login.Machine)
 }
 

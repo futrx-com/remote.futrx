@@ -31,12 +31,12 @@ import (
 //     prompt, and Remote approves every tool.
 //   - Native history import and probing incoming history: handoffs into
 //     Claude quote the history in the prompt.
-//   - Input beyond text and skills, MCP servers, extensions, and options:
-//     Remote sends Claude text and skills alone and gives it no MCP servers
-//     or controls yet.
+//   - Input beyond text and skills, MCP servers, and extensions:
+//     Remote sends Claude text and skills alone and gives it no MCP servers.
 //   - An API key or a cloud provider: Remote offers only the subscription.
 func manifest() adapter.Manifest {
 	return adapter.Manifest{
+		Options:           nativeOptions(),
 		ID:                service.ProviderClaude,
 		Label:             "Claude",
 		Scopes:            []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
@@ -62,17 +62,21 @@ func manifest() adapter.Manifest {
 			},
 			Credentials: adapter.Credentials{
 				Files:      []string{credentialsFile, globalConfigFile},
+				Env:        []string{DisableAutoUpdater},
 				AuthPolicy: adapter.ManagedOAuth(),
 				// The CLI keeps a login's tokens under
 				// CLAUDE_SECURESTORAGE_CONFIG_DIR when set, outside the home.
-				StripEnv: []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
+				StripEnv: []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN", "CLAUDE_CODE_OAUTH_SCOPES", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
 			},
 			SavedAccounts: true,
 		}}},
 		Home: adapter.Home{
-			Dir:    homeDir,
-			EnvVar: homeVariable,
-			Shared: []string{"CLAUDE.md", "settings.json", "settings.local.json", "commands", "skills", "plugins"},
+			ProjectScoped: true,
+			Dir:           homeDir,
+			EnvVar:        homeVariable,
+			// Claude Code 2.1.347+ reads user instructions only from the
+			// selected CLAUDE_CONFIG_DIR, including its rules directory.
+			Shared: []string{"CLAUDE.md", "rules", "settings.json", "settings.local.json", "commands", "skills", "plugins"},
 			Beside: []string{globalConfigFile},
 		},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
@@ -93,5 +97,39 @@ func manifest() adapter.Manifest {
 			HostDirectory: "claude",
 			ContainerPath: containerHome,
 		}},
+	}
+}
+
+// BackgroundWaitOption scopes Claude Code's print-mode wait to the harness
+// using it. Vendor pairings share this behavior regardless of model catalog.
+func BackgroundWaitOption(id service.ProviderID) adapter.Option {
+	return adapter.Option{
+		Global: true, ID: string(id) + backgroundWaitSuffix, Label: "Background task wait", Type: adapter.OptionChoice,
+		Description: "How long Claude waits for background tasks after its reply. Leave unset for the CLI default. Remote can still stop the run.",
+		Choices: []adapter.Choice{
+			{Value: "600000", Label: "10 minutes"},
+			{Value: "1800000", Label: "30 minutes"},
+			{Value: "3600000", Label: "1 hour"},
+			{Value: "0", Label: "No Claude wait limit"},
+		},
+	}
+}
+
+// nativeOptions keeps Anthropic model aliases and cost estimates out of
+// vendor pairings, which have their own model names and pricing.
+func nativeOptions() adapter.OptionSet {
+	minimum := 0.01
+	return adapter.OptionSet{
+		BackgroundWaitOption(service.ProviderClaude),
+		{Global: true, ID: optionFallbackModel, Label: "Fallback model", Type: adapter.OptionChoice,
+			Description: "Model to try if the primary model is unavailable (--fallback-model).",
+			Choices: []adapter.Choice{
+				{Value: "sonnet", Label: "Sonnet"},
+				{Value: "haiku", Label: "Haiku"},
+				{Value: "opus", Label: "Opus"},
+			},
+		},
+		{Global: true, ID: adapter.StandardMaxBudgetUSD, Label: "Run budget (USD)", Type: adapter.OptionNumber, Min: &minimum,
+			Description: "Ask Claude Code to stop at this estimated API cost per run (--max-budget-usd). This does not enforce an account spending limit."},
 	}
 }

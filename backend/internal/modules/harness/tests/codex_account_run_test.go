@@ -15,8 +15,8 @@ func TestCodexNativeForkAndResumeRetainSourceAccountHome(t *testing.T) {
 	store := &codexMemoryAccountStore{accounts: auth.AccountSet{
 		ActiveAccountID: "account",
 		Accounts: []auth.AccountRecord{
-			{ID: "account", Label: "Account", Credential: codexTestCredential("account", "test")},
-			{ID: "other", Label: "Other", Credential: codexTestCredential("other", "test")},
+			{ID: "account", Label: "Account", Credential: codexChatLogin("account")},
+			{ID: "other", Label: "Other", Credential: codexChatLogin("other")},
 		},
 	}}
 	project := service.Project{ID: "project", ContainerName: "account-project", Status: service.ProjectStatusRunning}

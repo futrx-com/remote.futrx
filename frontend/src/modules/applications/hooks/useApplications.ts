@@ -31,9 +31,8 @@ export interface ApplicationsController {
    */
   packages: AppPackage[];
   /**
-   * Why the package list is empty, when it is empty because listing it failed.
-   * A server built without a package store is not that: it has no stored
-   * packages, and says so, so it leaves this unset.
+   * Failure to read the package list. Leave this unset when the server reports
+   * that package management is unavailable.
    */
   packagesError?: string;
   managesPackages: boolean;
@@ -82,10 +81,9 @@ interface CoreOptions {
   scope: AppScope;
   enabled: boolean;
   /**
-   * Whether this caller may manage the uploaded-package catalog. It is an
-   * administrator check, not a scope check: the catalog is server-wide and
-   * uploading one adds code that runs with the server's privileges, so the
-   * answer is the same in a project as it is in Settings.
+   * Whether this caller can manage marketplace packages. Adding or removing
+   * releases changes the catalog for every project and requires server
+   * administrator access.
    */
   managesPackages: boolean;
   bindings: Bindings | null;
@@ -198,13 +196,9 @@ function useApplicationsCore({
       setPackages(data ?? []);
       setPackagesError(undefined);
     } catch (err) {
-      // A server built without a package store answers 503 here. That is not
-      // an error to show: it simply has no packages to list.
-      //
-      // Anything else — a network failure, a 500 — leaves the catalog's
-      // contents unknown, and an empty list is then a claim rather than an
-      // answer. Reporting the failure is what keeps an operator from
-      // re-adding a release that is already there.
+      // A 503 indicates unavailable package management. Surface other failures
+      // so an administrator can distinguish a failed listing from an empty
+      // store.
       setPackages([]);
       setPackagesError(
         packageStoreAbsent(err) ? undefined : (err as Error).message,

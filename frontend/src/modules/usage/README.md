@@ -10,6 +10,6 @@ Usage and cost reporting: tables, charts, drill-downs, model prices, and each ha
 
 Use `useUsageDashboard` for platform reports, [`useProjectUsage`](hooks/useProjectUsage.web.ts) for project totals, or [`usePlanQuota`](hooks/usePlanQuota.web.ts) for a harness account quota.
 
-[User documentation](../../../../docs/02-workspaces/10-usage-and-cost.md).
+[User documentation](../../../../docs/02-user-guide/05-settings.md#usage).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

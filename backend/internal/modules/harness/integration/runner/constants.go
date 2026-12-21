@@ -72,7 +72,7 @@ while [ "$count" -gt 0 ]; do
   link="$run_home/$1"
   if { [ -e "$target" ] || [ -L "$target" ]; } && [ ! -e "$link" ] && [ ! -L "$link" ]; then
     mkdir -p "$(dirname "$link")"
-    ln -s "$target" "$link"
+    ln -sT "$target" "$link" || [ "$(readlink "$link")" = "$target" ]
   fi
   shift
   count=$((count - 1))
@@ -96,7 +96,7 @@ for target in "$user_home"/* "$user_home"/.[!.]* "$user_home"/..?*; do
   fi
   link="$run_home/$name"
   if [ ! -e "$link" ] && [ ! -L "$link" ]; then
-    ln -s "$target" "$link"
+    ln -sT "$target" "$link" || [ "$(readlink "$link")" = "$target" ]
   fi
 done
 exec "$@"`
@@ -120,3 +120,12 @@ const (
 	settingsHashPrefix = ".remote-"
 	settingsHashSuffix = ".sha256"
 )
+
+// replaceAccessScript accepts login contents only over stdin. Rename in
+// the same directory so a live CLI never observes a partial credential.
+const replaceAccessScript = `set -eu
+umask 077
+tmp=$(mktemp "$1.XXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+cat > "$tmp"
+mv -fT -- "$tmp" "$1"`

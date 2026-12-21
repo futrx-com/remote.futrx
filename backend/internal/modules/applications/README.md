@@ -9,19 +9,12 @@ project's container. Its frontend pair is `frontend/src/modules/applications`;
 the end-to-end design is in the
 [installable applications developer guide](../../../../docs/dev/installable-applications/README.md).
 
-- The catalog: every application compiled into the binary or added from the
-  marketplace, loaded and validated by `Catalog` (`service/catalog.go`), which
-  implements `Registry` and `PackageCatalog`. An application declares its
-  scopes, port, inputs, service, web origin, socket, UI extension, backend,
-  publishers, and subscriptions in `application.json`; its UI, backend,
-  container programs, and skills come from its `ui/`, `backend/`,
-  `backend/container/`, and `skills/` directories. Built-in applications must
-  load; an uploaded package that does not is skipped and its reason listed by
-  `Packages`. Uploads are decoded strictly; packages stored by earlier
-  releases keep the lenient decoder they were accepted under. `Script` is the
-  generated install script: an optional preinstall, the build of
-  `backend/container/` with the pinned Go toolchain, and the custom
-  `infra/install.sh`, with any payload staged ahead of it.
+- The runtime catalog (`service.OpenCatalog`) admits signed precompiled
+  packages and verifies binary receipts on reload. It exposes UI, skills,
+  install and uninstall scripts, `bin/host` and `bin/container/` executables.
+  The server and workspace upgrader both use this catalog. Source validation
+  uses `NewCatalog` in development tooling only. The offline host migration
+  in `cmd/migrate/releases/0.50.0` converts earlier packages once.
 - Installed copies (`Instance`): one per application per scope. `Install`
   resolves the inputs (defaults, generated passwords, JSON settings),
   claims the slot, readies the project container or names a dedicated one
@@ -40,8 +33,12 @@ the end-to-end design is in the
   catalog is reinstalled when its package is replaced, at startup
   (`UpgradeOutdated`, running containers only), and when its project container
   comes back (`UpgradeProject`). `RestoreProject` reprovisions running copies
-  after a project's container was replaced.
-- Packages and the marketplace: `Marketplace` lists the signed public release
+  after a project's container was replaced. It retries unfinished upgrades
+  that failed against the old container. The 0.50.0 migration stages file
+  checks for affected instances with the package store. When their container
+  becomes available, the installer runs the pending migration before checking
+  managed files. The release inventory belongs to the offline command.
+- Packages and the marketplace: `Marketplace` lists the signed binary release
   index against what is installed; `ApplyMarketplace` downloads a release and
   stores it as a package, or retries the upgrades of the current version.
   `RemovePackage` refuses a package still installed unless asked to uninstall
@@ -82,10 +79,8 @@ instance, package, and turn record types live in the module root.
   temporary copy.
 - `DATA_DIR/application-turns/<sha256 of instance>/<sha256 of request>.json`:
   the agent turn receipts of each installed copy.
-- `DATA_DIR/applications/bin`, `build`, `build-cache`, and `data/<instance>`:
-  compiled backends, their generated modules, the Go build cache, and each
-  copy's backend data, which only an uninstall deletes.
-
+- `DATA_DIR/applications/bin` caches verified host executables.
+  `DATA_DIR/applications/data/<instance>` holds each copy's backend data.
 - `DATA_DIR/app-packages/applications/<id>/` (folders 0700, files 0600): the
   uploaded packages, laid out as a catalog; `meta/<id>.json` records who
   uploaded each and from which archive, and `staging/` holds uploads still
@@ -129,9 +124,8 @@ longer registered.
 
 ## Integrations
 
-- `integration/backendhost` implements `BackendHost`: it compiles a backend's
-  Go source with the server's own module versions (offline first) into a
-  cache keyed by fingerprint, runs one go-plugin child process per instance,
+- `integration/backendhost` writes a verified `bin/host` executable
+  atomically into the cache. It runs one go-plugin child process per instance,
   binds event publishing and agent turns, and replaces processes when a
   package is replaced or an instance's configuration changes. Processes are
   not meant to outlive the server: the service unit's `KillMode=process`
@@ -149,10 +143,11 @@ longer registered.
   whose SHA-256 does not match.
 - `integration/hostports` implements `PortAllocator`, skipping ports `ss`
   reports bound on the host.
-- `integration/marketplace` implements `Marketplace`: it downloads the release
-  index from `MarketplaceReleasesURL`, verifies its Ed25519 signature with the
-  embedded key, caches it for a minute, and opens release archives with an
-  idle timeout.
+- `integration/marketplace` verifies the signed
+  [compiled release feed](../../../../docs/dev/installable-applications/07-publishing.md)
+  at `https://remote.futrx.com/api/marketplace/v1/` with the embedded
+  production public key. Only explicitly listed versions qualify
+  for upgrades. The server and offline migration use the same feed and key.
 
 ## Depends on
 
@@ -183,10 +178,10 @@ longer registered.
 
 - `RequireWebAccess` recognises the workspace applications by id until
   applications declare the permissions they need in their manifest.
-- `cmd/validate-catalog` is a contract with futrx-com/remote-applications:
-  its marketplace check (`tools/marketplace`) runs it against Remote's main
-  branch to validate an application through `NewCatalog` before publishing
-  it. Keep its name, argument, and exit status stable.
+- Private application repositories use `tools/check` to validate source
+  with a pinned copy of Remote. The validator calls `cmd/validate-catalog`
+  to load the app through `NewCatalog`. Keep its name, argument and exit
+  status stable.
 
 ## Tests
 

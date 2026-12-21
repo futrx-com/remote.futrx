@@ -56,11 +56,9 @@ func svcUpgradeService(store *svcFakeStore, application service.Application, ins
 	)
 }
 
-// svcUploadService models an upload of application: the marketplace publishes
-// its version, and the package store swaps it into the catalog when it stores
-// the archive. Before that the catalog has no entry for it, so applying the
-// release always stores a package; catalog.stored decides whether that is an
-// addition or a replacement.
+// svcUploadService starts with a missing registry entry so applying the test
+// release reaches the package store. The fake catalog controls whether the
+// write replaces an existing package.
 func svcUploadService(
 	store *svcFakeStore,
 	application service.Application,
@@ -84,8 +82,7 @@ func svcUploadService(
 	)
 }
 
-// svcUpload applies the published release of application, which is how an
-// administrator uploads it.
+// svcUpload applies the published release through the marketplace service.
 func svcUpload(t *testing.T, s *service.Service, application service.Application) (service.PackageView, error) {
 	t.Helper()
 	return svcApply(t, s, application.ID, application.Version)
@@ -182,8 +179,8 @@ func TestUploadReinstallsInstancesWhenTheVersionChanges(t *testing.T) {
 			t.Fatalf("outcome = %+v", outcome)
 		}
 	}
-	// The new version is recorded, so a second upload of the same version is
-	// not a second re-install.
+	// Recording the new version prevents a later retry from reinstalling an
+	// up-to-date copy.
 	for _, inst := range store.puts {
 		if inst.ApplicationVersion != "2.0.0" {
 			t.Fatalf("%s recorded version %q, want 2.0.0", inst.ID, inst.ApplicationVersion)
@@ -191,8 +188,8 @@ func TestUploadReinstallsInstancesWhenTheVersionChanges(t *testing.T) {
 	}
 }
 
-// Re-uploading without touching the version is how an author says "nothing
-// that lives in a container changed". It must not disturb a running database.
+// A package replacement with unchanged container identity must leave a running
+// database alone.
 func TestUploadDoesNotReinstallWhenTheVersionIsUnchanged(t *testing.T) {
 	store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)}}
 	installer := &svcFailingInstaller{}
@@ -216,8 +213,8 @@ func TestUploadDoesNotReinstallWhenTheVersionIsUnchanged(t *testing.T) {
 	if len(pkg.Upgraded) != 0 {
 		t.Fatalf("upgrade outcomes = %+v, want none", pkg.Upgraded)
 	}
-	// The backend is still refreshed application-wide: its source may have
-	// changed even when the container side did not.
+	// Package replacement still invalidates backend processes across the
+	// application.
 	if len(host.invalidated) != 1 || host.invalidated[0] != "db" {
 		t.Fatalf("backend was not invalidated: %v", host.invalidated)
 	}
@@ -307,8 +304,7 @@ func TestNeedsUpgradeWhenContainerSourceChanges(t *testing.T) {
 	}
 }
 
-// Re-running an install script also brings the app up. An upload must not
-// resurrect an app someone deliberately stopped.
+// Package updates must leave deliberately stopped instances stopped.
 func TestUploadLeavesStoppedInstancesAlone(t *testing.T) {
 	store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusStopped)}}
 	installer := &svcFailingInstaller{}
@@ -374,8 +370,8 @@ func TestStartingAStaleInstanceReinstallsIt(t *testing.T) {
 	}
 }
 
-// A failed upgrade must be visible and must not claim the new version, or the
-// next upload would skip the instance as already current.
+// Retain the old version on failure so a later retry can detect the stale
+// instance.
 func TestFailedUpgradeIsReportedAndKeepsTheOldVersion(t *testing.T) {
 	store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)}}
 	installer := &svcFailingInstaller{installErr: errors.New("apt-get failed")}
@@ -388,8 +384,7 @@ func TestFailedUpgradeIsReportedAndKeepsTheOldVersion(t *testing.T) {
 		nil,
 	)
 
-	// The upload itself still succeeds: the package is stored, and the failure
-	// belongs to one instance.
+	// Package storage succeeded even though an individual upgrade failed.
 	pkg, err := svcUpload(t, s, application)
 	if err != nil {
 		t.Fatalf("upload: %v", err)
@@ -482,8 +477,7 @@ func TestInstallRefusesAScopeTheApplicationDoesNotDeclare(t *testing.T) {
 	}
 }
 
-// The scopes an uploaded package declares are what the catalog reports, so the
-// management list can say where it installs rather than implying "everywhere".
+// The package list reports the scopes declared by the current catalog entry.
 func TestInstallAcceptsEveryScopeTheApplicationDeclares(t *testing.T) {
 	application := svcDatabaseApplication("1.0.0")
 	application.Scopes = []applications.Scope{applications.ScopeProject}
@@ -561,5 +555,32 @@ func TestUpgradeProjectReinstallsOutdatedCopiesInThatProject(t *testing.T) {
 	installer.installed = nil
 	if s.UpgradeProject(context.Background(), "p1"); len(installer.installed) != 0 {
 		t.Fatalf("a current copy was reinstalled again: %v", svcInstalledIDs(installer))
+	}
+}
+
+func TestWorkspaceRestoreRetriesUnfinishedUpgrade(t *testing.T) {
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {
+		svcInstalledAt("old", "p1", "1", applications.StatusError),
+		svcInstalledAt("failed-install", "p1", "2", applications.StatusError),
+		svcInstalledAt("stopped", "p1", "1", applications.StatusStopped),
+	}}}
+	app := svcDatabaseApplication("2")
+	s := svcUpgradeService(store, app, &svcFailingInstaller{installErr: svcPathsErr})
+	if err := s.RestoreProject(t.Context(), "p1"); !errors.Is(err, svcPathsErr) {
+		t.Fatalf("unresolved upgrade was not reported: %v", err)
+	}
+	if saved := store.lastPut(t); saved.ID != "old" || saved.ApplicationVersion != "1" || saved.Status != applications.StatusError {
+		t.Fatalf("lost upgrade intent: %+v", saved)
+	}
+	installer := &svcRecordingInstaller{}
+	s = svcUpgradeService(store, app, installer)
+	if err := s.RestoreProject(t.Context(), "p1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(installer.installed) != 1 || installer.installed[0].Instance.ID != "old" {
+		t.Fatalf("restored wrong instances: %+v", installer.installed)
+	}
+	if saved := store.lastPut(t); saved.ID != "old" || saved.ApplicationVersion != "2" || saved.Status != applications.StatusRunning {
+		t.Fatalf("upgrade did not finish in place: %+v", saved)
 	}
 }

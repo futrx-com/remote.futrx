@@ -295,11 +295,9 @@ func TestBackendBuildDisablesExternalGoWorkspaces(t *testing.T) {
 	}
 }
 
-// Fingerprints must change when any input does, and only then: a collision is
-// a stale binary someone has to diagnose, and needless churn is a rebuild on
-// every start. The SDK source, its go.mod, and the Go version are fixed by the
-// server build and cannot be varied from a test; every input an application
-// controls is varied here.
+// Development builds must reuse the cached executable until an input changes.
+// The test binary fixes the SDK and dependency versions, so vary the
+// application-controlled inputs here.
 func TestFingerprintCoversEveryInput(t *testing.T) {
 	base := fstest.MapFS{"main.go": {Data: []byte("package main")}}
 	reference := hostFingerprint(t, hostFakeBuild(t, "app", base), "app")
@@ -347,7 +345,8 @@ func TestPruneStaleLeavesAnotherApplicationAlone(t *testing.T) {
 		"s3-bbbbbbbbbbbbbbbb.tmp",      // this application, a failed compile
 		"s3-disk-cccccccccccccccc",     // a different application entirely
 		"s3-disk-dddddddddddddddd.tmp", // and its failed compile
-		"notes",                        // nobody's binary
+		"s3-notes",
+		"notes", // nobody's binary
 	}
 	for _, name := range planted {
 		if err := os.WriteFile(filepath.Join(binaries, name), nil, 0o755); err != nil {
@@ -366,6 +365,7 @@ func TestPruneStaleLeavesAnotherApplicationAlone(t *testing.T) {
 		"s3-bbbbbbbbbbbbbbbb.tmp":      false,
 		"s3-disk-cccccccccccccccc":     true,
 		"s3-disk-dddddddddddddddd.tmp": true,
+		"s3-notes":                     true,
 		"notes":                        true,
 	} {
 		_, err := os.Stat(filepath.Join(binaries, name))
@@ -542,8 +542,8 @@ func TestBuildGivesUpWhenTheCallerDeadlinePasses(t *testing.T) {
 	})
 }
 
-// A server with no configured toolchain uses the one on PATH, then the places
-// the installer puts one.
+// The development builder prefers an explicit toolchain, then PATH, then known
+// installation directories.
 func TestBuildFindsTheToolchain(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "go")
 	if _, err := backendhost.NewBuilder(t.TempDir(), missing, os.Environ).Build(

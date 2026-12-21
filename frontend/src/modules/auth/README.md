@@ -10,7 +10,7 @@ Owns the Remote session, first-run setup, sign-in, two-factor challenges, recove
 
 Read the session and gate through [`useAuthContext`](hooks/useAuthContext.web.ts), which exposes the implementation in [auth state](state/useAuthContext.web.ts). Session and account security requests go through [`authApi.ts`](transport/authApi.web.ts) and [`securityApi.ts`](transport/securityApi.web.ts).
 
-[User documentation](../../../../docs/02-user-guide/01-first-run-and-sign-in.md).
+[User documentation](../../../../docs/01-overview/02-quick-start.md).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.
 

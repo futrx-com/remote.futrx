@@ -86,6 +86,7 @@ func TestClaudeDescriptorKeepsItsPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := module.Descriptor{
+		Options:             claude.Adapter{}.Manifest().Options,
 		ID:                  service.ProviderClaude,
 		Label:               "Claude",
 		ExecutionScopes:     []module.ExecutionScope{module.ScopeHost, module.ScopeProject},

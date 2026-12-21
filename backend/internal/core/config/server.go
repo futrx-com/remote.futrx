@@ -38,9 +38,6 @@ type Server struct {
 	// files to keep, including the current one (default
 	// audit.DefaultRetentionMonths). Below 1, every file is kept.
 	AuditRetentionMonths int
-	// ApplicationGoTool is $REMOTE_APPLICATION_GO, the Go toolchain that builds
-	// installed applications' backends, or empty to find one.
-	ApplicationGoTool string
 	// ContainerLaunchTimeout is $FUTRX_LAUNCH_TIMEOUT, a Go duration that
 	// bounds launching a project container (default 0, no limit).
 	ContainerLaunchTimeout time.Duration
@@ -58,7 +55,6 @@ func LoadServer() Server {
 		AgentCapabilityTimeout: envDuration("AGENT_CAPABILITY_TIMEOUT", 30*time.Second),
 		SetupTokenTTL:          envDuration("SETUP_TOKEN_TTL", 30*time.Minute),
 		AuditRetentionMonths:   envInt("AUDIT_RETENTION_MONTHS", audit.DefaultRetentionMonths),
-		ApplicationGoTool:      envString("REMOTE_APPLICATION_GO", ""),
 		ContainerLaunchTimeout: envDuration("FUTRX_LAUNCH_TIMEOUT", 0),
 	}
 }

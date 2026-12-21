@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://remote.futrx.com/">
-    <img src="docs.remote.futrx.com/static/brand/remote-futrx-on-dark.png" alt="Remote by FutrX" width="300">
+    <img src=".github/assets/remote-futrx-on-dark.png" alt="Remote by FutrX" width="300">
   </a>
 </p>
 
@@ -8,7 +8,7 @@
 
 <p align="center">
   Run Codex, Claude Code, Kimi, and Antigravity, or Claude Code and Codex with models such as MiniMax, in separate, always-on Linux workspaces on your own server.
-  Use everything from one browser: chat, terminal, files, Git, live previews, and a shared browser.
+  Use everything from your device: chat, terminal, files, Git, live previews, and a shared browser.
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ Think of every project as its own server-side computer:
 - It has a durable workspace, processes, ports, settings, and agent sessions.
 - Codex, Claude Code, Kimi, and Antigravity, including Claude Code and Codex with other providers' models such as MiniMax, can work in the same project without moving files between tools.
 - The work keeps running on your server when you close your laptop.
-- You can watch, review, edit, restart, or take over from any browser.
+- You can watch, review, edit, restart, or take over from your device.
 
 Remote is not another AI model. It gives the models you already use a complete place to work.
 
@@ -133,7 +133,7 @@ project member can hand out a time-boxed public link to one preview.
 
 Install the Scheduled Tasks application in a project and ask in normal language
 for a one-time or recurring reminder. Tasks become active immediately and return
-to the same chat even when your browser is closed. The application clock action
+to the same chat even when Remote is closed on your device. The application clock action
 lets you pause, resume, run and delete tasks.
 
 ### Operate and share each project
@@ -224,7 +224,7 @@ Remote checks releases from the app. Patch updates rebuild the application;
 major and minor releases can converge host infrastructure, rebuild the project
 image, and recycle idle containers through a controlled administrator flow.
 
-See the continuous five-step product tour at [remote.futrx.com](https://remote.futrx.com/#product-tour), or use the [complete feature reference](docs/02-user-guide/13-feature-reference.md) for exact behavior and current limits.
+See the continuous five-step product tour at [remote.futrx.com](https://remote.futrx.com/#product-tour), or read the [user guide](docs/02-user-guide/README.md).
 
 ## What you get
 
@@ -234,14 +234,14 @@ See the continuous five-step product tour at [remote.futrx.com](https://remote.f
 - **A complete development surface** — chat, files, uploads, reusable skills, and optional terminal, Git history, and editor applications.
 - **Live applications** — Remote finds listening ports, creates project URLs, adds HTTPS, and shows the app beside the conversation.
 - **A browser agents and humans can share** — reuse authenticated sessions, let an agent browse visually, watch it work, or take over.
-- **Scheduled work** — install Scheduled Tasks and create one-time or recurring prompts that run later, even when your browser is closed.
+- **Scheduled work** — install Scheduled Tasks and create one-time or recurring prompts that run later, even when Remote is closed on your device.
 - **Controls outside the workspace** — manage access, secrets, CPU, memory, lifecycle, provider connections, usage, notifications, security, updates, and recovery from the Remote host.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A["You<br>any browser"] --> B["Remote host<br>identity, routing, lifecycle"]
+    A["You<br>your device"] --> B["Remote host<br>identity, routing, lifecycle"]
     B --> C["Project computer<br>one unprivileged LXC container"]
     C --> D["Codex · Claude · Kimi · Antigravity<br>MiniMax and other models via Claude Code or Codex"]
     C --> E["Terminal · Git · files · optional editors"]
@@ -309,19 +309,19 @@ retains reports for three months. No hostname, user, project, provider, chat,
 prompt, source code, or resource data is sent. `dev` and `qa-*` builds do not
 report, and pre-`0.21.0` installations are not counted.
 
-See [Deployment and operations](docs/04-operations/09-deployment-and-operations.md#pseudonymous-version-telemetry)
+See [Updates](docs/03-self-hosting/02-updates.md#version-telemetry)
 for cadence and counting limitations.
 
 ### 3. Create your first project
 
 1. When Remote starts for the first time, it prints a one-time setup link to
    the server's log. To see it, connect to the server and run:
-   `journalctl -u remote --since "-10 min" | grep -A2 "first-time setup"`.
+   `journalctl -u remote.futrx --since "-10 min" | grep -A2 "first-time setup"`.
    The link looks like `https://remote.example.com/?token=...` and works for
    30 minutes. If it has expired or you lost it, run `sudo remote setup-token` on
    the server to print a fresh one. The setup data is root-owned; omit
    `sudo` if you are already root.
-2. Open that link in your browser and create your administrator account —
+2. Open that link on your device and create your administrator account —
    this is the login you'll use to manage the server. Only someone who can
    read that link on the server (not just visit the page) can do this, so a
    stranger who finds the URL cannot claim the server before you do.
@@ -331,7 +331,7 @@ for cadence and counting limitations.
    Codex, or Kimi subscription account take turns so the CLI can renew its
    login safely. Different accounts can run in parallel.
 4. Select **New project**.
-5. To run Claude Code or Codex with another provider's models, such as MiniMax, open **Settings → Harnesses**, find **Other models with your API key**, pick the CLI and the provider, and save a named API key. MiniMax takes a pay-as-you-go or a Token Plan key. See [Use other models with Claude Code or Codex](docs/02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex).
+5. To run Claude Code or Codex with another provider's models, such as MiniMax, open **Settings → Harnesses**, select the **Model providers** tab, then **Add provider**. Pick the CLI and the provider, and save a named API key. MiniMax takes a pay-as-you-go or a Token Plan key. See [Use other models with Claude Code or Codex](docs/02-user-guide/03-agents-and-accounts.md#other-models-with-your-api-key).
 6. Start a chat and describe what you want in normal language.
 7. To send email from this server, open **Settings → Email** and choose the Gmail preset
    (address plus an app password; the Google account needs 2-Step Verification
@@ -348,9 +348,9 @@ Remote is designed to reduce the blast radius of agent work, not to promise an a
 - Secrets given to a project are readable by agents working in that project.
 - Durable storage survives routine container replacement, but it is not a backup.
 
-To change a password, open **Settings → Security → Password**. Enter your current password, a different new password and its confirmation, plus an authenticator or recovery code if two-factor authentication is enabled. Other sessions are signed out and this browser stays signed in. Google-only accounts do not show this card.
+To change a password, open **Settings → Security → Password**. Enter your current password, a different new password and its confirmation, plus an authenticator or recovery code if two-factor authentication is enabled. Other sessions are signed out and this device stays signed in. Google-only accounts do not show this card.
 
-Before using Remote with valuable code or credentials, read the [threat model](docs/threat-model.md), [known limitations](docs/known-limitations.md), and [security policy](SECURITY.md).
+Before using Remote with valuable code or credentials, read the [security model and known limitations](docs/03-self-hosting/04-security.md) and the [security policy](SECURITY.md).
 
 ## Updating
 
@@ -369,7 +369,7 @@ To force a full infrastructure convergence from the server, run:
 sudo bash /opt/remote.futrx/infra/update.sh
 ```
 
-The full updater preserves project files and provider homes. Coordinate a maintenance window, or use `--skip-workspaces`, when agents are actively running. See [Deployment and operations](docs/04-operations/09-deployment-and-operations.md#update-flow) for details.
+The full updater preserves project files and provider homes. Coordinate a maintenance window, or use `--skip-workspaces`, when agents are actively running. See [Updates](docs/03-self-hosting/02-updates.md) for details.
 
 ## Learn more
 
@@ -377,7 +377,7 @@ The full updater preserves project files and provider homes. Coordinate a mainte
 - [Development guidelines](.development/README.md) — where the rules and checks for each part of the code live
 - [Frontend guardrails](.development/guardrails/frontend/README.md) — architecture rules and checks for frontend changes
 - [Backend guardrails](.development/guardrails/backend/README.md) — architecture rules and checks for backend changes
-- [Project philosophy](docs/01-overview/00-philosophy.md) — why Remote treats each project as a computer
+- [How Remote works](docs/01-overview/04-how-it-works.md) — projects, containers, agents, and what persists
 - [Contributing](CONTRIBUTING.md) — issues, pull requests, and the contribution workflow
 - [Issue tracker](https://github.com/futrx-com/remote.futrx/issues) — bugs, ideas, and roadmap
 

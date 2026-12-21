@@ -10,6 +10,6 @@ The Remote server itself: version and host information, self-updates, and reload
 
 Use [`useSelfUpdateContext`](hooks/useSelfUpdateContext.web.ts) for update controls or [`useServerInfo`](hooks/useServerInfo.web.ts) for host and version information. App starts [`useFrontendBuildSync`](hooks/useFrontendBuildSync.web.ts) to pick up a deployed frontend.
 
-[User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
+[User documentation](../../../../docs/02-user-guide/05-settings.md#server).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

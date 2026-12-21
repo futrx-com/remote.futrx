@@ -3,6 +3,7 @@ import type { MarketplaceListing } from "@/modules/applications/models/applicati
 
 export interface MarketplaceValue {
   apps: MarketplaceListing[];
+  updates: MarketplaceListing[];
   loaded: boolean;
   error: string;
   refresh: () => Promise<void>;

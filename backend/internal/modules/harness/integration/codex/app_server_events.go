@@ -153,7 +153,8 @@ func appServerLimitSubtype(info json.RawMessage, message string) string {
 	switch string(info) {
 	case `"contextWindowExceeded"`:
 		return "context_limit"
-	case `"rateLimitExceeded"`, `"usageLimitExceeded"`:
+	case `"rateLimitExceeded"`, `"usageLimitExceeded"`, `"gatewaySpendLimitExceeded"`,
+		`"apiKeySpendLimitExceeded"`, `"projectSpendLimitExceeded"`, `"organizationSpendLimitExceeded"`:
 		return "quota_limit"
 	}
 	if body, ok := strings.CutPrefix(message, "Error running remote compact task: "); ok {

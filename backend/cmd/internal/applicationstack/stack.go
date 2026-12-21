@@ -5,6 +5,8 @@ package applicationstack
 import (
 	"net/http"
 
+	"github.com/futrx-com/remote.futrx.com/cmd/migrate/releases/0.50.0/ownership"
+
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/containerinstall"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/hostports"
@@ -27,7 +29,7 @@ type Containers struct {
 func New(runner containerinstall.Runner, catalog *applicationsservice.Catalog, dataDir string) Containers {
 	hostTools := hosttools.New(dataDir, hosttools.NewDownloader(http.DefaultClient, applications.HostToolDownloadIdleTimeout))
 	return Containers{
-		Installer: containerinstall.New(runner, catalog, hostTools),
+		Installer: containerinstall.New(runner, catalog, hostTools, ownership.Pending(dataDir, runner)),
 		Ports:     hostports.New(),
 	}
 }

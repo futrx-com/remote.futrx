@@ -1,4 +1,4 @@
 interface:
   display_name: "Remote Application"
-  short_description: "Build installable Remote applications from scratch"
-  default_prompt: "Use $remote-application to build a Remote application from my requirements."
+  short_description: "Build, preview and submit private Remote apps"
+  default_prompt: "Use $remote-application to develop and validate my Remote app. Identify any human steps and confirm the QA target before deployment."

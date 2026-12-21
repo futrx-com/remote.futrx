@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 import { Download, Loader, RotateCcw } from "@/core/ui/web/icons.tsx";
@@ -7,6 +8,7 @@ import { ReleaseNotes } from "@/core/layouts/server/ReleaseNotes.web.tsx";
 import type { ReleaseNotesController } from "@/modules/server/hooks/useReleaseNotes.ts";
 
 export function UpdatesSettings({
+  children,
   status,
   updateTag,
   releaseNotes,
@@ -18,6 +20,7 @@ export function UpdatesSettings({
   onCheck,
   onApply,
 }: {
+  children: ReactNode;
   status: SelfUpdateStatus | null;
   updateTag: string | null;
   releaseNotes: ReleaseNotesController;
@@ -56,7 +59,7 @@ export function UpdatesSettings({
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-[14.5px] font-semibold text-ink-50">
-              Application version
+              Remote version
             </div>
             <div className="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
               Running{" "}
@@ -76,6 +79,7 @@ export function UpdatesSettings({
           </div>
           <button
             type="button"
+            aria-label="Check for updates"
             onClick={() => void onCheck()}
             disabled={checking || runActive}
             className="h-9 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200 hover:text-ink-50 hover:bg-tint-strong disabled:opacity-60"
@@ -99,6 +103,8 @@ export function UpdatesSettings({
           </div>
         )}
       </section>
+
+      {children}
 
       {latestTag && !lastCheck?.error && (
         <ReleaseNotes tag={latestTag} controller={releaseNotes} />

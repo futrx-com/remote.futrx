@@ -10,7 +10,7 @@ import (
 
 func TestLoadServerDefaults(t *testing.T) {
 	for _, key := range []string{"HOST", "PORT", "DATA_DIR", "INSTALL_DIR", "BASE_URL", "AGENT_CAPABILITY_TIMEOUT",
-		"SETUP_TOKEN_TTL", "AUDIT_RETENTION_MONTHS", "REMOTE_APPLICATION_GO", "FUTRX_LAUNCH_TIMEOUT"} {
+		"SETUP_TOKEN_TTL", "AUDIT_RETENTION_MONTHS", "FUTRX_LAUNCH_TIMEOUT"} {
 		t.Setenv(key, "")
 	}
 	want := config.Server{

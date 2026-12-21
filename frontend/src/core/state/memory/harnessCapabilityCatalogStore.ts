@@ -9,7 +9,10 @@ import type {
   ObservedHarnessCapabilityScope,
 } from "@/core/models/harnessCapabilities.ts";
 import { capabilitiesApi } from "@/core/transport/http/capabilitiesApi.ts";
-import { EMPTY_HARNESS_CAPABILITY_CATALOG_SNAPSHOT } from "@/core/constants/harnessCapabilityCatalog.ts";
+import {
+  BUSY_CATALOG_RETRY_MS,
+  EMPTY_HARNESS_CAPABILITY_CATALOG_SNAPSHOT,
+} from "@/core/constants/harnessCapabilityCatalog.ts";
 import { messageOf } from "@/core/errors/messageOf.ts";
 
 // This store keeps the last response for each normalized user and host/project
@@ -45,6 +48,7 @@ export function createHarnessCapabilityCatalogStore(
       const key = catalogKey(userId, projectId);
       const existing = inFlight.get(key);
       if (existing) return existing;
+      clearTimeout(observed.get(key)?.retryTimer);
 
       const running = (async () => {
         try {
@@ -58,6 +62,14 @@ export function createHarnessCapabilityCatalogStore(
             refreshing: false,
             error: "",
           });
+          // An ordinary read retries only the busy providers. Share a single
+          // timer across all observers, including desktop and mobile composers.
+          const scope = observed.get(key);
+          if (scope && catalog.providers.some((item) => item.refreshPending)) {
+            scope.retryTimer = setTimeout(() => {
+              void load(userId, projectId).catch(() => undefined);
+            }, BUSY_CATALOG_RETRY_MS);
+          }
           return catalog;
         } catch (cause) {
           inFlight.delete(key);
@@ -99,7 +111,10 @@ export function createHarnessCapabilityCatalogStore(
           if (!isObserved) return;
           isObserved = false;
           scope.observers -= 1;
-          if (scope.observers === 0) observed.delete(key);
+          if (scope.observers === 0) {
+            clearTimeout(scope.retryTimer);
+            observed.delete(key);
+          }
         };
       },
       load,
@@ -117,6 +132,7 @@ export function createHarnessCapabilityCatalogStore(
       },
       removeProject: (userId, projectId) => {
         const key = catalogKey(userId, projectId);
+        clearTimeout(observed.get(key)?.retryTimer);
         const refreshing = inFlight.has(key);
         if (refreshing) {
           setScope(key, {

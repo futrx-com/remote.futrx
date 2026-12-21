@@ -106,10 +106,18 @@ func TestClaudeIsolatedClaudeAuthEnvOverridesInheritedCredentials(t *testing.T) 
 	t.Setenv("CLAUDE_CONFIG_DIR", host)
 	t.Setenv("ANTHROPIC_API_KEY", "sk-test")
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "token")
+	if err := os.Mkdir(filepath.Join(host, "rules"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"CLAUDE.md", "rules/style.md"} {
+		if err := os.WriteFile(filepath.Join(host, name), []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	store := &claudeMemoryAccountStore{accounts: auth.AccountSet{
 		ActiveAccountID: "one",
 		Accounts: []auth.AccountRecord{
-			{ID: "one", Label: "One", Credential: claudeTestClaudeCredential("saved", "uuid-one", "one@example.test")},
+			{ID: "one", Label: "One", Credential: claudeChatLogin("uuid-one", "one@example.test")},
 		},
 	}}
 	provider := claudeNewTestRuntime(module.BuildDependencies{
@@ -121,6 +129,11 @@ func TestClaudeIsolatedClaudeAuthEnvOverridesInheritedCredentials(t *testing.T) 
 	configDirs := claudeEnvValues(env, "CLAUDE_CONFIG_DIR")
 	if len(configDirs) != 1 || configDirs[0] == host || !strings.HasPrefix(configDirs[0], filepath.Join(host, "run-accounts")+string(filepath.Separator)) {
 		t.Fatalf("isolated auth env = %#v", env)
+	}
+	for _, name := range []string{"CLAUDE.md", "rules/style.md"} {
+		if data, err := os.ReadFile(filepath.Join(configDirs[0], name)); err != nil || string(data) != name {
+			t.Fatalf("isolated account lost %s: %v", name, err)
+		}
 	}
 	if strings.Contains(joined, "ANTHROPIC_API_KEY=") || strings.Contains(joined, "CLAUDE_CODE_OAUTH_TOKEN=") {
 		t.Fatalf("inherited credential leaked into isolated auth env: %#v", env)

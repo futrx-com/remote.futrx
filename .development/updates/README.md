@@ -3,7 +3,7 @@
 Remote pins the agent CLIs it runs, Node, and Go in one file,
 [`versions.env`](../../backend/internal/modules/harness/service/provisioning/versions.env).
 Follow this guide whenever you change a pin. [Provisioning and
-updates](../../docs/dev/agents/05-provisioning-and-updates.md) explains how a
+updates](../../docs/dev/agents/README.md#the-main-pieces) explains how a
 pin reaches the host, the base image, and project containers.
 
 ## What is pinned
@@ -13,6 +13,9 @@ pin reaches the host, the base image, and project containers.
 | `CLAUDE_CODE_VERSION`                            | Claude, every `(Claude)` pairing            | host and project containers                                                    |
 | `CODEX_CLI_VERSION`                              | Codex, every `(Codex)` pairing              | host and project containers                                                    |
 | `KIMI_CODE_VERSION`                              | Kimi                                        | host and project containers                                                    |
+| `OPENCODE_VERSION`                               | OpenCode                                    | host and project containers                                                    |
+| `PI_CODING_AGENT_VERSION`                        | Pi                                          | host and project containers                                                    |
+| `DEEPSEEK_HARNESS_VERSION`                       | DeepSeek Harness                            | project containers                                                             |
 | `ANTIGRAVITY_CLI_VERSION` and its two `*_SHA512` | Antigravity                                 | host and project containers                                                    |
 | `NODE_MAJOR`, `NODE_MIN_VERSION`                 | the host, the base image, and every npm CLI | host, base image; CI pins its own `node-version` in `.github/workflows/ci.yml` |
 | `GO_VERSION`                                     | the host toolchain                          | host; the `go` line of each `go.mod` names the same version                    |
@@ -55,6 +58,9 @@ each CLI, and those can change without a note. Check them directly:
    - Claude Code: <https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md>
    - Codex: <https://github.com/openai/codex/releases>
    - Kimi Code: <https://github.com/MoonshotAI/kimi-code> (`apps/kimi-code`)
+   - OpenCode: <https://github.com/anomalyco/opencode/releases>
+   - Pi: <https://github.com/earendil-works/pi/releases>
+   - DeepSeek Harness: <https://github.com/deepseek-ai/deepseek-harness/releases>
    - Antigravity: <https://github.com/google-antigravity/antigravity-cli/releases>
 
 3. **Run the tests.** `go test ./...` in `backend/`. The adapter tests replay
@@ -118,4 +124,16 @@ tests and the architecture check, and deploy with the full updater.
 
 A pin change touches protected infrastructure paths, so it needs a minor or
 major release; see [deployment and release
-implications](../../docs/dev/agents/05-provisioning-and-updates.md#deployment-and-release-implications).
+implications](../../docs/dev/agents/01-adding-an-agent.md).
+
+## Automated launch flag review
+
+On a pull request changing a CLI pin, **Harness flag review** compares the
+base and proposed versions. Its Actions summary lists added and removed flag
+names, including aliases, for the launch command (`codex app-server` for
+Codex). The same report appears in `cli-diff.sh`. To run only that check on
+Linux, use `CLI_DIFF_FLAGS_ONLY=1 bash .development/updates/cli-diff.sh claude`.
+
+Review each change against the adapter. Declare a global manifest option only
+after verifying headless support, validation, defaults and account scope.
+Help output does not enumerate environment variables or protocol fields.

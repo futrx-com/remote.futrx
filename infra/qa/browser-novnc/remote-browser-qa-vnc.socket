@@ -1,7 +1,0 @@
-[Unit]
-Description=QA Browser private VNC socket
-[Socket]
-ListenStream=/run/remote-browser-qa/desktop.sock
-SocketMode=0600
-DirectoryMode=0700
-Accept=yes

@@ -10,6 +10,6 @@ Projects and their containers: creating projects, container controls and resourc
 
 Use [`useProjectSettings`](hooks/useProjectSettings.web.ts) to read the route context. Dedicated hooks control containers, secrets, and shares via project HTTP clients under [`transport/http/`](transport/).
 
-[User documentation](../../../../docs/02-user-guide/09-project-settings.md).
+[User documentation](../../../../docs/02-user-guide/01-projects.md#open-project-settings).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

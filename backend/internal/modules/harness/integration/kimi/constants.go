@@ -20,6 +20,10 @@ const containerHome = "/root/.kimi-code"
 // its OAuth login as an unknown set of files.
 const credentialsDir = "credentials"
 
+// globalLoginFile is Kimi's region key for globalOAuthHost and globalBaseURL.
+// A stale file for another region must not mask expiry in the active one.
+const globalLoginFile = credentialsDir + "/kimi-code-env-0e4f99c69cc27850.json"
+
 // skillsDir is Kimi Code's skills folder in its home and in a project's
 // .kimi-code folder.
 const skillsDir = "skills"
@@ -241,3 +245,5 @@ const (
 	visAttempts  = 2
 	visExitCheck = time.Second
 )
+
+const optionDefaultModel = "kimi.default_model"

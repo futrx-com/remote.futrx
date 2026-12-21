@@ -1,5 +1,6 @@
 # Build artifacts
 /backend/remote
+/backend/remote-infra
 /backend/public/
 
 # Frontend deps + build outputs

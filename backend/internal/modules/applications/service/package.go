@@ -10,8 +10,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
-// packageManager lists, stores, and removes uploaded application packages,
-// keeping the installed copies of a package in step with it.
+// packageManager coordinates marketplace releases, installed copies and
+// package removal.
 type packageManager struct {
 	catalog   PackageCatalog
 	inventory *inventory
@@ -39,14 +39,11 @@ type PackageView struct {
 	// turns "uninstall this everywhere first" from a dead end into a decision
 	// the caller can actually make.
 	Installs []PackageInstall `json:"installs,omitempty"`
-	// Upgraded reports the installed copies this upload re-provisioned because
-	// its version differed from theirs. Empty when the version was unchanged,
-	// when nothing is installed, or when the application reaches no container.
+	// Upgraded reports the results of reprovisioning outdated instances after
+	// a release change.
 	Upgraded []UpgradeOutcome `json:"upgraded,omitempty"`
-	// Error is set when a package that is still on disk no longer loads into
-	// the catalog — an upload made against a different server version, say.
-	// Reporting it beats dropping it silently: the files are still there, and
-	// the operator is the one who can re-upload or remove them.
+	// Error explains why a stored package failed to load. It stays visible to
+	// administrators for cleanup.
 	Error string `json:"error,omitempty"`
 }
 
@@ -75,7 +72,7 @@ type RemovePackageRequest struct {
 	UninstallInstalled bool
 }
 
-// list lists the uploaded application packages this server stores.
+// list returns stored packages and their installation status.
 func (p *packageManager) list(ctx context.Context) ([]PackageView, error) {
 	if p.catalog == nil {
 		return nil, applications.ErrPackagesUnavailable
@@ -89,10 +86,7 @@ func (p *packageManager) list(ctx context.Context) ([]PackageView, error) {
 		return nil, err
 	}
 	for i := range list {
-		// A superseded package has no copies of its own: the instances under
-		// its id are running the built-in application that replaced it. Listing them
-		// here would offer to tear down working applications as the price of
-		// deleting files nothing reads.
+		// Copies of a superseded ID belong to the active base entry.
 		if p.supersededByBuiltin(list[i].ID) {
 			continue
 		}
@@ -101,29 +95,17 @@ func (p *packageManager) list(ctx context.Context) ([]PackageView, error) {
 	return list, nil
 }
 
-// supersededByBuiltin reports whether this package's id is served by an application
-// compiled into the binary. That can only be true of a package the catalog
-// refused to load, because an upload is checked against the built-in ids
-// before it is written — so it means the stored files are shadowed, and
-// whatever is installed under the id belongs to the built-in application now.
+// supersededByBuiltin reports whether the stored package was skipped in favor
+// of a base entry with the same ID.
 func (p *packageManager) supersededByBuiltin(id string) bool {
 	application, ok := p.inventory.registry.Get(id)
 	return ok && application.Source == applications.SourceBuiltin
 }
 
-// store passes a release stream and its signed digest to the package store,
-// replacing the stored package with the same id. ApplyMarketplace is its only
-// caller and holds packageWrites around it.
-//
-// Replacing a package refreshes what the catalog serves from it — its
-// metadata, its browser extension, and the source its backend is compiled from
-// — for every installed copy, because none of that lives in a container.
-//
-// The container side is different: re-running an install script provisions
-// software inside a container someone is using, so it happens only when the
-// package's `version` differs from the one an instance recorded. That is the
-// signal an author controls: bump the version and every installed copy is
-// re-provisioned. The per-instance results come back on the returned package.
+// store applies a verified release under the package write lock. Replacement
+// refreshes catalog assets and invalidates running backends. Running container
+// copies are reprovisioned when the application version or command identity
+// changes. Stopped copies catch up on their next start.
 func (p *packageManager) store(ctx context.Context, upload applications.PackageUpload) (PackageView, error) {
 	if p.catalog == nil {
 		return PackageView{}, applications.ErrPackagesUnavailable
@@ -132,8 +114,8 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 		return PackageView{}, fmt.Errorf("%w: the archive is empty", applications.ErrPackageInvalid)
 	}
 	stored, err := p.catalog.AddPackage(upload)
-	// AddPackage reloads the catalog before it can report a failure, so the
-	// catalog may have changed even when it returns an error.
+	// A failure during reload can leave a changed catalog. Sync permissions
+	// even when AddPackage returns an error.
 	p.permissions.sync(ctx, upload.ReleaseID)
 	if err != nil {
 		return PackageView{}, err
@@ -141,7 +123,7 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 	if stored.Replaced {
 		// AddPackage has already atomically swapped the registry view. Retire
 		// every old process before upgrading: a later call must use the new
-		// source even while container reconciliation is still in progress.
+		// executable even while container reconciliation is still in progress.
 		// Application-wide invalidation also covers launches not yet visible in
 		// the instance store and remains correct when ListAll fails below.
 		if p.backends.host != nil {
@@ -153,7 +135,7 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 	pkg := PackageView{Package: stored.Package}
 	// Re-provision the container side of every instance the new version made
 	// stale. A replacement already invalidated all of its backend processes, so
-	// every later call comes back on the current source.
+	// every later call comes back on the current executable.
 	instances, err := p.inventory.store.ListAll(ctx)
 	if err != nil {
 		if stored.Replaced {
@@ -172,8 +154,7 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 	return pkg, nil
 }
 
-// remove deletes an uploaded package, returning the copies it uninstalled
-// on the way.
+// remove deletes a stored package and reports which copies it uninstalled.
 func (p *packageManager) remove(ctx context.Context, req RemovePackageRequest) ([]PackageInstall, error) {
 	p.writes.Lock()
 	defer p.writes.Unlock()
@@ -184,11 +165,10 @@ func (p *packageManager) remove(ctx context.Context, req RemovePackageRequest) (
 	if err != nil {
 		return nil, err
 	}
-	// Deleting a superseded package strands nothing: the copies under its id
-	// are already being served by the built-in application that shadowed it, and
-	// they go on being served after its files are gone. Uninstalling them —
-	// even when asked — would destroy applications to tidy a directory.
-	if p.supersededByBuiltin(req.ID) {
+	// Removing a shadowed package must leave the active base entry and its
+	// instances alone.
+	superseded := p.supersededByBuiltin(req.ID)
+	if superseded {
 		installs = nil
 	}
 	if len(installs) > 0 && !req.UninstallInstalled {
@@ -212,24 +192,18 @@ func (p *packageManager) remove(ctx context.Context, req RemovePackageRequest) (
 	if err != nil {
 		return installs, err
 	}
+	if !superseded && p.backends.host != nil {
+		if err := p.backends.host.RemoveApplicationCache(req.ID); err != nil {
+			p.events.deleted(ctx, req.ID)
+			return installs, fmt.Errorf("package removed, clearing backend cache: %w", err)
+		}
+	}
 	p.events.deleted(ctx, req.ID)
 	return installs, nil
 }
 
-// uninstallForRemoval removes one copy on the way to deleting its
-// package.
-//
-// An application the catalog can no longer load — a package broken by a server
-// update, say — cannot be torn down the ordinary way, because the description
-// of what to tear down is exactly what is missing. Dropping the record is then
-// the only move that does not strand the operator with a package they can
-// neither repair nor remove.
-//
-// The half that does not need the application is still cleaned up: a backend process
-// is addressed by instance id alone, so it is stopped and its data deleted
-// rather than left running as a child of the server that nothing points at any
-// more. Only the container side — which needs the application to describe it — is
-// left, and is the operator's to clean up in LXD.
+// uninstallForRemoval also handles instances whose package cannot load.
+// Use the instance record and its receipts without running unverified hooks.
 func (p *packageManager) uninstallForRemoval(
 	ctx context.Context,
 	applicationID string,
@@ -246,7 +220,7 @@ func (p *packageManager) uninstallForRemoval(
 	}
 }
 
-// removeUnknownInstance drops the record and backend of a copy whose
+// removeUnknownInstance cleans up the recorded resources of a copy whose
 // application the catalog can no longer load.
 func (p *packageManager) removeUnknownInstance(
 	ctx context.Context,
@@ -266,12 +240,10 @@ func (p *packageManager) removeUnknownInstance(
 			applicationID,
 		)
 	}
-	if p.backends.host != nil {
-		if err := p.backends.host.Remove(ctx, instanceID); err != nil {
-			return err
-		}
+	if !applications.ValidApplicationID(applicationID) {
+		return applications.ErrUnknownApplication
 	}
-	if err := p.inventory.store.Delete(ctx, instanceID); err != nil {
+	if err := p.lifecycle.removeInstalled(ctx, Application{ID: applicationID}, current); err != nil {
 		return err
 	}
 	p.events.uninstalled(ctx, current)

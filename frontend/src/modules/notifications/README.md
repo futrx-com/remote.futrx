@@ -10,7 +10,7 @@ Web Push notifications: asking for permission, keeping this browser subscribed, 
 
 [`usePushNotifications`](hooks/usePushNotifications.web.ts) exposes subscription controls and [`useWorkspacePushLifecycle`](hooks/useWorkspacePushLifecycle.web.ts) connects them to workspace navigation. The [subscription adapter](transport/pushSubscriptionApi.web.ts) coordinates browser PushManager and server requests.
 
-[User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
+[User documentation](../../../../docs/02-user-guide/05-settings.md#notifications).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.
 

@@ -10,6 +10,6 @@ The audit log: loading, filtering, and paging the record of who changed what, sh
 
 [`useAuditLog`](hooks/useAuditLog.web.ts) exposes the current view and commands to update filters and load more entries. [`auditApi.ts`](transport/auditApi.web.ts) sends the query to the server.
 
-[User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
+[User documentation](../../../../docs/02-user-guide/05-settings.md#audit-log).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

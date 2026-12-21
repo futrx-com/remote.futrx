@@ -10,6 +10,6 @@ The workspace shell around chats: the sidebar, command palette, search, navigati
 
 Use [`useWorkspaceContext`](hooks/useWorkspaceContext.web.ts) for navigation and workspace commands. [`WorkspaceLayout.tsx`](../../core/layouts/workspace/WorkspaceLayout.web.tsx) renders the sidebar and command palette around the route screens.
 
-[User documentation](../../../../docs/02-user-guide/02-projects-and-sidebar.md).
+[User documentation](../../../../docs/02-user-guide/01-projects.md#use-the-sidebar).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

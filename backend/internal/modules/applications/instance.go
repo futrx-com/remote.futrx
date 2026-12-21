@@ -11,12 +11,15 @@ type Instance struct {
 	// "unknown, so re-install" — install scripts are idempotent, and assuming
 	// the container already holds the new version would be a guess.
 	ApplicationVersion string `json:"applicationVersion,omitempty"`
-	// ContainerBuildVersion identifies the backend/container source installed
-	// alongside ApplicationVersion. It changes when that source changes even if
-	// an author forgets to bump application.json.
+	// ContainerBuildVersion identifies the container commands installed with
+	// this copy. A changed command digest can require reprovisioning even if
+	// the manifest version stays the same.
 	ContainerBuildVersion string `json:"containerBuildVersion,omitempty"`
-	Name                  string `json:"name"`
-	Scope                 Scope  `json:"scope"`
+	// ManagedSkills keeps the project eligible for cleanup even when the
+	// next release drops its last skill.
+	ManagedSkills bool   `json:"managedSkills,omitempty"`
+	Name          string `json:"name"`
+	Scope         Scope  `json:"scope"`
 	// ProjectID is set only for ScopeProject instances.
 	ProjectID string `json:"projectId,omitempty"`
 	// ContainerName is the LXD container the app runs in: a dedicated

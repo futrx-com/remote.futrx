@@ -15,6 +15,7 @@ export function useHarnessAuthRegistry(
   ////////////////
   const [providers, setProviders] = useState<AgentAuthProvider[]>([]);
   const [loading, setLoading] = useState(false);
+  const [savedRevision, assignmentsSaved] = useState(0);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState<Record<string, boolean>>({});
@@ -211,6 +212,7 @@ export function useHarnessAuthRegistry(
   useEffect(() => {
     if (!enabled) {
       setProviders([]);
+      assignmentsSaved(0);
       setLoading(false);
       setChecked(false);
       setError(null);
@@ -242,6 +244,35 @@ export function useHarnessAuthRegistry(
     };
   }, [enabled]);
 
+  // A local save should update the picker immediately. Other users
+  // learn the revision from a watched provider, even for a new pairing.
+  const newest = Math.max(
+    savedRevision,
+    ...providers.map((entry) => entry.status.assignmentRevision ?? 0),
+  );
+  const stale = providers.some(
+    (entry) =>
+      entry.status.accounts && (entry.status.assignmentRevision ?? 0) < newest,
+  );
+  useEffect(() => {
+    if (!enabled || !stale) return;
+    let cancelled = false;
+    harnessAuthService
+      .fetchCatalog()
+      .then((catalog) => {
+        if (!cancelled) {
+          setProviders(catalog.providers);
+          setError(null);
+        }
+      })
+      .catch((caught) => {
+        if (!cancelled) setError((caught as Error).message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, newest, stale]);
+
   // Live status for each managed login. A paired harness without a saved
   // key has none to watch, so it opens no socket until it gets one.
   const watched = useMemo(
@@ -271,6 +302,7 @@ export function useHarnessAuthRegistry(
       loading,
       checked,
       gateReady: harnessAuthRegistryService.gateReady(providers),
+      assignmentsSaved,
       error,
       starting,
       actionErrors,

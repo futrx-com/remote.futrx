@@ -38,9 +38,8 @@ export const applicationsApi = {
     requestJson<AppUIExtension[]>("GET", API_ROUTES.applications.ui),
 
   /**
-   * Stored packages — the marketplace releases added to this server, plus any
-   * uploaded before uploads were removed — including ones that no longer
-   * load. Admin only.
+   * Admin-only list of packages stored on this server, including entries that
+   * failed catalog validation.
    */
   packages: () =>
     requestJson<AppPackage[]>("GET", API_ROUTES.applications.packages),

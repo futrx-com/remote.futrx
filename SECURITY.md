@@ -46,15 +46,15 @@ Out of scope — please report these to their respective projects, not here:
 
 - Vulnerabilities in dependencies we don't control (LXD, Caddy, the Linux kernel, Node, Go, and the Claude/Codex/Kimi agent CLIs). If a dependency issue is exploitable *specifically because of how remote.futrx configures or uses it*, that configuration is in scope — tell us.
 - Issues that require pre-existing host root or physical access to the server.
-- The single-server, no-HA, no-backup design and other documented constraints in [known-limitations.md](docs/known-limitations.md) — these are known trade-offs, though concrete exploits that go beyond them are welcome.
+- The single-server, no-HA, no-backup design and other documented constraints in the [security model and known limitations](docs/03-self-hosting/04-security.md) — these are known trade-offs, though concrete exploits that go beyond them are welcome.
 
 ## Known security-relevant design facts
 
-Before reporting, please review the [**threat model**](docs/threat-model.md). Several sharp edges are already documented there and in [known-limitations.md](docs/known-limitations.md), including: agents run as root inside containers with approvals disabled; the backend runs as root on the host; provider credentials are host-wide singletons; project secrets are plaintext at rest and readable by any project member; the per-project IDE host class does not enforce project membership; and the container bridge is not segmented by default. A report that these *exist* tells us what we already know — a report that shows a **new** way to exploit them, or an issue not yet listed there, is exactly what we want.
+Before reporting, please review the [**security model and known limitations**](docs/03-self-hosting/04-security.md). Several sharp edges are already documented there, including: agents run as root inside containers with approvals disabled; the backend runs as root on the host; provider credentials are host-wide singletons; project secrets are plaintext at rest and readable by any project member; the per-project IDE host class does not enforce project membership; and the container bridge is not segmented by default. A report that these *exist* tells us what we already know — a report that shows a **new** way to exploit them, or an issue not yet listed there, is exactly what we want.
 
 ## Operator hardening checklist
 
-If you run remote.futrx, these steps reduce your exposure to the issues in the threat model:
+If you run remote.futrx, these steps reduce your exposure to the issues in the security model:
 
 - **Only invite people you trust.** "Any registered user" can reach powerful surfaces (host shells via loose chats, any project's IDE). Treat an invitation as granting substantial access to the box.
 - **Restrict network access to the admin surfaces** where you can (e.g. IP-allowlist the main host at the firewall or a VPN), since several privileged paths are gated only by "registered user."

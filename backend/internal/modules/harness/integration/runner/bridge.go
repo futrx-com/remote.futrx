@@ -66,7 +66,7 @@ func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host
 	var store *accountStore
 	if signIn.method.SavedAccounts && managedLogin(signIn.method.Kind) && deps.Accounts != nil {
 		store = newAccountStore(harness.(adapter.AccountKeeper), manifest, host, signIn)
-		accounts, err := deps.Accounts.Open(context.Background(), auth.AccountConfig{
+		config := auth.AccountConfig{
 			Provider:            manifest.ID,
 			Label:               manifest.Label,
 			Credentials:         store,
@@ -77,14 +77,25 @@ func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host
 			// during one.
 			LoginMayWriteHost: false,
 			Changed:           signIn.broadcast,
-		})
+		}
+		if signIn.method.Kind == adapter.AuthImported {
+			config.Login = nil
+			config.Changed = nil // The import binding publishes directly on commit.
+			config.Import = store.importCredential
+			config.ModelProvider = harness.(adapter.ImportedLogin).ModelProvider
+		}
+		if sharing, ok := harness.(adapter.ConcurrentLogin); ok {
+			config.AccessOnly = sharing.AccessOnly
+			config.Renew = store.renew
+		}
+		accounts, err := deps.Accounts.Open(context.Background(), config)
 		if err != nil {
 			return module.Components{}, fmt.Errorf("open saved %s accounts: %w", manifest.Label, err)
 		}
 		signIn.accounts = accounts
 		store.accounts = accounts
 	}
-	p := newProvider(harness, manifest, host, deps, profile, store, signIn.keys)
+	p := newProvider(harness, manifest, host, deps, profile, store, signIn)
 	components := module.Components{Provider: p}
 	if reader, ok := harness.(adapter.QuotaReader); ok && manifest.Features.Platform.Quota {
 		components.Provider = &quotaProvider{provider: p, usage: newPlanUsage(reader, p, store)}
@@ -118,6 +129,7 @@ func openKeys(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, m
 func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 	descriptor := module.Descriptor{
 		ID:                  manifest.ID,
+		Options:             manifest.Options,
 		Label:               manifest.Label,
 		Default:             manifest.Default,
 		SatisfiesAccessGate: manifest.UnlocksOnboarding,
@@ -152,6 +164,11 @@ func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 		case len(method.Credentials.Files) > 0 && method.Credentials.Directory != "":
 			// Containers take a login's files or its folder, not both.
 			return module.Descriptor{}, fmt.Errorf("%w: %s keeps its login in files and a folder", ErrUnsupportedSignIn, manifest.ID)
+		case method.Kind == adapter.AuthImported:
+			descriptor.Auth = module.AuthManagedAPIKey
+			descriptor.APIKeyAuth = &module.APIKeyAuth{
+				CreateURL: method.Key.CreateURL, CreateLabel: method.Key.CreateLabel, CredentialLabel: "provider:key or one auth.json entry",
+			}
 		case method.Kind == adapter.AuthExternal:
 			descriptor.Auth = module.AuthExternal
 		case method.Kind == adapter.AuthPastedCode:
@@ -225,7 +242,7 @@ func credentialsOf(manifest adapter.Manifest, host service.HostEnvironment) prov
 		return spec
 	}
 	method := manifest.Auth.Methods[0]
-	if !managedLogin(method.Kind) {
+	if method.Kind == adapter.AuthImported || !managedLogin(method.Kind) {
 		return spec
 	}
 	hostHome, home := hostCLIHome(manifest, host), containerHome(manifest)
@@ -294,10 +311,9 @@ func missingLoginFormat(manifest adapter.Manifest, method adapter.SignInMethod) 
 	return strings.ReplaceAll(message, "%", "%%") + "%s"
 }
 
-// managedLogin reports whether a login of kind runs on the host through
-// Remote, with a pasted or a device code, and is kept in the CLI home.
+// managedLogin reports whether the account service manages native files.
 func managedLogin(kind adapter.AuthKind) bool {
-	return kind == adapter.AuthPastedCode || kind == adapter.AuthDeviceCode
+	return kind == adapter.AuthPastedCode || kind == adapter.AuthDeviceCode || kind == adapter.AuthImported
 }
 
 // skillStrategy returns the module's name for invocation.

@@ -539,3 +539,5 @@ func svcAssertNoSerializedNotification(t *testing.T, notifications <-chan api.In
 	default:
 	}
 }
+
+func (*svcSerializationHost) RemoveApplicationCache(string) error { return nil }

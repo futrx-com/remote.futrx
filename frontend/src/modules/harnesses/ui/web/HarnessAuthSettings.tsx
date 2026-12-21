@@ -1,3 +1,4 @@
+import { HarnessRunSettings } from "./HarnessRunSettings.tsx";
 import { ProviderIcon } from "@/core/ui/web/ProviderIcon.tsx";
 import { useHarnessAuthRegistry } from "@/core/hooks/useHarnessAuthRegistry.ts";
 import { Fragment, type JSX } from "react";
@@ -34,11 +35,25 @@ export function HarnessAuthSettingsList({
 }) {
   const { agentAuth } = useAuthContext();
   const { harnessAuthRegistryService } = useHarnessAuthRegistry();
+  const managed = agentAuth.providers.map((entry) => {
+    const accounts = entry.status.managedAccounts;
+    return accounts
+      ? {
+          ...entry,
+          status: {
+            ...entry.status,
+            accounts,
+            authenticated:
+              entry.status.managedAuthenticated ||
+              entry.status.authenticated ||
+              accounts.items.length > 0,
+          },
+        }
+      : entry;
+  });
   const providers = gateOnly
-    ? agentAuth.providers.filter(
-        (entry) => entry.authentication.satisfiesAccessGate,
-      )
-    : agentAuth.providers;
+    ? managed.filter((entry) => entry.authentication.satisfiesAccessGate)
+    : managed;
   const families = gateOnly
     ? []
     : harnessAuthRegistryService.pairedFamilies(providers);
@@ -64,22 +79,34 @@ export function HarnessAuthSettingsList({
     .unpairedProviders(providers)
     .map((entry) => <AgentAuthSettings key={entry.provider} entry={entry} />);
 
-  if (families.length === 0) {
+  if (gateOnly) {
     return <div className="space-y-3">{builtIn}</div>;
   }
-  return <HarnessSettingsTabs builtIn={builtIn} families={families} />;
+  // Use the server's saved accounts, including those assigned to other users.
+  // A host login can still be waiting for import in the Built-in tab.
+  return (
+    <HarnessSettingsTabs
+      builtIn={builtIn}
+      families={families}
+      configured={providers.filter(
+        (entry) => entry.status.accounts?.items.length,
+      )}
+    />
+  );
 }
 
-type HarnessSettingsTab = "built-in" | "model-providers";
+type HarnessSettingsTab = "built-in" | "model-providers" | "run-settings";
 
 // The harnesses Remote ships with, and the model providers an administrator
-// adds for Claude Code or Codex. Both panels stay mounted, so a half-typed
+// adds for Claude Code or Codex. All panels stay mounted, so a half-typed
 // key or sign-in code survives a switch to the other tab.
 function HarnessSettingsTabs({
   builtIn,
+  configured,
   families,
 }: {
   builtIn: JSX.Element[];
+  configured: AgentAuthProvider[];
   families: PairedHarnessFamily[];
 }) {
   const { harnessAuthRegistryService } = useHarnessAuthRegistry();
@@ -89,7 +116,16 @@ function HarnessSettingsTabs({
     .filter((entry) => harnessAuthRegistryService.hasSavedLogin(entry));
   const tabs: HarnessTab<HarnessSettingsTab>[] = [
     { id: "built-in", label: "Built-in", count: builtIn.length },
-    { id: "model-providers", label: "Model providers", count: saved.length },
+    ...(families.length
+      ? [
+          {
+            id: "model-providers" as const,
+            label: "Model providers",
+            count: saved.length,
+          },
+        ]
+      : []),
+    { id: "run-settings", label: "Run settings", count: configured.length },
   ];
 
   return (
@@ -113,6 +149,8 @@ function HarnessSettingsTabs({
           >
             {id === "built-in" ? (
               builtIn
+            ) : id === "run-settings" ? (
+              <HarnessRunSettings providers={configured} active={id === tab} />
             ) : (
               <PairedProvidersSettings families={families} saved={saved} />
             )}
@@ -220,8 +258,7 @@ function AgentAuthSettings({
     entry.authentication.apiKey?.credentialLabel || `${entry.label} API key`;
   const loginInteractionActive =
     loginActive || (managedAPIKey && apiKeyFormOpen);
-  // Without saved accounts, a subscription harness still runs on the host
-  // login when it has one, so only a missing login reads "Not configured".
+  // A host login can be saved here before it is assigned in Users.
   const statusKind =
     accountSwitching &&
     accounts?.length === 0 &&
@@ -667,8 +704,8 @@ function AgentAccounts({
             <Users className="h-4 w-4" /> Saved accounts
           </div>
           <div className="mt-0.5 text-[11px] text-ink-400">
-            Choose an account in each chat. Active is the default for chats
-            without a pinned account.
+            Assign accounts in Settings → Users before using them in chats. The
+            active account is the default for its assigned user.
           </div>
         </div>
         <button
@@ -691,8 +728,8 @@ function AgentAccounts({
           No {providerLabel} accounts have been saved yet.
           {authenticated && !managedAPIKey && (
             <div className="mt-1">
-              Chats use the current {providerLabel} login. Choose Add account,
-              then Save current login, to keep it as a saved account.
+              To use the current {providerLabel} login, choose Add account, then
+              Save current login and assign it in Settings → Users.
             </div>
           )}
         </div>
@@ -854,8 +891,8 @@ function AgentAccounts({
                   : "Starting..."
                 : managedAPIKey
                   ? editingAccountId
-                    ? "Replace API key"
-                    : "Save API key"
+                    ? "Reconnect account"
+                    : "Save account"
                   : "Authenticate new account"}
             </button>
           </div>

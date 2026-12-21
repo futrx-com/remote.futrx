@@ -40,7 +40,7 @@ export function Sidebar({
   panel: (name: string) => void;
 }) {
   const dark = useTheme().canvas === palette.dark.canvas;
-  const sidebar = useSidebarState(!desktop, close);
+  const sidebar = useSidebarState(!desktop, close, s.projects, s.chats);
   const { workspaceSidebarService } = useWorkspaceSidebar();
   const canCreateProject =
     useEffectivePermissions()["projects.project.create"] === true;

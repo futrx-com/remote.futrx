@@ -28,6 +28,7 @@
     "InstalledApplications": {
       "imports": ["ExtensionSlot", "AppIcon", "IconButton"]
     },
+    "AppUpdates": { "platforms": ["web", "desktop"], "imports": ["Section", "MarketplaceApplications"] },
     "MarketplaceApplications": {},
     "ProjectTools": { "platforms": ["mobile"], "imports": ["Controls"] }
   },
@@ -304,8 +305,9 @@
   },
   "harnesses": {
     "AddPairedProviderModal": { "imports": ["Modal", "ProviderIcon"] },
+    "HarnessRunSettings": { "platforms": ["web", "desktop"], "imports": ["ProviderIcon"] },
     "HarnessAuthSettings": {
-      "imports": ["ProviderIcon", "AddPairedProviderModal", "HarnessTabList"]
+      "imports": ["ProviderIcon", "AddPairedProviderModal", "HarnessTabList", "HarnessRunSettings"]
     },
     "HarnessTabList": {}
   },
@@ -417,7 +419,8 @@
   },
   "users": {
     "RoleSelect": { "imports": ["Select"] },
-    "UsersPanel": { "imports": ["RoleSelect", "RemoveButton"] }
+    "AccountSelection": { "platforms": ["web", "desktop"] },
+    "UsersPanel": { "imports": ["RoleSelect", "RemoveButton", "AccountSelection"] }
   },
   "workspace": {
     "ChatRow": { "platforms": ["mobile"], "imports": ["RowMenu"] },

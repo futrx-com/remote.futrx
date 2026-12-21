@@ -18,6 +18,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/capability"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/options"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/quota"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/skills"
 )
@@ -25,6 +26,7 @@ import (
 // Handler serves the harness's HTTP routes. Each group of routes is its own
 // type; Handler only builds them and mounts them together.
 type Handler struct {
+	options      *optionRoutes
 	signIn       *signInRoutes
 	capabilities *capabilityRoutes
 	quota        *quotaRoutes
@@ -35,6 +37,7 @@ type Handler struct {
 // Services are the harness services the routes call. A nil service answers
 // its routes as unavailable, as each route group describes.
 type Services struct {
+	Options *options.Global
 	// Bindings are the providers' sign-in bindings, in the catalog's order.
 	Bindings []auth.Binding
 	// Modules describes the configured harnesses for the sign-in catalog.
@@ -82,6 +85,7 @@ type Config struct {
 // New returns a Handler over services.
 func New(services Services, config Config) *Handler {
 	return &Handler{
+		options:      &optionRoutes{options: services.Options},
 		signIn:       newSignInRoutes(services.Bindings, services.Modules, services.AccountAccess, config),
 		capabilities: &capabilityRoutes{catalog: services.Capabilities, config: config},
 		quota:        &quotaRoutes{quota: services.Quota, accountAccess: services.AccountAccess, config: config},
@@ -97,6 +101,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	h.quota.registerRoutes(mux)
 	h.skills.registerRoutes(mux)
 	h.accounts.registerRoutes(mux)
+	mux.HandleFunc("/api/harness-options/{provider}", h.options.handleOptions)
 }
 
 // requireSignedIn reports whether someone is signed in, answering 401 when

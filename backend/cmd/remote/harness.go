@@ -29,6 +29,7 @@ func newHarnessRoutes(
 	}
 	handler := harnesstransport.New(harnesstransport.Services{
 		Bindings:      audited,
+		Options:       deps.Services.GlobalOptions,
 		Modules:       deps.Services.Harnesses,
 		AccountAccess: deps.Services.AccountAccess,
 		Capabilities:  deps.Services.HarnessCapabilities,

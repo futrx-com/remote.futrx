@@ -10,6 +10,6 @@ Per-user settings, such as the appearance theme, shared with the rest of the app
 
 Use [`useUserSettingsContext`](hooks/useUserSettingsContext.web.ts) to read and update preferences. [`settingsApi.ts`](transport/settingsApi.web.ts) implements server reads and writes.
 
-[User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
+[User documentation](../../../../docs/02-user-guide/05-settings.md).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

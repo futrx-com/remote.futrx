@@ -41,7 +41,8 @@ function useDiscovery(enabled: boolean): MarketplaceValue {
     };
   }, [enabled, refresh]);
   usePeriodicUpdateCheck(enabled, lastAttempt, refresh);
-  return { apps, loaded, error, refresh };
+  const updates = apps.filter((app) => app.installed && app.update);
+  return { apps, updates, loaded, error, refresh };
 }
 
 export function MarketplaceProvider({

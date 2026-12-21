@@ -1,4 +1,4 @@
-import { type ReactNode, type ComponentType } from "react";
+import type { ReactNode, ComponentType } from "react";
 import { Loader } from "@/core/ui/web/icons.tsx";
 
 /** A bordered box with a header. */
@@ -13,7 +13,7 @@ export function Section({
   children,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   Icon?: ComponentType<{ className?: string }>;
   loading?: boolean;
   action?: ReactNode;
@@ -21,7 +21,7 @@ export function Section({
   compact?: boolean;
   /** Space and pad the children; otherwise they sit flush with the border. */
   padded?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   if (compact) {
     return (
@@ -39,7 +39,7 @@ export function Section({
   return (
     <section className="rounded-card border border-line bg-surface overflow-hidden">
       <header
-        className={`px-4 py-3 flex border-b border-line ${description ? "items-start gap-3" : "items-center gap-2"}`}
+        className={`px-4 py-3 flex ${children ? "border-b border-line" : ""} ${description ? "items-start gap-3" : "items-center gap-2"}`}
       >
         {Icon && <Icon className="w-4 h-4 text-ink-300" />}
         <div className="flex-1 min-w-0">
@@ -55,9 +55,7 @@ export function Section({
           )}
         </div>
         {action}
-        {loading && (
-          <Loader className="w-4 h-4 mt-2 text-ink-300 animate-spin" />
-        )}
+        {loading && <Loader className="w-4 h-4 mt-2 text-ink-300 animate-spin" />}
       </header>
       {padded ? <div className="p-3 space-y-3">{children}</div> : children}
     </section>

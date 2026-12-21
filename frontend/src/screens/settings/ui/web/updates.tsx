@@ -1,3 +1,5 @@
+import { AppUpdates } from "@/modules/applications/ui/web/AppUpdates.tsx";
+import { useMarketplace } from "@/modules/applications/hooks/useMarketplace.ts";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useSelfUpdateContext } from "@/modules/server/hooks/useSelfUpdateContext.ts";
 import { useReleaseNotes } from "@/modules/server/hooks/useReleaseNotes.ts";
@@ -7,6 +9,7 @@ import { SettingsNotice } from "@/core/ui/web/SettingsNotice.tsx";
 /** `/settings/updates` */
 export function UpdatesSettingsPage() {
   const { auth } = useAuthContext();
+  const marketplace = useMarketplace();
   const selfUpdate = useSelfUpdateContext();
   const releaseNotes = useReleaseNotes(
     auth.isAdmin && !selfUpdate.status?.lastCheck?.error,
@@ -30,8 +33,12 @@ export function UpdatesSettingsPage() {
       applying={selfUpdate.applying}
       restarting={selfUpdate.restarting}
       error={selfUpdate.error}
-      onCheck={selfUpdate.check}
+      onCheck={async () => {
+        await Promise.all([selfUpdate.check(), marketplace?.refresh()]);
+      }}
       onApply={selfUpdate.apply}
-    />
+    >
+      <AppUpdates />
+    </UpdatesSettings>
   );
 }

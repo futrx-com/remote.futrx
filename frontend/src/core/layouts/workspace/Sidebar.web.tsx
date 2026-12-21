@@ -62,10 +62,6 @@ export function Sidebar({
   onOpenProjectContainers,
   updateTag,
   appUpdates,
-  appUpdatesKey,
-  dismissedNotices,
-  onDismissNotice,
-  onOpenApplications,
   onOpenUpdates,
   accountItems,
   onNewChat,
@@ -98,11 +94,6 @@ export function Sidebar({
   onOpenProjectContainers: (projectId: string, tab?: "general") => void;
   updateTag: string | null;
   appUpdates?: number;
-  /** Which application versions are waiting; a new one reopens the card. */
-  appUpdatesKey: string;
-  dismissedNotices: { core: string | null; apps: string | null };
-  onDismissNotice: (kind: "core" | "apps", version: string) => void;
-  onOpenApplications?: () => void;
   onOpenUpdates: () => void;
   accountItems: RowMenuItem[];
   /** Starts a chat in whichever project the user is working in. */
@@ -141,7 +132,19 @@ export function Sidebar({
           onExpand={onToggleSidebar}
           account={
             account?.authenticated && (
-              <AccountMenu email={account.email} items={accountItems} compact />
+              <div className="flex flex-col items-center gap-1">
+                <UpdateNotice
+                  coreTag={updateTag}
+                  appCount={appUpdates}
+                  compact
+                  onOpen={onOpenUpdates}
+                />
+                <AccountMenu
+                  email={account.email}
+                  items={accountItems}
+                  compact
+                />
+              </div>
             )
           }
         />
@@ -330,28 +333,13 @@ export function Sidebar({
           )}
         </div>
 
-        {/* One card at most: a server release outranks application updates,
-            which the Applications row already counts. */}
         {account?.authenticated && (
           <div className="sidebar-expanded">
-            {updateTag && dismissedNotices.core !== updateTag ? (
-              <UpdateNotice
-                tag={updateTag}
-                onOpen={onOpenUpdates}
-                onDismiss={() => onDismissNotice("core", updateTag)}
-              />
-            ) : (
-              !!appUpdates &&
-              onOpenApplications &&
-              dismissedNotices.apps !== appUpdatesKey && (
-                <UpdateNotice
-                  tag={String(appUpdates)}
-                  applications
-                  onOpen={onOpenApplications}
-                  onDismiss={() => onDismissNotice("apps", appUpdatesKey)}
-                />
-              )
-            )}
+            <UpdateNotice
+              coreTag={updateTag}
+              appCount={appUpdates}
+              onOpen={onOpenUpdates}
+            />
             <div className="safe-bottom-control flex-none border-t border-line px-3 pt-2">
               <AccountMenu email={account.email} items={accountItems} />
             </div>

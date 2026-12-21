@@ -11,8 +11,8 @@ const (
 	ApplicationDeleted ApplicationCatalogState = "deleted"
 )
 
-// ApplicationCatalogEvent identifies a catalog mutation without carrying the
-// uploaded archive, manifest configuration, or any installed-instance data.
+// ApplicationCatalogEvent identifies a catalog change without including the
+// package archive, manifest or runtime data.
 type ApplicationCatalogEvent struct {
 	State         ApplicationCatalogState
 	ApplicationID string

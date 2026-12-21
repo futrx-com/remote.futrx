@@ -102,8 +102,7 @@ func (f *svcFakeRegistry) Get(id string) (service.Application, bool) {
 			return service.Application{ID: id, Name: id, Install: "infra/install.sh"}, true
 		}
 	}
-	// An application the binary was built with, which is what a package uploaded
-	// under the same id is up against.
+	// A base catalog fixture exercises conflicts with packages of the same ID.
 	for _, candidate := range f.builtin {
 		if candidate == id {
 			return service.Application{ID: id, Name: id, Install: "infra/install.sh", Source: applications.SourceBuiltin}, true
@@ -507,13 +506,12 @@ func (h *svcRecordingHost) ensuredIDs() []string {
 	return append([]string(nil), h.ensured...)
 }
 
-// svcRecordingCatalog stands in for the package store. The service's job is the
-// policy around an upload — whether it is allowed, and what else has to happen
-// when it succeeds — so what the store does with the bytes is irrelevant here.
+// svcRecordingCatalog captures package writes so tests can check marketplace
+// policy independently of extraction and validation.
 type svcRecordingCatalog struct {
 	stored  []service.PackageView
 	uploads []applications.PackageUpload
-	// archives holds what each upload's archive contained.
+	// archives records the bytes passed to each package write.
 	archives []string
 	removed  []string
 	// pkg is what AddPackage reports having stored. The zero value stands
@@ -780,3 +778,5 @@ func svcEventually(t *testing.T, check func() bool) {
 	}
 	t.Fatal("condition did not become true")
 }
+
+func (*svcRecordingHost) RemoveApplicationCache(string) error { return nil }

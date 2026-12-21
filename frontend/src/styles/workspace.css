@@ -35,6 +35,11 @@
     padding-inline-start: 0.4rem;
     border-inline-start: 1px solid var(--line-strong);
   }
+  .sidebar-project-chat-list {
+    --sidebar-project-chat-row-height: 2.125rem;
+    max-height: calc(7.5 * var(--sidebar-project-chat-row-height));
+    overscroll-behavior-y: contain;
+  }
   .sidebar-project .sidebar-chat-select,
   .sidebar-project .sidebar-chat-edit {
     padding-inline-start: 0.9rem;
@@ -64,6 +69,9 @@
     color: rgb(var(--fg-bright));
   }
   @media (pointer: coarse), (max-width: 767px) {
+    .sidebar-project-chat-list {
+      --sidebar-project-chat-row-height: 2.75rem;
+    }
     .sidebar-chat-actions button,
     .sidebar-project-header > div > button {
       min-width: 2.75rem;

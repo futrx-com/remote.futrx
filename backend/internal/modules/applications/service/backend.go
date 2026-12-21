@@ -159,9 +159,9 @@ func (r *backendRunner) stop(ctx context.Context, application Application, insta
 }
 
 // remove terminates an instance's backend and discards its data
-// directory. Uninstalling is the only thing that deletes a backend's state.
-func (r *backendRunner) remove(ctx context.Context, application Application, instance applications.Instance) error {
-	if application.Backend == nil || r.host == nil {
+// directory. The current release may have dropped the original backend.
+func (r *backendRunner) remove(ctx context.Context, instance applications.Instance) error {
+	if r.host == nil {
 		return nil
 	}
 	return r.host.Remove(ctx, instance.ID)

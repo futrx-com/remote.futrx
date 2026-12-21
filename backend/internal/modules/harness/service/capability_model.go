@@ -4,8 +4,8 @@ import "encoding/json"
 
 // CapabilitySource records where a provider's capability catalog came from:
 // CapabilitySourceLive when read from the installed CLI, or
-// CapabilitySourceFallback when the adapter used built-in defaults. Non-live
-// catalogs are cached for a shorter time.
+// CapabilitySourceFallback when using built-in defaults or a previous snapshot.
+// Non-live catalogs are cached for a shorter time.
 type CapabilitySource string
 
 // CapabilityOption is the provider-neutral shape used by reasoning-effort,
@@ -107,6 +107,8 @@ type Capabilities struct {
 	Models            []ModelCapability        `json:"models"`
 	Modes             []CapabilityOption       `json:"modes"`
 	DefaultMode       RunMode                  `json:"defaultMode,omitempty"`
+	// RefreshPending allows clients to retry discovery once a busy login is free.
+	RefreshPending bool `json:"refreshPending,omitempty"`
 }
 
 // CapabilityRequest holds the parameters of one capability discovery call.

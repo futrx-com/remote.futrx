@@ -65,6 +65,8 @@ export const API_ROUTES = {
       `/api/chats/${encodeURIComponent(id)}/transcript/content?${query}`,
     rewind: (id: string) => `/api/chats/${encodeURIComponent(id)}/rewind`,
   },
+  harnessOptions: (provider: string) =>
+    `/api/harness-options/${encodeURIComponent(provider)}`,
   agentAuth: {
     catalog: "/api/agent-auth",
     startCodeLogin: (provider: string) =>
@@ -130,7 +132,7 @@ export const API_ROUTES = {
         .map(encodeURIComponent)
         .join("/")}`,
     marketplace: "/api/applications/marketplace",
-    /** Uploaded application packages: the writable half of the catalog. */
+    /** List stored releases or remove a package by ID. */
     packages: "/api/applications/packages",
     package: (packageId: string, uninstallInstalled: boolean) =>
       `/api/applications/packages/${encodeURIComponent(packageId)}${
@@ -213,6 +215,7 @@ export const API_ROUTES = {
     `/api/agent-capabilities${query ? `?${query}` : ""}`,
   uploads: "/api/uploads",
   users: {
+    accounts: "/api/admin/harness-accounts",
     collection: "/api/admin/users",
     item: (email: string) => `/api/admin/users/${encodeURIComponent(email)}`,
     role: (email: string) =>

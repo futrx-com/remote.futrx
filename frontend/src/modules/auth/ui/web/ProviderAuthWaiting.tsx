@@ -20,8 +20,8 @@ export function ProviderAuthWaiting({ adminEmail }: { adminEmail?: string }) {
                   (<span className="font-mono text-ink-100">{adminEmail}</span>)
                 </>
               ) : null}{" "}
-              to give you access to an AI provider account. This page continues
-              automatically once you have access.
+              to assign you a harness account in Settings → Users. This page
+              continues automatically once you have access.
             </div>
           </div>
         </div>

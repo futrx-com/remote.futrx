@@ -43,6 +43,8 @@ type InstallRequest struct {
 type InstallSpec struct {
 	Application Application
 	Instance    applications.Instance
+	// RetryCleanup protects local edits during automatic teardown of a failed install.
+	RetryCleanup bool
 }
 
 // install validates the request, provisions the app in a container, and
@@ -113,17 +115,17 @@ func (p *provisioner) instance(ctx context.Context, req InstallRequest, applicat
 	defer unlock()
 
 	inst := applications.Instance{
-		ID:                    id,
-		ApplicationID:         application.ID,
-		ApplicationVersion:    application.Version,
-		ContainerBuildVersion: application.containerBuildVersion(),
-		Name:                  displayName(req.Name, application.Name),
-		Scope:                 req.Scope,
-		ProjectID:             req.ProjectID,
-		Status:                applications.StatusInstalling,
-		CreatedAt:             p.inventory.now(),
-		UpdatedAt:             p.inventory.now(),
+		ID:            id,
+		ApplicationID: application.ID,
+		Name:          displayName(req.Name, application.Name),
+		Scope:         req.Scope,
+		ProjectID:     req.ProjectID,
+		Status:        applications.StatusInstalling,
+		CreatedAt:     p.inventory.now(),
+		UpdatedAt:     p.inventory.now(),
 	}
+
+	recordProvisioning(&inst, application)
 
 	// Resolve env inputs (apply defaults, generate secrets, enforce required).
 	env, err := resolveEnv(application, req.Env)
@@ -132,7 +134,7 @@ func (p *provisioner) instance(ctx context.Context, req InstallRequest, applicat
 	}
 	inst.Env = env
 	protectInstallInputs(ctx, application, env)
-	if application.NeedsContainer() {
+	if needsProvisioning(inst, application) {
 		// UI-only and backend-only apps can install without a container runtime.
 		if p.installer == nil {
 			return View{}, applications.ErrUnavailable
@@ -161,7 +163,7 @@ func (p *provisioner) instance(ctx context.Context, req InstallRequest, applicat
 		return View{}, err
 	}
 
-	if application.NeedsContainer() {
+	if needsProvisioning(inst, application) {
 		if err := p.installer.Install(ctx, InstallSpec{Application: application, Instance: inst}); err != nil {
 			_ = p.inventory.saveStatus(context.WithoutCancel(ctx), &inst, applications.StatusError, err.Error())
 			return View{}, err
@@ -238,7 +240,7 @@ func (p *provisioner) allocateHostPort(ctx context.Context, req InstallRequest, 
 // visible and inspectable. Refusing to install over it would leave the user
 // with a row they cannot act on except by uninstalling it by hand — so
 // installing again is treated as a retry, and the failed attempt is torn down
-// here exactly as an uninstall would tear it down.
+// without authorizing deletion of local edits.
 //
 // Installing over a *working* instance is still refused. That is the invariant
 // the rest of the system reads: one running copy per application per scope, so an
@@ -256,7 +258,7 @@ func (p *provisioner) claimSlot(ctx context.Context, scope applications.Scope, p
 		return applications.ErrUnknownApplication
 	}
 	protectInstallInputs(ctx, application, existing.Env)
-	if err := p.lifecycle.teardown(ctx, application, existing); err != nil {
+	if err := p.lifecycle.teardown(ctx, InstallSpec{Application: application, Instance: existing, RetryCleanup: true}); err != nil {
 		return err
 	}
 	return p.inventory.store.Delete(ctx, existing.ID)

@@ -41,7 +41,7 @@ func zipOf(t *testing.T, files map[string]string) *bytes.Reader {
 	return bytes.NewReader(buffer.Bytes())
 }
 
-// uploadedManifest is the manifest of the package most tests upload.
+// uploadedManifest is the manifest for source fixtures in storage tests.
 const uploadedManifest = `{
 	"id": "uploaded-app",
 	"name": "Uploaded App",
@@ -49,7 +49,7 @@ const uploadedManifest = `{
 	"scopes": ["global", "project"]
 }`
 
-// uploadedPackage is a package with a UI and no other capability.
+// uploadedPackage provides a UI-only development fixture.
 func uploadedPackage() map[string]string {
 	return map[string]string{
 		"application.json":    uploadedManifest,
@@ -75,7 +75,7 @@ func newTestRegistry(t *testing.T) (*service.Catalog, *storage.PackageStore, str
 	return registry, store, root
 }
 
-// upload adds files as a first upload, failing the test otherwise.
+// upload adds a fixture directly to the development catalog.
 func upload(t *testing.T, r *service.Catalog, files map[string]string) applications.Package {
 	t.Helper()
 	pkg, err := r.AddPackage(applications.PackageUpload{
@@ -113,7 +113,7 @@ func TestAddPackageJoinsTheCatalog(t *testing.T) {
 	if application.UI == nil || application.UI.Entry != "scripts/main.js" {
 		t.Fatalf("ui not discovered: %+v", application.UI)
 	}
-	// The catalog stays sorted and still holds everything it shipped with.
+	// The sorted catalog retains all base entries.
 	found := false
 	for _, entry := range registry.List() {
 		if entry.ID == "uploaded-app" {
@@ -136,8 +136,7 @@ func TestUploadedApplicationServesItsOwnAssets(t *testing.T) {
 	if !ok || !strings.Contains(string(asset), "export default") {
 		t.Fatalf("UIAsset = %q, %v", asset, ok)
 	}
-	// Traversal out of the uploaded application's ui/ is refused exactly as it is
-	// for a built-in one.
+	// Asset paths must stay inside the stored package’s ui/ directory.
 	if _, ok := registry.UIAsset("uploaded-app", "../application.json"); ok {
 		t.Fatal("UIAsset escaped the application's ui/ directory")
 	}
@@ -322,7 +321,7 @@ func TestPackageIsRejectedWhenItCannotBecomeAnApplication(t *testing.T) {
 			if !errors.Is(err, testCase.want) {
 				t.Fatalf("err = %v, want %v", err, testCase.want)
 			}
-			// A refused upload writes nothing into the committed catalog.
+			// A rejected archive writes nothing into the committed catalog.
 			entries, _ := os.ReadDir(filepath.Join(root, applications.PackageApplicationsDir))
 			if len(entries) != 0 {
 				t.Fatalf("a rejected upload left %d directories behind", len(entries))
@@ -421,9 +420,8 @@ func TestRemovePackageDropsItFromTheCatalog(t *testing.T) {
 	}
 }
 
-// A package is state, not program: a new binary reading the same directory has
-// to find every uploaded application still there. This is the property that
-// makes updating Remote safe for them.
+// Reopening the same store should preserve package metadata and files across
+// server restarts.
 func TestUploadedPackagesSurviveARestart(t *testing.T) {
 	registry, _, root := newTestRegistry(t)
 	upload(t, registry, uploadedPackage())
@@ -530,24 +528,20 @@ func TestPackageFilesAreNotWrittenExecutable(t *testing.T) {
 	}
 }
 
-// The other side of "a package may not shadow a built-in application": a package
-// stored before its id was built in. Its files are still on disk, the catalog
-// serves the built-in application instead, and deleting them is the only thing left
-// to do with them — so the refusal that stops a DELETE from reaching "mysql"
-// must not also apply to the one package that has to be removable.
+// A base catalog can supersede an existing fixture. Keep the hidden package
+// removable without disturbing instances served by the base entry.
 func TestPackageSupersededByABuiltInApplicationCanStillBeRemoved(t *testing.T) {
 	root := t.TempDir()
 	store := mustStore(t, root)
 
-	// Uploaded to a server whose binary defined no such application.
+	// First populate a store with no conflicting base entry.
 	before, err := service.NewCatalog(fixtureCatalog(), store)
 	if err != nil {
 		t.Fatalf("new registry: %v", err)
 	}
 	upload(t, before, uploadedPackage())
 
-	// The release that built that application in: the same files on disk, a
-	// catalog that now defines the same id.
+	// Reopen the same store with a base fixture that now defines this ID.
 	catalog := fixtureCatalog()
 	catalog["applications/uploaded-app/application.json"] = &fstest.MapFile{Data: []byte(`{
 		"name": "Uploaded App",
@@ -581,8 +575,7 @@ func TestPackageSupersededByABuiltInApplicationCanStillBeRemoved(t *testing.T) {
 		t.Fatalf("removing the shadowed package took the built-in application with it: %+v", application)
 	}
 
-	// An id that is only built in, with nothing stored under it, is still
-	// refused rather than reported missing.
+	// Removing a base-only entry must fail.
 	if err := after.RemovePackage(fixtureUI); !errors.Is(err, applications.ErrPackageReserved) {
 		t.Fatalf("RemovePackage(%q) err = %v, want %v", fixtureUI, err, applications.ErrPackageReserved)
 	}

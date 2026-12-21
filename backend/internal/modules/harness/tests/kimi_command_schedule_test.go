@@ -34,6 +34,9 @@ func TestKimiBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing.T
 		t.Fatal("host run did not start kimi")
 	}
 	hostEnv := hostCLI.env(t, "kimi")
+	if !slices.Contains(hostEnv, "KIMI_CODE_NO_AUTO_UPDATE=1") {
+		t.Fatal("host Kimi can self-update")
+	}
 	for key, value := range runtimeEnv {
 		if !slices.Contains(hostEnv, key+"="+value) {
 			t.Fatalf("host command env missing %s: %#v", key, hostEnv)
@@ -73,6 +76,7 @@ func TestKimiBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing.T
 	for key, value := range runtimeEnv {
 		kimiRequireArgPair(t, containerArgs, "--env", key+"="+value)
 	}
+	kimiRequireArgPair(t, containerArgs, "--env", "KIMI_CODE_NO_AUTO_UPDATE=1")
 	// Kimi runs in its global region (kimi.ai) in the container too, which
 	// has no config.toml to say so.
 	kimiRequireArgPair(t, containerArgs, "--env", "KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai")

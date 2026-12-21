@@ -15,12 +15,9 @@ export function HarnessesSettingsPage() {
   return (
     <div className="rounded-card border border-line bg-surface overflow-hidden">
       <div className="px-4 py-3 border-b border-line">
-        <div className="text-[14.5px] font-semibold text-ink-50">
-          Harness authentication
-        </div>
+        <div className="text-[14.5px] font-semibold text-ink-50">Harnesses</div>
         <div className="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
-          Configure each harness using its declared host-managed,
-          project-external, or no-auth flow.
+          Connect accounts and set how each harness runs across your server.
         </div>
       </div>
       <div className="p-3 space-y-3">

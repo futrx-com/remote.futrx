@@ -1,55 +1,69 @@
-import { Download, X } from "@/core/ui/web/icons.tsx";
+import { Download } from "@/core/ui/web/icons.tsx";
 
 /** The card above the account row when something can be updated. */
 export function UpdateNotice({
-  tag,
-  applications,
+  coreTag,
+  appCount = 0,
   onOpen,
-  onDismiss,
+  compact,
 }: {
-  tag: string;
-  applications?: boolean;
+  coreTag: string | null;
+  appCount?: number;
   onOpen: () => void;
-  onDismiss: () => void;
+  compact?: boolean;
 }) {
-  const title =
-    applications && tag !== "1" ? "Updates available" : "Update available";
-  const description = applications
-    ? tag === "1"
-      ? "1 application has a new version"
-      : `${tag} applications have new versions`
-    : `Release ${tag} is ready to install`;
+  const hasAppUpdates = appCount > 0;
+  if (!coreTag && !hasAppUpdates) return null;
+
+  const title = coreTag
+    ? hasAppUpdates
+      ? "Remote and app updates available"
+      : "Remote update available"
+    : appCount === 1
+      ? "App update available"
+      : "App updates available";
+  const coreMessage = coreTag
+    ? `Remote release ${coreTag} is ready to install.`
+    : "";
+  const appMessage = hasAppUpdates
+    ? appCount === 1
+      ? "1 app has a new version."
+      : `${appCount} apps have new versions.`
+    : "";
+  const description = [coreMessage, appMessage].filter(Boolean).join(" ");
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={description}
+        title={description}
+        className="pressable grid size-8 flex-none place-items-center rounded-lg border border-line bg-raised text-ink-50 hover:bg-tint-strong"
+      >
+        <Download className="size-4" aria-hidden="true" />
+      </button>
+    );
+  }
   return (
     <section
       aria-label={title}
-      className="relative mx-3 mb-2 flex-none rounded-panel border border-line bg-raised p-3.5 [@media(max-height:640px)]:hidden"
+      className="mx-3 mb-2 flex-none rounded-panel border border-line bg-raised p-3.5"
     >
       <div className="flex items-center gap-3">
         <span className="grid h-9 w-9 flex-none place-items-center rounded-full bg-tint-strong text-ink-50">
           <Download className="h-4 w-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h2 className="truncate pe-5 text-sm font-semibold text-ink-50">
-            {title}
-          </h2>
+          <h2 className="text-sm font-semibold text-ink-50">{title}</h2>
           <p className="text-xs leading-4 text-ink-300">{description}</p>
         </div>
       </div>
       <button
         type="button"
-        onClick={onDismiss}
-        aria-label="Dismiss"
-        title="Dismiss"
-        className="pressable absolute end-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-lg text-ink-400 hover:bg-tint-strong hover:text-ink-50 max-md:end-0 max-md:top-0 max-md:h-11 max-md:w-11"
-      >
-        <X className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
         onClick={onOpen}
         className="pressable mt-3 h-9 w-full rounded-full bg-accent-blue text-[13px] font-semibold text-on-accent hover:brightness-110 max-md:h-11"
       >
-        {applications ? "Review updates" : "Update now"}
+        Review updates
       </button>
     </section>
   );

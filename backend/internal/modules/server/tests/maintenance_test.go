@@ -38,7 +38,7 @@ func (s failingMaintenanceStore) Maintenance() (server.MaintenanceMarker, error)
 	return s.marker, errMarkerUnreadable
 }
 
-// maintenancePath is where infra/upgrade-workspaces.sh writes its marker. It
+// maintenancePath is where the workspace upgrader writes its marker. It
 // is spelled out rather than built from the constants, so the test pins the
 // path the script uses.
 func maintenancePath(dataDir string) string {
@@ -57,8 +57,8 @@ func writeMaintenance(t *testing.T, dataDir, contents string) {
 	}
 }
 
-// scriptMarker is the marker exactly as infra/upgrade-workspaces.sh prints
-// it: printf '{"pid":%d,"startedAt":%d}\n'.
+// scriptMarker is the marker exactly as the workspace upgrader writes it
+// (backend/cmd/infra): {"pid":%d,"startedAt":%d} and a newline.
 func scriptMarker(pid int, startedAt int64) string {
 	return fmt.Sprintf("{\"pid\":%d,\"startedAt\":%d}\n", pid, startedAt)
 }

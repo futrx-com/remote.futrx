@@ -535,6 +535,13 @@ func TestRestoreProjectFailures(t *testing.T) {
 	if status, _ := svcStatusOf(t, store, "i1"); status != applications.StatusError {
 		t.Fatalf("status = %s", status)
 	}
+	// A formerly host-only record needs a project lookup before restore.
+	store = &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {running}}}
+	s = svcPathsService(svcContainerApplication(nil), store, &svcFailingInstaller{}, nil, nil)
+	if err := s.RestoreProject(t.Context(), "p1"); !errors.Is(err, applications.ErrUnavailable) {
+		t.Fatalf("restore without a container target = %v", err)
+	}
+	running.ContainerName = "project-p1"
 	store = &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {running}}}
 	s = svcPathsService(svcContainerApplication(nil), store, &svcFailingInstaller{installErr: svcPathsErr}, nil, nil)
 	if err := s.RestoreProject(context.Background(), "p1"); !errors.Is(err, svcPathsErr) || !strings.Contains(err.Error(), "restore application db") {

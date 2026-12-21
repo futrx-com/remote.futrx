@@ -20,6 +20,10 @@ type OptionSet []Option
 // Option is one control. Its ID is a Standard* ID when the control means
 // the same on every CLI, or "<harness ID>.<name>" for anything else.
 type Option struct {
+	// Global allows administrators to set this control for all accounts.
+	Global bool
+	// Pattern optionally restricts single-line strings, such as model aliases.
+	Pattern     string
 	ID          string
 	Label       string
 	Description string
@@ -209,6 +213,11 @@ func (o Option) problems() []string {
 	if o.Min != nil && o.Max != nil && *o.Min > *o.Max {
 		problems = append(problems, fmt.Sprintf("option %q has Min above Max", o.ID))
 	}
+	if o.Pattern != "" {
+		if _, err := regexp.Compile(o.Pattern); err != nil || o.Type != OptionString {
+			problems = append(problems, fmt.Sprintf("option %q needs a valid string pattern", o.ID))
+		}
+	}
 	if o.Type == OptionSecret {
 		if !environmentNamePattern.MatchString(o.EnvVar) {
 			problems = append(problems, fmt.Sprintf("secret option %q needs an EnvVar", o.ID))
@@ -254,6 +263,11 @@ func (o Option) decode(raw json.RawMessage) (any, error) {
 		}
 		if o.Type == OptionString && strings.ContainsAny(value, "\r\n") {
 			return nil, fmt.Errorf("want one line")
+		}
+		if o.Pattern != "" {
+			if matches, err := regexp.MatchString(o.Pattern, value); err != nil || !matches {
+				return nil, fmt.Errorf("invalid format")
+			}
 		}
 		if o.Type == OptionChoice && !slices.ContainsFunc(o.Choices, func(choice Choice) bool { return choice.Value == value }) {
 			return nil, fmt.Errorf("%q is not a choice", value)

@@ -5,6 +5,13 @@ import (
 	"time"
 )
 
+// accessCheckInterval bounds polling while a chat is active. A committed
+// replacement wakes all active chats immediately.
+const accessCheckInterval = 20 * time.Second
+
+// minAccessLifetime keeps access-only copies outside CLI renewal windows.
+const minAccessLifetime = 5 * time.Minute
+
 // accountValidationTimeout bounds provider validation of a credential that
 // no request context covers, such as the result of a finished login.
 const accountValidationTimeout = 30 * time.Second

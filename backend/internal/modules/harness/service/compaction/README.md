@@ -3,7 +3,7 @@
 A handoff moves a chat's history to another agent (harness) or account when
 the user switches mid-chat. This page lists what Remote supports and what each
 case should do. The full rules are in
-[Conversation storage](../../../../../../docs/dev/conversation-storage.md#existing-native-sessions).
+[Conversation storage](../../../../../../docs/dev/01-architecture.md#where-data-lives).
 This package is the contract each harness takes part through: its rules
 (`Rules`, declared in each adapter manifest's `Compaction`), its tokenizer,
 and how it recognizes a full context window; the policy itself lives in
@@ -17,7 +17,8 @@ flowchart TD
     Q -- yes --> R[Resume its native session<br/>no handoff]
     Q -- no --> G[Giver = agent of the last turn<br/>with assistant or tool output]
     G --> A{Sender may still use<br/>the giver's account?}
-    A -- no --> X[Stop: ErrGiverAccountUnavailable]
+    A -- no --> RR[Use Remote's records of the chat;<br/>never export or compact the giver]
+    RR --> H
     A -- yes --> H{Receiver has a session<br/>for this chat?}
     H -- no --> F[Fresh receiver:<br/>gets the whole readable history]
     H -- yes --> U[Returning receiver:<br/>gets only what it has not seen]
@@ -86,7 +87,7 @@ Each step runs only where the agents support it (table below).
 | 10 | Receiver rejects the input as too long before working | Retried with less history each time; when nothing smaller is left, `ErrHandoffKeptOverflowing` |
 | 11 | Giver out of quota, signed out, or rate-limited | Skips compact-giver, goes to the next fallback |
 | 12 | Giver export fails for another reason | Send stops with the giver's error; nothing partial is delivered |
-| 13 | Sender lost access to the giver's account | Send stops (`ErrGiverAccountUnavailable`) |
+| 13 | Sender cannot use the giver's account (another chat member's, or revoked) | Remote's records of the chat, as for Antigravity; the giver is never exported or compacted. Stops with `ErrGiverAccountUnavailable` only when the receiver needs the giver's account home |
 | 14 | Receiver out of quota | Send fails; the retry reuses the cached giver compaction |
 | 15 | A run fails or is stopped mid-turn | Next send forks at the last checkpoint and resends what came after |
 | 16 | Fork or rewind a chat | Each agent forks its native session at the matching checkpoint, where it can |
