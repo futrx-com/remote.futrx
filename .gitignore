@@ -43,3 +43,6 @@ coverage/
 # Local implementation plans and execution reports
 /docs/plans/
 /docs/reports/
+
+# Deploy test (.github/workflows/deploy-test.yml)
+/.github/scripts/deploy-test/node_modules/
