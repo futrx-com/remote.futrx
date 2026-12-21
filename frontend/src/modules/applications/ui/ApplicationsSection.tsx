@@ -16,6 +16,7 @@ import {
   InstallLocations,
   RemovePackageButton,
 } from "./ApplicationPackages.tsx";
+import { DeveloperMode } from "./DeveloperMode.tsx";
 import { AppIcon } from "./AppIcon.tsx";
 
 export function ApplicationsSection({
@@ -73,6 +74,9 @@ export function ApplicationsSection({
           </button>
         ))}
       </div>
+      {server && controller.managesPackages && installed && (
+        <DeveloperMode controller={controller} />
+      )}
       {errors.length > 0 && (
         <div role="alert" class="space-y-1 text-xs text-accent-red">
           {errors.map((error, i) => (
@@ -174,6 +178,8 @@ function ApplicationCard({
           </h3>
           <p class="text-xs text-ink-400">
             {version ? "Version " + version : "Version unknown"}
+            {(application?.private || pkg?.private) &&
+              " · Private · Unverified"}
             {pkg?.error || failed || run?.state === "failed"
               ? " · Needs attention"
               : run?.state === "running"

@@ -143,7 +143,14 @@ export interface AppBackendInstance {
 type AppApplicationSource = "builtin" | "uploaded";
 
 /** One catalog entry loaded from applications/<id>/application.json. */
+export interface DeveloperStatus {
+  enabled: boolean;
+  target: string;
+  legacy?: string[];
+}
+
 export interface AppApplication {
+  private?: boolean;
   id: string;
   name: string;
   description?: string;
@@ -284,6 +291,7 @@ export interface AppPackageInstall {
  * catalog.
  */
 export interface AppPackage {
+  private?: boolean;
   id: string;
   name: string;
   version?: string;

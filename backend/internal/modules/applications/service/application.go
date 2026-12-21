@@ -9,6 +9,7 @@ import (
 
 // Application is one catalog entry loaded from applications/<id>/application.json.
 type Application struct {
+	Private bool `json:"private,omitempty"`
 	// hostBinary holds immutable, validated executable bytes, never manifest data.
 	hostBinary []byte
 	// HostTools are executables this application needs on the Remote host, each one

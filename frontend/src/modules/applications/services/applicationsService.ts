@@ -3,6 +3,8 @@ import { applicationsApi } from "@/modules/applications/transport/http/applicati
 // The backend operations hooks may use. Hooks call this service, never the
 // transport directly; business rules for these calls belong here.
 export const applicationsService = {
+  developerMode: applicationsApi.developerMode,
+  uploadPrivate: applicationsApi.uploadPrivate,
   catalog: applicationsApi.catalog.bind(applicationsApi),
   credentials: applicationsApi.credentials.bind(applicationsApi),
   install: applicationsApi.install.bind(applicationsApi),

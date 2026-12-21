@@ -131,6 +131,8 @@ export const API_ROUTES = {
         .split("/")
         .map(encodeURIComponent)
         .join("/")}`,
+    developer: "/api/applications/developer",
+    privateUpload: "/api/applications/developer/upload",
     marketplace: "/api/applications/marketplace",
     /** List stored releases or remove a package by ID. */
     packages: "/api/applications/packages",

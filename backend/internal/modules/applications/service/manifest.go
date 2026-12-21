@@ -14,7 +14,7 @@ import (
 )
 
 // applicationManifestSchema is the declarative application.json surface. It
-// intentionally excludes Source, Container, and Skills: those values are
+// intentionally excludes Private, Source, Container, and Skills: those values are
 // derived from the catalog/package contents and a manifest cannot set them.
 // Keeping this schema separate also makes adding a new manifest field an
 // explicit compatibility decision instead of exposing every field later added

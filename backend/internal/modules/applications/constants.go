@@ -178,7 +178,9 @@ const (
 	// store writes it after extraction, which discards the reserved ._ prefix.
 	ReleaseMarkerFile = "._remote-marketplace-replaces"
 	// BinaryMarkerFile records admitted executables and their hashes for reload.
-	BinaryMarkerFile = "._remote-binaries"
+	BinaryMarkerFile  = "._remote-binaries"
+	PrivateMarkerFile = "._remote-private"
+	LegacyPackageDir  = "legacy-source"
 	// MaxBinaryArchiveBytes is the publisher's compressed size ceiling.
 	MaxBinaryArchiveBytes = 64 << 20
 	// MaxBinaryExpandedBytes bounds extracted package contents.
