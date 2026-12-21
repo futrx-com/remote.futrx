@@ -16,6 +16,28 @@ link, signs in, creates a project, opens a new chat, and screenshots every page
 at desktop and phone sizes. The report is on the run's summary page. The
 screenshots, report, and server logs are in its `deploy-test` artifact.
 
+After the test, [Deploy test report](../../.github/workflows/deploy-report.yml)
+updates one comment on the open pull request. It groups desktop and phone
+screenshots by screen, lists failures and links to the artifact. It skips
+commits that are no longer at the head of the pull request. For forks, a
+separate run on the default branch reads the report as data and links to the
+artifact without publishing the images. A failed upload also falls back to
+the artifact.
+
+For branches in this public repository, the reporting job uploads the tour
+PNGs to `screenshots.remote.futrx.com`. Anyone with the URL can view an image
+for 14 days. The Cloudflare Worker checks the GitHub Actions OIDC token for
+this repository, workflow, run and attempt. No Cloudflare credentials are
+needed in GitHub. Logs and the diagnostic screenshot of a failed step stay
+in the Actions artifact, which also expires after 14 days.
+
+The [Worker](../../.github/scripts/deploy-test/storage/) uses the private
+`remote-deploy-screenshots` R2 bucket. Keep the bucket's 14-day deletion
+rule enabled. After changing the Worker, run `npm ci`, `node --test` and
+`npx wrangler deploy` in its directory with Cloudflare deployment access.
+Changing the tour viewport dimensions also requires updating the Worker's
+PNG size checks.
+
 The test script sets `FUTRX_LOCAL_HTTPS=1` for the installer. Caddy serves
 HTTPS on `127.0.0.1` and the LXD bridge so the runner's outbound proxy can
 keep `127.0.0.2:443`. Normal installations still use all interfaces.

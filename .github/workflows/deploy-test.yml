@@ -114,3 +114,18 @@ jobs:
           path: ${{ runner.temp }}/deploy-test
           if-no-files-found: warn
           retention-days: 14
+          overwrite: true
+
+  report:
+    needs: install-and-tour
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      id-token: write
+    uses: ./.github/workflows/deploy-report.yml
+    with:
+      result: ${{ needs.install-and-tour.result }}

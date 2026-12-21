@@ -423,6 +423,11 @@ async function writeReport() {
   );
   await mkdir(outputDir, { recursive: true });
   await writeFile(path.join(outputDir, "report.md"), lines.join("\n"));
+  // The PR reporter treats the test output as data, including on forks.
+  await writeFile(
+    path.join(outputDir, "report.json"),
+    JSON.stringify({ screens: [...screens.values()], failures }),
+  );
 }
 
 function requiredEnv(name) {
