@@ -19,6 +19,9 @@
     "@/core/hooks/useShortcut": ["./src/core/hooks/useShortcut.web.ts"],
     "@/modules/settings/state/appearanceThemeState": [
       "./src/modules/settings/state/appearanceThemeState.web.ts"
+    ],
+    "@/core/state/persistent/storage": [
+      "./src/core/state/persistent/storage.web.ts"
     ]
   },
   "project": [
@@ -30,5 +33,9 @@
   ],
   "ignoreWorkspaces": ["config/mobile"],
   "vite": false,
-  "vitest": false
+  "vitest": false,
+  "ignoreIssues": {
+    "src/core/hooks/usePersistentStorage.ts": ["files"],
+    "src/core/state/persistent/storage.web.ts": ["files"]
+  }
 }
