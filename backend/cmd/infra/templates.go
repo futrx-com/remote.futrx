@@ -20,6 +20,8 @@ type templateValues struct {
 	InstallDir string
 	// ServicePort is the backend's loopback port.
 	ServicePort string
+	// LocalHTTPS limits HTTPS to the host and its project containers.
+	LocalHTTPS bool
 	// Bridge is the LXD bridge, such as lxdbr0.
 	Bridge string
 	// BridgeIP is the bridge's IPv4 address without its prefix length.

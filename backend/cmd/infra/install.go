@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -41,6 +40,8 @@ type installer struct {
 	console host.Console
 	// options are the parsed installer options.
 	options installOptions
+	// localHTTPS confines the deploy test's HTTPS listeners to loopback and LXD.
+	localHTTPS bool
 	// root prefixes every system path; "/" outside tests.
 	root string
 	// dns checks the public A record and detects the server's address.
@@ -118,10 +119,6 @@ var basePackages = []string{"git", "curl", "ca-certificates", "gnupg", "jq", "tm
 
 // ipv4HealUnits are the IPv4 heal service and the timer that runs it.
 var ipv4HealUnits = []string{"lxc-ipv4-heal.service", "lxc-ipv4-heal.timer"}
-
-// portListenerPattern matches a local address listening on a port in ss
-// output.
-var portListenerPattern = regexp.MustCompile(`[:.](\d+)$`)
 
 // installUsage is the install help text.
 const installUsage = `Usage: remote-infra install --hostname=<host> --install-dir=<dir> [options]
@@ -262,6 +259,7 @@ func newInstaller(r host.Runner, console host.Console, options installOptions, r
 		runner:         r,
 		console:        console,
 		options:        options,
+		localHTTPS:     os.Getenv("FUTRX_LOCAL_HTTPS") == "1",
 		root:           root,
 		dns:            network.NewPublicDNS(),
 		health:         health.New(os.Stderr),
@@ -477,27 +475,17 @@ func (i *installer) convergeHostDependencies(ctx context.Context) (templateValue
 	return values, nil
 }
 
-// checkPorts fails when something other than Caddy holds port 80 or 443.
+// checkPorts refuses listeners that conflict with Caddy.
 func (i *installer) checkPorts(ctx context.Context) error {
 	i.console.Step("Checking ports 80 + 443 are free (or held by Caddy)")
-	listening, _ := i.runner.Output(ctx, host.Cmd("ss", "-tln"))
+	listening, _ := i.runner.Output(ctx, host.Cmd("ss", "-tlnp"))
 	for _, port := range []string{"80", "443"} {
-		if !portListening(listening, port) {
-			continue
-		}
-		processes, _ := i.runner.Output(ctx, host.Cmd("ss", "-tlnp"))
-		owner := ""
-		for _, line := range strings.Split(processes, "\n") {
-			if strings.Contains(line, ":"+port+" ") || strings.Contains(line, "."+port+" ") {
-				owner = line
-				break
-			}
-		}
-		if strings.Contains(owner, "caddy") {
+		owner := portConflict(listening, port, i.localHTTPS)
+		if owner == "" {
 			continue
 		}
 		i.console.Error("Port %s is already in use by another process.", port)
-		i.console.Errorf("\n  %s\n\n  Caddy needs ports 80 and 443 exclusively. Stop the other service first:\n    sudo ss -tlnp | grep ':%s '\n    sudo systemctl stop <service>\n  Then re-run the installer.\n", owner, port)
+		i.console.Errorf("\n  %s\n\n  Free the address Caddy needs, then re-run the installer. Inspect listeners with:\n    sudo ss -tlnp | grep ':%s '\n", owner, port)
 		return exitStatus(1)
 	}
 	i.console.OK("ports 80 + 443 OK")
@@ -888,6 +876,7 @@ func (i *installer) templateValues() templateValues {
 		HostnameRegexp: hostnameRegexp(i.options.hostname),
 		InstallDir:     i.options.installDir,
 		ServicePort:    i.options.servicePort,
+		LocalHTTPS:     i.localHTTPS,
 		Bridge:         lxd.Bridge,
 		HostCLIBinDir:  filepath.Join(i.hostCLIPrefix(), "bin"),
 	}
@@ -918,18 +907,27 @@ func (i *installer) path(path string) string {
 	return filepath.Join(i.root, path)
 }
 
-// portListening reports whether `ss -tln` output shows a listener on port.
-func portListening(output, port string) bool {
+// portConflict returns the first conflicting listener from ss -tlnp.
+func portConflict(output, port string, localHTTPS bool) string {
 	for _, line := range strings.Split(output, "\n") {
 		fields := strings.Fields(line)
-		if len(fields) < 4 {
+		if len(fields) < 4 || strings.Contains(line, `("caddy",`) {
 			continue
 		}
-		if match := portListenerPattern.FindStringSubmatch(fields[3]); match != nil && match[1] == port {
-			return true
+		address := fields[3]
+		separator := strings.LastIndexAny(address, ":.")
+		if separator < 0 || address[separator+1:] != port {
+			continue
 		}
+		// Local HTTPS uses only 127.0.0.1 within 127/8. Keep checking
+		// wildcard and bridge listeners, and all HTTP redirect listeners.
+		ip := address[:separator]
+		if localHTTPS && port == "443" && strings.HasPrefix(ip, "127.") && ip != "127.0.0.1" {
+			continue
+		}
+		return line
 	}
-	return false
+	return ""
 }
 
 // firstLine returns the first line of s.

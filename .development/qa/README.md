@@ -16,6 +16,10 @@ link, signs in, creates a project, opens a new chat, and screenshots every page
 at desktop and phone sizes. The report is on the run's summary page. The
 screenshots, report, and server logs are in its `deploy-test` artifact.
 
+The test script sets `FUTRX_LOCAL_HTTPS=1` for the installer. Caddy serves
+HTTPS on `127.0.0.1` and the LXD bridge so the runner's outbound proxy can
+keep `127.0.0.2:443`. Normal installations still use all interfaces.
+
 A placeholder Kimi login opens the workspace, so it does not test agent
 replies. Nor does it test public DNS, Let's Encrypt certificates, Google
 sign-in, or email; use a QA server for those. It does not change pull request

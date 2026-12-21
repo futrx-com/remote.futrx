@@ -32,4 +32,6 @@ if ! grep -qE "^127\.0\.0\.1[[:space:]]+${hostname//./\\.}$" /etc/hosts; then
 fi
 echo "::endgroup::"
 
-bash -s -- "$hostname" --skip-dns-check "--ref=$commit" < "$repo_root/infra/install.sh"
+# Some runners reserve 127.0.0.2:443 for their outbound proxy. Keep it
+# running and serve HTTPS only on localhost and the project bridge.
+FUTRX_LOCAL_HTTPS=1 bash -s -- "$hostname" --skip-dns-check "--ref=$commit" < "$repo_root/infra/install.sh"
