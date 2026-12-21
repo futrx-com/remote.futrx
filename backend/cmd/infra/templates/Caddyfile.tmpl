@@ -108,6 +108,12 @@
     }
     handle @valid {
         reverse_proxy {re.host.1}.lxd:{re.host.2} {
+            {{- if .LocalHTTPS }}
+            # Resolve container names at the source, independent of host DNS.
+            transport http {
+                resolvers {{.BridgeIP}}:53
+            }
+            {{- end }}
             # Strip remote.futrx's own auth cookies before the request
             # enters the project container. forward_auth (above) already
             # validated the session against the main backend on loopback, so

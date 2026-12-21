@@ -10,7 +10,7 @@
 // account.
 //
 // Environment:
-//   REMOTE_URL             the installation, e.g. https://remote.internal
+//   REMOTE_URL             the installation, e.g. https://remote.localhost
 //   REMOTE_SETUP_URL       the one-time link from `remote setup-token`
 //   CONNECT_AGENT_COMMAND  shell command that writes a Kimi login on the server
 //                          (connect-placeholder-agent.sh). Without it the tour
@@ -18,7 +18,6 @@
 //   OUTPUT_DIR             where to write screenshots (default: screenshots)
 import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { lookup } from "node:dns/promises";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
@@ -95,33 +94,14 @@ async function checkOrigins(browser, hosts) {
   }
 }
 
-let browser = await chromium.launch();
+const browser = await chromium.launch();
 try {
-  if (process.env.GITHUB_ACTIONS && baseURL === "https://remote.internal") {
-    const hosts = [
-      "remote.internal",
-      "app--example.remote.internal",
-      "example--5173.dev.remote.internal",
-    ];
-    try {
-      await checkOrigins(browser, hosts);
-    } catch (error) {
-      if (!error.message.includes("net::ERR_NAME_NOT_RESOLVED")) throw error;
-      // Some hosted runners use a DNS proxy. When Chromium's own resolver
-      // misses the private zone, require Linux to resolve every name. Keep
-      // the original origins, SNI and normal certificate verification.
-      console.warn("Retrying Chromium with the host resolver's answers");
-      const rules = [];
-      for (const host of hosts) {
-        const { address } = await lookup(host, { family: 4 });
-        rules.push(`MAP ${host} ${address}`);
-      }
-      await browser.close();
-      browser = await chromium.launch({
-        args: [`--host-resolver-rules=${rules.join(",")}`],
-      });
-      await checkOrigins(browser, hosts);
-    }
+  if (baseURL === "https://remote.localhost") {
+    await checkOrigins(browser, [
+      "remote.localhost",
+      "app--example.remote.localhost",
+      "example--5173.dev.remote.localhost",
+    ]);
   }
   await run();
 } catch (error) {

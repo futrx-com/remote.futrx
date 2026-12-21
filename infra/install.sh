@@ -24,7 +24,7 @@
 #   URL, served by the marketing site's public/_redirects.)
 #
 # Flags:
-#   --local                          serve https://remote.internal on this host
+#   --local                          serve https://remote.localhost on this host
 #                                    and its LXD bridge, trusting a local CA.
 #   --skip-dns-check                 useful on cloud bootstrap where the public
 #                                    A record is set but propagation isn't done.

@@ -353,7 +353,7 @@ func TestOptionsRejectAnIPAddressAsHostname(t *testing.T) {
 
 func TestInfrastructureUpdatePreservesLocalMode(t *testing.T) {
 	f := newUpdateFixture(t)
-	writeFile(t, f.unit, "[Service]\nEnvironment=BASE_URL=https://remote.internal\n", 0o644)
+	writeFile(t, f.unit, "[Service]\nEnvironment=BASE_URL=https://remote.localhost\n", 0o644)
 	u, _, _ := f.updater(t, updateOptions{kind: release.KindInfrastructure, skipWorkspaces: true})
 	if err := u.Run(t.Context()); err != nil {
 		t.Fatal(err)

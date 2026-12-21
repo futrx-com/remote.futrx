@@ -66,7 +66,7 @@ type installer struct {
 
 // localHostname is reserved for --local. The systemd unit's BASE_URL
 // carries this choice across infrastructure updates.
-const localHostname = "remote.internal"
+const localHostname = "remote.localhost"
 
 // installOptions are what infra/install.sh, an update, or an older release's
 // hand-off asks the installer to converge. The flags they render
@@ -135,7 +135,7 @@ selected release's own remote-infra. A release that predates remote-infra
 that release's own installer.
 
 Options:
-  --local                    use remote.internal and trust the local Caddy CA
+  --local                    use remote.localhost and trust the local Caddy CA
   --service-port=<port>      backend loopback port (default 7682)
   --checkout-ref=<ref>       release tag or 40-character candidate SHA
   --os-id=<id>               /etc/os-release ID (read from the host when absent)
@@ -324,11 +324,6 @@ func (i *installer) Run(ctx context.Context) error {
 	if err := i.startBackend(ctx, values); err != nil {
 		return err
 	}
-	if i.options.local {
-		if err := i.caddySite.CheckLocal(ctx, values.Hostname); err != nil {
-			return i.fail(err, "Local HTTPS failed. Check that the host uses systemd-resolved for DNS.")
-		}
-	}
 	if err := i.ensureBaseImage(ctx); err != nil {
 		return err
 	}
@@ -339,6 +334,11 @@ func (i *installer) Run(ctx context.Context) error {
 	}
 	if err := i.installIPv4Heal(ctx, values); err != nil {
 		return err
+	}
+	if i.options.local {
+		if err := i.caddySite.CheckLocal(ctx, values.Hostname); err != nil {
+			return i.fail(err, "Local HTTPS failed. Check Caddy and local certificate trust.")
+		}
 	}
 	i.printSummary(authNote)
 	return nil
@@ -866,7 +866,7 @@ func (i *installer) installIPv4Heal(ctx context.Context, values templateValues) 
 func (i *installer) printSummary(authNote string) {
 	hostname := i.options.hostname
 	if i.options.local {
-		i.console.Printf("\nRemote installed locally at https://%s (this host and its LXD bridge).\n", hostname)
+		i.console.Printf("\nRemote installed locally at https://%s (open on this machine).\n", hostname)
 		i.console.Printf("Run sudo remote setup-token and open the printed setup link on this machine.\n")
 		i.console.Printf("Create the administrator account and connect a coding agent.\n")
 		i.console.Printf("Apps use *.%s and previews use *.dev.%s. Restart open clients to load the local CA.\n", hostname, hostname)
