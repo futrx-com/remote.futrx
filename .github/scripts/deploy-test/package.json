@@ -1,0 +1,12 @@
+{
+  "name": "remote-deploy-test",
+  "private": true,
+  "description": "Signs in to a freshly installed Remote and screenshots every page. Used by .github/workflows/deploy-test.yml.",
+  "type": "module",
+  "scripts": {
+    "tour": "node ui-tour.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.66.1"
+  }
+}

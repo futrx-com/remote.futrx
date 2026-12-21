@@ -6,6 +6,21 @@ Before deploying a ref, ensure it is pushed, checked out locally, and the
 tracked working tree is clean. Scripts resolve branches, tags, and commits to an
 immutable SHA.
 
+## Automatic deploy test
+
+Every pull request also runs the
+[Deploy test](../../.github/workflows/deploy-test.yml) workflow on a throwaway
+GitHub machine, with no server or secrets needed. It installs the pull request
+with `infra/install.sh`, creates the administrator from the one-time setup
+link, signs in, creates a project, opens a new chat, and screenshots every page
+at desktop and phone sizes. The report is on the run's summary page. The
+screenshots, report, and server logs are in its `deploy-test` artifact.
+
+A placeholder Kimi login opens the workspace, so it does not test agent
+replies. Nor does it test public DNS, Let's Encrypt certificates, Google
+sign-in, or email; use a QA server for those. It does not change pull request
+labels yet.
+
 ## Test a fresh installation
 
 Use a rebuilt Ubuntu QA VM. Deleting `/opt/remote.futrx` is not a clean reset
