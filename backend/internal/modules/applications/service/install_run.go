@@ -51,6 +51,9 @@ func (m *installRuns) start(ctx context.Context, req InstallRequest) (InstallRun
 	if !ok {
 		return InstallRun{}, applications.ErrUnknownApplication
 	}
+	if err := m.inventory.blocks.check(application); err != nil {
+		return InstallRun{}, err
+	}
 	if !req.Scope.Valid() || !application.SupportsScope(req.Scope) {
 		return InstallRun{}, applications.ErrScope
 	}

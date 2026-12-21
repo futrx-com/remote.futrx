@@ -11,6 +11,8 @@ export interface MarketplaceListing {
   available: boolean;
   update: boolean;
   installed: boolean;
+  /** Why FutrX blocked this release. It can be neither added nor updated to. */
+  blocked?: string;
 }
 
 export type AppScope = "global" | "project";
@@ -234,6 +236,8 @@ export interface AppInstance {
   updatedAt: number;
   /** Non-secret env values, keyed by var name. */
   envPublic?: Record<string, string>;
+  /** Why FutrX blocked the app's current release. The copy stays stopped. */
+  blocked?: string;
 }
 
 /** Full connection details for an installed app, including secret env. */

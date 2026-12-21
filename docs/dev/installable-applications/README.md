@@ -47,7 +47,9 @@ Leave out the folders you don't use. Only `application.json` and `README.md` may
 
 ## Trust model
 
-- FutrX reviews each version, builds it and signs the marketplace catalog. Remote ships without apps. An administrator adds signed packages from **Settings → Applications → Marketplace**, and Remote checks each program's hash before running it.
+- FutrX checks and approves each release, builds it and signs the marketplace catalog. Remote ships without apps. An administrator adds signed packages from **Settings → Applications → Marketplace**, and Remote checks each program's hash before running it.
+- FutrX can [block a release](07-publishing.md#blocked-releases) later. Servers then stop it and refuse to start it.
+- With Developer Mode on, an administrator can also upload [private apps](07-publishing.md#private-apps). They are unsigned, and nobody but that administrator reviews them.
 - UI code runs in the Remote page as the signed-in user. It can call any Remote API that user can. There is no sandbox.
 - A host backend runs on the server with the server's privileges. It receives the installed copy's settings, including secrets, and a private data directory. It never sees the user's cookies. Remote names the caller in `Request.Caller`.
 - Install scripts and container commands run inside the target container.
@@ -61,4 +63,4 @@ Leave out the folders you don't use. Only `application.json` and `README.md` may
 5. [Backends](04-backends.md): host backend, container programs, install scripts, web routes and recovery.
 6. [Agents and events](05-agents-and-events.md): agent turns and tools, events, permissions and skills.
 7. [Testing](06-testing.md): `tools/check`, tests, previews and troubleshooting.
-8. [Publishing](07-publishing.md): your repository, versions, signed packages and releases.
+8. [Publishing](07-publishing.md): your repository, releases, versions, blocked releases and private apps.

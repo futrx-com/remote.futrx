@@ -14,6 +14,7 @@ import (
 type inventory struct {
 	registry Registry
 	store    Store
+	blocks   *blockList
 	now      Clock
 	locks    instanceLockSet
 }
@@ -64,7 +65,7 @@ func (v *inventory) view(inst applications.Instance) View {
 	}
 	safe := inst
 	safe.Env = nil // never leak secrets through the Instance blob
-	return View{Instance: safe, EnvPublic: pub}
+	return View{Instance: safe, EnvPublic: pub, Blocked: v.blocks.applicationReason(application)}
 }
 
 // views projects every instance with view.

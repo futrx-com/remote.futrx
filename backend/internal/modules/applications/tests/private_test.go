@@ -72,6 +72,9 @@ func TestPrivateAdmission(t *testing.T) {
 	client.entries["uploaded-app"] = svcRelease("Published", "1.0.0")
 	upload(archive, 409)
 	delete(client.entries, "uploaded-app")
+	client.blocked = []applications.BlockedRelease{{ID: "uploaded-app"}}
+	upload(archive, 409)
+	client.blocked = nil
 	if !strings.Contains(upload(archive, 200), `"private":true`) {
 		t.Fatal("missing origin")
 	}

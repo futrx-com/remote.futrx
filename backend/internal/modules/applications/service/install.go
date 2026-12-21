@@ -54,6 +54,9 @@ func (p *provisioner) install(ctx context.Context, req InstallRequest) (View, er
 	if !ok {
 		return View{}, applications.ErrUnknownApplication
 	}
+	if err := p.inventory.blocks.check(application); err != nil {
+		return View{}, err
+	}
 	if !req.Scope.Valid() || !application.SupportsScope(req.Scope) {
 		return View{}, applications.ErrScope
 	}

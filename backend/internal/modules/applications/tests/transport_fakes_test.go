@@ -355,11 +355,16 @@ func (p *httpPackages) RemovePackage(id string) error {
 // httpMarketplace is a release index.
 type httpMarketplace struct {
 	entries map[string]service.MarketplaceEntry
+	blocked []applications.BlockedRelease
 	err     error
 }
 
 func (m *httpMarketplace) Entries(context.Context) (map[string]service.MarketplaceEntry, error) {
 	return m.entries, m.err
+}
+
+func (m *httpMarketplace) Blocked(context.Context) ([]applications.BlockedRelease, error) {
+	return m.blocked, m.err
 }
 
 func (*httpMarketplace) OpenArchive(context.Context, service.MarketplaceRelease) (service.MarketplaceArchive, error) {

@@ -581,6 +581,8 @@ type svcMarketplace struct {
 	mu         sync.Mutex
 	entries    map[string]service.MarketplaceEntry
 	entriesErr error
+	blocked    []applications.BlockedRelease
+	blockedErr error
 	openErr    error
 	// archive is the body each opened release serves; "PK\x03\x04" when unset.
 	archive *string
@@ -595,6 +597,19 @@ func (m *svcMarketplace) Entries(context.Context) (map[string]service.Marketplac
 		return nil, m.entriesErr
 	}
 	return m.entries, nil
+}
+
+func (m *svcMarketplace) Blocked(context.Context) ([]applications.BlockedRelease, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.blocked, m.blockedErr
+}
+
+// block replaces the published block list, as signing a new catalog does.
+func (m *svcMarketplace) block(releases ...applications.BlockedRelease) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.blocked = releases
 }
 
 func (m *svcMarketplace) OpenArchive(_ context.Context, release service.MarketplaceRelease) (service.MarketplaceArchive, error) {

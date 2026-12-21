@@ -66,16 +66,16 @@ func (u serviceUnits) install(ctx context.Context, spec service.InstallSpec) err
 	return nil
 }
 
-// start starts the application's systemd unit. A global app's own container
-// was just started and brings its enabled units up with it; a project app
-// shares a container that stays up, so its unit is exactly what Stop stopped.
-// Either way systemctl start on a running unit is a no-op.
+// start enables and starts the application's systemd unit. A global app's own
+// container was just started and brings its enabled units up with it; a project
+// app shares a container that stays up, so its unit is exactly what Stop
+// stopped and disabled. Either way this is a no-op on an enabled, running unit.
 func (u serviceUnits) start(ctx context.Context, spec service.InstallSpec) error {
 	name := spec.Application.ServiceName()
 	if name == "" {
 		return nil
 	}
-	out, err := u.cli.exec(ctx, spec.Instance.ContainerName, nil, applications.ContainerControlTimeout, "systemctl", "start", name)
+	out, err := u.cli.exec(ctx, spec.Instance.ContainerName, nil, applications.ContainerControlTimeout, "systemctl", "enable", "--now", name)
 	if err != nil {
 		return fmt.Errorf("start %s in %s: %w; output: %s", name, spec.Instance.ContainerName, err, tail(out))
 	}

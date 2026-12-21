@@ -118,6 +118,22 @@ const EventQueueCapacity = 256
 // restored after a host restart or a child crash.
 const BackgroundRestoreInterval = 15 * time.Second
 
+// Checks of the marketplace's block list, which can stop a release that is
+// already installed. Each wait adds a random part of the jitter so servers do
+// not all ask at once.
+const (
+	BlockListInterval = 15 * time.Minute
+	BlockListJitter   = 5 * time.Minute
+)
+
+// What administrators read about a blocked release.
+const (
+	// MaxBlockReasonRunes bounds the reason the block list may give.
+	MaxBlockReasonRunes = 200
+	// DefaultBlockReason stands in for a missing or unusable reason.
+	DefaultBlockReason = "This version was withdrawn from the marketplace."
+)
+
 // Storage locations under DATA_DIR.
 const (
 	// StoreDir holds instance records, backend data and cached host
@@ -127,6 +143,9 @@ const (
 	StoreProjectsDir = "projects"
 	// StoreGlobalFile is the file in StoreDir with the global instances.
 	StoreGlobalFile = "global.json"
+	// StoreBlockedFile is the file in StoreDir with the last verified
+	// marketplace block list.
+	StoreBlockedFile = "blocked.json"
 	// TurnsDir holds the agent turn receipts of application backends.
 	TurnsDir = "application-turns"
 )

@@ -37,7 +37,7 @@ when using a nondefault key.
 tools/dev push dev.example.com
 ```
 
-1. Wait for the build, service restart and local and public health checks. Verify the intended ID and temporary `-dev.` version. A Git push only sends commits for review. A preview push uses current files and does not change the manifest version.
+1. Wait for the build, service restart and local and public health checks. Verify the intended ID and temporary `-dev.` version. A Git push only sends commits to GitHub. A preview push uses current files and does not change the manifest version.
 2. In **Project settings → Applications → Available**, select **Install in project**. For a supported global installation use **Settings → Applications**. The preview is already in this build's catalog. Test only authorized scopes. If the human owns the session, ask them to complete the specific UI step and report the visible result.
 3. Verify the actual feature, service health, backend and permission failures as applicable. Exercise commands under `/usr/local/bin`, skills in the test project and UI close/reopen where present. Stop and start the app. Check for duplicate processes or stale state. Record a harmless data sample to test retention.
 4. For an update, save a meaningful change, rerun `tools/check` and `tools/dev check`, then repeat the authorized push. Each push builds a fresh temporary version. Refresh the same project and start the app if stopped. Verify the new behavior, updated commands and assets, retained data and provisioning status. No hot reload or release bump is needed.

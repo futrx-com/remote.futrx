@@ -59,7 +59,7 @@ func (u *upgrader) instance(
 	if err != nil || inst.ApplicationID != applicationID || inst.Status == applications.StatusStopped {
 		return UpgradeOutcome{}, false
 	}
-	if !needsUpgrade(inst, application) {
+	if !needsUpgrade(inst, application) || u.inventory.blocks.check(application) != nil {
 		return UpgradeOutcome{}, false
 	}
 	outcome := UpgradeOutcome{

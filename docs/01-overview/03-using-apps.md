@@ -71,6 +71,12 @@ To take an app off the server, an admin opens **Settings → Applications**, exp
 
 If an install fails, the app shows **Needs attention**. Select **Retry** to remove the failed attempt and install again.
 
+## Blocked apps
+
+FutrX can block an app version that turns out to be harmful. Your server stops it within about 20 minutes and shows **Blocked by FutrX** with the reason. Its data is kept, and nobody can install or start that version.
+
+Update the app if a newer version is offered, or wait until the block is lifted. Then an admin selects **Start**. It doesn't restart by itself.
+
 ## Before you add an app
 
-An app's interface runs inside your Remote page, and its backend can run on the server. Add only apps you trust. To build your own, see [Installable applications](../dev/installable-applications/README.md).
+An app's interface runs inside your Remote page, and its backend can run on the server. Add only apps you trust. Remote marks apps that an admin uploaded with Developer Mode as **Private · Unverified**. FutrX hasn't checked those. To build your own, see [Installable applications](../dev/installable-applications/README.md).

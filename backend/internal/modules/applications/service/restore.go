@@ -57,6 +57,11 @@ func (r *restorer) instance(ctx context.Context, instanceID string) error {
 	if err != nil {
 		return err
 	}
+	// A blocked release stays out of the new container. Its next start after
+	// the block is lifted reinstalls it.
+	if r.inventory.blocks.check(application) != nil {
+		return nil
+	}
 	// Startup can attempt the upgrade against the old root before the
 	// workspace upgrader replaces it. Retry that unfinished version change
 	// here and propagate any remaining conflict to the updater. Leave failed

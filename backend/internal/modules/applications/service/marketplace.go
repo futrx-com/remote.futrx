@@ -30,6 +30,8 @@ type MarketplaceListing struct {
 	Available    bool   `json:"available"`
 	Update       bool   `json:"update"`
 	Installed    bool   `json:"installed"`
+	// Blocked says why this release cannot be added or updated to.
+	Blocked string `json:"blocked,omitempty"`
 }
 
 // MarketplaceEntry holds the explicit predecessor labels followed by the
@@ -64,6 +66,9 @@ func (m *marketplace) listings(ctx context.Context) ([]MarketplaceListing, error
 	if err != nil {
 		return nil, err
 	}
+	if err := m.inventory.blocks.refresh(ctx); err != nil {
+		return nil, err
+	}
 	instances, err := m.inventory.store.ListAll(ctx)
 	if err != nil {
 		return nil, err
@@ -87,6 +92,9 @@ func (m *marketplace) listings(ctx context.Context) ([]MarketplaceListing, error
 				row.Update = true
 			}
 		}
+		if row.Blocked = m.inventory.blocks.reason(id, row.Version); row.Blocked != "" {
+			row.Available, row.Update = false, false
+		}
 		list = append(list, row)
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
@@ -103,6 +111,12 @@ func (m *marketplace) apply(ctx context.Context, id, version, actor string) (Pac
 	}
 	entries, err := m.client.Entries(ctx)
 	if err != nil {
+		return PackageView{}, err
+	}
+	if err := m.inventory.blocks.refresh(ctx); err != nil {
+		return PackageView{}, err
+	}
+	if err := blockedError(m.inventory.blocks.reason(id, version)); err != nil {
 		return PackageView{}, err
 	}
 	entry, ok := entries[id]

@@ -16,6 +16,9 @@ var (
 	ErrAlreadyInstalled   = errors.New("applications: this application is already installed in this scope")
 	ErrNotSupported       = errors.New("applications: capability not supported")
 	ErrInvalidState       = errors.New("applications: invalid lifecycle state")
+	// ErrBlocked means the marketplace's block list withdrew the release, so
+	// this server neither installs nor starts it.
+	ErrBlocked = errors.New("applications: blocked by FutrX")
 	// ErrInstallInProgress means an observed install of the same application
 	// in the same scope is still running.
 	ErrInstallInProgress = errors.New("applications: an installation is already running")

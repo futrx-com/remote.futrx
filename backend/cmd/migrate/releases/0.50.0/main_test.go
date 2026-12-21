@@ -44,6 +44,9 @@ type fixture struct {
 func (f fixture) Entries(context.Context) (map[string]applicationsservice.MarketplaceEntry, error) {
 	return f.entries, nil
 }
+func (f fixture) Blocked(context.Context) ([]applications.BlockedRelease, error) {
+	return nil, nil
+}
 func (f fixture) OpenArchive(_ context.Context, r applicationsservice.MarketplaceRelease) (applicationsservice.MarketplaceArchive, error) {
 	b := f.archives[r.URL]
 	return applicationsservice.MarketplaceArchive{Body: io.NopCloser(bytes.NewReader(b)), ContentLength: int64(len(b))}, nil

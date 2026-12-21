@@ -67,7 +67,7 @@ export function InstalledRow({
   // port, in which case the row shows a summary instead of zeros.
   const applicationHasPort = hasPortBinding(application);
   const connectionAssigned = hasAssignedConnection(instance, application);
-  const lifecycleAction = instanceLifecycleAction(instance.status);
+  const lifecycleAction = instanceLifecycleAction(instance);
   const pendingUpgrade = pendingUpgradeVersion(instance, application);
 
   const remove = async () => {
@@ -151,7 +151,7 @@ export function InstalledRow({
         </div>
       </div>
 
-      {connectionAssigned ? (
+      {instance.blocked ? null : connectionAssigned ? (
         <div class="flex items-center gap-2 text-[12px] text-ink-300 flex-wrap">
           <span class="text-ink-400">host</span>
           {editingPort ? (
@@ -219,10 +219,16 @@ export function InstalledRow({
         </div>
       )}
 
-      {connectionAssigned && (
+      {!instance.blocked && connectionAssigned && (
         <ConnectionDetails instance={instance} controller={controller} />
       )}
 
+      {instance.blocked && (
+        <div role="alert" class="text-[11.5px] break-words">
+          <p class="text-accent-red">Blocked by FutrX: {instance.blocked}</p>
+          <p class="text-ink-400">The app stays stopped. Its data is kept.</p>
+        </div>
+      )}
       {instance.error && instance.status === "error" && (
         <InstanceError message={instance.error} />
       )}

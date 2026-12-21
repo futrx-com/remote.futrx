@@ -52,12 +52,14 @@ export function hasPortBinding(
 
 // Only completed installs have a lifecycle action. Error/installing records
 // are attempts: retrying them goes through Install so partial state is cleaned
-// up before a fresh instance is created.
-export function instanceLifecycleAction(
-  status: AppInstance["status"],
-): "start" | "stop" | null {
+// up before a fresh instance is created. The server refuses to start a blocked
+// release.
+export function instanceLifecycleAction({
+  status,
+  blocked,
+}: Pick<AppInstance, "status" | "blocked">): "start" | "stop" | null {
   if (status === "running") return "stop";
-  if (status === "stopped") return "start";
+  if (status === "stopped" && !blocked) return "start";
   return null;
 }
 
@@ -112,7 +114,8 @@ export function pendingUpgradeVersion(
   if (
     !application ||
     !hasContainer(application) ||
-    instance.status !== "stopped"
+    instance.status !== "stopped" ||
+    instance.blocked
   )
     return null;
   if (

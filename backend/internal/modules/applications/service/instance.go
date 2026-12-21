@@ -8,6 +8,10 @@ type View struct {
 	applications.Instance
 	// EnvPublic contains only non-secret env values, keyed by var name.
 	EnvPublic map[string]string `json:"envPublic,omitempty"`
+	// Blocked says why the application's current release is blocked. Such a
+	// copy is stopped and cannot be started until the block is lifted or the
+	// application is updated.
+	Blocked string `json:"blocked,omitempty"`
 }
 
 // UpgradeOutcome is what happened to one instance when its application's version

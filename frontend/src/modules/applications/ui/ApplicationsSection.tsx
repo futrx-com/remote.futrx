@@ -180,11 +180,13 @@ function ApplicationCard({
             {version ? "Version " + version : "Version unknown"}
             {(application?.private || pkg?.private) &&
               " · Private · Unverified"}
-            {pkg?.error || failed || run?.state === "failed"
-              ? " · Needs attention"
-              : run?.state === "running"
-                ? " · Installing"
-                : ""}
+            {instances.some((copy) => copy.blocked)
+              ? " · Blocked"
+              : pkg?.error || failed || run?.state === "failed"
+                ? " · Needs attention"
+                : run?.state === "running"
+                  ? " · Installing"
+                  : ""}
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -223,6 +225,11 @@ function ApplicationCard({
         >
           <div class="marketplace-update-progress h-full w-2/5 rounded-full bg-accent-blue" />
         </div>
+      )}
+      {!installedView && release?.blocked && (
+        <p role="alert" class="mt-1.5 text-xs text-accent-red">
+          Blocked by FutrX: {release.blocked}
+        </p>
       )}
       {!installedView && description && (
         <p class="mt-1.5 text-xs text-ink-300">{description}</p>

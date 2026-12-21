@@ -46,6 +46,7 @@ type Service struct {
 	marketplace  *marketplace
 	eventRouter  *applicationEventRouter
 	background   *backgroundRestorer
+	blocks       *blockEnforcer
 	agentRuntime *agentRuntime
 	agentTurns   *agentTurns
 	agentTools   *applicationTools
@@ -190,9 +191,18 @@ type PackageCatalog interface {
 type Marketplace interface {
 	// Entries returns the verified index, keyed by application id.
 	Entries(ctx context.Context) (map[string]MarketplaceEntry, error)
+	// Blocked returns the verified list of releases that must not run. It can
+	// name applications the index no longer lists.
+	Blocked(ctx context.Context) ([]applications.BlockedRelease, error)
 	// OpenArchive starts downloading one release. The caller closes the body
 	// after the package store has verified it against the signed digest.
 	OpenArchive(ctx context.Context, release MarketplaceRelease) (MarketplaceArchive, error)
+}
+
+// BlockedReleaseStore keeps the last verified block list across restarts.
+type BlockedReleaseStore interface {
+	Load() ([]applications.BlockedRelease, error)
+	Save(releases []applications.BlockedRelease) error
 }
 
 // Accounts answers who is registered and who administers the server.
@@ -220,6 +230,7 @@ type settings struct {
 	backendHost        BackendHost
 	packageCatalog     PackageCatalog
 	marketplace        Marketplace
+	blockedReleases    BlockedReleaseStore
 	publisher          ApplicationLifecyclePublisher
 	eventSource        EventSource
 	eventContext       context.Context
@@ -368,11 +379,13 @@ var (
 	_ Store               = (*storage.Store)(nil)
 	_ AgentTurnRepository = (*storage.TurnStore)(nil)
 	_ PackageFiles        = (*storage.PackageStore)(nil)
+	_ BlockedReleaseStore = (*storage.BlockedStore)(nil)
 )
 
-// Open opens the installed-copy and agent-turn files in dataDir and returns a
-// Service over them. Agent turns that WithAgentRuntime enables without a turn
-// repository are kept in dataDir too. The wiring calls it; tests may use New.
+// Open opens the installed-copy, agent-turn and block-list files in dataDir
+// and returns a Service over them. Agent turns that WithAgentRuntime enables
+// without a turn repository are kept in dataDir too. The wiring calls it;
+// tests may use New.
 func Open(
 	dataDir string,
 	registry Registry,
@@ -387,6 +400,7 @@ func Open(
 	}
 	turns := storage.NewTurnStore(dataDir)
 	options = append(options[:len(options):len(options)], func(s *settings) {
+		s.blockedReleases = storage.NewBlockedStore(dataDir)
 		if s.agentDependencies != nil && s.agentDependencies.Turns == nil {
 			s.agentDependencies.Turns = turns
 		}
@@ -408,7 +422,8 @@ func New(
 	for _, option := range options {
 		option(&config)
 	}
-	inv := &inventory{registry: registry, store: store, now: func() int64 { return time.Now().Unix() }}
+	blocks := newBlockList(config.marketplace, config.blockedReleases)
+	inv := &inventory{registry: registry, store: store, blocks: blocks, now: func() int64 { return time.Now().Unix() }}
 	events := &lifecycleEvents{publisher: config.publisher}
 	gate := newPermissionGate(config.authorizer)
 	gate.now = config.clock
@@ -442,6 +457,7 @@ func New(
 		packages:     packages,
 		marketplace:  &marketplace{client: config.marketplace, inventory: inv, packages: packages, upgrades: upgrades},
 		background:   &backgroundRestorer{inventory: inv, backends: backends},
+		blocks:       &blockEnforcer{blocks: blocks, inventory: inv, installer: installer, backends: backends, events: events},
 		agentRuntime: runtime,
 		agentTurns:   &agentTurns{inventory: inv, runtime: runtime},
 		webTargets:   &webTargets{registry: registry, store: store},
@@ -570,9 +586,18 @@ func (s *Service) RestoreBackend(ctx context.Context, id string) error {
 
 // StartBackground restores only running instances whose manifests explicitly
 // request background execution. Ordinary request-driven backends stay lazy.
-// Composition binds host capabilities before starting this worker.
+// It also starts the block list checks. Composition binds host capabilities
+// before starting these workers.
 func (s *Service) StartBackground(ctx context.Context) {
+	s.blocks.start(ctx)
 	s.background.start(ctx)
+}
+
+// EnforceBlockList reads the marketplace's block list once and stops the
+// installed copies it blocks. When the list cannot be read it enforces the
+// last one and returns the error.
+func (s *Service) EnforceBlockList(ctx context.Context) error {
+	return s.blocks.refresh(ctx)
 }
 
 // RestoreBackground restores every running background backend once.
@@ -585,6 +610,7 @@ func (s *Service) RestoreBackground(ctx context.Context) {
 // children so an already accepted event cannot lazily launch a child after the
 // host has taken its shutdown snapshot. It is safe to call more than once.
 func (s *Service) Close() {
+	s.blocks.close()
 	s.background.close()
 	if s.agentRuntime != nil {
 		s.agentRuntime.close()
@@ -655,8 +681,10 @@ func (s *Service) UpgradeOutdated(ctx context.Context) []UpgradeOutcome {
 
 // UpgradeProject reinstalls the outdated running copies in one project. The
 // project service calls it after starting a project container that was down,
-// which is where a copy skipped by UpgradeOutdated catches up.
+// which is where a copy skipped by UpgradeOutdated catches up and where
+// blocked copies are stopped again.
 func (s *Service) UpgradeProject(ctx context.Context, projectID string) []UpgradeOutcome {
+	s.blocks.project(ctx, projectID)
 	return s.upgrades.project(ctx, projectID)
 }
 
@@ -782,9 +810,17 @@ func (s *Service) UploadPrivate(ctx context.Context, caller coreaccess.Caller, a
 	if err != nil {
 		return PackageView{}, fmt.Errorf("%w: cannot verify reserved application IDs: %v", applications.ErrMarketplaceUnavailable, err)
 	}
-	reserved := make(map[string]bool, len(entries))
+	// A blocked application can be missing from the index and still owns its ID.
+	blocked, err := s.marketplace.client.Blocked(ctx)
+	if err != nil {
+		return PackageView{}, fmt.Errorf("%w: cannot verify reserved application IDs: %v", applications.ErrMarketplaceUnavailable, err)
+	}
+	reserved := make(map[string]bool, len(entries)+len(blocked))
 	for id := range entries {
 		reserved[id] = true
+	}
+	for _, release := range blocked {
+		reserved[release.ID] = true
 	}
 	s.packages.writes.Lock()
 	defer s.packages.writes.Unlock()

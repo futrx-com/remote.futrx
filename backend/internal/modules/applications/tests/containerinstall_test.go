@@ -503,7 +503,7 @@ func TestStopPortlessInfrastructureStopsOnlyTheUnit(t *testing.T) {
 		t.Fatalf("stop: %v", err)
 	}
 
-	if !runner.contains("systemctl stop fixture-portless") {
+	if !runner.contains("systemctl disable --now fixture-portless") {
 		t.Errorf("want the unit stopped, got:\n%s", strings.Join(runner.commands(), "\n"))
 	}
 	if runner.hasPrefix("stop ") {
@@ -574,7 +574,7 @@ func TestStopProjectScopeStopsOnlyTheService(t *testing.T) {
 		t.Errorf("project stop must not stop the container, got:\n%s",
 			strings.Join(runner.commands(), "\n"))
 	}
-	if !runner.contains("systemctl stop fixture") {
+	if !runner.contains("systemctl disable --now fixture") {
 		t.Errorf("want the systemd unit stopped, got:\n%s", strings.Join(runner.commands(), "\n"))
 	}
 }
@@ -700,7 +700,7 @@ func TestStartStartsTheServiceWithoutReRunningTheInstallScript(t *testing.T) {
 	if runner.contains("bash -s") {
 		t.Errorf("start re-ran the install script:\n%s", strings.Join(runner.commands(), "\n"))
 	}
-	if !runner.contains("systemctl start fixture") {
+	if !runner.contains("systemctl enable --now fixture") {
 		t.Errorf("start did not start the application's service:\n%s", strings.Join(runner.commands(), "\n"))
 	}
 	// The proxy is still re-added: the host port is what the user reaches, and

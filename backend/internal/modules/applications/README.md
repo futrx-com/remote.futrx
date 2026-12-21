@@ -43,6 +43,15 @@ the end-to-end design is in the
   stores it as a package, or retries the upgrades of the current version.
   `RemovePackage` refuses a package still installed unless asked to uninstall
   its copies.
+- Blocked releases: the signed index may name releases that must not run.
+  `StartBackground` enforces the saved list at once, then refreshes and
+  enforces it every 15 to 20 minutes (`EnforceBlockList` is one such pass). A
+  blocked release is refused by install, start, and `ApplyMarketplace`, and
+  skipped by upgrades and restores. Its copies are recorded as stopped, never
+  as failed, because retrying a failed copy deletes its data. Their processes
+  are stopped again on every pass and when a project container that was down
+  starts, in case an earlier stop failed or could not reach them. Base entries
+  and private uploads are never blocked.
 - Backends: an application's Go backend runs as one child process per
   installed copy. `DescribeBackend` and `CallBackend` reach a running copy's
   backend as the caller, refusing administrators-only backends to others.
@@ -77,6 +86,9 @@ instance, package, and turn record types live in the module root.
   `DATA_DIR/applications/projects/<project-id>.json` (mode 0600, folders 0700):
   the installed instances, including generated secrets, replaced through a
   temporary copy.
+- `DATA_DIR/applications/blocked.json` (mode 0600): the last verified block
+  list, read by the server and the workspace upgrader. An unreadable file is
+  reported and replaced by the next verified list.
 - `DATA_DIR/application-turns/<sha256 of instance>/<sha256 of request>.json`:
   the agent turn receipts of each installed copy.
 - `DATA_DIR/applications/bin` caches verified host executables.
@@ -119,7 +131,7 @@ kept in memory.
 Status codes: 401 without a caller, 403 for a non-administrator on an admin
 route and for a backend or workspace application the caller may not use, 404
 for an instance outside the route's scope, 409 for a conflicting install or
-state, 422 for an unsupported action, 503 when the module, its container
+state or a blocked release, 422 for an unsupported action, 503 when the module, its container
 runtime, packages, or marketplace is unavailable. The web origins send an
 anonymous navigation to sign in and answer 403 to an account that is no
 longer registered.
@@ -150,6 +162,8 @@ longer registered.
   at `https://remote.futrx.com/api/marketplace/v1/` with the embedded
   production public key. Only explicitly listed versions qualify
   for upgrades. The server and offline migration use the same feed and key.
+  It reads the block list even when the listed applications are unusable, and
+  a malformed entry blocks more, never less.
 
 ## Depends on
 

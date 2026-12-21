@@ -34,6 +34,7 @@ func TestSendAppErrorMapsServiceErrorsToStatuses(t *testing.T) {
 		applications.ErrAccessUnauthenticated:  http.StatusUnauthorized,
 		applications.ErrInvalidState:           http.StatusConflict,
 		applications.ErrNotRunning:             http.StatusConflict,
+		applications.ErrBlocked:                http.StatusConflict,
 		applications.ErrPackageInUse:           http.StatusConflict,
 		applications.ErrPackageReserved:        http.StatusConflict,
 		applications.ErrPackageInvalid:         http.StatusUnprocessableEntity,

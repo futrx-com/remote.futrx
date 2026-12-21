@@ -12,10 +12,10 @@ tools/dev check    # compiles the app and loads it in the pinned Remote
 git diff --check
 ```
 
-After you commit, compare your release branch with `main`:
+After you commit, compare your branch with `main`:
 
 ```sh
-git fetch origin main --tags
+git fetch origin main
 tools/check origin/main
 ```
 

@@ -5,7 +5,7 @@ Build a small app that adds a chat header button, which opens a popup with a gre
 ## Before you start
 
 - Create your app's private repository at [Create an application](https://remote.futrx.com/apps/create/) and clone it. See [Publishing](07-publishing.md). This tutorial uses the ID `greeter`. Use your own.
-- Work on the `release/1.0.0` branch. Keep `version` at `1.0.0` while you develop.
+- Work in a feature branch. Keep `version` at `1.0.0` until the first version is live.
 - Use Linux (amd64 or arm64) with Bash, Git, jq, tar, Go, Node.js 22 and npm. `CONTRIBUTING.md` in your repository lists the exact versions.
 
 Every path below is relative to `applications/g/greeter/`.

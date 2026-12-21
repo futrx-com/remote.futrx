@@ -156,7 +156,8 @@ func (in *Installer) Start(ctx context.Context, spec service.InstallSpec) error 
 }
 
 // Stop stops the app and releases its host port. Global apps stop their whole
-// dedicated container; project apps stop just the systemd service.
+// dedicated container; project apps stop just the systemd service, and disable
+// it so that a restart of the project container does not bring it back.
 func (in *Installer) Stop(ctx context.Context, spec service.InstallSpec) error {
 	inst := spec.Instance
 	// Remove the proxy first so the host port is freed even if the container
@@ -169,7 +170,7 @@ func (in *Installer) Stop(ctx context.Context, spec service.InstallSpec) error {
 		return nil
 	}
 	if svcName := spec.Application.ServiceName(); svcName != "" {
-		_, _ = in.cli.exec(ctx, inst.ContainerName, nil, applications.ContainerControlTimeout, "systemctl", "stop", svcName)
+		_, _ = in.cli.exec(ctx, inst.ContainerName, nil, applications.ContainerControlTimeout, "systemctl", "disable", "--now", svcName)
 	}
 	return nil
 }

@@ -96,7 +96,7 @@ func TestInstallerReportsEachFailingStep(t *testing.T) {
 			installWith(project), "add proxy device app-abc123"},
 		{"device removal failure", "", map[string]string{"config device remove": "busy"},
 			stopWith(project), "remove device app-abc123"},
-		{"service start failure", "", map[string]string{"systemctl start": "failed"},
+		{"service start failure", "", map[string]string{"systemctl enable --now": "failed"},
 			startWith(project), "start fixture in my-project"},
 		{"dedicated container deletion failure", "", map[string]string{"delete --force": "busy"},
 			uninstallWith(global), "delete app container futrx-app-abc123"},

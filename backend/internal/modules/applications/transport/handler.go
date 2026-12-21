@@ -561,6 +561,7 @@ func sendAppError(w http.ResponseWriter, err error) {
 	case errors.Is(err, applications.ErrAlreadyInstalled),
 		errors.Is(err, applications.ErrInstallInProgress),
 		errors.Is(err, applications.ErrInvalidState),
+		errors.Is(err, applications.ErrBlocked),
 		errors.Is(err, applications.ErrNotRunning),
 		errors.Is(err, applications.ErrPackageInUse),
 		errors.Is(err, applications.ErrPackageReserved):

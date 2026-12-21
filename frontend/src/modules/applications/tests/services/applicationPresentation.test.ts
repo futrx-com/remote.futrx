@@ -12,6 +12,7 @@ import {
   hasContainer,
   hasPortBinding,
   instanceLifecycleAction,
+  pendingUpgradeVersion,
   instanceSummary,
   packageCountLabel,
   packageScopes,
@@ -80,10 +81,21 @@ describe("application presentation", () => {
   });
 
   it("only exposes lifecycle actions for completed installs", () => {
-    assert.equal(instanceLifecycleAction("running"), "stop");
-    assert.equal(instanceLifecycleAction("stopped"), "start");
-    assert.equal(instanceLifecycleAction("installing"), null);
-    assert.equal(instanceLifecycleAction("error"), null);
+    assert.equal(instanceLifecycleAction({ status: "running" }), "stop");
+    assert.equal(instanceLifecycleAction({ status: "stopped" }), "start");
+    assert.equal(instanceLifecycleAction({ status: "installing" }), null);
+    assert.equal(instanceLifecycleAction({ status: "error" }), null);
+  });
+
+  it("does not offer to start or upgrade a blocked copy", () => {
+    const blocked = instance({ status: "stopped", blocked: "Leaks tokens." });
+    assert.equal(instanceLifecycleAction(blocked), null);
+    const service = { ...application({ container: true }), version: "2" };
+    assert.equal(pendingUpgradeVersion(blocked, service), null);
+    assert.equal(
+      pendingUpgradeVersion({ ...blocked, blocked: undefined }, service),
+      "2",
+    );
   });
 
   it("does not invent connection details for an early failed attempt", () => {

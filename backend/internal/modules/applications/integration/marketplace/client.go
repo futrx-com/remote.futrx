@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
@@ -25,7 +26,7 @@ type Client struct {
 	http     *http.Client
 	key      []byte
 	mu       sync.Mutex
-	entries  map[string]service.MarketplaceEntry
+	cached   feed
 	checked  time.Time
 }
 
@@ -42,17 +43,18 @@ var _ service.Marketplace = (*Client)(nil)
 
 // Entries returns the verified index, keyed by application id.
 func (c *Client) Entries(ctx context.Context) (map[string]service.MarketplaceEntry, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.entries != nil && time.Since(c.checked) < time.Minute {
-		return c.entries, nil
-	}
-	entries, err := binaryEntries(ctx, c)
+	current, err := c.feed(ctx)
 	if err != nil {
 		return nil, err
 	}
-	c.entries, c.checked = entries, time.Now()
-	return entries, nil
+	return current.entries, current.entriesErr
+}
+
+// Blocked returns the verified block list. It does not depend on the rest of
+// the index: a payload whose applications are unusable still delivers it.
+func (c *Client) Blocked(ctx context.Context) ([]applications.BlockedRelease, error) {
+	current, err := c.feed(ctx)
+	return current.blocked, err
 }
 
 // OpenArchive opens the release body. The caller closes it after the package
@@ -84,6 +86,21 @@ func (b *archiveBody) Close() error {
 	b.idle.Stop()
 	b.cancel()
 	return b.ReadCloser.Close()
+}
+
+// feed returns the verified payload, reading it again after a minute.
+func (c *Client) feed(ctx context.Context) (feed, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.cached.entries != nil && time.Since(c.checked) < time.Minute {
+		return c.cached, nil
+	}
+	current, err := readFeed(ctx, c)
+	if err != nil {
+		return feed{}, err
+	}
+	c.cached, c.checked = current, time.Now()
+	return current, nil
 }
 
 // open sends a GET for url and returns the response when it is 200 OK.

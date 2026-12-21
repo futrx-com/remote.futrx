@@ -145,6 +145,11 @@ func (l *lifecycle) transitionLocked(
 		return View{}, applications.Instance{}, "", fmt.Errorf(
 			"%w: %s instances must be retried or uninstalled", applications.ErrInvalidState, inst.Status)
 	}
+	if target == applications.StatusRunning {
+		if err := l.inventory.blocks.check(application); err != nil {
+			return View{}, applications.Instance{}, "", err
+		}
+	}
 	previousStatus := inst.Status
 	// An application without infrastructure may be purely a record: stopped
 	// means the SPA no longer loads its extension. If it has a backend, the
