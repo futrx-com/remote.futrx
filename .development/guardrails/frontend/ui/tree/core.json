@@ -43,7 +43,6 @@
       ]
     },
     "chat/ThreadHeader": {
-      "platforms": ["web", "desktop"],
       "imports": ["ProjectIcon", "ProjectStatusDot"]
     },
     "chat/WorkspaceActions": {
@@ -61,6 +60,7 @@
         "Controls",
         "FindResults",
         "Sidebar",
+        "ThreadHeader",
         "Transcript"
       ]
     }

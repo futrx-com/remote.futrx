@@ -24,6 +24,7 @@ import { themeVars } from "@/styles/themeVars";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNativeSidebarSearch } from "@/modules/workspace/hooks/useNativeSidebarSearch";
 import { useWorkspace } from "@/modules/workspace/hooks/useMobileWorkspace";
+import { ThreadHeader } from "@/core/layouts/chat/ThreadHeader.mobile";
 import { Tool, Icon, useTheme } from "@/core/ui/mobile/Controls";
 import { palette } from "@/styles/theme";
 import { Sidebar } from "@/core/layouts/workspace/Sidebar.mobile";
@@ -204,58 +205,22 @@ function Shell({
                     borderColor: t.line,
                   }}
                 >
-                  <View
-                    style={
-                      desktop
-                        ? { flex: 1, minWidth: 0, paddingHorizontal: 20 }
-                        : undefined
-                    }
-                    className="flex-row items-center px-3.5 min-h-[56px] gap-2"
-                  >
-                    {!pinned && (
-                      <Tool
-                        name="Menu"
-                        label="Open chats"
-                        onPress={() => (desktop ? collapse(false) : show(true))}
-                      />
-                    )}
-                    <Pressable
-                      disabled={desktop}
-                      onPress={() => show(true)}
-                      className="flex-1 flex-row gap-2 items-center min-h-11"
-                    >
-                      <Icon
-                        name={s.projectId ? "Folder" : "Compose"}
-                        size={18}
-                      />
-                      {desktop && project && (
-                        <Text
-                          numberOfLines={1}
-                          className="font-sans text-sm"
-                          style={{ maxWidth: "40%", color: t.muted }}
-                        >
-                          {project.name} /
-                        </Text>
-                      )}
-                      <Text
-                        numberOfLines={1}
-                        className="font-medium flex-1 text-sm"
-                        style={{ color: t.bright }}
-                      >
-                        {s.chat?.title || "New chat"}
-                      </Text>
-                    </Pressable>
-                    <Tool
-                      name="Search"
-                      disabled={!activeChatId}
-                      label="Find in chat"
-                      onPress={() => {
-                        setFocusFind(!search);
-                        toggle(!search);
-                        if (!search) showFindResults(true);
-                      }}
-                    />
-                  </View>
+                  <ThreadHeader
+                    title={s.chat?.title || "New chat"}
+                    projectName={project?.name}
+                    projectStatus={project?.status}
+                    hasProject={!!s.projectId}
+                    wide={desktop}
+                    showMenu={!pinned}
+                    canFind={!!activeChatId}
+                    onMenu={() => (desktop ? collapse(false) : show(true))}
+                    onTitle={() => show(true)}
+                    onFind={() => {
+                      setFocusFind(!search);
+                      toggle(!search);
+                      if (!search) showFindResults(true);
+                    }}
+                  />
                   <View
                     style={desktop ? { maxWidth: "45%" } : undefined}
                     className="flex-row justify-end items-center px-1.5 h-12"
