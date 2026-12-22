@@ -6,6 +6,10 @@ import {
   ChatRow,
   type ChatActions,
 } from "@/modules/workspace/ui/mobile/ChatRow";
+import { ProjectIcon } from "@/core/ui/mobile/ProjectIcon";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions";
+import { ExtensionSlot } from "@/modules/applications/ui/mobile/ExtensionSlot";
+import { ProjectStatusDot } from "@/modules/projects/ui/mobile/ProjectStatusDot";
 import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions";
 import type { ChatMeta } from "@/modules/chat/models/chat";
 import type { ProjectMeta } from "@/modules/projects/models/project";
@@ -15,12 +19,6 @@ const CHATS_PAGE = 20;
 
 const projectActionClass =
   "grid h-7 w-7 max-md:h-11 max-md:w-11 place-items-center rounded-lg text-ink-400 hover:bg-tint-strong";
-
-const statusDot: Record<string, string> = {
-  provisioning: "bg-accent-yellow animate-pulse",
-  error: "bg-accent-red",
-  missing: "bg-accent-red/60",
-};
 
 export function ProjectGroup({
   project,
@@ -65,22 +63,25 @@ export function ProjectGroup({
           label={`${collapsed ? "Expand" : "Collapse"} ${project.name}`}
           className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg px-2.5 py-1"
         >
-          <Ico
-            name="Folder"
-            className="h-[18px] w-[18px] flex-none text-ink-300"
-          />
+          <ProjectIcon />
           <Span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-100">
             {project.name}
           </Span>
-          {!project.errorMsg && statusDot[project.status] && (
-            <Div
-              className={`h-2 w-2 rounded-full ${statusDot[project.status]}`}
-            />
+          {(provisioning ||
+            (!project.errorMsg &&
+              (project.status === "error" ||
+                project.status === "missing"))) && (
+            <ProjectStatusDot status={project.status} />
           )}
           {hasActivity && collapsed && (
             <Div className="h-1.5 w-1.5 rounded-full bg-accent-blue" />
           )}
         </Button>
+        <ExtensionSlot
+          name={EXTENSION_SLOTS.projectRowActions}
+          projectId={project.id}
+          projectName={project.name}
+        />
         <Button
           onClick={onOpenContainer}
           label={`Open container info for ${project.name}`}

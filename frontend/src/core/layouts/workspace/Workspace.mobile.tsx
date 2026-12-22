@@ -26,7 +26,7 @@ import { useNativeSidebarSearch } from "@/modules/workspace/hooks/useNativeSideb
 import { useWorkspace } from "@/modules/workspace/hooks/useMobileWorkspace";
 import { Tool, Icon, useTheme } from "@/core/ui/mobile/Controls";
 import { palette } from "@/styles/theme";
-import { Sidebar } from "@/modules/workspace/ui/mobile/Sidebar";
+import { Sidebar } from "@/core/layouts/workspace/Sidebar.mobile";
 import { Transcript } from "@/modules/chat/ui/mobile/Transcript";
 import { ChatComposer } from "@/core/layouts/chat/ChatComposer";
 

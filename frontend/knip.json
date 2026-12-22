@@ -17,8 +17,8 @@
       "./src/core/state/memory/appLifecycle.web.ts"
     ],
     "@/core/hooks/useShortcut": ["./src/core/hooks/useShortcut.web.ts"],
-    "@/modules/settings/state/appearanceThemeState": [
-      "./src/modules/settings/state/appearanceThemeState.web.ts"
+    "@/modules/settings/state/appearanceThemeDisplay": [
+      "./src/modules/settings/state/appearanceThemeDisplay.web.ts"
     ],
     "@/core/state/persistent/storage": [
       "./src/core/state/persistent/storage.web.ts"

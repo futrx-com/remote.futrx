@@ -1,5 +1,25 @@
 {
   "layouts": {
+    "workspace/Sidebar": {
+      "imports": [
+        "AccountMenu",
+        "ExtensionSlot",
+        "ProjectGroup",
+        "RecentChats",
+        "SearchBar",
+        "SidebarEmptyState",
+        "SidebarSearchResults",
+        "SidebarSkeleton",
+        "UpdateNotice",
+        "WorkspaceNavigationRail"
+      ]
+    },
+    "workspace/ProjectGroup": {
+      "imports": ["ChatRow", "ExtensionSlot", "ProjectIcon", "ProjectStatusDot"]
+    },
+    "workspace/SearchBar": {
+      "imports": ["ActiveFilterChips", "ExtensionSlot", "FilterPanel"]
+    },
     "appDrawer/AppDrawer": {
       "platforms": ["mobile"],
       "imports": ["Controls", "ProjectTools", "Markdown", "SurfaceLauncher"]
@@ -54,7 +74,7 @@
     "IconButton": {},
     "MessageHitRow": { "imports": ["HighlightedText"] },
     "Modal": { "imports": ["CloseButton"] },
-    "ProjectIcon": { "platforms": ["web", "desktop"] },
+    "ProjectIcon": {},
     "ProviderIcon": {},
     "QrCode": {},
     "RemoveButton": { "imports": ["IconButton"] },

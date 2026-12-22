@@ -2,15 +2,19 @@ import { useState } from "react";
 import { Image, Modal, Pressable, ScrollView, View } from "react-native";
 import { Div, Button, Span } from "@/core/ui/mobile/Dom";
 import { Ico } from "@/core/ui/mobile/Ico";
-import { useTheme } from "@/core/ui/mobile/Controls";
-import {
-  ChatRow,
-  type ChatActions,
-} from "@/modules/workspace/ui/mobile/ChatRow";
-import { ProjectGroup } from "@/modules/workspace/ui/mobile/ProjectGroup";
-import { RowMenu } from "@/modules/workspace/ui/mobile/RowMenu";
-import { SearchBar } from "./SearchBar";
-import { SearchResults } from "./SearchResults";
+import { useTheme } from "@/core/hooks/useMobileTheme.mobile";
+import type { ChatActions } from "@/modules/workspace/ui/mobile/ChatRow";
+import { ProjectGroup } from "@/core/layouts/workspace/ProjectGroup.mobile";
+import { SearchBar } from "@/core/layouts/workspace/SearchBar.mobile";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions";
+import { ExtensionSlot } from "@/modules/applications/ui/mobile/ExtensionSlot";
+import { AccountMenu } from "@/modules/workspace/ui/mobile/sidebar/AccountMenu";
+import { RecentChats } from "@/modules/workspace/ui/mobile/sidebar/RecentChats";
+import { SidebarEmptyState } from "@/modules/workspace/ui/mobile/sidebar/SidebarEmptyState";
+import { SidebarSkeleton } from "@/modules/workspace/ui/mobile/sidebar/SidebarSkeleton";
+import { WorkspaceNavigationRail } from "@/modules/workspace/ui/mobile/sidebar/WorkspaceNavigationRail";
+import { UpdateNotice } from "@/modules/workspace/ui/mobile/sidebar/UpdateNotice";
+import { SidebarSearchResults } from "@/modules/workspace/ui/mobile/sidebar/SidebarSearchResults";
 import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch";
 import type { WorkspaceState } from "@/modules/workspace/hooks/useMobileWorkspace";
 import { useSidebarState } from "@/modules/workspace/hooks/useSidebarState";
@@ -19,8 +23,6 @@ import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectiv
 import type { ChatMeta } from "@/modules/chat/models/chat";
 import { themeVars } from "@/styles/themeVars";
 import { palette } from "@/styles/theme";
-
-const RECENT_PAGE = 30;
 
 export function Sidebar({
   desktop = false,
@@ -45,7 +47,6 @@ export function Sidebar({
   const canCreateProject =
     useEffectivePermissions()["projects.project.create"] === true;
   const [showProjects, setShowProjects] = useState(true);
-  const [recentLimit, setRecentLimit] = useState(RECENT_PAGE);
   const [deleting, setDeleting] = useState<ChatMeta>();
   const email = s.session?.email || "";
   const model = workspaceSidebarService.model(s.chats, s.projects);
@@ -66,17 +67,7 @@ export function Sidebar({
         s.run(() => s.patch({ title: next }, chat.id));
     },
   };
-  const row = (chat: ChatMeta) => (
-    <ChatRow
-      key={chat.id}
-      chat={chat}
-      active={chat.id === s.active}
-      actions={actions}
-    />
-  );
-  const recent = [...model.visibleLooseChats].sort(
-    (a, b) => b.lastMessageAt - a.lastMessageAt,
-  );
+  const recent = model.visibleLooseChats;
 
   return (
     <Div
@@ -85,17 +76,19 @@ export function Sidebar({
       <Div
         className={`h-full bg-sidebar ${desktop ? "w-[292px]" : "w-[340px] max-w-[88%]"}`}
       >
+        <WorkspaceNavigationRail />
         <Div className="px-3 pt-3">
           <Div className="flex min-h-9 items-center gap-1">
             <Div className="flex min-w-0 flex-1 items-center gap-2.5 pl-2.5">
               <Image
-                source={require("../../../../../public/brand-mark.png")}
+                source={require("../../../../public/brand-mark.png")}
                 style={{ width: 24, height: 24 }}
               />
               <Span className="truncate text-[17px] tracking-tight font-semibold text-ink-50">
                 Remote
               </Span>
             </Div>
+            <ExtensionSlot name={EXTENSION_SLOTS.sidebarHeaderActions} />
             <Button
               onClick={close}
               label={desktop ? "Collapse sidebar" : "Close sidebar"}
@@ -139,7 +132,7 @@ export function Sidebar({
           )}
 
           {searching ? (
-            <SearchResults
+            <SidebarSearchResults
               search={search}
               active={s.active}
               total={model.totalChats}
@@ -175,32 +168,13 @@ export function Sidebar({
             </Div>
           )}
 
-          {!s.loaded && (
-            <Div role="progressbar" className="gap-2 pt-2">
-              {["w-[42%]", "w-[70%]", "w-[54%]", "w-[63%]", "w-[46%]"].map(
-                (width) => (
-                  <Div
-                    key={width}
-                    className={`h-3 rounded bg-tint-strong animate-pulse ${width}`}
-                  />
-                ),
-              )}
-            </Div>
-          )}
+          {!s.loaded && <SidebarSkeleton />}
 
           {s.loaded &&
             !searching &&
             !model.totalProjects &&
             !model.totalChats && (
-              <Div className="mx-1 items-center rounded-card border border-dashed border-line-strong px-4 py-8">
-                <Ico name="Folder" className="mb-3 h-7 w-7 text-ink-400" />
-                <Span className="text-[13px] font-medium text-ink-100">
-                  No projects yet
-                </Span>
-                <Span className="mt-1.5 text-center text-xs text-ink-400">
-                  Keep chats and files together for each goal, client, or idea.
-                </Span>
-              </Div>
+              <SidebarEmptyState onNewProject={createProject} />
             )}
 
           {!searching && showProjects && (
@@ -221,75 +195,26 @@ export function Sidebar({
             </Div>
           )}
 
-          {!searching && !!recent.length && (
-            <Div>
-              <Span className="sidebar-section-label text-xs font-semibold text-ink-300">
-                Other chats
-              </Span>
-              {recent
-                .filter((c, i) => i < recentLimit || c.id === s.active)
-                .map(row)}
-              {recent.length > recentLimit && (
-                <Button
-                  onClick={() => setRecentLimit(recentLimit + RECENT_PAGE)}
-                  className="flex min-h-8 items-center px-2.5 text-sm text-ink-300"
-                >
-                  Show more
-                </Button>
-              )}
-            </Div>
+          {!searching && (
+            <RecentChats
+              chats={recent}
+              activeChatId={s.active || null}
+              actions={actions}
+            />
           )}
         </ScrollView>
 
-        {!!s.update && sidebar.dismissedNotices.core !== s.update && (
-          <Div className="mx-3 mb-2 rounded-panel border border-line bg-raised p-3.5">
-            <Div className="flex items-center gap-3">
-              <Div className="grid h-9 w-9 place-items-center rounded-full bg-tint-strong">
-                <Ico name="Download" className="h-4 w-4 text-ink-50" />
-              </Div>
-              <Div className="min-w-0 flex-1">
-                <Span className="text-sm font-semibold text-ink-50">
-                  Update available
-                </Span>
-                <Span className="text-xs text-ink-300">
-                  {`Release ${s.update} is ready to install`}
-                </Span>
-              </Div>
-              <Button
-                onClick={() => sidebar.dismissNotice("core", s.update)}
-                label="Dismiss"
-                className="grid h-7 w-7 place-items-center rounded-lg text-ink-400"
-              >
-                <Ico name="X" className="h-3.5 w-3.5" />
-              </Button>
-            </Div>
-            <Button
-              onClick={() => panel("updates")}
-              className="mt-3 flex h-9 max-md:h-11 items-center justify-center rounded-full bg-accent-blue text-[13px] font-semibold text-on-accent"
-            >
-              Update now
-            </Button>
-          </Div>
+        {sidebar.dismissedNotices.core !== s.update && (
+          <UpdateNotice
+            coreTag={s.update || null}
+            onOpen={() => panel("updates")}
+            onDismiss={() => sidebar.dismissNotice("core", s.update)}
+          />
         )}
 
         <Div className="border-t border-line px-3 py-2">
-          <RowMenu
-            label={`Account menu for ${email}`}
-            openAbove
-            className="sidebar-nav-item"
-            trigger={
-              <>
-                <Div className="grid h-7 w-7 place-items-center rounded-full bg-tint-strong">
-                  <Span className="text-xs font-semibold text-ink-200">
-                    {(email[0] || "?").toUpperCase()}
-                  </Span>
-                </Div>
-                <Span className="min-w-0 flex-1 truncate text-sm text-ink-300">
-                  {email}
-                </Span>
-                <Ico name="ChevronDown" className="h-3.5 w-3.5 text-ink-200" />
-              </>
-            }
+          <AccountMenu
+            email={email}
             items={[
               ...(
                 [

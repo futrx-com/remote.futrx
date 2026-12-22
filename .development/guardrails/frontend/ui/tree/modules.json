@@ -424,25 +424,36 @@
   "workspace": {
     "ChatRow": { "imports": ["ChatStatusIndicators", "RowMenu"] },
     "ChatStatusIndicators": {},
-    "FilterPanel": { "platforms": ["mobile"], "imports": ["Controls"] },
     "layout/NoChatSelected": {},
-    "ProjectGroup": { "platforms": ["mobile"], "imports": ["ChatRow"] },
-    "RowMenu": {},
-    "SearchBar": { "platforms": ["mobile"], "imports": ["FilterPanel"] },
-    "SearchResults": {
-      "platforms": ["mobile"],
-      "imports": ["ChatStatusIndicators", "HighlightedText", "MessageHitRow"]
-    },
-    "Sidebar": {
-      "platforms": ["mobile"],
+    "sidebar/AccountMenu": { "imports": ["RowMenu"] },
+    "sidebar/RecentChats": { "imports": ["ChatRow"] },
+    "sidebar/SidebarSkeleton": { "imports": ["Skeleton"] },
+    "sidebar/UpdateNotice": {},
+    "sidebar/WorkspaceNavigationRail": {},
+    "search/ActiveFilterChips": {},
+    "search/DateRangeControl": { "imports": ["FilterSection"] },
+    "search/FilterPanel": {
       "imports": [
-        "ChatRow",
-        "Controls",
-        "ProjectGroup",
-        "RowMenu",
-        "SearchBar",
-        "SearchResults"
+        "DateRangeControl",
+        "FilterSection",
+        "MultiSelectList",
+        "Select"
       ]
-    }
+    },
+    "search/FilterSection": {},
+    "search/MultiSelectList": { "imports": ["FilterSection"] },
+    "search/SearchResultRow": {
+      "imports": ["ChatStatusIndicators", "HighlightedText"]
+    },
+    "sidebar/SidebarEmptyState": {},
+    "sidebar/SidebarMessageResults": { "imports": ["MessageHitRow"] },
+    "sidebar/SidebarSearchResults": {
+      "imports": [
+        "SearchResultRow",
+        "SidebarEmptyState",
+        "SidebarMessageResults"
+      ]
+    },
+    "RowMenu": {}
   }
 }
