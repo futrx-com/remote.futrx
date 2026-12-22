@@ -5,7 +5,6 @@
       "imports": ["Controls", "ProjectTools", "Markdown", "SurfaceLauncher"]
     },
     "chat/ChatComposer": {
-      "platforms": ["web", "desktop"],
       "imports": [
         "BackgroundTasks",
         "ProviderIcon",
@@ -14,6 +13,7 @@
         "CommandPalette",
         "ExtensionSlot",
         "ComposerAgentControls",
+        "Controls",
         "ComposerDropOverlay",
         "ComposerExecutionControls",
         "PromptTextarea",
@@ -35,7 +35,9 @@
       "platforms": ["mobile"],
       "imports": [
         "AppDrawer",
-        "Composer",
+        "AppIcon",
+        "ChatSkeleton",
+        "ChatComposer",
         "Controls",
         "FindResults",
         "Sidebar",

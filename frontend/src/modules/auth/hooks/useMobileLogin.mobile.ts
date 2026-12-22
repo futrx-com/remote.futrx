@@ -50,6 +50,7 @@ function authRequest(origin: string, path: string, body?: object) {
 
 export function useMobileLogin(tab?: SettingsTab) {
   const storage = usePersistentStorage();
+  const [restoring, setRestoring] = useState(false);
   const [intro, setIntro] = useState<boolean | null>(null);
   const [remoteUrl, setRemoteUrl] = useState(
     process.env.EXPO_PUBLIC_REMOTE_URL ?? "",
@@ -59,7 +60,12 @@ export function useMobileLogin(tab?: SettingsTab) {
     Promise.all([storage.getItem(introKey), storage.getItem(originKey)])
       .then(([intro, origin]) => {
         if (!active) return;
-        if (origin) setRemoteUrl(origin);
+        const saved = origin && parseServer(origin);
+        if (saved) {
+          setRemoteUrl(saved.origin);
+          setRestoring(true);
+          void run(() => connect(saved)).finally(() => setRestoring(false));
+        }
         setIntro(intro !== "true");
       })
       .catch(() => {
@@ -161,12 +167,48 @@ export function useMobileLogin(tab?: SettingsTab) {
     }
   }
 
+  async function connect(serverUrl: URL) {
+    const server = serverUrl.origin;
+    const session = await authRequest(server, "/auth/me");
+    if (typeof session?.authenticated !== "boolean")
+      throw new Error(
+        "Check the Remote URL. This server did not return a Remote session.",
+      );
+    if (
+      !session.authenticated &&
+      !session.localAdminConfigured &&
+      !session.googleOAuthEnabled &&
+      !session.appleOAuthEnabled
+    )
+      throw new Error(
+        "Finish setting up this Remote server before signing in.",
+      );
+    await rememberServer(server);
+    setRemoteUrl(serverUrl.pathname === "/" ? server : serverUrl.href);
+    setEmail(
+      session.localAdminConfigured && typeof session.adminEmail === "string"
+        ? session.adminEmail.trim()
+        : "",
+    );
+    setMethods({
+      password: !!session.localAdminConfigured,
+      google: !!session.googleOAuthEnabled,
+      apple: !!session.appleOAuthEnabled,
+    });
+    setSignedIn(session.authenticated);
+  }
+
   return {
+    restoring,
     intro,
     workspaceUrl,
-    disconnect() {
+    disconnect(loggedOut = false) {
+      if (loggedOut) {
+        void storage.removeItem(originKey).catch(() => {});
+        setRemoteUrl(process.env.EXPO_PUBLIC_REMOTE_URL ?? "");
+        setMethods(null);
+      }
       setSignedIn(false);
-      setMethods(null);
       setEmail("");
       setPassword("");
       twoFactor.reset();
@@ -180,35 +222,11 @@ export function useMobileLogin(tab?: SettingsTab) {
     methods,
     connect: () =>
       run(async () => {
-        const server = selectedServer();
-        const session = await authRequest(server, "/auth/me");
-        if (typeof session?.authenticated !== "boolean")
+        if (!serverUrl)
           throw new Error(
-            "Check the Remote URL. This server did not return a Remote session.",
+            "Enter an HTTPS server address, such as https://remote.example.com.",
           );
-        if (
-          !session.authenticated &&
-          !session.localAdminConfigured &&
-          !session.googleOAuthEnabled &&
-          !session.appleOAuthEnabled
-        )
-          throw new Error(
-            "Finish setting up this Remote server before signing in.",
-          );
-        await rememberServer(server);
-        if (serverUrl)
-          setRemoteUrl(serverUrl.pathname === "/" ? server : serverUrl.href);
-        setEmail(
-          session.localAdminConfigured && typeof session.adminEmail === "string"
-            ? session.adminEmail.trim()
-            : "",
-        );
-        setMethods({
-          password: !!session.localAdminConfigured,
-          google: !!session.googleOAuthEnabled,
-          apple: !!session.appleOAuthEnabled,
-        });
-        setSignedIn(session.authenticated);
+        await connect(serverUrl);
       }),
     changeServer(value: string) {
       setRemoteUrl(value);

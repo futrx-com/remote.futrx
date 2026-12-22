@@ -3,7 +3,7 @@ import { Modal, Pressable, useWindowDimensions, View } from "react-native";
 import { Button, Div, Span } from "@/core/ui/mobile/Dom";
 import { Ico } from "@/core/ui/mobile/Ico";
 import type { Glyph } from "@/core/ui/mobile/Controls";
-import { useTheme } from "@/core/ui/mobile/Controls";
+import { useTheme } from "@/core/hooks/useMobileTheme.mobile";
 import { themeVars } from "@/styles/themeVars";
 import { palette } from "@/styles/theme";
 

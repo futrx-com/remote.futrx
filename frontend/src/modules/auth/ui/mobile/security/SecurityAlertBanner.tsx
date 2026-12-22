@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useState } from "react";
 import type { SecurityAlertSummary } from "@/modules/auth/models/security.ts";
 import { Button, Div, Span } from "@/core/ui/mobile/Dom";
@@ -17,7 +18,7 @@ export function SecurityAlertBanner({
         name="AlertCircle"
         className="mt-0.5 h-4 w-4 flex-none text-accent-yellow"
       />
-      <Div className="min-w-0 flex-1">
+      <View className="min-w-0 flex-1">
         <Span className="text-[13px] font-medium text-ink-50">
           A recent sign-in used a recovery code instead of your authenticator
           app.
@@ -26,7 +27,7 @@ export function SecurityAlertBanner({
           {new Date(alert.occurredAt * 1000).toLocaleString()} ·{" "}
           {alert.ip || "unknown IP"}
         </Span>
-      </Div>
+      </View>
       <Button
         disabled={acking}
         onClick={async () => {

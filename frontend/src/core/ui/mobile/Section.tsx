@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import type { ReactNode } from "react";
 import { Div, Span } from "@/core/ui/mobile/Dom";
 import { Ico } from "@/core/ui/mobile/Ico";
@@ -47,7 +48,7 @@ export function Section({
         className={`flex border-b border-line px-4 py-3 ${description ? "items-start gap-3" : "items-center gap-2"}`}
       >
         {icon && <Ico name={icon} className="h-4 w-4 text-ink-300" />}
-        <Div className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1 flex-col">
           <Span
             accessibilityRole="header"
             className={`${description ? "text-[14.5px]" : "text-[14px]"} font-semibold text-ink-50`}
@@ -59,7 +60,7 @@ export function Section({
               {description}
             </Span>
           )}
-        </Div>
+        </View>
         {action}
         {loading && <Ico name="Loader" className="mt-2 h-4 w-4 text-ink-300" />}
       </Div>

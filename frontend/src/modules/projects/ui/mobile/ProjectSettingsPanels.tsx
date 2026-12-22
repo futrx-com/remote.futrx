@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import type { ReactNode } from "react";
 import type {
@@ -31,7 +32,7 @@ export function ProjectSettingsPanel({
         <Div className="mt-0.5 h-8 w-8 flex-none items-center justify-center rounded-control bg-tint">
           <IcoOf as={Icon} className="h-4 w-4 text-ink-200" />
         </Div>
-        <Div className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1">
           <Span
             accessibilityRole="header"
             className="text-[14.5px] font-semibold text-ink-50"
@@ -41,7 +42,7 @@ export function ProjectSettingsPanel({
           <Span className="mt-0.5 text-[12.5px] leading-snug text-ink-300">
             {description}
           </Span>
-        </Div>
+        </View>
       </Div>
       <Div className="gap-3 p-3">{children}</Div>
     </Div>

@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useState } from "react";
 import { useUsageFormat } from "@/core/hooks/useUsageFormat.ts";
 import { Button, Div, Input, Span } from "@/core/ui/mobile/Dom";
@@ -62,7 +63,7 @@ export function UsageSettings({
       <PlanQuotaSection />
       <Div className="overflow-hidden rounded-card border border-line bg-surface">
         <Div className="flex flex-wrap items-start gap-3 border-b border-line px-5 py-4">
-          <Div className="min-w-0 flex-1">
+          <View className="min-w-0 flex-1">
             <Span
               accessibilityRole="header"
               className="text-[15px] font-semibold text-ink-50"
@@ -73,7 +74,7 @@ export function UsageSettings({
               Explore recorded activity from {labels.fromDate} to{" "}
               {labels.toDate} (UTC)
             </Span>
-          </Div>
+          </View>
           <Button
             onClick={() => void dashboard.refresh()}
             disabled={dashboard.refreshing}
@@ -207,7 +208,7 @@ export function UsageSettings({
       </Div>
 
       {isAdmin && (
-        <Div className="rounded-card border border-line bg-surface px-4 py-3">
+        <View className="rounded-card border border-line bg-surface px-4 py-3">
           <Span className="text-[14.5px] font-semibold text-ink-50">
             Ledger maintenance
           </Span>
@@ -252,7 +253,7 @@ export function UsageSettings({
               </Span>
             )}
           </Div>
-        </Div>
+        </View>
       )}
     </Div>
   );
@@ -270,7 +271,7 @@ function KpiTile({
   featured?: boolean;
 }) {
   return (
-    <Div
+    <View
       className={`min-w-0 border-b border-line px-5 py-4 ${featured ? "bg-app" : "bg-surface"}`}
     >
       <Span className="text-[11.5px] font-medium uppercase tracking-wide text-ink-400">
@@ -280,6 +281,6 @@ function KpiTile({
         {value}
       </Span>
       <Span className="mt-2 text-xs text-ink-400">{detail}</Span>
-    </Div>
+    </View>
   );
 }

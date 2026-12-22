@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { Children, Fragment, isValidElement, type ReactNode } from "react";
 import { Div, Span } from "@/core/ui/mobile/Dom";
 
@@ -32,7 +33,7 @@ export function Field({
 }) {
   const style = VARIANTS[variant];
   return (
-    <Div className={`min-w-0 ${style.box}`}>
+    <View className={`min-w-0 ${style.box}`}>
       <Span className={style.label}>{label}</Span>
       <Span
         className={`text-[12.5px] ${style.value} ${mono ? "font-mono" : ""} ${
@@ -41,7 +42,7 @@ export function Field({
       >
         {value}
       </Span>
-    </Div>
+    </View>
   );
 }
 

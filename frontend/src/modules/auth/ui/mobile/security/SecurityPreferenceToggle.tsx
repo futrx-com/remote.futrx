@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useState } from "react";
 import { Button, Div, Span } from "@/core/ui/mobile/Dom";
 
@@ -19,7 +20,7 @@ export function SecurityPreferenceToggle({
   const [saving, setSaving] = useState(false);
   return (
     <Div className="flex items-start gap-3 rounded-lg border border-line bg-surface p-3.5">
-      <Div className="min-w-0 flex-1">
+      <View className="min-w-0 flex-1">
         <Span className="text-[14px] font-medium text-ink-50">{title}</Span>
         <Span className="mt-0.5 text-[12.5px] leading-relaxed text-ink-300">
           {description}
@@ -29,7 +30,7 @@ export function SecurityPreferenceToggle({
             {disabledNote}
           </Span>
         )}
-      </Div>
+      </View>
       <Button
         accessibilityRole="switch"
         label={title}

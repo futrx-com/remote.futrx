@@ -1,3 +1,7 @@
+import {
+  APPROVAL_POLICY_OPTIONS,
+  SANDBOX_POLICY_OPTIONS,
+} from "@/modules/chat/constants/chat";
 import { useEffect, useMemo } from "react";
 import {
   accountsForProvider,
@@ -54,11 +58,7 @@ export function useMobileChatAgent({
   const draft = createChatInput(settings, projectId, auth.providers);
   const current = chat
     ? chatPreferenceState.resolveMeta(chat, loadedMeta, defaults)
-    : {
-        provider: defaults.provider,
-        accountId: draft.accountId ?? "",
-        model: defaults.model,
-      };
+    : { ...defaults, accountId: draft.accountId ?? "" };
   const { provider, accountId, model } = current;
 
   const unavailable = useMemo(
@@ -70,7 +70,7 @@ export function useMobileChatAgent({
       ),
     [auth.providers, auth.checked, catalog],
   );
-  const { providerOptions, modelOptions } = agentCapabilityState.resolve(
+  const capabilities = agentCapabilityState.resolve(
     catalog,
     provider,
     model,
@@ -79,6 +79,7 @@ export function useMobileChatAgent({
     harnessAuthRegistryService.listedProviders(auth.providers),
   );
 
+  const { providerOptions, modelOptions } = capabilities;
   const accounts = (target: string) =>
     accountsForProvider(auth.providers, target);
 
@@ -127,7 +128,94 @@ export function useMobileChatAgent({
     return true;
   }
 
+  type ExecutionPatch = Pick<
+    UpdateChatInput,
+    | "mode"
+    | "model"
+    | "reasoningEffort"
+    | "serviceTier"
+    | "approvalPolicy"
+    | "sandboxPolicy"
+  >;
+  async function changeExecution(patch: ExecutionPatch) {
+    await Promise.all([
+      chat ? patchChat(patch, chat.id) : undefined,
+      setChatSettings(projectId ? "project" : "host", patch),
+    ]);
+  }
+  function setting<T extends string>(
+    label: string,
+    selected: T,
+    options: readonly {
+      value: T;
+      label: string;
+      shortLabel?: string;
+      description?: string;
+      details?: readonly string[];
+    }[],
+    patch: (value: T) => ExecutionPatch,
+  ) {
+    const choice =
+      options.find((option) => option.value === selected) ?? options[0];
+    return {
+      label,
+      summary: choice?.shortLabel || choice?.label || "Auto",
+      options: options.map((option) => ({
+        ...option,
+        selected: option === choice,
+        choose: () => changeExecution(patch(option.value)),
+      })),
+    };
+  }
+  const executionSettings = [
+    setting(
+      "Thinking",
+      current.reasoningEffort,
+      capabilities.reasoningEffortOptions,
+      (reasoningEffort) => ({ reasoningEffort }),
+    ),
+    setting(
+      "Speed",
+      current.serviceTier,
+      capabilities.serviceTierOptions,
+      (serviceTier) => ({ serviceTier }),
+    ),
+    setting("Mode", current.mode, capabilities.modeOptions, (mode) => {
+      const preset = capabilities.modeOptions.find(
+        (option) => option.value === mode,
+      );
+      return {
+        mode,
+        ...(preset?.model ? { model: preset.model } : {}),
+        ...(preset?.reasoningEffort
+          ? { reasoningEffort: preset.reasoningEffort }
+          : {}),
+      };
+    }),
+    setting(
+      "Approvals",
+      current.approvalPolicy,
+      capabilities.supportsExecutionPolicies ? APPROVAL_POLICY_OPTIONS : [],
+      (approvalPolicy) => ({ approvalPolicy }),
+    ),
+    setting(
+      "Sandbox",
+      current.sandboxPolicy,
+      capabilities.supportsExecutionPolicies ? SANDBOX_POLICY_OPTIONS : [],
+      (sandboxPolicy) => ({ sandboxPolicy }),
+    ),
+  ].filter(
+    (setting) => setting.options.length > (setting.label === "Mode" ? 1 : 0),
+  );
+
   return {
+    modelLabel:
+      modelOptions.find((option) => option.value === model)?.label ||
+      model ||
+      "Auto",
+    executionSettings,
+    skillsEnabled:
+      capabilities.providerCapabilities?.features?.skills !== "none",
     providers: catalog?.providers ?? [],
     providerOptions,
     provider,

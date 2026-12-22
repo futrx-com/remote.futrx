@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ScrollView } from "react-native";
+import { View, ScrollView } from "react-native";
 import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import { useUsageFormat } from "@/core/hooks/useUsageFormat.ts";
@@ -227,7 +227,7 @@ function UsagePanel({
   return (
     <Div className="min-w-0 border-t border-line">
       <Div className="flex items-start gap-3 px-5 pt-4">
-        <Div className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1">
           <Span
             accessibilityRole="header"
             className="text-[15px] font-semibold text-ink-50"
@@ -237,7 +237,7 @@ function UsagePanel({
           <Span className="mt-0.5 text-[12.5px] leading-snug text-ink-300">
             {description}
           </Span>
-        </Div>
+        </View>
         {action}
       </Div>
       <Div className="px-5 py-4">{children}</Div>

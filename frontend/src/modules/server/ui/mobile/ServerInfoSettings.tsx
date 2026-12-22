@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useBytes } from "@/core/hooks/useBytes.ts";
 import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import { useMobileRemote } from "@/core/hooks/useMobileRemote.mobile";
@@ -307,7 +308,7 @@ export function ServerInfoSettings({
                 className="border-b border-line p-4"
               >
                 <Div className="flex items-start justify-between gap-4">
-                  <Div className="min-w-0 flex-1">
+                  <View className="min-w-0 flex-1">
                     <Span className="font-mono text-[13px] text-ink-100">
                       {mount.mountPath}
                     </Span>
@@ -316,8 +317,8 @@ export function ServerInfoSettings({
                         .filter(Boolean)
                         .join(" · ") || "Filesystem"}
                     </Span>
-                  </Div>
-                  <Div className="items-end">
+                  </View>
+                  <View className="items-end">
                     <Span className="text-[13px] text-ink-100">
                       {formatPercent(mount.usagePercent)}
                     </Span>
@@ -325,7 +326,7 @@ export function ServerInfoSettings({
                       {formatBytesRounded(mount.usedBytes)} /{" "}
                       {formatBytesRounded(mount.totalBytes)}
                     </Span>
-                  </Div>
+                  </View>
                 </Div>
                 <UsageBar percent={mount.usagePercent} />
                 <Span className="mt-1.5 text-[11px] text-ink-400">
@@ -355,7 +356,7 @@ export function ServerInfoSettings({
                     networkInterface.up ? "bg-accent-green" : "bg-ink-500"
                   }`}
                 />
-                <Div className="min-w-0 flex-1">
+                <View className="min-w-0 flex-1">
                   <Div className="flex flex-wrap items-center gap-x-2">
                     <Span className="font-mono text-[13px] text-ink-100">
                       {networkInterface.name}
@@ -379,15 +380,15 @@ export function ServerInfoSettings({
                       .filter(Boolean)
                       .join(" · ")}
                   </Span>
-                </Div>
-                <Div className="items-end">
+                </View>
+                <View className="items-end">
                   <Span className="text-[11.5px] text-ink-300">
                     ↓ {formatBytesRounded(networkInterface.receivedBytes)}
                   </Span>
                   <Span className="text-[11.5px] text-ink-300">
                     ↑ {formatBytesRounded(networkInterface.sentBytes)}
                   </Span>
-                </Div>
+                </View>
               </Div>
             ))}
           </Div>
@@ -451,7 +452,7 @@ function ResourceCard({
   icon: Glyph;
 }) {
   return (
-    <Div className="rounded-card border border-line bg-surface p-4 sm:w-[48%]">
+    <View className="rounded-card border border-line bg-surface p-4 sm:w-[48%]">
       <Div className="flex items-center gap-2 text-xs text-ink-300">
         <Ico name={icon} className="h-4 w-4" />
         <Span>{label}</Span>
@@ -459,7 +460,7 @@ function ResourceCard({
       <Span className="mt-2 text-xl font-semibold text-ink-50">{value}</Span>
       <Span className="mt-0.5 text-[11.5px] text-ink-400">{detail}</Span>
       {percent != null && <UsageBar percent={percent} />}
-    </Div>
+    </View>
   );
 }
 

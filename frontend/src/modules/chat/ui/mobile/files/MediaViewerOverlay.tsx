@@ -1,5 +1,8 @@
 import { createElement } from "react";
-import { Image, Linking, Modal, Platform } from "react-native";
+import { Image, Linking, Modal, Platform, View } from "react-native";
+import { useTheme } from "@/core/hooks/useMobileTheme.mobile";
+import { palette } from "@/styles/theme";
+import { themeVars } from "@/styles/themeVars";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { WebView } from "react-native-webview";
@@ -17,6 +20,7 @@ const ROUND =
 // Full-screen host for the in-app media viewer. Mounted once per chat view;
 // renders whatever mediaViewerStore currently holds.
 export function MediaViewerOverlay() {
+  const theme = useTheme();
   const { item, close } = useMediaViewer();
 
   if (!item) return null;
@@ -28,31 +32,51 @@ export function MediaViewerOverlay() {
       onRequestClose={close}
       statusBarTranslucent
     >
-      <SafeArea className="flex-1 flex-col bg-black/80">
-        <Div className="flex-none flex-row items-center justify-end gap-1.5 p-3">
-          <Button
-            onClick={() => void Linking.openURL(item.url).catch(() => {})}
-            className={ROUND}
-            label="Open media in new tab"
-          >
-            <IcoOf as={ExternalLink} className="h-4 w-4" />
-          </Button>
-          <Button
-            onClick={() => void Linking.openURL(item.url).catch(() => {})}
-            className={ROUND}
-            label={`Download ${item.name}`}
-          >
-            <IcoOf as={Download} className="h-4 w-4" />
-          </Button>
-          <Button onClick={close} className={ROUND} label="Close media viewer">
-            <IcoOf as={X} className="h-4 w-4" />
-          </Button>
-        </Div>
+      <View
+        style={[
+          { flex: 1, backgroundColor: "rgba(0,0,0,0.88)" },
+          themeVars[theme === palette.dark ? "dark" : "light"],
+        ]}
+      >
+        <SafeArea>
+          <Div className="flex-none flex-row items-center justify-end gap-1.5 p-3">
+            <Button
+              onClick={() => void Linking.openURL(item.url).catch(() => {})}
+              className={ROUND}
+              label="Open media in new tab"
+            >
+              <IcoOf as={ExternalLink} className="h-4 w-4" />
+            </Button>
+            <Button
+              onClick={() => void Linking.openURL(item.url).catch(() => {})}
+              className={ROUND}
+              label={`Download ${item.name}`}
+            >
+              <IcoOf as={Download} className="h-4 w-4" />
+            </Button>
+            <Button
+              onClick={close}
+              className={ROUND}
+              label="Close media viewer"
+            >
+              <IcoOf as={X} className="h-4 w-4" />
+            </Button>
+          </Div>
 
-        <Div className="min-h-0 flex-1 flex-row items-center justify-center px-3 pb-12">
-          <MediaContent item={item} />
-        </Div>
-      </SafeArea>
+          <View
+            style={{
+              flex: 1,
+              minHeight: 0,
+              alignItems: "center",
+              justifyContent: "center",
+              paddingHorizontal: 12,
+              paddingBottom: 24,
+            }}
+          >
+            <MediaContent item={item} />
+          </View>
+        </SafeArea>
+      </View>
     </Modal>
   );
 }

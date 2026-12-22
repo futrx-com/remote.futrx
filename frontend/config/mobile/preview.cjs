@@ -61,6 +61,21 @@ function route(req) {
     )
   )
     return path;
+  if (req.method === "GET" && /^\/api\/skills(?:\?[^#]*)?$/.test(path))
+    return path;
+  // Attached images and videos: read-only, with the user's own session.
+  if (
+    req.method === "GET" &&
+    /^\/api\/chats\/[a-f0-9]+\/media-open\?path=[^#]+$/.test(path)
+  )
+    return path;
+  if (
+    req.method === "GET" &&
+    /^\/api\/applications\/catalog\/[\w-]+\/ui\/(?:[\w%-]+\/)*[\w%.-]+\.(?:png|jpe?g|gif|webp|svg|avif)$/i.test(
+      path,
+    )
+  )
+    return path;
   if (settingsPath.test(path)) return path;
   if (
     !/^\/(?:auth\/(?:me|logout|local\/login|2fa\/(?:verify|cancel)|apple\/(?:start|poll))|api\/(?:chats(?:\/[a-f0-9]+(?:\/(?:transcript|read|unread|rewind|fork))?)?|projects(?:\/[\w-]+\/applications(?:\/[\w-]+\/(?:start|stop))?)?|server\/info|me\/settings|usage\/summary|push\/config|admin\/(?:users|permissions\/(?:roles|effective)|email|audit)|agent-auth|agent-capabilities|admin\/update\/(?:status|apply)|applications(?:\/(?:marketplace|ui|catalog|[\w-]+\/(?:start|stop)))?|uploads(?:\/[\w-]+)?)|ws\/(?:workspace|chat\/[a-f0-9]+|agent-auth\/[a-z0-9-]+))(?:\?[^#]*)?$/.test(
@@ -96,11 +111,13 @@ const app = http.createServer((req, res) => {
     )
   )
     return res.writeHead(403).end();
+  const media = /\/media-open\?/.test(path);
   const headers = {
     cookie: cookies(req),
     origin: serverUrl.origin,
-    accept: "application/json",
+    accept: media ? "image/*,video/*" : "application/json",
   };
+  if (media && req.headers.range) headers.range = req.headers.range;
   for (const key of [
     "content-type",
     "content-length",
@@ -124,7 +141,25 @@ const app = http.createServer((req, res) => {
     { method: req.method, headers, timeout: 30000 },
     (reply) => {
       res.setHeader("Cache-Control", "no-store");
-      res.setHeader("Content-Type", "application/json");
+      const type = reply.headers["content-type"]?.split(";")[0];
+      const artwork =
+        path.startsWith("/api/applications/catalog/") &&
+        /^image\/(png|jpeg|gif|webp|svg\+xml|avif)$/.test(type);
+      // Attached media passes through as itself, never as renderable markup.
+      const attached =
+        media &&
+        /^(?:image\/(?:png|jpeg|gif|webp|avif)|video\/(?:mp4|webm|quicktime))$/.test(
+          type,
+        );
+      res.setHeader(
+        "Content-Type",
+        artwork || attached ? type : "application/json",
+      );
+      if (attached)
+        for (const key of ["content-range", "content-length", "accept-ranges"])
+          if (reply.headers[key]) res.setHeader(key, reply.headers[key]);
+      if (artwork || attached)
+        res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
       res.setHeader("X-Content-Type-Options", "nosniff");
       const saved = [];
       for (const raw of reply.headers["set-cookie"] || []) {

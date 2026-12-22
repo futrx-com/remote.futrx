@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import { useBytes } from "@/core/hooks/useBytes.ts";
 import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
@@ -55,14 +56,14 @@ export function ProjectInfoSection({
           as={AlertCircle}
           className="mt-0.5 h-4 w-4 flex-none text-accent-red"
         />
-        <Div className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1">
           <Span className="text-[13px] font-medium text-accent-red">
             Container endpoint unavailable
           </Span>
           <Span className="mt-0.5 text-[13px] text-ink-200">
             GET /api/projects/{project.id}/container returned {record.error}.
           </Span>
-        </Div>
+        </View>
       </Div>
     );
   }
@@ -222,7 +223,7 @@ function DisksPanel({ disks }: { disks: DiskUsage[] }) {
               key={disk.mountPath}
               className="rounded-md border border-line bg-tint px-3 py-2"
             >
-              <Div className="min-w-0 gap-1">
+              <View className="min-w-0 gap-1">
                 <Span className="truncate font-mono text-[12.5px] text-ink-100">
                   {disk.mountPath}
                 </Span>
@@ -232,7 +233,7 @@ function DisksPanel({ disks }: { disks: DiskUsage[] }) {
                     <Span className="ml-1.5 text-ink-400">({percent}%)</Span>
                   )}
                 </Span>
-              </Div>
+              </View>
               {percent != null && (
                 <Div className="mt-1.5 h-1 overflow-hidden rounded-full bg-tint">
                   <Div
@@ -475,7 +476,7 @@ function AuthFileRow({ file }: { file: AuthBundleFileStatus }) {
             ? "host only"
             : "container only";
   return (
-    <Div className="rounded border border-line bg-inset px-2.5 py-1.5">
+    <View className="rounded border border-line bg-inset px-2.5 py-1.5">
       <Span className="font-mono text-[11.5px] text-ink-200">
         {file.containerPath}
       </Span>
@@ -485,6 +486,6 @@ function AuthFileRow({ file }: { file: AuthBundleFileStatus }) {
         container{" "}
         {file.containerExists ? formatUnixDateTime(file.containerMtime) : "—"}
       </Span>
-    </Div>
+    </View>
   );
 }

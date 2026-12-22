@@ -19,6 +19,7 @@ export const STORAGE_KEYS = {
   pushOptIn: "remote.futrx.pushOptIn",
   searchFilters: "remote.futrx.searchFilters",
   searchSort: "remote.futrx.searchSort",
+  lastChat: "remote.futrx.lastChat",
   favoriteModels: "remote.futrx.favoriteModels",
 } as const;
 

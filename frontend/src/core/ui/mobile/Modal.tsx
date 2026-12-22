@@ -88,7 +88,9 @@ export function Modal({
                 {title}
               </Span>
               {!!subtitle && (
-                <Span className="text-[12.5px] text-ink-300">{subtitle}</Span>
+                <Div>
+                  <Span className="text-[12.5px] text-ink-300">{subtitle}</Span>
+                </Div>
               )}
             </Div>
             <CloseButton onClick={close} disabled={busy} />

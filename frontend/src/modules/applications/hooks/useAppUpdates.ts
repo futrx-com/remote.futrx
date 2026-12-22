@@ -1,14 +1,16 @@
 import { applicationsService } from "@/modules/applications/services/applicationsService.ts";
-import { useSyncExtensions } from "@/modules/applications/hooks/useExtensions.web.ts";
 import { useMarketplace } from "@/modules/applications/hooks/useMarketplace.ts";
 import { useReleaseActions } from "./useMarketplaceActions.ts";
 
-export function useAppUpdates() {
+/**
+ * Release updates for the installed apps. `onApplied` runs after each release
+ * is applied, so a platform can refresh the extensions it has loaded.
+ */
+export function useAppUpdates(onApplied?: () => Promise<void> | void) {
   const marketplace = useMarketplace();
-  const syncExtensions = useSyncExtensions();
   return useReleaseActions(marketplace, async (id, version) => {
     const result = await applicationsService.applyRelease(id, version);
-    await syncExtensions();
+    await onApplied?.();
     return result;
   });
 }

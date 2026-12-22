@@ -34,14 +34,14 @@ export function AppearanceSettings({
         <Div className="mt-0.5 grid h-8 w-8 place-items-center rounded-control bg-tint text-ink-300">
           <Ico name="Monitor" className="h-4 w-4" />
         </Div>
-        <Div className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1 flex-col">
           <Span className="text-[14.5px] font-semibold text-ink-50">
             Color theme
           </Span>
           <Span className="mt-0.5 text-[12.5px] leading-snug text-ink-300">
             Choose a theme or follow your device setting.
           </Span>
-        </Div>
+        </View>
       </Div>
       <Div className="flex gap-2 p-4">
         {options.map(({ id, label, background, foreground }) => (

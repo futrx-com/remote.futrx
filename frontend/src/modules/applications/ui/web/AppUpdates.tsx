@@ -1,10 +1,11 @@
 import { Section } from "@/core/ui/web/Section.tsx";
 import { Boxes } from "@/core/ui/web/icons.tsx";
-import { useAppUpdates } from "@/modules/applications/hooks/useAppUpdates.web.ts";
+import { useAppUpdates } from "@/modules/applications/hooks/useAppUpdates.ts";
+import { useSyncExtensions } from "@/modules/applications/hooks/useExtensions.web.ts";
 import { ReleaseButton } from "./MarketplaceApplications.tsx";
 
 export function AppUpdates() {
-  const actions = useAppUpdates();
+  const actions = useAppUpdates(useSyncExtensions());
   const { marketplace, feedback } = actions;
   if (!marketplace) return null;
   const { updates, loaded, error } = marketplace;

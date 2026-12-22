@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { Div, Span } from "@/core/ui/mobile/Dom";
 import { Ico } from "@/core/ui/mobile/Ico";
 import type {
@@ -27,7 +28,7 @@ export function PlanQuotaSection() {
 
   return (
     <Div className="gap-3">
-      <Div>
+      <View>
         <Span
           accessibilityRole="header"
           className="text-base font-semibold text-ink-50"
@@ -37,7 +38,7 @@ export function PlanQuotaSection() {
         <Span className="mt-1 text-[13px] text-ink-300">
           Limits reported by your connected subscription accounts.
         </Span>
-      </Div>
+      </View>
       {loading && providers.length === 0 ? (
         <Div className="flex items-center gap-2 text-xs text-ink-400">
           <Ico name="Loader" className="h-3.5 w-3.5" />

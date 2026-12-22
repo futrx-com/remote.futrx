@@ -1,15 +1,18 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode } from "react";
+import { Pressable, View } from "react-native";
+import { useTheme } from "@/core/hooks/useMobileTheme.mobile";
+import { useZoomViewport } from "@/modules/chat/hooks/useZoomViewport.mobile.ts";
 import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  Minus,
   Plus,
   RotateCcw,
 } from "@/core/ui/mobile/icons.tsx";
-import { Button, Div, Span } from "@/core/ui/mobile/Dom";
+import { Div, Span } from "@/core/ui/mobile/Dom";
 import { IcoOf } from "@/core/ui/mobile/Ico";
-
-const clampScale = (scale: number) => Math.min(8, Math.max(0.25, scale));
 
 export function ZoomViewport({
   children,
@@ -18,18 +21,9 @@ export function ZoomViewport({
   children: ReactNode;
   diagram?: "inline" | "fullscreen";
 }) {
-  const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
-  const pan = (dx: number, dy: number) =>
-    setView((current) => ({
-      ...current,
-      x: current.x + dx,
-      y: current.y + dy,
-    }));
-  const zoom = (factor: number) =>
-    setView((current) => ({
-      ...current,
-      scale: clampScale(current.scale * factor),
-    }));
+  const { view, surface, handlers, onLayout, pan, zoom, reset } =
+    useZoomViewport(diagram);
+  const t = useTheme();
 
   function control(
     label: string,
@@ -38,20 +32,47 @@ export function ZoomViewport({
     disabled = false,
   ) {
     return (
-      <Button
-        label={label}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled }}
         disabled={disabled}
-        onClick={action}
-        className="h-9 w-9 items-center justify-center rounded-md border border-line bg-surface text-ink-100"
+        onPress={action}
+        style={({ pressed }) => ({
+          width: 36,
+          height: 36,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: 6,
+          borderWidth: 1,
+          borderColor: t.line,
+          backgroundColor: pressed ? t.tintActive : t.surface,
+          opacity: disabled ? 0.5 : 1,
+          transform: [{ scale: pressed ? 0.965 : 1 }],
+        })}
       >
         {icon}
-      </Button>
+      </Pressable>
     );
   }
   return (
     <Div className="relative min-h-0 w-full flex-1">
-      <Div className="min-h-0 flex-1 overflow-hidden">
+      <View
+        ref={surface}
+        {...handlers}
+        onLayout={(event) =>
+          onLayout(
+            event.nativeEvent.layout.width,
+            event.nativeEvent.layout.height,
+          )
+        }
+        style={[
+          { flex: 1, minHeight: 0, overflow: "hidden" },
+          { touchAction: diagram === "inline" ? "pan-y" : "none" } as object,
+        ]}
+      >
         <Div
+          pointerEvents="none"
           className="h-full w-full items-center justify-center"
           style={{
             transform: [
@@ -63,47 +84,61 @@ export function ZoomViewport({
         >
           {children}
         </Div>
-      </Div>
+      </View>
       {diagram && (
-        <Div className="flex-row flex-wrap items-center justify-center gap-1 p-2">
+        // A 3 x 3 grid pinned bottom-right over the drawing, as on web.
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: "absolute",
+            right: 4,
+            bottom: 4,
+            width: 3 * 36 + 2 * 4,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: 4,
+          }}
+        >
+          <View style={{ width: 36, height: 36 }} />
           {control(
             "Pan up",
-            <IcoOf as={ChevronDown} className="h-4 w-4 rotate-180" />,
+            <IcoOf as={ChevronUp} className="h-4 w-4 text-ink-100" />,
             () => pan(0, 48),
           )}
           {control(
             "Zoom in",
-            <IcoOf as={Plus} className="h-4 w-4" />,
+            <IcoOf as={Plus} className="h-4 w-4 text-ink-100" />,
             () => zoom(1.25),
             view.scale >= 8,
           )}
           {control(
             "Pan left",
-            <IcoOf as={ChevronLeft} className="h-4 w-4" />,
+            <IcoOf as={ChevronLeft} className="h-4 w-4 text-ink-100" />,
             () => pan(48, 0),
           )}
           {control(
             "Reset view",
-            <IcoOf as={RotateCcw} className="h-4 w-4" />,
-            () => setView({ x: 0, y: 0, scale: 1 }),
+            <IcoOf as={RotateCcw} className="h-4 w-4 text-ink-100" />,
+            reset,
           )}
           {control(
             "Pan right",
-            <IcoOf as={ChevronRight} className="h-4 w-4" />,
+            <IcoOf as={ChevronRight} className="h-4 w-4 text-ink-100" />,
             () => pan(-48, 0),
           )}
+          <View style={{ width: 36, height: 36 }} />
           {control(
             "Pan down",
-            <IcoOf as={ChevronDown} className="h-4 w-4" />,
+            <IcoOf as={ChevronDown} className="h-4 w-4 text-ink-100" />,
             () => pan(0, -48),
           )}
           {control(
             "Zoom out",
-            <Span className="text-lg leading-none">−</Span>,
+            <IcoOf as={Minus} className="h-4 w-4 text-ink-100" />,
             () => zoom(0.8),
             view.scale <= 0.25,
           )}
-        </Div>
+        </View>
       )}
     </Div>
   );

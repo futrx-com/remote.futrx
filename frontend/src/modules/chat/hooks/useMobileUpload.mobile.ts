@@ -1,5 +1,5 @@
-import { upload } from "@/modules/chat/services/mobileUpload";
+import { upload, uploadDropped } from "@/modules/chat/services/mobileUpload";
 
 export function useMobileUpload() {
-  return upload;
+  return { upload, uploadDropped };
 }

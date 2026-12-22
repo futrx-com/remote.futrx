@@ -14,7 +14,7 @@ import { SidebarSkeleton } from "@/modules/workspace/ui/web/sidebar/SidebarSkele
 import { SearchBar } from "@/core/layouts/workspace/SearchBar.web.tsx";
 import { UpdateNotice } from "@/modules/workspace/ui/web/sidebar/UpdateNotice.tsx";
 import { AccountMenu } from "@/modules/workspace/ui/web/sidebar/AccountMenu.tsx";
-import type { RowMenuItem } from "@/modules/workspace/ui/web/sidebar/RowMenu.tsx";
+import type { RowMenuItem } from "@/modules/workspace/ui/web/RowMenu.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.tsx";
 import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import {

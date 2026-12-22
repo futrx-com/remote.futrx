@@ -6,7 +6,7 @@ import {
 } from "@/modules/chat/ui/mobile/RunMotion";
 import { useTurnInsights } from "@/modules/chat/hooks/useTurnInsights";
 import { useTurnPresentation } from "@/modules/chat/hooks/useTurnPresentation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useChatJumpRequest } from "@/modules/chat/hooks/useChatJumpRequest";
 import {
   Pressable,
@@ -25,8 +25,15 @@ import type {
 } from "@/modules/chat/models/chatMessage";
 import type { ChatInteractionQuestion } from "@/modules/chat/models/chatInteraction";
 import type { WorkspaceState } from "@/modules/workspace/hooks/useMobileWorkspace";
-import { Action, Icon, Row, Tool, useTheme } from "@/core/ui/mobile/Controls";
+import { Action, Icon, Row, useTheme } from "@/core/ui/mobile/Controls";
 import { Markdown } from "@/modules/chat/ui/mobile/markdown/Markdown.tsx";
+import { JumpToLatestButton } from "@/modules/chat/ui/mobile/messages/JumpToLatestButton.tsx";
+import { useChatRewind } from "@/modules/chat/hooks/useChatRewind.ts";
+import { MediaViewerOverlay } from "@/modules/chat/ui/mobile/files/MediaViewerOverlay.tsx";
+import { StarterPrompts } from "@/modules/chat/ui/mobile/messages/StarterPrompts.tsx";
+import { ThreadEmptyState } from "@/modules/chat/ui/mobile/messages/ThreadEmptyState.tsx";
+import { THREAD_STARTER_SETS } from "@/modules/chat/constants/chat";
+import { UserMessage } from "@/modules/chat/ui/mobile/messages/UserMessage.tsx";
 
 function Interaction({
   part,
@@ -147,7 +154,7 @@ function Message({
   state: WorkspaceState;
 }) {
   const t = useTheme();
-  const [confirm, setConfirm] = useState(false);
+  const rewindChat = useChatRewind();
   const desktop = useWindowDimensions().width >= 768;
   const [expanded, expand] = useState(false);
   const { turnInsightService } = useTurnInsights();
@@ -160,59 +167,23 @@ function Message({
     );
   if (block.type === "user")
     return (
-      <View className="items-end">
-        <View
-          className={
-            desktop
-              ? "max-w-[78%] px-4 py-3 rounded-[20px]"
-              : "max-w-[90%] px-4 py-3 rounded-[20px]"
+      <View>
+        <UserMessage
+          text={block.text}
+          t={block.t}
+          userEmail={block.userEmail || s.session?.email}
+          chatId={s.chat?.id}
+          cwd={s.chat?.cwd}
+          onRewind={(t, text) =>
+            void rewindChat({
+              ...s.rewindControls,
+              rewindBeforeTimestamp: t,
+              promptText: text,
+              refreshMeta: async () => {},
+              onComplete: () => {},
+            })
           }
-          style={{ backgroundColor: t.raised }}
-        >
-          <Text
-            selectable
-            className="font-sans text-[15px] leading-6"
-            style={{ color: t.text }}
-          >
-            {block.text}
-          </Text>
-        </View>
-        <View className="flex-row items-center gap-1">
-          <Text
-            numberOfLines={1}
-            className="shrink text-xs font-sans"
-            style={{ color: t.subtle }}
-          >
-            {block.userEmail || s.session?.email}
-          </Text>
-          <Tool
-            name="Copy"
-            label="Copy message"
-            onPress={() => void Clipboard.setStringAsync(block.text)}
-          />
-          <Pressable
-            disabled={s.running}
-            className="flex-row items-center gap-1 py-2 px-1"
-            onPress={() => setConfirm(!confirm)}
-          >
-            <Icon name="RotateCcw" size={14} />
-            <Text className="text-xs font-sans" style={{ color: t.subtle }}>
-              Rewind
-            </Text>
-          </Pressable>
-        </View>
-        {confirm && (
-          <View className="gap-2 p-3">
-            <Text className="text-sm font-sans" style={{ color: t.text }}>
-              Remove this message and all following turns?
-            </Text>
-            <Action
-              label="Confirm rewind"
-              disabled={s.running || s.busy}
-              onPress={() => s.run(() => s.rewind(block.t, block.text))}
-            />
-          </View>
-        )}
+        />
       </View>
     );
   const live =
@@ -467,6 +438,13 @@ export function Transcript({
   const list = useRef<ScrollView>(null);
   const follow = useRef(true);
   const [jump, setJump] = useState(false);
+  const starters = useMemo(
+    () =>
+      THREAD_STARTER_SETS[
+        Math.floor(Math.random() * THREAD_STARTER_SETS.length)
+      ],
+    [s.active],
+  );
   const [reveal, setReveal] = useState<{ time: number; revision: number }>();
   const { request, take } = useChatJumpRequest(s.active ?? "");
   useEffect(() => {
@@ -512,7 +490,9 @@ export function Transcript({
             flexGrow: 1,
             justifyContent: blocks.length ? "flex-start" : "center",
             paddingHorizontal: 16,
-            paddingVertical: 16,
+            paddingTop: 16,
+            // Room between the last message and the composer, as on web.
+            paddingBottom: 40,
             width: "100%",
             maxWidth: 800,
             alignSelf: "center",
@@ -572,59 +552,40 @@ export function Transcript({
           )}
           {!pending &&
             !blocks.length &&
-            (!s.loaded || (s.active && !s.ready) ? (
+            (s.error && (!s.loaded || (s.active && !s.ready)) ? (
               <Text
                 className="font-sans text-center text-sm"
                 style={{ color: t.muted }}
               >
-                {s.error ? "Unable to load conversation" : "Connecting…"}
+                Unable to load conversation
               </Text>
             ) : (
-              <View className="px-1 pb-5 items-center gap-2">
-                <Text
-                  className="text-[32px] leading-10 tracking-[-1.12px] text-center"
-                  style={{
-                    color: t.bright,
-                    fontFamily:
-                      Platform.OS === "web"
-                        ? "Georgia, serif"
-                        : Platform.OS === "ios"
-                          ? "Georgia"
-                          : "serif",
-                  }}
-                >
-                  What’s on your mind?
-                </Text>
-                <Text
-                  className="text-center font-sans text-sm leading-[22.75px] max-w-[464px]"
-                  style={{ color: t.muted }}
-                >
-                  Your work can keep running on your server after you close this
-                  tab.
-                </Text>
+              <View className="my-auto w-full flex-none">
+                <ThreadEmptyState />
+                {!s.draft && (
+                  <StarterPrompts
+                    starters={starters}
+                    onPick={(prompt) => s.setDraft(prompt)}
+                  />
+                )}
               </View>
             ))}
         </ScrollView>
       </MotionPreference>
       {(jump || s.hasNewer) && (
-        <View
-          className="absolute bottom-1 self-center rounded-full border"
-          style={{ backgroundColor: t.surface, borderColor: t.composerEdge }}
-        >
-          <Tool
-            name="ArrowDown"
-            label="Jump to latest"
-            onPress={() =>
-              void s.run(async () => {
-                await s.returnToLatest();
-                setReveal(undefined);
-                follow.current = true;
-                requestAnimationFrame(() => list.current?.scrollToEnd());
-              })
-            }
-          />
-        </View>
+        <JumpToLatestButton
+          running={s.running}
+          onClick={() =>
+            void s.run(async () => {
+              await s.returnToLatest();
+              setReveal(undefined);
+              follow.current = true;
+              requestAnimationFrame(() => list.current?.scrollToEnd());
+            })
+          }
+        />
       )}
+      <MediaViewerOverlay />
     </View>
   );
 }

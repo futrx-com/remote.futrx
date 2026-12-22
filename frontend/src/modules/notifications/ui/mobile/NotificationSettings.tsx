@@ -1,4 +1,4 @@
-import { Linking } from "react-native";
+import { View, Linking } from "react-native";
 import { Button, Div, Span } from "@/core/ui/mobile/Dom";
 import { Ico } from "@/core/ui/mobile/Ico";
 import type { NativePush } from "@/modules/notifications/hooks/useNativePush.mobile.ts";
@@ -42,14 +42,14 @@ export function NotificationSettings({ push }: { push: NativePush }) {
             className={`h-4 w-4 ${enabled ? "text-accent-blue" : "text-ink-200"}`}
           />
         </Div>
-        <Div className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1">
           <Span className="text-[14.5px] font-semibold text-ink-50">
             Push notifications
           </Span>
           <Span className="mt-0.5 text-[12.5px] leading-snug text-ink-300">
             Manage alerts for this device.
           </Span>
-        </Div>
+        </View>
         {waiting && (
           <Ico
             name="Loader"
@@ -61,7 +61,7 @@ export function NotificationSettings({ push }: { push: NativePush }) {
         {reason ? (
           <Div className="flex items-start gap-3 rounded-lg border border-line bg-tint p-3">
             <Ico name="Bell" className="mt-0.5 h-4 w-4 text-ink-300" />
-            <Div className="min-w-0 flex-1 gap-1">
+            <View className="min-w-0 flex-1 gap-1">
               <Span className="text-[13px] text-ink-100">{reason[0]}</Span>
               <Span className="text-xs leading-relaxed text-ink-300">
                 {reason[1]}
@@ -74,7 +74,7 @@ export function NotificationSettings({ push }: { push: NativePush }) {
                   Open device settings
                 </Button>
               )}
-            </Div>
+            </View>
           </Div>
         ) : (
           push.status !== "blocked" && (

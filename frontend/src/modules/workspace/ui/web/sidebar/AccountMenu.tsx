@@ -2,7 +2,7 @@ import { ChevronDown } from "@/core/ui/web/icons.tsx";
 import {
   RowMenu,
   type RowMenuItem,
-} from "@/modules/workspace/ui/web/sidebar/RowMenu.tsx";
+} from "@/modules/workspace/ui/web/RowMenu.tsx";
 
 /** The signed-in account, and the menu behind it. `compact` is the collapsed
  *  rail's version: the avatar alone. */

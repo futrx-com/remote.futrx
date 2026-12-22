@@ -1,3 +1,4 @@
+import { ChatSkeleton } from "@/modules/chat/ui/mobile/ChatSkeleton";
 import { useNativePushLifecycle } from "@/modules/notifications/hooks/useNativePushLifecycle";
 import { useNativeSurfaces } from "@/modules/applications/hooks/useNativeSurfaces";
 import type { WorkspaceSlots } from "@/core/layouts/workspace/slots.mobile";
@@ -23,19 +24,13 @@ import { themeVars } from "@/styles/themeVars";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNativeSidebarSearch } from "@/modules/workspace/hooks/useNativeSidebarSearch";
 import { useWorkspace } from "@/modules/workspace/hooks/useMobileWorkspace";
-import { Tool, Icon, type Glyph, useTheme } from "@/core/ui/mobile/Controls";
+import { Tool, Icon, useTheme } from "@/core/ui/mobile/Controls";
 import { palette } from "@/styles/theme";
 import { Sidebar } from "@/modules/workspace/ui/mobile/Sidebar";
 import { Transcript } from "@/modules/chat/ui/mobile/Transcript";
-import { Composer } from "@/modules/chat/ui/mobile/Composer";
+import { ChatComposer } from "@/core/layouts/chat/ChatComposer";
 
-function glyph(id: string): Glyph {
-  if (/code|editor|scratch-tab/.test(id)) return "Code";
-  if (/file/.test(id)) return "Folder";
-  if (/terminal/.test(id)) return "TerminalIcon";
-  if (/browser/.test(id)) return "Globe";
-  return "Boxes";
-}
+import { AppIcon } from "@/modules/applications/ui/mobile/AppIcon";
 
 export function Workspace({
   url,
@@ -43,7 +38,7 @@ export function Workspace({
   slots,
 }: {
   url: string;
-  onDisconnect: () => void;
+  onDisconnect: (loggedOut?: boolean) => void;
   slots: WorkspaceSlots;
 }) {
   const state = useWorkspace(url, onDisconnect);
@@ -194,6 +189,11 @@ function Shell({
               />
             ) : panel ? (
               <slots.GlobalSettings id={panel} state={s} change={change} />
+            ) : !s.error &&
+              (!s.loaded ||
+                s.active === undefined ||
+                (s.active && !s.ready && !s.blocks.length)) ? (
+              <ChatSkeleton onMenu={pinned ? undefined : () => show(true)} />
             ) : (
               <>
                 <View
@@ -270,15 +270,22 @@ function Shell({
                       }}
                     >
                       {extensions.map(({ application: app }) => (
-                        <Tool
-                          size={18}
-                          name={glyph(app.id)}
+                        <Pressable
                           key={app.id}
-                          label={app.name}
+                          accessibilityRole="button"
+                          accessibilityLabel={app.name}
+                          accessibilityState={{ selected: drawer === app.id }}
+                          className="w-9 h-10 items-center justify-center active:opacity-60"
+                          hitSlop={3}
                           onPress={() =>
                             launch(drawer === app.id ? "" : app.id)
                           }
-                        />
+                        >
+                          <AppIcon
+                            application={app}
+                            className="h-4 w-4 text-ink-300"
+                          />
+                        </Pressable>
                       ))}
                     </ScrollView>
                     <View
@@ -341,7 +348,7 @@ function Shell({
                     marginBottom: desktop ? 14 : 0,
                   }}
                 >
-                  <Composer key={"composer-" + s.active} state={s} />
+                  <ChatComposer key={"composer-" + s.active} state={s} />
                 </View>
               </>
             )}

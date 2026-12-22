@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { HarnessAuthSettingsList } from "@/modules/harnesses/ui/mobile/HarnessAuthSettings.tsx";
 import { SettingsNotice } from "@/core/ui/mobile/SettingsNotice.tsx";
@@ -15,7 +16,7 @@ export function HarnessesSettingsPage() {
   }
   return (
     <Div className="overflow-hidden rounded-card border border-line bg-surface">
-      <Div className="border-b border-line px-4 py-3">
+      <View className="border-b border-line px-4 py-3">
         <Span
           accessibilityRole="header"
           className="text-[14.5px] font-semibold text-ink-50"
@@ -26,7 +27,7 @@ export function HarnessesSettingsPage() {
           Configure each harness using its declared host-managed,
           project-external, or no-auth flow.
         </Span>
-      </Div>
+      </View>
       <Div className="space-y-3 p-3">
         <HarnessAuthSettingsList />
       </Div>

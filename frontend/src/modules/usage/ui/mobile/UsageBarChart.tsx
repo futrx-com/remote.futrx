@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { Div, Span } from "@/core/ui/mobile/Dom";
 import { useUsageChart } from "@/modules/usage/hooks/useUsageChart.ts";
 import type { UsageDayPoint } from "@/modules/usage/models/usage.ts";
@@ -13,7 +14,7 @@ export function UsageBarChart({ daily }: { daily: UsageDayPoint[] }) {
   return (
     <Div className="overflow-hidden">
       <Div className="flex items-center gap-3 px-5 pt-4">
-        <Div className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1">
           <Span
             accessibilityRole="header"
             className="text-[15px] font-semibold text-ink-50"
@@ -25,7 +26,7 @@ export function UsageBarChart({ daily }: { daily: UsageDayPoint[] }) {
               ? "No runs recorded in this range."
               : `Peak day ${chart.peakLabel} tokens · UTC days`}
           </Span>
-        </Div>
+        </View>
       </Div>
       <Div className="px-5 py-4">
         <Div

@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/constants/chat.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { Edit, Eye, EyeOff, GitFork, Trash } from "@/core/ui/web/icons.tsx";
-import { RowMenu } from "@/modules/workspace/ui/web/sidebar/RowMenu.tsx";
+import { RowMenu } from "@/modules/workspace/ui/web/RowMenu.tsx";
 
 export function ChatRow({
   chat,

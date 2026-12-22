@@ -1,7 +1,8 @@
-// The mark shown for a catalog application. Built-in keys map to the same
-// glyphs as the web build. An application that ships its own `ui/` artwork
-// falls back to the Server mark on native: the asset route needs the browser's
-// session cookie, which a native image request does not carry.
+import { Image, View } from "react-native";
+import { SvgXml } from "react-native-svg";
+import { API_ROUTES } from "@/core/constants/routes";
+import { useAppArtwork } from "@/modules/applications/hooks/useAppArtwork";
+import { useTheme } from "@/core/ui/mobile/Controls";
 import type { AppApplication } from "@/modules/applications/models/application.ts";
 import { Ico } from "@/core/ui/mobile/Ico";
 
@@ -29,8 +30,45 @@ const BUILT_IN: Record<string, IconName> = {
   settings: "Settings",
   shield: "ShieldCheck",
   terminal: "Terminal",
+  browser: "Globe",
+  globe: "Globe",
   users: "Users",
 };
+
+const defaults: Record<string, IconName> = {
+  "project-browser": "Globe",
+  "file-manager": "Folder",
+  terminal: "TerminalIcon",
+  "scratch-tab": "Code",
+  "code-editor": "Code",
+};
+
+function Artwork({ path, className }: { path: string; className: string }) {
+  const theme = useTheme();
+  const { artwork: image, clear } = useAppArtwork(path);
+  const fallback = <Ico name="Server" className={className} />;
+  if (!image) return fallback;
+  if ("uri" in image)
+    return (
+      <Image
+        source={image}
+        resizeMode="contain"
+        className={className}
+        onError={clear}
+      />
+    );
+  return (
+    <View className={className}>
+      <SvgXml
+        width="100%"
+        height="100%"
+        color={theme.muted}
+        xml={image.xml}
+        fallback={fallback}
+      />
+    </View>
+  );
+}
 
 export function AppIcon({
   application,
@@ -40,9 +78,15 @@ export function AppIcon({
   className?: string;
 }) {
   const icon = application.icon?.trim() ?? "";
+  if (icon.startsWith("ui/")) {
+    const path = API_ROUTES.applications.uiAsset(application.id, icon.slice(3));
+    return <Artwork key={path} path={path} className={className} />;
+  }
   return (
     <Ico
-      name={BUILT_IN[icon.toLowerCase()] ?? "Server"}
+      name={
+        BUILT_IN[icon.toLowerCase()] ?? defaults[application.id] ?? "Server"
+      }
       className={className}
     />
   );

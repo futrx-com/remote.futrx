@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Image, ScrollView, useWindowDimensions } from "react-native";
+import { Image, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSettingsSearch } from "@/core/hooks/useSettingsSearch";
 import type { Glyph } from "@/core/ui/mobile/Controls";
 import { Button, Div, Input, Span } from "@/core/ui/mobile/Dom";
@@ -68,7 +68,7 @@ export function SettingsShell<Id extends string>({
   return (
     <Div className="flex-1 bg-canvas">
       {!wide && (
-        <Div className="flex min-h-[52px] items-center gap-2 border-b border-line px-3 pb-2">
+        <Div className="flex min-h-[64px] items-center gap-3 border-b border-line px-5 py-3">
           {back}
           <Span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-50">
             {title}
@@ -177,7 +177,7 @@ export function SettingsShell<Id extends string>({
               <Div className="grid h-12 w-12 place-items-center rounded-panel border border-line-strong bg-tint">
                 <Ico name={active.icon} className="h-5 w-5 text-ink-50" />
               </Div>
-              <Div className="min-w-0 flex-1 gap-2">
+              <View className="min-w-0 flex-1 flex-col gap-2">
                 <Span
                   accessibilityRole="header"
                   className="text-[28px] font-semibold tracking-[-0.98px] text-ink-50"
@@ -187,7 +187,7 @@ export function SettingsShell<Id extends string>({
                 <Span className="text-[15px] text-ink-300">
                   {active.description}
                 </Span>
-              </Div>
+              </View>
               {wide && actions}
             </Div>
             {children}

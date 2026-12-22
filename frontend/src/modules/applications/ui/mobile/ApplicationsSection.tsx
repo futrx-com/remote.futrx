@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useState } from "react";
 import type { ApplicationDirectoryCard } from "@/modules/applications/models/application.ts";
 import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
@@ -171,7 +172,7 @@ function ApplicationCard({
         <Div className="flex-none text-ink-300">
           <AppIcon application={application ?? app} className="h-5 w-5" />
         </Div>
-        <Div className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1">
           <Span
             accessibilityRole="header"
             className="text-[13px] font-medium text-ink-50"
@@ -186,7 +187,7 @@ function ApplicationCard({
                 ? " · Installing"
                 : ""}
           </Span>
-        </Div>
+        </View>
         <Div className="flex flex-wrap items-center gap-2">
           {release && (release.update || release.available) && (
             <ReleaseButton release={release} actions={actions} />

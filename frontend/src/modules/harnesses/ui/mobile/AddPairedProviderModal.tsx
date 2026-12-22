@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Linking } from "react-native";
+import { View, Linking } from "react-native";
 import type {
   AgentAuthProvider,
   PairedHarnessFamily,
@@ -190,7 +190,7 @@ export function AddPairedProviderModal({
 
       {entry && (
         <>
-          <Div className="gap-[7px]">
+          <View className="gap-[7px]">
             <Span className={LABEL_CLASS}>Account label</Span>
             <Input
               value={label}
@@ -208,7 +208,7 @@ export function AddPairedProviderModal({
             <Span className="text-xs text-ink-400">
               Names this key where a chat picks its account.
             </Span>
-          </Div>
+          </View>
 
           <Div className="gap-[7px]">
             <Div className="flex items-baseline justify-between gap-3">

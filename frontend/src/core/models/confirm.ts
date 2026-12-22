@@ -21,3 +21,19 @@ export interface ConfirmOptions {
 }
 
 export type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>;
+
+/** What each platform's confirm dialog takes, so one provider can drive both. */
+export interface ConfirmDialogProps {
+  open: boolean;
+  title: string;
+  description?: string;
+  children?: ReactNode;
+  confirmLabel: string;
+  cancelLabel?: string;
+  pendingLabel?: string;
+  tone?: ConfirmTone;
+  pending?: boolean;
+  error?: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}

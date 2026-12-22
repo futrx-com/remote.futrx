@@ -1,3 +1,5 @@
+import { ChatSkeleton } from "@/modules/chat/ui/mobile/ChatSkeleton";
+import { themeVars } from "@/styles/themeVars";
 import { ShieldCheck } from "@/core/ui/mobile/icons";
 import { palette } from "@/styles/theme";
 import { Workspace } from "@/core/layouts/workspace/Workspace";
@@ -30,9 +32,13 @@ export default function Screen({
   slots: AuthSlots;
 }) {
   const login = useMobileLogin(tab);
-  if (login.intro === null) return <View style={styles.shell} />;
-  if (login.intro && Platform.OS !== "web")
-    return <slots.Welcome onFinish={login.finishIntro} />;
+  if (login.intro === null || login.restoring)
+    return (
+      <SafeAreaView style={[styles.shell, themeVars.dark]}>
+        <ChatSkeleton />
+      </SafeAreaView>
+    );
+  if (login.intro) return <slots.Welcome onFinish={login.finishIntro} />;
 
   if (login.signedIn && login.workspaceUrl)
     return (

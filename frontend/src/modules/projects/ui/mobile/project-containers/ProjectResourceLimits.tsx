@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useBytes } from "@/core/hooks/useBytes.ts";
 import { useEffect, useMemo, useState } from "react";
 import type { ContainerLimits } from "@/modules/projects/models/project.ts";
@@ -91,7 +92,7 @@ export function ProjectResourceLimits({
         <Div className="mt-0.5 h-8 w-8 flex-none items-center justify-center rounded-control bg-tint">
           <Ico name="Cpu" className="h-4 w-4 text-ink-200" />
         </Div>
-        <Div className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1">
           <Span
             accessibilityRole="header"
             className="text-[14.5px] font-semibold text-ink-50"
@@ -101,7 +102,7 @@ export function ProjectResourceLimits({
           <Span className="mt-0.5 text-[12.5px] leading-snug text-ink-300">
             Define the CPU, memory, and storage available to this container.
           </Span>
-        </Div>
+        </View>
       </Div>
 
       <Div className="space-y-4 p-4">
@@ -251,7 +252,7 @@ function LimitInput({
   onInput: (value: string) => void;
 }) {
   return (
-    <Div className="min-w-0">
+    <View className="min-w-0">
       <Span className="text-[12.5px] font-medium text-ink-100">{label}</Span>
       <Input
         value={value}
@@ -263,6 +264,6 @@ function LimitInput({
         className="mt-1.5 h-10 w-full rounded-md border border-line bg-inset px-3 font-mono text-[13px] text-ink-50"
       />
       <Span className="mt-1 text-[11px] text-ink-400">{hint}</Span>
-    </Div>
+    </View>
   );
 }

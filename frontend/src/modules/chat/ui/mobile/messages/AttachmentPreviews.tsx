@@ -48,6 +48,7 @@ function AttachmentPreview({
   cwd?: string;
 }) {
   const { fileService } = useFile();
+  const { origin, endpoint } = useMobileRemote();
 
   const name = path.split("/").pop() || path;
   const mediaKind = chatId ? fileService.viewableMediaKind(name) : null;
@@ -55,7 +56,7 @@ function AttachmentPreview({
     return (
       <MediaPreview
         name={name}
-        url={API_ROUTES.chats.mediaOpen(chatId, path)}
+        url={endpoint(origin(), API_ROUTES.chats.mediaOpen(chatId, path))}
         kind={mediaKind}
         attachment
       />
@@ -86,7 +87,7 @@ function AttachmentFile({
   mediaKind: MediaKind | null;
 }) {
   const { internalPathOpenUrl } = useWorkspaceLink();
-  const { origin } = useMobileRemote();
+  const { origin, endpoint } = useMobileRemote();
 
   // Picks the installed file opener or the chat download URL for workspace
   // paths; otherwise shows the bare path as a label.
@@ -105,7 +106,7 @@ function AttachmentFile({
           // Viewable media plays in the in-app viewer; everything else opens
           // in the browser.
           const url = internalUrl.startsWith("/")
-            ? `${origin()}${internalUrl}`
+            ? endpoint(origin(), internalUrl)
             : internalUrl;
           if (mediaKind && isChatMediaOpenUrl(internalUrl)) {
             openMediaViewer({ url, name, kind: mediaKind });

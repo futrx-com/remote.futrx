@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import type { ReactNode } from "react";
 import { Div, Span } from "@/core/ui/mobile/Dom";
 import { Ico } from "@/core/ui/mobile/Ico";
@@ -24,7 +25,7 @@ export function SettingsPanel({
         <Div className="grid h-8 w-8 place-items-center rounded-control bg-tint-strong text-ink-200">
           <Ico name={icon} className="h-4 w-4" />
         </Div>
-        <Div className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1 flex-col">
           <Span
             accessibilityRole="header"
             className="text-[14.5px] font-semibold text-ink-50"
@@ -36,7 +37,7 @@ export function SettingsPanel({
               {description}
             </Span>
           )}
-        </Div>
+        </View>
         {actions}
       </Div>
       {children}
@@ -52,13 +53,13 @@ export function SettingsFields({
   return (
     <Div className="flex flex-wrap">
       {fields.map(([label, value]) => (
-        <Div
+        <View
           key={label}
           className="w-full gap-1 border-b border-line px-4 py-3 sm:w-1/2"
         >
           <Span className="text-xs text-ink-400">{label}</Span>
           <Span className="text-[13px] text-ink-100">{value}</Span>
-        </Div>
+        </View>
       ))}
     </Div>
   );

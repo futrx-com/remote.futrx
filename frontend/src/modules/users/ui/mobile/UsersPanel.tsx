@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useState } from "react";
 import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
 import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
@@ -11,6 +12,8 @@ import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { BTN, BTN_PRIMARY } from "@/core/ui/mobile/buttonClasses.ts";
 import { Button, Div, Input, Span } from "@/core/ui/mobile/Dom";
 import { Ico } from "@/core/ui/mobile/Ico";
+import { AccountSelection } from "@/modules/users/ui/mobile/AccountSelection.tsx";
+import { useHarnessAssignments } from "@/modules/users/hooks/useHarnessAssignments.ts";
 import { RoleSelect } from "@/modules/users/ui/mobile/RoleSelect.tsx";
 import { RemoveButton } from "@/core/ui/mobile/RemoveButton.tsx";
 
@@ -71,7 +74,7 @@ export function UsersPanel({
   return (
     <Div className="overflow-hidden rounded-card border border-line bg-surface">
       <Div className="flex items-start gap-3 border-b border-line px-4 py-3">
-        <Div className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1">
           <Span
             accessibilityRole="header"
             className="text-[14.5px] font-semibold text-ink-50"
@@ -82,7 +85,7 @@ export function UsersPanel({
             Anyone listed here can sign in. Admins manage users and delete
             projects; members can be added to specific projects.
           </Span>
-        </Div>
+        </View>
         {loading && <Ico name="Loader" className="mt-2 h-4 w-4 text-ink-300" />}
       </Div>
 
@@ -221,6 +224,7 @@ function UserList({
   onUnbindRole: (email: string, roleId: string) => Promise<void>;
 }) {
   const { boundCustomRoles } = useRoleChoice();
+  const assignments = useHarnessAssignments(users);
 
   if (loading) {
     return (
@@ -239,17 +243,22 @@ function UserList({
   return (
     <Div className="space-y-2">
       {users.map((u) => (
-        <UserRow
+        <Div
           key={u.email}
-          user={u}
-          isSelf={u.email === currentEmail.toLowerCase()}
-          customRoles={customRoles}
-          boundRoles={boundCustomRoles(bindings, customRoles, u.email)}
-          onRemove={() => onRemove(u.email)}
-          onSetRole={(r) => onSetRole(u.email, r)}
-          onBindRole={(roleId) => onBindRole(u.email, roleId)}
-          onUnbindRole={(roleId) => onUnbindRole(u.email, roleId)}
-        />
+          className="space-y-1 rounded-md border border-line bg-tint px-3 py-2"
+        >
+          <UserRow
+            user={u}
+            isSelf={u.email === currentEmail.toLowerCase()}
+            customRoles={customRoles}
+            boundRoles={boundCustomRoles(bindings, customRoles, u.email)}
+            onRemove={() => onRemove(u.email)}
+            onSetRole={(r) => onSetRole(u.email, r)}
+            onBindRole={(roleId) => onBindRole(u.email, roleId)}
+            onUnbindRole={(roleId) => onUnbindRole(u.email, roleId)}
+          />
+          <AccountSelection email={u.email} editor={assignments} />
+        </Div>
       ))}
     </Div>
   );
@@ -314,7 +323,7 @@ function UserRow({
   };
 
   return (
-    <Div className="space-y-1 rounded-md border border-line bg-tint px-3 py-2">
+    <Div className="space-y-1">
       <Div className="flex min-w-0 flex-wrap items-center gap-2">
         <Span className="truncate text-[12.5px] text-ink-50">{user.email}</Span>
         {user.role === "admin" && (

@@ -265,7 +265,7 @@ export function createInlineRenderer({
     );
     const style =
       tag === "strong"
-        ? "font-semibold"
+        ? "font-semibold text-ink-50"
         : tag === "em"
           ? "italic"
           : "line-through";

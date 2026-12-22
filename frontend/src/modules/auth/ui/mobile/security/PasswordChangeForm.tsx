@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { usePasswordChangeForm } from "@/modules/auth/hooks/usePasswordChangeForm.mobile.ts";
 import type { PasswordChangeInput } from "@/modules/auth/models/security.ts";
 import { MIN_LOCAL_PASSWORD_LENGTH } from "@/modules/auth/constants/auth.ts";
@@ -17,7 +18,7 @@ export function PasswordChangeForm({
     usePasswordChangeForm(twoFactorEnabled, changePassword);
   return (
     <Div className="overflow-hidden rounded-lg border border-line bg-surface">
-      <Div className="border-b border-line px-4 py-3">
+      <View className="border-b border-line px-4 py-3">
         <Span
           accessibilityRole="header"
           className="text-[14.5px] font-semibold text-ink-50"
@@ -28,7 +29,7 @@ export function PasswordChangeForm({
           Changing your password signs out your other sessions. This browser
           stays signed in.
         </Span>
-      </Div>
+      </View>
       <Div className="space-y-3 p-3.5">
         <Div className="space-y-3" pointerEvents={busy ? "none" : "auto"}>
           <Div className="space-y-1.5">

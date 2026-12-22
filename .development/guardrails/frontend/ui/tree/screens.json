@@ -54,6 +54,9 @@
   },
   "auth": {
     "Welcome": { "platforms": ["mobile"] },
-    "screen": { "platforms": ["mobile"], "imports": ["Workspace"] }
+    "screen": {
+      "platforms": ["mobile"],
+      "imports": ["Workspace", "ChatSkeleton"]
+    }
   }
 }

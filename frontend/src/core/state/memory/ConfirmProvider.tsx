@@ -1,22 +1,28 @@
-import { type ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import {
   ConfirmContext,
   useConfirmController,
 } from "@/core/state/memory/ConfirmContext.ts";
-import { ConfirmDialog } from "@/core/ui/web/ConfirmDialog.tsx";
+import type { ConfirmDialogProps } from "@/core/models/confirm.ts";
 
 /**
- * Binds the confirm state machine to the dialog that draws it. The two halves
- * meet here, in `state/`, so `ConfirmContext` never imports the dialog.
+ * Binds the confirm state machine to the dialog that draws it. The platform's
+ * app providers pass their own dialog, so `ConfirmContext` never imports one.
  */
-export function ConfirmProvider({ children }: { children: ReactNode }) {
+export function ConfirmProvider({
+  children,
+  Dialog,
+}: {
+  children: ReactNode;
+  Dialog: ComponentType<ConfirmDialogProps>;
+}) {
   const { confirm, options, pending, error, cancel, accept } =
     useConfirmController();
 
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
-      <ConfirmDialog
+      <Dialog
         open={!!options}
         title={options?.title || ""}
         description={options?.description}
@@ -30,7 +36,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         onConfirm={() => void accept()}
       >
         {options?.message}
-      </ConfirmDialog>
+      </Dialog>
     </ConfirmContext.Provider>
   );
 }

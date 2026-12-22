@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import { useState } from "react";
 import type {
@@ -178,7 +179,7 @@ export function RoleFormModal({
       </Div>
 
       {inertRules.length > 0 && (
-        <Div className="gap-1.5">
+        <View className="gap-1.5">
           <Span accessibilityRole="header" className={LABEL_CLASS}>
             {INERT_PERMISSION_LABEL}
           </Span>
@@ -218,7 +219,7 @@ export function RoleFormModal({
               </Div>
             ))}
           </Div>
-        </Div>
+        </View>
       )}
 
       {!!err && <Span className="text-xs text-accent-red">{err}</Span>}

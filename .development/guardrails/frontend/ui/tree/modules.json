@@ -1,6 +1,6 @@
 {
   "applications": {
-    "AppIcon": {},
+    "AppIcon": { "imports": ["Controls"] },
     "ApplicationCatalog": {
       "imports": [
         "ApplicationPermissions",
@@ -29,7 +29,6 @@
       "imports": ["ExtensionSlot", "AppIcon", "IconButton"]
     },
     "AppUpdates": {
-      "platforms": ["web", "desktop"],
       "imports": ["Section", "MarketplaceApplications"]
     },
     "MarketplaceApplications": {},
@@ -68,7 +67,6 @@
   },
   "chat": {
     "ChatContainer": {
-      "platforms": ["web", "desktop"],
       "imports": [
         "ExtensionDrawer",
         "ChatThread",
@@ -78,11 +76,9 @@
       ]
     },
     "ChatSkeleton": {
-      "platforms": ["web", "desktop"],
-      "imports": ["ComposerSkeleton", "Skeleton", "MessageSkeleton"]
+      "imports": ["ComposerSkeleton", "Controls", "Skeleton", "MessageSkeleton"]
     },
     "ChatThread": {
-      "platforms": ["web", "desktop"],
       "imports": [
         "ComposerSkeleton",
         "MessageSkeleton",
@@ -95,79 +91,62 @@
         "StarterPrompts"
       ]
     },
-    "composer/AttachButton": { "platforms": ["web", "desktop"] },
-    "composer/AttachmentChip": { "platforms": ["web", "desktop"] },
+    "composer/AttachButton": {},
+    "composer/AttachmentChip": {},
     "composer/AttachmentTray": {
-      "platforms": ["web", "desktop"],
       "imports": ["AttachmentChip"]
     },
     "composer/BackgroundTasks": {
-      "platforms": ["web", "desktop"],
       "imports": ["CollaborationCard"]
     },
     "composer/CommandPalette": {
-      "platforms": ["web", "desktop"],
       "imports": ["CommandPaletteView"]
     },
-    "composer/CommandPaletteView": { "platforms": ["web", "desktop"] },
+    "composer/CommandPaletteView": {},
     "composer/ComposerAgentControls": {
-      "platforms": ["web", "desktop"],
       "imports": ["ComposerAgentPicker", "SkillPicker"]
     },
     "composer/ComposerAgentPicker": {
-      "platforms": ["web", "desktop"],
       "imports": ["ProviderIcon", "ModelPickerPanel"]
     },
-    "composer/ComposerDropOverlay": { "platforms": ["web", "desktop"] },
-    "composer/ComposerExecutionControls": { "platforms": ["web", "desktop"] },
+    "composer/ComposerDropOverlay": {},
+    "composer/ComposerExecutionControls": {},
     "composer/ComposerSkeleton": {
-      "platforms": ["web", "desktop"],
       "imports": ["Skeleton"]
     },
     "composer/ModelPickerPanel": {
-      "platforms": ["web", "desktop"],
       "imports": [
         "ModelPickerAccountMenu",
         "ModelPickerRow",
         "ModelPickerSources"
       ]
     },
-    "composer/PromptTextarea": { "platforms": ["web", "desktop"] },
-    "composer/QueuedPromptList": { "platforms": ["web", "desktop"] },
-    "composer/SelectedSkillChips": { "platforms": ["web", "desktop"] },
-    "composer/SendControls": { "platforms": ["web", "desktop"] },
-    "composer/SkillPicker": { "platforms": ["web", "desktop"] },
-    "composer/model-picker/ModelPickerAccountMenu": {
-      "platforms": ["web", "desktop"]
-    },
+    "composer/PromptTextarea": {},
+    "composer/QueuedPromptList": {},
+    "composer/SelectedSkillChips": {},
+    "composer/SendControls": {},
+    "composer/SkillPicker": {},
+    "composer/model-picker/ModelPickerAccountMenu": {},
     "composer/model-picker/ModelPickerRow": {
-      "platforms": ["web", "desktop"],
       "imports": ["ProviderIcon"]
     },
     "composer/model-picker/ModelPickerSources": {
-      "platforms": ["web", "desktop"],
       "imports": ["ProviderIcon"]
     },
     "extensions/ExtensionDrawer": {
-      "platforms": ["web", "desktop"],
       "imports": ["ExtensionDrawerResizeHandle", "CloseButton"]
     },
-    "extensions/ExtensionDrawerResizeHandle": {
-      "platforms": ["web", "desktop"]
-    },
+    "extensions/ExtensionDrawerResizeHandle": {},
     "files/MediaPreview": {},
     "files/MediaViewerOverlay": { "imports": ["ZoomViewport", "SafeArea"] },
     "files/ZoomViewport": {},
     "find/ChatFindBar": {
-      "platforms": ["web", "desktop"],
       "imports": ["ChatFindResults"]
     },
     "find/ChatFindResults": {
-      "platforms": ["web", "desktop"],
       "imports": ["MessageHitRow"]
     },
     "header/ShortcutButton": {
-      "platforms": ["web", "desktop"],
       "imports": ["CloseButton"]
     },
     "interactions/AnsweredUserInput": {},
@@ -286,12 +265,20 @@
       "imports": ["CodeBlock", "ToolShell"]
     },
     "tool-calls/renderers/WriteCall": { "imports": ["CodeBlock", "ToolShell"] },
-    "Composer": { "platforms": ["mobile"], "imports": ["Controls"] },
     "FindResults": { "platforms": ["mobile"], "imports": ["MessageHitRow"] },
     "RunMotion": { "platforms": ["mobile"], "imports": ["Controls"] },
     "Transcript": {
       "platforms": ["mobile"],
-      "imports": ["Controls", "Markdown", "RunMotion"]
+      "imports": [
+        "Controls",
+        "JumpToLatestButton",
+        "Markdown",
+        "MediaViewerOverlay",
+        "RunMotion",
+        "StarterPrompts",
+        "ThreadEmptyState",
+        "UserMessage"
+      ]
     }
   },
   "email": {
@@ -309,7 +296,6 @@
   "harnesses": {
     "AddPairedProviderModal": { "imports": ["Modal", "ProviderIcon"] },
     "HarnessRunSettings": {
-      "platforms": ["web", "desktop"],
       "imports": ["ProviderIcon"]
     },
     "HarnessAuthSettings": {
@@ -387,7 +373,7 @@
     "ProjectSettingsPanels": {
       "imports": ["ProjectInfoSection", "ProjectUsageLine"]
     },
-    "ProjectStatusDot": { "platforms": ["web", "desktop"] },
+    "ProjectStatusDot": {},
     "project-containers/ProjectActions": { "imports": ["DeleteProjectModal"] },
     "project-containers/ProjectContainerPrimitives": {},
     "project-containers/ProjectInfoSection": {
@@ -430,21 +416,22 @@
   },
   "users": {
     "RoleSelect": { "imports": ["Select"] },
-    "AccountSelection": { "platforms": ["web", "desktop"] },
+    "AccountSelection": {},
     "UsersPanel": {
       "imports": ["RoleSelect", "RemoveButton", "AccountSelection"]
     }
   },
   "workspace": {
-    "ChatRow": { "platforms": ["mobile"], "imports": ["RowMenu"] },
+    "ChatRow": { "imports": ["ChatStatusIndicators", "RowMenu"] },
+    "ChatStatusIndicators": {},
     "FilterPanel": { "platforms": ["mobile"], "imports": ["Controls"] },
-    "layout/NoChatSelected": { "platforms": ["web", "desktop"] },
+    "layout/NoChatSelected": {},
     "ProjectGroup": { "platforms": ["mobile"], "imports": ["ChatRow"] },
-    "RowMenu": { "platforms": ["mobile"], "imports": ["Controls"] },
+    "RowMenu": {},
     "SearchBar": { "platforms": ["mobile"], "imports": ["FilterPanel"] },
     "SearchResults": {
       "platforms": ["mobile"],
-      "imports": ["ChatRow", "HighlightedText", "MessageHitRow"]
+      "imports": ["ChatStatusIndicators", "HighlightedText", "MessageHitRow"]
     },
     "Sidebar": {
       "platforms": ["mobile"],

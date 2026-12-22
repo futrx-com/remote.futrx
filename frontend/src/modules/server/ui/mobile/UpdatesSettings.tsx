@@ -1,3 +1,5 @@
+import { View } from "react-native";
+import type { ReactNode } from "react";
 import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 import { BTN_PRIMARY } from "@/core/ui/mobile/buttonClasses.ts";
@@ -9,6 +11,7 @@ import { ReleaseNotes } from "@/core/layouts/server/ReleaseNotes.mobile.tsx";
 import type { ReleaseNotesController } from "@/modules/server/hooks/useReleaseNotes.ts";
 
 export function UpdatesSettings({
+  children,
   status,
   updateTag,
   releaseNotes,
@@ -30,6 +33,7 @@ export function UpdatesSettings({
   error: string | null;
   onCheck: () => Promise<void>;
   onApply: (tag?: string) => Promise<void>;
+  children?: ReactNode;
 }) {
   const { formatUpdateTime } = useTimeFormat();
 
@@ -57,7 +61,7 @@ export function UpdatesSettings({
           <Div className="mt-0.5 h-8 w-8 flex-none items-center justify-center rounded-control bg-tint">
             <Ico name="Download" className="h-4 w-4 text-ink-200" />
           </Div>
-          <Div className="min-w-0 flex-1">
+          <View className="min-w-0 flex-1">
             <Span
               accessibilityRole="header"
               className="text-[14.5px] font-semibold text-ink-50"
@@ -79,7 +83,7 @@ export function UpdatesSettings({
                 </>
               )}
             </Span>
-          </Div>
+          </View>
           <Button
             onClick={() => void onCheck()}
             disabled={checking || runActive}
@@ -103,12 +107,14 @@ export function UpdatesSettings({
         )}
       </Div>
 
+      {children}
+
       {latestTag && !lastCheck?.error && (
         <ReleaseNotes tag={latestTag} controller={releaseNotes} />
       )}
 
       {updateAvailable && (
-        <Div className="rounded-lg border border-accent-blue/25 bg-accent-blue/[0.06] p-4">
+        <View className="rounded-lg border border-accent-blue/25 bg-accent-blue/[0.06] p-4">
           <Span className="text-[13.5px] font-semibold text-ink-50">
             {infrastructureUpdate ? "Infrastructure" : "Application"} release{" "}
             {latestTag} is ready
@@ -144,7 +150,7 @@ export function UpdatesSettings({
                 ? `Update infrastructure to ${latestTag}`
                 : `Deploy ${latestTag}`}
           </Button>
-        </Div>
+        </View>
       )}
 
       {run && (

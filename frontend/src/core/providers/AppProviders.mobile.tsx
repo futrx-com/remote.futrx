@@ -1,5 +1,6 @@
 import { MarketplaceProvider } from "@/modules/applications/state/MarketplaceContext";
-import { ConfirmProvider } from "@/core/state/memory/ConfirmProvider.mobile.tsx";
+import { ConfirmDialog } from "@/core/ui/mobile/ConfirmDialog.tsx";
+import { ConfirmProvider } from "@/core/state/memory/ConfirmProvider.tsx";
 import type { ReactNode } from "react";
 import { PermissionLookupContext } from "@/modules/permissions/state/PermissionLookupContext";
 import { permissionLookup } from "@/modules/permissions/services/permissions";
@@ -21,7 +22,7 @@ export function AppProviders({
       <UserSettingsContext.Provider value={userSettings}>
         <PermissionLookupContext.Provider value={permissionLookup}>
           <MarketplaceProvider enabled={session?.isAdmin === true}>
-            <ConfirmProvider>{children}</ConfirmProvider>
+            <ConfirmProvider Dialog={ConfirmDialog}>{children}</ConfirmProvider>
           </MarketplaceProvider>
         </PermissionLookupContext.Provider>
       </UserSettingsContext.Provider>

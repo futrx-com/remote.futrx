@@ -8,7 +8,7 @@ import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavi
 import { useRelativeTime } from "@/modules/workspace/hooks/useRelativeTime";
 import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch";
 import type { SearchHit } from "@/modules/workspace/models/search";
-import { ChatStatusIndicators } from "./ChatRow";
+import { ChatStatusIndicators } from "./ChatStatusIndicators";
 
 function SearchResultRow({
   hit,

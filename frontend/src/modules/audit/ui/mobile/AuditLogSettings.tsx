@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Platform } from "react-native";
+import { View, Platform } from "react-native";
 import { useMobileRemote } from "@/core/hooks/useMobileRemote.mobile";
 import { Button, Div, Input, Span } from "@/core/ui/mobile/Dom";
 import { Ico } from "@/core/ui/mobile/Ico";
@@ -175,7 +175,7 @@ export function AuditLogSettings({
                   name={entry.ok ? "Check" : "AlertCircle"}
                   className={`h-3.5 w-3.5 ${entry.ok ? "text-accent-green" : "text-accent-red"}`}
                 />
-                <Div className="min-w-0 flex-1">
+                <View className="min-w-0 flex-1">
                   <Span className="font-mono text-[12.5px] text-ink-100">
                     {entry.action}
                   </Span>
@@ -187,7 +187,7 @@ export function AuditLogSettings({
                       .filter(Boolean)
                       .join(" · ")}
                   </Span>
-                </Div>
+                </View>
                 <Ico
                   name={expanded === index ? "ChevronDown" : "ChevronRight"}
                   className="h-3.5 w-3.5 text-ink-400"

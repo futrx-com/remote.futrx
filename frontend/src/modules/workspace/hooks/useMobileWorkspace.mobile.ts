@@ -8,10 +8,12 @@ import {
 } from "@/core/services/mobileRemoteService.mobile";
 import type { AppUIExtension } from "@/modules/applications/models/application";
 import { useWorkspaceExtensions } from "@/modules/applications/hooks/useWorkspaceExtensions";
+import { lastChatPreference } from "@/modules/workspace/state/lastChatPreference";
 import { useChat } from "@/modules/chat/hooks/useChat";
+import { usePromptQueue } from "@/modules/chat/hooks/usePromptQueue";
 import { useChatReadMarker } from "@/modules/chat/hooks/useChatReadMarker";
 import { useMobileChatAgent } from "@/modules/chat/hooks/useMobileChatAgent";
-import type { ChatMeta } from "@/modules/chat/models/chat";
+import type { ChatMeta, SelectedSkill } from "@/modules/chat/models/chat";
 import { useChatOperations } from "@/modules/chat/hooks/useChatOperations";
 import { useProjectOperations } from "@/modules/projects/hooks/useProjectOperations";
 import { useUpdateStatus } from "@/modules/server/hooks/useUpdateStatus";
@@ -20,7 +22,10 @@ import type { AppearanceTheme } from "@/modules/settings/models/settings";
 import { useWorkspaceData } from "@/modules/workspace/hooks/useWorkspaceData";
 
 type Session = { email: string; isAdmin: boolean; authenticated: boolean };
-export function useWorkspace(url: string, disconnect: () => void) {
+export function useWorkspace(
+  url: string,
+  disconnect: (loggedOut?: boolean) => void,
+) {
   const chatOperations = useChatOperations();
   const { attachments } = chatOperations;
   const projectOperations = useProjectOperations();
@@ -47,6 +52,9 @@ export function useWorkspace(url: string, disconnect: () => void) {
   const [error, setError] = useState("");
   const [update, setUpdate] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [draftSkills, setDraftSkills] = useState<
+    Record<string, SelectedSkill[]>
+  >({});
   const [busy, setBusy] = useState(false);
   const chat = chats.find((c) => c.id === active);
   const lastKnownChat = useRef<string | undefined>(undefined);
@@ -60,12 +68,21 @@ export function useWorkspace(url: string, disconnect: () => void) {
             : latest,
         undefined,
       );
-      select(newest?.id ?? "");
+      // Come back to the chat that was open when the app was closed.
+      const remembered = lastChatPreference.read();
+      select(
+        chats.find((candidate) => candidate.id === remembered)?.id ??
+          newest?.id ??
+          "",
+      );
     } else if (active && !chat && lastKnownChat.current === active) {
       select("");
     }
     lastKnownChat.current = chat?.id;
   }, [active, chat, chats, loaded]);
+  useEffect(() => {
+    if (active && chat) lastChatPreference.write(active);
+  }, [active, chat]);
   const projectId = active ? chat?.projectId : project;
   const key = active || "new-" + (projectId || "");
   const draft = drafts[key] ?? "";
@@ -149,6 +166,28 @@ export function useWorkspace(url: string, disconnect: () => void) {
   const activeThread = !!active && thread.meta?.id === active;
   const running = activeThread && thread.status === "streaming";
 
+  const queue = usePromptQueue({
+    chatId: active ?? "",
+    status: activeThread ? thread.status : "loading",
+    canSendPrompt: activeThread && thread.canSendPrompt,
+    suspended: pending.current !== null || busy,
+    sendPrompt: thread.sendPrompt,
+    promptOutcome: activeThread ? thread.promptOutcome : null,
+    onSent: () => {},
+  });
+  const attached = attachments.parseAttachedPaths(draft);
+  function setMessage(message: string) {
+    setDraft(attachments.promptWithAttachments(message, attached.paths));
+  }
+  function removeAttachment(index: number) {
+    setDraft(
+      attachments.promptWithAttachments(
+        attached.message,
+        attached.paths.filter((_, position) => position !== index),
+      ),
+    );
+  }
+
   const agent = useMobileChatAgent({
     userId: session?.email || "anonymous",
     chat,
@@ -160,6 +199,16 @@ export function useWorkspace(url: string, disconnect: () => void) {
     patchChat: patch,
     onError: fail,
   });
+
+  const selectedSkills = active
+    ? (chat?.selectedSkills ?? [])
+    : (draftSkills[key] ?? []).filter(
+        (skill) => skill.provider === agent.provider,
+      );
+  async function setSelectedSkills(skills: SelectedSkill[]) {
+    if (active) await patch({ selectedSkills: skills });
+    else setDraftSkills((all) => ({ ...all, [key]: skills }));
+  }
 
   useChatReadMarker({
     chatId: active ?? "",
@@ -182,17 +231,22 @@ export function useWorkspace(url: string, disconnect: () => void) {
   }, [active, thread.sendPrompt, thread.canSendPrompt]);
 
   async function create() {
-    const row = await chatOperations.create(agent.chatInput());
+    const row = await chatOperations.create({
+      ...agent.chatInput(),
+      selectedSkills,
+    });
     seedChat(row);
+    setDraftSkills((all) => ({ ...all, [key]: [] }));
     open(row.id);
     return row;
   }
   async function send() {
-    if (running) {
-      thread.cancel();
+    if (!draft.trim()) return;
+    if (running || queue.queuedPrompts.length > 0) {
+      queue.queuePrompt(draft);
+      setDraft("");
       return;
     }
-    if (!draft.trim()) return;
     if (!active) {
       const row = await create();
       pending.current = { id: row.id, text: draft };
@@ -208,10 +262,26 @@ export function useWorkspace(url: string, disconnect: () => void) {
     const row = await chatOperations.update(id, body);
     seedChat(row);
   }
-  async function rewind(t: number, text: string) {
-    await thread.rewind(t);
-    setDraft(text);
-  }
+  const statusRef = useRef(thread.status);
+  statusRef.current = thread.status;
+  // The confirmation lives in the transcript, which sits inside the confirm
+  // provider; this is the part of a rewind that touches the chat.
+  const rewindControls = {
+    status: thread.status,
+    stopAgent: async () => {
+      thread.cancel();
+      // Cancelling is asynchronous: rewind only once the run has ended.
+      for (let i = 0; i < 80 && statusRef.current === "streaming"; i++)
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      if (statusRef.current === "streaming")
+        throw new Error(
+          "The agent is still stopping. Rewind was not attempted; please try again.",
+        );
+    },
+    rewind: thread.rewind,
+    clearQueuedPrompts: () => queue.clearQueuedPrompts(),
+    restorePrompt: setDraft,
+  };
   async function forkChat(id: string) {
     const row = await chatOperations.fork(id);
     seedChat(row);
@@ -233,7 +303,7 @@ export function useWorkspace(url: string, disconnect: () => void) {
   async function logout() {
     if (session?.email) await disablePush(origin, session.email);
     await request(origin, "/auth/logout", "POST", {});
-    disconnect();
+    disconnect(true);
   }
   function attach(id: string, path: string) {
     setDrafts((all) => {
@@ -280,6 +350,16 @@ export function useWorkspace(url: string, disconnect: () => void) {
     showAround: thread.showAround,
     returnToLatest: thread.returnToLatest,
     running,
+    stop: thread.cancel,
+    backgroundTasks: activeThread ? thread.background.tasks : [],
+    ...queue,
+    selectedSkills,
+    loadedSkills:
+      thread.meta?.id === active ? (thread.meta?.loadedSkills ?? []) : [],
+    setSelectedSkills,
+    attached,
+    setMessage,
+    removeAttachment,
     open,
     send,
     draft,
@@ -292,7 +372,7 @@ export function useWorkspace(url: string, disconnect: () => void) {
     error: error || userSettings.error || (active ? thread.error : null),
     setError,
     ...agent,
-    rewind,
+    rewindControls,
     patch,
     update,
     setUpdate,

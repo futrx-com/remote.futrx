@@ -202,6 +202,41 @@ export const ChevronDown = ({ size, color }: Props) => (
     />
   </Svg>
 );
+export const ChevronUp = ({ size, color }: Props) => (
+  <Svg
+    viewBox="0 0 24 24"
+    fill="none"
+    width={size}
+    height={size}
+    accessible={false}
+  >
+    <Path
+      fill="none"
+      stroke={color}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.9"
+      d="M5 15L12 9L19 15"
+    />
+  </Svg>
+);
+export const Minus = ({ size, color }: Props) => (
+  <Svg
+    viewBox="0 0 24 24"
+    fill="none"
+    width={size}
+    height={size}
+    accessible={false}
+  >
+    <Path
+      fill="none"
+      stroke={color}
+      strokeLinecap="round"
+      strokeWidth="1.9"
+      d="M5 12H19"
+    />
+  </Svg>
+);
 export const ChevronRight = ({ size, color }: Props) => (
   <Svg
     viewBox="0 0 24 24"

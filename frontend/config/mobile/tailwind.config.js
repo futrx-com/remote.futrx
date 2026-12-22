@@ -17,6 +17,10 @@ module.exports = {
   theme: {
     extend: {
       ...theme,
+      // Geist ships a separate face per weight (see fontFamily). A numeric
+      // weight on top of one makes the browser fake-bold it, so heavy text
+      // looked far heavier than on web. The family alone picks the weight.
+      fontWeight: { medium: "400", semibold: "400" },
       fontFamily: {
         sans: ["Geist_400Regular"],
         medium: ["Geist_500Medium"],

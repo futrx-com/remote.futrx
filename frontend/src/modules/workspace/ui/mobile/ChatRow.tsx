@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Div, Button, Span, Input } from "@/core/ui/mobile/Dom";
 import { Ico } from "@/core/ui/mobile/Ico";
+import { ChatStatusIndicators } from "@/modules/workspace/ui/mobile/ChatStatusIndicators";
 import { RowMenu } from "@/modules/workspace/ui/mobile/RowMenu";
 import { useRelativeTimeFormat } from "@/modules/workspace/hooks/useRelativeTimeFormat";
 import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/constants/chat";
@@ -12,32 +13,6 @@ export interface ChatActions {
   onToggleChatUnread: (chat: ChatMeta) => void;
   onForkChat: (chat: ChatMeta) => void;
   onRenameChat: (chat: ChatMeta, title: string) => void;
-}
-
-export function ChatStatusIndicators({
-  chat,
-  unread,
-}: {
-  chat: ChatMeta;
-  unread: boolean;
-}) {
-  const [icon, style] = chat.running
-    ? (["Loader", "text-accent-blue animate-spin"] as const)
-    : chat.lastRunOutcome === "completed"
-      ? (["Check", "text-accent-green"] as const)
-      : chat.lastRunOutcome === "failed"
-        ? (["AlertCircle", "text-accent-red"] as const)
-        : chat.lastRunOutcome === "interrupted"
-          ? (["Clock", "text-ink-300"] as const)
-          : ([null, ""] as const);
-  return (
-    <Div className="flex flex-none items-center gap-1.5">
-      {icon && (unread || icon !== "Check") && (
-        <Ico name={icon} className={`h-3.5 w-3.5 ${style}`} />
-      )}
-      {unread && <Div className="h-2 w-2 rounded-full bg-accent-blue" />}
-    </Div>
-  );
 }
 
 export function ChatRow({

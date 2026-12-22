@@ -6,7 +6,9 @@ import { IcoOf } from "@/core/ui/mobile/Ico";
 
 import { AttachmentPreviews } from "@/modules/chat/ui/mobile/messages/AttachmentPreviews.tsx";
 import { CopyButton } from "@/modules/chat/ui/mobile/messages/CopyButton.tsx";
-import { Button, Div, Span } from "@/core/ui/mobile/Dom";
+import { Pressable } from "react-native";
+import { useTheme } from "@/core/hooks/useMobileTheme.mobile";
+import { Div, Span } from "@/core/ui/mobile/Dom";
 
 // Recognize only the opening run of slash names. Keep whitespace and the
 // rest of the message verbatim, including paths such as /user/documents.
@@ -50,6 +52,7 @@ export function UserMessage({
   cwd?: string;
   onRewind?: (t: number, text: string) => void;
 }) {
+  const theme = useTheme();
   const { chatAttachmentService } = useChatAttachment();
   const { getTextDirection, getTextAlignClass } = useBidi();
 
@@ -90,13 +93,26 @@ export function UserMessage({
             <CopyButton text={() => displayText} label="Copy message" />
           )}
           {onRewind && (
-            <Button
-              onClick={() => onRewind(t, text)}
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] text-ink-400"
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Rewind and edit from here"
+              onPress={() => onRewind(t, text)}
+              hitSlop={6}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                alignSelf: "center",
+                gap: 6,
+                height: 28,
+                paddingHorizontal: 8,
+                borderRadius: 8,
+                backgroundColor: pressed ? theme.tintActive : "transparent",
+                transform: [{ scale: pressed ? 0.965 : 1 }],
+              })}
             >
-              <IcoOf as={RotateCcw} className="w-3.5 h-3.5" />
-              Rewind
-            </Button>
+              <IcoOf as={RotateCcw} className="w-3.5 h-3.5 text-ink-400" />
+              <Span className="text-[12px] leading-4 text-ink-400">Rewind</Span>
+            </Pressable>
           )}
         </Div>
       </Div>

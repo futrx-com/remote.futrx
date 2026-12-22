@@ -1,9 +1,11 @@
+import { useTheme } from "@/core/hooks/useMobileTheme.mobile";
 import { useEffect, useRef } from "react";
-import { Animated, Easing } from "react-native";
+import { Animated, Easing, View } from "react-native";
 
 // A single placeholder bar. Callers size it with utility classes so the
 // placeholder can trace the real layout instead of a generic grey box.
 export function Skeleton({ className = "" }: { className?: string }) {
+  const theme = useTheme();
   const pulse = useRef(new Animated.Value(0.55)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -26,11 +28,14 @@ export function Skeleton({ className = "" }: { className?: string }) {
     return () => loop.stop();
   }, [pulse]);
   return (
-    <Animated.View
+    <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      className={`rounded-full bg-tint-strong ${className}`}
-      style={{ opacity: pulse }}
-    />
+      className={`rounded-full overflow-hidden ${className}`}
+    >
+      <Animated.View
+        style={{ flex: 1, opacity: pulse, backgroundColor: theme.tint }}
+      />
+    </View>
   );
 }

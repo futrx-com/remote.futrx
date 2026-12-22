@@ -1,7 +1,7 @@
 import type { SyntheticEvent } from "react";
 import { useMemo, useState } from "react";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
-import { ChatRow } from "@/modules/workspace/ui/web/sidebar/ChatRow.tsx";
+import { ChatRow } from "@/modules/workspace/ui/web/ChatRow.tsx";
 
 const RECENT_PAGE = 30;
 
