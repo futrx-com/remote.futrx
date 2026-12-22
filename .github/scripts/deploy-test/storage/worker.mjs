@@ -10,17 +10,27 @@ const route =
   /^\/([1-9]\d{0,19})\/([1-9]\d{0,4})\/(desktop|phone)\/[0-4]\d\.png$/;
 
 export function allowed(claims, run, attempt) {
+  if (
+    claims.repository !== repository ||
+    claims.repository_id !== "1252564641" ||
+    claims.repository_owner_id !== "55517533" ||
+    claims.repository_visibility !== "public" ||
+    claims.run_id !== run ||
+    claims.run_attempt !== attempt
+  )
+    return false;
+
+  const workflow = repository + "/.github/workflows/";
+  if (claims.event_name === "workflow_run") {
+    return (
+      claims.ref === "refs/heads/qa" &&
+      claims.workflow_ref === workflow + "deploy-report.yml@refs/heads/qa"
+    );
+  }
   return (
-    claims.repository === repository &&
-    claims.repository_id === "1252564641" &&
-    claims.repository_owner_id === "55517533" &&
-    claims.repository_visibility === "public" &&
     claims.event_name === "pull_request" &&
     /^refs\/pull\/[1-9]\d*\/merge$/.test(claims.ref) &&
-    claims.workflow_ref ===
-      repository + "/.github/workflows/deploy-test.yml@" + claims.ref &&
-    claims.run_id === run &&
-    claims.run_attempt === attempt
+    claims.workflow_ref === workflow + "deploy-test.yml@" + claims.ref
   );
 }
 

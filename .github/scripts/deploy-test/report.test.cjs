@@ -4,6 +4,45 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const { reportDeploy, publishGallery, render } = require("./report.cjs");
+const { crc32, deflateSync } = require("node:zlib");
+const { screenshot } = require("./screenshot.cjs");
+
+function png(width = 1440, height = 900, extra = 0) {
+  function chunk(name, body) {
+    const buf = Buffer.alloc(body.length + 12);
+    buf.writeUInt32BE(body.length);
+    buf.write(name, 4);
+    body.copy(buf, 8);
+    buf.writeUInt32BE(crc32(buf.subarray(4, -4)), buf.length - 4);
+    return buf;
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2], 8);
+  const bytes = Buffer.alloc((width * 3 + 1) * height + extra);
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(bytes)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+test("validate viewport and bounded PNG data before uploading", () => {
+  const valid = png();
+  assert.deepEqual(screenshot(valid, "desktop"), valid);
+  assert.ok(screenshot(png(780, 1688), "phone"));
+  assert.equal(screenshot(valid, "phone"), undefined);
+  assert.equal(screenshot(valid.subarray(0, 40), "desktop"), undefined);
+  assert.equal(
+    screenshot(Buffer.concat([valid, Buffer.from("trailer")]), "desktop"),
+    undefined,
+  );
+  assert.equal(screenshot(png(1440, 900, 1), "desktop"), undefined);
+  valid[44] ^= 1;
+  assert.equal(screenshot(valid, "desktop"), undefined);
+});
 
 function temp(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "report-test-"));
@@ -15,14 +54,13 @@ test("only regular, numbered tour PNGs are uploaded to the run attempt", async (
   const dir = temp(t);
   fs.mkdirSync(path.join(dir, "desktop"));
   const file = "desktop/01-setup.png";
-  fs.writeFileSync(
-    path.join(dir, file),
-    Buffer.from("89504e470d0a1a0a", "hex"),
-  );
+  fs.writeFileSync(path.join(dir, file), png());
+  fs.writeFileSync(path.join(dir, "desktop/01-duplicate.png"), png());
   fs.writeFileSync(path.join(dir, "desktop/02-bad.png"), "not an image");
   fs.symlinkSync("01-setup.png", path.join(dir, "desktop/03-link.png"));
   const screens = [
     file,
+    "desktop/01-duplicate.png",
     "desktop/02-bad.png",
     "desktop/03-link.png",
     "desktop/../report.md",
@@ -66,10 +104,12 @@ test("fork reports update only this bot's comment and ignore obsolete commits", 
   const pr = {
     number: 42,
     state: "open",
+    base: { ref: "qa" },
     head: { repo: { full_name: "fork/repo" }, sha: "abc", ref: "fix" },
   };
   const run = {
     id: 99,
+    path: ".github/workflows/deploy-test.yml",
     event: "pull_request",
     head_repository: pr.head.repo,
     head_sha: "abc",
@@ -77,7 +117,9 @@ test("fork reports update only this bot's comment and ignore obsolete commits", 
     conclusion: "failure",
   };
   const context = {
-    repo: { owner: "org", repo: "repo" },
+    repo: { owner: "futrx-com", repo: "remote.futrx" },
+    runId: 123,
+    eventName: "workflow_run",
     payload: { workflow_run: run, repository: { visibility: "public" } },
   };
   const comments = [
@@ -116,7 +158,17 @@ test("fork reports update only this bot's comment and ignore obsolete commits", 
       },
     },
   };
-  const publish = () => reportDeploy({ github, context, dir });
+  const upload = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 201 }),
+  );
+  const core = {
+    getIDToken: t.mock.fn(() => "test-identity"),
+    warning: assert.fail,
+  };
+  const publish = () =>
+    reportDeploy({ github, context, core, dir, attempt: "2" });
   await publish();
   assert.match(comments[2].body, /No UI report/);
   fs.writeFileSync(
@@ -136,32 +188,62 @@ test("fork reports update only this bot's comment and ignore obsolete commits", 
   assert.match(comments[2].body, /Stopped at login/);
   assert.match(comments[2].body, /actions\/runs\/99\/artifacts\/7/);
   assert.doesNotMatch(comments[2].body, /@reviewer|private|<img/);
-  pr.head.sha = "new";
+  fs.mkdirSync(path.join(dir, "desktop"));
+  fs.writeFileSync(path.join(dir, "desktop/05-home.png"), png());
+  run.path = ".github/workflows/other.yml";
+  await publish();
+  run.path = ".github/workflows/deploy-test.yml";
+  pr.base.ref = "main";
+  await publish();
+  pr.base.ref = "qa";
+  context.repo.owner = "other";
+  await publish();
+  context.repo.owner = "futrx-com";
+  context.payload.repository.visibility = "private";
+  await publish();
+  context.payload.repository.visibility = "public";
+  assert.equal(core.getIDToken.mock.callCount(), 0);
+  const priorEdits = edits;
+  await publish();
+  assert.equal(edits, priorEdits + 1);
+  assert.equal(upload.mock.callCount(), 1);
+  const url = "https://screenshots.remote.futrx.com/123/2/desktop/05.png";
+  assert.equal(upload.mock.calls[0].arguments[0], url);
+  assert.ok(comments[2].body.includes('src="' + url + '"'));
+  assert.match(comments[2].body, /actions\/runs\/99\/artifacts\/7/);
+  github.rest.pulls.get = () => ({ data: { ...pr, base: { ref: "main" } } });
   run.conclusion = "success";
   await publish();
-  assert.equal(edits, 1);
+  assert.equal(edits, priorEdits + 1);
+  assert.equal(upload.mock.callCount(), 2);
+  pr.head.sha = "new";
+  await publish();
+  assert.equal(edits, priorEdits + 1);
+  assert.equal(upload.mock.callCount(), 2);
   assert.equal(comments.length, 3);
 });
 
-test("the PR keeps the failure report and artifact link if uploading fails", async (t) => {
+test("same-repo PRs publish inline and retain the report if uploading fails", async (t) => {
   const dir = temp(t);
   const pr = {
     number: 42,
     state: "open",
-    head: { repo: { full_name: "org/repo" }, sha: "abc", ref: "fix" },
+    base: { ref: "qa" },
+    head: {
+      repo: { full_name: "futrx-com/remote.futrx" },
+      sha: "abc",
+      ref: "fix",
+    },
   };
   const context = {
-    repo: { owner: "org", repo: "repo" },
+    repo: { owner: "futrx-com", repo: "remote.futrx" },
     runId: 99,
     eventName: "pull_request",
     payload: { pull_request: pr, repository: { visibility: "public" } },
   };
   fs.mkdirSync(path.join(dir, "desktop"));
   const file = "desktop/01-setup.png";
-  fs.writeFileSync(
-    path.join(dir, file),
-    Buffer.from("89504e470d0a1a0a", "hex"),
-  );
+  fs.writeFileSync(path.join(dir, file), png());
   fs.writeFileSync(
     path.join(dir, "report.json"),
     JSON.stringify({
@@ -169,11 +251,14 @@ test("the PR keeps the failure report and artifact link if uploading fails", asy
       failures: ["Stopped at login"],
     }),
   );
-  const core = { getIDToken: () => "test-identity", warning: t.mock.fn() };
-  t.mock.method(
+  const core = {
+    getIDToken: t.mock.fn(() => "test-identity"),
+    warning: t.mock.fn(),
+  };
+  const upload = t.mock.method(
     globalThis,
     "fetch",
-    async () => new Response(null, { status: 503 }),
+    async () => new Response(null, { status: 201 }),
   );
   const createComment = t.mock.fn();
   const github = {
@@ -188,11 +273,31 @@ test("the PR keeps the failure report and artifact link if uploading fails", asy
       issues: { createComment },
     },
   };
-  await reportDeploy({ github, context, core, dir, result: "failure" });
+  const publish = () =>
+    reportDeploy({
+      github,
+      context,
+      core,
+      dir,
+      result: "failure",
+      attempt: "1",
+    });
+  await publish();
+  assert.match(
+    createComment.mock.calls[0].arguments[0].body,
+    /src="https:\/\/screenshots\.remote\.futrx\.com\/99\/1\/desktop\/01\.png"/,
+  );
+  upload.mock.mockImplementation(
+    async () => new Response(null, { status: 503 }),
+  );
+  await publish();
   assert.match(core.warning.mock.calls[0].arguments[0], /HTTP 503/);
-  const { body } = createComment.mock.calls[0].arguments[0];
+  const { body } = createComment.mock.calls[1].arguments[0];
   assert.match(body, /Deploy test failed/);
   assert.match(body, /Stopped at login/);
   assert.match(body, /artifacts\/7/);
   assert.doesNotMatch(body, /test-identity|<img/);
+  pr.head.repo.full_name = "fork/repo";
+  await publish();
+  assert.equal(core.getIDToken.mock.callCount(), 2);
 });
