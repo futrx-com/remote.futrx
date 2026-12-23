@@ -4,9 +4,23 @@ import { defineConfig } from "vitest/config";
 // Kept apart from vite.config.ts: tests need the "@" alias, not the build plugins.
 export default defineConfig({
   resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
+    extensions: [
+      ".web.tsx",
+      ".web.ts",
+      ".mjs",
+      ".js",
+      ".mts",
+      ".ts",
+      ".jsx",
+      ".tsx",
+      ".json",
+    ],
+    alias: [
+      {
+        find: "@",
+        replacement: fileURLToPath(new URL("./src", import.meta.url)),
+      },
+    ],
   },
   test: {
     environment: "node",

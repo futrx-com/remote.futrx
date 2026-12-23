@@ -5,7 +5,7 @@
 Running an agent turn, from the prompt to the stored and streamed events.
 Its frontend pair is the chat view in `frontend/src/modules/chat`; the
 end-to-end flow is in the
-[runtime and event parsing guide](../../../../docs/dev/agents/02-runtime-and-event-parsing.md).
+[runtime and event parsing guide](../../../../docs/dev/agents/README.md#how-a-turn-runs).
 
 - The `Service`: admits one run per chat and runs it in the background.
   `Start` refuses a run while the maintenance window is held

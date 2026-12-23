@@ -1,9 +1,11 @@
-import { useEffect, useState } from "preact/hooks";
+import type { SyntheticEvent } from "react";
+import { useEffect, useState } from "react";
 import { googleOAuthService } from "@/modules/auth/services/authService.ts";
 import type { GoogleOAuthSettings } from "@/modules/auth/models/auth.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 
-export function useGoogleOAuthSettingsController() {
+export function useGoogleOAuthSettingsController(
+  onSaved?: () => Promise<unknown>,
+) {
   ////////////////////
   // Local State
   /////////////////////
@@ -14,16 +16,11 @@ export function useGoogleOAuthSettingsController() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  ////////////////////
-  // Global State
-  /////////////////////
-  const { auth } = useAuthContext();
-
   /////////////////////
   // Handlers
   ////////////////////
-  async function save(event: Event) {
-    event.preventDefault();
+  async function save(event?: Pick<SyntheticEvent, "preventDefault">) {
+    event?.preventDefault();
     if (!clientId.trim() || !clientSecret.trim()) {
       setError("Both the Google client ID and client secret are required.");
       return;
@@ -38,7 +35,7 @@ export function useGoogleOAuthSettingsController() {
       setSettings(value);
       setClientId(value.clientId);
       setClientSecret("");
-      await auth.refresh();
+      await onSaved?.();
     } catch (cause) {
       setError((cause as Error).message);
     } finally {

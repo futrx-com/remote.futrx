@@ -1,6 +1,4 @@
-import { applicationsService } from "@/modules/applications/services/applicationsService.ts";
-import { useSyncExtensions } from "@/modules/applications/hooks/useExtensions.ts";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import { useMarketplace } from "@/modules/applications/hooks/useMarketplace.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import type { MarketplaceListing } from "@/modules/applications/models/application.ts";
@@ -19,17 +17,7 @@ export function useMarketplaceActions(controller: ApplicationsController) {
   return useReleaseActions(marketplace, controller.applyRelease);
 }
 
-export function useAppUpdates() {
-  const marketplace = useMarketplace();
-  const syncExtensions = useSyncExtensions();
-  return useReleaseActions(marketplace, async (id, version) => {
-    const result = await applicationsService.applyRelease(id, version);
-    await syncExtensions();
-    return result;
-  });
-}
-
-function useReleaseActions(
+export function useReleaseActions(
   marketplace: ReturnType<typeof useMarketplace>,
   applyRelease: ApplicationsController["applyRelease"],
 ) {

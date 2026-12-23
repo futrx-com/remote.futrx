@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import { skillService } from "@/modules/chat/services/skillService.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";

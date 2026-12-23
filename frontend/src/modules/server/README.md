@@ -4,12 +4,12 @@ The Remote server itself: version and host information, self-updates, and reload
 
 ## State
 
-[`useSelfUpdate`](hooks/useSelfUpdate.ts) owns update status and is shared through the workspace provider. [`frontendBuildStore.ts`](state/memory/frontendBuildStore.ts) tracks the build stamp, and a [storage adapter](state/persistent/frontendBuildReloadStorage.ts) records reload attempts.
+[`useSelfUpdate`](hooks/useSelfUpdate.web.ts) owns update status and is shared through the workspace provider. [`frontendBuildStore.ts`](state/frontendBuildStore.web.ts) tracks the build stamp, and a [storage adapter](state/frontendBuildReloadStorage.web.ts) records reload attempts.
 
 ## Interfaces
 
-Use [`useSelfUpdateContext`](hooks/useSelfUpdateContext.ts) for update controls or [`useServerInfo`](hooks/useServerInfo.ts) for host and version information. App starts [`useFrontendBuildSync`](hooks/useFrontendBuildSync.ts) to pick up a deployed frontend.
+Use [`useSelfUpdateContext`](hooks/useSelfUpdateContext.web.ts) for update controls or [`useServerInfo`](hooks/useServerInfo.web.ts) for host and version information. App starts [`useFrontendBuildSync`](hooks/useFrontendBuildSync.web.ts) to pick up a deployed frontend.
 
-[User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
+[User documentation](../../../../docs/02-user-guide/05-settings.md#server).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

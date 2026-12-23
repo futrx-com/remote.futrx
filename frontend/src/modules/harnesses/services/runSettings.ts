@@ -1,5 +1,5 @@
 import type { Overrides, RunField } from "../models/options.ts";
-import { harnessOptionsApi } from "../transport/http/harnessOptionsApi.ts";
+import { harnessOptionsApi } from "../transport/harnessOptionsApi.ts";
 
 export const runSettings = {
   ...harnessOptionsApi,

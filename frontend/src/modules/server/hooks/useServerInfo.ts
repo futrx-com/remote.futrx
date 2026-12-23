@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { serverInfoService } from "@/modules/server/services/serverInfoService.ts";
 import { SERVER_INFO_REFRESH_INTERVAL_MS } from "@/modules/server/constants/server.ts";
 import type { ServerInfo } from "@/modules/server/models/serverInfo.ts";
@@ -33,11 +33,11 @@ export function useServerInfo(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     void refresh();
-    const interval = window.setInterval(
+    const interval = setInterval(
       () => void refresh(),
       SERVER_INFO_REFRESH_INTERVAL_MS,
     );
-    return () => window.clearInterval(interval);
+    return () => clearInterval(interval);
   }, [enabled, refresh]);
 
   return { info, loading, refreshing, error, refresh };

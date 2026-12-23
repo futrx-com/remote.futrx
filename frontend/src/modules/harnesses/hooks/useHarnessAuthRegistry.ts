@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { harnessAuthService } from "@/modules/harnesses/services/harnessAuthService.ts";
 import type {
   AgentAuthLoginSnapshot,

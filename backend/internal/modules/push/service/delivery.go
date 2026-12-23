@@ -94,6 +94,9 @@ func (d *notificationDispatcher) deliver(
 	err := d.sender.Send(ctx, subscription, payload, urgent)
 	switch {
 	case err == nil:
+		if subscription.IsExpo() {
+			return true
+		}
 		subscription.LastSentAt = d.now().UnixMilli()
 		if saveErr := d.repo.Save(ctx, email, subscription); saveErr != nil {
 			log.Printf("push: record delivery: %v", saveErr)
@@ -106,9 +109,27 @@ func (d *notificationDispatcher) deliver(
 			log.Printf("push: prune retired subscription: %v", deleteErr)
 		}
 	default:
-		log.Printf("push: deliver to %s: %v", endpointHost(subscription.Endpoint), err)
+		if subscription.IsExpo() {
+			log.Printf("push: native delivery: %v", err)
+		} else {
+			log.Printf("push: deliver to %s: %v", endpointHost(subscription.Endpoint), err)
+		}
 	}
 	return false
+}
+
+// testDevice sends a test payload through one registered transport.
+func (d *notificationDispatcher) testDevice(ctx context.Context, email string, device push.Subscription) error {
+	payload, err := json.Marshal(Notification{
+		Kind: push.KindTest, Title: push.TestNotificationTitle, Body: push.TestNotificationBody, Tag: push.TestNotificationTag,
+	})
+	if err != nil {
+		return err
+	}
+	if !d.deliver(ctx, email, device, payload, false) {
+		return errors.New("the notification provider could not deliver to this device")
+	}
+	return nil
 }
 
 // dedupeEmails normalizes emails and drops blanks and repeats, keeping the

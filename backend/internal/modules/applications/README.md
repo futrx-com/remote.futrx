@@ -29,12 +29,22 @@ the end-to-end design is in the
   instance's lock and published while the lock is held. Starting a copy whose
   application moved on reinstalls it. Failed and installing copies can only be
   retried or uninstalled.
-- Upgrades: a copy whose recorded version or container build differs from the
-  catalog is reinstalled when its package is replaced, at startup
-  (`UpgradeOutdated`, running containers only), and when its project container
-  comes back (`UpgradeProject`). `RestoreProject` reprovisions running copies
-  after a project's container was replaced. It retries unfinished upgrades
-  that failed against the old container. The 0.50.0 migration stages file
+- Online recovery runs under the server lifetime. `ProjectReady` schedules
+  one check per running project and coalesces duplicate notifications.
+  `ProjectStopping` cancels and drains the check. No harness needs to run.
+  A healthy copy stays in place. The installer checks managed files, systemd
+  units and declared health probes. It starts inactive services and
+  reprovisions missing or outdated copies in place. A replacement container
+  requires full provisioning. Stopped copies stay stopped.
+- A failed repair sets `recoveryPending` so the next ready event can retry
+  the installed copy at the same version. For older errors without the flag,
+  recovery checks for an interrupted container command and evidence of an
+  installation in the workspace. Failed first installs still require manual
+  retry. Stopping recovery preserves the previous status and version.
+- Global upgrades run separately on startup. The offline workspace updater
+  calls `RestoreProject` after migrations and waits for its result. It retries
+  unfinished upgrades that failed against the old container.
+  The 0.50.0 migration stages file
   checks for affected instances with the package store. When their container
   becomes available, the installer runs the pending migration before checking
   managed files. The release inventory belongs to the offline command.
@@ -146,7 +156,7 @@ longer registered.
 - `integration/hostports` implements `PortAllocator`, skipping ports `ss`
   reports bound on the host.
 - `integration/marketplace` verifies the signed
-  [compiled release feed](../../../../docs/dev/installable-applications/16-uploaded-packages.md#using-a-compiled-release-feed)
+  [compiled release feed](../../../../docs/dev/installable-applications/07-publishing.md)
   at `https://remote.futrx.com/api/marketplace/v1/` with the embedded
   production public key. Only explicitly listed versions qualify
   for upgrades. The server and offline migration use the same feed and key.

@@ -55,6 +55,9 @@ func (u *upgrader) instance(
 	unlock := u.inventory.locks.lock(instanceID)
 	defer unlock()
 
+	if ctx.Err() != nil {
+		return UpgradeOutcome{}, false
+	}
 	inst, application, err := u.inventory.load(ctx, instanceID)
 	if err != nil || inst.ApplicationID != applicationID || inst.Status == applications.StatusStopped {
 		return UpgradeOutcome{}, false
@@ -72,7 +75,10 @@ func (u *upgrader) instance(
 	}
 	if err := u.reinstall(ctx, application, &inst); err != nil {
 		outcome.Error = err.Error()
-		_ = u.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
+		// A canceled upgrade retains its previous version for the next pass.
+		if ctx.Err() == nil {
+			_ = u.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
+		}
 	}
 	return outcome, true
 }
@@ -97,6 +103,7 @@ func needsProvisioning(inst applications.Instance, app Application) bool {
 // recordProvisioning tracks what this instance installed, independently of
 // the current catalog. Failed upgrades retain the old values for retry.
 func recordProvisioning(inst *applications.Instance, app Application) {
+	inst.RecoveryPending = false
 	inst.ApplicationVersion = app.Version
 	inst.ContainerBuildVersion = app.containerBuildVersion()
 	inst.ManagedSkills = inst.Scope == applications.ScopeProject && len(app.Skills) != 0
@@ -162,8 +169,12 @@ func (u *upgrader) reinstall(ctx context.Context, application Application, inst 
 
 // outdated reinstalls running copies whose container side is older than
 // the catalog, leaving copies in project containers that are not running.
-func (u *upgrader) outdated(ctx context.Context) []UpgradeOutcome {
-	instances, err := u.inventory.store.ListAll(ctx)
+func (u *upgrader) outdated(ctx context.Context, globalsOnly bool) []UpgradeOutcome {
+	list := u.inventory.store.ListAll
+	if globalsOnly {
+		list = u.inventory.store.ListGlobal
+	}
+	instances, err := list(ctx)
 	if err != nil {
 		log.Printf("applications: list instances to upgrade: %v", err)
 		return nil

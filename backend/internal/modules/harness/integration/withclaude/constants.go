@@ -1,5 +1,7 @@
 package withclaude
 
+import "time"
+
 // family identifies the harnesses that run Claude Code against another
 // vendor's models, familyLabel names their CLI, and shortLabel follows the
 // vendor in each harness's label, as in "MiniMax (Claude)".
@@ -56,4 +58,11 @@ const (
 	stateDevice        = "withclaude-home"
 	stateHostDirectory = "withclaude"
 	stateDir           = ".withclaude"
+)
+
+// A vendor's model list is read again for a key offeredModelsTTL after it
+// was read, or offeredModelsRetry after a read failed.
+const (
+	offeredModelsTTL   = time.Hour
+	offeredModelsRetry = 5 * time.Minute
 )

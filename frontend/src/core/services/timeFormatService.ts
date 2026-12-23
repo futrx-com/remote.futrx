@@ -1,4 +1,4 @@
-import { textFormatService } from "./textFormatService.ts";
+import { textFormatService } from "@/core/services/textFormatService.ts";
 
 // Absolute dates and times, in the viewer's locale unless the name says UTC.
 

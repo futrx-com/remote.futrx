@@ -45,8 +45,9 @@ type withClaudeEnv struct {
 	checks   []string
 }
 
-// withClaudeNewEnv returns the environment of a vendor like MiniMax's, with
-// its key check at a test server.
+// withClaudeNewEnv returns the environment of the catalog's first vendor,
+// with its key check at a test server and without its model list, which
+// would be read from the vendor.
 func withClaudeNewEnv(t *testing.T) *withClaudeEnv {
 	t.Helper()
 	env := &withClaudeEnv{t: t, accounts: &pairedAccountStore{}, projects: &pairedProjects{}, lxc: t.TempDir()}
@@ -60,12 +61,20 @@ func withClaudeNewEnv(t *testing.T) *withClaudeEnv {
 	env.vendor = withclaude.Vendors()[0]
 	env.vendor.CheckKey = vendors.Bearer(server.URL + "/v1/models")
 	env.vendor.Quota = nil
+	env.useModelList(nil)
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "lxc"), []byte(strings.ReplaceAll(withClaudeFakeLXC, "@DIR@", env.lxc)), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return env
+}
+
+// useModelList gives the environment's vendor list as its model list.
+func (env *withClaudeEnv) useModelList(list vendors.ModelList) {
+	anthropic := *env.vendor.Anthropic
+	anthropic.List = list
+	env.vendor.Anthropic = &anthropic
 }
 
 // runtime builds the vendor's module around the environment's fakes.
@@ -236,6 +245,79 @@ func TestWithClaudeRunsClaudeCodeAgainstTheVendor(t *testing.T) {
 		}
 		if index := slices.Index(args, "--model"); index < 0 || args[index+1] != model.ID || slices.Contains(args, "--effort") {
 			t.Fatalf("Run(%q): arguments = %q", requested, args)
+		}
+	}
+}
+
+// TestWithClaudeRunsTheVendorsListedModels checks a vendor with a model
+// list: the models offered are the list's, with the catalog's first still
+// first, the default, when the list names it; a run may ask for a model
+// only the list names, and gets that model's context window; a run that
+// names none gets the default; the list is read once, with the saved key,
+// for the catalog and both runs; and when it cannot be read, the catalog's
+// models are offered and run.
+func TestWithClaudeRunsTheVendorsListedModels(t *testing.T) {
+	listed := vendors.Model{ID: "anthropic/claude-sonnet-9.1", Label: "Claude Sonnet 9.1", ContextWindow: 500_000, Images: true}
+	for _, test := range []struct {
+		name    string
+		fails   bool
+		windows map[string]string
+	}{
+		{"listed", false, map[string]string{"": "1000000", listed.ID: "500000"}},
+		{"unreadable", true, map[string]string{"": "1000000", listed.ID: "1000000"}},
+	} {
+		env := withClaudeNewEnv(t)
+		catalogFirst := env.vendor.AnthropicModels()[0]
+		var reads []string
+		env.useModelList(func(_ context.Context, _ *http.Client, key string) ([]vendors.Model, error) {
+			reads = append(reads, key)
+			if test.fails {
+				return nil, vendors.ErrUnavailable
+			}
+			return []vendors.Model{listed, catalogFirst}, nil
+		})
+		runtime := env.runtime()
+		ctx := rbac.ContextWithActor(context.Background(), rbac.UserActor("ana@example.com"))
+		id := service.ProviderID("withclaude-" + env.vendor.ID)
+		binding, _ := runtime.AuthBinding(id)
+		if err := binding.SetAPIKeyAccount(ctx, "Work", "", "vendor-key"); err != nil {
+			t.Fatal(err)
+		}
+		caps, err := runtime.Lookup(id).(service.CapabilityProvider).Capabilities(ctx, service.CapabilityRequest{ContainerName: "project"})
+		var offered []string
+		for _, model := range caps.Models {
+			offered = append(offered, model.ID)
+		}
+		wantOffered := []string{catalogFirst.ID, listed.ID}
+		if test.fails {
+			wantOffered = nil
+			for _, model := range env.vendor.AnthropicModels() {
+				wantOffered = append(wantOffered, model.ID)
+			}
+		}
+		if err != nil || !slices.Equal(offered, wantOffered) {
+			t.Fatalf("%s: models = %q, %v; want %q", test.name, offered, err, wantOffered)
+		}
+		for _, requested := range []string{listed.ID, ""} {
+			runCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			err := runtime.Lookup(id).Run(runCtx, service.RunRequest{
+				Provider: id, ProjectID: "project", ConversationID: "chat", Prompt: "hi", Model: requested,
+			}, func(service.Event) {})
+			cancel()
+			if err != nil {
+				t.Fatalf("%s: Run(%q) = %v", test.name, requested, err)
+			}
+			want := catalogFirst.ID
+			if requested != "" && !test.fails {
+				want = requested
+			}
+			variables, _ := env.launch()
+			if variables["ANTHROPIC_MODEL"] != want || variables["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] != test.windows[requested] {
+				t.Fatalf("%s: Run(%q) ran %q with window %q", test.name, requested, variables["ANTHROPIC_MODEL"], variables["CLAUDE_CODE_MAX_CONTEXT_TOKENS"])
+			}
+		}
+		if !slices.Equal(reads, []string{"vendor-key"}) {
+			t.Fatalf("%s: list read with %q, want once with the saved key", test.name, reads)
 		}
 	}
 }

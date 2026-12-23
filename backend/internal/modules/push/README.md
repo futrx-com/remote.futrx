@@ -5,7 +5,7 @@
 Browser notifications through Web Push, and the presence signal that keeps
 them away from a user who is already looking. Its frontend pair is
 `frontend/src/modules/notifications`; the end-to-end design is in the
-[push notifications developer guide](../../../../docs/dev/push-notifications/README.md).
+[push notifications developer guide](../../../../docs/dev/01-architecture.md#push-notifications).
 
 - Device registrations: each user's browser subscriptions, keyed by their
   lower-cased email. A subscription must have a public `https` endpoint (no

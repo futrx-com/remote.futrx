@@ -1,4 +1,4 @@
-import { useMemo } from "preact/hooks";
+import { useMemo } from "react";
 import { foldCachedText } from "@/core/state/memory/textFoldCache.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import { skillSearchService } from "@/modules/chat/services/skillSearchService.ts";

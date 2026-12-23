@@ -61,13 +61,12 @@ func TestSetupRepairIsClaimedOnceAndVerifiedBeforeClearingError(t *testing.T) {
 	verified := false
 	svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle, Setup: verifyingSetup{func() error { verified = true; return nil }}}, nil, nil)
 	restored := false
-	svc.SetContainerRestorer(func(context.Context, string) error {
+	svc.SetApplicationRecovery(readyFunc(func(context.Context, string, bool) {
 		if !verified {
 			t.Fatal("restored before verification")
 		}
 		restored = true
-		return nil
-	})
+	}))
 	for i := 0; i < 2; i++ {
 		claimed, err := svc.ClaimSetupRepair(context.Background(), "abcd", "cafe")
 		if err != nil || claimed != (i == 0) {
@@ -97,7 +96,7 @@ func TestRepairDoesNotClaimBusyOrStoppedProjects(t *testing.T) {
 func TestFailedVerificationRetainsError(t *testing.T) {
 	repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: true}}
 	svc := service.New(repo, service.ContainerDependencies{Lifecycle: &startTestLifecycle{state: project.ContainerStateRunning}, Setup: verifyingSetup{func() error { return project.ErrSetupFailed }}}, nil, nil)
-	svc.SetContainerRestorer(func(context.Context, string) error { t.Fatal("restored despite failed verification"); return nil })
+	svc.SetApplicationRecovery(readyFunc(func(context.Context, string, bool) { t.Fatal("restored despite failed verification") }))
 	got, err := svc.VerifySetup(context.Background(), "abcd")
 	if !errors.Is(err, project.ErrSetupFailed) || !got.NeedsSetupRepair() {
 		t.Fatalf("failure hidden: %+v %v", got, err)
@@ -105,7 +104,7 @@ func TestFailedVerificationRetainsError(t *testing.T) {
 }
 
 func TestCanceledVerificationPreservesFailure(t *testing.T) {
-	for _, phase := range []string{"before", "setup error", "setup success", "restore error", "restore success"} {
+	for _, phase := range []string{"before", "setup error", "setup success"} {
 		t.Run(phase, func(t *testing.T) {
 			original := project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: true, ErrorMsg: "missing dependency", SetupRepair: &project.SetupRepair{ChatID: "cafe", State: "running"}}
 			repo := &startTestRepository{meta: original}
@@ -123,16 +122,9 @@ func TestCanceledVerificationPreservesFailure(t *testing.T) {
 				}
 				return nil
 			}}}, nil, nil)
-			svc.SetContainerRestorer(func(context.Context, string) error {
-				if phase != "restore error" && phase != "restore success" {
-					t.Fatal("restoration started after cancellation")
-				}
-				cancel()
-				if phase == "restore error" {
-					return context.Canceled
-				}
-				return nil
-			})
+			svc.SetApplicationRecovery(readyFunc(func(context.Context, string, bool) {
+				t.Fatal("restoration started after cancellation")
+			}))
 			if phase == "before" {
 				cancel()
 			}

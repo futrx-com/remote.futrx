@@ -1,5 +1,5 @@
-import { useContext } from "preact/hooks";
-import { SelfUpdateContext } from "@/modules/server/state/memory/SelfUpdateContext.ts";
+import { useContext } from "react";
+import { SelfUpdateContext } from "@/modules/server/state/SelfUpdateContext.ts";
 import type { SelfUpdateController } from "@/modules/server/hooks/useSelfUpdate.ts";
 
 /** Reads the SelfUpdate state; components use this instead of the context itself. */

@@ -1,5 +1,8 @@
 type SignInMethod =
   | "password"
+  | "apple"
+  | "apple+totp"
+  | "apple+recovery-code"
   | "google"
   | "password+totp"
   | "google+totp"

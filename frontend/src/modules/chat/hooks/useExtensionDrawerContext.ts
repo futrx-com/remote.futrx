@@ -2,7 +2,7 @@ import {
   PROJECT_PREVIEW_PORT_RANGE,
   PROJECT_PREVIEW_URL,
 } from "@/core/constants/projectPreview.ts";
-import { PUBLIC_HOSTNAME } from "@/core/constants/runtime.ts";
+import { PUBLIC_HOSTNAME } from "@/core/constants/runtime";
 
 export function useExtensionDrawerContext(projectSlug?: string) {
   return {

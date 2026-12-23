@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useState } from "react";
 import { fetchFullTranscriptContent } from "@/modules/chat/services/chatTranscriptService.ts";
 import {
   fullResponseErrorMessage,

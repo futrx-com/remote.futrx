@@ -4,12 +4,12 @@ Outbound email settings: choosing a provider, entering SMTP details, and sending
 
 ## State
 
-[`useEmailSettingsController`](hooks/useEmailSettingsController.ts) owns form values and request status for the mounted email settings view. The server persists the saved configuration.
+[`useEmailSettingsController`](hooks/useEmailSettingsController.web.ts) owns form values and request status for the mounted email settings view. The server persists the saved configuration.
 
 ## Interfaces
 
-The controller loads settings, saves provider configuration, and sends a test email through [`emailApi.ts`](transport/http/emailApi.ts).
+The controller loads settings, saves provider configuration, and sends a test email through [`emailApi.ts`](transport/emailApi.web.ts).
 
-[User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
+[User documentation](../../../../docs/02-user-guide/05-settings.md#email).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

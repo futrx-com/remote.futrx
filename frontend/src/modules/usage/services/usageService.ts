@@ -1,4 +1,4 @@
-import { usageApi } from "@/modules/usage/transport/http/usageApi.ts";
+import { usageApi } from "@/modules/usage/transport/usageApi.ts";
 
 // The backend operations hooks may use. Hooks call this service, never the
 // transport directly; business rules for these calls belong here.

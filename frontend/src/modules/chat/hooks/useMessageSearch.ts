@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chatService } from "@/modules/chat/services/chatService.ts";
 import type { ChatSearchHit } from "@/core/models/conversationSearch.ts";
 import type { WorkspaceSearchSelection } from "@/core/models/conversationSearch.ts";

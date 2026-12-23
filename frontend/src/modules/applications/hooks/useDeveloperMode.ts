@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import type { ApplicationsController } from "./useApplications.ts";
 import type { DeveloperStatus } from "@/modules/applications/models/application.ts";
 import { applicationsService } from "@/modules/applications/services/applicationsService.ts";

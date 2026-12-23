@@ -1,4 +1,4 @@
-import { harnessAuthApi } from "@/modules/harnesses/transport/http/harnessAuthApi.ts";
+import { harnessAuthApi } from "@/modules/harnesses/transport/harnessAuthApi.ts";
 
 // The backend operations hooks may use. Hooks call this service, never the
 // transport directly; business rules for these calls belong here.

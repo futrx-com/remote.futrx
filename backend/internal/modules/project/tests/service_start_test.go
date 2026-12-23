@@ -75,13 +75,12 @@ func TestStartRestoresApplicationsAfterMissingContainerRecovery(t *testing.T) {
 	lifecycle := &startTestLifecycle{state: project.ContainerStateMissing}
 	svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle}, nil, nil, service.WithAuthorizer(allowAllAuthorizer{}))
 	calls := 0
-	svc.SetContainerRestorer(func(_ context.Context, projectID string) error {
+	svc.SetApplicationRecovery(readyFunc(func(_ context.Context, projectID string, replaced bool) {
 		calls++
-		if projectID != "abcd" {
+		if projectID != "abcd" || !replaced {
 			t.Errorf("restored wrong project: %s", projectID)
 		}
-		return nil
-	})
+	}))
 	if _, err := svc.Start(context.Background(), repo.meta.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -379,44 +378,30 @@ func (l *startTestLifecycle) SetResourceLimits(context.Context, string, project.
 	return nil
 }
 
-// Copies that went out of date while a container was down catch up when it
-// starts again, without the start waiting for them. A container that was
-// already up, or that was just restored in full, has nothing to catch up.
-func TestStartUpgradesApplicationsOnlyAfterAStoppedContainerStarts(t *testing.T) {
-	for _, tc := range []struct {
-		state service.ContainerState
-		want  bool
-	}{
-		{project.ContainerStateStopped, true},
-		{project.ContainerStateRunning, false},
-		{project.ContainerStateMissing, false},
-	} {
-		t.Run(string(tc.state), func(t *testing.T) {
-			repo := &startTestRepository{meta: project.Meta{ID: project.ID("abcd"), Name: "project", ContainerName: "project", Status: project.StatusStopped}}
-			svc := service.New(repo, service.ContainerDependencies{Lifecycle: &startTestLifecycle{state: tc.state}}, nil, nil, service.WithAuthorizer(allowAllAuthorizer{}))
-			svc.SetContainerRestorer(func(context.Context, string) error { return nil })
-			upgraded := make(chan string, 2)
-			svc.SetContainerUpgrader(func(_ context.Context, projectID string) { upgraded <- projectID })
-			if _, err := svc.Start(coreaccess.ContextWithSystemActor(context.Background()), repo.meta.ID); err != nil {
-				t.Fatal(err)
-			}
-			select {
-			case projectID := <-upgraded:
-				if !tc.want || projectID != "abcd" {
-					t.Fatalf("upgraded %q, want upgrade=%v", projectID, tc.want)
+// An idempotent start of a running container is the path for ordinary chats.
+func TestStartOnlyAnnouncesContainerTransitions(t *testing.T) {
+	for _, state := range []service.ContainerState{project.ContainerStateStopped, project.ContainerStateRunning, project.ContainerStateFrozen, project.ContainerStateMissing} {
+		t.Run(string(state), func(t *testing.T) {
+			repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusStopped}}
+			svc := service.New(repo, service.ContainerDependencies{Lifecycle: &startTestLifecycle{state: state}}, nil, nil)
+			var calls int
+			svc.SetApplicationRecovery(readyFunc(func(_ context.Context, id string, replaced bool) {
+				calls++
+				if id != "abcd" || replaced != (state == project.ContainerStateMissing) || repo.meta.Status != project.StatusRunning {
+					t.Errorf("unexpected readiness event for %s, replaced=%v, status=%s", id, replaced, repo.meta.Status)
 				}
-			case <-time.After(200 * time.Millisecond):
-				if tc.want {
-					t.Fatal("a started container's applications were not upgraded")
+			}))
+			for range 2 {
+				if _, err := svc.Start(coreaccess.ContextWithSystemActor(t.Context()), "abcd"); err != nil {
+					t.Fatal(err)
 				}
 			}
-			if _, err := svc.Start(coreaccess.ContextWithSystemActor(context.Background()), repo.meta.ID); err != nil {
-				t.Fatal(err)
+			want := 1
+			if state == project.ContainerStateRunning {
+				want = 0
 			}
-			select {
-			case <-upgraded:
-				t.Fatal("starting a running container upgraded its applications again")
-			case <-time.After(50 * time.Millisecond):
+			if calls != want {
+				t.Fatalf("got %d readiness events, want %d", calls, want)
 			}
 		})
 	}

@@ -1,8 +1,8 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import {
   readExtensionDrawerWidth,
   writeExtensionDrawerWidth,
-} from "@/modules/chat/state/persistent/drawerWidthStorage.ts";
+} from "@/modules/chat/state/drawerWidthStorage.ts";
 
 /** An application drawer's width, remembered per drawer across reloads. */
 export function useExtensionDrawerWidth(

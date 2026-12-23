@@ -1,4 +1,41 @@
 {
-  "entry": ["public/sw.js!", "scripts/new-module.ts"],
-  "ignoreExportsUsedInFile": true
+  "entry": ["src/main.web.tsx!", "public/sw.js!", "scripts/new-module.ts"],
+  "ignoreExportsUsedInFile": true,
+  "paths": {
+    "@/core/transport/http/http": ["./src/core/transport/http/http.web.ts"],
+    "@/core/transport/http/apiRequest": [
+      "./src/core/transport/http/apiRequest.web.ts"
+    ],
+    "@/core/transport/socket/webSocketUrl": [
+      "./src/core/transport/socket/webSocketUrl.web.ts"
+    ],
+    "@/core/constants/runtime": ["./src/core/constants/runtime.web.ts"],
+    "@/core/state/persistent/browserStorageService": [
+      "./src/core/state/persistent/browserStorageService.web.ts"
+    ],
+    "@/core/state/memory/appLifecycle": [
+      "./src/core/state/memory/appLifecycle.web.ts"
+    ],
+    "@/core/hooks/useShortcut": ["./src/core/hooks/useShortcut.web.ts"],
+    "@/modules/settings/state/appearanceThemeDisplay": [
+      "./src/modules/settings/state/appearanceThemeDisplay.web.ts"
+    ],
+    "@/core/state/persistent/storage": [
+      "./src/core/state/persistent/storage.web.ts"
+    ]
+  },
+  "project": [
+    "src/**/*.{ts,tsx}!",
+    "!src/**/*.mobile.{ts,tsx}",
+    "!src/**/mobile/**",
+    "!src/**/*.test.*",
+    "!src/**/*.d.ts"
+  ],
+  "ignoreWorkspaces": ["config/mobile"],
+  "vite": false,
+  "vitest": false,
+  "ignoreIssues": {
+    "src/core/hooks/usePersistentStorage.ts": ["files"],
+    "src/core/state/persistent/storage.web.ts": ["files"]
+  }
 }

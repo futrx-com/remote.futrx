@@ -1,24 +1,35 @@
-import { useCallback, useMemo, useState } from "preact/hooks";
+import { useCallback, useMemo, useState } from "react";
 import type { ProjectSettingsTab } from "@/core/models/routes.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
-import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
+import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { useProjectContainersController } from "@/modules/projects/hooks/useProjectContainersController.ts";
 import { projectService } from "@/modules/projects/services/projectService.ts";
-import type { SecretDraft } from "@/modules/projects/ui/project-containers/ProjectSecretsSection.tsx";
-import type { ProjectSettingsContextValue } from "@/modules/projects/state/memory/ProjectSettingsContext.ts";
+import type { SecretDraft } from "@/modules/projects/models/project.ts";
+import type { ProjectSettingsContextValue } from "@/modules/projects/state/ProjectSettingsContext.ts";
+
+/** What a platform's workspace gives the project settings screen. */
+export interface ProjectSettingsSource {
+  projects: ProjectMeta[];
+  projectId: string | null;
+  activeTab: ProjectSettingsTab;
+  showTab: (projectId: string, tab: ProjectSettingsTab) => void;
+  deleteProject: (projectId: string) => Promise<void>;
+  showChat: () => void;
+  /** Opens a chat by id, where the platform has no link to follow. */
+  openChat?: (chatId: string) => void;
+}
 
 /**
  * Everything the project settings screen shares: the selected project, its
  * container controller, the unsaved secret draft, and tab switching that
  * guards that draft. `context` is null until a project is selected.
  */
-export function useProjectSettingsState() {
-  const workspace = useWorkspaceContext();
+export function useProjectSettingsState(workspace: ProjectSettingsSource) {
   const confirm = useConfirm();
-  const activeTab = workspace.ui.projectSettingsTab;
+  const activeTab = workspace.activeTab;
   const controller = useProjectContainersController(
     workspace.projects,
-    workspace.ui.settingsProjectId,
+    workspace.projectId,
   );
   const project = controller.selectedProject;
 
@@ -44,16 +55,9 @@ export function useProjectSettingsState() {
         });
         if (!ok) return;
       }
-      workspace.showProjectSettings(project.id, next);
+      workspace.showTab(project.id, next);
     },
-    [
-      project,
-      activeTab,
-      hasDraft,
-      secretDraft.key,
-      confirm,
-      workspace.showProjectSettings,
-    ],
+    [project, activeTab, hasDraft, secretDraft.key, confirm, workspace.showTab],
   );
 
   // The server pushes the renamed project to every open sidebar.
@@ -80,6 +84,7 @@ export function useProjectSettingsState() {
         setSecretDraft,
         renameProject,
         deleteProject,
+        openChat: workspace.openChat,
       },
     [
       project,
@@ -88,6 +93,7 @@ export function useProjectSettingsState() {
       setSecretDraft,
       renameProject,
       deleteProject,
+      workspace.openChat,
     ],
   );
 

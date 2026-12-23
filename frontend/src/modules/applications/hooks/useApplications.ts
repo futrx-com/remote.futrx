@@ -1,14 +1,10 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/core/errors/apiError.ts";
-import { applicationsService } from "@/modules/applications/services/applicationsService.ts";
+import {
+  applicationsService,
+  projectApplicationsService,
+} from "@/modules/applications/services/applicationsService.ts";
 import { API_RESPONSE_STATUS } from "@/core/constants/api.ts";
-import { projectService } from "@/modules/projects/services/projectService.ts";
 import type {
   AppCredentials,
   AppApplication,
@@ -421,17 +417,21 @@ export function useProjectApplications({
     () =>
       id
         ? {
-            list: () => projectService.listApplications(id),
-            install: (req) => projectService.installApplication(id, req),
-            installations: () => projectService.applicationInstallations(id),
-            start: (appId) => projectService.startApplication(id, appId),
-            stop: (appId) => projectService.stopApplication(id, appId),
+            list: () => projectApplicationsService.listApplications(id),
+            install: (req) =>
+              projectApplicationsService.installApplication(id, req),
+            installations: () =>
+              projectApplicationsService.applicationInstallations(id),
+            start: (appId) =>
+              projectApplicationsService.startApplication(id, appId),
+            stop: (appId) =>
+              projectApplicationsService.stopApplication(id, appId),
             setPort: (appId, port) =>
-              projectService.setApplicationPort(id, appId, port),
+              projectApplicationsService.setApplicationPort(id, appId, port),
             uninstall: (appId) =>
-              projectService.uninstallApplication(id, appId),
+              projectApplicationsService.uninstallApplication(id, appId),
             credentials: (appId) =>
-              projectService.applicationCredentials(id, appId),
+              projectApplicationsService.applicationCredentials(id, appId),
           }
         : null,
     [id],

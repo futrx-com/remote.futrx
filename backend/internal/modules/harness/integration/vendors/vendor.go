@@ -47,8 +47,13 @@ type Vendor struct {
 // Claude Code's background tasks, and more variables the vendor's guide to
 // Claude Code asks for.
 type Anthropic struct {
-	BaseURL   string
-	Models    []Model
+	BaseURL string
+	Models  []Model
+	// List reads the models offered at the endpoint from the vendor, or is
+	// nil when Remote offers only Models. Models are offered while there is
+	// no key or no answer, and the first of them stays the default when
+	// List offers it too.
+	List      ModelList
 	FastModel string
 	Env       []string
 }

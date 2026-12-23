@@ -1,0 +1,58 @@
+name: Deploy test report
+
+on:
+  # Same-repository PRs call this in a fresh job, after uploading the artifact.
+  workflow_call:
+    inputs:
+      result:
+        required: true
+        type: string
+  # Fork PRs have a read-only token. Run only the default branch's reporter
+  # after their test, treating their artifact strictly as data.
+  workflow_run:
+    workflows: [Deploy test]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  comment:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.path == '.github/workflows/deploy-test.yml' &&
+       github.event.workflow_run.head_repository != null &&
+       github.event.workflow_run.head_repository.full_name != github.repository &&
+       contains(fromJSON('["success","failure","timed_out"]'), github.event.workflow_run.conclusion))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      id-token: write
+    concurrency: deploy-report-${{ github.event.pull_request.number || github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Download the UI report and screenshots
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: deploy-test
+          path: ${{ runner.temp }}/deploy-test
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id || github.run_id }}
+      - name: Update the deploy test comment
+        uses: actions/github-script@v9
+        env:
+          RESULT: ${{ inputs.result }}
+          REPORT_DIR: ${{ steps.download.outcome == 'success' && steps.download.outputs.download-path || '' }}
+        with:
+          script: |
+            const { reportDeploy } = require("./.github/scripts/deploy-test/report.cjs");
+            await reportDeploy({ github, context, core, dir: process.env.REPORT_DIR, result: process.env.RESULT });

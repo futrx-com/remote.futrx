@@ -95,6 +95,7 @@ func New(
 ) *Service {
 	service := &Service{
 		containerRuntime: containerRuntime{
+			lifecycleCtx:       context.Background(),
 			repo:               repo,
 			secrets:            newSecretStore(secrets, containers.Environment),
 			containerLifecycle: containers.Lifecycle,
@@ -125,15 +126,18 @@ func (s *Service) With(options ...Option) *Service {
 	return New(s.built.repo, s.built.containers, s.built.secrets, s.built.access, options...)
 }
 
-// StartForHarness keeps a failed project script from blocking the agent needed
-// to repair it. Infrastructure errors still stop preparation, and bypass is
-// permitted only after checking that the container is actually running.
+// StartForHarness waits for a project-owned start. Canceling the run releases
+// the waiter without interrupting container setup or application recovery.
 func (s *Service) StartForHarness(ctx context.Context, id project.ID) (project.Meta, error) {
-	if !project.ValidID(id) {
-		return project.Meta{}, project.ErrInvalidID
-	}
-	unlock := s.runState.lock(id)
-	defer unlock()
+	return s.waitForLifecycle(ctx, id, func() (project.Meta, error) {
+		return s.startForHarnessLocked(context.WithoutCancel(ctx), id)
+	})
+}
+
+// startForHarnessLocked keeps a broken setup script from blocking its repair
+// agent. Only the audit record uses the caller's identity.
+func (s *Service) startForHarnessLocked(auditCtx context.Context, id project.ID) (project.Meta, error) {
+	ctx := s.lifecycleCtx
 	m, err := s.repo.Get(ctx, id)
 	if err != nil {
 		return project.Meta{}, err
@@ -152,7 +156,7 @@ func (s *Service) StartForHarness(ctx context.Context, id project.ID) (project.M
 	}
 	m, converged, err := s.startLocked(ctx, id)
 	if converged || err != nil {
-		s.record(ctx, coreaudit.ActionProjectContainerStart, auditProjectTarget(id, m), nil, err)
+		s.record(auditCtx, coreaudit.ActionProjectContainerStart, auditProjectTarget(id, m), nil, err)
 	}
 	if errors.Is(err, project.ErrSetupFailed) && m.NeedsSetupRepair() && ctx.Err() == nil && s.containerLifecycle != nil {
 		state, stateErr := s.containerLifecycle.State(ctx, m.ContainerName)
@@ -477,6 +481,7 @@ func (s *Service) delete(ctx context.Context, id project.ID) (project.Meta, erro
 	if err != nil {
 		return project.Meta{}, err
 	}
+	s.stopping(id)
 	if s.chats != nil {
 		if err := s.chats.DeleteProjectChats(ctx, id); err != nil {
 			return m, fmt.Errorf("delete project chats: %w", err)

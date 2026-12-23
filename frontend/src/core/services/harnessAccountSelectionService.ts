@@ -34,6 +34,18 @@ export function resolveProviderAccountId(
   return accounts?.items[0]?.id || "";
 }
 
+// Whether a model may run under this account. A filtered catalog lists exactly
+// the accounts this member was granted; an unfiltered one allows any.
+export function canUseAccount(
+  accounts: AgentAuthAccountsSnapshot | undefined,
+  accountId: string,
+): boolean {
+  if (accounts?.defaultAllowed === undefined) return true;
+  return accountId
+    ? accounts.items.some((item) => item.id === accountId)
+    : accounts.defaultAllowed;
+}
+
 // Preserve a remembered account while provider status is still loading. Once
 // the provider is known, reject an account from another provider (or one that
 // was deleted) and use that provider's current default instead.

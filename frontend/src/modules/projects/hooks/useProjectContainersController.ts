@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { useProjectAccess } from "@/modules/projects/hooks/useProjectAccess.ts";
 import { useProjectContainerInfo } from "@/modules/projects/hooks/useProjectContainerInfo.ts";

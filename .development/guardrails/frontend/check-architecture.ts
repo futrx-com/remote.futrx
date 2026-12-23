@@ -101,7 +101,7 @@ const color = process.stdout.isTTY
       bold: (s: string) => s,
     };
 
-/** "modules/chat/ui/X.tsx: rule (target)" → file and the rest. */
+/** "modules/chat/ui/web/X.tsx: rule (target)" → file and the rest. */
 function split(entry: string): { file: string; rule: string } {
   const at = entry.indexOf(": ");
   return { file: entry.slice(0, at), rule: entry.slice(at + 2) };
@@ -243,7 +243,7 @@ if (eslintNew.length > 0) {
 
 if (layout.length > 0) {
   failed = true;
-  console.log(color.red(`\n✗ ${layout.length} module layout problem(s)`));
+  console.log(color.red(`\n✗ ${layout.length} frontend layout problem(s)`));
   for (const problem of layout) console.log(`    ${problem}`);
   console.log(
     color.dim("  Run `npm run new-module -- --all` to add missing layers."),

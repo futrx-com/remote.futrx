@@ -1,7 +1,7 @@
 import { useStore } from "zustand";
-import { useMemo } from "preact/hooks";
+import { useMemo } from "react";
 import type { ExtensionDrawerTarget } from "@/modules/applications/models/extension.ts";
-import { extensionStore } from "@/modules/applications/state/memory/extensionStore.ts";
+import { extensionStore } from "@/modules/applications/state/extensionStore.ts";
 import { visibleExtensionDrawers } from "@/modules/applications/services/extensionContributionState.ts";
 
 export function useExtensionDrawers({

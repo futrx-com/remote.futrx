@@ -1,8 +1,8 @@
 import { resolveFileOpener } from "@/core/services/resolveFileOpener.ts";
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "react";
 import { fileOpenerStore } from "@/core/state/memory/fileOpenerStore.ts";
 import type { FileOpenRequest } from "@/core/models/workspaceFiles.ts";
-import { extensionStore } from "@/modules/applications/state/memory/extensionStore.ts";
+import { extensionStore } from "@/modules/applications/state/extensionStore.ts";
 
 // Refresh rendered links when an installed application changes its opener.
 export function useWorkspaceFileUrl(): (

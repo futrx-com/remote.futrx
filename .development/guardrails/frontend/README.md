@@ -29,21 +29,50 @@ For forks, the reporting workflow runs from the default branch (currently `qa`) 
 
 ## Entry points and pages
 
-The entry flow is `main.tsx → App.tsx → router.tsx → pages/`. These entry files live directly under `src/`. `App.tsx` composes app providers and mounts the router behind `AuthGate`, which belongs to `modules/auth/ui/`.
+Expo registers `src/App.mobile.tsx` from `config/mobile/index.ts`. Native
+navigation starts in `src/router.mobile.tsx`. Keep Expo and Vite configuration
+under `config/mobile/` and `config/web/`, respectively. Keep reusable native
+views and feature logic under `src/`.
+
+Platform folders belong directly under `ui/`. Each UI layer has `web/`,
+`mobile/` and `desktop/` folders, including screens. UI filenames omit the
+platform suffix. Platform-specific files in other layers use `.web`, `.mobile`
+or `.desktop` before the extension. Shared files have no platform suffix. Keep
+fixed tool entry points and public URLs under their required names.
+
+A UI file declares its own component. A file that only imports or re-exports another file is not allowed.
+
+Module layers other than `ui/` are flat. Reusable UI can group files by
+component or responsibility within each platform folder. Core keeps folders for
+state kinds and transport protocols, with variants side by side, as in
+`state/persistent/storage.web.ts` and `state/persistent/storage.mobile.ts`.
+
+Test files belong in a dedicated `tests/` directory. Put shared core tests in
+`src/core/tests/`, feature and screen tests in `tests/` directly under their
+owner, and app-wide tests in `src/tests/`.
+
+A shared file imports a module that each platform implements without the suffix, as in `@/core/state/persistent/storage`. Each build resolves its own suffix.
+
+Hooks and services are shared by default. When one needs something only a platform can do (HTTP, sockets, storage, app focus, keyboard shortcuts), put that one thing behind a module each platform implements and keep the rest shared.
+
+Web, mobile and desktop code each import their own and shared files, and shared code imports shared files only. Such a shared import is allowed when both a web and a mobile file exist. The check reads the platform from the UI platform directory or file suffix of both the importer and its target.
+
+The entry flow is `main.web.tsx → App.web.tsx → router.web.tsx → screens/<feature>/ui/web/`. These entry files live directly under `src/`. `App.web.tsx` composes app providers and mounts the router behind `AuthGate`, which composes the authentication and workspace views from `core/layouts/auth/`.
 
 ```mermaid
 flowchart TB
-  main["main.tsx"] --> app["App.tsx<br/>app providers"]
-  app --> gate["AuthGate<br/>modules/auth/ui"]
-  gate --> router["router.tsx<br/>routes, lazy imports"]
-  router --> pages["src/pages/<br/>one folder per area"]
+  main["main.web.tsx"] --> app["App.web.tsx<br/>app providers"]
+  app --> gate["AuthGate<br/>core/layouts/auth"]
+  gate --> router["router.web.tsx<br/>routes, lazy imports"]
+  router --> pages["src/screens/<feature>/ui/web/"]
   pages --> moduleUi["Module UI"]
   pages --> moduleHooks["Module hooks<br/>read state, run operations"]
 ```
 
-- Give every top-level page area a folder under `src/pages/`. Use `page.tsx` for a parent screen, as in `pages/chat/page.tsx`. Group related route screens under their area, as in `pages/settings/`.
+- Give every top-level page area a folder under `src/screens/`, with a subdirectory under `ui/` for each supported platform. Name parent screens `screen.tsx`, as in `screens/chat/ui/web/screen.tsx`. Group settings routes under `screens/settings/ui/<platform>/`.
 - Keep pages focused on route parameters, layout, and choosing which module UI to render. Use module hooks to read state and invoke feature operations.
-- Add or update the route and its lazy import in `src/router.tsx` when you add or move a page. Keep feature UI and business logic in the owning module.
+- Add or update the route and its lazy import in `src/router.web.tsx` when you add or move a page. Keep feature UI and business logic in the owning module.
+- Web route entry points are `screen.tsx` files and files that export a component whose name ends in `Page`. Register them as lazy route components in the web router.
 
 ## Modules
 
@@ -66,18 +95,18 @@ flowchart TB
 
 Solid arrows are the direction imports may go. Red dashed arrows ending in ✗ are shortcuts the check rejects. `models/` and `constants/` can be imported from every layer.
 
-| Layer                   | What belongs there                                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `ui/`                   | Preact markup and effects tied to a component's own rendering or lifecycle. Use `.tsx` files.                                         |
-| `hooks/`                | `use*` interfaces that expose services and state to pages and components.                                                             |
-| `services/`             | Stateless business rules, formatting, and transformations. Group related operations under the service that owns that responsibility.  |
-| `state/`                | Stores, contexts, providers, stateful commands, and browser persistence. Use folders such as `memory/` or `persistent/` when helpful. |
-| `transport/`            | HTTP and WebSocket clients that handle the backend contract.                                                                          |
-| `models/`, `constants/` | Feature types, interfaces, and constants.                                                                                             |
-| `tests/`                | Tests organized by the layer they cover.                                                                                              |
+| Layer                   | What belongs there                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `ui/`                   | Reusable React components and effects tied to their rendering or lifecycle. Use `.tsx` files.                                        |
+| `hooks/`                | `use*` interfaces that expose services and state to pages and components.                                                            |
+| `services/`             | Stateless business rules, formatting, and transformations. Group related operations under the service that owns that responsibility. |
+| `state/`                | Stores, contexts, providers, stateful commands, and browser persistence.                                                             |
+| `transport/`            | HTTP and WebSocket clients that handle the backend contract.                                                                         |
+| `models/`, `constants/` | Feature types, interfaces, and constants.                                                                                            |
+| `tests/`                | Tests for the owning feature.                                                                                                        |
 
 - Access services, state, and transport from UI through hooks. For example, `useTextFormat()` exposes operations grouped in `textFormatService`. Use a service for stateless helpers and keep the module layers free of `utils/`.
-- Keep services free of mutable state, Preact, and Zustand. Place HTTP calls in transport and call the transport client from the service. Put browser storage access and context creation in `state/`.
+- Keep services free of mutable state, React, and Zustand. Place HTTP calls in transport and call the transport client from the service. Put browser storage access and context creation in `state/`.
 - Keep module state private to its owner. Expose a hook for consumers that need to read or act on it. Put a store in `core/state/` when multiple modules share ownership.
 - Scaffold new modules with `npm run new-module -- <name>`. Keep the module README current with state ownership, persistence, the interfaces it exposes, and links to user documentation under `docs/`.
 
@@ -108,6 +137,64 @@ flowchart TB
   linkStyle 4,5 stroke:#d73a4a,stroke-width:2px
 ```
 
-`core/` never imports a module, and one module reaches another through its hooks, never its `state/`.
+Shared core layers never import feature modules. A module uses another module through its hooks, models, or constants.
+
+## UI trees
+
+The ui tree is the design every platform builds its screens from. It is written by hand in [`ui/tree/`](ui/tree/), and web, mobile and desktop all follow it. When the design changes, change the tree first, then make each platform match it.
+
+```sh
+npm run check:ui
+```
+
+To change the design:
+
+1. Edit the tree in [`ui/tree/`](ui/tree/).
+2. Run `npm run check:ui`. Each line it prints names a file and what to change there: a file to add, an import to add or remove, or a screen that does not belong on that platform.
+3. Change the code, or ask a coding agent to, until the check passes on every platform. For a missing file, start from the same file on another platform.
+
+When the check fails and the design has not changed, fix the code, not the tree. Coding agents change the tree only when asked to.
+
+The tree starts at the screens. What wraps them is not part of it, such as web's `AuthGate` and sign-in form in `core/layouts/auth/` and the settings layouts the router mounts.
+
+The tree is three JSON files, laid out like `src/`:
+
+| File           | Lists                        | Shape                                      |
+| -------------- | ---------------------------- | ------------------------------------------ |
+| `screens.json` | Screens, by feature          | `{ "<feature>": { "<screen>": entry } }`   |
+| `modules.json` | Module components, by module | `{ "<module>": { "<component>": entry } }` |
+| `core.json`    | Core components, by layer    | `{ "<layer>": { "<component>": entry } }`  |
+
+An entry's place in the tree names its file, without the platform folder or suffix and without `.tsx`, so one entry covers every platform. `screens.json › settings › audit` is `screens/settings/ui/<platform>/audit.tsx`, `modules.json › chat › composer/AttachButton` is `modules/chat/ui/<platform>/composer/AttachButton.tsx`, and `core.json › layouts › chat/ChatComposer` is `core/layouts/chat/ChatComposer.<platform>.tsx`.
+
+An entry has two optional fields:
+
+- `imports` names the components the file imports, in any order. A component's name is the last part of its key, such as `AttachButton`, and is unique across `modules.json` and `core.json`.
+- `platforms` marks an entry that only some platforms have. An entry without it is shared, and every platform must have it.
+
+```json
+{
+  "settings": {
+    "audit": { "imports": ["AuditLogSettings", "SettingsNotice"] }
+  },
+  "auth": {
+    "Welcome": { "platforms": ["mobile"] }
+  }
+}
+```
+
+List a component once, under the folder its file is in, even when several components use it. Each of them names it in its own `imports`. Only component (`.tsx`) imports belong in the tree, so leave out hooks, services and type-only imports. Mobile's HTML-shaped primitives (`core/ui/mobile/Dom.tsx` and `Ico.tsx`) and the icon set (`core/ui/<platform>/icons.tsx`) are not components and are left out: what they import counts as imported by the component that uses them.
+
+To add a screen or component, add its entry and name it in its parent's `imports`. The check then asks for its file on every platform it belongs on. To move or rename a file, move or rename its entry and update every `imports` that names it.
+
+The check first reads the tree and fails on an unknown field, a repeated component name, a name in `imports` that is not in the tree, or a component that nothing imports. Then, for each platform, it fails when:
+
+- a screen the platform should have has no file, or the platform has a screen file the tree does not give it;
+- a component reached from the platform's screens through `imports` has no file;
+- a file does not import exactly the components its entry lists for the platform;
+- the platform has a file for an entry that `platforms` gives only to other platforms;
+- a `.tsx` file is empty: it only imports or re-exports another file (`export { default } from "…"`) and renders nothing itself. Write the component out, or delete the file.
+
+It checks web and mobile. Add `-- --platform web` to check one platform. Desktop is skipped until the desktop app starts; add `"desktop"` to `DEFAULT_PLATFORMS` in `ui/checkTree.ts` then. Run the check beside `npm run check:architecture` after editing any screen, UI component or the tree.
 
 See the [frontend source guide](../../../frontend/src/README.md) for local setup and links to feature documentation.

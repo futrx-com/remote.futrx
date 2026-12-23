@@ -248,6 +248,11 @@ func TestUpgradeAllSeparatesSetupRepairFromInfrastructureFailure(t *testing.T) {
 	}
 }
 
+type repairedApplications func(context.Context, string) error
+
+func (f repairedApplications) ProjectReady(ctx context.Context, id string, _ bool) { _ = f(ctx, id) }
+func (repairedApplications) ProjectStopping(string)                                {}
+
 func TestUpgradeDefersApplicationsUntilSetupRepairIsVerified(t *testing.T) {
 	ctx := context.Background()
 	repo := newUpgradeTestRepository(2)
@@ -268,11 +273,12 @@ func TestUpgradeDefersApplicationsUntilSetupRepairIsVerified(t *testing.T) {
 		restored = append(restored, id)
 		return nil
 	}
-	projects.SetContainerRestorer(restore)
 	upgraded, skipped, setupFailed, failed, err := upgradeAll(ctx, projects, lifecycle, false, false, newProgressWriter(""), nil, restore)
 	if err != nil || upgraded != 2 || skipped != 0 || setupFailed != 1 || failed != 0 || !slices.Equal(restored, []string{"0001"}) {
 		t.Fatalf("upgrade result: upgraded=%d skipped=%d setup=%d failed=%d restored=%v err=%v", upgraded, skipped, setupFailed, failed, restored, err)
 	}
+	// The offline command owns restoration until the server takes over.
+	projects.SetApplicationRecovery(repairedApplications(restore))
 	repaired = true
 	meta, err := projects.VerifySetup(ctx, "0000")
 	if err != nil || meta.Status != project.StatusRunning || meta.SetupFailed || !slices.Equal(restored, []string{"0001", "0000"}) {

@@ -1,4 +1,5 @@
-import { useState } from "preact/hooks";
+import type { SyntheticEvent } from "react";
+import { useState } from "react";
 import type { AppApplication } from "@/modules/applications/models/application.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { prepareInstallRequest } from "@/modules/applications/services/prepareInstallRequest.ts";
@@ -15,8 +16,8 @@ export function useApplicationInstallForm(
   const [err, setErr] = useState<string | null>(null);
   const [requested, setRequested] = useState(false);
 
-  const submit = async (event: Event) => {
-    event.preventDefault();
+  const submit = async (event?: Pick<SyntheticEvent, "preventDefault">) => {
+    event?.preventDefault();
     if (busy) return;
     setBusy(true);
     setErr(null);

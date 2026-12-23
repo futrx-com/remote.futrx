@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import { chatJumpRequestStore } from "@/core/state/memory/chatJumpRequestStore.ts";
 
 /** The pending request to open `chatId` at a message, kept current. */

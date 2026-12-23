@@ -1,11 +1,11 @@
 import { useStore } from "zustand";
-import { useMemo } from "preact/hooks";
+import { useMemo } from "react";
 import type {
   ExtensionContribution,
   ExtensionSlotContext,
   ExtensionSlotName,
 } from "@/modules/applications/models/extension.ts";
-import { extensionStore } from "@/modules/applications/state/memory/extensionStore.ts";
+import { extensionStore } from "@/modules/applications/state/extensionStore.ts";
 import { visibleExtensionContributions } from "@/modules/applications/services/extensionContributionState.ts";
 
 const NO_CONTRIBUTIONS: ExtensionContribution[] = [];

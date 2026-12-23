@@ -1,0 +1,36 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "paths": { "@/*": ["../../src/*"] },
+    "moduleSuffixes": [".web", ""]
+  },
+  "include": [
+    "../../src",
+    "../../scripts",
+    "../../../.development/guardrails/frontend",
+    "./vite.config.ts",
+    "../../vite.config.ts"
+  ],
+  "exclude": [
+    "../../src/core/ui/mobile",
+    "../../src/core/ui/desktop",
+    "../../src/modules/*/ui/mobile",
+    "../../src/modules/*/ui/desktop",
+    "../../src/screens/*/ui/mobile",
+    "../../src/screens/*/ui/desktop",
+    "../../src/**/*.mobile.ts",
+    "../../src/**/*.mobile.tsx",
+    "../../src/**/*.desktop.ts",
+    "../../src/**/*.desktop.tsx"
+  ]
+}

@@ -244,6 +244,11 @@ func combineSignInMethod(base auth.SignInMethod, usedRecoveryCode bool) auth.Sig
 			return auth.SignInMethodPasswordRecoveryCode
 		}
 		return auth.SignInMethodPasswordTOTP
+	case auth.SignInMethodApple:
+		if usedRecoveryCode {
+			return auth.SignInMethodAppleRecoveryCode
+		}
+		return auth.SignInMethodAppleTOTP
 	case auth.SignInMethodGoogle:
 		if usedRecoveryCode {
 			return auth.SignInMethodGoogleRecoveryCode

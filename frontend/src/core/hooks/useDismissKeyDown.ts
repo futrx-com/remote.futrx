@@ -1,4 +1,5 @@
-import { useCallback } from "preact/hooks";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback } from "react";
 import { shortcutService } from "@/core/services/shortcutService.ts";
 
 /**
@@ -6,11 +7,11 @@ import { shortcutService } from "@/core/services/shortcutService.ts";
  * closes and whether the event keeps bubbling to enclosing surfaces.
  */
 export function useDismissKeyDown(
-  onDismiss: (event: KeyboardEvent) => void,
-): (event: KeyboardEvent) => void {
+  onDismiss: (event: ReactKeyboardEvent) => void,
+): (event: ReactKeyboardEvent) => void {
   return useCallback(
-    (event: KeyboardEvent) => {
-      if (shortcutService.isDismiss(event)) onDismiss(event);
+    (event: ReactKeyboardEvent) => {
+      if (shortcutService.isDismiss(event.nativeEvent)) onDismiss(event);
     },
     [onDismiss],
   );

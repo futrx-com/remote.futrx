@@ -64,7 +64,23 @@ func (s *Store) List(ctx context.Context, email string) ([]push.Subscription, er
 	if err != nil {
 		return nil, err
 	}
-	return record.Subscriptions, nil
+	active := record.Subscriptions[:0]
+	for _, device := range record.Subscriptions {
+		if device.IsExpo() {
+			owner, err := os.ReadFile(s.expoOwnerPath(device.Endpoint))
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			if string(owner) != push.NormalizeEmail(email) {
+				continue
+			}
+		}
+		active = append(active, device)
+	}
+	return active, nil
 }
 
 // Save stores subscription for the user, replacing the one with the same
@@ -96,7 +112,13 @@ func (s *Store) Save(ctx context.Context, email string, subscription push.Subscr
 	sort.SliceStable(record.Subscriptions, func(i, j int) bool {
 		return record.Subscriptions[i].CreatedAt < record.Subscriptions[j].CreatedAt
 	})
-	return s.write(email, record)
+	if err := s.write(email, record); err != nil {
+		return err
+	}
+	if subscription.IsExpo() {
+		return corestorage.ReplaceFile(s.expoOwnerPath(subscription.Endpoint), []byte(record.Email), corestorage.FileMode)
+	}
+	return nil
 }
 
 // Delete removes the user's subscription with endpoint, and the user's file
@@ -237,4 +259,11 @@ func (s *Store) path(email string) (string, error) {
 	}
 	sum := sha256.Sum256([]byte(normalized))
 	return filepath.Join(s.root, "sha256-"+hex.EncodeToString(sum[:])+".json"), nil
+}
+
+// Expo tokens are installation-wide. Only the most recently registered account
+// on this server can receive notifications at a given token.
+func (s *Store) expoOwnerPath(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return filepath.Join(s.root, "expo-owner-"+hex.EncodeToString(sum[:]))
 }

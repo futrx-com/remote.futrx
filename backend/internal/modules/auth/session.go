@@ -8,5 +8,5 @@ type SignInMethod string
 // UsedRecoveryCode reports whether m is a sign-in completed with a recovery
 // code.
 func (m SignInMethod) UsedRecoveryCode() bool {
-	return m == SignInMethodPasswordRecoveryCode || m == SignInMethodGoogleRecoveryCode
+	return m == SignInMethodPasswordRecoveryCode || m == SignInMethodGoogleRecoveryCode || m == SignInMethodAppleRecoveryCode
 }

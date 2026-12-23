@@ -33,6 +33,9 @@ const MaxRequestBytes = 1 << 16
 const (
 	SignInMethodPassword             = "password"
 	SignInMethodGoogle               = "google"
+	SignInMethodApple                = "apple"
+	SignInMethodAppleTOTP            = "apple+totp"
+	SignInMethodAppleRecoveryCode    = "apple+recovery-code"
 	SignInMethodPasswordTOTP         = "password+totp"
 	SignInMethodGoogleTOTP           = "google+totp"
 	SignInMethodPasswordRecoveryCode = "password+recovery-code"
@@ -113,4 +116,12 @@ const SharePassDomain = "share-pass.v1"
 const (
 	SessionsDir  = "sessions"
 	TwoFactorDir = "twofactor"
+)
+
+// Apple OAuth endpoints, cookie scope, and sign-in attempt lifetime.
+const (
+	AppleIssuer       = "https://appleid.apple.com"
+	AppleStateCookie  = "__Secure-remote_apple_state"
+	AppleCallbackPath = "/auth/apple/callback"
+	AppleAttemptTTL   = 10 * time.Minute
 )

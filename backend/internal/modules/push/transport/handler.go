@@ -31,8 +31,9 @@ type configResponse struct {
 // subscriptionRequest mirrors the shape of PushSubscription.toJSON() so the
 // browser can post its subscription unmodified.
 type subscriptionRequest struct {
-	Endpoint string `json:"endpoint"`
-	Keys     struct {
+	Transport string `json:"transport,omitempty"`
+	Endpoint  string `json:"endpoint"`
+	Keys      struct {
 		P256dh string `json:"p256dh"`
 		Auth   string `json:"auth"`
 	} `json:"keys"`
@@ -111,6 +112,7 @@ func (h *Handler) handleSubscriptions(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err := h.service.Subscribe(r.Context(), caller, push.Subscription{
+			Transport: body.Transport,
 			Endpoint:  body.Endpoint,
 			P256dh:    body.Keys.P256dh,
 			Auth:      body.Keys.Auth,
@@ -176,7 +178,18 @@ func (h *Handler) handleTest(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.service.SendTest(r.Context(), caller); err != nil {
+	var body subscriptionEndpointRequest
+	if err := decodeBody(r, &body); err != nil {
+		coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	var err error
+	if body.Endpoint != "" {
+		err = h.service.SendDeviceTest(r.Context(), caller, body.Endpoint)
+	} else {
+		err = h.service.SendTest(r.Context(), caller)
+	}
+	if err != nil {
 		sendPushError(w, err)
 		return
 	}

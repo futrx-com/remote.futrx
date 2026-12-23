@@ -1,4 +1,4 @@
-import { useCallback } from "preact/hooks";
+import { useCallback } from "react";
 import { chatJumpRequestStore } from "@/core/state/memory/chatJumpRequestStore.ts";
 import type { ChatSearchHit } from "@/core/models/conversationSearch.ts";
 

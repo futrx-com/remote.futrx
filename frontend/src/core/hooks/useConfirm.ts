@@ -1,4 +1,4 @@
-import { useContext } from "preact/hooks";
+import { useContext } from "react";
 import { ConfirmContext } from "@/core/state/memory/ConfirmContext.ts";
 import type { ConfirmFn } from "@/core/models/confirm.ts";
 

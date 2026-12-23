@@ -1,4 +1,4 @@
-import { requestJson } from "@/core/transport/http/apiRequest.ts";
+import { requestJson } from "@/core/transport/http/apiRequest";
 import { API_ROUTES } from "@/core/constants/routes.ts";
 import type { HarnessCapabilitiesCatalog } from "@/core/models/harnessCapabilities.ts";
 

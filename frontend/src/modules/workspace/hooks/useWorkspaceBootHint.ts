@@ -1,8 +1,8 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import {
   expectsWorkspace,
   rememberWorkspaceBoot,
-} from "@/modules/workspace/state/persistent/workspaceBootHint.ts";
+} from "@/modules/workspace/state/workspaceBootHint.ts";
 
 export function useWorkspaceBootHint(
   authLoading: boolean,

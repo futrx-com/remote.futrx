@@ -1,83 +1,17 @@
-# Application guide
+# Remote documentation
 
-This documentation maps the complete `remote.futrx` application: how to use every product surface, why it is designed around project-scoped agent computers, who can use each capability, and how requests move through the system.
+Remote is an open-source workspace for AI coding agents that you host on your own server.
 
-![Remote showing an agent conversation beside the running project application](/assets/docs/screenshots/live-preview.webp "One project, one durable workspace, and several ways for a human to inspect agent work.")
+Each project gets its own isolated Linux container with its own files, tools and running apps. You run agents such as Claude Code, Codex and Kimi in it from your device. The work keeps going after you close Remote.
 
-## Choose your path
+- [Quick start](02-quick-start.md) Install Remote and send your first prompt.
+- [User guide](../02-user-guide/README.md) Projects, chats, agents, previews and settings.
+- [Self-hosting](../03-self-hosting/01-install.md) Install, update and look after your server.
+- [Developers](../dev/README.md) Build apps and agent integrations, or work on Remote.
 
-| Reader | Start here |
-| --- | --- |
-| Product user | [User guide](../02-user-guide/README.md) |
-| Server operator | [Deployment and operations](../04-operations/09-deployment-and-operations.md) |
-| Architect or security reviewer | [Philosophy](00-philosophy.md), then [System overview](01-system-overview.md) and the [Threat model](../threat-model.md) |
-| Contributor | [Agent integration guide](../dev/agents/README.md), [API and realtime](../03-platform/08-api-and-realtime.md), [Data and frontend state](../03-platform/07-data-and-frontend-state.md), then the code maps |
+![A Remote project chat where an agent built a web app and started it on port 3000](../assets/screenshots/chat.webp "An agent builds an app in a project and tells you where to preview it.")
 
-## Read in this order
+## Learn the basics
 
-| Document | Covers |
-| --- | --- |
-| [User guide](../02-user-guide/README.md) | Task-oriented walkthroughs, screenshots, daily recipes, troubleshooting, and the complete feature reference |
-| [00-philosophy.md](00-philosophy.md) | Product doctrine, local-resource model, project and provider homes, capability and control envelopes, isolation boundaries, invariants, and hardening path |
-| [01-system-overview.md](01-system-overview.md) | Product surfaces, runtime components, and the main end-to-end flow |
-| [02-auth-users-and-access.md](../02-workspaces/02-auth-users-and-access.md) | Admin setup, Google users, provider login, roles, and project access |
-| [03-projects-and-containers.md](../02-workspaces/03-projects-and-containers.md) | Project creation, LXD lifecycle, secrets, sharing, limits, and inspection |
-| [04-chat-and-agents.md](../02-workspaces/04-chat-and-agents.md) | Chats, prompt execution, providers, modes, skills, streaming, fork, and rewind |
-| [05-workspace-tools.md](../02-workspaces/05-workspace-tools.md) | Attachments, files, terminal, Git history, and browser IDE |
-| [06-scheduled-tasks.md](../02-workspaces/06-scheduled-tasks.md) | Optional scheduler application, scoped agent access, same-chat delivery, and recovery |
-| [10-usage-and-cost.md](../02-workspaces/10-usage-and-cost.md) | Token and cost ledger, per-provider accuracy, price table, aggregation API, and rebuild |
-| [06-previews-and-browser.md](../03-platform/06-previews-and-browser.md) | App discovery, HTTPS preview URLs, element inspection, and the Browser application |
-| [07-data-and-frontend-state.md](../03-platform/07-data-and-frontend-state.md) | File-backed persistence, workspace files, entities, and UI state |
-| [08-api-and-realtime.md](../03-platform/08-api-and-realtime.md) | HTTP endpoints, WebSockets, events, and access gates |
-| [09-deployment-and-operations.md](../04-operations/09-deployment-and-operations.md) | Install, proxying, base images, updates, recovery, and security hardening |
-| [Agent integration developer guide](../dev/agents/README.md) | Module factory contract, concrete adapter boundary, parsing, capabilities, authentication, provisioning, and adding a provider |
-
-## Cross-cutting references
-
-| Document | Covers |
-| --- | --- |
-| [../threat-model.md](../threat-model.md) | STRIDE threat model per trust boundary, with mitigations and residual gaps |
-| [../known-limitations.md](../known-limitations.md) | Current scaling, operational, and functional constraints |
-| [../dev/agents/README.md](../dev/agents/README.md) | Complete contributor guide for registering and implementing agent integrations |
-
-## Feature map
-
-```mermaid
-flowchart TD
-    App["remote.futrx"]
-    App --> Identity["Identity and access"]
-    App --> Workspace["AI workspaces"]
-    App --> Tools["Workspace tools"]
-    App --> Runtime["Container runtime"]
-    App --> Ops["Self-hosting operations"]
-
-    Identity --> Admin["Local administrator"]
-    Identity --> Users["Invited Google users"]
-    Identity --> Sharing["Per-project membership"]
-
-    Workspace --> Providers["Claude, Codex, Kimi, Antigravity, other models via Claude Code or Codex"]
-    Workspace --> Chat["Streaming chats"]
-    Workspace --> Skills["Reusable skills"]
-    Workspace --> Schedules["One-time and recurring tasks"]
-
-    Tools --> Files["Files and uploads"]
-    Tools --> Terminal["Interactive terminal"]
-    Tools --> Git["Git history and restore"]
-    Tools --> Browser["IDE and browser views"]
-
-    Runtime --> Projects["One LXD container per project"]
-    Runtime --> Previews["Discovered app ports"]
-    Runtime --> Secrets["Managed environment values"]
-
-    Ops --> Install["Install and HTTPS"]
-    Ops --> Update["App and workspace updates"]
-    Ops --> Recovery["Health and network repair"]
-```
-
-## Scope notes
-
-- The User Guide describes the current UI and notes where the demo differs from the source. It covers features that are implemented.
-- Product screenshots are authentic captures from the July 22, 2026 walkthrough; diagrams explain behavior that a still image cannot prove.
-- One Go process serves the [web app](../../frontend/src/README.md), handles API requests, and keeps WebSocket connections open.
-- Project execution happens in LXD containers; the durable workspace and provider homes live on the host and are bind-mounted into each container.
-- The backend stores metadata in JSON and JSONL files. It does not use a database.
+- [Use apps](03-using-apps.md): add a browser, terminal, file manager and other tools.
+- [How Remote works](04-how-it-works.md): the host, project containers, agents, and what is kept.

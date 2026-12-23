@@ -70,7 +70,7 @@ func TestApplicationWebBrowserIsolation(t *testing.T) {
 	apps := f.apps()
 	platform := http.NewServeMux()
 	apps.RegisterRoutes(platform)
-	authtransport.New(f.auth).RegisterRoutes(platform)
+	authtransport.New(f.auth, nil).RegisterRoutes(platform)
 	newPreviewAccessRoutes(previewaccessservice.New(f.auth, nil)).RegisterRoutes(platform)
 	platform.HandleFunc("/api/private", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {

@@ -9,13 +9,13 @@
 // The hook keeps the lifecycle -- take a place on screen, give it back on the
 // way out -- which is the half a test cannot reach.
 
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef } from "react";
 import { shortcutService } from "@/core/services/shortcutService.ts";
 import {
   NO_DISMISS_CLAIM,
   dismissStackService,
 } from "@/core/state/memory/dismissStackService.ts";
-import { useShortcut } from "@/core/hooks/useShortcut.ts";
+import { useShortcut } from "@/core/hooks/useShortcut";
 
 interface DismissOptions {
   /** Listen only while the surface is on screen; defaults to always. */

@@ -25,15 +25,13 @@ const LAYERS = [
   "models",
   "constants",
 ];
-const ui = ["module-ui", "core-ui", "core-layouts", "pages"];
+const ui = ["module-ui", "core-ui", "core-layouts", "screens"];
 const services = ["module-services", "core-services"];
 const state = ["module-state", "core-state"];
 const transport = ["module-transport", "core-transport"];
 const hooks = ["module-hooks", "core-hooks"];
 const coreTypes = LAYERS.map((name) => `core-${name}`).concat("core-errors");
 const moduleTypes = LAYERS.map((name) => `module-${name}`);
-// `import type` creates no runtime dependency, so only value imports count.
-const value = { kind: "value" };
 
 export default tseslint.config(
   {
@@ -51,15 +49,25 @@ export default tseslint.config(
     languageOptions: { parser: tseslint.parser },
     plugins: { boundaries },
     settings: {
-      "import/resolver": { typescript: { project: "tsconfig.json" } },
+      "import/resolver": {
+        typescript: {
+          project: ["config/web/tsconfig.json", "config/mobile/tsconfig.json"],
+        },
+      },
+      "boundaries/dependency-nodes": [
+        "import",
+        "export",
+        "dynamic-import",
+        "require",
+      ],
       "boundaries/files": [
-        { category: "app-ui", pattern: "src/{main,App}.tsx" },
+        { category: "app-ui", pattern: "src/{main,App}.web.tsx" },
       ],
       "boundaries/elements": [
         ...LAYERS.flatMap(layer),
         { type: "core-errors", pattern: "src/core/errors" },
         { type: "core-layouts", pattern: "src/core/layouts" },
-        { type: "pages", pattern: "src/pages" },
+        { type: "screens", pattern: "src/screens" },
       ],
     },
     rules: {
@@ -91,7 +99,6 @@ export default tseslint.config(
               from: { element: { types: services } },
               disallow: {
                 to: { element: { types: [...state, ...ui, ...hooks] } },
-                dependency: value,
               },
               message:
                 "services hold no state and render nothing; {{ to.element.types.[0] }} is off limits",
@@ -110,7 +117,6 @@ export default tseslint.config(
                     captured: { module: "!{{ from.element.captured.module }}" },
                   },
                 },
-                dependency: value,
               },
               message: "state shared across modules belongs in core/state",
             },
@@ -123,6 +129,7 @@ export default tseslint.config(
     files: [
       "src/core/services/**/*.{ts,tsx}",
       "src/modules/*/services/**/*.{ts,tsx}",
+      "src/screens/**/*.{ts,tsx}",
     ],
     rules: {
       "no-restricted-globals": [
@@ -131,6 +138,11 @@ export default tseslint.config(
           globals: [
             {
               name: "fetch",
+              message:
+                "Put HTTP requests in a transport client and call it from the service.",
+            },
+            {
+              name: "XMLHttpRequest",
               message:
                 "Put HTTP requests in a transport client and call it from the service.",
             },

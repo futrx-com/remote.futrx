@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "react";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 
-export function useDeleteProjectConfirmation({
+export function useDeleteProjectConfirmation<Input extends { focus(): void }>({
   open,
   projectName,
   onClose,
@@ -15,7 +15,7 @@ export function useDeleteProjectConfirmation({
   const [confirmation, setConfirmation] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<Input>(null);
 
   useEffect(() => {
     if (!open) return;

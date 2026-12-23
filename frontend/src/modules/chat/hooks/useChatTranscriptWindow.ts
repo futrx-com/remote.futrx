@@ -4,30 +4,33 @@ import {
   useRef,
   useState,
   type Dispatch,
-  type MutableRef,
-  type StateUpdater,
-} from "preact/hooks";
-import { chatService } from "@/modules/chat/services/chatService.ts";
+  type RefObject,
+  type SetStateAction,
+} from "react";
+import type { ChatSession } from "@/modules/chat/models/chatSession";
 import {
   CHAT_JUMP_CONTEXT_TURNS,
   CHAT_TRANSCRIPT_TURN_PAGE_LIMIT,
-} from "@/core/constants/api.ts";
+} from "@/modules/chat/constants/transcript";
+
 import type { ChatEvent, ChatRenderState } from "@/modules/chat/models/chat.ts";
 import { chatEventStateProjector } from "@/modules/chat/services/chatEventStateProjector.ts";
 
 /** Page the displayed transcript and buffer live events while viewing an older window. */
 export function useChatTranscriptWindow({
+  chatService,
   chatId,
   renderState,
   setRenderState,
   historyGenerationRef,
   historyNeedsRefreshRef,
 }: {
+  chatService: ChatSession;
   chatId: string;
   renderState: ChatRenderState;
-  setRenderState: Dispatch<StateUpdater<ChatRenderState>>;
-  historyGenerationRef: MutableRef<number>;
-  historyNeedsRefreshRef: MutableRef<boolean>;
+  setRenderState: Dispatch<SetStateAction<ChatRenderState>>;
+  historyGenerationRef: RefObject<number>;
+  historyNeedsRefreshRef: RefObject<boolean>;
 }) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [loadingNewer, setLoadingNewer] = useState(false);
@@ -80,6 +83,7 @@ export function useChatTranscriptWindow({
       if (generation === historyGenerationRef.current) setLoadingOlder(false);
     }
   }, [
+    chatService,
     chatId,
     loadingOlder,
     renderState.hasOlder,
@@ -142,6 +146,7 @@ export function useChatTranscriptWindow({
       }
     },
     [
+      chatService,
       chatId,
       historyGenerationRef,
       historyNeedsRefreshRef,
@@ -177,7 +182,14 @@ export function useChatTranscriptWindow({
     } finally {
       if (generation === historyGenerationRef.current) setLoadingNewer(false);
     }
-  }, [chatId, historyGenerationRef, loadingNewer, reattach, setRenderState]);
+  }, [
+    chatService,
+    chatId,
+    historyGenerationRef,
+    loadingNewer,
+    reattach,
+    setRenderState,
+  ]);
 
   return {
     loadingOlder,

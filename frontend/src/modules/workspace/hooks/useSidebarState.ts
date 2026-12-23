@@ -1,7 +1,7 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import { sidebarPreferenceService } from "@/modules/workspace/state/persistent/sidebarPreferenceService.ts";
+import { sidebarPreferenceService } from "@/modules/workspace/state/sidebarPreferenceService.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 
 export function useSidebarState(
@@ -15,6 +15,10 @@ export function useSidebarState(
   );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
     sidebarPreferenceService.readCollapsed(),
+  );
+
+  const [dismissedNotices, setDismissedNotices] = useState(() =>
+    sidebarPreferenceService.readDismissedNotices(),
   );
 
   useDismissShortcut(onClose, { enabled: open });
@@ -51,7 +55,14 @@ export function useSidebarState(
     setSidebarCollapsed((current) => !current);
   }
 
+  function dismissNotice(kind: "core" | "apps", version: string) {
+    setDismissedNotices((current) => ({ ...current, [kind]: version }));
+    sidebarPreferenceService.writeDismissedNotice(kind, version);
+  }
+
   return {
+    dismissedNotices,
+    dismissNotice,
     collapsed,
     toggleCollapsed,
     sidebarCollapsed,
