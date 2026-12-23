@@ -243,6 +243,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		}
 	}
 	projectService := openProjects.With(
+		projectservice.WithLifecycleContext(ctx),
 		projectservice.WithStoreWrapper(func(repo projectservice.Repository) projectservice.Repository {
 			return notifyingProjectRepository{Repository: repo, workspace: workspace}
 		}),

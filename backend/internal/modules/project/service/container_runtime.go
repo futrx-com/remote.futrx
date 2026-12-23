@@ -14,6 +14,7 @@ import (
 // containerRuntime owns project container transitions and setup repair. Every
 // path that can change the run state shares its per-project lock.
 type containerRuntime struct {
+	lifecycleCtx       context.Context
 	repo               Repository
 	secrets            *secretStore
 	containerLifecycle ContainerLifecycle
@@ -29,6 +30,48 @@ type containerRuntime struct {
 	runState          keyedMutex
 	containerRestorer func(context.Context, string) error
 	containerUpgrader func(context.Context, string)
+}
+
+// WithLifecycleContext binds project startup and application recovery to the
+// server lifetime. Independent callers of New default to a background context.
+func WithLifecycleContext(ctx context.Context) Option {
+	return func(s *Service) { s.lifecycleCtx = ctx }
+}
+
+// waitForLifecycle admits work only for a live waiter. Once admitted the
+// worker owns the project lock until it finishes, even if the caller leaves.
+func (s *containerRuntime) waitForLifecycle(ctx context.Context, id project.ID, work func() (project.Meta, error)) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
+	}
+	unlock, err := s.runState.lockContext(ctx, id)
+	if err != nil {
+		return project.Meta{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		unlock()
+		return project.Meta{}, err
+	}
+	if err := s.lifecycleCtx.Err(); err != nil {
+		unlock()
+		return project.Meta{}, err
+	}
+	var meta project.Meta
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer unlock()
+		meta, err = work()
+	}()
+	select {
+	case <-ctx.Done():
+		return project.Meta{}, ctx.Err()
+	case <-done:
+		if ctx.Err() != nil {
+			return project.Meta{}, ctx.Err()
+		}
+		return meta, err
+	}
 }
 
 // SetContainerRestorer attaches optional application recovery after a missing
@@ -115,11 +158,14 @@ func (s *containerRuntime) SetSetupRepair(ctx context.Context, id project.ID, re
 // VerifySetup checks the repair in the current container and restores installed
 // applications. It neither recreates nor restarts a container.
 func (s *containerRuntime) VerifySetup(ctx context.Context, id project.ID) (project.Meta, error) {
-	if !project.ValidID(id) {
-		return project.Meta{}, project.ErrInvalidID
-	}
-	unlock := s.runState.lock(id)
-	defer unlock()
+	return s.waitForLifecycle(ctx, id, func() (project.Meta, error) {
+		return s.verifySetupLocked(ctx, id)
+	})
+}
+
+// verifySetupLocked lets the caller cancel verification. Once verification
+// passes the project owns recovery, even if the repair chat ends.
+func (s *containerRuntime) verifySetupLocked(ctx context.Context, id project.ID) (project.Meta, error) {
 	if err := ctx.Err(); err != nil {
 		return project.Meta{}, err
 	}
@@ -165,7 +211,7 @@ func (s *containerRuntime) VerifySetup(ctx context.Context, id project.ID) (proj
 		return s.setStartError(ctx, id, errors.New("container stopped during setup verification"))
 	}
 	if s.containerRestorer != nil {
-		if err := s.containerRestorer(ctx, string(id)); err != nil {
+		if err := s.containerRestorer(s.lifecycleCtx, string(id)); err != nil {
 			if ctx.Err() != nil {
 				return m, ctx.Err()
 			}
@@ -273,7 +319,7 @@ func (s *containerRuntime) startLocked(ctx context.Context, id project.ID) (proj
 		// Start also recovers projects left in error by an earlier upgrade. It
 		// retries setup in the existing container, then restores installed apps.
 		if (state == project.ContainerStateMissing || m.Status == project.StatusError) && s.containerRestorer != nil {
-			if err := s.containerRestorer(ctx, string(id)); err != nil {
+			if err := s.containerRestorer(s.lifecycleCtx, string(id)); err != nil {
 				meta, startErr := s.setStartError(ctx, id, fmt.Errorf("restore applications: %w", err))
 				return meta, converged, startErr
 			}
@@ -281,7 +327,7 @@ func (s *containerRuntime) startLocked(ctx context.Context, id project.ID) (proj
 		// A restored container was just reinstalled in full; a running one has
 		// been up all along and was brought current when Remote started.
 		if s.containerUpgrader != nil && state != project.ContainerStateMissing && state != project.ContainerStateRunning {
-			go s.containerUpgrader(context.WithoutCancel(ctx), string(id))
+			go s.containerUpgrader(s.lifecycleCtx, string(id))
 		}
 	}
 	meta, err := s.setSetupComplete(ctx, id)

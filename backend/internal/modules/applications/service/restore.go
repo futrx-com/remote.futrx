@@ -26,6 +26,10 @@ func (r *restorer) project(ctx context.Context, projectID string) error {
 	}
 	var failures []error
 	for _, snapshot := range instances {
+		if err := ctx.Err(); err != nil {
+			failures = append(failures, err)
+			break
+		}
 		if snapshot.Status != applications.StatusRunning && snapshot.Status != applications.StatusError {
 			continue
 		}
@@ -70,7 +74,9 @@ func (r *restorer) instance(ctx context.Context, instanceID string) error {
 			recordProvisioning(&inst, application)
 			err = r.inventory.saveStatus(ctx, &inst, applications.StatusRunning, "")
 		}
-		if err != nil {
+		// Shutdown interrupts recovery for the whole project. Preserve the
+		// installed copy so the next restore can try it again.
+		if err != nil && ctx.Err() == nil {
 			_ = r.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
 		}
 	}

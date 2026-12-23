@@ -55,6 +55,9 @@ func (u *upgrader) instance(
 	unlock := u.inventory.locks.lock(instanceID)
 	defer unlock()
 
+	if ctx.Err() != nil {
+		return UpgradeOutcome{}, false
+	}
 	inst, application, err := u.inventory.load(ctx, instanceID)
 	if err != nil || inst.ApplicationID != applicationID || inst.Status == applications.StatusStopped {
 		return UpgradeOutcome{}, false
@@ -72,7 +75,10 @@ func (u *upgrader) instance(
 	}
 	if err := u.reinstall(ctx, application, &inst); err != nil {
 		outcome.Error = err.Error()
-		_ = u.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
+		// A canceled upgrade retains its previous version for the next pass.
+		if ctx.Err() == nil {
+			_ = u.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
+		}
 	}
 	return outcome, true
 }

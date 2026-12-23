@@ -34,7 +34,10 @@ the end-to-end design is in the
   (`UpgradeOutdated`, running containers only), and when its project container
   comes back (`UpgradeProject`). `RestoreProject` reprovisions running copies
   after a project's container was replaced. It retries unfinished upgrades
-  that failed against the old container. The 0.50.0 migration stages file
+  that failed against the old container. The project service owns the lifetime
+  of these operations. Canceling a chat leaves them running. If shutdown
+  interrupts recovery, the affected copy retains its previous status and
+  version for retry. The 0.50.0 migration stages file
   checks for affected instances with the package store. When their container
   becomes available, the installer runs the pending migration before checking
   managed files. The release inventory belongs to the offline command.
