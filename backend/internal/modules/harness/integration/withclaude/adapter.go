@@ -18,10 +18,12 @@ import (
 // Adapter is the RemoteHarnessAdapter of Claude Code with one vendor's
 // models; its Preparer, which picks the run's model among the vendor's;
 // its KeyValidator; and its ContextExporter for handoffs. It checks keys
-// with client, or a default one when nil.
+// and reads the vendor's model list with client, or a default one when
+// nil, and keeps the models offered to each key in offered.
 type Adapter struct {
-	vendor vendor
-	client *http.Client
+	vendor  vendor
+	client  *http.Client
+	offered *offeredModels
 }
 
 // quotaAdapter is the Adapter of a vendor with plan limits Remote reads,
@@ -41,7 +43,7 @@ var (
 // newAdapter returns v's adapter, checking keys with client: with a
 // QuotaReader when the vendor has plan limits Remote reads.
 func newAdapter(v vendors.Vendor, client *http.Client) adapter.RemoteHarnessAdapter {
-	base := Adapter{vendor: vendor{v}, client: client}
+	base := Adapter{vendor: vendor{v}, client: client, offered: newOfferedModels(vendor{v}, client)}
 	if v.Quota != nil {
 		return quotaAdapter{base}
 	}
@@ -64,7 +66,7 @@ func (a Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Laun
 	if err != nil {
 		return adapter.LaunchSpec{}, err
 	}
-	spec.Env = append(spec.Env, modelEnvironment(a.vendor.model(run.Request.Model))...)
+	spec.Env = append(spec.Env, modelEnvironment(a.offered.model(run.Request.Model))...)
 	return spec, nil
 }
 
@@ -78,11 +80,11 @@ func (Adapter) ClassifyFailure(failure adapter.Failure) error {
 	return claude.Adapter{}.ClassifyFailure(failure)
 }
 
-// Capabilities lists the vendor's models, the first by default, with
-// Claude Code's default and plan modes. Without a key the same list is a
-// fallback, with a warning and ErrNoKey.
-func (a Adapter) Capabilities(_ context.Context, login adapter.Login) (service.Capabilities, error) {
-	offered := a.vendor.models()
+// Capabilities lists the models the vendor offers the login's key, the
+// first by default, with Claude Code's default and plan modes. Without a
+// key the catalog's models are a fallback, with a warning and ErrNoKey.
+func (a Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.Capabilities, error) {
+	offered := a.offered.forKey(ctx, login.Keys[tokenVariable])
 	models := make([]service.ModelCapability, len(offered))
 	for index, model := range offered {
 		models[index] = model.Capability(a.vendor.Label, index == 0)
@@ -99,11 +101,11 @@ func (a Adapter) Capabilities(_ context.Context, login adapter.Login) (service.C
 	return caps, nil
 }
 
-// Prepare picks the run's model among the vendor's, the first when it
-// names another, and drops the effort and service tier, which are Claude
-// models' settings.
-func (a Adapter) Prepare(_ context.Context, run adapter.Run, _ adapter.Login) (adapter.Preparation, error) {
-	run.Request = a.resolve(run.Request)
+// Prepare picks the run's model among the ones the vendor offers the
+// login's key, the first when it names another, and drops the effort and
+// service tier, which are Claude models' settings.
+func (a Adapter) Prepare(ctx context.Context, run adapter.Run, login adapter.Login) (adapter.Preparation, error) {
+	run.Request = a.resolve(a.offered.forKey(ctx, login.Keys[tokenVariable]), run.Request)
 	return adapter.Preparation{Run: run}, nil
 }
 
@@ -124,18 +126,18 @@ func (a Adapter) ValidateKey(ctx context.Context, _ string, keys map[string]stri
 
 // ExportContext reads or compacts a session for a handoff as Claude's
 // adapter does, in the run's container, with the request's model picked
-// among the vendor's.
+// among the ones the vendor offers the login's key.
 func (a Adapter) ExportContext(ctx context.Context, req service.RunRequest, login adapter.Login) (adapter.ContextExport, error) {
 	if login.Machine == nil {
 		return adapter.ContextExport{}, ErrProjectRequired
 	}
-	return claude.Adapter{}.ExportContext(ctx, a.resolve(req), login)
+	return claude.Adapter{}.ExportContext(ctx, a.resolve(a.offered.forKey(ctx, login.Keys[tokenVariable]), req), login)
 }
 
-// resolve returns req running the vendor's model it names, or the
-// vendor's first, without an effort or service tier.
-func (a Adapter) resolve(req service.RunRequest) service.RunRequest {
-	req.Model = a.vendor.model(req.Model).ID
+// resolve returns req running the model of offered it names, or the
+// first, without an effort or service tier.
+func (a Adapter) resolve(offered []vendors.Model, req service.RunRequest) service.RunRequest {
+	req.Model = vendors.Pick(offered, req.Model).ID
 	req.Preferences.ReasoningEffort = ""
 	req.Preferences.ServiceTier = ""
 	return req

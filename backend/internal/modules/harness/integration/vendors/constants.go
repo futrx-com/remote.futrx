@@ -24,3 +24,22 @@ const (
 	miniMaxTokenPlanURL = "https://api.minimax.io/v1/token_plan/remains"
 	maxTokenPlanBytes   = 1 << 20
 )
+
+// A model list is read in pages of modelListPageSize models, at most
+// maxModelListPages of them, each reply up to maxModelListBytes, and keeps
+// the newest releasesPerFamily versions of each model family: the newest
+// for the default and the one before for organizations that cannot use the
+// newest yet.
+const (
+	modelListPageSize = 1000
+	maxModelListPages = 10
+	maxModelListBytes = 8 << 20
+	releasesPerFamily = 2
+)
+
+// OpenRouter's model list starts each Anthropic model's name with
+// openRouterLabelPrefix and names image input imageModality.
+const (
+	openRouterLabelPrefix = "Anthropic: "
+	imageModality         = "image"
+)
