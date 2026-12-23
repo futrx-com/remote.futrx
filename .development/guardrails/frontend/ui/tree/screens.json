@@ -1,7 +1,10 @@
 {
+  "connect": {
+    "screen": { "platforms": ["desktop"] }
+  },
   "chat": {
     "screen": {
-      "platforms": ["web", "desktop"],
+      "platforms": ["web"],
       "imports": ["ChatContainer", "ChatSkeleton", "NoChatSelected"]
     }
   },

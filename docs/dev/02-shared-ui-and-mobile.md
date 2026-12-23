@@ -40,7 +40,7 @@ npm run lint
 npm test
 ```
 
-`check:ui` covers web and mobile only. Desktop is skipped until the desktop app starts; then add `"desktop"` to `DEFAULT_PLATFORMS` in [`checkTree.ts`](../../.development/guardrails/frontend/ui/checkTree.ts).
+`check:ui` covers web, mobile and desktop. Desktop has only the entries that name it, because its app shows the web UI. See the [desktop app](03-desktop-app.md).
 
 ## Seeing it in a browser
 
@@ -57,8 +57,8 @@ The preview is at `https://<slug>--8081.dev.<installation-host>/`, where `<slug>
 
 Both platforms pass `npm run check:ui` with these entries in the tree:
 
-- **Shared:** every component in `modules.json` that used to be marked `["web", "desktop"]`, which includes the whole chat composer, `AppUpdates`, `AccountSelection` and `HarnessRunSettings`. The mobile composer lives in `modules/chat/ui/mobile/composer/` and is assembled by `core/layouts/chat/ChatComposer.mobile.tsx`.
-- **Still platform-limited:** `ThreadHeader`, `WorkspaceActions` and `chat/screen` are `["web", "desktop"]`; mobile gets its chat through `workspace/Workspace` instead. Mobile-only entries are `Controls`, `Workspace`, `AppDrawer`, `ProjectTools`, `Transcript`, `FindResults`, `RunMotion`, `Welcome`, the auth `screen`, and nothing in the workspace sidebar. The sidebar is shared: `ChatRow`, `RowMenu`, `ChatStatusIndicators`, `ProjectGroup`, `SearchBar`, `FilterPanel` (with its `FilterSection`, `MultiSelectList`, `DateRangeControl` and `ActiveFilterChips`), `SidebarSearchResults`, `SearchResultRow`, `SidebarMessageResults`, `SidebarEmptyState`, `SidebarSkeleton`, `RecentChats`, `AccountMenu` and `UpdateNotice`. `Sidebar` is shared too. Both platforms import the same components, including `WorkspaceNavigationRail`: web and desktop draw the collapsed icon column, and mobile's file renders nothing because a phone's sidebar is a drawer with no collapsed state (the same way mobile's `ExtensionSlot` renders nothing).
+- **Shared:** every component in `modules.json` that used to be marked `["web"]`, which includes the whole chat composer, `AppUpdates`, `AccountSelection` and `HarnessRunSettings`. The mobile composer lives in `modules/chat/ui/mobile/composer/` and is assembled by `core/layouts/chat/ChatComposer.mobile.tsx`.
+- **Still platform-limited:** `ThreadHeader`, `WorkspaceActions` and `chat/screen` are `["web"]`; mobile gets its chat through `workspace/Workspace` instead. Mobile-only entries are `Controls`, `Workspace`, `AppDrawer`, `ProjectTools`, `Transcript`, `FindResults`, `RunMotion`, `Welcome`, the auth `screen`, and nothing in the workspace sidebar. The sidebar is shared: `ChatRow`, `RowMenu`, `ChatStatusIndicators`, `ProjectGroup`, `SearchBar`, `FilterPanel` (with its `FilterSection`, `MultiSelectList`, `DateRangeControl` and `ActiveFilterChips`), `SidebarSearchResults`, `SearchResultRow`, `SidebarMessageResults`, `SidebarEmptyState`, `SidebarSkeleton`, `RecentChats`, `AccountMenu` and `UpdateNotice`. `Sidebar` is shared too. Both platforms import the same components, including `WorkspaceNavigationRail`: web and desktop draw the collapsed icon column, and mobile's file renders nothing because a phone's sidebar is a drawer with no collapsed state (the same way mobile's `ExtensionSlot` renders nothing).
 
 ## What is still platform-specific
 

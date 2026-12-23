@@ -34,5 +34,6 @@ Before you open a pull request, run the tests and the architecture check for eac
 
 - [Architecture](01-architecture.md): how the backend, frontend, and host setup fit together.
 - [Shared UI across web and mobile](02-shared-ui-and-mobile.md): the UI tree, how to add a mobile component, and where the work stands.
+- [Desktop app](03-desktop-app.md): the Tauri shell, what a server page may ask of it, and its releases.
 - [Agent integrations](agents/README.md): how Remote runs Claude Code, Codex, and other agents, and [how to add one](agents/01-adding-an-agent.md).
 - [Building applications](installable-applications/README.md): add tools, panels, and backends to Remote as installable apps.

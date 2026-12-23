@@ -1,0 +1,14 @@
+{
+  "name": "@remote.futrx/desktop",
+  "private": true,
+  "version": "0.8.1",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

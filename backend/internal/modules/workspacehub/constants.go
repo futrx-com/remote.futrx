@@ -7,6 +7,10 @@ import "time"
 // Route is the WebSocket that streams the workspace to the browser.
 const Route = "/ws/workspace"
 
+// NotificationsQuery is the query parameter an app without Web Push sets to
+// "1" on Route to receive its user's alerts on the socket.
+const NotificationsQuery = "notifications"
+
 // Message types the socket sends. Each event and the snapshot carry one in
 // their "type" field.
 const (
@@ -19,6 +23,9 @@ const (
 	// EventProjectDelete carries the id of a deleted project, or of one the
 	// caller can no longer reach, in "id".
 	EventProjectDelete = "project.delete"
+	// EventNotification carries an alert for one person in "notification".
+	// Only sockets that asked for alerts are sent it.
+	EventNotification = "notification"
 	// MessageSnapshot is the first message on a socket: every chat and
 	// project the caller may see.
 	MessageSnapshot = "workspace.snapshot"

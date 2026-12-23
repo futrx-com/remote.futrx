@@ -1,0 +1,31 @@
+[package]
+name = "remote-desktop"
+version = "0.0.0"
+description = "Desktop app for a Remote server"
+license = "AGPL-3.0-only"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "remote-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+reqwest = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-deep-link = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-window-state = "2"
+url = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

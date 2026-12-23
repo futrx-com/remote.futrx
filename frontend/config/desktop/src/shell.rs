@@ -1,0 +1,128 @@
+//! What surrounds the workspace window: the menu, the tray icon, `remote://`
+//! links and switching server.
+
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Mutex,
+};
+
+use tauri::{
+    menu::{Menu, MenuEvent, MenuItem, Submenu},
+    tray::TrayIconBuilder,
+    AppHandle, Manager, Url,
+};
+
+use crate::{server, window};
+
+#[derive(Default)]
+pub struct State {
+    /// The connected server, once the workspace window is open.
+    server: Mutex<Option<Url>>,
+    /// A link that arrived before the app had connected.
+    pending_path: Mutex<Option<String>>,
+    tray: AtomicBool,
+}
+
+impl State {
+    pub fn has_tray(&self) -> bool {
+        self.tray.load(Ordering::Relaxed)
+    }
+}
+
+/// Adds the Server menu and the tray icon.
+pub fn install(app: &AppHandle) -> tauri::Result<()> {
+    let menu = Menu::default(app)?;
+    menu.append(&Submenu::with_items(
+        app,
+        "Server",
+        true,
+        &[
+            &item(app, "home", "Home")?,
+            &item(app, "reload", "Reload")?,
+            &item(app, "change-server", "Change Server…")?,
+        ],
+    )?)?;
+    app.set_menu(menu)?;
+    app.on_menu_event(on_menu);
+
+    let tray_menu = Menu::with_items(
+        app,
+        &[
+            &item(app, "show", "Show Remote")?,
+            &item(app, "change-server", "Change Server…")?,
+            &item(app, "quit", "Quit")?,
+        ],
+    )?;
+    let mut tray = TrayIconBuilder::new().tooltip("Remote").menu(&tray_menu);
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    match tray.build(app) {
+        Ok(_) => app.state::<State>().tray.store(true, Ordering::Relaxed),
+        Err(error) => eprintln!("no tray icon: {error}"),
+    }
+    Ok(())
+}
+
+fn item(app: &AppHandle, id: &str, text: &str) -> tauri::Result<MenuItem<tauri::Wry>> {
+    MenuItem::with_id(app, id, text, true, None::<&str>)
+}
+
+fn on_menu(app: &AppHandle, event: MenuEvent) {
+    match event.id().as_ref() {
+        "show" => window::reveal(app),
+        "home" => navigate(app, "/"),
+        "reload" => {
+            if let Some(window) = app.get_webview_window(window::MAIN) {
+                let _ = window.reload();
+            }
+        }
+        "change-server" => change_server(app),
+        "quit" => app.exit(0),
+        _ => {}
+    }
+}
+
+fn navigate(app: &AppHandle, path: &str) {
+    let server = app.state::<State>().server.lock().unwrap().clone();
+    let (Some(server), Some(window)) = (server, app.get_webview_window(window::MAIN)) else {
+        return;
+    };
+    if let Ok(url) = server.join(path) {
+        let _ = window.navigate(url);
+    }
+}
+
+/// Opens a `remote://` link, now or once the app has connected.
+pub fn open_link(app: &AppHandle, link: &Url) {
+    let Some(path) = server::link_path(link) else {
+        return;
+    };
+    if app.get_webview_window(window::MAIN).is_some() {
+        navigate(app, &path);
+        window::reveal(app);
+    } else {
+        *app.state::<State>().pending_path.lock().unwrap() = Some(path);
+    }
+}
+
+/// Opens the workspace on `server`, which has answered.
+pub fn enter(app: &AppHandle, server: Url) -> tauri::Result<()> {
+    let state = app.state::<State>();
+    let path = state.pending_path.lock().unwrap().take();
+    window::open(app, &server, path.as_deref().unwrap_or("/"))?;
+    *state.server.lock().unwrap() = Some(server);
+    Ok(())
+}
+
+/// Forgets the server and restarts on the connect screen. The restart drops
+/// what the old server's page was granted.
+pub fn change_server(app: &AppHandle) {
+    if let Ok(directory) = app.path().app_config_dir() {
+        if let Err(error) = server::forget(&directory) {
+            eprintln!("could not forget the server: {error}");
+            return;
+        }
+    }
+    app.restart();
+}

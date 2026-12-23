@@ -132,6 +132,41 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The desktop app's Rust. Installers are built by desktop-release.yml.
+  desktop:
+    name: desktop (cargo test/clippy)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Linux packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal -c clippy -c rustfmt
+          rustup default stable
+      - name: Install dependencies
+        run: npm ci
+      - name: Build the connect screen
+        run: npm run build:desktop-ui
+      - name: Check formatting, lint, and test
+        working-directory: frontend/config/desktop
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+
   # Positive readiness labels belong to the checked commit only.
   clear-ready:
     name: clear readiness labels
@@ -164,7 +199,7 @@ jobs:
   # Forks get a read-only token. ci-report.yml reports for them instead.
   report:
     name: label and comment on the PR
-    needs: [frontend, frontend-architecture, backend-architecture, clear-ready]
+    needs: [frontend, frontend-architecture, backend-architecture, desktop, clear-ready]
     if: >-
       !cancelled() &&
       github.event_name == 'pull_request' &&

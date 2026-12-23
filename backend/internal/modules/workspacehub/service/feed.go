@@ -75,6 +75,11 @@ func (f *Feed) Visible(ev Event) (Event, bool) {
 	return ev, true
 }
 
+// ReceiveNotifications adds the caller's own alerts to the feed.
+func (f *Feed) ReceiveNotifications() {
+	f.sub.receiveAlerts(f.email)
+}
+
 // Close ends the subscription and closes the Events channel.
 func (f *Feed) Close() {
 	f.sub.Close()

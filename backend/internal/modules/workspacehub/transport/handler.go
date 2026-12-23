@@ -56,6 +56,9 @@ func (h *Handler) handle(upgrader websocket.Upgrader, w http.ResponseWriter, r *
 		return
 	}
 	defer feed.Close()
+	if r.URL.Query().Get(workspacehub.NotificationsQuery) == "1" {
+		feed.ReceiveNotifications()
+	}
 
 	done := make(chan struct{})
 	go write(conn, feed, done)

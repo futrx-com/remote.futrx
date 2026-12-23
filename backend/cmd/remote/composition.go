@@ -229,6 +229,11 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		},
 		push: pushService,
 	}
+	pushService.SetLiveDelivery(func(email string, n pushservice.Notification) bool {
+		return workspace.PublishNotification(email, workspacehubservice.Notification{
+			ChatID: n.ChatID, Title: n.Title, Body: n.Body,
+		})
+	})
 	// Authentication and authorization are built by the composition root and
 	// injected, so this layer knows neither their stores nor their adapters.
 	authService := deps.Auth

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Remote",
+  "identifier": "com.futrx.remote",
+  "version": "../../package.json",
+  "build": {
+    "frontendDist": "dist",
+    "devUrl": "http://localhost:5175",
+    "beforeDevCommand": { "script": "npm run dev:desktop-ui", "cwd": "../.." },
+    "beforeBuildCommand": {
+      "script": "npm run build:desktop-ui",
+      "cwd": "../.."
+    }
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "connect",
+        "title": "Remote",
+        "width": 460,
+        "height": 440,
+        "resizable": false,
+        "center": true,
+        "dataDirectory": "connect"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost",
+      "devCsp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "DeveloperTool",
+    "shortDescription": "Desktop app for a Remote server",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "deep-link": { "desktop": { "schemes": ["remote"] } }
+  }
+}

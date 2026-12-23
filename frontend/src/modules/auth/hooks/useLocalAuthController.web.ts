@@ -5,6 +5,7 @@ import type { LoginMode } from "@/modules/auth/models/auth.ts";
 import { localAuthFormState } from "@/modules/auth/services/localAuthFormState.ts";
 import { returnUrlPolicy } from "@/modules/auth/services/returnUrlPolicy.ts";
 import { usePendingTwoFactorChallenge } from "@/modules/auth/hooks/usePendingTwoFactorChallenge.ts";
+import { useBrowserSignIn } from "@/modules/auth/hooks/useBrowserSignIn.web.ts";
 import { useSetupToken } from "@/modules/auth/hooks/useSetupToken.web.ts";
 
 interface LocalAuthControllerOptions {
@@ -48,6 +49,11 @@ export function useLocalAuthController({
     initiallyPending:
       mode === "login" && params.get("twoFactorRequired") === "1",
     onVerified: completeLogin,
+  });
+
+  const browserSignIn = useBrowserSignIn({
+    onSignedIn: completeLogin,
+    onTwoFactorRequired: twoFactorChallenge.begin,
   });
 
   ////////////////
@@ -107,6 +113,7 @@ export function useLocalAuthController({
     setupToken,
     submit,
     submitting,
+    browserSignIn,
     challenge: {
       cancel: twoFactorChallenge.cancel,
       code: twoFactorChallenge.code,

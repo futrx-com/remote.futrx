@@ -1,3 +1,4 @@
+import { useDesktop } from "@/core/hooks/useDesktop.ts";
 import { useLocalAuthController } from "@/modules/auth/hooks/useLocalAuthController.web.ts";
 import type { LoginMode } from "@/modules/auth/models/auth.ts";
 import { Key, Loader } from "@/core/ui/web/icons.tsx";
@@ -8,12 +9,14 @@ export function LoginScreen({
   adminEmail,
   localAdminConfigured,
   googleOAuthEnabled,
+  appleOAuthEnabled = false,
   onSuccess,
 }: {
   mode: LoginMode;
   adminEmail: string;
   localAdminConfigured: boolean;
   googleOAuthEnabled: boolean;
+  appleOAuthEnabled?: boolean;
   onSuccess: () => Promise<void>;
 }) {
   const {
@@ -31,6 +34,7 @@ export function LoginScreen({
     setupToken,
     submit,
     submitting,
+    browserSignIn,
     challenge,
   } = useLocalAuthController({ mode, adminEmail, onSuccess });
   // A first-boot claim is authorised solely by the token printed to the
@@ -53,6 +57,15 @@ export function LoginScreen({
         : !localAdminConfigured
           ? "The existing administrator must sign in with Google once, then create a local password."
           : "Administrators use their local password. Invited users sign in with Google.";
+
+  const desktop = useDesktop();
+  // Google and Apple refuse to sign in inside an app window, so the desktop
+  // app sends them through the system browser.
+  const providers = desktop.isDesktop
+    ? (["google", "apple"] as const).filter((provider) =>
+        provider === "google" ? googleOAuthEnabled : appleOAuthEnabled,
+      )
+    : [];
 
   if (challenge.pending) {
     return (
@@ -142,21 +155,58 @@ export function LoginScreen({
           </form>
         )}
 
-        {mode === "login" && googleOAuthEnabled && (
-          <>
-            {localAdminConfigured && (
-              <div className="flex items-center gap-3 text-[11px] text-ink-400">
-                <span className="h-px flex-1 bg-tint-strong" /> invited users{" "}
-                <span className="h-px flex-1 bg-tint-strong" />
-              </div>
-            )}
-            <a
-              href={googleURL}
-              className="inline-flex items-center justify-center gap-2.5 w-full bg-white hover:bg-ink-50 text-ink-800 font-medium text-sm rounded-md px-4 h-11"
+        {mode === "login" &&
+          (desktop.isDesktop ? providers.length > 0 : googleOAuthEnabled) && (
+            <>
+              {localAdminConfigured && (
+                <div className="flex items-center gap-3 text-[11px] text-ink-400">
+                  <span className="h-px flex-1 bg-tint-strong" /> invited users{" "}
+                  <span className="h-px flex-1 bg-tint-strong" />
+                </div>
+              )}
+              {desktop.isDesktop ? (
+                providers.map((provider) => (
+                  <button
+                    key={provider}
+                    type="button"
+                    onClick={() => void browserSignIn.start(provider)}
+                    className={providerButton}
+                  >
+                    {provider === "google" && <GoogleG className="w-4 h-4" />}
+                    Sign in with {provider === "google" ? "Google" : "Apple"}
+                  </button>
+                ))
+              ) : (
+                <a href={googleURL} className={providerButton}>
+                  <GoogleG className="w-4 h-4" /> Sign in with Google
+                </a>
+              )}
+            </>
+          )}
+
+        {browserSignIn.code && (
+          <div
+            className="rounded-lg border border-line bg-surface p-3 text-center text-xs text-ink-300"
+            role="status"
+          >
+            Enter this code in your browser to continue
+            <div className="my-2 font-mono text-xl tracking-widest text-ink-50">
+              {browserSignIn.code}
+            </div>
+            <button
+              type="button"
+              onClick={browserSignIn.cancel}
+              className="underline hover:text-ink-100"
             >
-              <GoogleG className="w-4 h-4" /> Sign in with Google
-            </a>
-          </>
+              Cancel
+            </button>
+          </div>
+        )}
+
+        {browserSignIn.error && (
+          <div className="text-xs text-accent-red" role="alert">
+            {browserSignIn.error}
+          </div>
         )}
 
         {(error || oauthError) && (
@@ -176,10 +226,23 @@ export function LoginScreen({
             recovered or displayed.
           </div>
         )}
+
+        {desktop.isDesktop && (
+          <button
+            type="button"
+            onClick={desktop.changeServer}
+            className="block w-full text-center text-xs text-ink-400 underline hover:text-ink-100"
+          >
+            Change server
+          </button>
+        )}
       </div>
     </div>
   );
 }
+
+const providerButton =
+  "inline-flex items-center justify-center gap-2.5 w-full bg-white hover:bg-ink-50 text-ink-800 font-medium text-sm rounded-md px-4 h-11";
 
 function GoogleG(props: { className?: string }) {
   return (

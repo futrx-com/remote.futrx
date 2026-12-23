@@ -85,6 +85,7 @@ export function AuthGate({
         adminEmail={auth.adminEmail}
         localAdminConfigured={auth.localAdminConfigured}
         googleOAuthEnabled={auth.googleOAuthEnabled}
+        appleOAuthEnabled={auth.appleOAuthEnabled}
         onSuccess={auth.refresh}
       />
     );

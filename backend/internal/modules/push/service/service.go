@@ -146,6 +146,13 @@ func New(repo Repository, sender Sender) *Service {
 	}
 }
 
+// SetLiveDelivery also hands every notification to live, which reaches apps
+// that have no Web Push, such as the desktop app. Call it before anything
+// notifies.
+func (s *Service) SetLiveDelivery(live func(email string, notification Notification) bool) {
+	s.deliveries.live = live
+}
+
 // Enabled reports whether push is configured. It is false when the deployment
 // could not build a VAPID key, and every entry point degrades to a no-op.
 func (s *Service) Enabled() bool {

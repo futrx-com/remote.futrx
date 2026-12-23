@@ -12,6 +12,7 @@ import {
   InstallPackage,
   LogOut,
   Monitor,
+  Server,
   Settings,
   ShieldCheck,
 } from "@/core/ui/web/icons.tsx";
@@ -24,6 +25,7 @@ import { useSidebarState } from "@/modules/workspace/hooks/useSidebarState.ts";
 import { useSidebarSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { useWorkspaceCommands } from "@/modules/workspace/hooks/useWorkspaceCommands.ts";
 
+import { useDesktop } from "@/core/hooks/useDesktop.ts";
 import { useAccountSignOut } from "@/modules/auth/hooks/useAccountSignOut.web.ts";
 
 export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
@@ -42,6 +44,7 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
   );
   const commands = useWorkspaceCommands();
   const signOut = useAccountSignOut(auth.email || auth.adminEmail);
+  const desktop = useDesktop();
   const search = useSidebarSearch();
   const messageSearch = useMessageSearch(search.query, search.selection);
   const titles = useMemo(
@@ -103,6 +106,16 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
     ...(auth.isAdmin ? [settingsItem("Usage", Activity, "usage")] : []),
     settingsItem("Security", ShieldCheck, "security"),
     settingsItem("Updates", Download, "updates", updateTag ?? undefined),
+    ...(desktop.isDesktop
+      ? [
+          {
+            label: "Change server",
+            icon: <Server className="h-3.5 w-3.5" />,
+            separated: true,
+            onSelect: desktop.changeServer,
+          },
+        ]
+      : []),
     {
       label: "Log out",
       icon: <LogOut className="h-3.5 w-3.5" />,
