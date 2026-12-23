@@ -243,6 +243,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		}
 	}
 	projectService := openProjects.With(
+		projectservice.WithLifecycleContext(ctx),
 		projectservice.WithStoreWrapper(func(repo projectservice.Repository) projectservice.Repository {
 			return notifyingProjectRepository{Repository: repo, workspace: workspace}
 		}),
@@ -441,10 +442,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		if err != nil {
 			return serverServices{}, err
 		}
-		projectService.SetContainerRestorer(applicationsService.RestoreProject)
-		projectService.SetContainerUpgrader(func(ctx context.Context, projectID string) {
-			applicationsService.UpgradeProject(ctx, projectID)
-		})
+		projectService.SetApplicationRecovery(applicationsService)
 	}
 
 	if applicationsService != nil {
@@ -453,10 +451,9 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		}
 		promptService.SetApplicationToolIssuer(applicationsService)
 		applicationsService.StartBackground(ctx)
-		// A Remote release may carry new container programs for copies that
-		// are already running; bring them current instead of waiting for a
-		// restart that may never come.
-		go applicationsService.UpgradeOutdated(ctx)
+		// Project reconciliation checks running workspaces against LXD.
+		// Only global copies need an independent upgrade pass here.
+		go applicationsService.UpgradeGlobals(ctx)
 	}
 
 	// The admin settings handler takes the Service (it manages the

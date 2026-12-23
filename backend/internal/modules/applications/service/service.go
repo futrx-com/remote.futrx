@@ -39,7 +39,7 @@ type Service struct {
 	installs     *provisioner
 	installRuns  *installRuns
 	upgrades     *upgrader
-	restores     *restorer
+	recovery     *projectRecovery
 	packages     *packageManager
 	marketplace  *marketplace
 	eventRouter  *applicationEventRouter
@@ -430,13 +430,17 @@ func New(
 		permissions: newPermissionSync(config.permissions, registry, config.audit),
 	}
 	s := &Service{
-		inventory:    inv,
-		backends:     backends,
-		lifecycle:    lifecycle,
-		installs:     installs,
-		installRuns:  &installRuns{ctx: config.installRunsContext, inventory: inv, installs: installs},
-		upgrades:     upgrades,
-		restores:     &restorer{inventory: inv, installer: installer, projects: projects, backends: backends},
+		inventory:   inv,
+		backends:    backends,
+		lifecycle:   lifecycle,
+		installs:    installs,
+		installRuns: &installRuns{ctx: config.installRunsContext, inventory: inv, installs: installs},
+		upgrades:    upgrades,
+		recovery: &projectRecovery{
+			active:   make(map[string]*recoveryJob),
+			slots:    make(chan struct{}, 4),
+			restores: &restorer{inventory: inv, installer: installer, projects: projects, backends: backends, events: events},
+		},
 		packages:     packages,
 		marketplace:  &marketplace{client: config.marketplace, inventory: inv, packages: packages, upgrades: upgrades},
 		background:   &backgroundRestorer{inventory: inv, backends: backends},
@@ -578,11 +582,12 @@ func (s *Service) RestoreBackground(ctx context.Context) {
 	s.background.restore(ctx)
 }
 
-// Close stops event routing and waits until its subscription and worker are
-// gone. The process composition root calls this before shutting down backend
+// Close drains recovery workers and stops event routing and subscriptions.
+// The process composition root calls this before shutting down backend
 // children so an already accepted event cannot lazily launch a child after the
 // host has taken its shutdown snapshot. It is safe to call more than once.
 func (s *Service) Close() {
+	s.recovery.close()
 	s.background.close()
 	if s.agentRuntime != nil {
 		s.agentRuntime.close()
@@ -648,12 +653,28 @@ func (s *Service) ApplyMarketplace(ctx context.Context, caller coreaccess.Caller
 // This brings container commands up to date after an offline package migration
 // or an interrupted upgrade. Stopped copies catch up on start.
 func (s *Service) UpgradeOutdated(ctx context.Context) []UpgradeOutcome {
-	return s.upgrades.outdated(ctx)
+	return s.upgrades.outdated(ctx, false)
 }
 
-// UpgradeProject reinstalls the outdated running copies in one project. The
-// project service calls it after starting a project container that was down,
-// which is where a copy skipped by UpgradeOutdated catches up.
+// UpgradeGlobals updates dedicated containers. Running project containers
+// receive their own checks from project reconciliation at server startup.
+func (s *Service) UpgradeGlobals(ctx context.Context) []UpgradeOutcome {
+	return s.upgrades.outdated(ctx, true)
+}
+
+// ProjectReady schedules application recovery under the server lifetime.
+// Returning immediately lets the workspace serve other users while apps heal.
+func (s *Service) ProjectReady(ctx context.Context, projectID string, replaced bool) {
+	s.recovery.schedule(ctx, projectID, replaced)
+}
+
+// ProjectStopping drains work before the project removes or stops its container.
+func (s *Service) ProjectStopping(projectID string) {
+	s.recovery.stop(projectID)
+}
+
+// UpgradeProject explicitly upgrades outdated copies in one project. Online
+// container transitions go through ProjectReady to check current copies too.
 func (s *Service) UpgradeProject(ctx context.Context, projectID string) []UpgradeOutcome {
 	return s.upgrades.project(ctx, projectID)
 }
@@ -663,7 +684,7 @@ func (s *Service) UpgradeProject(ctx context.Context, projectID string) []Upgrad
 // without this step the UI would claim they are running while their packages
 // and systemd units no longer exist. Stopped copies stay stopped.
 func (s *Service) RestoreProject(ctx context.Context, projectID string) error {
-	return s.restores.project(ctx, projectID)
+	return s.recovery.restores.project(ctx, projectID, true)
 }
 
 // UIAsset reads a browser extension asset from the current catalog. The

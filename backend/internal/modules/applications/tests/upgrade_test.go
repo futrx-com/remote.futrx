@@ -584,3 +584,70 @@ func TestWorkspaceRestoreRetriesUnfinishedUpgrade(t *testing.T) {
 		t.Fatalf("upgrade did not finish in place: %+v", saved)
 	}
 }
+
+// shutdownInstaller stops the service in the middle of a container command.
+type shutdownInstaller struct {
+	svcRecordingInstaller
+	cancel context.CancelFunc
+}
+
+func (i *shutdownInstaller) Install(ctx context.Context, spec service.InstallSpec) error {
+	i.svcRecordingInstaller.Install(ctx, spec)
+	i.cancel()
+	return ctx.Err()
+}
+
+func TestInterruptedApplicationRecoveryPreservesInstalledCopies(t *testing.T) {
+	for _, operation := range []string{"restore", "upgrade"} {
+		t.Run(operation, func(t *testing.T) {
+			store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {
+				svcInstalledAt("first", "p1", "1", applications.StatusRunning),
+				svcInstalledAt("second", "p1", "1", applications.StatusRunning),
+				svcInstalledAt("stopped", "p1", "1", applications.StatusStopped),
+			}}}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			installer := &shutdownInstaller{cancel: cancel}
+			app := svcDatabaseApplication("2")
+			if operation == "restore" {
+				app.Version = "1"
+			}
+			svc := svcUpgradeService(store, app, installer)
+			if operation == "restore" {
+				if err := svc.RestoreProject(ctx, "p1"); !errors.Is(err, context.Canceled) {
+					t.Fatalf("restore returned %v", err)
+				}
+			} else if got := svc.UpgradeProject(ctx, "p1"); len(got) != 1 || got[0].Error == "" {
+				t.Fatalf("upgrade outcomes = %+v", got)
+			}
+			if len(store.puts) != 0 || len(installer.installed) != 1 {
+				t.Fatalf("shutdown persisted %d changes and attempted %d installs", len(store.puts), len(installer.installed))
+			}
+			retry := &svcFailingInstaller{}
+			svc = svcUpgradeService(store, app, retry)
+			if operation == "restore" {
+				if err := svc.RestoreProject(t.Context(), "p1"); err != nil {
+					t.Fatal(err)
+				}
+			} else if got := svc.UpgradeProject(t.Context(), "p1"); len(got) != 2 || got[0].Error != "" || got[1].Error != "" {
+				t.Fatalf("upgrade retry outcomes = %+v", got)
+			}
+			if got := svcInstalledIDs(retry); !slices.Equal(got, []string{"first", "second"}) {
+				t.Fatalf("restored %v after shutdown", got)
+			}
+		})
+	}
+}
+
+func TestUpgradeGlobalsLeavesProjectCopiesToRecovery(t *testing.T) {
+	store := &svcFakeStore{
+		global:    []applications.Instance{svcInstalledAt("global", "", "1", applications.StatusRunning)},
+		byProject: map[string][]applications.Instance{"up": {svcInstalledAt("local", "up", "1", applications.StatusRunning)}},
+	}
+	installer := &svcFailingInstaller{}
+	projects := &svcRunningProjects{up: map[string]bool{"up": true}}
+	apps := service.New(&svcSingleRegistry{application: svcDatabaseApplication("2")}, store, installer, projects, nil)
+	if got := apps.UpgradeGlobals(t.Context()); len(got) != 1 || got[0].InstanceID != "global" || got[0].Error != "" {
+		t.Fatalf("unexpected global upgrade: %+v", got)
+	}
+}

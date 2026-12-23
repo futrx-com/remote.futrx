@@ -15,6 +15,9 @@ type Instance struct {
 	// this copy. A changed command digest can require reprovisioning even if
 	// the manifest version stays the same.
 	ContainerBuildVersion string `json:"containerBuildVersion,omitempty"`
+	// RecoveryPending marks a failed repair of an installed copy. First
+	// installations that never succeeded require an explicit retry.
+	RecoveryPending bool `json:"recoveryPending,omitempty"`
 	// ManagedSkills keeps the project eligible for cleanup even when the
 	// next release drops its last skill.
 	ManagedSkills bool   `json:"managedSkills,omitempty"`

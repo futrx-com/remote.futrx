@@ -8,7 +8,10 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -745,4 +748,66 @@ func TestInstallSkipsTheHealthcheckWhenNoneIsDeclared(t *testing.T) {
 		t.Errorf("probed an application that declares no healthcheck:\n%s",
 			strings.Join(runner.commands(), "\n"))
 	}
+}
+
+// probeRunner runs the real project probe against a private directory.
+// The only simulated guest executable is systemctl.
+type probeRunner struct {
+	*fakeRunner
+	root string
+}
+
+func (r *probeRunner) Run(ctx context.Context, args ...string) (string, error) {
+	i := slices.Index(args, "--")
+	if i < 0 || args[0] != "exec" || args[i+1] != "sh" {
+		return "", fmt.Errorf("unexpected command %v", args)
+	}
+	cmdArgs := slices.Clone(args[i+2:])
+	for j, name := range cmdArgs {
+		if strings.HasPrefix(name, "/") {
+			cmdArgs[j] = filepath.Join(r.root, name)
+		}
+	}
+	command := exec.CommandContext(ctx, "sh", cmdArgs...)
+	command.Env = append(os.Environ(), "PATH="+r.root+":"+os.Getenv("PATH"))
+	out, err := command.CombinedOutput()
+	return string(out), err
+}
+
+func TestInspectProjectAppChecksFilesServiceAndHealth(t *testing.T) {
+	runner := &probeRunner{newFakeRunner("workspace"), t.TempDir()}
+	installer := newTestInstaller(t, runner, testRegistry(t), nil)
+	spec := serviceSpec(applications.ScopeProject, "workspace")
+	spec.Application.Container = &service.ApplicationContainer{Commands: []string{"fixture-command"}}
+	spec.Application.Skills = []string{"fixture-skill"}
+	spec.Application.Healthcheck.Command = "test {{internalPort}} = 3306"
+	write := func(file, body string) {
+		t.Helper()
+		name := filepath.Join(runner.root, file)
+		if err := os.MkdirAll(filepath.Dir(name), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(body), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(installed, healthy bool) {
+		t.Helper()
+		got, err := installer.InspectProjectApp(t.Context(), spec)
+		if err != nil || got.Installed != installed || got.Healthy != healthy {
+			t.Fatalf("state=%+v err=%v want installed=%v healthy=%v", got, err, installed, healthy)
+		}
+	}
+	write("systemctl", "#!/bin/sh\nexit 3\n")
+	write("/etc/systemd/system/fixture.service", "fixture")
+	write("/usr/local/bin/fixture-command", "fixture")
+	write(applications.ContainerBuildMarkerDir+"/"+spec.Application.ID+".build", "1")
+	write(applications.ContainerSkillsRoot+"/fixture-skill/SKILL.md", "fixture")
+	check(false, false)
+	write(applications.ContainerSkillsRoot+"/fixture-skill/.skill.sha256", "fixture")
+	check(true, false)
+	write("systemctl", "#!/bin/sh\ntest \"$*\" = 'is-active --quiet fixture'\n")
+	check(true, true)
+	spec.Application.Healthcheck.Command = "exit 1"
+	check(true, false)
 }

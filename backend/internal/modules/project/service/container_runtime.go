@@ -14,6 +14,7 @@ import (
 // containerRuntime owns project container transitions and setup repair. Every
 // path that can change the run state shares its per-project lock.
 type containerRuntime struct {
+	lifecycleCtx       context.Context
 	repo               Repository
 	secrets            *secretStore
 	containerLifecycle ContainerLifecycle
@@ -26,24 +27,72 @@ type containerRuntime struct {
 	// image) is relaunched exactly once even under concurrent prompts. It also
 	// keeps an explicit stop, restart, or delete from racing an agent-triggered
 	// recovery. Different projects remain independent.
-	runState          keyedMutex
-	containerRestorer func(context.Context, string) error
-	containerUpgrader func(context.Context, string)
+	runState     keyedMutex
+	applications ApplicationRecovery
 }
 
-// SetContainerRestorer attaches optional application recovery after a missing
-// project container has been recreated. The caller wires this after both
-// services exist, avoiding a construction cycle.
-func (s *containerRuntime) SetContainerRestorer(restore func(context.Context, string) error) {
-	s.containerRestorer = restore
+// WithLifecycleContext binds project startup and application recovery to the
+// server lifetime. Independent callers of New default to a background context.
+func WithLifecycleContext(ctx context.Context) Option {
+	return func(s *Service) { s.lifecycleCtx = ctx }
 }
 
-// SetContainerUpgrader attaches an optional catch-up for application copies
-// that went out of date while their project container was down. It runs in the
-// background after such a container starts, so a start never waits on an
-// application reinstall.
-func (s *containerRuntime) SetContainerUpgrader(upgrade func(context.Context, string)) {
-	s.containerUpgrader = upgrade
+// waitForLifecycle admits work only for a live waiter. Once admitted the
+// worker owns the project lock until it finishes, even if the caller leaves.
+func (s *containerRuntime) waitForLifecycle(ctx context.Context, id project.ID, work func() (project.Meta, error)) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
+	}
+	unlock, err := s.runState.lockContext(ctx, id)
+	if err != nil {
+		return project.Meta{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		unlock()
+		return project.Meta{}, err
+	}
+	if err := s.lifecycleCtx.Err(); err != nil {
+		unlock()
+		return project.Meta{}, err
+	}
+	var meta project.Meta
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer unlock()
+		meta, err = work()
+	}()
+	select {
+	case <-ctx.Done():
+		return project.Meta{}, ctx.Err()
+	case <-done:
+		if ctx.Err() != nil {
+			return project.Meta{}, ctx.Err()
+		}
+		return meta, err
+	}
+}
+
+// SetApplicationRecovery connects the application service once both services exist.
+func (s *containerRuntime) SetApplicationRecovery(apps ApplicationRecovery) {
+	s.applications = apps
+}
+
+// ready records successful container setup before notifying applications.
+// A routine request for an already running project needs no new check.
+func (s *containerRuntime) ready(ctx context.Context, id project.ID, replaced bool) (project.Meta, error) {
+	meta, err := s.setSetupComplete(ctx, id)
+	if err == nil && s.containerLifecycle != nil && s.applications != nil {
+		s.applications.ProjectReady(s.lifecycleCtx, string(id), replaced)
+	}
+	return meta, err
+}
+
+// stopping drains application work before altering a container or its root.
+func (s *containerRuntime) stopping(id project.ID) {
+	if s.applications != nil {
+		s.applications.ProjectStopping(string(id))
+	}
 }
 
 // ClaimSetupRepair records admission before an agent can run. There is one
@@ -112,13 +161,16 @@ func (s *containerRuntime) SetSetupRepair(ctx context.Context, id project.ID, re
 	return err
 }
 
-// VerifySetup checks the repair in the current container and restores installed
-// applications. It neither recreates nor restarts a container.
+// VerifySetup verifies the repaired workspace before announcing readiness.
+// A canceled repair cannot publish success or trigger application recovery.
 func (s *containerRuntime) VerifySetup(ctx context.Context, id project.ID) (project.Meta, error) {
 	if !project.ValidID(id) {
 		return project.Meta{}, project.ErrInvalidID
 	}
-	unlock := s.runState.lock(id)
+	unlock, err := s.runState.lockContext(ctx, id)
+	if err != nil {
+		return project.Meta{}, err
+	}
 	defer unlock()
 	if err := ctx.Err(); err != nil {
 		return project.Meta{}, err
@@ -164,18 +216,10 @@ func (s *containerRuntime) VerifySetup(ctx context.Context, id project.ID) (proj
 		}
 		return s.setStartError(ctx, id, errors.New("container stopped during setup verification"))
 	}
-	if s.containerRestorer != nil {
-		if err := s.containerRestorer(ctx, string(id)); err != nil {
-			if ctx.Err() != nil {
-				return m, ctx.Err()
-			}
-			return s.setStartError(ctx, id, fmt.Errorf("restore applications: %w", err))
-		}
-	}
 	if err := ctx.Err(); err != nil {
 		return m, err
 	}
-	return s.setSetupComplete(ctx, id)
+	return s.ready(ctx, id, true)
 }
 
 // setSetupComplete records successful setup and completes an active repair.
@@ -250,6 +294,7 @@ func (s *containerRuntime) startLocked(ctx context.Context, id project.ID) (proj
 		return project.Meta{}, false, err
 	}
 	converged := true
+	replaced := false
 	if s.containerLifecycle != nil {
 		state, err := s.containerLifecycle.State(ctx, m.ContainerName)
 		if err != nil {
@@ -257,6 +302,10 @@ func (s *containerRuntime) startLocked(ctx context.Context, id project.ID) (proj
 			return meta, converged, startErr
 		}
 		converged = state != project.ContainerStateRunning
+		replaced = state == project.ContainerStateMissing
+		if replaced {
+			s.stopping(id)
+		}
 		if err := s.containerLifecycle.Ensure(ctx, m); err != nil {
 			meta, startErr := s.setStartError(ctx, id, err)
 			return meta, converged, startErr
@@ -270,21 +319,13 @@ func (s *containerRuntime) startLocked(ctx context.Context, id project.ID) (proj
 			meta, startErr := s.setStartError(ctx, id, err)
 			return meta, converged, startErr
 		}
-		// Start also recovers projects left in error by an earlier upgrade. It
-		// retries setup in the existing container, then restores installed apps.
-		if (state == project.ContainerStateMissing || m.Status == project.StatusError) && s.containerRestorer != nil {
-			if err := s.containerRestorer(ctx, string(id)); err != nil {
-				meta, startErr := s.setStartError(ctx, id, fmt.Errorf("restore applications: %w", err))
-				return meta, converged, startErr
-			}
-		}
-		// A restored container was just reinstalled in full; a running one has
-		// been up all along and was brought current when Remote started.
-		if s.containerUpgrader != nil && state != project.ContainerStateMissing && state != project.ContainerStateRunning {
-			go s.containerUpgrader(context.WithoutCancel(ctx), string(id))
-		}
 	}
-	meta, err := s.setSetupComplete(ctx, id)
+	if !converged && m.Status != project.StatusError {
+		meta, err := s.setSetupComplete(ctx, id)
+		return meta, false, err
+	}
+	// Failed setup may have deferred restoration after a root replacement.
+	meta, err := s.ready(ctx, id, replaced || m.NeedsSetupRepair())
 	return meta, converged, err
 }
 
@@ -314,6 +355,7 @@ func (s *containerRuntime) upgrade(ctx context.Context, id project.ID, includeBu
 		if busy && !includeBusy {
 			return m, project.ErrProjectBusy
 		}
+		s.stopping(id)
 		if busy {
 			if err := s.containerLifecycle.Stop(ctx, m.ContainerName); err != nil {
 				return s.setStartError(ctx, id, err)
@@ -325,6 +367,8 @@ func (s *containerRuntime) upgrade(ctx context.Context, id project.ID, includeBu
 		if err := s.containerLifecycle.Delete(ctx, m.ContainerName); err != nil {
 			return s.setStartError(ctx, id, err)
 		}
+	} else {
+		s.stopping(id)
 	}
 	if _, err := s.repo.Update(ctx, id, func(m *project.Meta) { m.SetupRepair = nil }); err != nil {
 		return project.Meta{}, err
@@ -338,7 +382,7 @@ func (s *containerRuntime) upgrade(ctx context.Context, id project.ID, includeBu
 	if err := s.ensureUserSetup(ctx, m); err != nil {
 		return s.setStartError(ctx, id, err)
 	}
-	return s.setSetupComplete(ctx, id)
+	return s.ready(ctx, id, true)
 }
 
 // ensureUserSetup runs configured setup with the project's current environment.
@@ -396,6 +440,7 @@ func (s *containerRuntime) stop(ctx context.Context, id project.ID) (project.Met
 		return project.Meta{}, err
 	}
 	if s.containerLifecycle != nil {
+		s.stopping(id)
 		if err := s.containerLifecycle.Stop(ctx, m.ContainerName); err != nil {
 			return s.repo.SetStatus(ctx, id, project.StatusError, err.Error())
 		}
@@ -423,6 +468,7 @@ func (s *containerRuntime) restart(ctx context.Context, id project.ID) (project.
 			meta, _, startErr := s.startLocked(ctx, id)
 			return meta, startErr
 		}
+		s.stopping(id)
 		if err := s.containerLifecycle.Restart(ctx, m.ContainerName); err != nil {
 			return s.repo.SetStatus(ctx, id, project.StatusError, err.Error())
 		}
@@ -430,7 +476,7 @@ func (s *containerRuntime) restart(ctx context.Context, id project.ID) (project.
 			return s.setStartError(ctx, id, err)
 		}
 	}
-	return s.setSetupComplete(ctx, id)
+	return s.ready(ctx, id, m.NeedsSetupRepair())
 }
 
 // InspectContainer returns diagnostics from the project's container.
@@ -504,6 +550,11 @@ func (s *containerRuntime) Reconcile(ctx context.Context) error {
 			if _, err := s.repo.SetStatus(ctx, m.ID, want, ""); err != nil {
 				log.Printf("projects: reconcile %s: %v", m.ID, err)
 			}
+		}
+		// Only check live workspaces at server startup. Never wake an idle
+		// container or bypass a failed setup to bring an application up.
+		if want == project.StatusRunning && m.Status != project.StatusError && s.applications != nil {
+			s.applications.ProjectReady(s.lifecycleCtx, string(m.ID), false)
 		}
 		// Converge the resource envelope on every existing container so a
 		// deploy (backend restart) alone brings the whole fleet to the
