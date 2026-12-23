@@ -1,4 +1,4 @@
-import { useRef } from "preact/hooks";
+import { useRef } from "react";
 import {
   advanceStreamingTextState,
   type StreamingTextInput,
@@ -8,7 +8,7 @@ import {
 export function useStreamingTextState(
   input: StreamingTextInput,
 ): StreamingTextState {
-  const state = useRef<StreamingTextState>();
+  const state = useRef<StreamingTextState>(undefined);
   state.current = advanceStreamingTextState(state.current, input);
   return state.current;
 }

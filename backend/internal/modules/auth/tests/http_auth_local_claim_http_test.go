@@ -82,7 +82,7 @@ func newClaimTestServer(t *testing.T) (*http.ServeMux, *service.Service, string)
 		t.Fatalf("auth.New: %v", err)
 	}
 	mux := http.NewServeMux()
-	transport.New(svc).RegisterRoutes(mux)
+	transport.New(svc, nil).RegisterRoutes(mux)
 	return mux, svc, dataDir
 }
 

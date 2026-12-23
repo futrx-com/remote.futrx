@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usageService } from "@/modules/usage/services/usageService.ts";
 import type {
   UsageGroupBy,

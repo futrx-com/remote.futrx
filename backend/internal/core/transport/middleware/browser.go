@@ -56,6 +56,14 @@ func (p *BrowserProtection) Wrap(next http.Handler) http.Handler {
 // application host, /auth/verify, the workspace shell, Google sign-in, or an
 // application launch under /apps/.
 func (p *BrowserProtection) allowed(r *http.Request) bool {
+	// Apple returns the authorization code in a cross-site form POST.
+	// The callback independently verifies its state cookie and token nonce.
+	if p.scheme == "https" && strings.EqualFold(r.Host, p.host) &&
+		r.Method == http.MethodPost && r.URL.Path == "/auth/apple/callback" &&
+		r.Header.Get("Sec-Fetch-Mode") == "navigate" && r.Header.Get("Sec-Fetch-Dest") == "document" {
+		origins := r.Header.Values("Origin")
+		return len(origins) == 1 && (origins[0] == "https://appleid.apple.com" || origins[0] == "null")
+	}
 	if origins := r.Header.Values("Origin"); len(origins) != 0 {
 		if len(origins) != 1 {
 			return false
@@ -102,6 +110,6 @@ func (p *BrowserProtection) allowed(r *http.Request) bool {
 			return false
 		}
 		return coretransport.IsWorkspaceShellRoute(r.URL.Path) || r.URL.Path == "/auth/google/login" ||
-			r.URL.Path == "/auth/google/callback" || strings.HasPrefix(r.URL.Path, "/apps/")
+			r.URL.Path == "/auth/google/callback" || r.URL.Path == "/auth/apple/login" || strings.HasPrefix(r.URL.Path, "/apps/")
 	}
 }

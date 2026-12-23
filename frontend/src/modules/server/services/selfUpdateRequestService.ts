@@ -1,4 +1,4 @@
-import { selfUpdateApi } from "@/modules/server/transport/http/selfUpdateApi.ts";
+import { selfUpdateApi } from "@/modules/server/transport/selfUpdateApi.ts";
 
 // The backend operations hooks may use. Hooks call this service, never the
 // transport directly; business rules for these calls belong here.

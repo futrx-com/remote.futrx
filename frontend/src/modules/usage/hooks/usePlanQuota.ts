@@ -1,10 +1,10 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import { agentQuotaService } from "@/modules/usage/services/agentQuotaService.ts";
 import type { AccountQuota } from "@/modules/usage/models/agentQuota.ts";
 import type { PlanQuotaProvider } from "@/modules/usage/models/planQuota.ts";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { projectPlanQuota } from "@/modules/usage/services/planQuotaState.ts";
-import { startPlanQuotaUpdates } from "@/modules/usage/state/memory/planQuotaUpdates.ts";
+import { startPlanQuotaUpdates } from "@/modules/usage/state/planQuotaUpdates.ts";
 
 export interface PlanQuotaState {
   providers: PlanQuotaProvider[];

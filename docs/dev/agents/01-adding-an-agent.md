@@ -38,7 +38,7 @@ Create `integration/acme/` with these files:
   ```go
   // NewFactory registers Acme through the shared CLI runner.
   func NewFactory(host service.HostEnvironment) (module.Factory, error) {
-  	return runner.NewFactory(Adapter{}, host)
+      return runner.NewFactory(Adapter{}, host)
   }
   ```
 

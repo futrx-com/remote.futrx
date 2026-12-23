@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useState } from "react";
 import { twoFactorService } from "@/modules/auth/services/authService.ts";
 
 interface PendingTwoFactorChallengeOptions {
@@ -15,8 +15,8 @@ export function usePendingTwoFactorChallenge({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function submit(event: Event) {
-    event.preventDefault();
+  async function submit(event?: { preventDefault?: () => void }) {
+    event?.preventDefault?.();
     if (!code.trim()) {
       setError("Enter a code from your authenticator app or a recovery code.");
       return;
@@ -46,8 +46,16 @@ export function usePendingTwoFactorChallenge({
     }
   }
 
+  /** Forget the challenge without telling the server. */
+  function reset() {
+    setPending(false);
+    setCode("");
+    setError(null);
+  }
+
   return {
     begin: () => setPending(true),
+    reset,
     cancel,
     code,
     error,

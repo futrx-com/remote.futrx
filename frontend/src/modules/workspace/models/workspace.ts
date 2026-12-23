@@ -18,10 +18,12 @@ export interface WorkspaceSnapshot {
 /** Opens the workspace feed and reports messages until the returned call. */
 export type SubscribeToWorkspace = (
   onMessage: (message: WorkspaceMessage) => void,
+  onConnection?: (connected: boolean) => void,
 ) => () => void;
 
 export interface WorkspaceStoreState {
   snapshot: WorkspaceSnapshot;
+  connected: boolean;
 }
 
 export interface WorkspaceStoreActions {
@@ -29,6 +31,7 @@ export interface WorkspaceStoreActions {
   /** Applies a chat this client just created, ahead of the server's own
    *  `chat.upsert` for it. */
   seedChat: (chat: ChatMeta) => void;
+  seedProject: (project: ProjectMeta) => void;
 }
 
 export interface WorkspaceUiState {

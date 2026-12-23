@@ -1,5 +1,5 @@
-import { useContext } from "preact/hooks";
-import { PermissionLookupContext } from "@/modules/permissions/state/memory/PermissionLookupContext.ts";
+import { useContext } from "react";
+import { PermissionLookupContext } from "@/modules/permissions/state/PermissionLookupContext.ts";
 import type { PermissionLookup } from "@/modules/permissions/models/rbacPorts.ts";
 
 /** Reads the PermissionLookup state; components use this instead of the context itself. */

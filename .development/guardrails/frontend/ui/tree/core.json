@@ -1,0 +1,87 @@
+{
+  "layouts": {
+    "workspace/Sidebar": {
+      "imports": [
+        "AccountMenu",
+        "ExtensionSlot",
+        "ProjectGroup",
+        "RecentChats",
+        "SearchBar",
+        "SidebarEmptyState",
+        "SidebarSearchResults",
+        "SidebarSkeleton",
+        "UpdateNotice",
+        "WorkspaceNavigationRail"
+      ]
+    },
+    "workspace/ProjectGroup": {
+      "imports": ["ChatRow", "ExtensionSlot", "ProjectIcon", "ProjectStatusDot"]
+    },
+    "workspace/SearchBar": {
+      "imports": ["ActiveFilterChips", "ExtensionSlot", "FilterPanel"]
+    },
+    "appDrawer/AppDrawer": {
+      "platforms": ["mobile"],
+      "imports": ["Controls", "ProjectTools", "Markdown", "SurfaceLauncher"]
+    },
+    "chat/ChatComposer": {
+      "imports": [
+        "BackgroundTasks",
+        "ProviderIcon",
+        "AttachmentTray",
+        "AttachButton",
+        "CommandPalette",
+        "ExtensionSlot",
+        "ComposerAgentControls",
+        "Controls",
+        "ComposerDropOverlay",
+        "ComposerExecutionControls",
+        "PromptTextarea",
+        "QueuedPromptList",
+        "SelectedSkillChips",
+        "SendControls"
+      ]
+    },
+    "chat/ThreadHeader": {
+      "imports": ["ProjectIcon", "ProjectStatusDot"]
+    },
+    "chat/WorkspaceActions": {
+      "platforms": ["web", "desktop"],
+      "imports": ["ShortcutButton", "ExtensionSlot"]
+    },
+    "server/ReleaseNotes": { "imports": ["Markdown"] },
+    "workspace/Workspace": {
+      "platforms": ["mobile"],
+      "imports": [
+        "AppDrawer",
+        "AppIcon",
+        "ChatSkeleton",
+        "ChatComposer",
+        "Controls",
+        "FindResults",
+        "Sidebar",
+        "ThreadHeader",
+        "Transcript"
+      ]
+    }
+  },
+  "ui": {
+    "CloseButton": { "imports": ["IconButton"] },
+    "Controls": { "platforms": ["mobile"] },
+    "EmptyState": {},
+    "Field": {},
+    "HighlightedText": {},
+    "IconButton": {},
+    "MessageHitRow": { "imports": ["HighlightedText"] },
+    "Modal": { "imports": ["CloseButton"] },
+    "ProjectIcon": {},
+    "ProviderIcon": {},
+    "QrCode": {},
+    "RemoveButton": { "imports": ["IconButton"] },
+    "SafeArea": {},
+    "Section": {},
+    "Select": {},
+    "SettingsNotice": {},
+    "Skeleton": {}
+  }
+}

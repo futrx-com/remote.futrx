@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "react";
 import { securityService } from "@/modules/auth/services/securityService.ts";
 import type {
   PasswordChangeInput,

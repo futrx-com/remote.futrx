@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "react";
 import { selfUpdateRequestService } from "@/modules/server/services/selfUpdateRequestService.ts";
 import type { SelfUpdateReleaseNotes } from "@/modules/server/models/selfUpdate.ts";
 

@@ -20,19 +20,16 @@ const MODULES = join(
   "modules",
 );
 const LAYERS = [
-  "ui",
+  "ui/web",
+  "ui/mobile",
+  "ui/desktop",
+  "constants",
   "hooks",
+  "models",
   "services",
   "state",
-  "transport/http",
-  "transport/socket",
-  "models",
-  "constants",
-  "tests/ui",
-  "tests/hooks",
-  "tests/services",
-  "tests/state",
-  "tests/transport",
+  "transport",
+  "tests",
 ];
 
 function readme(name: string) {
@@ -65,9 +62,6 @@ function scaffold(name: string) {
     if (others.length === 0) writeFileSync(keep, "");
     else if (existsSync(keep)) rmSync(keep);
   }
-  // A parent layer only needs .gitkeep when nothing below it is tracked.
-  for (const parent of ["transport", "tests"])
-    rmSync(join(base, parent, ".gitkeep"), { force: true });
   const readmePath = join(base, "README.md");
   if (!existsSync(readmePath)) writeFileSync(readmePath, readme(name));
 }

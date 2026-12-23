@@ -10,7 +10,8 @@ import (
 
 // authSessionHandler serves sign-out and the sign-in status.
 type authSessionHandler struct {
-	service *service.Service
+	service           *service.Service
+	appleOAuthEnabled bool
 }
 
 // RegisterRoutes mounts /auth/logout and /auth/me on mux.
@@ -36,5 +37,7 @@ func (h *authSessionHandler) logout(w http.ResponseWriter, r *http.Request) {
 
 // me answers with the caller's sign-in status.
 func (h *authSessionHandler) me(w http.ResponseWriter, r *http.Request) {
-	coretransport.SendJSON(w, http.StatusOK, h.service.Status(r.Context(), SessionToken(r)))
+	status := h.service.Status(r.Context(), SessionToken(r))
+	status.AppleOAuthEnabled = h.appleOAuthEnabled
+	coretransport.SendJSON(w, http.StatusOK, status)
 }

@@ -117,3 +117,9 @@ const (
 	VAPIDPrivateKeyBytes = 32
 	VAPIDPublicKeyBytes  = 65
 )
+
+// ExpoTransport identifies subscriptions for the installed mobile app.
+const ExpoTransport = "expo"
+
+// ExpoSendEndpoint is the fixed destination for native notifications.
+const ExpoSendEndpoint = "https://exp.host/--/api/v2/push/send"

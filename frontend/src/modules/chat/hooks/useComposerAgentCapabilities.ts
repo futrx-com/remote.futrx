@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "preact/hooks";
+import { useEffect, useMemo } from "react";
 import type {
   ChatMode,
   ChatProvider,
@@ -40,19 +40,15 @@ export function useComposerAgentCapabilities({
   const { agentAuth, providerAuthChecked } = useAuthContext();
   const capabilities = useAgentCapabilities(projectId);
 
-  const unavailableProviders = useMemo(() => {
-    const unavailable: Partial<Record<ChatProvider, string>> =
-      harnessAuthRegistryService.unavailableReasons(
+  const unavailableProviders = useMemo(
+    () =>
+      agentCapabilityState.unavailableProviders(
         agentAuth.providers,
         providerAuthChecked,
-      );
-    for (const item of capabilities.catalog?.providers ?? []) {
-      if (item.unavailableReason) {
-        unavailable[item.provider] = item.unavailableReason;
-      }
-    }
-    return unavailable;
-  }, [agentAuth.providers, providerAuthChecked, capabilities.catalog]);
+        capabilities.catalog,
+      ),
+    [agentAuth.providers, providerAuthChecked, capabilities.catalog],
+  );
 
   const listedProviders = useMemo(
     () => harnessAuthRegistryService.listedProviders(agentAuth.providers),

@@ -1,4 +1,5 @@
-import { useEffect } from "preact/hooks";
+import { useEffect } from "react";
+import { appLifecycleService } from "@/core/state/memory/appLifecycle";
 import { SELF_UPDATE_CHECK_INTERVAL_MS } from "@/modules/server/constants/server.ts";
 import { selfUpdateService } from "@/modules/server/services/selfUpdateService.ts";
 
@@ -12,20 +13,18 @@ export function usePeriodicUpdateCheck(
     if (!enabled) return;
     const checkIfDue = () => {
       if (
-        document.visibilityState === "visible" &&
+        appLifecycleService.isVisible() &&
         selfUpdateService.checkDue(lastAttempt.current, Date.now())
       )
         check();
     };
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") check();
+    const interval = setInterval(() => {
+      if (appLifecycleService.isVisible()) check();
     }, SELF_UPDATE_CHECK_INTERVAL_MS);
-    document.addEventListener("visibilitychange", checkIfDue);
-    window.addEventListener("online", checkIfDue);
+    const unsubscribe = appLifecycleService.subscribe(checkIfDue);
     return () => {
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", checkIfDue);
-      window.removeEventListener("online", checkIfDue);
+      clearInterval(interval);
+      unsubscribe();
     };
   }, [enabled, lastAttempt, check]);
 }

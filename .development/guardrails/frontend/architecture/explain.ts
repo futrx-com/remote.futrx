@@ -108,22 +108,45 @@ const ENTRIES: Entry[] = [
     }),
   },
   {
-    pattern: /^Unexpected use of 'fetch'/,
+    pattern: /^Unexpected use of '(fetch|XMLHttpRequest)'/,
     section: "Modules",
     quote:
       "Place HTTP calls in transport and call the transport client from the service.",
-    explain: () => ({
-      title: "Service calls `fetch` directly",
+    explain: ([, api]) => ({
+      title: `Direct HTTP request using ${api}`,
       why: "HTTP requests live in `transport/http/`, so services stay free of network details.",
       fix: "Add the request to a client in this module's `transport/http/` and call that client from the service.",
     }),
   },
 
+  {
+    pattern:
+      /^cross-module imports must use hooks, models, or constants \((.+)\)$/,
+    section: "Core",
+    quote:
+      "A module uses another module through its hooks, models, or constants.",
+    explain: ([, target]) => ({
+      title: `Direct import from another feature's implementation: ${target}`,
+      why: "Each feature owns its implementation. Other modules use its public interfaces.",
+      fix: "Expose an operation through the owning module's hooks, move shared code to core, or compose feature UI from a screen.",
+    }),
+  },
+  {
+    pattern:
+      /^(?:web screen must be registered as a lazy route|web router is missing|lazy route import.*)$/,
+    section: "Entry points and pages",
+    quote: "Register them as lazy route components in the web router.",
+    explain: ([message]) => ({
+      title: message,
+      why: "The router needs a lazy component it can load and render for the page.",
+      fix: "Use a valid lazy import and register the component in a Route element in router.web.tsx.",
+    }),
+  },
   // ── Layer rules (layerRules.ts) ─────────────────────────────────────────
   {
     pattern: /^services hold no state \((?:let )?(.+)\)$/,
     section: "Modules",
-    quote: "Keep services free of mutable state, Preact, and Zustand.",
+    quote: "Keep services free of mutable state, React, and Zustand.",
     explain: ([, name]) => ({
       title: `Service keeps state in \`${name}\``,
       why: `\`${name}\` keeps a value between calls, so the service is no longer stateless. A service must behave the same on every call.`,
@@ -133,22 +156,33 @@ const ENTRIES: Entry[] = [
   {
     pattern: /^services stay free of (\S+)$/,
     section: "Modules",
-    quote: "Keep services free of mutable state, Preact, and Zustand.",
+    quote: "Keep services free of mutable state, React, and Zustand.",
     explain: ([, library]) => ({
       title: `Service imports \`${library}\``,
-      why: "Services are plain TypeScript, so they work without Preact or Zustand.",
-      fix: "Move the Preact or Zustand code into a hook or `state/`, and keep the service plain.",
+      why: "Services are plain TypeScript, so they work without React or Zustand.",
+      fix: "Move the React or Zustand code into a hook or `state/`, and keep the service plain.",
     }),
   },
   {
     pattern: /^ui\/ holds only \.tsx$/,
     section: "Modules",
     quote:
-      "Preact markup and effects tied to a component's own rendering or lifecycle. Use `.tsx` files.",
+      "Reusable React components and effects tied to their rendering or lifecycle. Use `.tsx` files.",
     explain: () => ({
       title: "Non-component file in `ui/`",
       why: "`ui/` holds only `.tsx` components.",
       fix: "Move the file to the layer it belongs to: `hooks/`, `services/`, `models/` or `constants/`.",
+    }),
+  },
+  {
+    pattern: /^ui\/ file declares nothing, it only imports or re-exports$/,
+    section: "Entry points and pages",
+    quote:
+      "A UI file declares its own component. A file that only imports or re-exports another file is not allowed.",
+    explain: () => ({
+      title: "UI file only imports or re-exports",
+      why: "A file under `ui/` that only imports or re-exports another file renders nothing itself, so the real component lives somewhere else and this file hides where.",
+      fix: "Move the component's code into this file and delete the file it re-exports from, or delete this file.",
     }),
   },
   {
@@ -188,8 +222,18 @@ const ENTRIES: Entry[] = [
     quote: "Scaffold new modules with `npm run new-module -- <name>`.",
     explain: ([, path]) => ({
       title: `Module folder missing: \`${path}\``,
-      why: "Every module has the same folders: `ui`, `hooks`, `services`, `state`, `transport/http`, `transport/socket`, `models`, `constants`, `tests`, and a `README.md`.",
+      why: "Every module has the same folders: `ui`, `hooks`, `services`, `state`, `transport`, `models`, `constants`, `tests`, and a `README.md`.",
       fix: "Run `npm run new-module -- --all` in `frontend/` to add the missing folders.",
+    }),
+  },
+  {
+    pattern: /^module layout: (\S+) breaks the flat layer$/,
+    section: "Entry points and pages",
+    quote: "Module layers other than `ui/` are flat.",
+    explain: ([, path]) => ({
+      title: `Folder inside a flat layer: \`${path}\``,
+      why: "A module's layers other than `ui/` hold files only, told apart by their suffix.",
+      fix: "Move the files up into the layer itself and keep their `.web`, `.mobile` or `.desktop` suffix.",
     }),
   },
   {
@@ -204,13 +248,76 @@ const ENTRIES: Entry[] = [
     }),
   },
   {
-    pattern: /^module layout: (\S+) belongs in src\/pages\/$/,
+    pattern:
+      /^module layout: (\S+) belongs in src\/screens\/[^/]+\/ui\/(web|mobile)\/$/,
     section: "Entry points and pages",
-    quote: "Give every top-level page area a folder under `src/pages/`.",
+    quote:
+      "Give every top-level page area a folder under `src/screens/`, with a subdirectory under `ui/` for each supported platform.",
     explain: ([, path]) => ({
       title: `Pages inside a module: \`${path}\``,
-      why: "Route screens live in `src/pages/`, not inside a module.",
-      fix: "Move them to `src/pages/` and render the module's UI from there.",
+      why: "Route screens are grouped by feature under `src/screens/`.",
+      fix: "Move the screen to the feature’s platform directory under `src/screens/` and render the module's UI from there.",
+    }),
+  },
+
+  {
+    pattern:
+      /^(web|mobile|desktop|shared) code cannot import (web|mobile|desktop) code \((.+)\)$/,
+    section: "Entry points and pages",
+    quote:
+      "Web, mobile and desktop code each import their own and shared files, and shared code imports shared files only.",
+    explain: ([, from, to, target]) => ({
+      title: `${from[0].toUpperCase()}${from.slice(1)} code imports ${to} code`,
+      why: `\`${target}\` is ${to}-only, so ${from} code cannot depend on it.`,
+      fix:
+        from === "shared"
+          ? `Give this file the \`.${to}\` suffix if it is ${to}-only. Otherwise move what it needs into a shared file with no suffix.`
+          : `Use a \`.${from}\` file, or move what both platforms need into a shared file with no suffix.`,
+    }),
+  },
+  {
+    pattern: /^module layout: (\S+) is a platform folder outside UI$/,
+    section: "Entry points and pages",
+    quote: "Platform folders belong directly under `ui/`.",
+    explain: ([, path]) => ({
+      title: `Platform folder outside UI: \`${path}\``,
+      why: "UI directories carry the platform. Other layers use filename suffixes.",
+      fix: "Remove the platform folder and use the platform suffix on platform-specific files.",
+    }),
+  },
+
+  {
+    pattern:
+      /^module layout: (\S+) is (?:a missing UI platform folder|a UI file outside a platform folder)$/,
+    section: "Entry points and pages",
+    quote: "Platform folders belong directly under `ui/`.",
+    explain: ([, path]) => ({
+      title: `UI platform layout issue: \`${path}\``,
+      why: "Each UI layer has a folder for web, mobile and desktop.",
+      fix: "Create missing platform folders and put UI files in the folder for their platform.",
+    }),
+  },
+
+  {
+    pattern: /^module layout: (\S+) has a UI platform suffix$/,
+    section: "Entry points and pages",
+    quote: "UI filenames omit the platform suffix.",
+    explain: ([, path]) => ({
+      title: `UI filename has a platform suffix: \`${path}\``,
+      why: "The UI directory already identifies its platform.",
+      fix: "Remove the platform suffix from the filename and update its imports.",
+    }),
+  },
+
+  {
+    pattern:
+      /^module layout: (\S+) is (?:a nested tests directory|a test file outside a tests directory)$/,
+    section: "Entry points and pages",
+    quote: "Test files belong in a dedicated `tests/` directory.",
+    explain: ([, path]) => ({
+      title: `Misplaced test or test directory: \`${path}\``,
+      why: "Each owner keeps its tests together.",
+      fix: "Move the tests into the owner's top-level tests directory.",
     }),
   },
 

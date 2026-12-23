@@ -220,6 +220,23 @@ func (s *Service) SendTest(ctx context.Context, caller coreaccess.Caller) error 
 	return nil
 }
 
+// SendDeviceTest only contacts the requested device if it belongs to the caller.
+func (s *Service) SendDeviceTest(ctx context.Context, caller coreaccess.Caller, endpoint string) error {
+	if !s.Enabled() {
+		return push.ErrDisabled
+	}
+	devices, err := s.repo.List(ctx, caller.Email)
+	if err != nil {
+		return err
+	}
+	for _, device := range devices {
+		if device.Endpoint == endpoint {
+			return s.deliveries.testDevice(ctx, caller.Email, device)
+		}
+	}
+	return push.ErrInvalidEndpoint
+}
+
 // Notify delivers to every device of every recipient, pruning subscriptions
 // the push service reports as retired, and returns how many devices accepted
 // it. It blocks; use NotifyAsync from latency-sensitive paths.

@@ -1,6 +1,6 @@
 import type { ConfirmFn, ConfirmOptions } from "@/core/models/confirm.ts";
-import { createContext } from "preact";
-import { useCallback, useRef, useState } from "preact/hooks";
+import { createContext } from "react";
+import { useCallback, useRef, useState } from "react";
 
 interface ConfirmRequest {
   options: ConfirmOptions;

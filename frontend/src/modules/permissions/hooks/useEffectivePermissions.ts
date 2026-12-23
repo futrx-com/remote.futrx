@@ -1,10 +1,9 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import type { EffectivePermissionSnapshot } from "@/modules/permissions/models/rbac.ts";
 import { usePermissionLookup } from "@/modules/permissions/hooks/usePermissionLookup.ts";
-import {
-  EFFECTIVE_PERMISSIONS_REFRESH_MS,
-  PERMISSIONS_CHANGED_EVENT,
-} from "@/modules/permissions/constants/rbac.ts";
+import { EFFECTIVE_PERMISSIONS_REFRESH_MS } from "@/modules/permissions/constants/rbac.ts";
+import { appLifecycleService } from "@/core/state/memory/appLifecycle";
+import { permissionChanges } from "@/modules/permissions/state/permissionChanges.ts";
 
 // UI decisions are hints only: owning services re-check every operation.
 // Hide actions while loading or after a failed refresh. Ignore stale responses.
@@ -22,14 +21,14 @@ export function useEffectivePermissions(projectId?: string) {
       if (!disposed && current === sequence) setSnapshot(next);
     };
     void refresh();
-    window.addEventListener("focus", refresh);
-    window.addEventListener(PERMISSIONS_CHANGED_EVENT, refresh);
-    const timer = window.setInterval(refresh, EFFECTIVE_PERMISSIONS_REFRESH_MS);
+    const unsubscribeForeground = appLifecycleService.subscribe(refresh);
+    const unsubscribeChanges = permissionChanges.subscribe(refresh);
+    const timer = setInterval(refresh, EFFECTIVE_PERMISSIONS_REFRESH_MS);
     return () => {
       disposed = true;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener(PERMISSIONS_CHANGED_EVENT, refresh);
+      clearInterval(timer);
+      unsubscribeForeground();
+      unsubscribeChanges();
     };
   }, [projectId, lookup]);
   return snapshot.scope === projectId ? snapshot.values : {};

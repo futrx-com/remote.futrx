@@ -1,0 +1,21 @@
+{
+  "extends": ["../tsconfig.base.json", "expo/tsconfig.base"],
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "paths": { "@/*": ["../../src/*"] },
+    "moduleSuffixes": [".mobile", ""]
+  },
+  "include": [
+    "*.ts",
+    "../../src/**/*.mobile.ts",
+    "../../src/**/*.mobile.tsx",
+    "../../src/core/{constants,errors,hooks,models,services,state,transport}/**/*.ts",
+    "../../src/modules/*/{constants,errors,hooks,models,services,state,transport}/**/*.ts",
+    "../../src/screens/*/ui/mobile/**/*",
+    "../../src/modules/*/ui/mobile/**/*",
+    "../../src/core/ui/mobile/**/*",
+    "nativewind-env.d.ts"
+  ]
+}

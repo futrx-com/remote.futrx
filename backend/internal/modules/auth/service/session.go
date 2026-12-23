@@ -31,6 +31,7 @@ type Status struct {
 	Claimed              bool                `json:"claimed"`
 	LocalAdminConfigured bool                `json:"localAdminConfigured"`
 	GoogleOAuthEnabled   bool                `json:"googleOAuthEnabled"`
+	AppleOAuthEnabled    bool                `json:"appleOAuthEnabled,omitempty"`
 	GoogleClientID       string              `json:"googleClientId,omitempty"`
 	AdminEmail           string              `json:"adminEmail,omitempty"`
 	Email                string              `json:"email,omitempty"`

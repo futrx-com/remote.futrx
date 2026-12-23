@@ -1,3 +1,5 @@
+import { harnessAuthRegistryService } from "@/core/services/harnessAuthRegistryService";
+import type { AgentAuthProvider } from "@/core/models/auth.ts";
 import { textFormatService } from "@/core/services/textFormatService.ts";
 
 import type { HarnessCapabilitiesCatalog } from "@/core/models/harnessCapabilities.ts";
@@ -13,6 +15,22 @@ import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 // providers and models to offer, and which of the saved preferences the live
 // catalog still supports.
 class AgentCapabilityState {
+  /** Why each agent cannot be picked: its login, or what the catalog says. */
+  unavailableProviders(
+    authProviders: AgentAuthProvider[],
+    authChecked: boolean,
+    catalog: HarnessCapabilitiesCatalog | null,
+  ): Partial<Record<ChatProvider, string>> {
+    const unavailable: Partial<Record<ChatProvider, string>> =
+      harnessAuthRegistryService.unavailableReasons(authProviders, authChecked);
+    for (const item of catalog?.providers ?? []) {
+      if (item.unavailableReason) {
+        unavailable[item.provider] = item.unavailableReason;
+      }
+    }
+    return unavailable;
+  }
+
   resolve(
     catalog: HarnessCapabilitiesCatalog | null,
     provider: ChatProvider,

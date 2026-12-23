@@ -1,6 +1,6 @@
-import { useContext } from "preact/hooks";
-import { WorkspaceContext } from "@/modules/workspace/state/memory/WorkspaceContext.tsx";
-import type { WorkspaceContextValue } from "@/modules/workspace/state/memory/WorkspaceContext.tsx";
+import { useContext } from "react";
+import { WorkspaceContext } from "@/modules/workspace/state/workspaceValue.ts";
+import type { WorkspaceContextValue } from "@/modules/workspace/state/workspaceValue.ts";
 
 /** Reads the Workspace state; components use this instead of the context itself. */
 export function useWorkspaceContext(): WorkspaceContextValue {

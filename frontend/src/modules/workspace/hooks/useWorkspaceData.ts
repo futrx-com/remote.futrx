@@ -1,33 +1,22 @@
 import { useStore } from "zustand";
-import { useEffect } from "preact/hooks";
+import { useEffect, useMemo } from "react";
 import { workspaceService } from "@/modules/workspace/services/workspaceService.ts";
-import type {
-  WorkspaceSnapshot,
-  WorkspaceStoreActions,
-} from "@/modules/workspace/models/workspace.ts";
-import { createWorkspaceStore } from "@/modules/workspace/state/memory/workspaceStore.ts";
+import { createWorkspaceStore } from "@/modules/workspace/state/workspaceStore";
 
-interface WorkspaceFeed
-  extends WorkspaceSnapshot, Pick<WorkspaceStoreActions, "seedChat"> {}
-
-// One feed for the whole app. The concrete socket is wired here rather than
-// inside the store so the store stays free of the api layer and testable.
-const workspaceStore = createWorkspaceStore(workspaceService.subscribe);
-
-// Defined once with the store, so a caller may list it as an effect or callback
-// dependency without churning.
-const seedChat = workspaceStore.getState().seedChat;
-
-/** The chats and projects the server is pushing. */
-export function useWorkspaceData(enabled: boolean): WorkspaceFeed {
-  const snapshot = useStore(workspaceStore, (state) => state.snapshot);
+/** Subscribe to the server's live chat and project summaries. */
+export function useWorkspaceData(enabled: boolean) {
+  const store = useMemo(
+    () => createWorkspaceStore(workspaceService.subscribe),
+    [],
+  );
+  const snapshot = useStore(store, (state) => state.snapshot);
+  const connected = useStore(store, (state) => state.connected);
 
   useEffect(() => {
-    workspaceStore.getState().setConnected(enabled);
-    return () => {
-      workspaceStore.getState().setConnected(false);
-    };
-  }, [enabled]);
+    store.getState().setConnected(enabled);
+    return () => store.getState().setConnected(false);
+  }, [enabled, store]);
 
-  return { ...snapshot, seedChat };
+  const { seedChat, seedProject } = store.getState();
+  return { ...snapshot, connected, seedChat, seedProject };
 }

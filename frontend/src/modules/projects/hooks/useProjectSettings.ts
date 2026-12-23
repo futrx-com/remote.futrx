@@ -1,6 +1,6 @@
-import { useContext } from "preact/hooks";
-import { ProjectSettingsContext } from "@/modules/projects/state/memory/ProjectSettingsContext.ts";
-import type { ProjectSettingsContextValue } from "@/modules/projects/state/memory/ProjectSettingsContext.ts";
+import { useContext } from "react";
+import { ProjectSettingsContext } from "@/modules/projects/state/ProjectSettingsContext.ts";
+import type { ProjectSettingsContextValue } from "@/modules/projects/state/ProjectSettingsContext.ts";
 
 /** Reads the ProjectSettings state; components use this instead of the context itself. */
 export function useProjectSettings(): ProjectSettingsContextValue {

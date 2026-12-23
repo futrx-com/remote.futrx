@@ -1,4 +1,5 @@
-import type { RefObject } from "preact";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { type RefObject } from "react";
 import { foldCachedText } from "@/core/state/memory/textFoldCache.ts";
 import {
   useCallback,
@@ -7,7 +8,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-} from "preact/hooks";
+} from "react";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import { commandPaletteState } from "@/modules/chat/services/commandPaletteState.ts";
@@ -44,9 +45,9 @@ export function useCommandPalette({
   }, []);
 
   const handleKeyDown = useCallback(
-    (event: KeyboardEvent): boolean => {
+    (event: ReactKeyboardEvent): boolean => {
       if (
-        event.isComposing ||
+        event.nativeEvent.isComposing ||
         event.shiftKey ||
         event.ctrlKey ||
         event.metaKey ||
@@ -102,9 +103,18 @@ export function useCommandPalette({
   };
 }
 
+/** What the command query needs from a text box, whichever app drew it. */
+interface CommandInput {
+  value: string;
+  selectionStart: number;
+  selectionEnd: number;
+  focus(options?: { preventScroll?: boolean }): void;
+  setSelectionRange(start: number, end: number): void;
+}
+
 export function useCommandQuery(
   text: string,
-  textareaRef: RefObject<HTMLTextAreaElement>,
+  textareaRef: RefObject<CommandInput | null>,
   onTextChange: (value: string) => void,
   onSelectSkill: (skill: RegisteredSkill) => void,
 ) {

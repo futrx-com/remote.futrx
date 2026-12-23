@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useState } from "react";
 import type { TwoFactorSettingsActions } from "@/modules/auth/hooks/useSecuritySettings.ts";
 
 export function useTwoFactorSettingsFlow(actions: TwoFactorSettingsActions) {

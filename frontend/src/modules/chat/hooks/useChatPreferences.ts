@@ -46,27 +46,17 @@ export function useChatPreferences({
     accountId: string,
     model: string,
   ) {
-    if (
-      provider === displayProvider &&
-      accountId === displayMeta.accountId &&
-      model === displayModel
-    )
-      return;
-    const providerChanged = provider !== displayProvider;
-    const agentChanged = providerChanged || model !== displayModel;
-    metaActions.applyMeta({
-      provider,
-      accountId,
-      model,
-      ...(agentChanged ? { reasoningEffort: "", serviceTier: "" } : {}),
-      ...(providerChanged ? { selectedSkills: [] } : {}),
-    });
-    void setChatSettings(preferenceScope, {
-      provider,
-      accountId,
-      model,
-      ...(agentChanged ? { reasoningEffort: "", serviceTier: "" } : {}),
-    });
+    const change = chatPreferenceState.agentChange(
+      {
+        provider: displayProvider,
+        accountId: displayMeta.accountId,
+        model: displayModel,
+      },
+      { provider, accountId, model },
+    );
+    if (!change) return;
+    metaActions.applyMeta(change.chat);
+    void setChatSettings(preferenceScope, change.settings);
   }
 
   function selectSkill(skill: RegisteredSkill) {

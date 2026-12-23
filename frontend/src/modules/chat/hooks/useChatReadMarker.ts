@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef } from "react";
 import type { ChatStatus } from "@/modules/chat/models/chat.ts";
 import { chatService } from "@/modules/chat/services/chatService.ts";
-import { isPushPageFocused } from "@/modules/notifications/services/pushPageFocus.ts";
+import { appLifecycleService } from "@/core/state/memory/appLifecycle";
 
 export function useChatReadMarker({
   chatId,
@@ -17,7 +17,7 @@ export function useChatReadMarker({
   useEffect(() => {
     if (status !== "ready") return;
     const markWhenVisible = () => {
-      if (!isPushPageFocused()) return;
+      if (!appLifecycleService.isFocused()) return;
       const key = `${chatId}:${eventCount}`;
       if (readMarkerRef.current === key) return;
       readMarkerRef.current = key;
@@ -27,11 +27,6 @@ export function useChatReadMarker({
       });
     };
     markWhenVisible();
-    window.addEventListener("focus", markWhenVisible);
-    document.addEventListener("visibilitychange", markWhenVisible);
-    return () => {
-      window.removeEventListener("focus", markWhenVisible);
-      document.removeEventListener("visibilitychange", markWhenVisible);
-    };
+    return appLifecycleService.subscribe(markWhenVisible);
   }, [chatId, eventCount, status]);
 }

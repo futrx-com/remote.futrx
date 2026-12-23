@@ -65,7 +65,7 @@ func newTwoFactorTestMux(t *testing.T) (*http.ServeMux, *service.Service) {
 	}
 
 	mux := http.NewServeMux()
-	transport.New(svc).RegisterRoutes(mux)
+	transport.New(svc, nil).RegisterRoutes(mux)
 	return mux, svc
 }
 

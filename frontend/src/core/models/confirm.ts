@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import { type ReactNode } from "react";
 
 export type ConfirmTone = "danger" | "neutral";
 
@@ -7,7 +7,7 @@ export interface ConfirmOptions {
   /** Sub-line under the title — the stakes, not a restatement of the question. */
   description?: string;
   /** What is about to happen, shown in the callout. */
-  message: ComponentChildren;
+  message: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
   tone?: ConfirmTone;
@@ -21,3 +21,19 @@ export interface ConfirmOptions {
 }
 
 export type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>;
+
+/** What each platform's confirm dialog takes, so one provider can drive both. */
+export interface ConfirmDialogProps {
+  open: boolean;
+  title: string;
+  description?: string;
+  children?: ReactNode;
+  confirmLabel: string;
+  cancelLabel?: string;
+  pendingLabel?: string;
+  tone?: ConfirmTone;
+  pending?: boolean;
+  error?: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}

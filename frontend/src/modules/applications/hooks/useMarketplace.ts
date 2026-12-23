@@ -1,1 +1,4 @@
-export { useMarketplace } from "@/modules/applications/state/memory/MarketplaceContext.tsx";
+import { useContext } from "react";
+import { MarketplaceContext } from "@/modules/applications/state/marketplaceValue.ts";
+
+export const useMarketplace = () => useContext(MarketplaceContext);

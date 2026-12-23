@@ -7,12 +7,6 @@ export const API_RESPONSE_STATUS = {
 } as const;
 
 export const DEFAULT_AUDIT_LOG_LIMIT = 50;
-/** Complete conversation turns fetched on the first chat load. */
-export const CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT = 10;
-/** Complete conversation turns fetched on each older-history page. */
-export const CHAT_TRANSCRIPT_TURN_PAGE_LIMIT = 20;
-/** Turns loaded on each side of a message that find jumps to. */
-export const CHAT_JUMP_CONTEXT_TURNS = 10;
 /** Find-in-chat matches per page; the server's maximum. */
 export const CHAT_SEARCH_PAGE_LIMIT = 100;
 export const DEFAULT_UPLOAD_MEDIA_TYPE = "application/octet-stream";

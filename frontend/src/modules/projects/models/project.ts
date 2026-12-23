@@ -210,3 +210,9 @@ export interface AccessRecord {
   data?: string[];
   error?: string;
 }
+
+/** Draft state for the "Add new secret" form, lifted to survive tab switches. */
+export interface SecretDraft {
+  key: string;
+  value: string;
+}

@@ -2,7 +2,7 @@
 // and their isolated project workspaces.
 //
 // Backend serves:
-//   - Static SPA (Preact/Vite bundle) embedded via go:embed
+//   - Static SPA (React/Vite bundle) embedded via go:embed
 //   - HTTP APIs for users, agents, chats, projects, files, and operations
 //   - WebSockets for workspace state, agent runs, and auth status
 

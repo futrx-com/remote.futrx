@@ -1,6 +1,6 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import { useStore } from "zustand";
-import { createPermissionAdministration } from "@/modules/permissions/state/memory/permissionAdministration.ts";
+import { createPermissionAdministration } from "@/modules/permissions/state/permissionAdministration.ts";
 import type { PermissionAdministrationState } from "@/modules/permissions/models/rbac.ts";
 import type { PermissionAdministrationCommands } from "@/modules/permissions/models/permissions.ts";
 

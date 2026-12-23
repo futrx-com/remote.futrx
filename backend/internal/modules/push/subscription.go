@@ -5,12 +5,14 @@ import (
 	"encoding/base64"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strings"
 )
 
 // Subscription is one browser's push registration. Endpoint identifies it;
 // P256dh and Auth are the keys every payload for it is encrypted to.
 type Subscription struct {
+	Transport  string `json:"transport,omitempty"`
 	Endpoint   string `json:"endpoint"`
 	P256dh     string `json:"p256dh"`
 	Auth       string `json:"auth"`
@@ -19,10 +21,24 @@ type Subscription struct {
 	LastSentAt int64  `json:"lastSentAt,omitempty"`
 }
 
+var expoTokenPattern = regexp.MustCompile(`^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{1,256}\]$`)
+
+// IsExpo reports whether the registration targets an Expo app installation.
+func (s Subscription) IsExpo() bool { return s.Transport == ExpoTransport }
+
 // Validate normalizes a subscription submitted by a browser and rejects
 // anything that could not be a real Web Push registration.
 func (s *Subscription) Validate() error {
 	s.normalize()
+	if s.IsExpo() {
+		if !expoTokenPattern.MatchString(s.Endpoint) || s.P256dh != "" || s.Auth != "" {
+			return ErrInvalidEndpoint
+		}
+		return nil
+	}
+	if s.Transport != "" {
+		return ErrInvalidEndpoint
+	}
 	if err := validateSubscriptionEndpoint(s.Endpoint); err != nil {
 		return err
 	}

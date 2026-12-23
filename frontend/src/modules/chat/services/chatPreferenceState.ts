@@ -7,6 +7,12 @@ import type {
 import type { ChatSettings } from "@/modules/settings/models/settings.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 
+interface AgentSelection {
+  provider: ChatProvider;
+  accountId: string;
+  model: string;
+}
+
 class ChatPreferenceState {
   resolveMeta(
     chat: ChatMeta,
@@ -39,6 +45,35 @@ class ChatPreferenceState {
         chat.sandboxPolicy ?? baseMeta.sandboxPolicy ?? defaults.sandboxPolicy,
       selectedSkills,
       loadedSkills,
+    };
+  }
+
+  /**
+   * What changing the agent, account or model writes to the chat and to the
+   * saved preferences, or null when nothing changes. Effort and tier belong to
+   * a model, and selected skills to a provider, so they reset with them.
+   */
+  agentChange(current: AgentSelection, next: AgentSelection) {
+    if (
+      next.provider === current.provider &&
+      next.accountId === current.accountId &&
+      next.model === current.model
+    )
+      return null;
+    const providerChanged = next.provider !== current.provider;
+    const agentChanged = providerChanged || next.model !== current.model;
+    const settings = {
+      provider: next.provider,
+      accountId: next.accountId,
+      model: next.model,
+      ...(agentChanged ? { reasoningEffort: "", serviceTier: "" } : {}),
+    };
+    return {
+      settings,
+      chat: {
+        ...settings,
+        ...(providerChanged ? { selectedSkills: [] } : {}),
+      },
     };
   }
 

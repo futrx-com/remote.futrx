@@ -1,4 +1,4 @@
-import { emailApi } from "@/modules/email/transport/http/emailApi.ts";
+import { emailApi } from "@/modules/email/transport/emailApi.ts";
 
 // The backend operations hooks may use. Hooks call this service, never the
 // transport directly; business rules for these calls belong here.

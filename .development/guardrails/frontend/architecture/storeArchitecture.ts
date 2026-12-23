@@ -14,7 +14,7 @@ export async function checkStoreArchitecture(): Promise<void> {
   const files = (await typescriptSources(SOURCE_ROOT)).filter(
     (file) =>
       relative(SOURCE_ROOT, file).split(/[\\/]/).includes("state") &&
-      basename(file).endsWith("Store.ts"),
+      /Store(?:\.(?:web|mobile|desktop))?\.ts$/.test(basename(file)),
   );
   assert.ok(files.length > 0, "expected module stores under src/**/state/");
 

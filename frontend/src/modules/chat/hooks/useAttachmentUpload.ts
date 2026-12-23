@@ -3,7 +3,7 @@ import { useFile } from "@/core/hooks/useFile.ts";
 import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
 import type { UploadCompletedEvent } from "@/core/models/extensionEvents.ts";
 import { EXTENSION_EVENTS } from "@/modules/applications/constants/extensions.ts";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
 import { startChatUpload } from "@/modules/chat/services/uploadService.ts";
 import type { UploadHandle } from "@/modules/chat/models/uploadPorts.ts";
@@ -94,7 +94,7 @@ export function useAttachmentUpload(
           serverPath: "",
           isImage: uploadFile.type.startsWith("image/"),
           objectUrl: uploadFile.type.startsWith("image/")
-            ? URL.createObjectURL(uploadFile)
+            ? chatAttachmentService.createObjectUrl(uploadFile)
             : undefined,
           progress: 0,
         }),

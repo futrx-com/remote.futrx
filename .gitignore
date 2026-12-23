@@ -8,6 +8,11 @@
 /frontend/dist/
 /frontend/.vite/
 /frontend/tsconfig.tsbuildinfo
+/frontend/config/mobile/node_modules/
+/frontend/config/mobile/.expo/
+/frontend/config/mobile/dist/
+/frontend/config/mobile/android/
+/frontend/config/mobile/ios/
 
 # Runtime state — don't commit chat history or local data
 /data/

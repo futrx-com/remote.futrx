@@ -1,26 +1,23 @@
 import assert from "node:assert/strict";
 import { afterAll, test } from "vitest";
 import { createServer } from "vite";
+import { createElement as h } from "react";
+import { renderToString } from "react-dom/server";
 
 // Use the app's JSX and SVG loaders to exercise both harness selectors.
 const server = await createServer({
-  server: { middlewareMode: true, hmr: false },
+  server: { middlewareMode: true, ws: false },
   logLevel: "error",
-  ssr: { noExternal: ["preact", "preact-render-to-string", "zustand"] },
 });
 afterAll(() => server.close());
-const { h } = await server.ssrLoadModule("preact");
-const { renderToString } = await server.ssrLoadModule(
-  "preact-render-to-string",
-);
 const { AuthContext } = await server.ssrLoadModule(
-  "/src/modules/auth/state/memory/AuthContext.ts",
+  "/src/modules/auth/state/AuthContext.ts",
 );
 const { ConfirmContext } = await server.ssrLoadModule(
   "/src/core/state/memory/ConfirmContext.ts",
 );
 const { HarnessAuthSettingsList } = await server.ssrLoadModule(
-  "/src/modules/harnesses/ui/HarnessAuthSettings.tsx",
+  "/src/modules/harnesses/ui/web/HarnessAuthSettings.tsx",
 );
 
 function settings(managedAccounts) {

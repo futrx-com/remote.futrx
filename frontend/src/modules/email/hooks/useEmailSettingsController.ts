@@ -1,16 +1,17 @@
-import { useEffect, useState } from "preact/hooks";
+import type { SyntheticEvent } from "react";
+import { useEffect, useState } from "react";
 import { emailService } from "@/modules/email/services/emailService.ts";
 import {
   smtpSettingsForm,
   type EmailProviderChoice,
   type SMTPFormInput,
-} from "@/modules/email/models/application/smtpSettingsForm.ts";
+} from "@/modules/email/models/smtpSettingsForm.ts";
 import type {
   AuthenticationMode,
   TLSMode,
 } from "@/modules/email/constants/email-providers.ts";
-import type { PublicSMTPConfiguration } from "@/modules/email/models/api/smtpSettings.ts";
-import type { EmailSettingsGateway } from "@/modules/email/models/outbound/emailSettingsGateway.ts";
+import type { PublicSMTPConfiguration } from "@/modules/email/models/smtpSettings.ts";
+import type { EmailSettingsGateway } from "@/modules/email/models/emailSettingsGateway.ts";
 
 export function useEmailSettingsController(
   gateway: EmailSettingsGateway = emailService,
@@ -87,8 +88,8 @@ export function useEmailSettingsController(
   /////////////////////
   // Handlers
   ////////////////////
-  async function save(event: Event) {
-    event.preventDefault();
+  async function save(event?: Pick<SyntheticEvent, "preventDefault">) {
+    event?.preventDefault();
     const prepared = smtpSettingsForm.prepareSubmission(form);
     if (!prepared.valid) {
       setError(prepared.error);

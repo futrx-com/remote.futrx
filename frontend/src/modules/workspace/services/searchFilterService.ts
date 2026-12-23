@@ -2,7 +2,7 @@
 // and every transition between them.
 //
 // The transitions live here rather than in the hook that holds the selection
-// in preact state, so the rules that keep a selection valid are testable and
+// in React state, so the rules that keep a selection valid are testable and
 // have one owner. The hook keeps the lifecycle; this keeps the rules.
 //
 // Date ranges resolve in the user's local timezone: someone picking "Today"

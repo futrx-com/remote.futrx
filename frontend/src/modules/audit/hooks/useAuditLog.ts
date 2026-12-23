@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "react";
 import { useStore } from "zustand";
-import { createAuditLog } from "@/modules/audit/state/memory/audit.ts";
+import { createAuditLog } from "@/modules/audit/state/audit.ts";
 import type { AuditEntry, AuditFilters } from "@/modules/audit/models/audit.ts";
 
 export interface AuditLog {

@@ -1,4 +1,4 @@
-import { useMemo } from "preact/hooks";
+import { useMemo } from "react";
 import { useStore } from "zustand";
 import type { WorkspaceSearchSelection } from "@/core/models/conversationSearch.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
@@ -16,8 +16,8 @@ import { searchFilterService } from "@/modules/workspace/services/searchFilterSe
 import { workspaceSearchService } from "@/modules/workspace/services/workspaceSearchService.ts";
 import { searchFacetService } from "@/modules/workspace/services/searchFacetService.ts";
 import type { SearchSelectionCommands } from "@/modules/workspace/models/workspaceSearch.ts";
-import { useWorkspaceSearchContext } from "@/modules/workspace/state/memory/WorkspaceSearchContext.ts";
-import type { WorkspaceSearchSurface } from "@/modules/workspace/state/memory/WorkspaceSearchContext.ts";
+import { useWorkspaceSearchContext } from "@/modules/workspace/state/WorkspaceSearchContext.ts";
+import type { WorkspaceSearchSurface } from "@/modules/workspace/state/WorkspaceSearchContext.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { useWorkspaceSearchResults } from "@/modules/workspace/hooks/useWorkspaceSearchResults.ts";
 
@@ -108,7 +108,7 @@ export function usePaletteSearch(open: boolean): WorkspaceSearch {
 }
 
 /** Keep selection in the store and fetch matching chats and facet counts. */
-function useWorkspaceSearch(
+export function useWorkspaceSearch(
   { store, selection: commands }: WorkspaceSearchSurface,
   chats: readonly ChatMeta[],
   projects: readonly ProjectMeta[],

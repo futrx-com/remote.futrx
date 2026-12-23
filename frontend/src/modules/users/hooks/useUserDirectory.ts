@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "react";
 import { userService } from "@/modules/users/services/userService.ts";
 import type { User, UserRole } from "@/modules/users/models/user.ts";
 

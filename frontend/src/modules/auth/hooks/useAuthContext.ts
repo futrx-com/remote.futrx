@@ -1,1 +1,1 @@
-export { useAuthContext } from "@/modules/auth/state/memory/useAuthContext.ts";
+export { useAuthContext } from "@/modules/auth/state/useAuthContext.ts";

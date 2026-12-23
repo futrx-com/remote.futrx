@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef } from "react";
 import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
 import { EXTENSION_EVENTS } from "@/modules/applications/constants/extensions.ts";
 import type { ChatStatus } from "@/modules/chat/models/chat.ts";

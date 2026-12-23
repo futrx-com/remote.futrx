@@ -2,7 +2,7 @@ import { PermissionLookupService } from "@/modules/permissions/services/permissi
 import {
   effectivePermissionsApi,
   permissionsApi,
-} from "@/modules/permissions/transport/http/permissions.ts";
+} from "@/modules/permissions/transport/permissions.ts";
 
 export const permissionLookup = new PermissionLookupService({
   effective: effectivePermissionsApi.effective,

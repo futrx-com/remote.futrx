@@ -1,10 +1,10 @@
 import { selfUpdateService } from "@/modules/server/services/selfUpdateService.ts";
-import { usePeriodicUpdateCheck } from "./usePeriodicUpdateCheck.ts";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { usePeriodicUpdateCheck } from "@/modules/server/hooks/usePeriodicUpdateCheck.ts";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { selfUpdateRequestService } from "@/modules/server/services/selfUpdateRequestService.ts";
 import { SELF_UPDATE_RUNNING_POLL_INTERVAL_MS } from "@/modules/server/constants/server.ts";
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
-import { frontendBuildStore } from "@/modules/server/state/memory/frontendBuildStore.ts";
+import { frontendBuildStore } from "@/modules/server/state/frontendBuildStore.ts";
 
 export function useSelfUpdate(enabled: boolean) {
   const [status, setStatus] = useState<SelfUpdateStatus | null>(null);
@@ -118,7 +118,7 @@ export function useSelfUpdate(enabled: boolean) {
   useEffect(() => {
     if (!enabled || !running) return;
     const currentSession = session.current;
-    const interval = window.setInterval(() => {
+    const interval = setInterval(() => {
       if (requestInFlight.current) return;
       requestInFlight.current = true;
       void (async () => {
@@ -140,7 +140,7 @@ export function useSelfUpdate(enabled: boolean) {
         }
       })();
     }, SELF_UPDATE_RUNNING_POLL_INTERVAL_MS);
-    return () => window.clearInterval(interval);
+    return () => clearInterval(interval);
   }, [enabled, running]);
 
   return {
