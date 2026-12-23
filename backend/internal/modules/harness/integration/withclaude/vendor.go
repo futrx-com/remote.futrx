@@ -42,18 +42,6 @@ func (v vendor) homeDir() string {
 	return stateDir + "/" + v.ID
 }
 
-// models returns the models offered at the vendor's Anthropic-compatible
-// endpoint.
-func (v vendor) models() []vendors.Model {
-	return v.AnthropicModels()
-}
-
-// model returns the model a run asking for requested uses: that one when
-// the vendor offers it, otherwise the vendor's first.
-func (v vendor) model(requested string) vendors.Model {
-	return vendors.Pick(v.models(), requested)
-}
-
 // keyEnvironment returns the variables every command of the vendor's
 // harness runs with besides its key: the endpoint, the model for
 // background tasks, no nonessential traffic, and the vendor's own.
