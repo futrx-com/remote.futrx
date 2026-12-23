@@ -39,14 +39,28 @@ func DefaultPriceTable() PriceTable {
 		Currency: "USD",
 		Models: []ModelPrice{
 			// Anthropic — Claude Code reports exact cost, so these only
-			// matter for runs whose cost the CLI omitted.
+			// matter for runs whose cost the CLI omitted. Cache writes are
+			// the 5-minute rate. Haiku 5.5 costs five times as much for
+			// prompts over 100,000 tokens.
+			{Match: "claude-fable-5-2", Label: "Claude Fable 5.2", InputPerMTok: 8, OutputPerMTok: 40, CacheReadPerMTok: 0.2, CacheWritePerMTok: 10},
+			{Match: "claude-fable-5-1", Label: "Claude Fable 5.1", InputPerMTok: 10, OutputPerMTok: 50, CacheReadPerMTok: 0.25, CacheWritePerMTok: 12.5},
+			{Match: "claude-fable-5", Label: "Claude Fable 5", InputPerMTok: 10, OutputPerMTok: 50, CacheReadPerMTok: 1, CacheWritePerMTok: 12.5},
+			{Match: "claude-opus-5-6", Label: "Claude Opus 5.6", InputPerMTok: 4, OutputPerMTok: 20, CacheReadPerMTok: 0.2, CacheWritePerMTok: 5},
+			{Match: "claude-opus-5-5", Label: "Claude Opus 5.5", InputPerMTok: 4, OutputPerMTok: 20, CacheReadPerMTok: 0.2, CacheWritePerMTok: 5},
+			{Match: "claude-opus-5", Label: "Claude Opus 5", InputPerMTok: 5, OutputPerMTok: 25, CacheReadPerMTok: 0.5, CacheWritePerMTok: 6.25},
+			{Match: "claude-sonnet-5-6", Label: "Claude Sonnet 5.6", InputPerMTok: 2, OutputPerMTok: 10, CacheReadPerMTok: 0.1, CacheWritePerMTok: 2.5},
+			{Match: "claude-sonnet-5-5", Label: "Claude Sonnet 5.5", InputPerMTok: 2, OutputPerMTok: 10, CacheReadPerMTok: 0.1, CacheWritePerMTok: 2.5},
+			{Match: "claude-sonnet-5", Label: "Claude Sonnet 5", InputPerMTok: 2, OutputPerMTok: 10, CacheReadPerMTok: 0.2, CacheWritePerMTok: 2.5},
+			{Match: "claude-haiku-5-5", Label: "Claude Haiku 5.5", InputPerMTok: 0.1, OutputPerMTok: 0.5, CacheReadPerMTok: 0.01, CacheWritePerMTok: 0.125},
 			{Match: "claude-opus-4", Label: "Claude Opus 4.x", InputPerMTok: 15, OutputPerMTok: 75, CacheReadPerMTok: 1.5, CacheWritePerMTok: 18.75},
 			{Match: "claude-sonnet-4", Label: "Claude Sonnet 4.x", InputPerMTok: 3, OutputPerMTok: 15, CacheReadPerMTok: 0.3, CacheWritePerMTok: 3.75},
 			{Match: "claude-haiku-4", Label: "Claude Haiku 4.x", InputPerMTok: 1, OutputPerMTok: 5, CacheReadPerMTok: 0.1, CacheWritePerMTok: 1.25},
 			{Match: "claude-3-5-haiku", Label: "Claude Haiku 3.5", InputPerMTok: 0.8, OutputPerMTok: 4, CacheReadPerMTok: 0.08, CacheWritePerMTok: 1},
-			{Match: "opus", Label: "Claude Opus (alias)", InputPerMTok: 15, OutputPerMTok: 75, CacheReadPerMTok: 1.5, CacheWritePerMTok: 18.75},
-			{Match: "sonnet", Label: "Claude Sonnet (alias)", InputPerMTok: 3, OutputPerMTok: 15, CacheReadPerMTok: 0.3, CacheWritePerMTok: 3.75},
-			{Match: "haiku", Label: "Claude Haiku (alias)", InputPerMTok: 1, OutputPerMTok: 5, CacheReadPerMTok: 0.1, CacheWritePerMTok: 1.25},
+			// The aliases price the models they name in the pinned Claude
+			// Code: Opus 5.6, Sonnet 5.6 and Haiku 5.5.
+			{Match: "opus", Label: "Claude Opus (alias)", InputPerMTok: 4, OutputPerMTok: 20, CacheReadPerMTok: 0.2, CacheWritePerMTok: 5},
+			{Match: "sonnet", Label: "Claude Sonnet (alias)", InputPerMTok: 2, OutputPerMTok: 10, CacheReadPerMTok: 0.1, CacheWritePerMTok: 2.5},
+			{Match: "haiku", Label: "Claude Haiku (alias)", InputPerMTok: 0.1, OutputPerMTok: 0.5, CacheReadPerMTok: 0.01, CacheWritePerMTok: 0.125},
 
 			// OpenAI — Codex reports tokens only. GPT-5.6 bills cache writes at
 			// 1.25x ordinary input; earlier models use the ordinary input rate if

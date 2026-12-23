@@ -45,10 +45,15 @@ func anthropicAPI() Vendor {
 		KeyURL:      "https://platform.claude.com/keys/api-keys",
 		KeyURLLabel: "Get an Anthropic API key",
 		CheckKey:    Messages("https://api.anthropic.com", "claude-haiku-5-5"),
+		// The 5.6 models need Claude Code 2.1.354 or later. The 5.5 models
+		// stay for organizations that cannot use 5.6 yet, such as those
+		// with zero data retention.
 		Models: []Model{
+			{ID: "claude-opus-5-6", Label: "Claude Opus 5.6", ContextWindow: 1_000_000, Images: true},
+			{ID: "claude-sonnet-5-6", Label: "Claude Sonnet 5.6", ContextWindow: 1_000_000, Images: true},
+			{ID: "claude-fable-5-2", Label: "Claude Fable 5.2", ContextWindow: 1_000_000, Images: true},
 			{ID: "claude-opus-5-5", Label: "Claude Opus 5.5", ContextWindow: 1_000_000, Images: true},
 			{ID: "claude-sonnet-5-5", Label: "Claude Sonnet 5.5", ContextWindow: 1_000_000, Images: true},
-			{ID: "claude-fable-5-2", Label: "Claude Fable 5.2", ContextWindow: 1_000_000, Images: true},
 		},
 		Anthropic: &Anthropic{BaseURL: "https://api.anthropic.com", FastModel: "claude-haiku-5-5"},
 	}

@@ -19,6 +19,12 @@ func TestPriceTableLookupPrefersTheLongestMatch(t *testing.T) {
 	}{
 		{model: "claude-sonnet-4-5-20250929", want: "claude-sonnet-4", found: true},
 		{model: "claude-opus-4-5", want: "claude-opus-4", found: true},
+		{model: "claude-opus-5-6", want: "claude-opus-5-6", found: true},
+		{model: "claude-opus-5-6[1m]", want: "claude-opus-5-6", found: true},
+		{model: "claude-opus-5", want: "claude-opus-5", found: true},
+		{model: "claude-sonnet-5-6", want: "claude-sonnet-5-6", found: true},
+		{model: "claude-fable-5-2", want: "claude-fable-5-2", found: true},
+		{model: "claude-haiku-5-5", want: "claude-haiku-5-5", found: true},
 		{model: "sonnet", want: "sonnet", found: true},
 		{model: "gpt-5-codex", want: "gpt-5-codex", found: true},
 		{model: "gpt-5.6-terra", want: "gpt-5.6-terra", found: true},
@@ -56,6 +62,23 @@ func TestDefaultOpenAIPricesIncludeCacheWrites(t *testing.T) {
 	if price.InputPerMTok != 4 || price.CacheReadPerMTok != 0.4 ||
 		price.CacheWritePerMTok != 5 || price.OutputPerMTok != 20 {
 		t.Fatalf("unexpected GPT-5.6 prices: %+v", price)
+	}
+}
+
+func TestDefaultClaudeOpusPricesFollowThePinnedModel(t *testing.T) {
+	table, err := usage.DefaultPriceTable().Normalize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, model := range []string{"claude-opus-5-6", "opus"} {
+		price, ok := table.Lookup(model)
+		if !ok {
+			t.Fatalf("missing price for %s", model)
+		}
+		if price.InputPerMTok != 4 || price.OutputPerMTok != 20 ||
+			price.CacheReadPerMTok != 0.2 || price.CacheWritePerMTok != 5 {
+			t.Fatalf("unexpected %s prices: %+v", model, price)
+		}
 	}
 }
 
