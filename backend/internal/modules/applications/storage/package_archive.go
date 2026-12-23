@@ -46,7 +46,12 @@ func stagePackageArchive(upload applications.PackageUpload, staged, contents str
 			return 0, "", fmt.Errorf("download needs %d bytes, %d available: %w", upload.ContentLength, available, syscall.ENOSPC)
 		}
 	}
-	if b := upload.Binary; b != nil {
+	if upload.PrivateReserved != nil {
+		if upload.Binary != nil || upload.ReleaseID != "" || upload.ContentLength > applications.MaxBinaryArchiveBytes {
+			return 0, "", fmt.Errorf("%w: invalid private upload", applications.ErrPackageInvalid)
+		}
+		upload.Archive = io.LimitReader(upload.Archive, applications.MaxBinaryArchiveBytes+1)
+	} else if b := upload.Binary; b != nil {
 		if upload.ReleaseID == "" || upload.ReleaseVersion == "" || b.Size <= 0 || b.Size > applications.MaxBinaryArchiveBytes {
 			return 0, "", fmt.Errorf("%w: invalid binary release", applications.ErrPackageInvalid)
 		}
@@ -57,6 +62,9 @@ func stagePackageArchive(upload applications.PackageUpload, staged, contents str
 	if err != nil {
 		return 0, "", fmt.Errorf("download package: %w", err)
 	}
+	if upload.PrivateReserved != nil && size > applications.MaxBinaryArchiveBytes {
+		return 0, "", fmt.Errorf("%w: ZIP exceeds 64 MiB", applications.ErrPackageInvalid)
+	}
 	if upload.Binary != nil && size != upload.Binary.Size {
 		return 0, "", fmt.Errorf("%w: binary archive size mismatch", applications.ErrPackageInvalid)
 	}
@@ -65,7 +73,7 @@ func stagePackageArchive(upload applications.PackageUpload, staged, contents str
 		return 0, "", fmt.Errorf("%w: marketplace archive checksum verification failed", applications.ErrPackageInvalid)
 	}
 
-	if err := extractPackageArchive(archive, size, contents, upload.Binary != nil); err != nil {
+	if err := extractPackageArchive(archive, size, contents, upload.Binary != nil || upload.PrivateReserved != nil); err != nil {
 		return 0, "", err
 	}
 	return size, checksum, nil

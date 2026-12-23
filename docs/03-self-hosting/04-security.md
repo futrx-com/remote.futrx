@@ -19,6 +19,7 @@ Remote limits the damage an agent can do. It is not a safe place to run hostile 
 - **Agents are root in their project.** Agents run as root inside the project container and can reach any site on the internet. Some, such as Claude Code in its default mode, run every command without asking you.
 - **Project secrets are open to the project.** Every agent in the project can read its secrets, and Remote also writes them to `/workspace/.env`. By default, every project member can read and change them.
 - **Agents act with your credentials.** The agent account or API key a chat uses is placed in the project so the agent can use it. The agent can read it, and it can use any token in the project secrets. Hidden instructions in a web page, file or repository (prompt injection) can steer an agent to misuse them.
+- **Private apps are unreviewed.** With Developer Mode on, an admin can upload an app that FutrX hasn't reviewed or signed. Its code can reach host data, project data and signed-in sessions. See [Install a private build](../dev/installable-applications/07-publishing.md#install-a-private-build).
 - **The Browser app shares your sessions.** If you sign in to a website in a project's Browser app, agents in that project can act on that site as you.
 - **Chats outside a project run on the server.** An agent in a loose chat runs directly on the server as root, not in a container. By default, every signed-in user can start one.
 - **Storage isn't a backup.** Project files survive container replacement and updates, but not a disk failure or a deleted project. See [Back up](03-operations.md#back-up).
@@ -37,11 +38,12 @@ Remote limits the damage an agent can do. It is not a safe place to run hostile 
 1. **Invite only people you trust.** Treat an invitation as broad access to your server.
 2. **Keep members off the server itself.** Open **Settings → Permissions** and edit the **member** role. Under `chats`, set the host **create** permission (`chats.host.create`) to **Deny**, so members can't start loose chats. Under `workspace`, deny the `host…` entries too.
 3. **Turn on two-factor authentication** in **Settings → Security**. If you use Remote from one device at a time, also turn on **Single active session**.
-4. **Give projects only the secrets they need.** Use tokens with narrow scopes and short lifetimes. If you think a project was compromised, rotate its secrets and the agent accounts it used.
-5. **Back up encrypted, off the server.** `/opt/remote.futrx/data` and `/root` hold every secret and sign-in. See [Operations](03-operations.md#back-up).
-6. **Keep Remote updated.** Security fixes ship in new releases. See [Updates](02-updates.md).
-7. **Watch disk space.** Check `df -h` now and then.
-8. **Review activity** in **Settings → Audit log**.
+4. **Keep Developer Mode off** in **Settings → Applications → Installed** unless you review the private apps you upload.
+5. **Give projects only the secrets they need.** Use tokens with narrow scopes and short lifetimes. If you think a project was compromised, rotate its secrets and the agent accounts it used.
+6. **Back up encrypted, off the server.** `/opt/remote.futrx/data` and `/root` hold every secret and sign-in. See [Operations](03-operations.md#back-up).
+7. **Keep Remote updated.** Security fixes ship in new releases. See [Updates](02-updates.md).
+8. **Watch disk space.** Check `df -h` now and then.
+9. **Review activity** in **Settings → Audit log**.
 
 ## Report a vulnerability
 

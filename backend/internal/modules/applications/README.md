@@ -9,8 +9,8 @@ project's container. Its frontend pair is `frontend/src/modules/applications`;
 the end-to-end design is in the
 [installable applications developer guide](../../../../docs/dev/installable-applications/README.md).
 
-- The runtime catalog (`service.OpenCatalog`) admits signed precompiled
-  packages and verifies binary receipts on reload. It exposes UI, skills,
+- The runtime catalog (`service.OpenCatalog`) admits signed releases and private precompiled
+  uploads in Developer Mode and verifies binary receipts on reload. It exposes UI, skills,
   install and uninstall scripts, `bin/host` and `bin/container/` executables.
   The server and workspace upgrader both use this catalog. Source validation
   uses `NewCatalog` in development tooling only. The offline host migration
@@ -108,6 +108,8 @@ kept in memory.
 | --- | --- | --- |
 | `GET`, `POST` | `/api/applications` | List or install global copies (admin) |
 | `GET`, `POST` | `/api/applications/installations` | Follow or start a global install (admin) |
+| `GET`, `PUT` | `/api/applications/developer` | Read or change Developer Mode (admin) |
+| `POST` | `/api/applications/developer/upload` | Upload a private compiled ZIP (admin) |
 | `GET` | `/api/applications/marketplace` | The published applications (admin) |
 | `POST` | `/api/applications/marketplace/<id>/<version>` | Install or update a release (admin) |
 | `GET`, `DELETE` | `/api/applications/packages[/<id>]` | List or remove stored packages (admin; `?uninstall=true` cascades) |
