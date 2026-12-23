@@ -4,15 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
-	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/compaction"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
+	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/compaction"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/run"
@@ -205,19 +206,31 @@ func TestRuntimeRunReportsEachOutcome(t *testing.T) {
 func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
 	// A stopped provider returns the cancellation, or the error of a command
 	// the stop killed, such as a container check.
-	for name, stopErr := range map[string]func(context.Context) error{
-		"cancellation":   func(ctx context.Context) error { return ctx.Err() },
-		"killed command": func(context.Context) error { return errors.New("start container: lxc info: signal: killed") },
+	for _, test := range []struct {
+		name          string
+		inputAccepted bool
+		stopErr       func(context.Context) error
+	}{
+		{"cancellation", true, func(ctx context.Context) error { return ctx.Err() }},
+		{"killed command", true, func(context.Context) error { return errors.New("start container: lxc info: signal: killed") }},
+		{"container startup", false, func(ctx context.Context) error {
+			return fmt.Errorf("start container: %w", errors.Join(
+				errors.New("required mount workspace is not active at /workspace"),
+				fmt.Errorf("detect active agent process: %w", ctx.Err()),
+			))
+		}},
 	} {
-		t.Run(name, func(t *testing.T) { testRuntimeCancelInterruptsTheRun(t, stopErr) })
+		t.Run(test.name, func(t *testing.T) { testRuntimeCancelInterruptsTheRun(t, test.inputAccepted, test.stopErr) })
 	}
 }
 
-func testRuntimeCancelInterruptsTheRun(t *testing.T, stopErr func(context.Context) error) {
+func testRuntimeCancelInterruptsTheRun(t *testing.T, inputAccepted bool, stopErr func(context.Context) error) {
 	rig := newRuntimeRig(t, chat.Meta{})
 	started := make(chan struct{})
 	rig.agent.script = func(ctx context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
-		emit(harnessservice.Event{Type: harnessservice.EventInputAccepted})
+		if inputAccepted {
+			emit(harnessservice.Event{Type: harnessservice.EventInputAccepted})
+		}
 		close(started)
 		<-ctx.Done()
 		return stopErr(ctx)
@@ -241,11 +254,20 @@ func testRuntimeCancelInterruptsTheRun(t *testing.T, stopErr func(context.Contex
 	if len(rig.chats.outcomes) != 1 || rig.chats.outcomes[0].Status != "interrupted" {
 		t.Fatalf("outcomes = %+v", rig.chats.outcomes)
 	}
-	// A stop the user asked for is not stored as an error.
+	stopped := 0
 	for _, event := range rig.events() {
 		if event.Type == "error" {
-			t.Fatalf("stored error after a stop: %q", event.Message)
+			t.Fatalf("stop reported an error: %s", event.Message)
 		}
+		if event.Type == "turn_status" && event.Status == "stopped" {
+			stopped++
+			if event.TurnID != handle.TurnID {
+				t.Fatalf("stopped turn = %q, want %q", event.TurnID, handle.TurnID)
+			}
+		}
+	}
+	if stopped != 1 {
+		t.Fatalf("stopped events = %d, want 1", stopped)
 	}
 	var cancels []any
 	for _, entry := range recorder.snapshot() {

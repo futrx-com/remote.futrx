@@ -303,6 +303,9 @@ func (s *Service) Ensure(ctx context.Context, meta project.Meta) error {
 		if created {
 			return s.rollbackNewContainer(ctx, meta.ContainerName, err)
 		}
+		if ctx.Err() != nil {
+			return err
+		}
 		busy, busyErr := s.runtime.Busy(ctx, meta.ContainerName)
 		if busyErr != nil {
 			return errors.Join(err, busyErr)

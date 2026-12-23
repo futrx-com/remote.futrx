@@ -283,6 +283,16 @@ func TestLXDLifecycleClientPullDirectoryTreatsMissingProviderHomeAsEmpty(t *test
 	}
 }
 
+func TestLXDLifecycleClientMountedPreservesCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	runner := &lxdlifecycleRecordingRunner{available: true, responses: []lxdlifecycleRunnerResponse{{err: errors.New("signal: killed")}}}
+	mounted, err := lxdlifecycle.NewClient(runner, 0).Mounted(ctx, "project-1", "/workspace")
+	if mounted || !errors.Is(err, context.Canceled) {
+		t.Fatalf("Mounted() = %t, %v, want cancellation", mounted, err)
+	}
+}
+
 func TestLXDLifecycleClientMountedDistinguishesAnOrdinaryDirectory(t *testing.T) {
 	runner := &lxdlifecycleRecordingRunner{available: true, responses: []lxdlifecycleRunnerResponse{{err: errors.New("exit 1")}}}
 	mounted, err := lxdlifecycle.NewClient(runner, 0).Mounted(context.Background(), "project-1", "/workspace")

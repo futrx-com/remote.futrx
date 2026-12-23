@@ -208,9 +208,14 @@ func (c *Client) PullDirectory(ctx context.Context, container, source, hostTarge
 // Mounted reports whether containerPath is a mount point inside the
 // container. A check that fails without output means an ordinary directory.
 func (c *Client) Mounted(ctx context.Context, container, containerPath string) (bool, error) {
-	out, err := corelxd.RunWithTimeout(ctx, c.runner, queryTimeout, "exec", container, "--", "mountpoint", "-q", containerPath)
+	queryCtx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	out, err := c.runner.Run(queryCtx, "exec", container, "--", "mountpoint", "-q", containerPath)
 	if err == nil {
 		return true, nil
+	}
+	if ctxErr := queryCtx.Err(); ctxErr != nil {
+		return false, fmt.Errorf("verify mount %s: %w", containerPath, ctxErr)
 	}
 	if strings.TrimSpace(out) == "" {
 		return false, nil

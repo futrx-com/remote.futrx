@@ -87,3 +87,13 @@ test("hides routine and interrupted provider status rows while retaining failure
     true,
   );
 });
+
+test("keeps the stopped notice visible even when the agent produced no reply", () => {
+  assert.equal(
+    hasVisibleAssistantContent({
+      ...completed,
+      parts: [{ kind: "turn-status", status: "stopped" }],
+    }),
+    true,
+  );
+});

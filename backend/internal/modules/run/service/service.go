@@ -13,7 +13,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	"slices"
 	"strings"
 	"time"
@@ -21,6 +20,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
@@ -579,7 +579,7 @@ func (s *Service) runPromptAs(
 
 	err = attempt.execute(ctx, prepared, emit)
 	var useFreshReceiver bool
-	for {
+	for ctx.Err() == nil {
 		missing := errors.Is(err, harnessservice.ErrSessionNotFound) || errors.Is(err, harnessservice.ErrNativeCheckpointUnavailable)
 		if missing && prepared.ImportedTurn != nil {
 			err = harness.ErrUnverifiedSession
@@ -625,10 +625,9 @@ func (s *Service) runPromptAs(
 		}
 		err = attempt.execute(ctx, prepared, emit)
 	}
-	// Once the run is stopped, whatever its provider reports is the stop's
-	// doing: a cancellation, or a command the stop killed.
-	stopped := ctx.Err() != nil
-	if err != nil && !errors.Is(err, harnessservice.ErrRunFailed) && !stopped {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "turn_status", Status: "stopped", Provider: providerID})
+	} else if err != nil && !errors.Is(err, harnessservice.ErrRunFailed) && ctx.Err() == nil {
 		message := string(providerID) + " exit: " + err.Error()
 		if !attempt.started {
 			// Remote refused the message before the CLI started, so nothing

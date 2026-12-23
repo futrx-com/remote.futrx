@@ -35,6 +35,43 @@ func TestStartPersistsAndReturnsLaunchError(t *testing.T) {
 	}
 }
 
+func TestCanceledStartPreservesProjectStatus(t *testing.T) {
+	meta := project.Meta{
+		ID:            project.ID("abcd"),
+		Name:          "project",
+		ContainerName: "project",
+		Status:        project.StatusRunning,
+	}
+	repo := &startTestRepository{meta: meta}
+	started := make(chan struct{})
+	release := make(chan struct{})
+	lifecycle := &startTestLifecycle{
+		state:         project.ContainerStateRunning,
+		launchErr:     context.Canceled,
+		launchStarted: started,
+		releaseLaunch: release,
+	}
+	svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle}, nil, nil, service.WithAuthorizer(allowAllAuthorizer{}))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := svc.Start(ctx, meta.ID)
+		done <- err
+	}()
+	<-started
+	cancel()
+	close(release)
+
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Start() error = %v, want cancellation", err)
+	}
+	if repo.meta.Status != meta.Status || repo.meta.ErrorMsg != "" {
+		t.Fatalf("project status = %q, error = %q, want running with no error", repo.meta.Status, repo.meta.ErrorMsg)
+	}
+}
+
 func TestConcurrentStartSerializesContainerEnsure(t *testing.T) {
 	repo := &startTestRepository{meta: project.Meta{
 		ID:            project.ID("abcd"),
