@@ -82,6 +82,26 @@ tools/release 1.0.1
 
 A published version never changes. To fix a bad release, publish a higher version. Remote offers an update only when the signed catalog lists the installed version as one the new release replaces.
 
+## Install a private build
+
+A server admin can run an app that isn't in the marketplace, such as an internal tool. Remote doesn't review or sign a private build, so the admin who uploads it is responsible for reviewing its source. Its code can reach host data, project data and signed-in sessions.
+
+1. Run `./tools/build` in your app repository. Use a numeric `MAJOR.MINOR.PATCH` version and keep the app ID stable.
+2. Open **Settings → Applications → Installed**, turn on **Developer Mode** and select **Upload private application**.
+3. Choose the ZIP in `dist/` for the Linux architecture shown.
+4. Install the app in a project or globally, as for a marketplace app. The usual permissions apply.
+
+To update it, raise the version and upload again. Remove it like any other app. Turning Developer Mode off blocks new uploads and keeps installed apps.
+
+Developer Mode is off by default. Remote refuses an upload when:
+
+- its ID belongs to a marketplace app, or the signed catalog can't be read to check that;
+- the ZIP is over 64 MiB, unpacks to over 192 MiB or holds more than 8192 files.
+
+Remote no longer runs apps uploaded as source. When a server upgrades, an app with a signed marketplace release is replaced by it. Any other source package is moved to `$DATA_DIR/app-packages/legacy-source/` and listed as inactive under **Developer Mode**. Rebuild it with the SDK and upload the ZIP.
+
+Admins can also use the API: `GET` and `PUT /api/applications/developer` read and change Developer Mode, and `POST /api/applications/developer/upload` takes the ZIP as `application/zip`.
+
 ## What an update does
 
 When an admin applies a new release, Remote replaces the package. At once:
@@ -118,7 +138,7 @@ A release needs at least one executable. It never contains `backend/` source.
 
 | Refused | Why |
 | --- | --- |
-| An archive whose SHA-256 doesn't match the signed catalog | Only reviewed bytes are stored |
+| A marketplace archive whose SHA-256 doesn't match the signed catalog | Only reviewed bytes are stored |
 | No `application.json`, no `version`, or another ID or version | The files must match the release |
 | A path outside the app folder, a symlink or a special file | A package holds regular files only |
 | An executable that isn't a static Linux binary for this CPU, or an undeclared file in `bin/` | Remote runs only the verified executables |

@@ -12,14 +12,14 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
 
-// BinaryReceipt binds the signed package layout to the bytes extracted at
+// BinaryReceipt binds the admitted package layout to the bytes extracted at
 // admission. The server owns this marker just like the replacement history.
 type BinaryReceipt struct {
 	Release applications.BinaryRelease
 	Hashes  map[string]string
 }
 
-// recordBinaries runs only after the archive matches the signed digest.
+// recordBinaries records hashes for signed releases and local admin uploads.
 // The archive reader strips any attempt to supply the marker in the ZIP.
 func recordBinaries(dir string, release applications.BinaryRelease) error {
 	receipt := BinaryReceipt{Release: release, Hashes: map[string]string{}}

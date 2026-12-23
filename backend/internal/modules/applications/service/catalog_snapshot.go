@@ -93,6 +93,8 @@ func (s *catalogSnapshot) load(catalog fs.FS, source ApplicationSource, reserve 
 			}
 		}
 		application.Source = source
+		_, markerErr := fs.Stat(catalog, path.Join(applications.CatalogDir, id, applications.PrivateMarkerFile))
+		application.Private = source == applications.SourceUploaded && markerErr == nil
 		s.byID[id] = application
 		s.sources[id] = catalog
 		s.scripts[id] = script

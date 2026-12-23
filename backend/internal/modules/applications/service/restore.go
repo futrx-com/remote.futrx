@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
@@ -47,7 +48,15 @@ func (r *restorer) project(ctx context.Context, projectID string, replaced bool)
 		if snapshot.Status != applications.StatusRunning && snapshot.Status != applications.StatusError {
 			continue
 		}
-		if err := r.instance(ctx, snapshot.ID, replaced); err != nil {
+		err := r.instance(ctx, snapshot.ID, replaced)
+		if errors.Is(err, applications.ErrUnknownApplication) {
+			// An archived source has no executable to restore. Keep reporting
+			// unrelated missing or damaged releases to the workspace updater.
+			if c, ok := r.inventory.registry.(*Catalog); ok && slices.Contains(c.LegacySources(), snapshot.ApplicationID) {
+				continue
+			}
+		}
+		if err != nil {
 			failures = append(failures, fmt.Errorf("restore application %s: %w", snapshot.ApplicationID, err))
 		}
 	}

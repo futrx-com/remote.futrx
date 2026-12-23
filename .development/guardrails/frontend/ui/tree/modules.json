@@ -21,9 +21,11 @@
         "MarketplaceApplications",
         "IconButton",
         "ApplicationPackages",
-        "AppIcon"
+        "AppIcon",
+        "DeveloperMode"
       ]
     },
+    "DeveloperMode": { "platforms": ["web"] },
     "ExtensionSlot": {},
     "InstalledApplications": {
       "imports": ["ExtensionSlot", "AppIcon", "IconButton"]

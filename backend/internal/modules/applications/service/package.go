@@ -116,7 +116,11 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 	stored, err := p.catalog.AddPackage(upload)
 	// A failure during reload can leave a changed catalog. Sync permissions
 	// even when AddPackage returns an error.
-	p.permissions.sync(ctx, upload.ReleaseID)
+	id := upload.ReleaseID
+	if stored.ID != "" {
+		id = stored.ID
+	}
+	p.permissions.sync(ctx, id)
 	if err != nil {
 		return PackageView{}, err
 	}
