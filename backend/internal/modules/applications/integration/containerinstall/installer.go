@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -114,6 +115,64 @@ func (in *Installer) Install(ctx context.Context, spec service.InstallSpec) erro
 		return err
 	}
 	return in.managed.reconcile(ctx, spec, "prune")
+}
+
+// InspectProjectApp checks the managed files, service and declared health
+// probe without replacing a live proxy or rerunning an installation script.
+// Paths and unit names travel as arguments, never interpolated shell source.
+func (in *Installer) InspectProjectApp(ctx context.Context, spec service.InstallSpec) (service.ProjectAppState, error) {
+	app := spec.Application
+	args := []string{"sh", "-c", `
+unit=$1
+shift
+for file do
+    if [ ! -f "$file" ]; then echo missing; exit 0; fi
+done
+if [ -n "$unit" ] && ! systemctl is-active --quiet "$unit"; then echo inactive; exit 0; fi
+echo ready
+`, "check-project-app", app.ServiceName()}
+	if app.Service != nil {
+		args = append(args, serviceUnitPath(app.ServiceName()))
+	}
+	if app.Container != nil {
+		args = append(args, path.Join(applications.ContainerBuildMarkerDir, app.ID+".build"))
+		commands := app.Container.Commands
+		if len(commands) == 0 {
+			commands = []string{app.ID}
+		}
+		for _, command := range commands {
+			args = append(args, path.Join("/usr/local/bin", command))
+		}
+	}
+	for _, skill := range app.Skills {
+		root := path.Join(applications.ContainerSkillsRoot, skill)
+		args = append(args, path.Join(root, applications.SkillFile), path.Join(root, ".skill.sha256"))
+	}
+	var state service.ProjectAppState
+	if app.Service != nil || app.Container != nil || len(app.Skills) > 0 {
+		out, err := in.cli.exec(ctx, spec.Instance.ContainerName, nil, applications.ContainerControlTimeout, args...)
+		if err != nil {
+			return state, fmt.Errorf("inspect application files: %w", err)
+		}
+		switch strings.TrimSpace(out) {
+		case "missing":
+			return state, nil
+		case "inactive":
+			return service.ProjectAppState{Installed: true}, nil
+		case "ready":
+			state.Installed = true
+		default:
+			return state, fmt.Errorf("unexpected application check result")
+		}
+	}
+	if command := healthCommand(spec); command != "" {
+		if _, err := in.cli.exec(ctx, spec.Instance.ContainerName, scriptEnv(spec), applications.HealthcheckTimeout, "sh", "-c", command); err != nil {
+			return state, ctx.Err()
+		}
+		state.Installed = true
+	}
+	state.Healthy = true
+	return state, nil
 }
 
 // Start brings a previously-installed app back up. It repairs everything an
@@ -329,16 +388,21 @@ func (in *Installer) runProjectUninstallScript(ctx context.Context, spec service
 	return nil
 }
 
+// healthCommand resolves the readiness probe for this installed port.
+func healthCommand(spec service.InstallSpec) string {
+	command := strings.TrimSpace(spec.Application.Healthcheck.Command)
+	return strings.ReplaceAll(command, applications.InternalPortPlaceholder, strconv.Itoa(spec.Instance.InternalPort))
+}
+
 // awaitHealthy runs the application's readiness probe inside the container until it
 // passes. An application that declares none is ready as soon as provisioning
 // and service startup return; reporting one with a probe as running before its
 // own check agrees would hand the user a port that answers nothing.
 func (in *Installer) awaitHealthy(ctx context.Context, spec service.InstallSpec) error {
-	command := strings.TrimSpace(spec.Application.Healthcheck.Command)
+	command := healthCommand(spec)
 	if command == "" {
 		return nil
 	}
-	command = strings.ReplaceAll(command, applications.InternalPortPlaceholder, strconv.Itoa(spec.Instance.InternalPort))
 	deadline := time.Now().Add(applications.HealthcheckWait)
 	for {
 		out, err := in.cli.exec(ctx, spec.Instance.ContainerName, scriptEnv(spec), applications.HealthcheckTimeout, "sh", "-c", command)

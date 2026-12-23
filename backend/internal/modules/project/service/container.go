@@ -83,3 +83,11 @@ type ContainerDependencies struct {
 	Listeners   ContainerListeners
 	Setup       ContainerSetup
 }
+
+// ApplicationRecovery receives container transitions under the project lock.
+// ProjectReady schedules work and returns immediately. ProjectStopping cancels
+// that work and waits for it to leave the container before a destructive change.
+type ApplicationRecovery interface {
+	ProjectReady(ctx context.Context, projectID string, replaced bool)
+	ProjectStopping(projectID string)
+}

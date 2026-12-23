@@ -162,13 +162,12 @@ func TestStartRepairsFailedUpgradeWithoutReplacingContainer(t *testing.T) {
 		t.Fatal("reconcile hid setup failure")
 	}
 	restored := 0
-	svc.SetContainerRestorer(func(_ context.Context, id string) error {
-		if id != "abcd" || attempts < 2 {
+	svc.SetApplicationRecovery(readyFunc(func(_ context.Context, id string, replaced bool) {
+		if id != "abcd" || attempts < 2 || !replaced {
 			t.Fatal("applications restored before project setup")
 		}
 		restored++
-		return nil
-	})
+	}))
 	for range 2 {
 		got, err := svc.Start(coreaccess.ContextWithSystemActor(context.Background()), "abcd")
 		if err != nil || got.Status != project.StatusRunning || got.ErrorMsg != "" {
@@ -182,18 +181,6 @@ func TestStartRepairsFailedUpgradeWithoutReplacingContainer(t *testing.T) {
 	case transition := <-transitions:
 		t.Fatalf("retry changed existing container: %s", transition)
 	default:
-	}
-}
-
-func TestStartReportsApplicationRecoveryFailure(t *testing.T) {
-	repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError}}
-	lifecycle := &startTestLifecycle{state: project.ContainerStateRunning}
-	svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
-	want := errors.New("restore failed")
-	svc.SetContainerRestorer(func(context.Context, string) error { return want })
-	got, err := svc.Start(coreaccess.ContextWithSystemActor(context.Background()), "abcd")
-	if !errors.Is(err, want) || got.Status != project.StatusError {
-		t.Fatalf("Start = %+v, %v", got, err)
 	}
 }
 

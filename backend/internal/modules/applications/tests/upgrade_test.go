@@ -638,3 +638,16 @@ func TestInterruptedApplicationRecoveryPreservesInstalledCopies(t *testing.T) {
 		})
 	}
 }
+
+func TestUpgradeGlobalsLeavesProjectCopiesToRecovery(t *testing.T) {
+	store := &svcFakeStore{
+		global:    []applications.Instance{svcInstalledAt("global", "", "1", applications.StatusRunning)},
+		byProject: map[string][]applications.Instance{"up": {svcInstalledAt("local", "up", "1", applications.StatusRunning)}},
+	}
+	installer := &svcFailingInstaller{}
+	projects := &svcRunningProjects{up: map[string]bool{"up": true}}
+	apps := service.New(&svcSingleRegistry{application: svcDatabaseApplication("2")}, store, installer, projects, nil)
+	if got := apps.UpgradeGlobals(t.Context()); len(got) != 1 || got[0].InstanceID != "global" || got[0].Error != "" {
+		t.Fatalf("unexpected global upgrade: %+v", got)
+	}
+}

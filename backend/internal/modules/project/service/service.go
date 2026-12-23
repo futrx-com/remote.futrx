@@ -481,6 +481,7 @@ func (s *Service) delete(ctx context.Context, id project.ID) (project.Meta, erro
 	if err != nil {
 		return project.Meta{}, err
 	}
+	s.stopping(id)
 	if s.chats != nil {
 		if err := s.chats.DeleteProjectChats(ctx, id); err != nil {
 			return m, fmt.Errorf("delete project chats: %w", err)
