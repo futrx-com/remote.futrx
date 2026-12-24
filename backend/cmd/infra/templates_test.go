@@ -21,8 +21,8 @@ func TestEveryTemplateRendersWithoutPlaceholders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 7 {
-		t.Fatalf("expected 7 templates, found %d", len(entries))
+	if len(entries) != 8 {
+		t.Fatalf("expected 8 templates, found %d", len(entries))
 	}
 	for _, entry := range entries {
 		name := strings.TrimSuffix(entry.Name(), ".tmpl")

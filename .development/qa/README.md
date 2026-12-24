@@ -44,9 +44,13 @@ Changing the tour viewport dimensions also requires updating the PNG size
 checks in both the [reporter](../../.github/scripts/deploy-test/screenshot.cjs)
 and the Worker.
 
-The test script sets `FUTRX_LOCAL_HTTPS=1` for the installer. Caddy serves
-HTTPS on `127.0.0.1` and the LXD bridge so the runner's outbound proxy can
-keep `127.0.0.2:443`. Normal installations still use all interfaces.
+The workflow runs the [local installer](../../docs/03-self-hosting/05-run-locally.md)
+with `--local`. The installer verifies HTTPS for `remote.localhost` and
+both wildcard domains after building the workspace image. The workflow
+checks Caddy's listeners and opens all three origins in Chromium before
+the tour. Both checks use normal certificate verification without DNS
+overrides. Removing the runner's preinstalled Node is specific to the
+disposable machine.
 
 A placeholder Kimi login opens the workspace, so it does not test agent
 replies. Nor does it test public DNS, Let's Encrypt certificates, Google

@@ -10,7 +10,7 @@
 // account.
 //
 // Environment:
-//   REMOTE_URL             the installation, e.g. https://remote.internal
+//   REMOTE_URL             the installation, e.g. https://remote.localhost
 //   REMOTE_SETUP_URL       the one-time link from `remote setup-token`
 //   CONNECT_AGENT_COMMAND  shell command that writes a Kimi login on the server
 //                          (connect-placeholder-agent.sh). Without it the tour
@@ -75,8 +75,34 @@ const failures = [];
 /** The page the tour is on, for a screenshot of whatever stopped it. */
 let currentPage;
 
+// Probe all three HTTPS origins before opening the one-time setup URL.
+// The app and preview have no project yet. An auth redirect or 4xx is fine.
+async function checkOrigins(browser, hosts) {
+  const page = await browser.newPage();
+  try {
+    for (const host of hosts) {
+      const response = await page.goto(`https://${host}/`, {
+        waitUntil: "commit",
+      });
+      if (!response || response.status() >= 500) {
+        throw new Error(`Unable to reach ${host} (HTTP ${response?.status()})`);
+      }
+      console.log(`Chromium verified HTTPS for ${host}`);
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 const browser = await chromium.launch();
 try {
+  if (baseURL === "https://remote.localhost") {
+    await checkOrigins(browser, [
+      "remote.localhost",
+      "app--example.remote.localhost",
+      "example--5173.dev.remote.localhost",
+    ]);
+  }
   await run();
 } catch (error) {
   failures.push(`Stopped early: ${error.message.split("\n")[0]}`);
@@ -272,7 +298,6 @@ async function run() {
 async function newPage(viewport, storageState) {
   const context = await browser.newContext({
     ...VIEWPORTS[viewport],
-    ignoreHTTPSErrors: true,
     locale: "en-US",
     timezoneId: "UTC",
     storageState,

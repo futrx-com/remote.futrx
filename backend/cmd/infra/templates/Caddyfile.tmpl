@@ -11,7 +11,11 @@
 {
     {{- if .LocalHTTPS }}
     default_bind 127.0.0.1 {{.BridgeIP}}
-    {{- end }}
+    local_certs
+    skip_install_trust
+    # The automatic HTTP redirect listener would bind to all interfaces.
+    auto_https disable_redirects
+    {{- else }}
     # Email used for Let's Encrypt ACME registration. Set to a real address
     # if you want renewal-failure emails from LE.
     # email you@example.com
@@ -22,6 +26,7 @@
     on_demand_tls {
         ask http://127.0.0.1:{{.ServicePort}}/internal/tls-ask
     }
+    {{- end }}
 }
 
 {{.Hostname}} {
@@ -61,12 +66,14 @@
 
 # Manifest-defined <label>--<project>.<host> origins use the platform wildcard.
 # Preview hosts retain their separate routing below.
-# Certificates are on-demand per host, admitted by /internal/tls-ask like previews.
+# Public certificates are issued on demand. Local installations use wildcards.
 *.{{.Hostname}} {
     encode zstd gzip
+    {{- if not .LocalHTTPS }}
     tls {
         on_demand
     }
+    {{- end }}
     @named header_regexp named Host (?i)^[a-z0-9-]+--[a-z0-9-]+\.{{.HostnameRegexp}}\.?(?::[0-9]+)?$
     handle @named {
         # The trusted gateway needs the session cookie to authenticate the caller
@@ -84,9 +91,11 @@
 # depends on the systemd-resolved drop-in the installer writes (backend/cmd/infra).
 *.dev.{{.Hostname}} {
     encode zstd gzip
+    {{- if not .LocalHTTPS }}
     tls {
         on_demand
     }
+    {{- end }}
     forward_auth 127.0.0.1:{{.ServicePort}} {
         uri /auth/verify
     }
@@ -99,6 +108,12 @@
     }
     handle @valid {
         reverse_proxy {re.host.1}.lxd:{re.host.2} {
+            {{- if .LocalHTTPS }}
+            # Resolve container names at the source, independent of host DNS.
+            transport http {
+                resolvers {{.BridgeIP}}:53
+            }
+            {{- end }}
             # Strip remote.futrx's own auth cookies before the request
             # enters the project container. forward_auth (above) already
             # validated the session against the main backend on loopback, so

@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      REMOTE_HOST: remote.internal
+      REMOTE_HOST: remote.localhost
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,20 +47,17 @@ jobs:
       # For a pull request, github.sha is the merge of the pull request into
       # its base branch: what would land.
       - name: Install Remote
-        run: sudo bash .github/scripts/deploy-test/install-remote.sh "$REMOTE_HOST" "$GITHUB_SHA"
+        run: sudo bash .github/scripts/deploy-test/install-remote.sh "$GITHUB_SHA"
 
       - name: Check the service and HTTPS
         run: |
           systemctl is-active remote.futrx
-          for attempt in $(seq 1 30); do
-            if curl -fsSk -o /dev/null "https://$REMOTE_HOST/"; then
-              echo "https://$REMOTE_HOST/ responds"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "https://$REMOTE_HOST/ did not respond" >&2
-          exit 1
+          curl --noproxy '*' -fsS -o /dev/null "https://$REMOTE_HOST/"
+          # A local install must never expose an HTTP redirect or wildcard
+          # listener through the runner's public interfaces.
+          sudo ss -H -ltnp '( sport = :80 or sport = :443 )' | grep '"caddy"' > "$RUNNER_TEMP/caddy-listeners"
+          bridge=$(sudo lxc network get lxdbr0 ipv4.address | cut -d/ -f1)
+          awk -v bridge="$bridge:443" '$4 != "127.0.0.1:443" && $4 != bridge { print; exit 1 }' "$RUNNER_TEMP/caddy-listeners"
 
       - uses: actions/setup-node@v4
         with:
@@ -77,6 +74,7 @@ jobs:
       - name: Create the admin, sign in, and screenshot every page
         working-directory: .github/scripts/deploy-test
         env:
+          NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
           REMOTE_URL: https://${{ env.REMOTE_HOST }}
           OUTPUT_DIR: ${{ runner.temp }}/deploy-test
           CONNECT_AGENT_COMMAND: sudo bash connect-placeholder-agent.sh /root/.kimi-code

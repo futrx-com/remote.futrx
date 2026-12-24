@@ -100,6 +100,17 @@ if grep -q 'test-token' "$TEST_DIR/fresh.env" "$TEST_DIR/fresh.argv" "$TEST_DIR/
     fail "installer exposed a credential in argv, the environment or its output"
 fi
 
+# A local install needs no hostname or terminal and stays local on hand-off.
+run_install local --local "--ref=$release_commit" </dev/null ||
+    fail "local install failed: $(cat "$TEST_DIR/local.log")"
+grep -Fxq -- --local "$TEST_DIR/local.argv" || fail "local mode lost on hand-off"
+grep -Fxq -- "--checkout-ref=$release_commit" "$TEST_DIR/local.argv" || fail "local candidate lost"
+if grep -q '^--hostname=' "$TEST_DIR/local.argv" ||
+   run_install conflict --local remote.example.com ||
+   run_install conflict remote.example.com --local; then
+    fail "local mode must exclude an explicit hostname"
+fi
+
 # GOOGLE_CLIENT_SECRET in the environment works like --google-client-secret,
 # as GITHUB_TOKEN does for --github-token, and stays out of the environment
 # remote-infra inherits under its own name.
