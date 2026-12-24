@@ -1,18 +1,18 @@
-# Tutorial: build your first app
+# Build your first app
 
-Build a small app that adds a chat header button, which opens a popup with a greeting from the app's own backend.
+Greeter adds a button to the chat header. Click it to see a greeting from
+your app's Go backend.
 
-## Before you start
+[Set up your repository](README.md#start-here) first. Work on a feature
+branch and keep the first version at `1.0.0`.
 
-- Create your app's private repository at [Create an application](https://remote.futrx.com/apps/create/) and clone it. See [Publishing](07-publishing.md). This tutorial uses the ID `greeter`. Use your own.
-- Work on the `release/1.0.0` branch. Keep `version` at `1.0.0` while you develop.
-- Use Linux (amd64 or arm64) with Bash, Git, jq, tar, Go, Node.js 22 and npm. `CONTRIBUTING.md` in your repository lists the exact versions.
+All file paths below start in `applications/g/greeter/`. For a different
+app ID, change the folder, the manifest ID and the `greeter` segment of
+the Go import in step 3.
 
-Every path below is relative to `applications/g/greeter/`.
+## 1. Update the manifest
 
-## 1. Write the manifest
-
-The portal created `application.json`. Add the icon:
+Set the icon and project scope in `application.json`.
 
 ```json
 {
@@ -43,7 +43,7 @@ The portal created `application.json`. Add the icon:
 
 ## 3. Add a backend
 
-Remote only runs apps that ship a program: a host backend or a container command. This backend answers `GET hello`.
+The button calls a single route, `GET hello`. The backend reads the signed-in user’s email from the request.
 
 `backend/main.go`:
 
@@ -147,7 +147,7 @@ export function showGreeting(remote, context) {
 
 ## 5. Add tests
 
-Each part needs tests. `tools/check` requires 50% coverage overall and 80% of changed code.
+Test the backend response and the button that displays it.
 
 `tests/backend/internal/greeting/greeting_test.go`:
 
@@ -204,48 +204,25 @@ test("the button opens a popup with the greeting", async () => {
 });
 ```
 
-## 6. Check it
+## 6. Check it locally
 
-From the repository root:
+Run both commands from the repository root.
 
 ```sh
 tools/check
 tools/dev check
 ```
 
-`tools/check` runs Remote's loader, the architecture rules and your tests. `tools/dev check` builds a preview and confirms that Remote can load it. Look for `Verified preview greeter 1.0.0-dev.…`.
+The first command runs the tests and checks coverage. The second compiles
+the app and loads it in Remote. Look for `Verified preview greeter 1.0.0-dev.…`.
 
-## 7. Install it on a dev server
+## 7. Try the button
 
-Use a disposable Remote server with test data only. A push rebuilds and restarts Remote on it. `.development/local-development.md` in your repository lists the server requirements.
+[Install a private ZIP](07-publishing.md#install-a-private-build) or use a
+[disposable test server](06-testing.md#try-it-on-a-test-server).
+In **Project settings → Applications → Available**, select **Install in project**.
 
-On the server, as root, allow previews of your app:
+Open a chat in that project and click **Greeter**. The popup should show
+`Hello,` followed by your email address.
 
-```sh
-printf '%s\n' greeter > /etc/remote-app-preview
-```
-
-From your clone:
-
-```sh
-tools/dev push dev.example.com
-```
-
-When it finishes, open your test project and choose **Project settings → Applications → Available → Install in project**. Open a chat in that project and click the new button in the chat header.
-
-## 8. Iterate
-
-Change the greeting in `greeting.go` and its test, then repeat:
-
-```sh
-tools/check
-tools/dev push dev.example.com
-```
-
-Refresh Remote and start the app if it stopped. There is no hot reload, so every change needs a push. When you finish, uninstall the app and run `tools/dev reset dev.example.com`.
-
-## Next
-
-- [Backends](04-backends.md): store data, run commands in the container and serve web pages.
-- [UI extensions](03-ui-extensions.md): other slots, drawers and styling.
-- [Publishing](07-publishing.md): submit the app for review and ship new versions.
+If you used the Marketplace portal, [submit your app for review](07-publishing.md#submit-to-the-marketplace).
