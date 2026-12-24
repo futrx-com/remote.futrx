@@ -26,11 +26,14 @@ type AgentTurns interface {
 // with the same RequestID returns the accepted turn. Context is application-
 // owned data made available to that turn's scoped application tools.
 type AgentTurnRequest struct {
-	RequestID  string          `json:"requestId"`
-	ChatID     string          `json:"chatId"`
-	OwnerEmail string          `json:"ownerEmail"`
-	Prompt     string          `json:"prompt"`
-	Context    json.RawMessage `json:"context,omitempty"`
+	// MeasureQuota requests account readings around this run when supported.
+	// These can add latency. Account permissions still govern reading history.
+	MeasureQuota bool            `json:"measureQuota,omitempty"`
+	RequestID    string          `json:"requestId"`
+	ChatID       string          `json:"chatId"`
+	OwnerEmail   string          `json:"ownerEmail"`
+	Prompt       string          `json:"prompt"`
+	Context      json.RawMessage `json:"context,omitempty"`
 }
 
 type AgentTurnQuery struct {

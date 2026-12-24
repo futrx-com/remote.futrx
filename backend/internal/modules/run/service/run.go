@@ -18,6 +18,7 @@ type Actor struct {
 
 // StartInput is one request to run the chat's agent on a prompt.
 type StartInput struct {
+	MeasureQuota          bool
 	ChatID                chat.ID
 	Prompt                string
 	Actor                 Actor

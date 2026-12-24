@@ -38,7 +38,7 @@ type packet struct {
 			CurrentValue string
 		}
 		StopReason string
-		Usage      struct{ InputTokens, OutputTokens, CachedReadTokens, CachedWriteTokens, ThoughtTokens int64 }
+		Usage      *struct{ InputTokens, OutputTokens, CachedReadTokens, CachedWriteTokens, ThoughtTokens int64 }
 	}
 	Params struct {
 		SessionID string
@@ -153,10 +153,14 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 			return failed("OpenCode stopped: "+reason, err), nil
 		}
 		u := msg.Result.Usage
-		usage := service.NormalizeInclusiveInput(service.Usage{
-			Model: p.model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
-			CacheReadTokens: u.CachedReadTokens, CacheWriteTokens: u.CachedWriteTokens, ReasoningTokens: u.ThoughtTokens,
-		})
+		usage := service.Usage{Model: p.model}
+		if u != nil {
+			usage = service.NormalizeInclusiveInput(service.Usage{
+				Model: p.model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
+				CacheReadTokens: u.CachedReadTokens, CacheWriteTokens: u.CachedWriteTokens, ReasoningTokens: u.ThoughtTokens,
+			})
+			usage.ZeroTokens = usage.TotalTokens() == 0
+		}
 		return adapter.Output{CloseInput: true, Events: []adapter.Event{{Kind: adapter.EventTurnCompleted, Interrupted: reason == "cancelled", ContextTokens: p.contextTokens, Usage: &usage}}}, nil
 	}
 	return adapter.Output{}, nil

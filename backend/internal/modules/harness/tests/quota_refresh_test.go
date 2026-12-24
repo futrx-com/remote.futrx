@@ -221,3 +221,88 @@ func TestQuotaRefreshWithoutReadersReturnsAtOnce(t *testing.T) {
 		t.Fatalf("view = %+v", view)
 	}
 }
+
+type subscriptionProbe struct {
+	quotaFakeReader
+	calls []string
+	now   *int64
+}
+
+func (p *subscriptionProbe) ReadAccountPlanUsage(ctx context.Context, id string) (service.AccountPlanUsage, bool) {
+	p.calls = append(p.calls, id)
+	*p.now += 100
+	n := float64(len(p.calls))
+	return service.AccountPlanUsage{AccountID: id, Windows: []service.Quota{
+		{Window: "session", UsedPercent: quotaPercent(n * 2), CreditBalance: quotaPercent(10 - n), MeasuredAt: *p.now, ResetsAt: 5000},
+		{Window: "weekly", UsedPercent: quotaPercent(n), MeasuredAt: *p.now, ResetsAt: 9000},
+	}}, true
+}
+
+func TestRunQuotaHistoryScopesFreshReadsAndSurvivesRestart(t *testing.T) {
+	ctx := context.Background()
+	store := &quotaMemoryStore{}
+	now := int64(10000)
+	clock := func() time.Time { return time.UnixMilli(now) }
+	probe := &subscriptionProbe{quotaFakeReader: quotaFakeReader{provider: "codex"}, now: &now}
+	svc := quota.NewWithClock(ctx, store, clock, probe)
+	stop := svc.Watch(ctx, "codex", "work", "id", true)
+	now += 100
+	stop()
+	if !reflect.DeepEqual(probe.calls, []string{"work", "work"}) || probe.reads.Load() != 0 {
+		t.Fatal(probe.calls)
+	}
+	if len(svc.View()[0].History) != 0 {
+		t.Fatal("history attached to ordinary reads")
+	}
+	svc = quota.NewWithClock(ctx, store, clock)
+	if len(svc.History("other")[0].History) != 0 || svc.History("")[0].History[0].RunID != "" {
+		t.Fatal("unrelated run exposed")
+	}
+	h := svc.History("id")[0].History[0]
+	if h.Concurrent || h.Session.EstimatedPercentPoints == nil || *h.Session.EstimatedPercentPoints != 2 ||
+		h.Weekly.EstimatedPercentPoints == nil || *h.Weekly.EstimatedPercentPoints != 1 ||
+		h.Session.EstimatedCredits == nil || *h.Session.EstimatedCredits != 1 {
+		t.Fatalf("%+v", h)
+	}
+	h.AllocateWeeklyBudget(20)
+	if h.EstimatedSubscriptionUSD == nil || *h.EstimatedSubscriptionUSD != .20 {
+		t.Fatalf("weekly share: %+v", h)
+	}
+	*h.Session.After.CreditBalance = 1000
+	if *svc.History("id")[0].History[0].Session.After.CreditBalance != 8 {
+		t.Fatal("shared balance")
+	}
+}
+
+func TestRunQuotaHistoryWithholdsAmbiguousDeltas(t *testing.T) {
+	ctx := context.Background()
+	now := int64(10000)
+	svc := quota.NewWithClock(ctx, nil, func() time.Time { return time.UnixMilli(now) })
+	record := func(reset int64) {
+		svc.Record(ctx, "codex", "work", service.Quota{Window: "session", UsedPercent: quotaPercent(0), MeasuredAt: now, ResetsAt: reset})
+	}
+	record(5000)
+	a := svc.Watch(ctx, "codex", "work", "a", false)
+	b := svc.Watch(ctx, "codex", "work", "b", false)
+	now += 100
+	record(5000)
+	a()
+	b()
+	c := svc.Watch(ctx, "codex", "work", "c", false)
+	now += 100
+	record(6000)
+	c()
+	d := svc.Watch(ctx, "codex", "work", "d", false)
+	now += 100
+	d()
+	e := svc.Watch(ctx, "codex", "work", "e", false)
+	now += 100
+	record(6000)
+	e()
+	for id, reason := range map[string]string{"a": "concurrent", "b": "concurrent", "c": "reset_or_unknown", "d": "stale", "e": ""} {
+		w := svc.History(id)[0].History[0].Session
+		if w.Unavailable != reason || (w.EstimatedPercentPoints == nil) != (reason != "") {
+			t.Fatalf("%s %+v", id, w)
+		}
+	}
+}

@@ -97,7 +97,9 @@ alias them.
   (`Store`, which `auth.OpenCredentials` opens): saved API keys and provider
   accounts.
 - `DATA_DIR/agent-quota.json` (`QuotaStore`, which `quota.Open` opens): the
-  last quota reading per account.
+  last quota reading and up to 256 run intervals per account. The regular view
+  omits history. Use `?history=true` to inspect observations without run IDs or
+  `?runId=...` for a specific turn. Account permissions apply to both views.
 
 ## Routes
 

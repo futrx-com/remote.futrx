@@ -2,6 +2,7 @@ package transport
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -49,12 +50,18 @@ func (h *Handler) HandleSummary(w http.ResponseWriter, r *http.Request) {
 	}
 
 	query := r.URL.Query()
+	rate, valid := subscriptionRate(query)
+	if !valid {
+		coretransport.SendErr(w, http.StatusBadRequest, "invalid credit plan price or allowance")
+		return
+	}
 	from, to, err := usageWindow(query)
 	if err != nil {
 		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	summary, err := h.service.Summary(r.Context(), caller, service.Query{
+		RunIDs: query["runId"], USDPerCredit: rate,
 		From:      from,
 		To:        to,
 		GroupBy:   service.GroupBy(query.Get("groupBy")),
@@ -113,6 +120,11 @@ func (h *Handler) HandleRecords(w http.ResponseWriter, r *http.Request) {
 	}
 
 	query := r.URL.Query()
+	rate, valid := subscriptionRate(query)
+	if !valid {
+		coretransport.SendErr(w, http.StatusBadRequest, "invalid credit plan price or allowance")
+		return
+	}
 	from, to, err := usageWindow(query)
 	if err != nil {
 		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
@@ -132,9 +144,9 @@ func (h *Handler) HandleRecords(w http.ResponseWriter, r *http.Request) {
 		To:        to,
 		ProjectID: strings.TrimSpace(query.Get("projectId")),
 		ChatID:    strings.TrimSpace(query.Get("chatId")),
-		RunID:     strings.TrimSpace(query.Get("runId")),
-		Limit:     limit,
-		Cursor:    strings.TrimSpace(query.Get("cursor")),
+		RunIDs:    query["runId"], USDPerCredit: rate,
+		Limit:  limit,
+		Cursor: strings.TrimSpace(query.Get("cursor")),
 	})
 	if err != nil {
 		sendUsageError(w, err)
@@ -209,6 +221,20 @@ func (h *Handler) available(w http.ResponseWriter) bool {
 		return false
 	}
 	return true
+}
+
+// subscriptionRate requires both the plan price and included credits for the same period.
+func subscriptionRate(q url.Values) (*float64, bool) {
+	if !q.Has("subscriptionUsd") && !q.Has("includedCredits") {
+		return nil, true
+	}
+	price, e := strconv.ParseFloat(q.Get("subscriptionUsd"), 64)
+	credits, err := strconv.ParseFloat(q.Get("includedCredits"), 64)
+	if e != nil || err != nil || price < 0 || credits <= 0 || math.IsNaN(price) || math.IsNaN(credits) || math.IsInf(price, 0) || math.IsInf(credits, 0) || math.IsInf(price/credits, 0) {
+		return nil, false
+	}
+	rate := price / credits
+	return &rate, true
 }
 
 // usageWindow reads the from/to query parameters as Unix milliseconds. Both

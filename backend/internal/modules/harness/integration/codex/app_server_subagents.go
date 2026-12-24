@@ -23,6 +23,8 @@ type appServerSubagentTracker struct {
 // appServerSubagentState is the accumulated view of one subagent thread: its
 // nickname, role, status, last message, and tool calls.
 type appServerSubagentState struct {
+	usage         *appServerEventParser
+	model         string
 	held          bool
 	activeTurn    bool
 	threadID      string
@@ -79,9 +81,23 @@ func (tracker *appServerSubagentTracker) ParseNotification(
 	changed := false
 
 	switch method {
+	case "thread/tokenUsage/updated":
+		var params appServerTokenUsageParams
+		if json.Unmarshal(raw, &params) != nil || params.TokenUsage.Last == nil {
+			break
+		}
+		if state.usage == nil {
+			state.usage = newAppServerEventParser(service.RunRequest{Model: state.model}, tracker.parser.providerLabel)
+		}
+		state.usage.recordUsage(params.TokenUsage)
+		return []service.Event{tracker.parser.event(now, method, service.EventUsageUpdated, raw, func(e *service.Event) {
+			e.Subtype, e.ItemID, e.Model = "subagent", ids.ThreadID, state.model
+			e.Usage = cloneRaw(state.usage.lastUsage)
+		})}
 	case "thread/started":
 		var params appServerThreadStartedParams
 		if json.Unmarshal(raw, &params) == nil {
+			state.model = params.Thread.Model
 			state.name = stringValue(params.Thread.AgentNickname)
 			state.role = stringValue(params.Thread.AgentRole)
 			changed = true

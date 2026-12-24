@@ -2,9 +2,11 @@ package tests
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
@@ -98,5 +100,41 @@ func TestTransportQuotaResponseAndGuards(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestTransportRunQuotaEstimatesUseOnlyTheSelectedWeek(t *testing.T) {
+	ctx := context.Background()
+	now := int64(10000)
+	svc := quota.NewWithClock(ctx, nil, func() time.Time { return time.UnixMilli(now) })
+	svc.Record(ctx, "codex", "a", service.Quota{Window: "weekly", UsedPercent: quotaPercent(2), MeasuredAt: now, ResetsAt: 5000})
+	stop := svc.Watch(ctx, "codex", "a", "r", false)
+	now += 100
+	svc.Record(ctx, "codex", "a", service.Quota{Window: "weekly", UsedPercent: quotaPercent(7), MeasuredAt: now, ResetsAt: 5000})
+	stop()
+	mux := http.NewServeMux()
+	transport.New(transport.Services{Quota: svc}, transport.Config{AuthenticationDisabled: true}).RegisterRoutes(mux)
+	for _, test := range []struct {
+		params string
+		status int
+	}{
+		{"runId=r&weeklyBudgetUsd=40", 200}, {"weeklyBudgetUsd=20", 400}, {"runId=r&weeklyBudgetUsd=NaN", 400},
+	} {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/agent-quota?"+test.params, nil))
+		if w.Code != test.status {
+			t.Fatalf("%s: %d", test.params, w.Code)
+		}
+		if w.Code != 200 {
+			continue
+		}
+		var result struct{ Accounts []quota.AccountView }
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		estimate := result.Accounts[0].History[0].EstimatedSubscriptionUSD
+		if estimate == nil || *estimate != 2 || svc.History("r")[0].History[0].EstimatedSubscriptionUSD != nil {
+			t.Fatalf("estimate %v", estimate)
+		}
 	}
 }

@@ -80,7 +80,7 @@ feature's `api.js`. Restrict project views to the active project.
 | `/api/chats/{id}/profile` | Latest retained turn, or 404 before the first event |
 | `/api/chats/{id}/profile?turnId=...` | One exact turn on the active branch, or 404 if unavailable |
 | `/api/chats/{id}/events?before=...&limit=100` | Chronological events. Start before the profile's `endSeq + 1`, follow `nextBefore` down to `startSeq` and filter by `turnId`. |
-| `/api/usage/records?projectId=...&chatId=...&runId=...&from=...&to=...` | Completed usage with the ledger price and `estimated` flag. Use the turn ID for `runId` and a millisecond window containing completion. |
+| `/api/usage/records?projectId=...&chatId=...&runId=...&from=...&to=...` | Usage entries including partial attempts and related work. Use the turn ID for `runId` and a millisecond window covering the task. |
 | `/api/agent-quota` | Current plan windows for accounts the caller can see. Match both `provider` and `accountId`. |
 
 The [profile fields](../../../backend/pkg/applications/profile.go) use Unix milliseconds.
@@ -98,6 +98,71 @@ and cache writes once. Reasoning tokens are a separate detail. Provider USD
 cost and credits used are optional. Missing values are unknown. Quota readings
 describe the whole account, can reflect other sessions, and may give a status
 without a percentage. `measuredAt` uses milliseconds and `resetsAt` uses seconds.
+
+### Compare task totals
+
+Keep the turn IDs for each attempt at a task, including follow-up prompts.
+For example, if one attempt used two turns, query both in a single request.
+
+```http
+GET /api/usage/summary?projectId=example&runId=first&runId=second&groupBy=kind
+```
+
+The same `runId` filter works on `/api/usage/records`. The default range is
+the last 30 days. Specify `from` and `to` for older tasks. The caller must
+have access to the records. The query includes each selected row once,
+including rows with a matching `parentRunId`. Each separately metered retry,
+compaction or subagent counts as a run. Use `groupBy=turn` to roll them up,
+or group by `account`, `effort`, `tier` or `status` to compare like settings.
+
+Check `tokensReported` and `partial` on the records. Summary totals include
+known spend from failed and interrupted attempts. Compare `missingTokenRuns`,
+`missingCreditRuns`, `partialRuns` and `unpricedRuns` alongside them.
+`creditsUsed` only sums provider-reported credits. When all selected records
+belong to one credit plan, passing `subscriptionUsd=20&includedCredits=100`
+adds `estimatedSubscriptionUsd` at $0.20 per reported credit. The separate
+`costUsd` uses provider pricing or the model table, flagged by `estimated`.
+
+### Interpret timing and inference data
+
+The profile's `performance` object gives elapsed milliseconds and output
+tokens per second over that wall time, including waits. `firstDeltaAt` is
+the first recorded reasoning or text event. Only `usage.timeToFirstTokenMs`
+represents a provider measurement. `reasoningStreamMs` and `outputStreamMs`
+measure time between adjacent deltas of the same kind. A single buffered
+message contributes no observable streaming interval. Providers can also
+report `apiDurationMs`. Parallel tool intervals count once. Waiting for
+interaction takes precedence over tool time. `approvalMs` is part of
+`interactionMs`. `retryWaitMs` measures from a retry notice to renewed activity.
+
+`inferences` lists positive changes between observed counters with optional
+model price estimates. A provider can batch calls or return only a final
+total. Do not sum these observations on top of the ledger. Codex reports
+thread updates, Claude can supply message observations, and Pi and DeepSeek
+report message or step totals. Kimi forwards available usage. OpenCode can
+report final usage. Antigravity's session counters cannot safely be assigned
+to one prompt. Older chats can lack these observations.
+
+### Measure subscription use
+
+Set `MeasureQuota: true` on `applications.AgentTurnRequest` to request readings
+of the selected subscription before and after the provider runs. This can
+add latency outside the measured prompt interval. A busy login, cancellation
+or unsupported provider can prevent a fresh reading. The default uses
+last-seen readings without an extra probe. After the receipt finishes, query
+`GET /api/agent-quota?runId=...` with its turn ID. For recent intervals
+without run IDs, request `?history=true`. These views respect current account
+permissions and keep up to 256 intervals per account.
+
+Each interval includes available before and after readings for the session
+and week. Estimated changes require fresh observations, a stable reset time
+and no overlapping runs detected on that account. The `unavailable` reason
+explains missing percentages. External activity and rounded percentages
+can still affect estimates. A credit balance can be repeated on both windows.
+Use it once. With a caller-supplied `weeklyBudgetUsd` and a `runId`, the
+weekly percentage-point change allocates a corresponding share of that
+budget as `estimatedSubscriptionUsd`. Choose one method for valuing a plan
+to avoid counting the same consumption twice.
 
 ## Tools for agents
 

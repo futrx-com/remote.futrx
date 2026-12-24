@@ -2,10 +2,24 @@
 
 ## Owns
 
-The token and cost ledger: one append-only record per completed agent run,
-the editable price table used to estimate cost when a provider does not
-report one, and the summaries and record pages the Usage page and each
-project page show.
+The usage service keeps the token and cost ledger, the model price table
+and the summaries and record pages used by Usage and project pages.
+
+Each prompt has a run ID. A failed or interrupted attempt keeps its last
+observation with a status and a partial flag. Retries, native compactions
+and separately metered child threads carry a parent run ID. The live path
+and the rebuild both use `TurnAccounting` to replace repeated observations.
+A rebuild de-duplicates inherited run IDs across forks. Older completions
+without an ID keep their original chat and sequence fallback.
+
+In both the summary and records APIs, repeat `runId` to select the turns in
+a task. Each matching row contributes once, including related work. Time,
+project, chat and caller visibility still apply. The summary accepts
+`groupBy=turn`, `kind`, `status`, `account`, `effort`, `tier` and the existing
+dimensions. The run count includes separate components. Check
+`missingTokenRuns`, `missingCreditRuns`, `partialRuns` and `unpricedRuns`
+before comparing totals. Use `tokensReported` on a row to distinguish an
+explicit zero from missing data. Legacy zero counts are unknown.
 
 A cost the provider reports is kept as is. Otherwise the price table's
 longest matching model entry estimates it, and the record is marked
@@ -47,7 +61,7 @@ Everything is under `DATA_DIR/usage/` (mode 0700):
 - `service/chat`: the chat list and event logs a rebuild reads.
 - `internal/modules/project/service`: project slugs and which projects a caller can see.
 - `internal/modules/harness/service`: parsing the provider usage blob of a run.
-- `internal/modules/run` records each completed run through `RecordRun`.
+- `internal/modules/run` records attempts and related work through `RecordRun`.
 - `core/access` and `core/transport`: the signed-in caller, and the JSON
   request and response helpers.
 - `core/storage`: rewriting month files and the price table through a

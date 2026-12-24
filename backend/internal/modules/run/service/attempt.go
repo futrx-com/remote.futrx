@@ -18,7 +18,7 @@ type providerAttempt struct {
 	provider harnessservice.Provider
 	input    StartInput
 	meta     ChatMeta
-	ledger   ledgerRun
+	turnID   string
 	request  harnessservice.RunRequest
 	handoff  *Handoff
 	// started is set once the attempt starts the provider's CLI; an error
@@ -66,10 +66,10 @@ func (attempt *providerAttempt) execute(
 			return err
 		}
 	}
-	rnr.audit.recordAccountUse(ctx, attempt.input, meta, providerID, attempt.ledger.runID)
+	rnr.audit.recordAccountUse(ctx, attempt.input, meta, providerID, attempt.turnID)
 	relay := runEventRelay{
 		store: rnr.store, meter: rnr.meter, ctx: ctx, chatID: id, providerID: providerID,
-		ledger: attempt.ledger, emit: emit,
+		emit: emit,
 	}
 
 	if rnr.conversationRuntime != nil {
@@ -119,7 +119,9 @@ func (attempt *providerAttempt) execute(
 			event.AccountID = meta.AccountID
 		}
 		if delivery.Observe(event) {
-			rnr.meter.recordRunUsage(ctx, attempt.ledger, event)
+			if len(event.Usage) > 0 {
+				emit(ChatEvent{Type: "usage_update", T: event.T, Usage: event.Usage})
+			}
 			return
 		}
 		if tracking != nil {

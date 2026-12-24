@@ -23,7 +23,7 @@ func (s *agentTurnsStub) Start(api.AgentTurnRequest) (api.AgentTurn, error) {
 func (s *agentTurnsStub) Read(q api.AgentTurnQuery) (api.AgentTurn, error) {
 	if q.ProfileOnly {
 		zero := 0.0
-		return api.AgentTurn{Profile: &api.AgentTurnProfile{TurnID: "id", Usage: &api.AgentTurnUsage{CreditsUsed: &zero}}}, nil
+		return api.AgentTurn{Profile: &api.AgentTurnProfile{TurnID: "id", Performance: api.AgentPerformance{OutputTokensPerSecond: &zero}, Usage: &api.AgentTurnUsage{CreditsUsed: &zero}}}, nil
 	}
 	return api.AgentTurn{}, api.ErrAgentTurnNotFound
 }
@@ -47,7 +47,7 @@ func TestAgentCallbackPreservesErrorsAndRecoversPanics(t *testing.T) {
 		t.Fatalf("typed error: %v", err)
 	}
 	turn, err := client.Read(api.AgentTurnQuery{ProfileOnly: true})
-	if err != nil || turn.Profile == nil || turn.Profile.TurnID != "id" || turn.Profile.Usage == nil || turn.Profile.Usage.CreditsUsed == nil || *turn.Profile.Usage.CreditsUsed != 0 || turn.Profile.Usage.CostUSD != nil {
+	if err != nil || turn.Profile == nil || turn.Profile.TurnID != "id" || turn.Profile.Usage == nil || turn.Profile.Usage.CreditsUsed == nil || *turn.Profile.Usage.CreditsUsed != 0 || turn.Profile.Usage.CostUSD != nil || turn.Profile.Performance.OutputTokensPerSecond == nil {
 		t.Fatalf("profile lost a reported zero: %+v %v", turn.Profile, err)
 	}
 	if err := client.Forget("job"); !errors.Is(err, api.ErrAgentBusy) || stub.forgot != "job" {

@@ -49,4 +49,10 @@ const (
 	GroupByModel    = "model"
 	GroupByDay      = "day"
 	GroupByChat     = "chat"
+	GroupByAccount  = "account"
+	GroupByEffort   = "effort"
+	GroupByTier     = "tier"
+	GroupByTurn     = "turn"
+	GroupByStatus   = "status"
+	GroupByKind     = "kind"
 )

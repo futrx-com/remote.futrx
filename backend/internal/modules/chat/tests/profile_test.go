@@ -3,12 +3,13 @@ package tests
 import (
 	"context"
 	"encoding/json"
+	"strings"
+	"testing"
+
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat/transport"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
-	"strings"
-	"testing"
 )
 
 func TestTurnProfilesUseTheAccessibleBranchAndActualTurn(t *testing.T) {
@@ -73,5 +74,46 @@ func TestTurnProfilesUseTheAccessibleBranchAndActualTurn(t *testing.T) {
 	}
 	if p = read(""); p.TurnID != "one" {
 		t.Fatalf("wrong ancestor %+v", p)
+	}
+}
+
+func TestProfileMeasuresParallelToolsApprovalsStreamsRetriesAndCalls(t *testing.T) {
+	ctx := context.Background()
+	f := newChatRoutesFixture(t)
+	const id = "c0ffee02"
+	if _, err := f.store.Create(ctx, chat.Meta{ID: id, ProjectID: chatRoutesProject}); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []chat.Event{
+		{T: 100, Type: "user", Provider: "claude", Model: "requested"},
+		{T: 110, Type: "thinking"}, {T: 120, Type: "thinking"},
+		{T: 130, Type: "tool_use_start", ID: "a"}, {T: 135, Type: "tool_use_start", ID: "b"},
+		{T: 140, Type: "interaction_request", ID: "q", Status: "approval"},
+		{T: 160, Type: "interaction_resolved", ID: "q"},
+		{T: 165, Type: "tool_use_end", ID: "b"}, {T: 170, Type: "tool_use_end", ID: "a"},
+		{T: 180, Type: "usage_update", Usage: json.RawMessage(`{"input_tokens":4,"output_tokens":2}`)},
+		{T: 181, Type: "usage_update", Usage: json.RawMessage(`{"input_tokens":4,"output_tokens":2}`)},
+		{T: 185, Type: "error", Status: "retrying"}, {T: 190, Type: "assistant_text"}, {T: 195, Type: "assistant_text"},
+		{T: 196, Type: "usage_update", Usage: json.RawMessage(`{"input_tokens":7,"output_tokens":5}`)},
+		{T: 197, Type: "usage_component", Subtype: "subagent", ID: "child", Usage: json.RawMessage(`{"input_tokens":30}`)},
+		{T: 200, Type: "complete", Usage: json.RawMessage(`{"input_tokens":7,"output_tokens":5,"time_to_first_token_ms":8,"duration_api_ms":40}`)},
+	} {
+		e.TurnID = "abc"
+		if _, err := f.store.AppendEvent(ctx, id, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := service.New(f.store, f.projects, runningChats{}, service.WithTranscriptReader(f.store))
+	p, err := svc.TurnProfile(ctx, id, "abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := p.Performance
+	if m.ElapsedMs != 100 || m.FirstDeltaAt != 110 || p.FirstTextAt != 190 || m.ToolMs != 20 || m.ApprovalMs != 20 || m.InteractionMs != 20 ||
+		m.ReasoningStreamMs != 10 || m.OutputStreamMs != 5 || m.Retries != 1 || m.RetryWaitMs != 5 || m.OutputTokensPerSecond == nil || *m.OutputTokensPerSecond != 50 {
+		t.Fatalf("performance %+v", m)
+	}
+	if p.Usage.TotalTokens != 12 || p.Usage.FirstTokenMs == nil || *p.Usage.FirstTokenMs != 8 || p.Usage.APIDurationMs != 40 || len(p.Inferences) != 3 || p.Inferences[1].Usage.TotalTokens != 6 || p.Inferences[2].Kind != "subagent" {
+		t.Fatalf("profile %+v", p)
 	}
 }

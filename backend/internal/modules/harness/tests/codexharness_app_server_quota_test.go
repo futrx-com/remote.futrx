@@ -161,3 +161,21 @@ done`, marker)
 		t.Fatalf("the harness requested account/rateLimits/read (marker stat: %v)", err)
 	}
 }
+
+func TestCodexBalanceIsSeparateFromUsage(t *testing.T) {
+	for _, test := range []struct {
+		credits string
+		want    *float64
+	}{
+		{`{"balance":"0.00"}`, quotaPercent(0)},
+		{`{"balance":7.5}`, quotaPercent(7.5)},
+		{`{"balance":"unknown"}`, nil},
+		{`{"balance":"100","unlimited":true}`, nil},
+	} {
+		raw := json.RawMessage(`{"rateLimits":{"credits":` + test.credits + `,"primary":{"usedPercent":70,"windowDurationMins":300}}}`)
+		windows := codex.RateLimitQuotas(raw, 30)
+		if len(windows) != 1 || !reflect.DeepEqual(windows[0].CreditBalance, test.want) {
+			t.Fatalf("%s: %+v", test.credits, windows)
+		}
+	}
+}

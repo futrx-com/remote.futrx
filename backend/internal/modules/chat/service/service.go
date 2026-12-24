@@ -45,6 +45,7 @@ type Service struct {
 	sessions         SessionPolicy
 	providers        ProviderPolicy
 	homeDir          string
+	prices           InferencePricer
 }
 
 // SessionPolicy supplies provider-native behavior from the agent module
@@ -228,6 +229,11 @@ func WithTranscriptEventWindowSource(source TranscriptEventWindowSource) Option 
 	return func(service *Service) {
 		service.transcriptWindow = source
 	}
+}
+
+// WithInferencePricer provides the ledger's current model pricing for a profile.
+func WithInferencePricer(prices InferencePricer) Option {
+	return func(s *Service) { s.prices = prices }
 }
 
 // WithTranscriptReader supplies the indexed page and content reader. When no
@@ -575,7 +581,8 @@ func (s *Service) TurnProfile(ctx context.Context, id chat.ID, turnID string) (*
 		return nil, chat.ErrTranscriptUnavailable
 	}
 	p := &api.AgentTurnProfile{ChatID: string(id)}
-	last, err := reader.ScanTurnMetrics(ctx, id, turnID, func(e chat.Event) { observeTurn(p, e) })
+	timeline := newTimeline(p)
+	last, err := reader.ScanTurnMetrics(ctx, id, turnID, timeline.observe)
 	if err != nil {
 		return nil, err
 	}
@@ -584,6 +591,10 @@ func (s *Service) TurnProfile(ctx context.Context, id chat.ID, turnID string) (*
 		if last == p.EndSeq && s.runs != nil && s.runs.IsRunning(id) {
 			p.Status = "running"
 		}
+	}
+	timeline.finish()
+	if s.prices != nil && len(p.Inferences) > 0 {
+		s.prices.PriceInferences(ctx, p.Inferences)
 	}
 	return p, nil
 }

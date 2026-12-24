@@ -37,6 +37,7 @@ type appServerThreadResult struct {
 // file path, and model provider, plus the parent thread and agent nickname and
 // role reported for subagent threads.
 type appServerThread struct {
+	Model          string  `json:"model"`
 	Path           string  `json:"path"`
 	ModelProvider  string  `json:"modelProvider"`
 	ID             string  `json:"id"`
@@ -180,7 +181,7 @@ type appServerTokenUsageParams struct {
 // appServerTokenUsageSnapshot is the tokenUsage object of
 // thread/tokenUsage/updated. Total is thread-wide and can include earlier turns.
 type appServerTokenUsageSnapshot struct {
-	Last  appServerTokenUsage  `json:"last"`
+	Last  *appServerTokenUsage `json:"last"`
 	Total *appServerTokenUsage `json:"total"`
 }
 
@@ -288,8 +289,9 @@ func (item *appServerItem) UnmarshalJSON(data []byte) error {
 // splitting Codex's inclusive input count into disjoint cache-read,
 // cache-write, and uncached buckets, and returns it as an event usage payload
 // (nil when empty).
-func (usage appServerTokenUsage) normalized(model string) json.RawMessage {
+func (usage appServerTokenUsage) normalized(model string, partial bool) json.RawMessage {
 	return service.NormalizeInclusiveInput(service.Usage{
+		ZeroTokens: usage.InputTokens == 0 && usage.OutputTokens == 0, Partial: partial,
 		InputTokens:      usage.InputTokens,
 		OutputTokens:     usage.OutputTokens,
 		CacheReadTokens:  usage.CachedInputTokens,

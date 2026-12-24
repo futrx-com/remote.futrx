@@ -1,5 +1,5 @@
 // Package service is the usage module's business logic: the token and cost
-// ledger with one append-only record per completed agent run, the price table
+// ledger with one append-only record per attempt or component, the price table
 // used to estimate cost when a provider does not report one, and the
 // aggregations the Usage page renders.
 //
@@ -23,9 +23,10 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/usage/storage"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
-// Service turns completed runs into ledger records and answers aggregation
+// Service turns metered attempts into ledger records and answers aggregation
 // queries over them.
 type Service struct {
 	repo     Repository
@@ -93,7 +94,7 @@ func New(repo Repository, projects ProjectDirectory, chats ChatDirectory) *Servi
 	return &Service{repo: repo, projects: projects, chats: chats}
 }
 
-// RecordRun appends one completed run to the ledger. It never fails a run:
+// RecordRun appends one metered attempt to the ledger. It never fails a run:
 // persistence problems are logged and swallowed, because losing a usage line
 // must not lose the user's turn.
 func (s *Service) RecordRun(ctx context.Context, event RunEvent) {
@@ -106,6 +107,24 @@ func (s *Service) RecordRun(ctx context.Context, event RunEvent) {
 	}
 	if err := s.repo.Append(ctx, record); err != nil {
 		log.Printf("usage: append record for chat %s: %v", record.ChatID, err)
+	}
+}
+
+// PriceInferences applies one consistent price table to a visible turn's
+// observed call deltas. Only estimates leave the service.
+func (s *Service) PriceInferences(ctx context.Context, calls []api.AgentInference) {
+	table, err := s.repo.Prices(ctx)
+	if err != nil {
+		return
+	}
+	for i, c := range calls {
+		u := c.Usage
+		if u.CostUSD != nil {
+			continue
+		}
+		if cost, ok := table.Estimate(c.Model, u.InputTokens, u.OutputTokens, u.CacheReadTokens, u.CacheWriteTokens); ok {
+			calls[i].EstimatedCostUSD = &cost
+		}
 	}
 }
 
@@ -157,14 +176,16 @@ func (s *Service) Summary(ctx context.Context, caller coreaccess.Caller, query Q
 
 	groupBy := normalizeGroupBy(string(query.GroupBy))
 	summary := Summary{From: from, To: to, GroupBy: groupBy}
+	matchesRun := runSelection(query.RunIDs)
 	groups := map[string]*Group{}
 	days := map[string]*DayPoint{}
 	projects := map[string]struct{}{}
 
 	err = s.repo.Scan(ctx, from, to, func(record usage.Record) bool {
-		if !scope.allows(record) || !matchesFilter(record, query.ProjectID, query.ChatID) {
+		if !matchesRun(record) || !scope.allows(record) || !matchesFilter(record, query.ProjectID, query.ChatID) {
 			return true
 		}
+		record = withSubscription(record, query.USDPerCredit)
 		summary.Totals.add(record)
 		if record.ProjectID != "" {
 			projects[record.ProjectID] = struct{}{}
@@ -184,11 +205,7 @@ func (s *Service) Summary(ctx context.Context, caller coreaccess.Caller, query Q
 			point = &DayPoint{Day: day}
 			days[day] = point
 		}
-		point.TotalTokens += record.TotalTokens()
-		point.Runs++
-		if record.CostUSD != nil {
-			point.CostUSD += *record.CostUSD
-		}
+		point.Totals.add(record)
 		return true
 	})
 	if err != nil {
@@ -247,15 +264,17 @@ func (s *Service) Records(ctx context.Context, caller coreaccess.Caller, query R
 		offset = parsed
 	}
 
+	matchesRun := runSelection(query.RunIDs)
 	matched := make([]usage.Record, 0, limit)
 	err = s.repo.Scan(ctx, from, to, func(record usage.Record) bool {
-		if query.RunID != "" && record.RunID != query.RunID {
+		if !matchesRun(record) {
 			return true
 		}
 		if !scope.allows(record) || !matchesFilter(record, query.ProjectID, query.ChatID) {
 			return true
 		}
-		matched = append(matched, record)
+		record.TokensReported = record.TokensReported || record.TotalTokens() > 0
+		matched = append(matched, withSubscription(record, query.USDPerCredit))
 		return true
 	})
 	if err != nil {
@@ -280,9 +299,8 @@ func (s *Service) Records(ctx context.Context, caller coreaccess.Caller, query R
 // Rebuild re-derives the whole ledger from the persisted chat event logs and
 // replaces the monthly files with the result.
 //
-// It is idempotent: a run is keyed by (chatId, event timestamp), which is the
-// same pair a live record carries, so re-running produces byte-identical
-// files. New events carry the acting user and turn identity. Legacy attribution
+// New events carry the acting user and turn identity. Legacy completions
+// can still be matched by chat and timestamp. Legacy attribution
 // is carried over from the current ledger where available; an unknown actor
 // is never inferred from the chat's current viewer or project owner. Only an
 // administrator may rebuild.
@@ -313,6 +331,9 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 	slugs := s.projectSlugs(ctx)
 	result := RebuildResult{}
 	records := make([]usage.Record, 0, len(chats))
+	// A fork shares its ancestor's events. Prefer the original chat.
+	sort.SliceStable(chats, func(i, j int) bool { return chats[i].CreatedAt < chats[j].CreatedAt })
+	seen := map[string]bool{}
 	for _, meta := range chats {
 		if err := ctx.Err(); err != nil {
 			return RebuildResult{}, err
@@ -322,25 +343,28 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 		if err != nil {
 			return RebuildResult{}, fmt.Errorf("read events for chat %s: %w", meta.ID, err)
 		}
-		for _, event := range events {
-			prior, found := existing[recordKey(string(meta.ID), event.T)]
+		for _, event := range accountingEvents(events) {
+			prior, found := existing[recordKey(string(meta.ID), event.At)]
+			if found && event.RunID != "" && prior.RunID != "" && prior.RunID != event.RunID {
+				found = false
+			}
 			// Live ledger records carry provider/model attribution that old chat
 			// events did not persist. Prefer it before interpreting legacy usage.
 			effectiveChat := meta
 			if found {
 				if event.Provider == "" && prior.Provider != "" {
-					event.Provider = chat.Provider(prior.Provider)
+					event.Provider = prior.Provider
 				}
 				if prior.Model != "" {
 					effectiveChat.Model = prior.Model
 				}
 			}
-			record, ok := recordFromChatEvent(effectiveChat, event, slugs, prices)
+			record, ok := rebuildRecord(effectiveChat, event, slugs, prices)
 			if !ok {
 				continue
 			}
 			if found {
-				if event.TurnID == "" {
+				if event.RunID == "" {
 					record.RunID = prior.RunID
 				}
 				if record.UserEmail == "" {
@@ -364,6 +388,12 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 					result.PreservedActors++
 				}
 			}
+			if event.RunID != "" {
+				if seen[event.RunID] {
+					continue
+				}
+				seen[event.RunID] = true
+			}
 			records = append(records, record)
 		}
 	}
@@ -383,73 +413,25 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 	return result, nil
 }
 
-// recordFromRun maps a completed run onto a ledger record, or reports false
-// when the run names no chat.
+// recordFromRun obtains the price table only when estimation is needed.
 func (s *Service) recordFromRun(ctx context.Context, event RunEvent) (usage.Record, bool) {
 	if strings.TrimSpace(event.ChatID) == "" {
 		return usage.Record{}, false
 	}
-	at := event.At
-	if at <= 0 {
-		at = time.Now().UnixMilli()
+	if event.At <= 0 {
+		event.At = time.Now().UnixMilli()
 	}
 	parsed, _ := harnessservice.ParseUsage(event.Usage)
-
-	model := strings.TrimSpace(parsed.Model)
-	if model == "" {
-		model = strings.TrimSpace(event.Model)
+	var prices usage.PriceTable
+	if parsed.CostUSD == nil && parsed.TotalTokens() > 0 {
+		table, err := s.repo.Prices(ctx)
+		if err != nil {
+			log.Printf("usage: read price table: %v", err)
+		} else {
+			prices = table
+		}
 	}
-	record := usage.Record{
-		At:                   at,
-		ProjectID:            strings.TrimSpace(event.ProjectID),
-		ChatID:               strings.TrimSpace(event.ChatID),
-		RunID:                strings.TrimSpace(event.RunID),
-		UserEmail:            strings.ToLower(strings.TrimSpace(event.UserEmail)),
-		ApplicationID:        event.ApplicationID,
-		ApplicationRequestID: event.ApplicationRequestID,
-		Provider:             strings.TrimSpace(event.Provider),
-		Model:                model,
-		InputTokens:          parsed.InputTokens,
-		ReasoningTokens:      parsed.ReasoningTokens,
-		CreditsUsed:          parsed.CreditsUsed,
-		OutputTokens:         parsed.OutputTokens,
-		CacheReadTokens:      parsed.CacheReadTokens,
-		CacheWriteTokens:     parsed.CacheWriteTokens,
-		DurationMs:           parsed.DurationMs,
-		Turns:                parsed.Turns,
-		Scheduled:            event.Scheduled && event.ApplicationID == "",
-	}
-	record.ProjectSlug = s.projectSlug(ctx, record.ProjectID)
-	s.applyCost(ctx, &record, parsed.CostUSD)
-	return record, true
-}
-
-// applyCost prefers the provider's own price and only estimates when there
-// is none. An unknown cost stays nil rather than collapsing to zero.
-func (s *Service) applyCost(ctx context.Context, record *usage.Record, providerCost *float64) {
-	if providerCost != nil {
-		cost := *providerCost
-		record.CostUSD = &cost
-		record.Estimated = false
-		return
-	}
-	prices, err := s.repo.Prices(ctx)
-	if err != nil {
-		log.Printf("usage: read price table: %v", err)
-		return
-	}
-	estimate, ok := prices.Estimate(
-		record.Model,
-		record.InputTokens,
-		record.OutputTokens,
-		record.CacheReadTokens,
-		record.CacheWriteTokens,
-	)
-	if !ok {
-		return
-	}
-	record.CostUSD = &estimate
-	record.Estimated = true
+	return event.record(parsed, s.projectSlug(ctx, strings.TrimSpace(event.ProjectID)), prices), true
 }
 
 // projectSlug returns the project's slug, or "" when there is no project or

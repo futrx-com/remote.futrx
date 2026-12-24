@@ -99,6 +99,11 @@ func chatEventFromAgentEvent(ev harnessservice.Event) (ChatEvent, bool) {
 		out.Data = ev.Data
 	case harnessservice.EventUsageUpdated:
 		out.Type = "usage_update"
+		out.Subtype, out.ID, out.Model = ev.Subtype, ev.ItemID, ev.Model
+		out.ParentToolUseID = ev.ParentToolUseID
+		if ev.Subtype == "subagent" {
+			out.Type = "usage_component"
+		}
 		out.Usage = ev.Usage
 	case harnessservice.EventRunCompleted:
 		out.Type = "complete"

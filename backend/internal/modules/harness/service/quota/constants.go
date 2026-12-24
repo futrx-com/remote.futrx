@@ -5,6 +5,9 @@ import "time"
 // readErrorLimit bounds the provider error text kept for one account.
 const readErrorLimit = 300
 
+// historyLimit bounds retained run intervals per account.
+const historyLimit = 256
+
 const (
 	// RefreshInterval is how long plan limits read from the providers stay
 	// current. Usage requests within it share the last answer instead of

@@ -2,6 +2,8 @@ package codex
 
 import (
 	"encoding/json"
+	"math"
+	"strconv"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 )
@@ -25,6 +27,10 @@ type appServerRateLimits struct {
 // appServerRateLimitSnapshot is one product's rate-limit bucket: its limit ID
 // ("codex" for the Codex subscription) and up to two usage windows.
 type appServerRateLimitSnapshot struct {
+	Credits *struct {
+		Balance   json.RawMessage `json:"balance"`
+		Unlimited bool            `json:"unlimited"`
+	} `json:"credits"`
 	LimitID   string                    `json:"limitId"`
 	Primary   *appServerRateLimitWindow `json:"primary"`
 	Secondary *appServerRateLimitWindow `json:"secondary"`
@@ -56,6 +62,16 @@ func RateLimitQuotas(raw json.RawMessage, now int64) []service.Quota {
 	}
 	// A legacy single-bucket snapshot may omit limitId. Explicitly identified
 	// products and multi-bucket responses must never fall back to that default.
+	var balance *float64
+	if c := snapshot.Credits; c != nil && !c.Unlimited {
+		raw := string(c.Balance)
+		if s, err := strconv.Unquote(raw); err == nil {
+			raw = s
+		}
+		if n, err := strconv.ParseFloat(raw, 64); err == nil && n >= 0 && !math.IsInf(n, 0) {
+			balance = &n
+		}
+	}
 	windows := make(map[service.QuotaWindow]service.Quota, 2)
 	for _, source := range []*appServerRateLimitWindow{snapshot.Primary, snapshot.Secondary} {
 		if source == nil || source.UsedPercent == nil || *source.UsedPercent < 0 || source.WindowDurationMins == nil {
@@ -73,7 +89,7 @@ func RateLimitQuotas(raw json.RawMessage, now int64) []service.Quota {
 		if _, exists := windows[window]; exists {
 			continue
 		}
-		quota := service.Quota{Window: window, UsedPercent: source.UsedPercent, MeasuredAt: now}
+		quota := service.Quota{Window: window, CreditBalance: balance, UsedPercent: source.UsedPercent, MeasuredAt: now}
 		if source.ResetsAt != nil && *source.ResetsAt > 0 {
 			quota.ResetsAt = *source.ResetsAt
 		}

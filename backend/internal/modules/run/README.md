@@ -40,9 +40,10 @@ end-to-end flow is in the
   accepted the input, and how it ended, so only an accepted, completed run
   makes a native session resumable. An imported session runs only on the
   account that owns it, proven by the import or by the audit log.
-- Accounting: one usage entry per completed run (and per native compaction
-  that performed inference), and every plan window a provider reports, even
-  from a cancelled run.
+- Accounting includes failed and interrupted attempts. Retries, native compactions
+  and separately metered child threads link to the original prompt. The quota
+  service observes account windows and can request fresh readings around an
+  application turn when the caller sets `MeasureQuota` and the provider supports it.
 - The private notification trailer: text between `NotificationSummaryOpen`
   and `NotificationSummaryClose` never reaches the chat; it becomes the
   completion's notification summary, at most `MaxNotificationSummaryBytes`.

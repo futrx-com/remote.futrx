@@ -469,7 +469,9 @@ func TestRuntimeNativeOverflowRestoresTheCheckpointOnce(t *testing.T) {
 		t.Fatalf("methods = %v", rig.chats.methods)
 	}
 	// The giver's compaction is billed as its own run with the giver's model.
-	if len(ledger.events) != 2 || ledger.events[0].Model != "giver-model" || ledger.events[0].RunID == handle.TurnID || ledger.events[1].RunID != handle.TurnID {
+	if len(ledger.events) != 3 || ledger.events[0].Kind != "retry" || ledger.events[0].ParentRunID != handle.TurnID ||
+		ledger.events[1].Kind != "compaction" || ledger.events[1].Model != "giver-model" || ledger.events[1].ParentRunID != handle.TurnID ||
+		ledger.events[2].RunID != handle.TurnID {
 		t.Fatalf("ledger = %+v", ledger.events)
 	}
 	for _, ev := range rig.events() {

@@ -46,6 +46,11 @@ type Service struct {
 	refresher *planUsageRefresher
 }
 
+// accountReader supports an opt-in probe for just the selected subscription.
+type accountReader interface {
+	ReadAccountPlanUsage(context.Context, string) (service.AccountPlanUsage, bool)
+}
+
 // Open loads the readings saved in dataDir and returns a Service that keeps
 // them there, asking readers for live plan limits as New does.
 func Open(ctx context.Context, dataDir string, readers ...service.PlanUsageReader) (*Service, error) {
@@ -112,5 +117,38 @@ func (s *Service) View() []AccountView {
 	if s == nil {
 		return nil
 	}
-	return s.readings.view()
+	return s.readings.view(false, "")
+}
+
+// Watch starts a per-account usage interval. Call the returned function on exit.
+func (s *Service) Watch(ctx context.Context, provider service.ProviderID, accountID, runID string, probe bool) func() {
+	if s == nil {
+		return func() {}
+	}
+	sample := func() {
+		if !probe || ctx.Err() != nil {
+			return
+		}
+		for _, reader := range s.refresher.readers {
+			scoped, ok := reader.(accountReader)
+			if !ok || reader.ID() != provider {
+				continue
+			}
+			bounded, cancel := context.WithTimeout(ctx, service.PlanUsageAccountReadTimeout)
+			defer cancel()
+			v, ok := scoped.ReadAccountPlanUsage(bounded, accountID)
+			if ok && v.AccountID == accountID {
+				s.readings.replace(context.WithoutCancel(ctx), provider, v)
+			}
+			return
+		}
+	}
+	sample()
+	finish := s.readings.watch(newAccountKey(provider, accountID), runID, s.refresher.now)
+	return func() { sample(); finish() }
+}
+
+// History returns account snapshots. Only an exact lookup includes the run ID.
+func (s *Service) History(runID string) []AccountView {
+	return s.readings.view(true, runID)
 }

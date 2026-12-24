@@ -33,7 +33,7 @@ type frame struct {
 	AssistantMessageEvent struct{ Type, Delta string }
 	Message               struct {
 		Role, StopReason, ErrorMessage string
-		Usage                          struct{ Input, Output, CacheRead, CacheWrite, Reasoning, TotalTokens int64 }
+		Usage                          *struct{ Input, Output, CacheRead, CacheWrite, Reasoning, TotalTokens int64 }
 	}
 	ToolCallID, ToolName string
 	Args                 json.RawMessage
@@ -169,12 +169,16 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 	case "message_end":
 		if f.Message.Role == "assistant" {
 			u := f.Message.Usage
-			p.usage.InputTokens += u.Input
-			p.usage.OutputTokens += u.Output
-			p.usage.CacheReadTokens += u.CacheRead
-			p.usage.CacheWriteTokens += u.CacheWrite
-			p.usage.ReasoningTokens += u.Reasoning
-			p.contextTokens = u.TotalTokens
+			if u != nil {
+				p.usage.InputTokens += u.Input
+				p.usage.OutputTokens += u.Output
+				p.usage.CacheReadTokens += u.CacheRead
+				p.usage.CacheWriteTokens += u.CacheWrite
+				p.usage.ReasoningTokens += u.Reasoning
+				p.contextTokens = u.TotalTokens
+				p.usage.ZeroTokens = p.usage.TotalTokens() == 0
+				event.Type, event.Usage = service.EventUsageUpdated, p.usage.Raw()
+			}
 			p.failure = ""
 			if f.Message.StopReason == "error" {
 				p.failure = f.Message.ErrorMessage
@@ -183,7 +187,11 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 				}
 			}
 		}
-		return adapter.Output{}, nil
+		if event.Type == "" {
+			return adapter.Output{}, nil
+		}
+	case "auto_retry_start":
+		event.Type, event.Status = service.EventTurnStatus, "retrying"
 	case "tool_execution_start":
 		event.Type, event.ItemKind, event.ItemID = service.EventToolStarted, service.ItemToolCall, f.ToolCallID
 		event.ToolName, event.Input = f.ToolName, f.Args

@@ -24,6 +24,8 @@ type protocol struct {
 	sawInputAcceptance bool
 	messageUUID        string
 	streamMessageID    string
+	messages           map[string]service.Usage
+	observed           service.Usage
 	checkpoint         string
 	contextTokens      int64
 	// assistantError is the error code of the last main-thread assistant
@@ -61,10 +63,11 @@ type streamMsg struct {
 	// one subscription window.
 	RateLimitInfo json.RawMessage `json:"rate_limit_info,omitempty"`
 	// The result line prices and times the whole turn outside usage.
-	TotalCostUSD *float64 `json:"total_cost_usd,omitempty"`
-	DurationMs   int64    `json:"duration_ms,omitempty"`
-	NumTurns     int64    `json:"num_turns,omitempty"`
-	Origin       struct {
+	TotalCostUSD  *float64 `json:"total_cost_usd,omitempty"`
+	APIDurationMs int64    `json:"duration_api_ms,omitempty"`
+	DurationMs    int64    `json:"duration_ms,omitempty"`
+	NumTurns      int64    `json:"num_turns,omitempty"`
+	Origin        struct {
 		Kind string `json:"kind"`
 	} `json:"origin,omitempty"`
 }
@@ -84,6 +87,8 @@ type streamInner struct {
 
 // message is the API message an assistant or user line carries.
 type message struct {
+	ID         string          `json:"id"`
+	Model      string          `json:"model"`
 	Usage      json.RawMessage `json:"usage,omitempty"`
 	Content    []contentBlock  `json:"content,omitempty"`
 	StopReason string          `json:"stop_reason,omitempty"`
@@ -158,11 +163,17 @@ func (p *protocol) Send(adapter.Input) (adapter.Output, error) {
 // last seen. Claude prices a turn itself: its total_cost_usd is
 // authoritative and must never be replaced by an estimate downstream.
 func (p *protocol) usage(raw streamMsg) service.Usage {
-	usage := service.Usage{CostUSD: raw.TotalCostUSD, DurationMs: raw.DurationMs, Turns: raw.NumTurns, Model: p.model}
+	usage := service.Usage{APIDurationMs: raw.APIDurationMs, CostUSD: raw.TotalCostUSD, DurationMs: raw.DurationMs, Turns: raw.NumTurns, Model: p.model}
 	if parsed, ok := service.ParseUsage(raw.Usage); ok {
+		usage.ZeroTokens, usage.FirstTokenMs = parsed.ZeroTokens, parsed.FirstTokenMs
 		usage.InputTokens, usage.OutputTokens = parsed.InputTokens, parsed.OutputTokens
 		usage.ReasoningTokens, usage.CreditsUsed = parsed.ReasoningTokens, parsed.CreditsUsed
 		usage.CacheReadTokens, usage.CacheWriteTokens = parsed.CacheReadTokens, parsed.CacheWriteTokens
+	}
+	if !usage.HasTokens() && p.observed.HasTokens() {
+		usage.InputTokens, usage.OutputTokens = p.observed.InputTokens, p.observed.OutputTokens
+		usage.CacheReadTokens, usage.CacheWriteTokens = p.observed.CacheReadTokens, p.observed.CacheWriteTokens
+		usage.ReasoningTokens, usage.Partial = p.observed.ReasoningTokens, true
 	}
 	return usage
 }
@@ -255,6 +266,27 @@ func (d *decoding) assistant() {
 	var msg message
 	if json.Unmarshal(raw.Message, &msg) != nil {
 		return
+	}
+	// A message can arrive once per content block. Replace a repeated
+	// message ID. The result remains authoritative across all threads.
+	if u, ok := service.ParseUsage(msg.Usage); ok && u.HasTokens() && msg.ID != "" {
+		if p.messages == nil {
+			p.messages = make(map[string]service.Usage)
+		}
+		previous := p.messages[msg.ID]
+		p.messages[msg.ID] = u
+		total := &p.observed
+		total.InputTokens += u.InputTokens - previous.InputTokens
+		total.OutputTokens += u.OutputTokens - previous.OutputTokens
+		total.CacheReadTokens += u.CacheReadTokens - previous.CacheReadTokens
+		total.CacheWriteTokens += u.CacheWriteTokens - previous.CacheWriteTokens
+		total.ReasoningTokens += u.ReasoningTokens - previous.ReasoningTokens
+		total.Model, total.Partial, total.ZeroTokens = p.model, true, total.TotalTokens() == 0
+		d.content(service.EventUsageUpdated, func(e *service.Event) {
+			e.Raw, e.Native = nil, nil
+			e.Model, e.ItemID, e.ParentToolUseID = msg.Model, msg.ID, raw.ParentToolUseID
+			e.Usage = total.Raw()
+		})
 	}
 	if raw.ParentToolUseID == "" {
 		p.contextTokens = 0

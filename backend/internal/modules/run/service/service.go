@@ -82,9 +82,8 @@ type AccountAccess interface {
 	Resolve(context.Context, harnessservice.ProviderID, string) (string, error)
 }
 
-// UsageRecorder receives one entry per completed agent run. It is the only
-// thing the run service knows about token accounting; pricing, storage and
-// aggregation all live in the usage service.
+// UsageRecorder receives one entry per attempt or related component.
+// The usage service owns pricing, storage and aggregation.
 type UsageRecorder interface {
 	RecordRun(ctx context.Context, event usageservice.RunEvent)
 }
@@ -178,7 +177,7 @@ func WithApplicationToolIssuer(issuer ApplicationToolIssuer) Option {
 	}
 }
 
-// WithUsageRecorder installs the recipient of completed runs' usage.
+// WithUsageRecorder installs the recipient of turn accounting records.
 func WithUsageRecorder(recorder UsageRecorder) Option {
 	return func(service *Service) {
 		service.meter.usage = recorder
@@ -529,29 +528,47 @@ func (s *Service) runPromptAs(
 	// session also those loaded before, which the CLI no longer holds.
 	skills := skillsToInvoke(descriptor.Features.Skills, providerID, picked, loaded, resumeID != "" && !forkSession)
 
+	var accounting usageservice.TurnAccounting
+	persist := emit
+	emit = func(e ChatEvent) {
+		e.TurnID = ledgerRunID
+		accounting.Observe(e)
+		persist(e)
+	}
+	if watcher, ok := s.meter.quota.(quotaWatcher); ok {
+		defer watcher.Watch(ctx, providerID, meta.AccountID, ledgerRunID, input.MeasureQuota)()
+	}
+	defer func() {
+		if !accounting.Ended() && (ctx.Err() != nil || resultErr != nil) {
+			status := "failed"
+			if ctx.Err() != nil {
+				status = "interrupted"
+			}
+			emit(ChatEvent{Type: "turn_status", Status: status, T: time.Now().UnixMilli(), Provider: providerID})
+		}
+		if s.meter.usage == nil {
+			return
+		}
+		for _, entry := range accounting.Entries() {
+			entry.ChatID, entry.ProjectID = string(id), string(meta.ProjectID)
+			entry.UserEmail, entry.ApplicationID, entry.ApplicationRequestID = input.Actor.Email, input.ApplicationID, input.ApplicationRequestID
+			s.meter.usage.RecordRun(context.WithoutCancel(ctx), entry)
+		}
+	}()
+
 	// The handoff range was captured before this append, so the current user
 	// request is delivered exactly once and never inserted into history twice.
 	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, Model: meta.Model, AccountID: meta.AccountID,
 		ReasoningEffort: meta.ReasoningEffort, ServiceTier: meta.ServiceTier, Mode: meta.Mode})
 	promptStored = true
 
-	ledger := ledgerRun{
-		runID:                ledgerRunID,
-		chatID:               id,
-		projectID:            string(meta.ProjectID),
-		userEmail:            input.Actor.Email,
-		model:                meta.Model,
-		applicationID:        input.ApplicationID,
-		applicationRequestID: input.ApplicationRequestID,
-	}
-
 	attempt := providerAttempt{
 		service:  s,
-		handoff:  s.compactions.NewHandoff(s.meter.handoffUsage(ledger)),
+		handoff:  s.compactions.NewHandoff(s.meter.handoffUsage(emit)),
 		provider: provider,
 		input:    input,
 		meta:     meta,
-		ledger:   ledger,
+		turnID:   ledgerRunID,
 		request: harnessservice.RunRequest{
 			Provider:             providerID,
 			AccountID:            meta.AccountID,
@@ -596,6 +613,9 @@ func (s *Service) runPromptAs(
 			clearSessionIDForProvider(m, providerID)
 			m.ForkPending = false
 		})
+		if attempt.started {
+			emit(ChatEvent{T: time.Now().UnixMilli(), Type: "usage_component", Subtype: "retry", Status: "failed", ID: newLedgerRunID()})
+		}
 		if missing {
 			emit(ChatEvent{T: time.Now().UnixMilli(), Type: "system", Subtype: "session_recovered"})
 		}

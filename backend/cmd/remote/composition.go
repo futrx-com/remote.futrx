@@ -345,6 +345,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	if err != nil {
 		return serverServices{}, fmt.Errorf("init usage: %w", err)
 	}
+	chatservice.WithInferencePricer(usageService)(chatService)
 	promptOptions = append(promptOptions, runservice.WithUsageRecorder(usageService))
 	harnessQuotaService, err := harnessquota.Open(ctx, deps.DataDir, harnessRuntime.PlanUsageReaders()...)
 	if err != nil {

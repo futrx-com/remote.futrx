@@ -22,6 +22,7 @@ type appServerEventParser struct {
 	contextUsage  json.RawMessage
 	priorTotal    *appServerTokenUsage
 	turnUsage     appServerTokenUsage
+	partialUsage  bool
 	// lastTerminalError is the last error notification that will not be
 	// retried. The failed turn/completed that follows repeats it.
 	lastTerminalError string
@@ -555,11 +556,15 @@ func (parser *appServerEventParser) quotaEvents(now int64, method string, raw js
 // deltas. A resumed conversation can already have a large balance. Repeated
 // totals contribute nothing. Without counters only the latest call is known.
 func (parser *appServerEventParser) recordUsage(snapshot appServerTokenUsageSnapshot) {
-	parser.contextUsage = snapshot.Last.normalized(parser.req.Model)
+	if snapshot.Last == nil {
+		return
+	}
+	parser.partialUsage = parser.partialUsage || snapshot.Total == nil
+	parser.contextUsage = snapshot.Last.normalized(parser.req.Model, false)
 	prev, next := parser.priorTotal, snapshot.Total
 	parser.priorTotal = next
 	if next == nil || prev == nil {
-		parser.turnUsage = snapshot.Last
+		parser.turnUsage = *snapshot.Last
 	} else if next.InputTokens >= prev.InputTokens && next.OutputTokens >= prev.OutputTokens {
 		parser.turnUsage.InputTokens += next.InputTokens - prev.InputTokens
 		parser.turnUsage.OutputTokens += next.OutputTokens - prev.OutputTokens
@@ -574,5 +579,5 @@ func (parser *appServerEventParser) recordUsage(snapshot appServerTokenUsageSnap
 		parser.turnUsage.CacheWriteInputTokens += snapshot.Last.CacheWriteInputTokens
 		parser.turnUsage.ReasoningOutputTokens += snapshot.Last.ReasoningOutputTokens
 	}
-	parser.lastUsage = parser.turnUsage.normalized(parser.req.Model)
+	parser.lastUsage = parser.turnUsage.normalized(parser.req.Model, parser.partialUsage)
 }

@@ -309,3 +309,37 @@ func TestUsageRecordRunIDFilterHonorsVisibility(t *testing.T) {
 		t.Fatal(page)
 	}
 }
+
+func TestTaskSummaryCountsRelatedWorkOnceAndKeepsMissingValues(t *testing.T) {
+	handler := newTestHandler(newFakeRepository(
+		usage.Record{At: 1, ProjectID: "aaaa1111", RunID: "a", Provider: "codex", AccountID: "one", ReasoningEffort: "high", ServiceTier: "fast", Kind: "prompt", OutputTokens: 5, ReasoningTokens: 2, CreditsUsed: cost(2)},
+		usage.Record{At: 2, ProjectID: "aaaa1111", RunID: "b", Kind: "prompt", Status: "interrupted", Partial: true, TokensReported: true, CreditsUsed: cost(0)},
+		usage.Record{At: 3, ProjectID: "aaaa1111", ParentRunID: "a", RunID: "child", Kind: "subagent", InputTokens: 4},
+		usage.Record{At: 4, ProjectID: "aaaa1111", ParentRunID: "a", RunID: "retry", Kind: "retry", Status: "failed", Partial: true},
+		usage.Record{At: 5, ProjectID: "bbbb2222", ParentRunID: "a", RunID: "other", InputTokens: 500},
+		usage.Record{At: 6, ProjectID: "aaaa1111", RunID: "unrelated", InputTokens: 600},
+	))
+	base := "?from=1&to=10&runId=a&runId=a&runId=child&runId=b&subscriptionUsd=20&includedCredits=100"
+	for _, group := range []string{"turn", "account", "effort", "tier", "kind", "status"} {
+		response := serveAs(handler, &memberCaller, http.MethodGet, "/api/usage/summary"+base+"&groupBy="+group, "")
+		var summary service.Summary
+		decodeBody(t, response, &summary)
+		got := summary.Totals
+		if string(summary.GroupBy) != group || got.Runs != 4 || got.TotalTokens != 9 || got.ReasoningTokens != 2 ||
+			got.MissingTokenRuns != 1 || got.CreditsUsed == nil || *got.CreditsUsed != 2 || got.MissingCreditRuns != 2 ||
+			got.EstimatedSubscriptionUSD == nil || *got.EstimatedSubscriptionUSD != .4 || got.CostUSD != 0 ||
+			got.InterruptedRuns != 1 || got.FailedRuns != 1 || got.PartialRuns != 2 {
+			t.Fatalf("%s: %+v", group, summary)
+		}
+	}
+	var page service.RecordPage
+	decodeBody(t, serveAs(handler, &memberCaller, "GET", "/api/usage/records"+base, ""), &page)
+	if len(page.Records) != 4 || page.Records[2].EstimatedSubscriptionUSD == nil || *page.Records[2].EstimatedSubscriptionUSD != 0 || page.Records[1].EstimatedSubscriptionUSD != nil {
+		t.Fatalf("%+v", page)
+	}
+	for _, params := range []string{"includedCredits=100", "subscriptionUsd=NaN&includedCredits=100", "subscriptionUsd=20&includedCredits=0"} {
+		if response := serveUsage(handler, "GET", "/api/usage/records?"+params, ""); response.Code != 400 {
+			t.Errorf("%s => %d", params, response.Code)
+		}
+	}
+}

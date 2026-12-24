@@ -180,3 +180,27 @@ func TestCodexTurnUsageExcludesHistoryAndRepeatedCounters(t *testing.T) {
 		t.Fatalf("usage %+v, context %d", u, completion.ContextTokens)
 	}
 }
+
+func TestCodexChildUsageIsIsolatedFromParent(t *testing.T) {
+	child := `{"method":"thread/tokenUsage/updated","params":{"threadId":"child","tokenUsage":{"total":{"inputTokens":105},"last":{"inputTokens":5}}}}`
+	events, err := codexharnessTurnEvents(t, service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1"}, "Codex", "parent",
+		child, child,
+		`{"method":"thread/tokenUsage/updated","params":{"threadId":"parent","tokenUsage":{"last":{"inputTokens":2}}}}`, codexharnessTurnCompleted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := false
+	for _, e := range events {
+		if e.Type == service.EventUsageUpdated && e.Subtype == "subagent" {
+			u, ok := service.ParseUsage(e.Usage)
+			if !ok || u.TotalTokens() != 5 || e.ItemID != "child" {
+				t.Fatal(e)
+			}
+			seen = true
+		}
+	}
+	main, _ := service.ParseUsage(codexharnessNativeEvents(events, "turn/completed")[0].Usage)
+	if !seen || main.TotalTokens() != 2 || !main.Partial {
+		t.Fatalf("seen=%v main=%+v", seen, main)
+	}
+}

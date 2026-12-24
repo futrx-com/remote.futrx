@@ -237,9 +237,12 @@ func (s transcriptStore) ScanTurnMetrics(ctx context.Context, id chat.ID, turnID
 			return 0, err
 		}
 		rows, err := s.db.QueryContext(ctx, `SELECT seq,t,event_type,
-            CASE WHEN event_type IN ('user','session','usage_update','complete','error','turn_status')
+            CASE WHEN event_type IN ('user','session','usage_update','usage_component','complete','error','turn_status')
                  THEN payload_json END,
-            CASE WHEN event_type='tool_use_end' THEN coalesce(json_extract(payload_json,'$.isError'),0) ELSE 0 END
+            CASE WHEN event_type='tool_use_end' THEN coalesce(json_extract(payload_json,'$.isError'),0) ELSE 0 END,
+            CASE WHEN event_type IN ('tool_use_start','tool_use_end','interaction_request','interaction_resolved')
+                 THEN coalesce(json_extract(payload_json,'$.id'),json_extract(payload_json,'$.interactionId'),'') ELSE '' END,
+            CASE WHEN event_type='interaction_request' THEN coalesce(json_extract(payload_json,'$.status'),'') ELSE '' END
             FROM events WHERE branch_id=? AND turn_ordinal=? AND seq<=? ORDER BY seq`, seg.id, ordinal, seg.through)
 		if err != nil {
 			return 0, err
@@ -248,7 +251,7 @@ func (s transcriptStore) ScanTurnMetrics(ctx context.Context, id chat.ID, turnID
 		for rows.Next() {
 			var e chat.Event
 			var data []byte
-			if err := rows.Scan(&e.Seq, &e.T, &e.Type, &data, &e.IsError); err != nil {
+			if err := rows.Scan(&e.Seq, &e.T, &e.Type, &data, &e.IsError, &e.ID, &e.Status); err != nil {
 				return 0, err
 			}
 			if len(data) > 0 {

@@ -46,6 +46,8 @@ func (q transportAccountQuota) View() []quota.AccountView {
 	return []quota.AccountView{{AccountQuota: quota.AccountQuota{Provider: string(q.provider), AccountID: "private"}}, {AccountQuota: quota.AccountQuota{Provider: string(q.provider), AccountID: "team"}}}
 }
 
+func (q transportAccountQuota) History(id string) []quota.AccountView { return q.View() }
+
 func TestTransportAccountMetadataRoutesFilterWithRealMiddlewareAndPolicy(t *testing.T) {
 	for _, provider := range []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderID("minimax"), service.ProviderKimi, service.ProviderAntigravity} {
 		t.Run(string(provider), func(t *testing.T) { transportTestAccountMetadataRoutes(t, provider) })
@@ -71,7 +73,7 @@ func transportTestAccountMetadataRoutes(t *testing.T, provider service.ProviderI
 	if _, err := f.permissions.SetAssignment(transportAdminContext(), coreaccess.AssignmentInput{UserEmail: "member@example.com", Permission: auth.PermissionAccountUse, Effect: coreaccess.Allow, Scope: coreaccess.ProviderAccountScope(string(provider), "team")}); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/api/agent-auth", "/api/agent-quota"} {
+	for _, path := range []string{"/api/agent-auth", "/api/agent-quota", "/api/agent-quota?history=true", "/api/agent-quota?runId=task"} {
 		r := f.do(t, "member@example.com", "GET", path)
 		if r.Code != 200 || strings.Contains(r.Body.String(), "private") || !strings.Contains(r.Body.String(), "team") {
 			t.Fatalf("%s: %d %s", path, r.Code, r.Body)
@@ -88,7 +90,7 @@ func transportTestAccountMetadataRoutes(t *testing.T, provider service.ProviderI
 	if _, err := f.permissions.SetAssignment(transportAdminContext(), coreaccess.AssignmentInput{UserEmail: "member@example.com", Permission: auth.PermissionAccountUse, Effect: coreaccess.Deny, Scope: coreaccess.ProviderAccountScope(string(provider), "team")}); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/api/agent-auth", "/api/agent-quota"} {
+	for _, path := range []string{"/api/agent-auth", "/api/agent-quota", "/api/agent-quota?history=true", "/api/agent-quota?runId=task"} {
 		r := f.do(t, "member@example.com", "GET", path)
 		if r.Code != 200 || strings.Contains(r.Body.String(), "team") {
 			t.Fatalf("revoked %s: %d %s", path, r.Code, r.Body)

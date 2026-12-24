@@ -280,3 +280,25 @@ func TestClaudeProtocolFollowUpStartsBeforeText(t *testing.T) {
 		t.Fatalf("repeated status opened another turn: %+v", events)
 	}
 }
+
+func TestClaudeMessageUsageReplacesRepeatedBlocksAndDefersToResult(t *testing.T) {
+	decoder := claudeNewDecoder(t, service.RunRequest{})
+	for i, line := range []string{
+		`{"type":"assistant","message":{"id":"a","usage":{"input_tokens":4}}}`,
+		`{"type":"assistant","message":{"id":"a","usage":{"input_tokens":4,"output_tokens":2}}}`,
+		`{"type":"assistant","parent_tool_use_id":"tool","message":{"id":"b","usage":{"input_tokens":7}}}`,
+	} {
+		contents := claudeContents(decoder.decode(line))
+		if len(contents) != 1 || contents[0].Type != service.EventUsageUpdated {
+			t.Fatalf("%+v", contents)
+		}
+		observed, _ := service.ParseUsage(contents[0].Usage)
+		if !observed.Partial || observed.TotalTokens() != []int64{4, 6, 13}[i] {
+			t.Fatalf("%+v", observed)
+		}
+	}
+	result := decoder.decode(`{"type":"result","duration_api_ms":45,"usage":{"input_tokens":11,"output_tokens":5,"credits_used":0}}`)[0].Usage
+	if result.TotalTokens() != 16 || result.Partial || result.APIDurationMs != 45 || result.CreditsUsed == nil || *result.CreditsUsed != 0 {
+		t.Fatal(result)
+	}
+}

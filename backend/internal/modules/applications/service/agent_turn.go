@@ -215,7 +215,7 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 		return api.AgentTurn{}, err
 	}
 	handle, err := r.Prompts.Start(runservice.StartInput{
-		ChatID: chat.ID(in.ChatID), Prompt: in.Prompt, Actor: actor, ParentContext: r.ctx,
+		MeasureQuota: in.MeasureQuota, ChatID: chat.ID(in.ChatID), Prompt: in.Prompt, Actor: actor, ParentContext: r.ctx,
 		ApplicationInstanceID: id, ApplicationID: i.ApplicationID, ApplicationRequestID: in.RequestID, ApplicationContext: in.Context,
 	}, nil)
 	if err != nil {
@@ -241,7 +241,7 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 
 // sameAgentRequest reports whether two requests are the same request.
 func sameAgentRequest(a, b api.AgentTurnRequest) bool {
-	return a.RequestID == b.RequestID && a.ChatID == b.ChatID && a.OwnerEmail == b.OwnerEmail && a.Prompt == b.Prompt && bytes.Equal(a.Context, b.Context)
+	return a.RequestID == b.RequestID && a.ChatID == b.ChatID && a.OwnerEmail == b.OwnerEmail && a.Prompt == b.Prompt && a.MeasureQuota == b.MeasureQuota && bytes.Equal(a.Context, b.Context)
 }
 
 // await records how a started turn ended, retrying until the receipt is

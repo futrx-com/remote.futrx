@@ -15,12 +15,12 @@ import (
 // collaboration events carry. It attributes events to the selected provider
 // once, before any consumer sees them.
 type runEventRelay struct {
-	store         chatservice.Repository
-	meter         meter
-	ctx           context.Context
-	chatID        chat.ID
-	providerID    harnessservice.ProviderID
-	ledger        ledgerRun
+	store      chatservice.Repository
+	meter      meter
+	ctx        context.Context
+	chatID     chat.ID
+	providerID harnessservice.ProviderID
+
 	emit          func(ChatEvent)
 	notification  notificationSummaryFilter
 	terminalSeen  bool
@@ -54,7 +54,7 @@ func (r *runEventRelay) forward(ev harnessservice.Event) {
 		}
 	}
 	r.emitAgentEvent(ev, r.emit)
-	r.meter.recordRunUsage(r.ctx, r.ledger, ev)
+
 	r.meter.recordQuota(r.ctx, ev)
 }
 

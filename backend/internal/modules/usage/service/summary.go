@@ -22,11 +22,13 @@ type Summary struct {
 
 // Query selects the records an aggregation reads.
 type Query struct {
-	From      int64
-	To        int64
-	GroupBy   GroupBy
-	ProjectID string
-	ChatID    string
+	RunIDs       []string
+	USDPerCredit *float64
+	From         int64
+	To           int64
+	GroupBy      GroupBy
+	ProjectID    string
+	ChatID       string
 }
 
 // GroupBy names the dimension a summary is bucketed by.
@@ -34,11 +36,19 @@ type GroupBy string
 
 // Totals is the aggregate of a set of records.
 type Totals struct {
-	InputTokens      int64 `json:"inputTokens"`
-	OutputTokens     int64 `json:"outputTokens"`
-	CacheReadTokens  int64 `json:"cacheReadTokens"`
-	CacheWriteTokens int64 `json:"cacheWriteTokens"`
-	TotalTokens      int64 `json:"totalTokens"`
+	ReasoningTokens          int64    `json:"reasoningTokens"`
+	CreditsUsed              *float64 `json:"creditsUsed,omitempty"`
+	EstimatedSubscriptionUSD *float64 `json:"estimatedSubscriptionUsd,omitempty"`
+	MissingCreditRuns        int64    `json:"missingCreditRuns"`
+	MissingTokenRuns         int64    `json:"missingTokenRuns"`
+	PartialRuns              int64    `json:"partialRuns"`
+	FailedRuns               int64    `json:"failedRuns"`
+	InterruptedRuns          int64    `json:"interruptedRuns"`
+	InputTokens              int64    `json:"inputTokens"`
+	OutputTokens             int64    `json:"outputTokens"`
+	CacheReadTokens          int64    `json:"cacheReadTokens"`
+	CacheWriteTokens         int64    `json:"cacheWriteTokens"`
+	TotalTokens              int64    `json:"totalTokens"`
 	// CostUSD sums every record whose cost is known, exact or estimated.
 	CostUSD float64 `json:"costUsd"`
 	// EstimatedCostUSD is the part of CostUSD that came from the price table.
@@ -58,26 +68,18 @@ type Group struct {
 
 // DayPoint is one bar of the per-day chart. Day is an ISO date in UTC.
 type DayPoint struct {
-	Day         string  `json:"day"`
-	TotalTokens int64   `json:"totalTokens"`
-	CostUSD     float64 `json:"costUsd"`
-	Runs        int64   `json:"runs"`
+	Day string `json:"day"`
+	Totals
 }
 
-// normalizeGroupBy collapses unknown values onto the project view, which is
-// the one the Usage page opens with.
+// normalizeGroupBy collapses unknown values onto the default project view.
 func normalizeGroupBy(value string) GroupBy {
-	switch GroupBy(strings.ToLower(strings.TrimSpace(value))) {
-	case usage.GroupByUser:
-		return usage.GroupByUser
-	case usage.GroupByProvider:
-		return usage.GroupByProvider
-	case usage.GroupByModel:
-		return usage.GroupByModel
-	case usage.GroupByDay:
-		return usage.GroupByDay
-	case usage.GroupByChat:
-		return usage.GroupByChat
+	group := GroupBy(strings.ToLower(strings.TrimSpace(value)))
+	switch group {
+	case usage.GroupByAccount, usage.GroupByEffort, usage.GroupByTier, usage.GroupByTurn,
+		usage.GroupByStatus, usage.GroupByKind, usage.GroupByUser, usage.GroupByProvider,
+		usage.GroupByModel, usage.GroupByDay, usage.GroupByChat:
+		return group
 	default:
 		return usage.GroupByProject
 	}
@@ -85,6 +87,33 @@ func normalizeGroupBy(value string) GroupBy {
 
 // add counts one record into the totals.
 func (t *Totals) add(record usage.Record) {
+	t.ReasoningTokens += record.ReasoningTokens
+	if record.CreditsUsed != nil {
+		if t.CreditsUsed == nil {
+			t.CreditsUsed = new(float64)
+		}
+		*t.CreditsUsed += *record.CreditsUsed
+	} else {
+		t.MissingCreditRuns++
+	}
+	if record.EstimatedSubscriptionUSD != nil {
+		if t.EstimatedSubscriptionUSD == nil {
+			t.EstimatedSubscriptionUSD = new(float64)
+		}
+		*t.EstimatedSubscriptionUSD += *record.EstimatedSubscriptionUSD
+	}
+	if !record.TokensReported && record.TotalTokens() == 0 {
+		t.MissingTokenRuns++
+	}
+	if record.Partial {
+		t.PartialRuns++
+	}
+	switch record.Status {
+	case "failed":
+		t.FailedRuns++
+	case "interrupted":
+		t.InterruptedRuns++
+	}
 	t.InputTokens += record.InputTokens
 	t.OutputTokens += record.OutputTokens
 	t.CacheReadTokens += record.CacheReadTokens
@@ -105,6 +134,31 @@ func (t *Totals) add(record usage.Record) {
 // grouping dimension.
 func groupKey(record usage.Record, groupBy GroupBy) (string, string) {
 	switch groupBy {
+	case usage.GroupByAccount:
+		key := record.Provider + "/" + record.AccountID
+		if record.AccountID == "" {
+			return key, record.Provider + " (host or unknown)"
+		}
+		return key, key
+	case usage.GroupByTurn:
+		if record.ParentRunID != "" {
+			return record.ParentRunID, record.ParentRunID
+		}
+		return record.RunID, record.RunID
+	case usage.GroupByEffort, usage.GroupByTier, usage.GroupByStatus, usage.GroupByKind:
+		key := record.ReasoningEffort
+		switch groupBy {
+		case usage.GroupByTier:
+			key = record.ServiceTier
+		case usage.GroupByStatus:
+			key = record.Status
+		case usage.GroupByKind:
+			key = record.Kind
+		}
+		if key == "" {
+			return "", "Unknown"
+		}
+		return key, key
 	case usage.GroupByUser:
 		if record.UserEmail == "" {
 			return "", "Unattributed"

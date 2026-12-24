@@ -5,6 +5,9 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 )
@@ -16,6 +19,7 @@ type accountReadings struct {
 	writeMu sync.Mutex
 	mu      sync.RWMutex
 	values  map[accountKey]AccountQuota
+	active  map[accountKey]map[*harness.QuotaInterval]bool
 	errors  map[accountKey]string
 	store   Repository
 }
@@ -26,6 +30,7 @@ type accountReadings struct {
 func newAccountReadings(ctx context.Context, store Repository) *accountReadings {
 	readings := &accountReadings{
 		values: make(map[accountKey]AccountQuota),
+		active: make(map[accountKey]map[*harness.QuotaInterval]bool),
 		errors: make(map[accountKey]string),
 		store:  store,
 	}
@@ -105,7 +110,7 @@ func (r *accountReadings) replace(
 		return
 	}
 	delete(r.errors, key)
-	reading := AccountQuota{Provider: key.provider, AccountID: key.account}
+	reading := AccountQuota{Provider: key.provider, AccountID: key.account, History: r.values[key].History}
 	for _, window := range usage.Windows {
 		switch window.Window {
 		case service.QuotaWindowSession:
@@ -114,7 +119,7 @@ func (r *accountReadings) replace(
 			reading.Weekly = window.Clone()
 		}
 	}
-	if reading.Session == nil && reading.Weekly == nil {
+	if reading.Session == nil && reading.Weekly == nil && len(reading.History) == 0 {
 		delete(r.values, key)
 	} else {
 		r.values[key] = reading
@@ -136,13 +141,30 @@ func (r *accountReadings) saveLocked(ctx context.Context) {
 
 // view returns a copy of every account that has a reading or a failed live
 // read, each with its last read error, sorted by provider and then account.
-func (r *accountReadings) view() []AccountView {
+func (r *accountReadings) view(history bool, runID string) []AccountView {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
 	out := make([]AccountView, 0, len(r.values)+len(r.errors))
 	for key, reading := range r.values {
-		out = append(out, AccountView{AccountQuota: reading.Clone(), Error: r.errors[key]})
+		if !history {
+			reading.History = nil
+		}
+		item := reading.Clone()
+		if history {
+			matches := item.History[:0]
+			for _, span := range item.History {
+				if runID != "" && span.RunID != runID {
+					continue
+				}
+				if runID == "" {
+					span.RunID = ""
+				}
+				matches = append(matches, span)
+			}
+			item.History = matches
+		}
+		out = append(out, AccountView{AccountQuota: item, Error: r.errors[key]})
 	}
 	for key, message := range r.errors {
 		if _, ok := r.values[key]; !ok {
@@ -198,4 +220,82 @@ func readErrorText(err error) string {
 		message = string(runes[:readErrorLimit]) + "…"
 	}
 	return message
+}
+
+// watch pairs last-seen readings without starting extra provider processes.
+// Every overlapping run is marked, including the first to finish.
+func (r *accountReadings) watch(key accountKey, runID string, now func() time.Time) func() {
+	r.mu.Lock()
+	span := &harness.QuotaInterval{RunID: runID, StartedAt: now().UnixMilli()}
+	value := r.values[key]
+	span.Session.Before = value.Session.Clone()
+	span.Weekly.Before = value.Weekly.Clone()
+	if r.active[key] == nil {
+		r.active[key] = make(map[*harness.QuotaInterval]bool)
+	}
+	for other := range r.active[key] {
+		other.Concurrent = true
+		span.Concurrent = true
+	}
+	r.active[key][span] = true
+	r.mu.Unlock()
+	return sync.OnceFunc(func() {
+		r.writeMu.Lock()
+		defer r.writeMu.Unlock()
+		r.mu.Lock()
+		delete(r.active[key], span)
+		if len(r.active[key]) == 0 {
+			delete(r.active, key)
+		}
+		v := r.values[key]
+		if v.Session == nil && v.Weekly == nil {
+			r.mu.Unlock()
+			return
+		}
+		span.FinishedAt = now().UnixMilli()
+		span.Session.After = v.Session.Clone()
+		span.Weekly.After = v.Weekly.Clone()
+		for _, w := range []*harness.WindowChange{&span.Session, &span.Weekly} {
+			estimateChange(w, span)
+		}
+		v.History = append(v.History, *span)
+		if len(v.History) > historyLimit {
+			v.History = v.History[len(v.History)-historyLimit:]
+		}
+		r.values[key] = v
+		r.saveLocked(context.Background())
+	})
+}
+
+// estimateChange rejects stale readings, overlapping runs and window rollovers.
+// A percentage change is measured in points of the same allowance.
+func estimateChange(w *harness.WindowChange, span *harness.QuotaInterval) {
+	b, a := w.Before, w.After
+	switch {
+	case span.Concurrent:
+		w.Unavailable = "concurrent"
+	case b == nil || a == nil:
+		w.Unavailable = "missing"
+	case b.MeasuredAt <= 0 || b.MeasuredAt > span.StartedAt || span.StartedAt-b.MeasuredAt > RefreshInterval.Milliseconds() ||
+		a.MeasuredAt <= b.MeasuredAt || a.MeasuredAt < span.StartedAt || a.MeasuredAt > span.FinishedAt ||
+		span.FinishedAt-a.MeasuredAt > RefreshInterval.Milliseconds():
+		w.Unavailable = "stale"
+	case b.ResetsAt <= 0 || b.ResetsAt != a.ResetsAt || a.ResetsAt <= span.FinishedAt/1000:
+		w.Unavailable = "reset_or_unknown"
+	default:
+		if b.CreditBalance != nil && a.CreditBalance != nil && *b.CreditBalance >= *a.CreditBalance {
+			delta := *b.CreditBalance - *a.CreditBalance
+			w.EstimatedCredits = &delta
+		}
+		if b.UsedPercent == nil || a.UsedPercent == nil {
+			w.Unavailable = "missing_percent"
+			return
+		}
+		if *a.UsedPercent < *b.UsedPercent || *a.UsedPercent > 100 || *b.UsedPercent < 0 {
+			w.Unavailable = "discontinuity"
+			return
+		}
+		points := *a.UsedPercent - *b.UsedPercent
+		w.EstimatedPercentPoints = &points
+	}
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/usage/service"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 func TestSummaryAggregatesTotalsAndGroups(t *testing.T) {
@@ -645,12 +646,74 @@ func TestRunFilterAndReportedCredits(t *testing.T) {
 	for _, id := range []string{"a", "b"} {
 		svc.RecordRun(context.Background(), service.RunEvent{At: ms(1, 1), ChatID: "chat", RunID: id, Usage: json.RawMessage(`{"credits_used":1.5,"reasoning_output_tokens":3,"output_tokens":5}`)})
 	}
-	page, err := svc.Records(context.Background(), coreaccess.Caller{IsAdmin: true}, service.RecordQuery{From: ms(1, 0), To: ms(2, 0), RunID: "b", ChatID: "chat"})
+	page, err := svc.Records(context.Background(), coreaccess.Caller{IsAdmin: true}, service.RecordQuery{From: ms(1, 0), To: ms(2, 0), RunIDs: []string{"b"}, ChatID: "chat"})
 	if err != nil || len(page.Records) != 1 {
 		t.Fatalf("%v %v", page, err)
 	}
 	r := page.Records[0]
 	if r.RunID != "b" || r.ReasoningTokens != 3 || r.TotalTokens() != 5 || r.CreditsUsed == nil || *r.CreditsUsed != 1.5 {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestTaskRebuildKeepsAttemptsAndUsesLatestSnapshotPerWorker(t *testing.T) {
+	events := []chat.Event{
+		{Type: "user", T: 1, TurnID: "id", Provider: "codex", Model: "before", ReasoningEffort: "high", ServiceTier: "fast", AccountID: "alpha"},
+		{Type: "usage_update", T: 2, TurnID: "id", Usage: json.RawMessage(`{"input_tokens":3}`)},
+		{Type: "error", T: 3, TurnID: "id", Status: "retrying"},
+		{Type: "usage_component", T: 4, TurnID: "id", ID: "attempt", Subtype: "retry", Status: "failed"},
+		{Type: "usage_component", T: 5, TurnID: "id", ID: "compact", Subtype: "compaction", Provider: "claude", Model: "giver", AccountID: "beta", Usage: json.RawMessage(`{"input_tokens":4}`)},
+		{Type: "usage_component", T: 5, TurnID: "id", ID: "agent", Subtype: "subagent", Usage: json.RawMessage(`{"input_tokens":2}`)},
+		{Type: "usage_component", T: 6, TurnID: "id", ID: "agent", Subtype: "subagent", Usage: json.RawMessage(`{"input_tokens":5}`)},
+		{Type: "usage_update", T: 7, TurnID: "id", Usage: json.RawMessage(`{"input_tokens":6}`)},
+		{Type: "error", T: 8, TurnID: "id", Message: "failed"},
+		{Type: "turn_status", T: 9, TurnID: "id", Status: "failed", Usage: json.RawMessage(`{"input_tokens":7}`)},
+		{Type: "user", T: 10, TurnID: "next", Provider: "claude"},
+		{Type: "turn_status", T: 11, TurnID: "next", Status: "interrupted", Usage: json.RawMessage(`{"input_tokens":0,"credits_used":0}`)},
+	}
+	repo := newFakeRepository()
+	svc := service.New(repo, testProjects(), fakeChats{metas: []chat.Meta{{ID: "chat", Model: "now"}}, events: map[chat.ID][]chat.Event{"chat": events}})
+	for range 2 {
+		if _, err := svc.Rebuild(context.Background(), admin); err != nil {
+			t.Fatal(err)
+		}
+		if len(repo.records) != 5 {
+			t.Fatalf("%+v", repo.records)
+		}
+		for i, n := range []int64{3, 4, 5, 7, 0} {
+			r := repo.records[i]
+			if !r.TokensReported || r.TotalTokens() != n || i < 3 && r.ParentRunID != "id" {
+				t.Fatalf("%d: %+v", i, r)
+			}
+		}
+		if r := repo.records[3]; r.Status != "failed" || r.AccountID != "alpha" || r.Model != "before" || r.ReasoningEffort != "high" || r.ServiceTier != "fast" || !r.Partial {
+			t.Fatal(r)
+		}
+		if r := repo.records[1]; r.Kind != "compaction" || r.Model != "giver" || r.AccountID != "beta" {
+			t.Fatal(r)
+		}
+		if r := repo.records[4]; r.Status != "interrupted" || r.CreditsUsed == nil || *r.CreditsUsed != 0 {
+			t.Fatal(r)
+		}
+	}
+}
+
+func TestInferencePricesAndTurnOwnership(t *testing.T) {
+	ctx := context.Background()
+	events := []chat.Event{{Type: "complete", TurnID: "id", Provider: "codex", T: 100, Usage: json.RawMessage(`{"input_tokens":10}`)}}
+	repo := newFakeRepository()
+	svc := service.New(repo, testProjects(), fakeChats{metas: []chat.Meta{{ID: "fork", CreatedAt: 20}, {ID: "parent", CreatedAt: 10}},
+		events: map[chat.ID][]chat.Event{"parent": events, "fork": events}})
+	if _, err := svc.Rebuild(ctx, admin); err != nil || len(repo.records) != 1 || repo.records[0].ChatID != "parent" {
+		t.Fatalf("inherited spend %v %+v", err, repo.records)
+	}
+	calls := []api.AgentInference{
+		{Model: "gpt-5-codex", Usage: api.AgentTurnUsage{InputTokens: 1_000_000}},
+		{Model: "gpt-5-codex", Usage: api.AgentTurnUsage{InputTokens: 1_000_000, CostUSD: cost(0)}},
+		{Model: "no-price", Usage: api.AgentTurnUsage{InputTokens: 1}},
+	}
+	svc.PriceInferences(ctx, calls)
+	if calls[0].EstimatedCostUSD == nil || *calls[0].EstimatedCostUSD != 1.25 || calls[1].EstimatedCostUSD != nil || calls[2].EstimatedCostUSD != nil {
+		t.Fatalf("costs %+v", calls)
 	}
 }

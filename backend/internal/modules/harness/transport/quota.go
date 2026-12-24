@@ -1,7 +1,9 @@
 package transport
 
 import (
+	"math"
 	"net/http"
+	"strconv"
 
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
@@ -22,6 +24,11 @@ type quotaResponse struct {
 	Accounts []quota.AccountView `json:"accounts"`
 }
 
+// quotaHistory is the optional historical view of the same account data.
+type quotaHistory interface {
+	History(string) []quota.AccountView
+}
+
 // registerRoutes mounts the quota route on mux.
 func (q *quotaRoutes) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/agent-quota", q.handle)
@@ -31,10 +38,8 @@ func (q *quotaRoutes) registerRoutes(mux *http.ServeMux) {
 // application authentication, with the readings of the accounts they may
 // see.
 //
-// Each request first lets the service ask the providers for current plan
-// limits, as Claude Code's /usage and Codex's /status do; the service shares
-// one answer between requests for a while. An empty list is a real answer,
-// not an error: an install without a subscription login has no plan to show.
+// Current readings share a refresh. Historical requests read stored
+// snapshots only. An install without a subscription can return an empty list.
 func (q *quotaRoutes) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodGet {
@@ -48,8 +53,14 @@ func (q *quotaRoutes) handle(w http.ResponseWriter, r *http.Request) {
 	if !q.config.requireSignedIn(w, r) {
 		return
 	}
-	q.quota.Refresh(r.Context())
-	accounts := q.quota.View()
+	query := r.URL.Query()
+	var accounts []quota.AccountView
+	if history, ok := q.quota.(quotaHistory); ok && (query.Get("history") == "true" || query.Get("runId") != "") {
+		accounts = history.History(query.Get("runId"))
+	} else {
+		q.quota.Refresh(r.Context())
+		accounts = q.quota.View()
+	}
 	if q.accountAccess != nil {
 		visible := make([]quota.AccountView, 0, len(accounts))
 		for _, a := range accounts {
@@ -63,6 +74,18 @@ func (q *quotaRoutes) handle(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		accounts = visible
+	}
+	if query.Has("weeklyBudgetUsd") {
+		budget, err := strconv.ParseFloat(query.Get("weeklyBudgetUsd"), 64)
+		if err != nil || math.IsNaN(budget) || math.IsInf(budget, 0) || budget < 0 || query.Get("runId") == "" {
+			coretransport.SendErr(w, http.StatusBadRequest, "weeklyBudgetUsd requires a nonnegative amount and a runId")
+			return
+		}
+		for _, account := range accounts {
+			for i := range account.History {
+				account.History[i].AllocateWeeklyBudget(budget)
+			}
+		}
 	}
 	sendQuota(w, accounts)
 }

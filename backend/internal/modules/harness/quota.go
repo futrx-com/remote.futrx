@@ -9,8 +9,9 @@ type AccountQuota struct {
 	AccountID string `json:"accountId,omitempty"`
 	// Session and Weekly are pointers because "not reported" and "reported
 	// as empty" are different states and only one of them should render.
-	Session *Quota `json:"session,omitempty"`
-	Weekly  *Quota `json:"weekly,omitempty"`
+	Session *Quota          `json:"session,omitempty"`
+	Weekly  *Quota          `json:"weekly,omitempty"`
+	History []QuotaInterval `json:"history,omitempty"`
 }
 
 // QuotaWindow names a rolling allowance. The two CLIs use different vocabulary
@@ -19,7 +20,8 @@ type QuotaWindow string
 
 // Quota is one window's state at one moment.
 type Quota struct {
-	Window QuotaWindow `json:"window"`
+	Window        QuotaWindow `json:"window"`
+	CreditBalance *float64    `json:"creditBalance,omitempty"`
 	// UsedPercent is 0–100 where the CLI reports it, and nil where it does
 	// not. Claude reports a status rather than a number, so a Claude window
 	// usually has a reset time and no percentage: absent is not zero.
@@ -36,11 +38,66 @@ type Quota struct {
 	MeasuredAt int64 `json:"measuredAt"`
 }
 
+// QuotaInterval compares two account observations around a local run.
+// Even an isolated run can overlap usage from a different machine.
+type QuotaInterval struct {
+	EstimatedSubscriptionUSD *float64     `json:"estimatedSubscriptionUsd,omitempty"`
+	RunID                    string       `json:"runId,omitempty"`
+	StartedAt                int64        `json:"startedAt"`
+	FinishedAt               int64        `json:"finishedAt"`
+	Concurrent               bool         `json:"concurrent"`
+	Session                  WindowChange `json:"session"`
+	Weekly                   WindowChange `json:"weekly"`
+}
+
+// WindowChange keeps raw observations alongside a conservative estimate.
+type WindowChange struct {
+	Before                 *Quota   `json:"before,omitempty"`
+	After                  *Quota   `json:"after,omitempty"`
+	EstimatedPercentPoints *float64 `json:"estimatedPercentPoints,omitempty"`
+	EstimatedCredits       *float64 `json:"estimatedCredits,omitempty"`
+	Unavailable            string   `json:"unavailable,omitempty"`
+}
+
+// AllocateWeeklyBudget estimates a share of the caller's weekly plan cost.
+// Use one window only because both allowances cover the same activity.
+func (q *QuotaInterval) AllocateWeeklyBudget(budget float64) {
+	if points := q.Weekly.EstimatedPercentPoints; points != nil {
+		estimate := budget * (*points / 100)
+		q.EstimatedSubscriptionUSD = &estimate
+	}
+}
+
+// clone copies both observations and the optional derived measurements.
+func (w WindowChange) clone() WindowChange {
+	w.Before, w.After = w.Before.Clone(), w.After.Clone()
+	w.EstimatedPercentPoints = copyNumber(w.EstimatedPercentPoints)
+	w.EstimatedCredits = copyNumber(w.EstimatedCredits)
+	return w
+}
+
+// copyNumber preserves a missing reading.
+func copyNumber(v *float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	n := *v
+	return &n
+}
+
 // Clone returns a copy of q whose Session and Weekly windows share no memory
 // with q.
 func (q AccountQuota) Clone() AccountQuota {
 	q.Session = q.Session.Clone()
 	q.Weekly = q.Weekly.Clone()
+	if q.History != nil {
+		q.History = append([]QuotaInterval(nil), q.History...)
+		for i, h := range q.History {
+			q.History[i].EstimatedSubscriptionUSD = copyNumber(h.EstimatedSubscriptionUSD)
+			q.History[i].Session = h.Session.clone()
+			q.History[i].Weekly = h.Weekly.clone()
+		}
+	}
 	return q
 }
 
@@ -51,9 +108,7 @@ func (q *Quota) Clone() *Quota {
 		return nil
 	}
 	copy := *q
-	if q.UsedPercent != nil {
-		used := *q.UsedPercent
-		copy.UsedPercent = &used
-	}
+	copy.UsedPercent = copyNumber(q.UsedPercent)
+	copy.CreditBalance = copyNumber(q.CreditBalance)
 	return &copy
 }

@@ -2,7 +2,6 @@ package service
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
@@ -17,76 +16,55 @@ type RebuildResult struct {
 	PreservedActors int      `json:"preservedActors"`
 }
 
-// recordFromChatEvent maps one persisted `complete` event onto a ledger
-// record. The ledger counts only completed runs, even when a failed
-// attempt reports partial usage.
-func recordFromChatEvent(
-	meta chat.Meta,
-	event chat.Event,
-	slugs map[string]string,
-	prices usage.PriceTable,
-) (usage.Record, bool) {
-	if event.Type != "complete" || event.T <= 0 {
+// accountingEvents applies the same reducer as the live relay. Older
+// transcripts lack turn IDs so only explicit completions can be attributed.
+func accountingEvents(events []chat.Event) []RunEvent {
+	var rows []RunEvent
+	var a TurnAccounting
+	for _, e := range events {
+		if e.TurnID != a.main.TurnID {
+			rows = append(rows, a.Entries()...)
+			a = TurnAccounting{}
+			a.main.TurnID = e.TurnID
+		}
+		if e.TurnID == "" {
+			if e.Type == "complete" {
+				rows = append(rows, RunEvent{legacySeq: e.Seq, At: e.T, Provider: string(e.Provider),
+					Model: e.Model, Usage: e.Usage, UserEmail: e.UserEmail, Status: e.Status,
+					ApplicationID: e.ApplicationID, ApplicationRequestID: e.ApplicationRequestID,
+					Scheduled: e.ScheduledTaskID != ""})
+			}
+			continue
+		}
+		a.Observe(e)
+	}
+	return append(rows, a.Entries()...)
+}
+
+// rebuildRecord fills gaps in historical metadata and converts legacy Codex
+// input counts, which included cached tokens before usage schema version 1.
+func rebuildRecord(meta chat.Meta, e RunEvent, slugs map[string]string, prices usage.PriceTable) (usage.Record, bool) {
+	if e.At <= 0 {
 		return usage.Record{}, false
 	}
-	provider := strings.TrimSpace(string(event.Provider))
-	if provider == "" {
-		provider = strings.TrimSpace(string(chat.NormalizeProvider(meta.Provider)))
+	e.ProjectID, e.ChatID = string(meta.ProjectID), string(meta.ID)
+	if e.RunID == "" {
+		e.RunID = fmt.Sprintf("%s-%d", meta.ID, e.legacySeq)
 	}
-	parsed, hasUsage := harnessservice.ParseUsage(event.Usage)
-	// Before the normalized usage schema was versioned, Remote persisted
-	// Codex's inclusive input_tokens beside cache_read_input_tokens. Convert
-	// that legacy shape once during rebuild. This provider-specific branch is
-	// migration code only; live adapters emit the provider-neutral contract.
-	if provider == string(harnessservice.ProviderCodex) && parsed.SchemaVersion < harnessservice.UsageSchemaVersion {
+	if e.Provider == "" {
+		e.Provider = string(chat.NormalizeProvider(meta.Provider))
+	}
+	if e.Model == "" && e.Kind != "subagent" {
+		e.Model = meta.Model
+	}
+	parsed, ok := harnessservice.ParseUsage(e.Usage)
+	if !ok && e.Provider == "" {
+		return usage.Record{}, false
+	}
+	if e.Provider == string(harnessservice.ProviderCodex) && parsed.SchemaVersion < harnessservice.UsageSchemaVersion {
 		parsed = harnessservice.NormalizeInclusiveInput(parsed)
 	}
-	model := strings.TrimSpace(parsed.Model)
-	if model == "" {
-		model = strings.TrimSpace(meta.Model)
-	}
-
-	record := usage.Record{
-		At:                   event.T,
-		ProjectID:            string(meta.ProjectID),
-		ProjectSlug:          slugs[string(meta.ProjectID)],
-		ChatID:               string(meta.ID),
-		RunID:                fmt.Sprintf("%s-%d", meta.ID, event.Seq),
-		UserEmail:            event.UserEmail,
-		ApplicationID:        event.ApplicationID,
-		ApplicationRequestID: event.ApplicationRequestID,
-		Scheduled:            event.ApplicationID == "" && strings.TrimSpace(event.ScheduledTaskID) != "",
-		Provider:             provider,
-		Model:                model,
-		InputTokens:          parsed.InputTokens,
-		ReasoningTokens:      parsed.ReasoningTokens,
-		CreditsUsed:          parsed.CreditsUsed,
-		OutputTokens:         parsed.OutputTokens,
-		CacheReadTokens:      parsed.CacheReadTokens,
-		CacheWriteTokens:     parsed.CacheWriteTokens,
-		DurationMs:           parsed.DurationMs,
-		Turns:                parsed.Turns,
-	}
-	if event.TurnID != "" {
-		record.RunID = event.TurnID
-	}
-	if !hasUsage && record.Provider == "" {
-		return usage.Record{}, false
-	}
-	if parsed.CostUSD != nil {
-		cost := *parsed.CostUSD
-		record.CostUSD = &cost
-	} else if estimate, ok := prices.Estimate(
-		record.Model,
-		record.InputTokens,
-		record.OutputTokens,
-		record.CacheReadTokens,
-		record.CacheWriteTokens,
-	); ok {
-		record.CostUSD = &estimate
-		record.Estimated = true
-	}
-	return record, true
+	return e.record(parsed, slugs[e.ProjectID], prices), true
 }
 
 // recordKey identifies a run by its chat and completion time, the pair

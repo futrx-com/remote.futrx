@@ -76,7 +76,8 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 	if err := json.Unmarshal(line, &raw); err != nil {
 		return adapter.Output{}, err
 	}
-	if usage, ok := service.ParseUsage(raw.Usage); ok {
+	usage, reported := service.ParseUsage(raw.Usage)
+	if reported {
 		p.usage = usage
 	}
 	if raw.Model != "" {
@@ -90,6 +91,9 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 		}
 		fill(&event)
 		events = append(events, adapter.Event{Kind: adapter.EventContent, Content: &event})
+	}
+	if reported && raw.Role != "meta" {
+		content(service.EventUsageUpdated, func(e *service.Event) { e.Raw = nil; e.Usage = p.usage.Raw() })
 	}
 	switch raw.Role {
 	case "meta":

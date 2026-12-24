@@ -132,6 +132,7 @@ func TestAgentTurnsAreReusableScopedAndDurable(t *testing.T) {
 	a := s.AgentTurnsForInstance("reminders")
 	b := s.AgentTurnsForInstance("build-monitor")
 	in := svcAgentInput("job-1")
+	in.MeasureQuota = true
 	first, err := a.Start(in)
 	if err != nil || first.TurnID == "" {
 		t.Fatalf("start: %+v %v", first, err)
@@ -140,7 +141,15 @@ func TestAgentTurnsAreReusableScopedAndDurable(t *testing.T) {
 	if err != nil || replay.TurnID != first.TurnID || f.prompts.count() != 1 {
 		t.Fatal("retry duplicated execution")
 	}
+	if !f.prompts.inputs[0].MeasureQuota {
+		t.Fatal("quota probe preference lost")
+	}
 	changed := in
+	changed.MeasureQuota = false
+	if _, err := a.Start(changed); !errors.Is(err, api.ErrAgentRequestChanged) {
+		t.Fatalf("changed measurement: %v", err)
+	}
+	changed = in
 	changed.Prompt = "different"
 	if _, err := a.Start(changed); !errors.Is(err, api.ErrAgentRequestChanged) {
 		t.Fatalf("changed input: %v", err)

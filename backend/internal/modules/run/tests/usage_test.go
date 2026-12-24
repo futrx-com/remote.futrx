@@ -143,8 +143,7 @@ func TestStartRecordsOneLedgerEntryPerCompletedRun(t *testing.T) {
 	}
 }
 
-// The profile can report partial spend without changing what the ledger counts.
-func TestStartDoesNotRecordFailedRuns(t *testing.T) {
+func TestStartRecordsFailedSpendOnce(t *testing.T) {
 	ledger := &recordingLedger{}
 	provider := &usageProvider{fail: true, usage: json.RawMessage(`{"input_tokens":9}`)}
 	svc, store, meta := newUsagePromptService(t, provider, ledger)
@@ -168,8 +167,8 @@ func TestStartDoesNotRecordFailedRuns(t *testing.T) {
 	if failure.Type != "error" || string(failure.Usage) != string(provider.usage) {
 		t.Fatalf("partial usage lost: %v", failure)
 	}
-	if len(ledger.events) != 0 {
-		t.Fatalf("failed run was billed: %+v", ledger.events)
+	if len(ledger.events) != 1 || ledger.events[0].Status != "failed" || string(ledger.events[0].Usage) != string(provider.usage) {
+		t.Fatalf("failed spend missing: %+v", ledger.events)
 	}
 }
 

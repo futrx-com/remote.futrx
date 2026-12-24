@@ -52,18 +52,37 @@ func (r planUsage) read(ctx context.Context) []service.AccountPlanUsage {
 	if r.provider.keys != nil {
 		return r.readKeys(ctx)
 	}
+	return r.readSubscriptions(ctx, nil)
+}
+
+// ReadAccountPlanUsage probes only the specified subscription. Reuse the
+// account locks and skip a busy login, just like a manual quota refresh.
+func (q *quotaProvider) ReadAccountPlanUsage(ctx context.Context, id string) (service.AccountPlanUsage, bool) {
+	if q.usage.provider.keys == nil {
+		if result := q.usage.readSubscriptions(ctx, &id); len(result) == 1 {
+			return result[0], true
+		}
+	}
+	return service.AccountPlanUsage{}, false
+}
+
+// readSubscriptions restricts an optional probe to the requested login.
+func (r planUsage) readSubscriptions(ctx context.Context, only *string) []service.AccountPlanUsage {
 	var usages []service.AccountPlanUsage
 	readHost := true
 	if r.store != nil {
 		snapshot := r.store.accounts.AccountsSnapshot()
 		for _, account := range snapshot.Items {
+			if only != nil && *only != account.ID {
+				continue
+			}
 			r.store.accounts.WithIdleIsolatedAccount(account.ID, func() {
 				usages = append(usages, r.readAccount(ctx, account.ID))
 			})
 		}
 		readHost = snapshot.ActiveAccountID == ""
 	}
-	if !readHost {
+	if !readHost || (only != nil && *only != "") {
 		return usages
 	}
 	readHostLogin := func() {
