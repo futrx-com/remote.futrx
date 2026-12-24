@@ -21,14 +21,14 @@ pub fn saved_server(app: AppHandle) -> Option<String> {
 #[tauri::command]
 pub async fn connect(app: AppHandle, address: String) -> Result<(), String> {
     let server = server::parse(&address)?;
-    let overlay = server::check(&server).await?;
+    server::check(&server).await?;
     let directory = app
         .path()
         .app_config_dir()
         .map_err(|error| error.to_string())?;
     server::save(&directory, &server).map_err(|error| error.to_string())?;
     if app.get_webview_window(window::MAIN).is_none() {
-        shell::enter(&app, server, overlay).map_err(|error| error.to_string())?;
+        shell::enter(&app, server).map_err(|error| error.to_string())?;
     }
     if let Some(connect) = app.get_webview_window("connect") {
         let _ = connect.close();

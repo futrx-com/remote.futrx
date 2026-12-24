@@ -25,24 +25,18 @@ const REMOTE_PERMISSIONS: [&str; 4] = [
     "allow-change-server",
 ];
 
-/// What the macOS title bar overlay needs from the page: the styles that make
-/// room for the window buttons, and a strip along the top to drag by on pages
-/// that have no header there.
+/// Makes room on the server's page for the macOS window buttons, and lets its
+/// headers drag the window.
 #[cfg(target_os = "macos")]
-const OVERLAY_SCRIPT: &str = r#"
-  document.documentElement.dataset.titlebar = "overlay";
-  addEventListener("DOMContentLoaded", () => {
-    const strip = document.createElement("div");
-    strip.setAttribute("data-tauri-drag-region", "");
-    strip.style.cssText =
-      "position:fixed;top:0;left:0;right:0;height:10px;z-index:2147483647";
-    document.body.append(strip);
-  });
-"#;
+const TITLEBAR_SCRIPT: &str = concat!(
+    "const TITLEBAR_CSS = `",
+    include_str!("titlebar.css"),
+    "`;",
+    include_str!("titlebar.js")
+);
 
-/// Opens the workspace window on `server`, at `path`. `overlay` says the
-/// server's UI leaves room for the window buttons; only macOS uses it.
-pub fn open(app: &AppHandle, server: &Url, path: &str, overlay: bool) -> tauri::Result<()> {
+/// Opens the workspace window on `server`, at `path`.
+pub fn open(app: &AppHandle, server: &Url, path: &str) -> tauri::Result<()> {
     // Granted to this origin in this window only. A grant cannot be taken
     // back, which is why changing server restarts the app.
     let capability = REMOTE_PERMISSIONS.iter().fold(
@@ -67,7 +61,6 @@ pub fn open(app: &AppHandle, server: &Url, path: &str, overlay: bool) -> tauri::
         .min_inner_size(480.0, 520.0)
         // The web UI handles dropped files itself.
         .disable_drag_drop_handler()
-        .zoom_hotkeys_enabled(true)
         // A hidden window has to keep its socket, or alerts stop.
         .background_throttling(BackgroundThrottlingPolicy::Disabled)
         .on_navigation(|url| matches!(url.scheme(), "https" | "http" | "about" | "blob" | "data"))
@@ -80,17 +73,11 @@ pub fn open(app: &AppHandle, server: &Url, path: &str, overlay: bool) -> tauri::
             true
         });
     #[cfg(target_os = "macos")]
-    let builder = if overlay {
-        builder
-            .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true)
-            .traffic_light_position(tauri::LogicalPosition::new(18.0, 25.0))
-            .initialization_script(OVERLAY_SCRIPT)
-    } else {
-        builder
-    };
-    #[cfg(not(target_os = "macos"))]
-    let _ = overlay;
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 25.0))
+        .initialization_script(TITLEBAR_SCRIPT);
     let _window = builder.build()?;
     #[cfg(target_os = "macos")]
     crate::frame_rate::uncap(&_window);

@@ -7,7 +7,6 @@
 @import "./styles/utilities.css";
 @import "./styles/responsive.css";
 @import "./styles/motion.css";
-@import "./styles/desktop-titlebar.css";
 
 html {
   min-height: calc(100% + env(safe-area-inset-top));

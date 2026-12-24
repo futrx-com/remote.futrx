@@ -1,12 +1,15 @@
-/* The macOS desktop app draws its window buttons over the page: the top left
-   84 by 52 pixels are theirs. The app sets data-titlebar; browsers never do. */
+/* The macOS app draws its window buttons over the server's page: the top left
+   84 by 52 pixels are theirs. The app carries these rules itself, so that they
+   work with any server; titlebar.js adds them. */
 html[data-titlebar="overlay"] .codex-sidebar > header.sidebar-expanded {
   position: relative;
   padding-top: 3.25rem;
 }
 
 /* Collapsing sits beside the window buttons. */
-html[data-titlebar="overlay"] .codex-sidebar .titlebar-toggle {
+html[data-titlebar="overlay"]
+  .codex-sidebar
+  button[aria-label="Collapse sidebar"] {
   position: absolute;
   top: 0.625rem;
   left: 5.25rem;

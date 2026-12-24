@@ -2,7 +2,7 @@
 //! links and switching server.
 
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicI32, Ordering},
     Mutex,
 };
 
@@ -21,6 +21,8 @@ pub struct State {
     /// A link that arrived before the app had connected.
     pending_path: Mutex<Option<String>>,
     tray: AtomicBool,
+    /// Steps of 10% away from actual size.
+    zoom: AtomicI32,
 }
 
 impl State {
@@ -40,6 +42,16 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
             &item(app, "home", "Home")?,
             &item(app, "reload", "Reload")?,
             &item(app, "change-server", "Change Server…")?,
+        ],
+    )?)?;
+    menu.append(&Submenu::with_items(
+        app,
+        "Zoom",
+        true,
+        &[
+            &shortcut(app, "zoom-in", "Zoom In", "CmdOrCtrl+=")?,
+            &shortcut(app, "zoom-out", "Zoom Out", "CmdOrCtrl+-")?,
+            &shortcut(app, "zoom-reset", "Actual Size", "CmdOrCtrl+0")?,
         ],
     )?)?;
     app.set_menu(menu)?;
@@ -68,6 +80,28 @@ fn item(app: &AppHandle, id: &str, text: &str) -> tauri::Result<MenuItem<tauri::
     MenuItem::with_id(app, id, text, true, None::<&str>)
 }
 
+fn shortcut(
+    app: &AppHandle,
+    id: &str,
+    text: &str,
+    keys: &str,
+) -> tauri::Result<MenuItem<tauri::Wry>> {
+    MenuItem::with_id(app, id, text, true, Some(keys))
+}
+
+/// Moves the workspace `step` tenths away from its size; 0 puts it back.
+fn zoom(app: &AppHandle, step: i32) {
+    let state = app.state::<State>();
+    let level = match step {
+        0 => 0,
+        _ => (state.zoom.load(Ordering::Relaxed) + step).clamp(-5, 20),
+    };
+    state.zoom.store(level, Ordering::Relaxed);
+    if let Some(window) = app.get_webview_window(window::MAIN) {
+        let _ = window.set_zoom(1.0 + f64::from(level) / 10.0);
+    }
+}
+
 fn on_menu(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         "show" => window::reveal(app),
@@ -79,6 +113,9 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
         }
         "change-server" => change_server(app),
         "quit" => app.exit(0),
+        "zoom-in" => zoom(app, 1),
+        "zoom-out" => zoom(app, -1),
+        "zoom-reset" => zoom(app, 0),
         _ => {}
     }
 }
@@ -107,10 +144,10 @@ pub fn open_link(app: &AppHandle, link: &Url) {
 }
 
 /// Opens the workspace on `server`, which has answered.
-pub fn enter(app: &AppHandle, server: Url, overlay: bool) -> tauri::Result<()> {
+pub fn enter(app: &AppHandle, server: Url) -> tauri::Result<()> {
     let state = app.state::<State>();
     let path = state.pending_path.lock().unwrap().take();
-    window::open(app, &server, path.as_deref().unwrap_or("/"), overlay)?;
+    window::open(app, &server, path.as_deref().unwrap_or("/"))?;
     *state.server.lock().unwrap() = Some(server);
     Ok(())
 }

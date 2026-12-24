@@ -59,7 +59,7 @@ Signing uses the repository secrets named at the top of the workflow. Without th
 
 ## macOS title bar
 
-On macOS the window has no title bar: the window buttons sit on the page. The app does this only when the server's `index.html` carries `<meta name="remote-titlebar" content="overlay">`, so an older server keeps the normal title bar instead of having its logo covered. The app then sets `data-titlebar="overlay"` on the page, and [desktop-titlebar.css](../../frontend/src/styles/desktop-titlebar.css) makes room. The window is dragged by elements marked `data-tauri-drag-region`. Windows and Linux keep their own title bars.
+On macOS the window has no title bar: the window buttons sit on the page. The app makes room by itself, so this works with any server. [titlebar.js](../../frontend/config/desktop/src/titlebar.js) adds [titlebar.css](../../frontend/config/desktop/src/titlebar.css) to the page and lets its headers drag the window. Both select the web UI by class name and by the sidebar's "Collapse sidebar" label: check the app when renaming those. Windows and Linux keep their own title bars.
 
 ## Frame rate on macOS
 

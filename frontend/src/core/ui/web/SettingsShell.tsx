@@ -55,10 +55,7 @@ export function SettingsShell<Id extends string>({
 
   return (
     <div className="settings-page flex flex-1 flex-col min-h-0 min-w-0 overflow-hidden">
-      <header
-        data-tauri-drag-region="deep"
-        className="codex-header top-chrome mobile-fixed-header z-20 flex-none border-b border-line px-3 pb-2 flex items-center gap-2 min-h-[52px]"
-      >
+      <header className="codex-header top-chrome mobile-fixed-header z-20 flex-none border-b border-line px-3 pb-2 flex items-center gap-2 min-h-[52px]">
         <button
           type="button"
           onClick={onBack}
@@ -131,7 +128,7 @@ function SettingsNavigation<Id extends string>({
     .filter((section) => section.items.length > 0);
 
   return (
-    <aside className="settings-sidebar" data-tauri-drag-region="deep">
+    <aside className="settings-sidebar">
       <div className="settings-sidebar-header">
         <div className="flex min-h-9 items-center gap-2.5 ps-2.5">
           <img
