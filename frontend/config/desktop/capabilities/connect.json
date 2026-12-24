@@ -3,5 +3,10 @@
   "identifier": "connect",
   "description": "What the bundled connect screen may call. The connected server's page is granted its own commands at run time, in src/window.rs.",
   "windows": ["connect"],
-  "permissions": ["allow-saved-server", "allow-connect"]
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "allow-saved-server",
+    "allow-connect"
+  ]
 }

@@ -21,7 +21,10 @@
         "height": 440,
         "resizable": false,
         "center": true,
-        "dataDirectory": "connect"
+        "dataDirectory": "connect",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 18, "y": 25 }
       }
     ],
     "security": {

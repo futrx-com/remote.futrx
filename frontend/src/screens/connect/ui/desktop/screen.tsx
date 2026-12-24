@@ -6,7 +6,10 @@ export function ConnectScreen() {
     useServerConnection();
 
   return (
-    <main className="grid h-screen place-items-center overflow-y-auto bg-app p-6 text-ink-100">
+    <main
+      data-tauri-drag-region="deep"
+      className="grid h-screen place-items-center overflow-y-auto bg-app p-6 text-ink-100"
+    >
       <form
         className="w-full max-w-sm space-y-4"
         onSubmit={(event) => {

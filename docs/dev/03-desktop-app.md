@@ -56,3 +56,7 @@ Development builds also accept `http://localhost` as a server address.
 The [desktop workflow](../../.github/workflows/desktop-release.yml) builds installers for macOS (Apple Silicon and Intel), Windows (x64 and ARM) and Linux (x64 and ARM). Pull requests that touch the app get test builds as workflow artifacts. A version tag attaches the installers to its release.
 
 Signing uses the repository secrets named at the top of the workflow. Without them, macOS and Windows warn users before opening the app. There is no auto-update yet: it needs a signing key that must be kept for the life of the app.
+
+## macOS title bar
+
+On macOS the window has no title bar: the window buttons sit on the page. The app does this only when the server's `index.html` carries `<meta name="remote-titlebar" content="overlay">`, so an older server keeps the normal title bar instead of having its logo covered. The app then sets `data-titlebar="overlay"` on the page, and [desktop-titlebar.css](../../frontend/src/styles/desktop-titlebar.css) makes room. The window is dragged by elements marked `data-tauri-drag-region`. Windows and Linux keep their own title bars.

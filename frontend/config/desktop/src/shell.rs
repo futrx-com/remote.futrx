@@ -107,10 +107,10 @@ pub fn open_link(app: &AppHandle, link: &Url) {
 }
 
 /// Opens the workspace on `server`, which has answered.
-pub fn enter(app: &AppHandle, server: Url) -> tauri::Result<()> {
+pub fn enter(app: &AppHandle, server: Url, overlay: bool) -> tauri::Result<()> {
     let state = app.state::<State>();
     let path = state.pending_path.lock().unwrap().take();
-    window::open(app, &server, path.as_deref().unwrap_or("/"))?;
+    window::open(app, &server, path.as_deref().unwrap_or("/"), overlay)?;
     *state.server.lock().unwrap() = Some(server);
     Ok(())
 }

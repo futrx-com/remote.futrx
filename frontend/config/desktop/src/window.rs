@@ -25,8 +25,24 @@ const REMOTE_PERMISSIONS: [&str; 4] = [
     "allow-change-server",
 ];
 
-/// Opens the workspace window on `server`, at `path`.
-pub fn open(app: &AppHandle, server: &Url, path: &str) -> tauri::Result<()> {
+/// What the macOS title bar overlay needs from the page: the styles that make
+/// room for the window buttons, and a strip along the top to drag by on pages
+/// that have no header there.
+#[cfg(target_os = "macos")]
+const OVERLAY_SCRIPT: &str = r#"
+  document.documentElement.dataset.titlebar = "overlay";
+  addEventListener("DOMContentLoaded", () => {
+    const strip = document.createElement("div");
+    strip.setAttribute("data-tauri-drag-region", "");
+    strip.style.cssText =
+      "position:fixed;top:0;left:0;right:0;height:10px;z-index:2147483647";
+    document.body.append(strip);
+  });
+"#;
+
+/// Opens the workspace window on `server`, at `path`. `overlay` says the
+/// server's UI leaves room for the window buttons; only macOS uses it.
+pub fn open(app: &AppHandle, server: &Url, path: &str, overlay: bool) -> tauri::Result<()> {
     // Granted to this origin in this window only. A grant cannot be taken
     // back, which is why changing server restarts the app.
     let capability = REMOTE_PERMISSIONS.iter().fold(
@@ -36,12 +52,16 @@ pub fn open(app: &AppHandle, server: &Url, path: &str) -> tauri::Result<()> {
             .window(MAIN),
         |capability, permission| capability.permission(*permission),
     );
+    // For the drag regions of the macOS title bar overlay.
+    let capability = capability
+        .permission("core:window:allow-start-dragging")
+        .permission("core:window:allow-internal-toggle-maximize");
     app.add_capability(capability)?;
 
     let home = server.clone();
     let downloads = app.clone();
     let url = server.join(path).unwrap_or_else(|_| server.clone());
-    WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(url))
+    let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(url))
         .title("Remote")
         .inner_size(1280.0, 820.0)
         .min_inner_size(480.0, 520.0)
@@ -58,8 +78,20 @@ pub fn open(app: &AppHandle, server: &Url, path: &str) -> tauri::Result<()> {
         .on_download(move |_, event| {
             download(&downloads, event);
             true
-        })
-        .build()?;
+        });
+    #[cfg(target_os = "macos")]
+    let builder = if overlay {
+        builder
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true)
+            .traffic_light_position(tauri::LogicalPosition::new(18.0, 25.0))
+            .initialization_script(OVERLAY_SCRIPT)
+    } else {
+        builder
+    };
+    #[cfg(not(target_os = "macos"))]
+    let _ = overlay;
+    builder.build()?;
     Ok(())
 }
 

@@ -71,8 +71,9 @@ pub fn link_path(link: &Url) -> Option<String> {
 }
 
 /// Asks the server for its sign-in status, so a wrong address or an
-/// unreachable server is reported before a window opens on it.
-pub async fn check(server: &Url) -> Result<(), String> {
+/// unreachable server is reported before a window opens on it. Returns whether
+/// its web UI leaves room for window buttons drawn over it.
+pub async fn check(server: &Url) -> Result<bool, String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::none())
@@ -86,11 +87,16 @@ pub async fn check(server: &Url) -> Result<(), String> {
     let body = response.bytes().await.map_err(|error| error.to_string())?;
     let is_remote = serde_json::from_slice::<serde_json::Value>(&body)
         .is_ok_and(|status| status["authenticated"].is_boolean());
-    if is_remote {
-        Ok(())
-    } else {
-        Err("That address did not answer as a Remote server.".into())
+    if !is_remote {
+        return Err("That address did not answer as a Remote server.".into());
     }
+    // Older servers do not say, and keep the system's own title bar.
+    let page = async { client.get(server.clone()).send().await?.text().await };
+    Ok(page.await.is_ok_and(|html| leaves_room_for_buttons(&html)))
+}
+
+fn leaves_room_for_buttons(html: &str) -> bool {
+    html.contains(r#"<meta name="remote-titlebar" content="overlay""#)
 }
 
 /// The remembered server, if one was saved and still reads as an address.
@@ -206,5 +212,13 @@ mod tests {
         forget(&directory).unwrap();
         assert_eq!(load(&directory), None);
         fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn overlays_the_title_bar_only_for_a_ui_that_asks() {
+        assert!(super::leaves_room_for_buttons(
+            r#"<head><meta name="remote-titlebar" content="overlay" /></head>"#
+        ));
+        assert!(!super::leaves_room_for_buttons("<head></head>"));
     }
 }

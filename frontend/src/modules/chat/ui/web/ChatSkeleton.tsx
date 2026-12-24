@@ -15,7 +15,10 @@ export function ChatSkeleton({ onHamburger }: { onHamburger?: () => void }) {
   return (
     <div className="codex-thread flex-1 h-full flex min-h-0 overflow-hidden bg-canvas">
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="codex-header top-chrome mobile-fixed-header z-20 flex min-h-[3.25rem] flex-none items-center gap-2 px-4 pb-2 md:px-5">
+        <header
+          data-tauri-drag-region="deep"
+          className="codex-header top-chrome mobile-fixed-header z-20 flex min-h-[3.25rem] flex-none items-center gap-2 px-4 pb-2 md:px-5"
+        >
           {onHamburger ? (
             <button
               type="button"

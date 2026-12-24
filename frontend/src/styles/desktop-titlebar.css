@@ -1,0 +1,39 @@
+/* The macOS desktop app draws its window buttons over the page: the top left
+   84 by 52 pixels are theirs. The app sets data-titlebar; browsers never do. */
+html[data-titlebar="overlay"] .codex-sidebar > header.sidebar-expanded {
+  position: relative;
+  padding-top: 3.25rem;
+}
+
+/* Collapsing sits beside the window buttons. */
+html[data-titlebar="overlay"] .codex-sidebar .titlebar-toggle {
+  position: absolute;
+  top: 0.625rem;
+  left: 5.25rem;
+}
+
+html[data-titlebar="overlay"] .codex-sidebar .sidebar-rail,
+html[data-titlebar="overlay"] .settings-sidebar {
+  padding-top: 3.25rem;
+}
+
+html[data-titlebar="overlay"] .settings-page > .top-chrome {
+  padding-left: 5.25rem;
+}
+
+/* The collapsed rail widens so that its edge clears the window buttons. */
+@media (min-width: 768px) {
+  html[data-titlebar="overlay"] .codex-sidebar .sidebar-rail {
+    width: 5.25rem;
+  }
+
+  html[data-titlebar="overlay"] .drawer-panel[data-collapsed="true"] {
+    margin-left: calc(5.25rem - 292px);
+  }
+}
+
+@media (max-width: 767px) {
+  html[data-titlebar="overlay"] .codex-main .top-chrome {
+    padding-left: 5.25rem;
+  }
+}

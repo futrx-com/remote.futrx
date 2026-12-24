@@ -22,7 +22,10 @@ export function ThreadHeader({
   onHamburger: () => void;
 }) {
   return (
-    <header className="codex-header top-chrome mobile-fixed-header z-20 flex min-h-[3.25rem] flex-none items-center gap-2 px-4 pb-2 md:px-5">
+    <header
+      data-tauri-drag-region="deep"
+      className="codex-header top-chrome mobile-fixed-header z-20 flex min-h-[3.25rem] flex-none items-center gap-2 px-4 pb-2 md:px-5"
+    >
       <button
         type="button"
         onClick={onHamburger}

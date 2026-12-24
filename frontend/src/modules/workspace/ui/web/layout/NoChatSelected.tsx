@@ -16,7 +16,10 @@ export function NoChatSelected({
   const canCreateProject = permissions["projects.project.create"] === true;
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      <header className="codex-header top-chrome mobile-fixed-header z-20 flex min-h-[3.25rem] flex-none items-center gap-2 border-b border-line px-2.5 pb-2">
+      <header
+        data-tauri-drag-region="deep"
+        className="codex-header top-chrome mobile-fixed-header z-20 flex min-h-[3.25rem] flex-none items-center gap-2 border-b border-line px-2.5 pb-2"
+      >
         <button
           type="button"
           onClick={onHamburger}
