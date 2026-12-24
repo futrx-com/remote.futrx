@@ -1,0 +1,48 @@
+/* The logo in the middle of the window while the app and the server load. */
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  display: grid;
+  place-items: center;
+  background: #101114;
+  transition: opacity 320ms ease;
+}
+
+/* No fade in: the logo is there from the first frame, and stays put while the
+   window moves from the app's page to the server's. */
+.boot-splash img {
+  width: 72px;
+  height: 72px;
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: boot-breathe 1.4s ease-in-out infinite;
+}
+
+.boot-splash[data-done="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-splash[data-done="true"] img {
+  animation: none;
+  transform: scale(1.25);
+}
+
+@media (prefers-color-scheme: light) {
+  .boot-splash {
+    background: #e9ebed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-splash img {
+    animation: none;
+  }
+}
+
+@keyframes boot-breathe {
+  50% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+}

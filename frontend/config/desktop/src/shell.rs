@@ -16,7 +16,7 @@ use crate::{server, window};
 
 #[derive(Default)]
 pub struct State {
-    /// The connected server, once the workspace window is open.
+    /// The connected server, once the window has gone to it.
     server: Mutex<Option<Url>>,
     /// A link that arrived before the app had connected.
     pending_path: Mutex<Option<String>>,
@@ -29,6 +29,11 @@ impl State {
     pub fn has_tray(&self) -> bool {
         self.tray.load(Ordering::Relaxed)
     }
+}
+
+/// The connected server, once the window has gone to it.
+pub fn server(app: &AppHandle) -> Option<Url> {
+    app.state::<State>().server.lock().unwrap().clone()
 }
 
 /// Adds the Server menu and the tray icon.
@@ -121,8 +126,7 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
 }
 
 fn navigate(app: &AppHandle, path: &str) {
-    let server = app.state::<State>().server.lock().unwrap().clone();
-    let (Some(server), Some(window)) = (server, app.get_webview_window(window::MAIN)) else {
+    let (Some(server), Some(window)) = (server(app), app.get_webview_window(window::MAIN)) else {
         return;
     };
     if let Ok(url) = server.join(path) {
@@ -135,7 +139,7 @@ pub fn open_link(app: &AppHandle, link: &Url) {
     let Some(path) = server::link_path(link) else {
         return;
     };
-    if app.get_webview_window(window::MAIN).is_some() {
+    if server(app).is_some() {
         navigate(app, &path);
         window::reveal(app);
     } else {
@@ -147,9 +151,9 @@ pub fn open_link(app: &AppHandle, link: &Url) {
 pub fn enter(app: &AppHandle, server: Url) -> tauri::Result<()> {
     let state = app.state::<State>();
     let path = state.pending_path.lock().unwrap().take();
-    window::open(app, &server, path.as_deref().unwrap_or("/"))?;
-    *state.server.lock().unwrap() = Some(server);
-    Ok(())
+    // Before navigating, so that the new page's links are known to be its own.
+    *state.server.lock().unwrap() = Some(server.clone());
+    window::open(app, &server, path.as_deref().unwrap_or("/"))
 }
 
 /// Forgets the server and restarts on the connect screen. The restart drops

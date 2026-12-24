@@ -1,6 +1,6 @@
 # Desktop app
 
-The desktop app is a [Tauri](https://v2.tauri.app) shell for macOS, Windows and Linux. It asks for a server address, then shows that server's web app in its own window. The only UI it bundles is the connect screen.
+The desktop app is a [Tauri](https://v2.tauri.app) shell for macOS, Windows and Linux. It has one window: it asks for a server address, then shows that server's web app there. The only UI it bundles is the connect screen. The logo covers the window while either loads ([splash.js](../../frontend/config/desktop/src/splash.js)).
 
 ## Why it loads the server's UI
 
@@ -25,7 +25,7 @@ The web app asks `useDesktop().isDesktop` when it has to behave differently: ale
 
 The page gets four commands, listed in `src/window.rs`: show a notification, set the unread badge, open a web or mail link in the system browser, and change server. It gets no access to files or processes. Installed applications run in the same page, so they can call these too.
 
-The grant covers one origin in the main window. A grant cannot be withdrawn while the app runs, so changing server restarts it.
+The grant covers one origin. The connect screen's own commands are limited to the bundled page. A grant cannot be withdrawn while the app runs, so changing server restarts it.
 
 On Linux, Tauri cannot tell an embedded frame's request from its window's. Frames are not given the key that commands require, but do not add a command that would be harmful if one reached it.
 
@@ -59,7 +59,7 @@ Signing uses the repository secrets named at the top of the workflow. Without th
 
 ## macOS title bar
 
-On macOS the window has no title bar: the window buttons sit on the page. The app makes room by itself, so this works with any server. [titlebar.js](../../frontend/config/desktop/src/titlebar.js) adds [titlebar.css](../../frontend/config/desktop/src/titlebar.css) to the page and lets its headers drag the window. Both select the web UI by class name and by the sidebar's "Collapse sidebar" label: check the app when renaming those. Windows and Linux keep their own title bars.
+On macOS the window has no title bar: the window buttons sit on the page. The app makes room by itself, so this works with any server. [titlebar.js](../../frontend/config/desktop/src/titlebar.js) adds [titlebar.css](../../frontend/config/desktop/src/titlebar.css) to the page and lets its headers drag the window. A closed sidebar leaves the window entirely, and its button stays beside the window buttons. Both files select the web UI by class name and by the sidebar's "Collapse sidebar" and "Expand sidebar" labels: check the app when renaming those. Windows and Linux keep their own title bars.
 
 ## Frame rate on macOS
 

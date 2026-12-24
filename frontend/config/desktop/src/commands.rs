@@ -15,9 +15,8 @@ pub fn saved_server(app: AppHandle) -> Option<String> {
     server::load(&directory).map(|url| url.origin().ascii_serialization())
 }
 
-/// Checks the server, remembers it and swaps the connect screen for the
-/// workspace. Async, because creating a window from a blocking command hangs
-/// on Windows.
+/// Checks the server, remembers it and takes the window there. Async, so that
+/// a slow server does not freeze the window.
 #[tauri::command]
 pub async fn connect(app: AppHandle, address: String) -> Result<(), String> {
     let server = server::parse(&address)?;
@@ -27,11 +26,8 @@ pub async fn connect(app: AppHandle, address: String) -> Result<(), String> {
         .app_config_dir()
         .map_err(|error| error.to_string())?;
     server::save(&directory, &server).map_err(|error| error.to_string())?;
-    if app.get_webview_window(window::MAIN).is_none() {
+    if shell::server(&app).is_none() {
         shell::enter(&app, server).map_err(|error| error.to_string())?;
-    }
-    if let Some(connect) = app.get_webview_window("connect") {
-        let _ = connect.close();
     }
     Ok(())
 }

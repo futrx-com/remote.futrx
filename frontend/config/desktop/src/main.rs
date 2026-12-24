@@ -1,5 +1,5 @@
-//! The Remote desktop app: a connect screen bundled with the app, then a
-//! window on the chosen server's own web UI with a few native features.
+//! The Remote desktop app: one window, first on a connect screen bundled with
+//! the app, then on the chosen server's own web UI, with a few native features.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
@@ -29,11 +29,7 @@ fn main() {
                 .open_js_links_on_click(false)
                 .build(),
         )
-        .plugin(
-            tauri_plugin_window_state::Builder::new()
-                .with_denylist(&["connect"])
-                .build(),
-        )
+        .plugin(tauri_plugin_window_state::Builder::new().build())
         .manage(shell::State::default())
         .invoke_handler(tauri::generate_handler![
             commands::saved_server,
@@ -44,15 +40,8 @@ fn main() {
             commands::change_server,
         ])
         .setup(|app| {
-            // tauri.conf.json gives the connect window its own dataDirectory.
-            // On Linux, windows sharing one also share a download handler, and
-            // the first window's would take the workspace's downloads.
             shell::install(app.handle())?;
-            // The menu is for the workspace. macOS has one for the whole app.
-            #[cfg(not(target_os = "macos"))]
-            if let Some(connect) = app.get_webview_window("connect") {
-                let _ = connect.remove_menu();
-            }
+            window::create(app.handle())?;
 
             // Installed packages register the scheme themselves. An AppImage
             // and a development build have to do it on each launch.
@@ -78,8 +67,9 @@ fn main() {
                 return;
             };
             // Closing the workspace keeps the app in the tray, so alerts
-            // keep arriving. Without a tray it closes as usual.
+            // keep arriving. Without a tray or a server it closes as usual.
             if window.label() == window::MAIN
+                && shell::server(window.app_handle()).is_some()
                 && window.state::<shell::State>().has_tray()
                 && window.hide().is_ok()
             {

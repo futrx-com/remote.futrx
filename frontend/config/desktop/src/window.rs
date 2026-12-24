@@ -1,20 +1,21 @@
-//! The workspace window: the connected server's web UI, what it may call, and
-//! where its links, new windows and downloads go.
+//! The app's one window: the bundled connect screen, then the connected
+//! server's web UI. What that may call, and where its links, new windows and
+//! downloads go.
 
 use std::path::{Path, PathBuf};
 
 use tauri::{
     ipc::CapabilityBuilder,
-    utils::config::BackgroundThrottlingPolicy,
+    utils::config::{BackgroundThrottlingPolicy, Color},
     webview::{DownloadEvent, NewWindowResponse},
-    AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, Manager, Theme, Url, WebviewUrl, WebviewWindowBuilder,
 };
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::server;
+use crate::{server, shell};
 
-/// The label of the workspace window.
+/// The label of the window.
 pub const MAIN: &str = "main";
 
 /// Everything the server's page may ask of this computer.
@@ -35,7 +36,61 @@ const TITLEBAR_SCRIPT: &str = concat!(
     include_str!("titlebar.js")
 );
 
-/// Opens the workspace window on `server`, at `path`.
+/// The logo shown over the server's page until it can be used.
+const SPLASH_SCRIPT: &str = concat!(
+    "const SPLASH_CSS = `",
+    include_str!("splash.css"),
+    "`;",
+    include_str!("splash.js")
+);
+
+/// Creates the window on the bundled connect screen.
+pub fn create(app: &AppHandle) -> tauri::Result<()> {
+    let downloads = app.clone();
+    let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
+        .title("Remote")
+        .inner_size(1280.0, 820.0)
+        .min_inner_size(480.0, 520.0)
+        .center()
+        // The web UI handles dropped files itself.
+        .disable_drag_drop_handler()
+        // A hidden window has to keep its socket, or alerts stop.
+        .background_throttling(BackgroundThrottlingPolicy::Disabled)
+        .on_navigation(|url| {
+            matches!(
+                url.scheme(),
+                "tauri" | "https" | "http" | "about" | "blob" | "data"
+            )
+        })
+        .on_new_window({
+            let app = app.clone();
+            move |url, _| new_window(&app, &url)
+        })
+        .on_download(move |_, event| {
+            download(&downloads, event);
+            true
+        })
+        .initialization_script(SPLASH_SCRIPT);
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 25.0))
+        .initialization_script(TITLEBAR_SCRIPT);
+    let window = builder.build()?;
+    #[cfg(target_os = "macos")]
+    crate::frame_rate::uncap(&window);
+    // The webview is white until its first paint.
+    if window.theme().is_ok_and(|theme| theme == Theme::Dark) {
+        let _ = window.set_background_color(Some(Color(16, 17, 20, 255)));
+    }
+    // The menu is for the workspace. macOS has one for the whole app.
+    #[cfg(not(target_os = "macos"))]
+    let _ = window.hide_menu();
+    Ok(())
+}
+
+/// Takes the window to `server`, at `path`.
 pub fn open(app: &AppHandle, server: &Url, path: &str) -> tauri::Result<()> {
     // Granted to this origin in this window only. A grant cannot be taken
     // back, which is why changing server restarts the app.
@@ -52,41 +107,18 @@ pub fn open(app: &AppHandle, server: &Url, path: &str) -> tauri::Result<()> {
         .permission("core:window:allow-internal-toggle-maximize");
     app.add_capability(capability)?;
 
-    let home = server.clone();
-    let downloads = app.clone();
-    let url = server.join(path).unwrap_or_else(|_| server.clone());
-    let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(url))
-        .title("Remote")
-        .inner_size(1280.0, 820.0)
-        .min_inner_size(480.0, 520.0)
-        // The web UI handles dropped files itself.
-        .disable_drag_drop_handler()
-        // A hidden window has to keep its socket, or alerts stop.
-        .background_throttling(BackgroundThrottlingPolicy::Disabled)
-        .on_navigation(|url| matches!(url.scheme(), "https" | "http" | "about" | "blob" | "data"))
-        .on_new_window({
-            let app = app.clone();
-            move |url, _| new_window(&app, &home, &url)
-        })
-        .on_download(move |_, event| {
-            download(&downloads, event);
-            true
-        });
-    #[cfg(target_os = "macos")]
-    let builder = builder
-        .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(18.0, 25.0))
-        .initialization_script(TITLEBAR_SCRIPT);
-    let _window = builder.build()?;
-    #[cfg(target_os = "macos")]
-    crate::frame_rate::uncap(&_window);
-    Ok(())
+    let Some(window) = app.get_webview_window(MAIN) else {
+        return Ok(());
+    };
+    #[cfg(not(target_os = "macos"))]
+    let _ = window.show_menu();
+    window.navigate(server.join(path).unwrap_or_else(|_| server.clone()))
 }
 
 /// The server's own pages open in the app; other links go to the browser.
-fn new_window(app: &AppHandle, server: &Url, url: &Url) -> NewWindowResponse<tauri::Wry> {
-    if url.scheme() == "about" || server::owns(server, url) {
+fn new_window(app: &AppHandle, url: &Url) -> NewWindowResponse<tauri::Wry> {
+    let owned = shell::server(app).is_some_and(|server| server::owns(&server, url));
+    if url.scheme() == "about" || owned {
         return NewWindowResponse::Allow;
     }
     open_external(app, url);

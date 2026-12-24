@@ -6,16 +6,19 @@ html[data-titlebar="overlay"] .codex-sidebar > header.sidebar-expanded {
   padding-top: 3.25rem;
 }
 
-/* Collapsing sits beside the window buttons. */
+/* The open and close buttons sit at one place beside the window buttons. Only
+   the one that applies is visible. */
 html[data-titlebar="overlay"]
   .codex-sidebar
-  button[aria-label="Collapse sidebar"] {
-  position: absolute;
+  button[aria-label="Collapse sidebar"],
+html[data-titlebar="overlay"]
+  .codex-sidebar
+  button[aria-label="Expand sidebar"] {
+  position: fixed;
   top: 0.625rem;
   left: 5.25rem;
 }
 
-html[data-titlebar="overlay"] .codex-sidebar .sidebar-rail,
 html[data-titlebar="overlay"] .settings-sidebar {
   padding-top: 3.25rem;
 }
@@ -24,14 +27,17 @@ html[data-titlebar="overlay"] .settings-page > .top-chrome {
   padding-left: 5.25rem;
 }
 
-/* The collapsed rail widens so that its edge clears the window buttons. */
+/* A closed sidebar leaves the window entirely, and the header makes room. */
 @media (min-width: 768px) {
-  html[data-titlebar="overlay"] .codex-sidebar .sidebar-rail {
-    width: 5.25rem;
+  html[data-titlebar="overlay"] .drawer-panel[data-collapsed="true"] {
+    margin-left: -292px;
   }
 
-  html[data-titlebar="overlay"] .drawer-panel[data-collapsed="true"] {
-    margin-left: calc(5.25rem - 292px);
+  html[data-titlebar="overlay"]
+    .codex-sidebar[data-collapsed="true"]
+    ~ .codex-main
+    .top-chrome {
+    padding-left: 8rem;
   }
 }
 

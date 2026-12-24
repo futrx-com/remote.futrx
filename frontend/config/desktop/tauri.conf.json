@@ -13,20 +13,7 @@
     }
   },
   "app": {
-    "windows": [
-      {
-        "label": "connect",
-        "title": "Remote",
-        "width": 460,
-        "height": 440,
-        "resizable": false,
-        "center": true,
-        "dataDirectory": "connect",
-        "titleBarStyle": "Overlay",
-        "hiddenTitle": true,
-        "trafficLightPosition": { "x": 18, "y": 25 }
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost",
       "devCsp": null
