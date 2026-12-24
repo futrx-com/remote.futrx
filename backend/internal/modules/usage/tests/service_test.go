@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"sort"
+	"strings"
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
@@ -220,6 +222,117 @@ func TestRecordsFilterByChat(t *testing.T) {
 	for _, record := range page.Records {
 		if record.ChatID != "c1" {
 			t.Fatalf("unexpected chat in page: %+v", record)
+		}
+	}
+}
+
+func TestRecordsFilters(t *testing.T) {
+	base := usage.Record{ProjectID: "aaaa1111", ChatID: "c1", Provider: "claude", Model: "opus", AccountID: "work"}
+	record := func(run string, change func(*usage.Record)) usage.Record {
+		r := base
+		r.At, r.RunID = ms(1, 9), run
+		change(&r)
+		return r
+	}
+	repo := newFakeRepository(
+		record("base", func(*usage.Record) {}),
+		record("harness", func(r *usage.Record) { r.Provider, r.Model = "codex", "gpt" }),
+		record("model", func(r *usage.Record) { r.Model = "haiku" }),
+		record("account", func(r *usage.Record) { r.AccountID = "home" }),
+		record("chat", func(r *usage.Record) { r.ChatID = "c2" }),
+		record("project", func(r *usage.Record) { r.ProjectID, r.ChatID = "bbbb2222", "c3" }),
+		record("compaction", func(r *usage.Record) { r.ParentRunID, r.Provider, r.Model = "base", "codex", "gpt" }),
+	)
+	svc := service.New(repo, testProjects(), nil)
+	member := coreaccess.Caller{Email: "member@example.com"}
+	for _, test := range []struct {
+		name   string
+		caller coreaccess.Caller
+		query  service.RecordQuery
+		want   string
+	}{
+		{"harness in a chat", admin, service.RecordQuery{ChatID: "c1", Provider: "claude"}, "account base model"},
+		{"other harness in the chat", admin, service.RecordQuery{ChatID: "c1", Provider: "codex"}, "compaction harness"},
+		{"model", admin, service.RecordQuery{Model: "haiku"}, "model"},
+		{"account", admin, service.RecordQuery{AccountID: "home"}, "account"},
+		{"project", admin, service.RecordQuery{ProjectID: "bbbb2222"}, "project"},
+		{"run with the work done for it", admin, service.RecordQuery{RunID: "base"}, "base compaction"},
+		{"run on one harness", admin, service.RecordQuery{RunID: "base", Provider: "claude"}, "base"},
+		{"every filter", admin, service.RecordQuery{ProjectID: "aaaa1111", ChatID: "c1", Provider: "claude", Model: "opus", AccountID: "work", RunID: "base"}, "base"},
+		{"filters that disagree", admin, service.RecordQuery{RunID: "base", AccountID: "home"}, ""},
+		{"member's own project", member, service.RecordQuery{RunID: "base"}, "base compaction"},
+		{"run in a project the member cannot see", member, service.RecordQuery{RunID: "project"}, ""},
+		{"account across projects", member, service.RecordQuery{AccountID: "work", Provider: "claude"}, "base chat model"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			test.query.From, test.query.To = ms(1, 0), ms(2, 0)
+			page, err := svc.Records(context.Background(), test.caller, test.query)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var runs []string
+			for _, record := range page.Records {
+				runs = append(runs, record.RunID)
+			}
+			sort.Strings(runs)
+			if got := strings.Join(runs, " "); got != test.want {
+				t.Fatalf("runs = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+// A provider that reported zero tokens and one that reported nothing both
+// have zero counts, and only the first is a measurement.
+func TestRecordsTellAReportedZeroFromNoMeasurement(t *testing.T) {
+	repo := newFakeRepository(usage.Record{At: ms(1, 9), ChatID: "c", RunID: "older", InputTokens: 5}, usage.Record{At: ms(1, 9), ChatID: "c", RunID: "older-empty"})
+	svc := service.New(repo, nil, nil)
+	for run, payload := range map[string]string{"zero": `{"input_tokens":0,"output_tokens":0,"model":"gpt-5-codex"}`, "nothing": `{"model":"gpt-5-codex"}`, "absent": ``} {
+		svc.RecordRun(context.Background(), service.RunEvent{At: ms(1, 9), ChatID: "c", RunID: run, Provider: "codex", Status: "failed", Usage: json.RawMessage(payload)})
+	}
+	page, err := svc.Records(context.Background(), admin, service.RecordQuery{From: ms(1, 0), To: ms(2, 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"older": true, "older-empty": false, "zero": true, "nothing": false, "absent": false}
+	for _, record := range page.Records {
+		if record.TokensReported != want[record.RunID] {
+			t.Errorf("%s: tokensReported = %t", record.RunID, record.TokensReported)
+		}
+		if record.CostUSD != nil {
+			t.Errorf("%s: cost = %v, want unknown", record.RunID, *record.CostUSD)
+		}
+	}
+	if len(page.Records) != len(want) {
+		t.Fatalf("records = %+v", page.Records)
+	}
+}
+
+func TestRebuildReproducesRunsThatDidNotComplete(t *testing.T) {
+	for _, status := range []string{"failed", "interrupted"} {
+		payload := json.RawMessage(`{"input_tokens":5,"output_tokens":1,"model":"gpt-5-codex"}`)
+		meta := chat.Meta{ID: "chat", ProjectID: "aaaa1111", Provider: chat.ProviderClaude, Model: "opus"}
+		closing := chat.Event{T: 1234, Seq: 9, Type: "usage_update", Status: status, TurnID: "run-1", UserEmail: "owner@example.com",
+			Provider: chat.ProviderCodex, AccountID: "work", Usage: payload}
+		repo := newFakeRepository()
+		svc := service.New(repo, testProjects(), fakeChats{metas: []chat.Meta{meta}, events: map[chat.ID][]chat.Event{"chat": {
+			{T: 1200, Seq: 7, Type: "usage_update", TurnID: "run-1", Provider: chat.ProviderCodex, Usage: payload},
+			{T: 1230, Seq: 8, Type: "error", TurnID: "run-1", Message: "boom"},
+			closing,
+		}}})
+		svc.RecordRun(context.Background(), service.RunEvent{At: closing.T, ChatID: "chat", ProjectID: "aaaa1111", RunID: "run-1",
+			Status: status, AccountID: "work", UserEmail: closing.UserEmail, Provider: "codex", Model: "gpt", Usage: payload})
+		live := repo.records[0]
+		if live.Status != status || live.AccountID != "work" || live.TotalTokens() != 6 {
+			t.Fatalf("live = %+v", live)
+		}
+		for range 2 {
+			if _, err := svc.Rebuild(context.Background(), admin); err != nil {
+				t.Fatal(err)
+			}
+			if len(repo.records) != 1 || !recordsEqual(live, repo.records[0]) {
+				t.Fatalf("live = %+v; rebuilt = %+v", live, repo.records)
+			}
 		}
 	}
 }
@@ -516,7 +629,7 @@ func TestApplicationUsageMatchesLiveAndRebuiltRecords(t *testing.T) {
 			svc.RecordRun(context.Background(), service.RunEvent{
 				At: completion.T, ChatID: string(meta.ID), ProjectID: string(meta.ProjectID), RunID: completion.TurnID,
 				UserEmail: completion.UserEmail, ApplicationID: applicationID, ApplicationRequestID: "request-1",
-				Provider: string(meta.Provider), Usage: usage,
+				Provider: string(meta.Provider), Usage: usage, Status: "succeeded",
 			})
 			if len(repo.records) != 1 {
 				t.Fatalf("live records = %+v", repo.records)

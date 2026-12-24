@@ -8,7 +8,7 @@ Antigravity, and Claude Code or Codex with other vendors' models, such as
 and its events look like, which providers are configured and in what order,
 what each provider can do (models, efforts, features), how a project is
 prepared for a run, how provider accounts and API keys sign in and who may use
-them, the last subscription-quota reading per account, and how each CLI takes part
+them, the last subscription-quota reading per account and its history, and how each CLI takes part
 in handing a conversation's history to another harness (the run module runs
 the handoff itself).
 
@@ -41,7 +41,7 @@ there. The module root holds the types other modules and `storage/` share:
 | `service/compaction/` | `Integration`, `Config` | The contract a CLI implements to take part in native handoffs: recognizing a full context window (`NativeLimit`), reading or compacting a source session (`NativeSession`), and counting tokens. The run module runs the handoffs |
 | `service/execution/` | `Preparer` | Prepares a project's container for a run |
 | `service/provisioning/` | `Profile` | What each CLI needs installed and mounted: specs, credentials, runtime assets, and the default skills |
-| `service/quota/` | `Service` | Remembers the last subscription-quota reading per provider account |
+| `service/quota/` | `Service` | Remembers the last subscription-quota reading per provider account, and keeps the history of readings |
 | `service/hostcli/` | `Installer` | Converges the CLIs installed on the host |
 | `integration/process/` | `Launcher` | Starts the CLIs' login commands on this host, on a pseudo-terminal when needed |
 | `integration/codex/` | `NewFactory`, `Adapter`, `NewProtocol`, `Exchange`, `Export`, `LaunchArgs`, `NewCLISpec`, `ModelCatalog` | Codex's adapter: its manifest with the device-code sign-in and saved accounts, the app-server launch, protocol, and failure classification, capabilities, plan usage, account descriptions, a login check that refuses API keys, and handoff exports. `NewFactory` hands it to `runner.NewFactory`. Its app-server protocol (a run's protocol, queries, handoff exports, and the runtime model catalog of another vendor's models, none of which does I/O itself) is shared with `withcodex/` |
@@ -97,7 +97,12 @@ alias them.
   (`Store`, which `auth.OpenCredentials` opens): saved API keys and provider
   accounts.
 - `DATA_DIR/agent-quota.json` (`QuotaStore`, which `quota.Open` opens): the
-  last quota reading per account.
+  last quota reading per account: the session and weekly windows, and the
+  credit balance if the provider reports one.
+- `DATA_DIR/agent-quota-history/YYYY-MM.jsonl` (`QuotaStore`): every changed
+  reading, and an unchanged one at most every five minutes, one append-only
+  file per UTC month. Each run adds the readings known when it started
+  (`before`) and ended (`after`).
 
 ## Routes
 
@@ -111,6 +116,7 @@ Served by `transport/`, which `cmd/remote/harness.go` builds:
 | `POST`, `DELETE` | `/api/<provider>/login/*`, `/api/<provider>/accounts/*` | One provider's logins, API keys, and saved accounts, for administrators |
 | `GET` | `/api/agent-capabilities` | The capability catalogs |
 | `GET` | `/api/agent-quota` | The quota readings the caller may see |
+| `GET` | `/api/agent-quota/history` | One page of past readings of the accounts the caller may see, newest first, by default of the last 30 days. Filters: `provider`, `accountId`, `from`, `to`. With `runId`, the readings before and after that run instead. `measuredAt` says how old each is. Other runs and devices share the account, so their difference is not what the run consumed |
 | `GET` | `/api/skills` | The skills a chat can select |
 | `GET` | `/api/admin/permissions/accounts` | The provider accounts a permission can be assigned on |
 | WebSocket | `/ws/<provider>/auth-status`, `/ws/agent-auth/<provider>` | Live sign-in state |

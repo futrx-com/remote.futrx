@@ -18,6 +18,10 @@ type accountReadings struct {
 	values  map[accountKey]AccountQuota
 	errors  map[accountKey]string
 	store   Repository
+	// history receives every changed reading, and logged holds the last one
+	// written for each window. Both are guarded by writeMu.
+	history HistoryRepository
+	logged  map[accountKey]map[service.QuotaWindow]service.Quota
 }
 
 // newAccountReadings creates the reading set and loads saved readings from
@@ -28,7 +32,9 @@ func newAccountReadings(ctx context.Context, store Repository) *accountReadings 
 		values: make(map[accountKey]AccountQuota),
 		errors: make(map[accountKey]string),
 		store:  store,
+		logged: make(map[accountKey]map[service.QuotaWindow]service.Quota),
 	}
+	readings.history, _ = store.(HistoryRepository)
 	if store == nil {
 		return readings
 	}
@@ -47,8 +53,8 @@ func newAccountReadings(ctx context.Context, store Repository) *accountReadings 
 	return readings
 }
 
-// record stores one session or weekly window that a run reported for a
-// provider account, keeping the account's other window, and persists the
+// record stores one window or credit balance that a run reported for a
+// provider account, keeping the account's other readings, and persists the
 // snapshot (save errors are ignored). Readings with an empty provider or
 // another window kind are dropped.
 func (r *accountReadings) record(
@@ -61,7 +67,9 @@ func (r *accountReadings) record(
 	if key.provider == "" {
 		return
 	}
-	if quota.Window != service.QuotaWindowSession && quota.Window != service.QuotaWindowWeekly {
+	switch quota.Window {
+	case service.QuotaWindowSession, service.QuotaWindowWeekly, service.QuotaCredits:
+	default:
 		return
 	}
 
@@ -77,9 +85,12 @@ func (r *accountReadings) record(
 		current.Session = quota.Clone()
 	case service.QuotaWindowWeekly:
 		current.Weekly = quota.Clone()
+	case service.QuotaCredits:
+		current.Credits = quota.Clone()
 	}
 	r.values[key] = current
 	r.saveLocked(ctx)
+	r.log(ctx, key, *quota.Clone())
 }
 
 // replace files one account's live answer. Its windows replace the last
@@ -112,14 +123,80 @@ func (r *accountReadings) replace(
 			reading.Session = window.Clone()
 		case service.QuotaWindowWeekly:
 			reading.Weekly = window.Clone()
+		case service.QuotaCredits:
+			reading.Credits = window.Clone()
 		}
 	}
-	if reading.Session == nil && reading.Weekly == nil {
+	windows := reading.Windows()
+	if len(windows) == 0 {
 		delete(r.values, key)
 	} else {
 		r.values[key] = reading
 	}
 	r.saveLocked(ctx)
+	r.log(ctx, key, windows...)
+}
+
+// log appends the readings that changed, or were last written a while ago, to
+// the history. r.writeMu must be held by the caller. Like the last reading,
+// the history is best effort.
+func (r *accountReadings) log(ctx context.Context, key accountKey, windows ...service.Quota) {
+	if r.history == nil {
+		return
+	}
+	written := r.logged[key]
+	if written == nil {
+		written = make(map[service.QuotaWindow]service.Quota)
+		r.logged[key] = written
+	}
+	var entries []QuotaReading
+	for _, window := range windows {
+		last, seen := written[window.Window]
+		if seen && last.SameValue(window) && window.MeasuredAt-last.MeasuredAt < historyInterval.Milliseconds() {
+			continue
+		}
+		written[window.Window] = window
+		entries = append(entries, QuotaReading{Provider: key.provider, AccountID: key.account, Quota: window})
+	}
+	if len(entries) > 0 {
+		_ = r.history.AppendHistory(ctx, entries)
+	}
+}
+
+// watchRun remembers what is known about provider's accounts as a run starts.
+// The returned function files those readings, and the ones known by then,
+// under the run and the account it turned out to use.
+func (r *accountReadings) watchRun(provider service.ProviderID, runID string) func(context.Context, string) {
+	if r.history == nil {
+		return func(context.Context, string) {}
+	}
+	before := make(map[string]AccountQuota)
+	r.mu.RLock()
+	for key, reading := range r.values {
+		if key.provider == newAccountKey(provider, "").provider {
+			before[key.account] = reading.Clone()
+		}
+	}
+	r.mu.RUnlock()
+	return func(ctx context.Context, accountID string) {
+		key := newAccountKey(provider, accountID)
+		r.writeMu.Lock()
+		defer r.writeMu.Unlock()
+		r.mu.RLock()
+		after := r.values[key].Clone()
+		r.mu.RUnlock()
+		var entries []QuotaReading
+		file := func(phase string, windows []service.Quota) {
+			for _, window := range windows {
+				entries = append(entries, QuotaReading{Provider: key.provider, AccountID: key.account, RunID: runID, Phase: phase, Quota: window})
+			}
+		}
+		file(phaseBefore, before[key.account].Windows())
+		file(phaseAfter, after.Windows())
+		if len(entries) > 0 {
+			_ = r.history.AppendHistory(ctx, entries)
+		}
+	}
 }
 
 // saveLocked releases r.mu, then persists a snapshot taken while it was held.

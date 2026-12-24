@@ -12,13 +12,24 @@ import (
 
 // appServerEventParser translates one run's app-server notifications into
 // Remote events. It remembers the text already streamed for each item, so a
-// completed item emits only the unseen remainder, and the latest token usage,
-// which is attached to terminal events. It is not safe for concurrent use.
+// completed item emits only the unseen remainder, and the turn's token usage
+// so far, which is attached to terminal events. It is not safe for concurrent
+// use.
 type appServerEventParser struct {
 	req           service.RunRequest
 	providerLabel string
 	itemText      map[string]string
-	lastUsage     json.RawMessage
+	// turnID is the turn this run started. Usage of another turn is history
+	// the server replays when it resumes a thread.
+	turnID string
+	// turnTokens sums the turn's model calls, and threadTokens is the
+	// thread's last running total, which the next one is compared with.
+	turnTokens   appServerTokenUsage
+	threadTokens *appServerTokenUsage
+	// lastUsage is turnTokens as an event payload, nil until a call reports.
+	lastUsage json.RawMessage
+	// contextTokens is the size of the last model call.
+	contextTokens int64
 	// lastTerminalError is the last error notification that will not be
 	// retried. The failed turn/completed that follows repeats it.
 	lastTerminalError string
@@ -91,7 +102,7 @@ func (parser *appServerEventParser) ParseNotification(method string, raw json.Ra
 	case "thread/tokenUsage/updated":
 		var params appServerTokenUsageParams
 		if json.Unmarshal(raw, &params) == nil {
-			parser.lastUsage = params.TokenUsage.Last.normalized(parser.req.Model)
+			parser.recordTokens(params)
 		}
 		return []service.Event{parser.event(now, method, service.EventUsageUpdated, raw, func(event *service.Event) {
 			event.Usage = cloneRaw(parser.lastUsage)
@@ -185,9 +196,7 @@ func (parser *appServerEventParser) turnCompleted(now int64, method string, raw 
 		return []service.Event{parser.event(now, method, service.EventRunCompleted, raw, func(event *service.Event) {
 			event.Status = status
 			event.Usage = cloneRaw(parser.lastUsage)
-			if usage, ok := service.ParseUsage(parser.lastUsage); ok && usage.InputTokens+usage.CacheReadTokens+usage.CacheWriteTokens > 0 {
-				event.ContextTokens = usage.TotalTokens()
-			}
+			event.ContextTokens = parser.contextTokens
 			event.NativeCheckpoint = strings.TrimSpace(params.Turn.ID)
 		})}
 	case "interrupted":
@@ -220,6 +229,34 @@ func (parser *appServerEventParser) turnCompleted(now int64, method string, raw 
 			event.IsError = true
 			event.Usage = cloneRaw(parser.lastUsage)
 		})}
+	}
+}
+
+// recordTokens adds what a token usage notification reports to the turn. The
+// server repeats notifications and its totals span the whole thread, so only
+// the growth of the total counts. The first notification of a turn has no
+// earlier total to compare with, and its last call is the turn's first.
+func (parser *appServerEventParser) recordTokens(params appServerTokenUsageParams) {
+	last, total := params.TokenUsage.Last, params.TokenUsage.Total
+	if last == nil {
+		return
+	}
+	earlier := parser.threadTokens
+	parser.threadTokens = total
+	if params.TurnID != "" && params.TurnID != parser.turnID {
+		return
+	}
+	if total == nil || earlier == nil {
+		parser.turnTokens = *last
+	} else if grown, ok := total.since(*earlier); ok {
+		parser.turnTokens = parser.turnTokens.plus(grown)
+	} else {
+		parser.turnTokens = parser.turnTokens.plus(*last)
+	}
+	parser.lastUsage = parser.turnTokens.normalized(parser.req.Model)
+	parser.contextTokens = 0
+	if last.InputTokens > 0 {
+		parser.contextTokens = last.InputTokens + last.OutputTokens
 	}
 }
 

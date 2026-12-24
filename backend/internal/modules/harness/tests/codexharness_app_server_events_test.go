@@ -2,6 +2,7 @@ package tests
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -56,6 +57,68 @@ func TestCodexharnessAppServerNormalizesInclusiveInputUsage(t *testing.T) {
 	}
 	if usage.TotalTokens() != 14 {
 		t.Fatalf("total tokens = %d, want 14", usage.TotalTokens())
+	}
+}
+
+// codexharnessTokens is a token usage notification of turn: the last call's
+// and the thread's total input, cached, output, and reasoning counts.
+func codexharnessTokens(turn string, last, total [4]int) string {
+	counts := func(c [4]int) string {
+		return fmt.Sprintf(`{"inputTokens":%d,"cachedInputTokens":%d,"outputTokens":%d,"reasoningOutputTokens":%d}`, c[0], c[1], c[2], c[3])
+	}
+	return fmt.Sprintf(`{"method":"thread/tokenUsage/updated","params":{"threadId":"thread-1","turnId":%q,"tokenUsage":{"last":%s,"total":%s}}}`, turn, counts(last), counts(total))
+}
+
+func TestCodexharnessAppServerCountsEachCallOfTheTurnOnce(t *testing.T) {
+	first, second := [4]int{10, 4, 4, 2}, [4]int{20, 10, 9, 5}
+	for _, test := range []struct {
+		name          string
+		notifications []string
+	}{
+		{"new thread", []string{
+			codexharnessTokens("turn-1", first, first),
+			codexharnessTokens("turn-1", second, [4]int{30, 14, 13, 7}),
+		}},
+		{"repeated totals", []string{
+			codexharnessTokens("turn-1", first, first),
+			codexharnessTokens("turn-1", first, first),
+			codexharnessTokens("turn-1", second, [4]int{30, 14, 13, 7}),
+			codexharnessTokens("turn-1", second, [4]int{30, 14, 13, 7}),
+		}},
+		{"resumed thread", []string{
+			codexharnessTokens("turn-1", first, [4]int{1010, 904, 104, 52}),
+			codexharnessTokens("turn-1", second, [4]int{1030, 914, 113, 57}),
+		}},
+		{"resumed thread that replays its last turn", []string{
+			codexharnessTokens("turn-0", [4]int{500, 400, 50, 25}, [4]int{1000, 900, 100, 50}),
+			codexharnessTokens("turn-1", first, [4]int{1010, 904, 104, 52}),
+			codexharnessTokens("turn-1", second, [4]int{1030, 914, 113, 57}),
+		}},
+		{"counter reset between calls", []string{
+			codexharnessTokens("turn-1", first, [4]int{1010, 904, 104, 52}),
+			codexharnessTokens("turn-1", second, second),
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			events, err := codexharnessTurnEvents(t, service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1"}, "Codex", "thread-1",
+				append(test.notifications, `{"method":"turn/completed","params":{"turn":{"id":"turn-1","status":"completed"}}}`)...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			completed := events[len(events)-1]
+			usage, ok := service.ParseUsage(completed.Usage)
+			if completed.Type != service.EventRunCompleted || !ok {
+				t.Fatalf("last event = %+v", completed)
+			}
+			// 30 input tokens, 14 of them cached, and 13 output tokens, 7 of
+			// them reasoning: 43 in all.
+			if usage.InputTokens != 16 || usage.CacheReadTokens != 14 || usage.OutputTokens != 13 || usage.ReasoningTokens != 7 || usage.TotalTokens() != 43 {
+				t.Fatalf("usage = %+v (total %d)", usage, usage.TotalTokens())
+			}
+			if completed.ContextTokens != 29 {
+				t.Fatalf("context = %d, want the last call's 29", completed.ContextTokens)
+			}
+		})
 	}
 }
 

@@ -20,7 +20,7 @@ type runEventRelay struct {
 	ctx           context.Context
 	chatID        chat.ID
 	providerID    harnessservice.ProviderID
-	ledger        ledgerRun
+	account       *runAccount
 	emit          func(ChatEvent)
 	notification  notificationSummaryFilter
 	terminalSeen  bool
@@ -54,7 +54,7 @@ func (r *runEventRelay) forward(ev harnessservice.Event) {
 		}
 	}
 	r.emitAgentEvent(ev, r.emit)
-	r.meter.recordRunUsage(r.ctx, r.ledger, ev)
+	r.account.observe(r.ctx, ev)
 	r.meter.recordQuota(r.ctx, ev)
 }
 

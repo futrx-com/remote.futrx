@@ -150,6 +150,22 @@ func TestUsageRecordsParsesQuery(t *testing.T) {
 		}
 	}
 
+	match := usage.Record{At: ms(2, 9), ProjectID: "aaaa1111", ChatID: "abcd", Provider: "codex", Model: "gpt", AccountID: "work", RunID: "run-1"}
+	repo.records = append(repo.records, match)
+	filters := "/api/usage/records?from=1&projectId=aaaa1111&chatId=abcd&provider=codex&model=gpt&accountId=work&runId=run-1"
+	for _, target := range []string{filters, strings.Replace(filters, "provider=codex", "provider=claude", 1), strings.Replace(filters, "model=gpt", "model=x", 1),
+		strings.Replace(filters, "accountId=work", "accountId=x", 1), strings.Replace(filters, "runId=run-1", "runId=x", 1)} {
+		want := 0
+		if target == filters {
+			want = 1
+		}
+		var page service.RecordPage
+		decodeBody(t, serveUsage(newTestHandler(repo), http.MethodGet, target, ""), &page)
+		if len(page.Records) != want {
+			t.Fatalf("%s = %+v, want %d", target, page.Records, want)
+		}
+	}
+
 	if recorder := serveUsage(newTestHandler(repo), http.MethodGet, "/api/usage/records?limit=-1", ""); recorder.Code != http.StatusBadRequest {
 		t.Fatalf("negative limit status = %d, want 400", recorder.Code)
 	}

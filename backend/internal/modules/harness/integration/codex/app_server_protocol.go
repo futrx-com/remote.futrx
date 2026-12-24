@@ -174,14 +174,16 @@ type appServerItemParams struct {
 
 // appServerTokenUsageParams holds the params of thread/tokenUsage/updated.
 type appServerTokenUsageParams struct {
+	TurnID     string                      `json:"turnId"`
 	TokenUsage appServerTokenUsageSnapshot `json:"tokenUsage"`
 }
 
 // appServerTokenUsageSnapshot is the tokenUsage object of
-// thread/tokenUsage/updated. Only its last breakdown is decoded; the running
-// total is ignored.
+// thread/tokenUsage/updated: the last model call, and the running total of
+// the whole thread, which includes the turns before this run.
 type appServerTokenUsageSnapshot struct {
-	Last appServerTokenUsage `json:"last"`
+	Last  *appServerTokenUsage `json:"last"`
+	Total *appServerTokenUsage `json:"total"`
 }
 
 // appServerTokenUsage is one token count breakdown as Codex reports it.
@@ -284,6 +286,30 @@ func (item *appServerItem) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// plus returns the sum of two breakdowns.
+func (usage appServerTokenUsage) plus(other appServerTokenUsage) appServerTokenUsage {
+	usage.InputTokens += other.InputTokens
+	usage.CachedInputTokens += other.CachedInputTokens
+	usage.CacheWriteInputTokens += other.CacheWriteInputTokens
+	usage.OutputTokens += other.OutputTokens
+	usage.ReasoningOutputTokens += other.ReasoningOutputTokens
+	return usage
+}
+
+// since returns what a running total grew by after earlier, or reports false
+// when the counter was reset in between.
+func (usage appServerTokenUsage) since(earlier appServerTokenUsage) (appServerTokenUsage, bool) {
+	grown := appServerTokenUsage{
+		InputTokens:           usage.InputTokens - earlier.InputTokens,
+		CachedInputTokens:     usage.CachedInputTokens - earlier.CachedInputTokens,
+		CacheWriteInputTokens: usage.CacheWriteInputTokens - earlier.CacheWriteInputTokens,
+		OutputTokens:          usage.OutputTokens - earlier.OutputTokens,
+		ReasoningOutputTokens: usage.ReasoningOutputTokens - earlier.ReasoningOutputTokens,
+	}
+	lowest := min(grown.InputTokens, grown.CachedInputTokens, grown.CacheWriteInputTokens, grown.OutputTokens, grown.ReasoningOutputTokens)
+	return grown, lowest >= 0
+}
+
 // normalized converts the breakdown into the shared usage contract for model,
 // splitting Codex's inclusive input count into disjoint cache-read,
 // cache-write, and uncached buckets, and returns it as an event usage payload
@@ -295,6 +321,7 @@ func (usage appServerTokenUsage) normalized(model string) json.RawMessage {
 		CacheReadTokens:  usage.CachedInputTokens,
 		CacheWriteTokens: usage.CacheWriteInputTokens,
 		ReasoningTokens:  usage.ReasoningOutputTokens,
+		TokensReported:   true,
 		Model:            model,
 	}).Raw()
 }

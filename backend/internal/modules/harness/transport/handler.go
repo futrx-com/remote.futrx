@@ -68,6 +68,7 @@ type Capabilities interface {
 type Quota interface {
 	Refresh(ctx context.Context)
 	View() []quota.AccountView
+	History(ctx context.Context, query quota.HistoryQuery, allowed quota.AccountFilter) (quota.HistoryPage, error)
 }
 
 // Config says how the server authenticates.

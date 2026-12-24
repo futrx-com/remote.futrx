@@ -19,6 +19,7 @@ type transportQuota struct {
 	accounts  []quota.AccountView
 	refreshes int
 	views     int
+	queries   []quota.HistoryQuery
 }
 
 // Refresh counts the call.
@@ -33,6 +34,56 @@ func (s *transportQuota) View() []quota.AccountView {
 	}
 	s.views++
 	return s.accounts
+}
+
+// History remembers the query and refuses an inverted window.
+func (s *transportQuota) History(_ context.Context, query quota.HistoryQuery, _ quota.AccountFilter) (quota.HistoryPage, error) {
+	s.queries = append(s.queries, query)
+	if query.To != 0 && query.From > query.To {
+		return quota.HistoryPage{}, quota.ErrInvalidHistoryQuery
+	}
+	return quota.HistoryPage{Readings: []quota.QuotaReading{}}, nil
+}
+
+func TestTransportQuotaHistoryReadsItsQueryAndAsksNoProvider(t *testing.T) {
+	member := &coreaccess.Caller{Email: "member@example.com"}
+	for _, test := range []struct {
+		name, method, query string
+		caller              *coreaccess.Caller
+		status              int
+	}{
+		{"filters", http.MethodGet, "?provider=codex&accountId=work&runId=r1&from=5&to=9&limit=3&cursor=6", member, 200},
+		{"nobody signed in", http.MethodGet, "", nil, 401},
+		{"method", http.MethodPost, "", member, 405},
+		{"bad time", http.MethodGet, "?from=yesterday", member, 400},
+		{"negative limit", http.MethodGet, "?limit=-1", member, 400},
+		{"inverted window", http.MethodGet, "?from=9&to=5", member, 400},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service := &transportQuota{}
+			mux := http.NewServeMux()
+			transport.New(transport.Services{Quota: service}, transport.Config{}).RegisterRoutes(mux)
+			request := httptest.NewRequest(test.method, "/api/agent-quota/history"+test.query, nil)
+			if test.caller != nil {
+				request = request.WithContext(coretransport.WithCaller(request.Context(), *test.caller))
+			}
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, request)
+			if response.Code != test.status {
+				t.Fatalf("status = %d %s; want %d", response.Code, response.Body, test.status)
+			}
+			if service.refreshes != 0 {
+				t.Fatal("reading the history asked the providers")
+			}
+			if test.status != 200 {
+				return
+			}
+			want := quota.HistoryQuery{Provider: "codex", AccountID: "work", RunID: "r1", From: 5, To: 9, Limit: 3, Cursor: "6"}
+			if len(service.queries) != 1 || service.queries[0] != want || response.Body.String() != "{\"readings\":[]}\n" {
+				t.Fatalf("queries = %+v, body = %s", service.queries, response.Body)
+			}
+		})
+	}
 }
 
 func TestTransportQuotaResponseAndGuards(t *testing.T) {

@@ -37,7 +37,10 @@ type Repository interface {
 	Save(ctx context.Context, readings []AccountQuota) error
 }
 
-var _ Repository = (*storage.QuotaStore)(nil)
+var (
+	_ Repository        = (*storage.QuotaStore)(nil)
+	_ HistoryRepository = (*storage.QuotaStore)(nil)
+)
 
 // Service composes the durable account readings with their live refresh
 // lifecycle. Each collaborator owns its own synchronization.
@@ -103,6 +106,31 @@ func (s *Service) Refresh(ctx context.Context) {
 		return
 	}
 	s.refresher.refresh(ctx)
+}
+
+// WatchRun files the readings known when a run starts and ends under runID.
+// Call the returned function when the run ends, with the account it used. It
+// starts no provider read, so each reading says when it was measured. The
+// plan is shared with every other run and device using the account, so the
+// difference between them is not what the run consumed.
+func (s *Service) WatchRun(provider service.ProviderID, runID string) func(ctx context.Context, accountID string) {
+	if s == nil {
+		return func(context.Context, string) {}
+	}
+	return s.readings.watchRun(provider, runID)
+}
+
+// History returns a page of past readings of the accounts allowed accepts,
+// newest first. It reads what was stored and asks no provider.
+func (s *Service) History(ctx context.Context, query HistoryQuery, allowed AccountFilter) (HistoryPage, error) {
+	if s == nil || s.readings.history == nil {
+		return HistoryPage{Readings: []QuotaReading{}}, nil
+	}
+	query, offset, err := query.normalized(s.refresher.now())
+	if err != nil {
+		return HistoryPage{}, err
+	}
+	return query.page(ctx, s.readings.history, offset, allowed)
 }
 
 // View lists every account with a reading or a failed read, by provider and

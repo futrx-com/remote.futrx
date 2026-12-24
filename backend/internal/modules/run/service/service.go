@@ -82,8 +82,8 @@ type AccountAccess interface {
 	Resolve(context.Context, harnessservice.ProviderID, string) (string, error)
 }
 
-// UsageRecorder receives one entry per completed agent run. It is the only
-// thing the run service knows about token accounting; pricing, storage and
+// UsageRecorder receives one entry per agent run, however it ended. It is the
+// only thing the run service knows about token accounting; pricing, storage and
 // aggregation all live in the usage service.
 type UsageRecorder interface {
 	RecordRun(ctx context.Context, event usageservice.RunEvent)
@@ -96,6 +96,9 @@ type UsageRecorder interface {
 // dashboard has no plan card, which is the behaviour before this existed.
 type QuotaRecorder interface {
 	Record(ctx context.Context, provider harnessservice.ProviderID, accountID string, quota harnessservice.Quota)
+	// WatchRun links the readings known when a run starts to those known when
+	// it calls the returned function, with the account the run used.
+	WatchRun(provider harnessservice.ProviderID, runID string) func(ctx context.Context, accountID string)
 }
 
 // StartGate blocks new agent runs while an external host job owns the
@@ -178,7 +181,7 @@ func WithApplicationToolIssuer(issuer ApplicationToolIssuer) Option {
 	}
 }
 
-// WithUsageRecorder installs the recipient of completed runs' usage.
+// WithUsageRecorder installs the recipient of each run's usage.
 func WithUsageRecorder(recorder UsageRecorder) Option {
 	return func(service *Service) {
 		service.meter.usage = recorder
@@ -536,6 +539,7 @@ func (s *Service) runPromptAs(
 
 	ledger := ledgerRun{
 		runID:                ledgerRunID,
+		accountID:            meta.AccountID,
 		chatID:               id,
 		projectID:            string(meta.ProjectID),
 		userEmail:            input.Actor.Email,
@@ -544,13 +548,14 @@ func (s *Service) runPromptAs(
 		applicationRequestID: input.ApplicationRequestID,
 	}
 
+	account := &runAccount{meter: s.meter, run: ledger, provider: providerID}
 	attempt := providerAttempt{
 		service:  s,
 		handoff:  s.compactions.NewHandoff(s.meter.handoffUsage(ledger)),
 		provider: provider,
 		input:    input,
 		meta:     meta,
-		ledger:   ledger,
+		account:  account,
 		request: harnessservice.RunRequest{
 			Provider:             providerID,
 			AccountID:            meta.AccountID,
@@ -577,7 +582,21 @@ func (s *Service) runPromptAs(
 		},
 	}
 
+	fileQuota := func(context.Context, string) {}
+	if s.meter.quota != nil {
+		fileQuota = s.meter.quota.WatchRun(providerID, ledgerRunID)
+	}
+	ranProvider := false
+	defer func() {
+		// A message Remote refused before starting the CLI spent nothing.
+		if ranProvider {
+			account.finish(ctx, emit)
+			fileQuota(context.WithoutCancel(ctx), account.run.accountID)
+		}
+	}()
+
 	err = attempt.execute(ctx, prepared, emit)
+	ranProvider = attempt.started
 	var useFreshReceiver bool
 	for {
 		missing := errors.Is(err, harnessservice.ErrSessionNotFound) || errors.Is(err, harnessservice.ErrNativeCheckpointUnavailable)
@@ -624,6 +643,7 @@ func (s *Service) runPromptAs(
 			attempt.request.NativeConversationID = prepared.NativeConversationID
 		}
 		err = attempt.execute(ctx, prepared, emit)
+		ranProvider = ranProvider || attempt.started
 	}
 	// Once the run is stopped, whatever its provider reports is the stop's
 	// doing: a cancellation, or a command the stop killed.

@@ -280,3 +280,64 @@ func TestClaudeProtocolFollowUpStartsBeforeText(t *testing.T) {
 		t.Fatalf("repeated status opened another turn: %+v", events)
 	}
 }
+
+// claudeUsage returns the last usage the events report, and how many did.
+func claudeUsage(t *testing.T, events []adapter.Event) (service.Usage, int) {
+	t.Helper()
+	var usage service.Usage
+	reports := 0
+	for _, event := range claudeContents(events) {
+		if event.Type != service.EventUsageUpdated {
+			continue
+		}
+		var ok bool
+		if usage, ok = service.ParseUsage(event.Usage); !ok {
+			t.Fatalf("usage event without usage: %+v", event)
+		}
+		reports++
+	}
+	return usage, reports
+}
+
+// An interrupted turn gets no result line, so what its messages reported is
+// all that is known. Each line of a message repeats the message's usage.
+func TestClaudeProtocolCountsEachMessageOnceWhileATurnRuns(t *testing.T) {
+	decoder := claudeNewDecoder(t, service.RunRequest{ConversationID: "chat-1", Model: "sonnet"})
+	var events []adapter.Event
+	for _, line := range []string{
+		`{"type":"stream_event","event":{"type":"message_start","message":{"id":"m1"}}}`,
+		`{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":10,"cache_read_input_tokens":5,"output_tokens":1},"content":[{"type":"text","text":"a"}]}}`,
+		`{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":10,"cache_read_input_tokens":5,"output_tokens":1},"content":[{"type":"tool_use","id":"t","name":"Read"}]}}`,
+		`{"type":"stream_event","event":{"type":"message_delta","usage":{"output_tokens":20}}}`,
+		`{"type":"stream_event","event":{"type":"message_stop"}}`,
+		`{"type":"assistant","parent_tool_use_id":"t","message":{"id":"m2","usage":{"input_tokens":100,"output_tokens":7},"content":[]}}`,
+	} {
+		events = append(events, decoder.decode(line)...)
+	}
+	usage, reports := claudeUsage(t, events)
+	if usage.InputTokens != 110 || usage.CacheReadTokens != 5 || usage.OutputTokens != 27 || usage.Model != "sonnet" {
+		t.Fatalf("usage = %+v", usage)
+	}
+	if reports != 3 {
+		t.Fatalf("usage reports = %d, want one per change", reports)
+	}
+
+	failed := decoder.decode(`{"type":"result","is_error":true,"result":"boom","usage":{"input_tokens":0,"output_tokens":0}}`)
+	if got := failed[len(failed)-1].Usage; got == nil || got.TotalTokens() != 142 {
+		t.Fatalf("failed turn usage = %+v", got)
+	}
+	// The next turn of the process starts from nothing.
+	next := decoder.decode(`{"type":"result","is_error":true,"result":"boom"}`)
+	if got := next[len(next)-1].Usage; got == nil || got.TokensReported {
+		t.Fatalf("next turn usage = %+v", got)
+	}
+}
+
+func TestClaudeProtocolResultReplacesWhatMessagesReported(t *testing.T) {
+	decoder := claudeNewDecoder(t, service.RunRequest{})
+	decoder.decode(`{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":1},"content":[]}}`)
+	events := decoder.decode(`{"type":"result","usage":{"input_tokens":10,"output_tokens":20}}`)
+	if got := events[len(events)-1].Usage; got.InputTokens != 10 || got.OutputTokens != 20 {
+		t.Fatalf("usage = %+v", got)
+	}
+}

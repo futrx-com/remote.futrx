@@ -457,7 +457,7 @@ func (p *protocol) turnStarted(raw json.RawMessage) {
 		p.fail(nil, p.label+" app-server returned a turn without an id")
 		return
 	}
-	p.turnID = result.Turn.ID
+	p.turnID, p.parser.turnID = result.Turn.ID, result.Turn.ID
 	if p.req.TrackInputAcceptance {
 		p.content(service.Event{
 			T: time.Now().UnixMilli(), Type: service.EventInputAccepted, Provider: p.req.Provider,

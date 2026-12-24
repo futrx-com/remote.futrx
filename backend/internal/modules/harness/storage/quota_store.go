@@ -1,20 +1,24 @@
 package storage
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+	"time"
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 )
 
 // QuotaStore keeps the last subscription-quota reading from each provider
-// account in harness.QuotaFile in the data directory.
+// account in harness.QuotaFile in the data directory, and the history of
+// readings in harness.QuotaHistoryDir.
 //
 // The file is written with corestorage.FileMode like the other settings
 // files, though it holds no secret: a percentage, a reset time, and an
@@ -24,6 +28,8 @@ import (
 type QuotaStore struct {
 	root string
 	mu   sync.Mutex
+	// historyMu serializes appends to the history with reads of it.
+	historyMu sync.RWMutex
 }
 
 // quotaDocument is the content of harness.QuotaFile. A file written before
@@ -86,6 +92,87 @@ func (s *QuotaStore) Save(ctx context.Context, readings []harness.AccountQuota) 
 	})
 	if err != nil {
 		return fmt.Errorf("save agent quota: %w", err)
+	}
+	return nil
+}
+
+// AppendHistory adds readings to the history file of the current UTC month,
+// creating the folder on first use.
+func (s *QuotaStore) AppendHistory(ctx context.Context, readings []harness.QuotaReading) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	var lines []byte
+	for _, reading := range readings {
+		line, err := json.Marshal(reading)
+		if err != nil {
+			return fmt.Errorf("encode quota reading: %w", err)
+		}
+		lines = append(append(lines, line...), '\n')
+	}
+
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+	dir := filepath.Join(s.root, harness.QuotaHistoryDir)
+	if err := os.MkdirAll(dir, corestorage.DirMode); err != nil {
+		return fmt.Errorf("create quota history folder: %w", err)
+	}
+	name := time.Now().UTC().Format("2006-01") + ".jsonl"
+	file, err := os.OpenFile(filepath.Join(dir, name), os.O_APPEND|os.O_CREATE|os.O_WRONLY, corestorage.FileMode)
+	if err != nil {
+		return fmt.Errorf("open quota history: %w", err)
+	}
+	defer file.Close()
+	if _, err := file.Write(lines); err != nil {
+		return fmt.Errorf("append quota history: %w", err)
+	}
+	return nil
+}
+
+// ScanHistory visits every reading measured in [from, to], oldest file first.
+// A line cut short by a crash is skipped.
+func (s *QuotaStore) ScanHistory(ctx context.Context, from, to int64, visit func(harness.QuotaReading)) error {
+	s.historyMu.RLock()
+	defer s.historyMu.RUnlock()
+	names, err := filepath.Glob(filepath.Join(s.root, harness.QuotaHistoryDir, "*.jsonl"))
+	if err != nil {
+		return fmt.Errorf("list quota history: %w", err)
+	}
+	for _, name := range names {
+		// A file can hold readings older than its month, which a run repeats,
+		// but none newer: one that ended before the window has none of it.
+		if month, err := time.Parse("2006-01", strings.TrimSuffix(filepath.Base(name), ".jsonl")); err != nil || month.AddDate(0, 1, 0).UnixMilli() <= from {
+			continue
+		}
+		if err := scanHistoryFile(ctx, name, from, to, visit); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// scanHistoryFile visits the readings of one history file measured in
+// [from, to].
+func scanHistoryFile(ctx context.Context, name string, from, to int64, visit func(harness.QuotaReading)) error {
+	file, err := os.Open(name)
+	if err != nil {
+		return fmt.Errorf("open quota history: %w", err)
+	}
+	defer file.Close()
+	lines := bufio.NewScanner(file)
+	lines.Buffer(nil, harness.QuotaHistoryLineMax)
+	for lines.Scan() {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		var reading harness.QuotaReading
+		if json.Unmarshal(lines.Bytes(), &reading) != nil || reading.MeasuredAt < from || reading.MeasuredAt > to {
+			continue
+		}
+		visit(reading)
+	}
+	if err := lines.Err(); err != nil {
+		return fmt.Errorf("read quota history: %w", err)
 	}
 	return nil
 }

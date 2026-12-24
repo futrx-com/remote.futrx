@@ -101,6 +101,9 @@ const (
 	QuotaWindowSession QuotaWindow = "session"
 	// QuotaWindowWeekly is the long one.
 	QuotaWindowWeekly QuotaWindow = "weekly"
+	// QuotaCredits is the account's credit balance, which is not a window
+	// but is read, stored, and permitted like one.
+	QuotaCredits QuotaWindow = "credits"
 )
 
 // UsageSchemaVersion identifies the disjoint token-bucket contract emitted by

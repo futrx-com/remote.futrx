@@ -17,16 +17,33 @@ type RebuildResult struct {
 	PreservedActors int      `json:"preservedActors"`
 }
 
-// recordFromChatEvent maps one persisted `complete` event onto a ledger
-// record. Only completed runs are counted; a failed run bills nothing the
-// platform can observe.
+// endStatus returns how the run ended that event closes, or "" for an event
+// that closes none. A completed run ends with a `complete` event, and any
+// other with a `usage_update` that carries its status. Runs that failed before
+// those were written cannot be told from ones that never started, and are left
+// out.
+func endStatus(event chat.Event) string {
+	switch {
+	case event.Type == "complete" && event.Status == usage.StatusFailed:
+		return usage.StatusFailed
+	case event.Type == "complete":
+		return usage.StatusSucceeded
+	case event.Type == "usage_update" && (event.Status == usage.StatusFailed || event.Status == usage.StatusInterrupted):
+		return event.Status
+	}
+	return ""
+}
+
+// recordFromChatEvent maps the persisted event that closes a run onto a
+// ledger record.
 func recordFromChatEvent(
 	meta chat.Meta,
 	event chat.Event,
 	slugs map[string]string,
 	prices usage.PriceTable,
 ) (usage.Record, bool) {
-	if event.Type != "complete" || event.T <= 0 {
+	status := endStatus(event)
+	if status == "" || event.T <= 0 {
 		return usage.Record{}, false
 	}
 	provider := strings.TrimSpace(string(event.Provider))
@@ -43,6 +60,9 @@ func recordFromChatEvent(
 	}
 	model := strings.TrimSpace(parsed.Model)
 	if model == "" {
+		model = strings.TrimSpace(event.Model)
+	}
+	if model == "" {
 		model = strings.TrimSpace(meta.Model)
 	}
 
@@ -51,6 +71,9 @@ func recordFromChatEvent(
 		ProjectID:            string(meta.ProjectID),
 		ProjectSlug:          slugs[string(meta.ProjectID)],
 		ChatID:               string(meta.ID),
+		Status:               status,
+		AccountID:            event.AccountID,
+		TokensReported:       parsed.TokensReported,
 		RunID:                fmt.Sprintf("%s-%d", meta.ID, event.Seq),
 		UserEmail:            event.UserEmail,
 		ApplicationID:        event.ApplicationID,

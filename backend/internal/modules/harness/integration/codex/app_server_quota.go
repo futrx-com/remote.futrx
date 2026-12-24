@@ -23,11 +23,20 @@ type appServerRateLimits struct {
 }
 
 // appServerRateLimitSnapshot is one product's rate-limit bucket: its limit ID
-// ("codex" for the Codex subscription) and up to two usage windows.
+// ("codex" for the Codex subscription), up to two usage windows, and the
+// account's credits.
 type appServerRateLimitSnapshot struct {
+	Credits   *appServerCredits         `json:"credits"`
 	LimitID   string                    `json:"limitId"`
 	Primary   *appServerRateLimitWindow `json:"primary"`
 	Secondary *appServerRateLimitWindow `json:"secondary"`
+}
+
+// appServerCredits is the account's credit balance, a decimal string that is
+// null when the server does not know it.
+type appServerCredits struct {
+	Balance   *string `json:"balance"`
+	Unlimited bool    `json:"unlimited"`
 }
 
 // appServerRateLimitWindow is one rate-limit window: the percentage used, its
@@ -38,8 +47,8 @@ type appServerRateLimitWindow struct {
 	ResetsAt           *int64   `json:"resetsAt"`
 }
 
-// RateLimitQuotas reads the Codex subscription's windows from an
-// account/rateLimits notification or read response. A window is recognized
+// RateLimitQuotas reads the Codex subscription's windows and credit balance
+// from an account/rateLimits notification or read response. A window is recognized
 // by its five-hour or seven-day duration, and other products are ignored.
 func RateLimitQuotas(raw json.RawMessage, now int64) []service.Quota {
 	var limits appServerRateLimits
@@ -84,6 +93,13 @@ func RateLimitQuotas(raw json.RawMessage, now int64) []service.Quota {
 		if quota, exists := windows[window]; exists {
 			readings = append(readings, quota)
 		}
+	}
+	if credits := snapshot.Credits; credits != nil && (credits.Unlimited || credits.Balance != nil) {
+		reading := service.Quota{Window: service.QuotaCredits, Unlimited: credits.Unlimited, MeasuredAt: now}
+		if credits.Balance != nil {
+			reading.Balance = *credits.Balance
+		}
+		readings = append(readings, reading)
 	}
 	return readings
 }

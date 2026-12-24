@@ -24,8 +24,13 @@ type protocol struct {
 	sawInputAcceptance bool
 	messageUUID        string
 	streamMessageID    string
-	checkpoint         string
-	contextTokens      int64
+	// messages holds the usage of each API message of the current turn, and
+	// observed their sum: what an interrupted turn, which gets no result
+	// line, is known to have spent.
+	messages      map[string]service.Usage
+	observed      service.Usage
+	checkpoint    string
+	contextTokens int64
 	// assistantError is the error code of the last main-thread assistant
 	// message, which explains a failed result that follows it.
 	assistantError string
@@ -75,7 +80,8 @@ type streamInner struct {
 	Message struct {
 		ID string `json:"id"`
 	} `json:"message,omitempty"`
-	Type  string `json:"type"`
+	Usage json.RawMessage `json:"usage,omitempty"`
+	Type  string          `json:"type"`
 	Delta struct {
 		Type string `json:"type,omitempty"`
 		Text string `json:"text,omitempty"`
@@ -84,6 +90,7 @@ type streamInner struct {
 
 // message is the API message an assistant or user line carries.
 type message struct {
+	ID         string          `json:"id,omitempty"`
 	Usage      json.RawMessage `json:"usage,omitempty"`
 	Content    []contentBlock  `json:"content,omitempty"`
 	StopReason string          `json:"stop_reason,omitempty"`
@@ -156,14 +163,50 @@ func (p *protocol) Send(adapter.Input) (adapter.Output, error) {
 
 // usage folds a result line into the shared usage shape, with the model
 // last seen. Claude prices a turn itself: its total_cost_usd is
-// authoritative and must never be replaced by an estimate downstream.
+// authoritative and must never be replaced by an estimate downstream. A
+// failed turn's result can count no tokens; what its messages reported is
+// used then.
 func (p *protocol) usage(raw streamMsg) service.Usage {
 	usage := service.Usage{CostUSD: raw.TotalCostUSD, DurationMs: raw.DurationMs, Turns: raw.NumTurns, Model: p.model}
-	if parsed, ok := service.ParseUsage(raw.Usage); ok {
-		usage.InputTokens, usage.OutputTokens = parsed.InputTokens, parsed.OutputTokens
-		usage.CacheReadTokens, usage.CacheWriteTokens = parsed.CacheReadTokens, parsed.CacheWriteTokens
+	parsed, _ := service.ParseUsage(raw.Usage)
+	if parsed.TotalTokens() == 0 && p.observed.TokensReported {
+		parsed = p.observed
 	}
+	usage.TokensReported = parsed.TokensReported
+	usage.InputTokens, usage.OutputTokens = parsed.InputTokens, parsed.OutputTokens
+	usage.CacheReadTokens, usage.CacheWriteTokens = parsed.CacheReadTokens, parsed.CacheWriteTokens
 	return usage
+}
+
+// observe takes the usage reported for one API message and reports whether
+// the turn's sum changed. Claude repeats a message's usage on each of its
+// lines, and its counts only grow, so the highest of each is the message's.
+func (p *protocol) observe(messageID string, raw json.RawMessage) bool {
+	usage, ok := service.ParseUsage(raw)
+	if !ok || !usage.TokensReported || messageID == "" {
+		return false
+	}
+	seen := p.messages[messageID]
+	next := service.Usage{
+		TokensReported:   true,
+		InputTokens:      max(seen.InputTokens, usage.InputTokens),
+		OutputTokens:     max(seen.OutputTokens, usage.OutputTokens),
+		CacheReadTokens:  max(seen.CacheReadTokens, usage.CacheReadTokens),
+		CacheWriteTokens: max(seen.CacheWriteTokens, usage.CacheWriteTokens),
+	}
+	if next == seen {
+		return false
+	}
+	if p.messages == nil {
+		p.messages = map[string]service.Usage{}
+	}
+	p.messages[messageID] = next
+	p.observed.TokensReported, p.observed.Model = true, p.model
+	p.observed.InputTokens += next.InputTokens - seen.InputTokens
+	p.observed.OutputTokens += next.OutputTokens - seen.OutputTokens
+	p.observed.CacheReadTokens += next.CacheReadTokens - seen.CacheReadTokens
+	p.observed.CacheWriteTokens += next.CacheWriteTokens - seen.CacheWriteTokens
+	return true
 }
 
 // decode appends the events of the line.
@@ -220,6 +263,8 @@ func (d *decoding) streamEvent() {
 	switch inner.Type {
 	case "message_start":
 		p.streamMessageID = inner.Message.ID
+	case "message_delta":
+		d.messageUsage(p.streamMessageID, inner.Usage)
 	case "message_stop":
 		p.streamMessageID = ""
 	case "content_block_delta":
@@ -255,6 +300,7 @@ func (d *decoding) assistant() {
 	if json.Unmarshal(raw.Message, &msg) != nil {
 		return
 	}
+	d.messageUsage(msg.ID, msg.Usage)
 	if raw.ParentToolUseID == "" {
 		p.contextTokens = 0
 		if usage, ok := service.ParseUsage(msg.Usage); ok && usage.InputTokens+usage.CacheReadTokens+usage.CacheWriteTokens > 0 {
@@ -318,6 +364,7 @@ func (d *decoding) result() {
 		return
 	}
 	usage := p.usage(raw)
+	p.messages, p.observed = nil, service.Usage{}
 	if !raw.IsError {
 		p.betweenTurns = true
 		d.events = append(d.events, adapter.Event{
@@ -335,6 +382,16 @@ func (d *decoding) result() {
 		failure.Err = adapter.ErrRateLimited
 	}
 	d.events = append(d.events, failure)
+}
+
+// messageUsage emits what the turn has spent so far when a message's usage
+// changes it, without repeating the line, which its content already keeps.
+func (d *decoding) messageUsage(messageID string, raw json.RawMessage) {
+	if d.protocol.observe(messageID, raw) {
+		d.content(service.EventUsageUpdated, func(e *service.Event) {
+			e.Raw, e.Native, e.Usage = nil, nil, d.protocol.observed.Raw()
+		})
+	}
 }
 
 // content appends a chat event of kind, stamped with the run's provider,

@@ -2,10 +2,9 @@ package service
 
 import "encoding/json"
 
-// Usage is the provider-neutral token/cost payload carried by
-// EventRunCompleted (and EventRunFailed when the CLI still reported a
-// partial turn). Provider adapters translate their native shape into this
-// one so downstream consumers — the chat UI, the usage ledger, and the
+// Usage is the provider-neutral token/cost payload of one run so far,
+// carried by EventUsageUpdated and by the event that ends the run. Provider
+// adapters translate their native shape into this one so downstream consumers — the chat UI, the usage ledger, and the
 // offline rebuild that re-reads persisted chat events — never have to know
 // which CLI produced a run.
 //
@@ -14,6 +13,9 @@ import "encoding/json"
 // logs and already understood by the frontend projector.
 type Usage struct {
 	SchemaVersion int `json:"schema_version,omitempty"`
+	// TokensReported says the provider sent token counts, so zero counts are
+	// a measurement. Without it they mean the provider said nothing.
+	TokensReported bool `json:"tokens_reported,omitempty"`
 	// InputTokens is uncached input. InputTokens, CacheReadTokens, and
 	// CacheWriteTokens are mutually exclusive buckets. Provider adapters whose
 	// native input count includes cache activity must call
@@ -35,15 +37,16 @@ type Usage struct {
 // provider-native aliases we have observed on the wire.
 type usageWire struct {
 	SchemaVersion         int      `json:"schema_version"`
-	InputTokens           int64    `json:"input_tokens"`
-	OutputTokens          int64    `json:"output_tokens"`
-	CacheReadTokens       int64    `json:"cache_read_input_tokens"`
-	CacheWriteTokens      int64    `json:"cache_creation_input_tokens"`
+	TokensReported        bool     `json:"tokens_reported"`
+	InputTokens           *int64   `json:"input_tokens"`
+	OutputTokens          *int64   `json:"output_tokens"`
+	CacheReadTokens       *int64   `json:"cache_read_input_tokens"`
+	CacheWriteTokens      *int64   `json:"cache_creation_input_tokens"`
 	ReasoningTokens       int64    `json:"reasoning_output_tokens"`
-	CachedInputTokens     int64    `json:"cached_input_tokens"`
-	CacheWriteInputTokens int64    `json:"cache_write_input_tokens"`
-	PromptTokens          int64    `json:"prompt_tokens"`
-	CompletionTokens      int64    `json:"completion_tokens"`
+	CachedInputTokens     *int64   `json:"cached_input_tokens"`
+	CacheWriteInputTokens *int64   `json:"cache_write_input_tokens"`
+	PromptTokens          *int64   `json:"prompt_tokens"`
+	CompletionTokens      *int64   `json:"completion_tokens"`
 	CostUSD               *float64 `json:"total_cost_usd"`
 	DurationMs            int64    `json:"duration_ms"`
 	Turns                 int64    `json:"num_turns"`
@@ -56,7 +59,8 @@ func (u Usage) Empty() bool {
 	return u == Usage{}
 }
 
-// TotalTokens is the billable token count across every bucket.
+// TotalTokens is the billable token count across every bucket. Reasoning
+// tokens are part of the output count and are not added again.
 func (u Usage) TotalTokens() int64 {
 	return u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheWriteTokens
 }
@@ -82,6 +86,8 @@ func (u Usage) Raw() json.RawMessage {
 		return nil
 	}
 	u.SchemaVersion = UsageSchemaVersion
+	// A count above zero shows by itself that tokens were reported.
+	u.TokensReported = u.TokensReported && u.TotalTokens() == 0
 	data, err := json.Marshal(u)
 	if err != nil {
 		return nil
@@ -103,6 +109,7 @@ func ParseUsage(raw json.RawMessage) (Usage, bool) {
 	}
 	usage := Usage{
 		SchemaVersion:    wire.SchemaVersion,
+		TokensReported:   wire.tokensReported(),
 		InputTokens:      firstNonZero(wire.InputTokens, wire.PromptTokens),
 		OutputTokens:     firstNonZero(wire.OutputTokens, wire.CompletionTokens),
 		CacheReadTokens:  firstNonZero(wire.CacheReadTokens, wire.CachedInputTokens),
@@ -119,12 +126,30 @@ func ParseUsage(raw json.RawMessage) (Usage, bool) {
 	return usage, true
 }
 
-// firstNonZero returns the first non-zero value, or 0 when all are zero.
-// ParseUsage uses it to prefer the normalized field over a provider alias.
-func firstNonZero(values ...int64) int64 {
+// tokensReported reports whether the payload carries any token count, even a
+// zero one.
+func (w usageWire) tokensReported() bool {
+	if w.TokensReported {
+		return true
+	}
+	for _, count := range []*int64{
+		w.InputTokens, w.OutputTokens, w.CacheReadTokens, w.CacheWriteTokens,
+		w.CachedInputTokens, w.CacheWriteInputTokens, w.PromptTokens, w.CompletionTokens,
+	} {
+		if count != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// firstNonZero returns the first non-zero value, or 0 when all are zero or
+// missing. ParseUsage uses it to prefer the normalized field over a provider
+// alias.
+func firstNonZero(values ...*int64) int64 {
 	for _, value := range values {
-		if value != 0 {
-			return value
+		if value != nil && *value != 0 {
+			return *value
 		}
 	}
 	return 0

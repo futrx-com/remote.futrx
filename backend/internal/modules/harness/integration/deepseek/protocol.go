@@ -24,7 +24,7 @@ type protocol struct {
 type record struct {
 	Type, Phase, SessionID, Text, CallID, Tool, Status, Result string
 	Input                                                      json.RawMessage
-	Usage                                                      struct{ InputTokens, OutputTokens, CacheReadTokens, CacheWriteTokens, ReasoningTokens int64 }
+	Usage                                                      *struct{ InputTokens, OutputTokens, CacheReadTokens, CacheWriteTokens, ReasoningTokens int64 }
 	Reason                                                     struct {
 		Kind  string
 		Error struct{ Code, Message string }
@@ -74,12 +74,17 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 			p.stepText.Reset()
 		case "step_end":
 			u := r.Usage
+			if u == nil {
+				break
+			}
+			p.usage.TokensReported = true
 			p.usage.InputTokens += u.InputTokens
 			p.usage.OutputTokens += u.OutputTokens
 			p.usage.CacheReadTokens += u.CacheReadTokens
 			p.usage.CacheWriteTokens += u.CacheWriteTokens
 			p.usage.ReasoningTokens += u.ReasoningTokens
 			p.contextTokens = u.InputTokens + u.CacheReadTokens + u.CacheWriteTokens + u.OutputTokens
+			emit(service.Event{Type: service.EventUsageUpdated, Usage: p.usage.Raw()})
 		}
 	case "thinking":
 		emit(service.Event{Type: service.EventReasoningDelta, ItemKind: service.ItemReasoning, Text: r.Text})

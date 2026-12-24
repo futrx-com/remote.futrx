@@ -38,6 +38,13 @@ const (
 	MaxRecordLimit     = 500
 )
 
+// How a recorded run ended. A run recorded before runs had a status has none.
+const (
+	StatusSucceeded   = "succeeded"
+	StatusFailed      = "failed"
+	StatusInterrupted = "interrupted"
+)
+
 // PriceTableVersion is the schema version written to prices.json.
 const PriceTableVersion = 1
 

@@ -3,6 +3,7 @@ package tests
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -137,33 +138,85 @@ func TestStartRecordsOneLedgerEntryPerCompletedRun(t *testing.T) {
 	if event.At == 0 {
 		t.Fatal("run must be timestamped")
 	}
+	if event.Status != "succeeded" {
+		t.Fatalf("status = %q", event.Status)
+	}
 	usage, ok := harnessservice.ParseUsage(event.Usage)
 	if !ok || usage.InputTokens != 120 || usage.CostUSD == nil || *usage.CostUSD != 0.11 {
 		t.Fatalf("usage payload lost: %s", event.Usage)
 	}
 }
 
-// A failed run's token counts are not persisted in the chat event log, so the
-// ledger skips them; otherwise a rebuild could never reproduce the file.
-func TestStartDoesNotRecordFailedRuns(t *testing.T) {
-	ledger := &recordingLedger{}
-	provider := &usageProvider{fail: true, usage: json.RawMessage(`{"input_tokens":9}`)}
-	svc, _, meta := newUsagePromptService(t, provider, ledger)
-
-	handle, err := svc.Start(service.StartInput{
-		ChatID:        meta.ID,
-		Prompt:        "hello",
-		Actor:         service.Actor{Email: "member@example.com"},
-		ParentContext: context.Background(),
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
+// A run that does not complete is recorded once, with its status and the last
+// usage its provider reported. The chat keeps the same, so a rebuild can
+// reproduce the entry.
+func TestStartRecordsRunsThatDoNotComplete(t *testing.T) {
+	const reported = `{"input_tokens":9,"output_tokens":4}`
+	update := func(usage string) harnessservice.Event {
+		return harnessservice.Event{Type: harnessservice.EventUsageUpdated, AccountID: "work", Usage: json.RawMessage(usage)}
 	}
-	<-handle.Done
+	for _, test := range []struct {
+		name   string
+		events []harnessservice.Event
+		err    error
+		cancel bool
+		status string
+		usage  string
+	}{
+		{"failure with usage", []harnessservice.Event{update(`{"input_tokens":5}`), {Type: harnessservice.EventRunFailed, Message: "boom", Usage: json.RawMessage(reported)}}, harnessservice.ErrRunFailed, false, "failed", reported},
+		{"failure after repeated totals", []harnessservice.Event{update(`{"input_tokens":5}`), update(reported), update(reported), {Type: harnessservice.EventRunFailed, Message: "boom"}}, harnessservice.ErrRunFailed, false, "failed", reported},
+		{"process that only exits", []harnessservice.Event{update(reported)}, errors.New("exit status 1"), false, "failed", reported},
+		{"failure without usage", nil, errors.New("exit status 1"), false, "failed", ""},
+		{"turn the agent interrupted", []harnessservice.Event{update(reported), {Type: harnessservice.EventRunInterrupted}}, nil, false, "interrupted", reported},
+		{"run the user stopped", []harnessservice.Event{update(reported)}, nil, true, "interrupted", reported},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ledger := &recordingLedger{}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			provider := &endingProvider{scriptedProvider: scriptedProvider{id: harnessservice.ProviderClaude, events: test.events, err: test.err}}
+			if test.cancel {
+				provider.end = cancel
+			}
+			svc, store, meta := newUsagePromptService(t, provider, ledger)
+			handle, err := svc.Start(service.StartInput{ChatID: meta.ID, Prompt: "hello", Actor: service.Actor{Email: "member@example.com"}, ParentContext: ctx}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			<-handle.Done
 
-	if len(ledger.events) != 0 {
-		t.Fatalf("failed run was billed: %+v", ledger.events)
+			if len(ledger.events) != 1 {
+				t.Fatalf("ledger entries = %+v, want 1", ledger.events)
+			}
+			entry := ledger.events[0]
+			if entry.Status != test.status || string(entry.Usage) != test.usage || entry.RunID != handle.TurnID || entry.UserEmail != "member@example.com" {
+				t.Fatalf("entry = %+v (usage %s)", entry, entry.Usage)
+			}
+			if len(test.events) > 0 && entry.AccountID != "work" {
+				t.Fatalf("account = %q", entry.AccountID)
+			}
+			events, _ := store.ReadEvents(context.Background(), meta.ID)
+			last := events[len(events)-1]
+			if last.Type != "usage_update" || last.Status != test.status || string(last.Usage) != test.usage || last.T != entry.At ||
+				last.TurnID != entry.RunID || last.UserEmail != entry.UserEmail || last.AccountID != entry.AccountID || last.Model != entry.Model {
+				t.Fatalf("closing event = %+v; entry = %+v", last, entry)
+			}
+		})
 	}
+}
+
+// endingProvider runs its script and then calls end, if set.
+type endingProvider struct {
+	scriptedProvider
+	end func()
+}
+
+func (p *endingProvider) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+	err := p.scriptedProvider.Run(ctx, req, emit)
+	if p.end != nil {
+		p.end()
+	}
+	return err
 }
 
 // Application turns are billed to their captured owner and retain their origin

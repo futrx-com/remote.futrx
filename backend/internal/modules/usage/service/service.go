@@ -93,8 +93,8 @@ func New(repo Repository, projects ProjectDirectory, chats ChatDirectory) *Servi
 	return &Service{repo: repo, projects: projects, chats: chats}
 }
 
-// RecordRun appends one completed run to the ledger. It never fails a run:
-// persistence problems are logged and swallowed, because losing a usage line
+// RecordRun appends one run to the ledger, however it ended. It never fails a
+// run: persistence problems are logged and swallowed, because losing a usage line
 // must not lose the user's turn.
 func (s *Service) RecordRun(ctx context.Context, event RunEvent) {
 	if s == nil || s.repo == nil {
@@ -249,9 +249,11 @@ func (s *Service) Records(ctx context.Context, caller coreaccess.Caller, query R
 
 	matched := make([]usage.Record, 0, limit)
 	err = s.repo.Scan(ctx, from, to, func(record usage.Record) bool {
-		if !scope.allows(record) || !matchesFilter(record, query.ProjectID, query.ChatID) {
+		if !scope.allows(record) || !query.matches(record) {
 			return true
 		}
+		// Records older than the field show by their counts that they had any.
+		record.TokensReported = record.TokensReported || record.TotalTokens() > 0
 		matched = append(matched, record)
 		return true
 	})
@@ -380,8 +382,8 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 	return result, nil
 }
 
-// recordFromRun maps a completed run onto a ledger record, or reports false
-// when the run names no chat.
+// recordFromRun maps a run onto a ledger record, or reports false when the run
+// names no chat.
 func (s *Service) recordFromRun(ctx context.Context, event RunEvent) (usage.Record, bool) {
 	if strings.TrimSpace(event.ChatID) == "" {
 		return usage.Record{}, false
@@ -401,6 +403,10 @@ func (s *Service) recordFromRun(ctx context.Context, event RunEvent) (usage.Reco
 		ProjectID:            strings.TrimSpace(event.ProjectID),
 		ChatID:               strings.TrimSpace(event.ChatID),
 		RunID:                strings.TrimSpace(event.RunID),
+		ParentRunID:          event.ParentRunID,
+		Status:               event.Status,
+		AccountID:            event.AccountID,
+		TokensReported:       parsed.TokensReported,
 		UserEmail:            strings.ToLower(strings.TrimSpace(event.UserEmail)),
 		ApplicationID:        event.ApplicationID,
 		ApplicationRequestID: event.ApplicationRequestID,

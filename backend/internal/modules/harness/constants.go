@@ -33,6 +33,14 @@ const AccountsFileVersion = 1
 // plan-limit reading of each provider account (mode 0600).
 const QuotaFile = "agent-quota.json"
 
+// QuotaHistoryDir is the folder in the data directory that keeps every
+// changed plan-limit reading, one JSONL file per UTC month (mode 0600).
+const QuotaHistoryDir = "agent-quota-history"
+
+// QuotaHistoryLineMax bounds one line read from the history, so a corrupt
+// file cannot exhaust memory.
+const QuotaHistoryLineMax = 1 << 16
+
 // How long each kind of capability catalog is kept before it is read again,
 // and the limits on reaching a provider's CLI outside a run.
 const (

@@ -114,7 +114,7 @@ func TestPiStreamingAndRetry(t *testing.T) {
 		t.Fatal(e)
 	}
 	out := piDecode(t, p, `{"type":"message_end","message":{"role":"assistant","stopReason":"stop","content":[{"text":"done"}],"usage":{"input":5,"output":2,"cacheRead":3,"totalTokens":10}}}`)
-	if len(out.Events) != 0 {
+	if len(out.Events) != 1 || out.Events[0].Content.Type != service.EventUsageUpdated {
 		t.Fatal("replayed assistant message")
 	}
 	out = piDecode(t, p, `{"type":"agent_settled","aborted":false}`)

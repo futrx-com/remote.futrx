@@ -132,6 +132,10 @@ func (h *Handler) HandleRecords(w http.ResponseWriter, r *http.Request) {
 		To:        to,
 		ProjectID: strings.TrimSpace(query.Get("projectId")),
 		ChatID:    strings.TrimSpace(query.Get("chatId")),
+		Provider:  strings.TrimSpace(query.Get("provider")),
+		Model:     strings.TrimSpace(query.Get("model")),
+		AccountID: strings.TrimSpace(query.Get("accountId")),
+		RunID:     strings.TrimSpace(query.Get("runId")),
 		Limit:     limit,
 		Cursor:    strings.TrimSpace(query.Get("cursor")),
 	})

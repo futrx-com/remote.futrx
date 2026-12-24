@@ -40,9 +40,12 @@ end-to-end flow is in the
   accepted the input, and how it ended, so only an accepted, completed run
   makes a native session resumable. An imported session runs only on the
   account that owns it, proven by the import or by the audit log.
-- Accounting: one usage entry per completed run (and per native compaction
-  that performed inference), and every plan window a provider reports, even
-  from a cancelled run.
+- Accounting: one usage entry per run that started its CLI (and per native
+  compaction that performed inference), and every plan window a provider
+  reports, even from a cancelled run. A run that fails or is interrupted
+  closes with a `usage_update` chat event that has its status and the usage
+  reported so far, so the ledger can be rebuilt from the chat. The plan
+  readings known when a run starts and ends are filed under its ID.
 - The private notification trailer: text between `NotificationSummaryOpen`
   and `NotificationSummaryClose` never reaches the chat; it becomes the
   completion's notification summary, at most `MaxNotificationSummaryBytes`.

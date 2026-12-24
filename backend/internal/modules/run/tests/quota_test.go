@@ -19,6 +19,15 @@ type recordedQuota struct {
 
 type recordingQuota struct {
 	readings []recordedQuota
+	watched  []string
+}
+
+// WatchRun notes the run's start, and its end with the account it used.
+func (r *recordingQuota) WatchRun(provider harnessservice.ProviderID, runID string) func(context.Context, string) {
+	r.watched = append(r.watched, "start "+string(provider)+" "+runID)
+	return func(_ context.Context, accountID string) {
+		r.watched = append(r.watched, "end "+accountID+" "+runID)
+	}
 }
 
 func (r *recordingQuota) Record(ctx context.Context, provider harnessservice.ProviderID, accountID string, quota harnessservice.Quota) {
@@ -58,6 +67,9 @@ func TestStartFilesPlanLimitsUnderTheAccountThatRan(t *testing.T) {
 
 	if len(recorder.readings) != 1 {
 		t.Fatalf("recorded = %+v", recorder.readings)
+	}
+	if len(recorder.watched) != 2 || recorder.watched[0] != "start claude "+handle.TurnID || recorder.watched[1] != "end work "+handle.TurnID {
+		t.Fatalf("watched = %q", recorder.watched)
 	}
 	got := recorder.readings[0]
 	if got.provider != harnessservice.ProviderClaude || got.accountID != "work" || got.quota != reading {

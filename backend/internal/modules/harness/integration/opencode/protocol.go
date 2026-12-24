@@ -38,7 +38,7 @@ type packet struct {
 			CurrentValue string
 		}
 		StopReason string
-		Usage      struct{ InputTokens, OutputTokens, CachedReadTokens, CachedWriteTokens, ThoughtTokens int64 }
+		Usage      *struct{ InputTokens, OutputTokens, CachedReadTokens, CachedWriteTokens, ThoughtTokens int64 }
 	}
 	Params struct {
 		SessionID string
@@ -145,18 +145,22 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 		return p.prompt(), nil
 	case "session/prompt":
 		reason := msg.Result.StopReason
+		usage := service.Usage{Model: p.model}
+		if u := msg.Result.Usage; u != nil {
+			usage = service.NormalizeInclusiveInput(service.Usage{
+				TokensReported: true, Model: p.model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
+				CacheReadTokens: u.CachedReadTokens, CacheWriteTokens: u.CachedWriteTokens, ReasoningTokens: u.ThoughtTokens,
+			})
+		}
 		if reason != "end_turn" && reason != "cancelled" {
 			var err error
 			if reason == "model_context_window_exceeded" {
 				err = service.ErrContextLimit
 			}
-			return failed("OpenCode stopped: "+reason, err), nil
+			stopped := failed("OpenCode stopped: "+reason, err)
+			stopped.Events[0].Usage = &usage
+			return stopped, nil
 		}
-		u := msg.Result.Usage
-		usage := service.NormalizeInclusiveInput(service.Usage{
-			Model: p.model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
-			CacheReadTokens: u.CachedReadTokens, CacheWriteTokens: u.CachedWriteTokens, ReasoningTokens: u.ThoughtTokens,
-		})
 		return adapter.Output{CloseInput: true, Events: []adapter.Event{{Kind: adapter.EventTurnCompleted, Interrupted: reason == "cancelled", ContextTokens: p.contextTokens, Usage: &usage}}}, nil
 	}
 	return adapter.Output{}, nil

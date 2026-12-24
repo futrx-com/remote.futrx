@@ -48,6 +48,17 @@ func TestCodexharnessCodexQuotaReadingsSelectProductAndWindowDuration(t *testing
 			raw:  `{"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":300},"secondary":{"usedPercent":20,"windowDurationMins":300}}}`,
 			want: []service.Quota{codexharnessQuotaReading(service.QuotaWindowSession, 10, 0, now)},
 		},
+		{
+			name: "credit balance is its own reading",
+			raw:  `{"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":300},"credits":{"hasCredits":true,"unlimited":false,"balance":"12.50"}}}`,
+			want: []service.Quota{codexharnessQuotaReading(service.QuotaWindowSession, 10, 0, now), {Window: service.QuotaCredits, Balance: "12.50", MeasuredAt: now}},
+		},
+		{
+			name: "zero credits are a reading",
+			raw:  `{"rateLimits":{"credits":{"hasCredits":false,"unlimited":false,"balance":"0"}}}`,
+			want: []service.Quota{{Window: service.QuotaCredits, Balance: "0", MeasuredAt: now}},
+		},
+		{name: "unknown credits are not", raw: `{"rateLimits":{"credits":{"hasCredits":false,"unlimited":false,"balance":null}}}`},
 		{name: "explicit other product", raw: `{"rateLimits":{"limitId":"codex_other","primary":{"usedPercent":20,"windowDurationMins":300}}}`},
 		{name: "map without codex has no fallback", raw: `{"rateLimits":{"primary":{"usedPercent":20,"windowDurationMins":300}},"rateLimitsByLimitId":{"other":{}}}`},
 		{name: "mismatched map identity", raw: `{"rateLimitsByLimitId":{"codex":{"limitId":"other","primary":{"usedPercent":20,"windowDurationMins":300}}}}`},

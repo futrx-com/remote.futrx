@@ -2,21 +2,32 @@ package usage
 
 import "time"
 
-// Record is one completed agent run. Records are append-only; the file they
-// live in is chosen by the UTC month of At.
+// Record is one agent run, however it ended. Records are append-only; the
+// file they live in is chosen by the UTC month of At.
 type Record struct {
-	At                   int64  `json:"at"`
-	ProjectID            string `json:"projectId,omitempty"`
-	ProjectSlug          string `json:"projectSlug,omitempty"`
-	ChatID               string `json:"chatId"`
-	RunID                string `json:"runId,omitempty"`
+	At int64 `json:"at"`
+	// Status is how the run ended. The counts of a failed or interrupted run
+	// are what the provider had reported by then.
+	Status      string `json:"status,omitempty"`
+	ProjectID   string `json:"projectId,omitempty"`
+	ProjectSlug string `json:"projectSlug,omitempty"`
+	ChatID      string `json:"chatId"`
+	RunID       string `json:"runId,omitempty"`
+	// ParentRunID is the run that needed this one: a handoff's compaction
+	// runs on the account and model the chat is leaving.
+	ParentRunID          string `json:"parentRunId,omitempty"`
 	UserEmail            string `json:"userEmail,omitempty"`
 	ApplicationID        string `json:"applicationId,omitempty"`
 	ApplicationRequestID string `json:"applicationRequestId,omitempty"`
 	Provider             string `json:"provider"`
 	Model                string `json:"model,omitempty"`
+	AccountID            string `json:"accountId,omitempty"`
 
+	// TokensReported says the provider sent token counts. Without it the zero
+	// counts below are an unavailable measurement, not a zero one.
+	TokensReported bool `json:"tokensReported"`
 	// InputTokens is uncached input; all four token fields are disjoint.
+	// Reasoning tokens are part of OutputTokens.
 	InputTokens      int64 `json:"inputTokens"`
 	OutputTokens     int64 `json:"outputTokens"`
 	CacheReadTokens  int64 `json:"cacheReadTokens"`
