@@ -117,6 +117,19 @@ type Instance struct {
 	DataDir string `json:"dataDir,omitempty"`
 }
 
+// ProjectChat contains only the fields needed to identify a project chat.
+type ProjectChat struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// ProjectDirectory is resolved by Remote for one request. A single-chat lookup
+// returns at most one chat. Always match the returned ID to the submitted ID.
+type ProjectDirectory struct {
+	Chats   []ProjectChat `json:"chats,omitempty"`
+	Members []string      `json:"members,omitempty"`
+}
+
 // Request is one call forwarded from the SPA.
 type Request struct {
 	Method string `json:"method"`
@@ -128,6 +141,7 @@ type Request struct {
 	Headers map[string][]string `json:"headers,omitempty"`
 	Body    []byte              `json:"body,omitempty"`
 	Caller  Caller              `json:"caller"`
+	Project *ProjectDirectory   `json:"project,omitempty"`
 	Agent   *AgentContext       `json:"agent,omitempty"`
 }
 

@@ -16,6 +16,7 @@ import (
 // backend call reports the module unavailable and lifecycle work skips the
 // backend half.
 type backendRunner struct {
+	lookups   projectLookups
 	host      BackendHost
 	inventory *inventory
 	// permissions enforces the project-use and platform-use actions an
@@ -89,6 +90,13 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 	ctx, cancel := backendDeadline(ctx, application)
 	defer cancel()
 
+	request.Project = nil
+	if application.ProjectDirectory {
+		request.Project, err = r.lookups.resolve(ctx, instance, request)
+		if err != nil {
+			return api.Response{}, err
+		}
+	}
 	response, err := r.host.Call(ctx, instance, request)
 	if err != nil {
 		return api.Response{}, err

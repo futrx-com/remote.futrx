@@ -429,7 +429,10 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			applicationsMarketplace(),
 		}
 		if authService != nil {
-			applicationOptions = append(applicationOptions, applicationsservice.WithProjectVisibility(authService, projectService))
+			applicationOptions = append(applicationOptions,
+				applicationsservice.WithProjectVisibility(authService, projectService),
+				applicationsservice.WithProjectLookups(authService, projectService, chatService),
+			)
 		}
 		applicationsService, err = applicationsservice.Open(
 			deps.DataDir,
