@@ -638,3 +638,19 @@ func TestSummaryFallsBackToProjectGrouping(t *testing.T) {
 		}
 	}
 }
+
+func TestRunFilterAndReportedCredits(t *testing.T) {
+	repo := newFakeRepository()
+	svc := service.New(repo, testProjects(), nil)
+	for _, id := range []string{"a", "b"} {
+		svc.RecordRun(context.Background(), service.RunEvent{At: ms(1, 1), ChatID: "chat", RunID: id, Usage: json.RawMessage(`{"credits_used":1.5,"reasoning_output_tokens":3,"output_tokens":5}`)})
+	}
+	page, err := svc.Records(context.Background(), coreaccess.Caller{IsAdmin: true}, service.RecordQuery{From: ms(1, 0), To: ms(2, 0), RunID: "b", ChatID: "chat"})
+	if err != nil || len(page.Records) != 1 {
+		t.Fatalf("%v %v", page, err)
+	}
+	r := page.Records[0]
+	if r.RunID != "b" || r.ReasoningTokens != 3 || r.TotalTokens() != 5 || r.CreditsUsed == nil || *r.CreditsUsed != 1.5 {
+		t.Fatalf("%+v", r)
+	}
+}

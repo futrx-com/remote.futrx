@@ -143,12 +143,11 @@ func TestStartRecordsOneLedgerEntryPerCompletedRun(t *testing.T) {
 	}
 }
 
-// A failed run's token counts are not persisted in the chat event log, so the
-// ledger skips them; otherwise a rebuild could never reproduce the file.
+// The profile can report partial spend without changing what the ledger counts.
 func TestStartDoesNotRecordFailedRuns(t *testing.T) {
 	ledger := &recordingLedger{}
 	provider := &usageProvider{fail: true, usage: json.RawMessage(`{"input_tokens":9}`)}
-	svc, _, meta := newUsagePromptService(t, provider, ledger)
+	svc, store, meta := newUsagePromptService(t, provider, ledger)
 
 	handle, err := svc.Start(service.StartInput{
 		ChatID:        meta.ID,
@@ -161,6 +160,14 @@ func TestStartDoesNotRecordFailedRuns(t *testing.T) {
 	}
 	<-handle.Done
 
+	events, err := store.ReadEvents(context.Background(), meta.ID)
+	if err != nil || len(events) == 0 {
+		t.Fatalf("events %v: %v", events, err)
+	}
+	failure := events[len(events)-1]
+	if failure.Type != "error" || string(failure.Usage) != string(provider.usage) {
+		t.Fatalf("partial usage lost: %v", failure)
+	}
 	if len(ledger.events) != 0 {
 		t.Fatalf("failed run was billed: %+v", ledger.events)
 	}

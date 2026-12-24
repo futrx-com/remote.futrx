@@ -39,6 +39,7 @@ func chatEventFromAgentEvent(ev harnessservice.Event) (ChatEvent, bool) {
 		out.Name = string(harnessservice.EventInputAccepted)
 	case harnessservice.EventSessionUpdated:
 		out.Type = "session"
+		out.Model = ev.Model
 		out.SetSession(chat.Provider(ev.Provider), ev.SessionID)
 	case harnessservice.EventSystem:
 		out.Type = "system"
@@ -79,6 +80,7 @@ func chatEventFromAgentEvent(ev harnessservice.Event) (ChatEvent, bool) {
 		out.Data = ev.Data
 	case harnessservice.EventTurnStatus, harnessservice.EventRunInterrupted:
 		out.Type = "turn_status"
+		out.Usage = ev.Usage
 		out.Provider = chat.Provider(ev.Provider)
 		out.Data = ev.Data
 		if ev.Type == harnessservice.EventRunInterrupted && out.Status == "" {
@@ -108,8 +110,13 @@ func chatEventFromAgentEvent(ev harnessservice.Event) (ChatEvent, bool) {
 	case harnessservice.EventRunFailed, harnessservice.EventError:
 		// A failure the provider already reported arrives without a message.
 		if ev.Type == harnessservice.EventRunFailed && ev.Message == "" {
-			return ChatEvent{}, false
+			if len(ev.Usage) == 0 {
+				return ChatEvent{}, false
+			}
+			out.Type, out.Status, out.Usage = "turn_status", "failed", ev.Usage
+			break
 		}
+		out.Usage = ev.Usage
 		out.Type = "error"
 		out.Message = ev.Message
 	default:

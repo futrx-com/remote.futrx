@@ -19,6 +19,9 @@ type appServerEventParser struct {
 	providerLabel string
 	itemText      map[string]string
 	lastUsage     json.RawMessage
+	contextUsage  json.RawMessage
+	priorTotal    *appServerTokenUsage
+	turnUsage     appServerTokenUsage
 	// lastTerminalError is the last error notification that will not be
 	// retried. The failed turn/completed that follows repeats it.
 	lastTerminalError string
@@ -91,7 +94,7 @@ func (parser *appServerEventParser) ParseNotification(method string, raw json.Ra
 	case "thread/tokenUsage/updated":
 		var params appServerTokenUsageParams
 		if json.Unmarshal(raw, &params) == nil {
-			parser.lastUsage = params.TokenUsage.Last.normalized(parser.req.Model)
+			parser.recordUsage(params.TokenUsage)
 		}
 		return []service.Event{parser.event(now, method, service.EventUsageUpdated, raw, func(event *service.Event) {
 			event.Usage = cloneRaw(parser.lastUsage)
@@ -185,7 +188,7 @@ func (parser *appServerEventParser) turnCompleted(now int64, method string, raw 
 		return []service.Event{parser.event(now, method, service.EventRunCompleted, raw, func(event *service.Event) {
 			event.Status = status
 			event.Usage = cloneRaw(parser.lastUsage)
-			if usage, ok := service.ParseUsage(parser.lastUsage); ok && usage.InputTokens+usage.CacheReadTokens+usage.CacheWriteTokens > 0 {
+			if usage, ok := service.ParseUsage(parser.contextUsage); ok && usage.InputTokens+usage.CacheReadTokens+usage.CacheWriteTokens > 0 {
 				event.ContextTokens = usage.TotalTokens()
 			}
 			event.NativeCheckpoint = strings.TrimSpace(params.Turn.ID)
@@ -546,4 +549,30 @@ func (parser *appServerEventParser) quotaEvents(now int64, method string, raw js
 		}))
 	}
 	return events
+}
+
+// recordUsage starts with the first inference, then adds thread counter
+// deltas. A resumed conversation can already have a large balance. Repeated
+// totals contribute nothing. Without counters only the latest call is known.
+func (parser *appServerEventParser) recordUsage(snapshot appServerTokenUsageSnapshot) {
+	parser.contextUsage = snapshot.Last.normalized(parser.req.Model)
+	prev, next := parser.priorTotal, snapshot.Total
+	parser.priorTotal = next
+	if next == nil || prev == nil {
+		parser.turnUsage = snapshot.Last
+	} else if next.InputTokens >= prev.InputTokens && next.OutputTokens >= prev.OutputTokens {
+		parser.turnUsage.InputTokens += next.InputTokens - prev.InputTokens
+		parser.turnUsage.OutputTokens += next.OutputTokens - prev.OutputTokens
+		parser.turnUsage.CachedInputTokens += max(0, next.CachedInputTokens-prev.CachedInputTokens)
+		parser.turnUsage.CacheWriteInputTokens += max(0, next.CacheWriteInputTokens-prev.CacheWriteInputTokens)
+		parser.turnUsage.ReasoningOutputTokens += max(0, next.ReasoningOutputTokens-prev.ReasoningOutputTokens)
+	} else {
+		// The CLI reset its counters. Retain the work before the reset.
+		parser.turnUsage.InputTokens += snapshot.Last.InputTokens
+		parser.turnUsage.OutputTokens += snapshot.Last.OutputTokens
+		parser.turnUsage.CachedInputTokens += snapshot.Last.CachedInputTokens
+		parser.turnUsage.CacheWriteInputTokens += snapshot.Last.CacheWriteInputTokens
+		parser.turnUsage.ReasoningOutputTokens += snapshot.Last.ReasoningOutputTokens
+	}
+	parser.lastUsage = parser.turnUsage.normalized(parser.req.Model)
 }

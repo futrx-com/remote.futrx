@@ -55,10 +55,9 @@ func (m meter) recordQuota(ctx context.Context, ev harnessservice.Event) {
 	m.quota.Record(context.WithoutCancel(ctx), ev.Provider, ev.AccountID, *ev.Quota)
 }
 
-// recordRunUsage forwards a finished turn to the usage ledger. Only completed
-// runs are recorded: a failed turn's token counts are not persisted in the
-// chat event log, so counting them here would make the ledger impossible to
-// rebuild from disk.
+// recordRunUsage forwards completed runs to the ledger. Failed and
+// interrupted turns may carry partial usage in chat profiles, but the
+// ledger and its offline rebuild count only completed runs.
 func (m meter) recordRunUsage(ctx context.Context, ledger ledgerRun, ev harnessservice.Event) {
 	if m.usage == nil || ev.Type != harnessservice.EventRunCompleted {
 		return

@@ -20,6 +20,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 // Service manages chats in its Repository: it creates, updates, forks,
@@ -561,6 +562,30 @@ func (s *Service) EventPage(ctx context.Context, id chat.ID, query chat.EventPag
 		return chat.EventPage{}, chat.ErrInvalidID
 	}
 	return s.repo.ReadEventsPage(ctx, id, query)
+}
+
+// TurnProfile describes the requested turn, or the latest one for an empty
+// ID. Only an unfinished turn at the tip can be running.
+func (s *Service) TurnProfile(ctx context.Context, id chat.ID, turnID string) (*api.AgentTurnProfile, error) {
+	if !chat.ValidID(id) {
+		return nil, chat.ErrInvalidID
+	}
+	reader, ok := s.transcriptReader.(turnMetricsSource)
+	if !ok {
+		return nil, chat.ErrTranscriptUnavailable
+	}
+	p := &api.AgentTurnProfile{ChatID: string(id)}
+	last, err := reader.ScanTurnMetrics(ctx, id, turnID, func(e chat.Event) { observeTurn(p, e) })
+	if err != nil {
+		return nil, err
+	}
+	if p.Status == "" {
+		p.Status = "interrupted"
+		if last == p.EndSeq && s.runs != nil && s.runs.IsRunning(id) {
+			p.Status = "running"
+		}
+	}
+	return p, nil
 }
 
 // Rewind drops the chat's events from beforeT on, refusing while a run is

@@ -18,8 +18,8 @@ type RebuildResult struct {
 }
 
 // recordFromChatEvent maps one persisted `complete` event onto a ledger
-// record. Only completed runs are counted; a failed run bills nothing the
-// platform can observe.
+// record. The ledger counts only completed runs, even when a failed
+// attempt reports partial usage.
 func recordFromChatEvent(
 	meta chat.Meta,
 	event chat.Event,
@@ -59,6 +59,8 @@ func recordFromChatEvent(
 		Provider:             provider,
 		Model:                model,
 		InputTokens:          parsed.InputTokens,
+		ReasoningTokens:      parsed.ReasoningTokens,
+		CreditsUsed:          parsed.CreditsUsed,
 		OutputTokens:         parsed.OutputTokens,
 		CacheReadTokens:      parsed.CacheReadTokens,
 		CacheWriteTokens:     parsed.CacheWriteTokens,

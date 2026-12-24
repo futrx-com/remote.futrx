@@ -20,7 +20,7 @@ const (
 // List files explicitly to exclude tests. TestSourceCoversEveryFile checks
 // that the list is complete.
 //
-//go:embed contract.go agent_turns.go events.go router.go request.go response.go source.go rpc/client.go rpc/agent_turns.go rpc/rpc.go rpc/server.go rpc/wire.go
+//go:embed contract.go agent_turns.go profile.go events.go router.go request.go response.go source.go rpc/client.go rpc/agent_turns.go rpc/rpc.go rpc/server.go rpc/wire.go
 var sdkSource embed.FS
 
 // Source returns the SDK's own Go source, rooted at this package's directory:

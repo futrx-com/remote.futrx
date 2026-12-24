@@ -67,6 +67,7 @@ Chats: their metadata, their conversation history, and searching it.
 | --- | --- | --- |
 | `GET`, `POST` | `/api/chats` | The visible chats; create a chat |
 | `GET`, `PATCH`, `DELETE` | `/api/chats/{id}` | One chat |
+| `GET` | `/api/chats/{id}/profile?turnId=` | Execution, timing, tools and usage for a retained turn, defaulting to the latest |
 | `GET` | `/api/chats/{id}/events?limit=&before=` | A page of events |
 | `GET` | `/api/chats/{id}/transcript?limit=&before=&bytes=&anchor=&newer=` | A page of turns |
 | `GET` | `/api/chats/{id}/transcript/content?id=&after=&bytes=` | A chunk of an oversized field |

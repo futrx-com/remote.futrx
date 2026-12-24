@@ -3,6 +3,7 @@ package chat
 import "errors"
 
 var (
+	ErrTurnNotFound           = errors.New("chat turn not found")
 	ErrInvalidID              = errors.New("invalid chat id")
 	ErrInvalidProvider        = errors.New("invalid chat provider")
 	ErrInvalidRewindTimestamp = errors.New("invalid rewind timestamp")

@@ -101,6 +101,9 @@ type Event struct {
 	AntigravitySessionID string          `json:"antigravitySessionId,omitempty"`
 	Provider             Provider        `json:"provider,omitempty"`
 	Model                string          `json:"model,omitempty"`
+	ReasoningEffort      string          `json:"reasoningEffort,omitempty"`
+	ServiceTier          string          `json:"serviceTier,omitempty"`
+	Mode                 string          `json:"mode,omitempty"`
 	AccountID            string          `json:"accountId,omitempty"`
 	Raw                  json.RawMessage `json:"raw,omitempty"`
 	Usage                json.RawMessage `json:"usage,omitempty"`

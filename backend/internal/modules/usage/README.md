@@ -37,7 +37,7 @@ Everything is under `DATA_DIR/usage/` (mode 0700):
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/usage/summary` | The caller's totals, groups, and daily series |
-| `GET` | `/api/usage/records` | One page of the caller's raw records, newest first |
+| `GET` | `/api/usage/records` | One page of the caller's raw records, newest first, optionally filtered by projectId, chatId and runId |
 | `GET`, `PUT` | `/api/admin/usage/prices` | Read or replace the price table (administrators) |
 | `POST` | `/api/admin/usage/rebuild` | Rebuild the ledger from the chat history (administrators) |
 | `GET` | `/api/projects/{id}/usage` | A project's summary by model, mounted by the project routes |

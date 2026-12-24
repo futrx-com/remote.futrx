@@ -249,6 +249,9 @@ func (s *Service) Records(ctx context.Context, caller coreaccess.Caller, query R
 
 	matched := make([]usage.Record, 0, limit)
 	err = s.repo.Scan(ctx, from, to, func(record usage.Record) bool {
+		if query.RunID != "" && record.RunID != query.RunID {
+			return true
+		}
 		if !scope.allows(record) || !matchesFilter(record, query.ProjectID, query.ChatID) {
 			return true
 		}
@@ -407,6 +410,8 @@ func (s *Service) recordFromRun(ctx context.Context, event RunEvent) (usage.Reco
 		Provider:             strings.TrimSpace(event.Provider),
 		Model:                model,
 		InputTokens:          parsed.InputTokens,
+		ReasoningTokens:      parsed.ReasoningTokens,
+		CreditsUsed:          parsed.CreditsUsed,
 		OutputTokens:         parsed.OutputTokens,
 		CacheReadTokens:      parsed.CacheReadTokens,
 		CacheWriteTokens:     parsed.CacheWriteTokens,

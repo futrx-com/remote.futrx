@@ -161,6 +161,7 @@ func (p *protocol) usage(raw streamMsg) service.Usage {
 	usage := service.Usage{CostUSD: raw.TotalCostUSD, DurationMs: raw.DurationMs, Turns: raw.NumTurns, Model: p.model}
 	if parsed, ok := service.ParseUsage(raw.Usage); ok {
 		usage.InputTokens, usage.OutputTokens = parsed.InputTokens, parsed.OutputTokens
+		usage.ReasoningTokens, usage.CreditsUsed = parsed.ReasoningTokens, parsed.CreditsUsed
 		usage.CacheReadTokens, usage.CacheWriteTokens = parsed.CacheReadTokens, parsed.CacheWriteTokens
 	}
 	return usage

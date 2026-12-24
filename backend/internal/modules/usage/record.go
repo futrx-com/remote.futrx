@@ -17,10 +17,12 @@ type Record struct {
 	Model                string `json:"model,omitempty"`
 
 	// InputTokens is uncached input; all four token fields are disjoint.
-	InputTokens      int64 `json:"inputTokens"`
-	OutputTokens     int64 `json:"outputTokens"`
-	CacheReadTokens  int64 `json:"cacheReadTokens"`
-	CacheWriteTokens int64 `json:"cacheWriteTokens"`
+	InputTokens      int64    `json:"inputTokens"`
+	OutputTokens     int64    `json:"outputTokens"`
+	ReasoningTokens  int64    `json:"reasoningTokens,omitempty"`
+	CreditsUsed      *float64 `json:"creditsUsed,omitempty"`
+	CacheReadTokens  int64    `json:"cacheReadTokens"`
+	CacheWriteTokens int64    `json:"cacheWriteTokens"`
 
 	// CostUSD is nil when the cost of the run is unknown: the provider did
 	// not price it and no price-table entry matched its model.

@@ -23,6 +23,9 @@ type Usage struct {
 	CacheReadTokens  int64 `json:"cache_read_input_tokens,omitempty"`
 	CacheWriteTokens int64 `json:"cache_creation_input_tokens,omitempty"`
 	ReasoningTokens  int64 `json:"reasoning_output_tokens,omitempty"`
+	// CreditsUsed counts provider-reported credits consumed by this turn.
+	// A balance, USD price or subscription percentage cannot substitute for it.
+	CreditsUsed *float64 `json:"credits_used,omitempty"`
 	// CostUSD is set only when the provider itself reported a price for the
 	// turn. A nil value means "unknown" — never "free".
 	CostUSD    *float64 `json:"total_cost_usd,omitempty"`
@@ -44,6 +47,7 @@ type usageWire struct {
 	CacheWriteInputTokens int64    `json:"cache_write_input_tokens"`
 	PromptTokens          int64    `json:"prompt_tokens"`
 	CompletionTokens      int64    `json:"completion_tokens"`
+	CreditsUsed           *float64 `json:"credits_used"`
 	CostUSD               *float64 `json:"total_cost_usd"`
 	DurationMs            int64    `json:"duration_ms"`
 	Turns                 int64    `json:"num_turns"`
@@ -108,6 +112,7 @@ func ParseUsage(raw json.RawMessage) (Usage, bool) {
 		CacheReadTokens:  firstNonZero(wire.CacheReadTokens, wire.CachedInputTokens),
 		CacheWriteTokens: firstNonZero(wire.CacheWriteTokens, wire.CacheWriteInputTokens),
 		ReasoningTokens:  wire.ReasoningTokens,
+		CreditsUsed:      wire.CreditsUsed,
 		CostUSD:          wire.CostUSD,
 		DurationMs:       wire.DurationMs,
 		Turns:            wire.Turns,

@@ -54,6 +54,51 @@ if err == nil && turn.Status != "running" {
 - `Status` is `running`, `succeeded`, `failed` or `interrupted`. A Remote restart interrupts unfinished turns; start them again with the same input.
 - Limits: IDs 256 bytes, prompt 32 KiB, context 64 KiB of JSON.
 
+## Inspect a turn
+
+A host backend can poll its own receipt without transferring the output and transcript.
+
+```go
+turn, err := a.turns.Read(applications.AgentTurnQuery{RequestID: id, ProfileOnly: true})
+if err == nil && turn.Profile != nil {
+    // Use turn.Profile.StartedAt, FirstTextAt, FinishedAt and Usage.
+}
+```
+
+The same installation, chat and owner checks apply as for a transcript read.
+The receipt can exist before the first event or after a rewind. In that case
+there is no profile. Older hosts ignore the option and return a regular page.
+Keep using the receipt status to track the application operation.
+
+A browser extension can inspect a chat the signed-in user can already open,
+including a chat started outside the app. Make same-origin requests in your
+feature's `api.js`. Restrict project views to the active project.
+
+| GET route | Result |
+| --- | --- |
+| `/api/chats` | Accessible chats with project, configured model, harness and running state |
+| `/api/chats/{id}/profile` | Latest retained turn, or 404 before the first event |
+| `/api/chats/{id}/profile?turnId=...` | One exact turn on the active branch, or 404 if unavailable |
+| `/api/chats/{id}/events?before=...&limit=100` | Chronological events. Start before the profile's `endSeq + 1`, follow `nextBefore` down to `startSeq` and filter by `turnId`. |
+| `/api/usage/records?projectId=...&chatId=...&runId=...&from=...&to=...` | Completed usage with the ledger price and `estimated` flag. Use the turn ID for `runId` and a millisecond window containing completion. |
+| `/api/agent-quota` | Current plan windows for accounts the caller can see. Match both `provider` and `accountId`. |
+
+The [profile fields](../../../backend/pkg/applications/profile.go) use Unix milliseconds.
+For latency to first assistant text subtract `startedAt` from `firstTextAt`.
+For wall time subtract it from `finishedAt` or the current time while running.
+A missing timestamp means the event was unavailable. The configured model and
+settings come from the prompt event. `reportedModel` is the session or usage
+model, which can repeat the requested model. Older chats can lack settings.
+A profile describes the recorded execution. The app decides how to evaluate
+the result against its task.
+
+Usage is the latest observation and may be partial, including on failure.
+Do not add snapshots. Total tokens count uncached input, output, cache reads
+and cache writes once. Reasoning tokens are a separate detail. Provider USD
+cost and credits used are optional. Missing values are unknown. Quota readings
+describe the whole account, can reflect other sessions, and may give a status
+without a percentage. `measuredAt` uses milliseconds and `resetsAt` uses seconds.
+
 ## Tools for agents
 
 With `agentTools`, agent runs in a project get `REMOTE_APPLICATION_API` and `REMOTE_APPLICATION_GRANT`. A command the agent runs uses them to call your backend:

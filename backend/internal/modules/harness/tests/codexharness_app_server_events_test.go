@@ -166,3 +166,17 @@ func TestCodexharnessAppServerFailedTurnDoesNotRepeatTheReportedError(t *testing
 		t.Fatalf("failed turn after a retried error = %#v", failed)
 	}
 }
+
+func TestCodexTurnUsageExcludesHistoryAndRepeatedCounters(t *testing.T) {
+	first := `{"method":"thread/tokenUsage/updated","params":{"tokenUsage":{"total":{"inputTokens":1010,"cachedInputTokens":503,"outputTokens":100},"last":{"inputTokens":10,"cachedInputTokens":3,"outputTokens":4}}}}`
+	second := `{"method":"thread/tokenUsage/updated","params":{"tokenUsage":{"total":{"inputTokens":1030,"cachedInputTokens":511,"outputTokens":109,"reasoningOutputTokens":3},"last":{"inputTokens":20,"cachedInputTokens":8,"outputTokens":9,"reasoningOutputTokens":3}}}}`
+	events, err := codexharnessTurnEvents(t, service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1"}, "Codex", "parent", first, second, second, codexharnessTurnCompleted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	completion := codexharnessNativeEvents(events, "turn/completed")[0]
+	u, ok := service.ParseUsage(completion.Usage)
+	if !ok || u.TotalTokens() != 43 || u.CacheReadTokens != 11 || u.ReasoningTokens != 3 || completion.ContextTokens != 29 {
+		t.Fatalf("usage %+v, context %d", u, completion.ContextTokens)
+	}
+}

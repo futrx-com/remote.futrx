@@ -34,15 +34,18 @@ type AgentTurnRequest struct {
 }
 
 type AgentTurnQuery struct {
-	RequestID string `json:"requestId"`
-	BeforeSeq int64  `json:"beforeSeq,omitempty"`
-	Limit     int    `json:"limit,omitempty"`
+	// ProfileOnly skips transcript paging. Older hosts ignore this hint.
+	ProfileOnly bool   `json:"profileOnly,omitempty"`
+	RequestID   string `json:"requestId"`
+	BeforeSeq   int64  `json:"beforeSeq,omitempty"`
+	Limit       int    `json:"limit,omitempty"`
 }
 
 // AgentTurn reports execution state and a page of the existing chat transcript.
 // Status is running, succeeded, failed, or interrupted. Interrupted work may be
 // started again with the same request ID after a host restart (at least once).
 type AgentTurn struct {
+	Profile    *AgentTurnProfile `json:"profile,omitempty"`
 	RequestID  string            `json:"requestId"`
 	ChatID     string            `json:"chatId"`
 	TurnID     string            `json:"turnId,omitempty"`

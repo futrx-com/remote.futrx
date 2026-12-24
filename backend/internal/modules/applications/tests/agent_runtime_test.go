@@ -352,3 +352,27 @@ func TestUninstallRemovesReceiptsAndLateCompletionCannotRestoreThem(t *testing.T
 		t.Fatalf("uninstalled receipt recreated: %t %v", found, err)
 	}
 }
+
+func (c svcRuntimeChats) TurnProfile(_ context.Context, id chat.ID, turn string) (*api.AgentTurnProfile, error) {
+	return &api.AgentTurnProfile{ChatID: string(id), TurnID: turn}, nil
+}
+
+func TestAgentProfileIsScopedToCurrentReceiptAndOwner(t *testing.T) {
+	f := svcNewRuntimeFixture(t)
+	turns := f.service(t).AgentTurnsForInstance("reminders")
+	start, err := turns.Start(svcAgentInput("profile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := api.AgentTurnQuery{RequestID: "profile", ProfileOnly: true}
+	got, err := turns.Read(q)
+	if err != nil || got.Profile == nil || got.Profile.TurnID != start.TurnID || got.Profile.ChatID != start.ChatID || len(got.Events) > 0 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	f.access.mu.Lock()
+	f.access.member = false
+	f.access.mu.Unlock()
+	if _, err = turns.Read(q); !errors.Is(err, api.ErrAgentAccess) {
+		t.Fatalf("revoked owner %v", err)
+	}
+}

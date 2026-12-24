@@ -211,3 +211,55 @@ func (s transcriptStore) readTranscriptItem(ctx context.Context, seg branchSegme
 	item.payloadBytes = len(raw)
 	return item, nil
 }
+
+// ScanTurnMetrics visits timing and accounting events for one retained turn.
+// Use the sparse start index to locate it, then only scan that ordinal. Never
+// retrieve assistant, tool or native content to count events during polling.
+func (s transcriptStore) ScanTurnMetrics(ctx context.Context, id chat.ID, turnID string, visit func(chat.Event)) (int64, error) {
+	branch, last, err := activeBranch(ctx, s.db, id)
+	if err != nil {
+		return 0, err
+	}
+	segments, err := branchSegments(ctx, s.db, branch, last)
+	if err != nil {
+		return 0, err
+	}
+	for _, seg := range segments {
+		var ordinal int64
+		var key string
+		err = s.db.QueryRowContext(ctx, `SELECT turn_ordinal,turn_key FROM events
+            WHERE branch_id=? AND seq=turn_start_seq AND seq<=? AND (?='' OR turn_key=?)
+            ORDER BY seq DESC LIMIT 1`, seg.id, seg.through, turnID, turnID).Scan(&ordinal, &key)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return 0, err
+		}
+		rows, err := s.db.QueryContext(ctx, `SELECT seq,t,event_type,
+            CASE WHEN event_type IN ('user','session','usage_update','complete','error','turn_status')
+                 THEN payload_json END,
+            CASE WHEN event_type='tool_use_end' THEN coalesce(json_extract(payload_json,'$.isError'),0) ELSE 0 END
+            FROM events WHERE branch_id=? AND turn_ordinal=? AND seq<=? ORDER BY seq`, seg.id, ordinal, seg.through)
+		if err != nil {
+			return 0, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var e chat.Event
+			var data []byte
+			if err := rows.Scan(&e.Seq, &e.T, &e.Type, &data, &e.IsError); err != nil {
+				return 0, err
+			}
+			if len(data) > 0 {
+				if err := json.Unmarshal(data, &e); err != nil {
+					return 0, err
+				}
+			}
+			e.TurnID = key
+			visit(e)
+		}
+		return last, rows.Err()
+	}
+	return last, chat.ErrTurnNotFound
+}

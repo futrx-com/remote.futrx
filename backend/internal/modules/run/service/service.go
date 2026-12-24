@@ -531,7 +531,8 @@ func (s *Service) runPromptAs(
 
 	// The handoff range was captured before this append, so the current user
 	// request is delivered exactly once and never inserted into history twice.
-	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, Model: meta.Model, AccountID: meta.AccountID})
+	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, Model: meta.Model, AccountID: meta.AccountID,
+		ReasoningEffort: meta.ReasoningEffort, ServiceTier: meta.ServiceTier, Mode: meta.Mode})
 	promptStored = true
 
 	ledger := ledgerRun{

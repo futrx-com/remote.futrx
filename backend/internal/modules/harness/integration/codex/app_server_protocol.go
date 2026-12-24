@@ -178,10 +178,10 @@ type appServerTokenUsageParams struct {
 }
 
 // appServerTokenUsageSnapshot is the tokenUsage object of
-// thread/tokenUsage/updated. Only its last breakdown is decoded; the running
-// total is ignored.
+// thread/tokenUsage/updated. Total is thread-wide and can include earlier turns.
 type appServerTokenUsageSnapshot struct {
-	Last appServerTokenUsage `json:"last"`
+	Last  appServerTokenUsage  `json:"last"`
+	Total *appServerTokenUsage `json:"total"`
 }
 
 // appServerTokenUsage is one token count breakdown as Codex reports it.

@@ -121,6 +121,18 @@ func (h *Handler) HandleResource(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(parts) == 2 {
 		switch parts[1] {
+		case "profile":
+			if r.Method != http.MethodGet {
+				coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+				return
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			profile, err := h.chats.TurnProfile(r.Context(), id, r.URL.Query().Get("turnId"))
+			if err != nil {
+				sendChatError(w, err)
+				return
+			}
+			coretransport.SendJSON(w, http.StatusOK, profile)
 		case "events":
 			h.handleEvents(w, r, id)
 		case "transcript":
@@ -213,7 +225,7 @@ func sendChatError(w http.ResponseWriter, err error) {
 		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, chat.ErrNotFound):
 		coretransport.SendErr(w, http.StatusNotFound, "chat not found")
-	case errors.Is(err, chat.ErrTranscriptContentNotFound):
+	case errors.Is(err, chat.ErrTranscriptContentNotFound), errors.Is(err, chat.ErrTurnNotFound):
 		coretransport.SendErr(w, http.StatusNotFound, "transcript content not found")
 	case errors.Is(err, chat.ErrChatRunning):
 		coretransport.SendErr(w, http.StatusConflict, err.Error())

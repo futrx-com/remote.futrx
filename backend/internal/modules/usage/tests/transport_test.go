@@ -295,3 +295,17 @@ func TestUsageProjectSummaryRejectsBadRequests(t *testing.T) {
 		t.Fatalf("without a handler status = %d, want 503", recorder.Code)
 	}
 }
+
+func TestUsageRecordRunIDFilterHonorsVisibility(t *testing.T) {
+	handler := newTestHandler(newFakeRepository(
+		usage.Record{At: 1500, ProjectID: "aaaa1111", ChatID: "abcd", RunID: "one"},
+		usage.Record{At: 1501, ProjectID: "aaaa1111", ChatID: "abcd", RunID: "two"},
+		usage.Record{At: 1502, ProjectID: "bbbb2222", ChatID: "hidden", RunID: "one"},
+	))
+	recorder := serveAs(handler, &memberCaller, http.MethodGet, "/api/usage/records?from=1000&to=2000&runId=one", "")
+	var page service.RecordPage
+	decodeBody(t, recorder, &page)
+	if len(page.Records) != 1 || page.Records[0].ChatID != "abcd" || page.Records[0].RunID != "one" {
+		t.Fatal(page)
+	}
+}

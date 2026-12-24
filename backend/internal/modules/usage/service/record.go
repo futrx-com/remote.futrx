@@ -30,6 +30,7 @@ type RecordQuery struct {
 	To        int64
 	ProjectID string
 	ChatID    string
+	RunID     string
 	Limit     int
 	Cursor    string
 }

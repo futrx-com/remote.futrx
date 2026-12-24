@@ -32,6 +32,11 @@ type AgentChats interface {
 	EventPage(context.Context, chat.ID, chat.EventPageQuery) (chat.EventPage, error)
 }
 
+// agentProfiler provides a turn summary without reading transcript pages.
+type agentProfiler interface {
+	TurnProfile(context.Context, chat.ID, string) (*api.AgentTurnProfile, error)
+}
+
 // AgentProjects reports whether a user is a member of a project.
 type AgentProjects interface {
 	HasAccess(context.Context, project.ID, string) (bool, error)
@@ -317,6 +322,20 @@ func (t *agentTurns) read(id string, query api.AgentTurnQuery) (api.AgentTurn, e
 	}
 	if turn.TurnID == "" {
 		return turn, nil
+	}
+	if query.ProfileOnly {
+		turn.Output = ""
+		source, ok := r.Chats.(agentProfiler)
+		if !ok {
+			return api.AgentTurn{}, api.ErrAgentUnavailable
+		}
+		turn.Profile, err = source.TurnProfile(ctx, chat.ID(turn.ChatID), turn.TurnID)
+		// Admission can precede the first recorded event. A rewind can
+		// also remove a transcript without removing the receipt.
+		if errors.Is(err, chat.ErrTurnNotFound) {
+			return turn, nil
+		}
+		return turn, err
 	}
 	limit := query.Limit
 	if limit <= 0 || limit > 200 {
