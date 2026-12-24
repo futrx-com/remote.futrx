@@ -1,64 +1,64 @@
-# Build apps for Remote
+# Build an app for Remote
 
-This guide shows you how to build an app that adds buttons, panels, server code, container software or agent tools to Remote.
+Add a button to a chat, run a command in a project or give an agent a tool.
+Every app needs a Go backend on the server or a Go command in a container.
+You can add a UI, skills and install scripts to either.
 
-To use apps rather than build them, see [Using apps](../../01-overview/03-using-apps.md).
+## Start here
 
-## What an app is
+Use Linux or WSL2 with Bash, Git, jq, tar, Go 1.25.13, Node.js 22 and npm.
+Choose a permanent ID using lowercase letters, digits and dashes. This guide uses `greeter`.
 
-An app is one directory with an `application.json` manifest. It can:
+| Distribution | Get your repository | How to ship |
+| --- | --- | --- |
+| Private | Select **Use this template** in the [public SDK](https://github.com/remote-futrx-apps/remote-app-sdk). Name the repository `remote-app-<id>`, for example `remote-app-greeter`. | [Upload a ZIP](07-publishing.md#install-a-private-build) to a server you administer. |
+| Marketplace | Sign in at [Create an application](https://remote.futrx.com/apps/create/). Enter the name, ID and description. Accept the GitHub invitation. | [Publish a GitHub release](07-publishing.md#submit-to-the-marketplace) for FutrX review. |
 
-- add buttons, popups and panes to the Remote interface (`ui/`);
-- run a Go backend on the Remote server (`backend/main.go`);
-- install a command, a service or other software in a container (`backend/container/`, `infra/`, `service`);
-- give agents skills and tools (`skills/`, backend options).
+If the portal shows **Check approval**, ask FutrX to approve your GitHub
+username once, then select that button.
 
-Use any mix. Remote infers what an app does from its files.
+Clone the repository and start a feature branch from `main`.
 
-Each app lives in its own private `remote-app-<id>` repository. Create one at [Create an application](https://remote.futrx.com/apps/create/), then follow the [tutorial](01-tutorial.md).
-
-## Layout
-
-```text
-applications/<first letter>/<id>/
-  application.json        manifest
-  README.md               install, use and removal notes
-  ui/                     browser extension
-    scripts/main.js       entry module
-    style/*.css           stylesheets, loaded automatically
-    views/*.html          HTML fragments
-    assets/               icons and images
-  backend/
-    main.go               host backend, runs on the Remote server
-    internal/<domain>/    its packages
-    container/cmd/<name>/main.go   command installed in the container
-  infra/
-    install.sh            custom provisioning, run as root in the container
-    uninstall.sh          removes what install.sh created
-  skills/<name>/SKILL.md  agent skills published into the project
-  tests/                  Go and UI tests
+```sh
+git switch -c add-greeting
 ```
 
-Leave out the folders you don't use. Only `application.json` and `README.md` may sit as files at the root.
+**Private template only.** Run this once with your app's ID, name and description.
+Skip it if the Marketplace portal created your repository.
+
+```sh
+tools/start greeter "Greeter" "Greet the current user"
+```
+
+## Build your first app
+
+1. Follow the [Greeter tutorial](01-tutorial.md) to add a chat button and a backend in `applications/g/greeter/`.
+2. Run `tools/check` and `tools/dev check` from the repository root. [Both run locally](06-testing.md).
+3. [Install privately or submit to the Marketplace](07-publishing.md).
+
+Each app lives in `applications/<first character>/<id>/`. See the
+[package layout](../../../backend/internal/modules/harness/service/provisioning/assets/skills/remote-application/references/capability-selection.md#package-boundaries) for where each file belongs.
+
+## Work with an agent
+
+Clone the app in a Remote project and try the built-in
+[remote-application skill](../../../backend/internal/modules/harness/service/provisioning/assets/skills/remote-application/SKILL.md).
+
+> Use the remote-application skill to add a greeting button to my app. Write tests and run the local checks. Stop before deploying or publishing.
 
 ## Where an app runs
 
-`scopes` says where an app can be installed: `project`, `global` or both. A project install runs in that project's container, and its UI shows only while someone works in that project. Only administrators install globally. By default this adds a project copy to every existing project. With `"globallyInstalledInsideContainers": false`, it creates one server-wide copy in a dedicated container whose UI shows everywhere. UI loads only while the installed copy is running.
+A project install belongs to one project. A global install adds a copy to
+each existing project by default. Set `globallyInstalledInsideContainers`
+to `false` for one server-wide copy in a dedicated container.
 
-## Trust model
+A host backend runs with the server's privileges. UI code acts as the signed-in
+user. Install scripts and container commands run inside the target container.
 
-- FutrX reviews each version, builds it and signs the marketplace catalog. Remote ships without apps. An administrator adds signed packages from **Settings → Applications → Marketplace**, and Remote checks each program's hash before running it.
-- UI code runs in the Remote page as the signed-in user. It can call any Remote API that user can. There is no sandbox.
-- A host backend runs on the server with the server's privileges. It receives the installed copy's settings, including secrets, and a private data directory. It never sees the user's cookies. Remote names the caller in `Request.Caller`.
-- Install scripts and container commands run inside the target container.
+## Reference
 
-## Pages
-
-1. **Overview** (this page): what an app is, its layout and the trust model.
-2. [Tutorial](01-tutorial.md): build an app with a button, a popup and a backend.
-3. [application.json](02-application-json.md): manifest fields and validation rules.
-4. [UI extensions](03-ui-extensions.md): the `remote` object, slots, popups, drawers, styling and icons.
-5. [Backends](04-backends.md): host backend, container programs, install scripts, web routes and recovery.
-6. [Agents and events](05-agents-and-events.md): agent turns and tools, events, permissions and skills.
-7. [Testing](06-testing.md): `tools/check`, tests, previews and troubleshooting.
-8. [Publishing](07-publishing.md): your repository, versions, signed packages and releases.
+- [Manifest and settings](02-application-json.md)
+- [Buttons, panels and other UI extensions](03-ui-extensions.md)
+- [Backends, commands and services](04-backends.md)
+- [Agent tools, skills, events and permissions](05-agents-and-events.md)
+- [Install and manage existing apps](../../01-overview/03-using-apps.md)

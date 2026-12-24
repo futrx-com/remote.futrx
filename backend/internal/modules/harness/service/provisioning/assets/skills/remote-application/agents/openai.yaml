@@ -1,4 +1,4 @@
 interface:
   display_name: "Remote Application"
-  short_description: "Build, preview and submit private Remote apps"
+  short_description: "Build and test Remote apps for private use or the Marketplace"
   default_prompt: "Use $remote-application to develop and validate my Remote app. Identify any human steps and confirm the QA target before deployment."

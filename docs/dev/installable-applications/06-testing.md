@@ -1,31 +1,32 @@
-# Testing
-
-This page shows how to check and test your app, try it on a test server, and fix common problems.
+# Test your app
 
 ## Run the checks
 
-From the root of your private app repository:
+Run both commands from the app repository root. You don't need a server.
+Use a clean environment without secrets because the tests run your app's code.
 
 ```sh
-tools/check        # loader, formatting, vet, Go and UI tests, coverage
-tools/dev check    # compiles the app and loads it in the pinned Remote
-git diff --check
+tools/check
+tools/dev check
 ```
 
-After you commit, compare your release branch with `main`:
+- `tools/check` validates the layout and manifest, then runs tests. Each layer you ship (host, container and UI) needs 50% coverage overall and 80% on changed code.
+- `tools/dev check` compiles the app and verifies that the SDK's pinned Remote can load it. A UI alone can pass the first check but fail here.
+
+For browser tests, follow the [SDK setup](https://github.com/remote-futrx-apps/remote-app-sdk/blob/main/.development/README.md) and run `FUTRX_BROWSER_TEST=1 tools/check`.
+
+After committing, check the whole feature branch against the latest `main`.
 
 ```sh
-git fetch origin main --tags
+git fetch origin main
 tools/check origin/main
 ```
-
-`tools/check` loads your app with Remote's own catalog loader, so it fails on the same errors a release would. Each layer you ship (host, container, UI) needs 50% test coverage overall and 80% on changed code. For browser tests, run `FUTRX_BROWSER_TEST=1 tools/check`.
 
 ## Write tests
 
 Keep all tests in your app's `tests/` folder. Mirror Go packages under `tests/backend/` and UI modules under `tests/ui/scripts/` as `*.test.mjs` files.
 
-`pkg/applicationtest` runs Remote's real loader and builders:
+`pkg/applicationtest` runs Remote's real loader and builders.
 
 ```go
 package tests
@@ -51,33 +52,27 @@ func TestBackendRoutes(t *testing.T) {
 
 ## Try it on a test server
 
-`tools/dev push` replaces Remote on a server with a build that includes your app. Use a disposable Linux server with test data only, the same CPU architecture as your machine, Remote at its default paths, HTTPS and root SSH.
+For an app ID outside the Marketplace, you can [upload a private ZIP](07-publishing.md#install-a-private-build).
 
-1. On the server, as root, allow previews for your app ID once:
-   `printf '%s\n' my-app > /etc/remote-app-preview`
-2. From your app repository, run `tools/dev push dev.example.com`.
-3. In the test project, open **Project settings → Applications → Available** and select **Install in project**.
-4. After each change, run `tools/check` and push again. Each push gets a temporary `-dev.` version. Your manifest version stays the same.
-5. When done, uninstall the app everywhere and run `tools/dev reset dev.example.com`.
+For repeated previews, follow the [SDK walkthrough](https://github.com/remote-futrx-apps/remote-app-sdk/blob/main/.development/local-development.md#try-your-app-on-your-own-server)
+to set up a disposable server. **`tools/dev push` replaces Remote on that server**
+with the SDK's pinned version, runs migrations and restarts the service.
+Use test data only. Never use a shared or production server.
 
-The old `ui-playground` and `backend-playground` fixtures are gone. Remote ships an empty catalog, so use a preview of your own app.
-
-Then check by hand:
-
-- The feature works for a project member, and is refused for a non-member and for a user without your permission.
-- Stop and start the app. Its UI goes away and comes back, its data stays, and no process runs twice.
-- An update keeps existing data.
-- Uninstall removes your commands, skills, service and files.
-- An event from one project doesn't reach another project.
+1. Run `tools/dev push dev.example.com` with your test server's DNS name.
+2. Install the app and try it as a user with access and one without. Check that project data stays in its project.
+3. Edit the app, run the local checks and push another preview. Verify that data survives an update and a restart.
+4. Uninstall every test copy. Check that commands, skills and services are gone.
+5. Run `tools/dev reset dev.example.com` to remove the preview. Reset can't restore the previous Remote version or undo migrations.
 
 ## Testing Remote itself
 
-If you change Remote's app platform, run:
+Only platform contributors need these checks. Run them from the Remote repository root.
 
 ```sh
-cd backend && go test ./internal/modules/applications/... ./pkg/applications/... ./internal/core/events/...
-cd frontend && npm test && npm run build
-go test .    # from the repository root: catalog_test.go
+go -C backend test ./internal/modules/applications/... ./pkg/applications/... ./internal/core/events/...
+(cd frontend && npm test && npm run build)
+go test .
 ```
 
 `go test -short` skips the slow tests that compile backends. To validate a folder that holds `applications/<id>/`, run `go run ./cmd/validate-catalog <dir>` from `backend/`.
