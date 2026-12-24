@@ -60,3 +60,7 @@ Signing uses the repository secrets named at the top of the workflow. Without th
 ## macOS title bar
 
 On macOS the window has no title bar: the window buttons sit on the page. The app does this only when the server's `index.html` carries `<meta name="remote-titlebar" content="overlay">`, so an older server keeps the normal title bar instead of having its logo covered. The app then sets `data-titlebar="overlay"` on the page, and [desktop-titlebar.css](../../frontend/src/styles/desktop-titlebar.css) makes room. The window is dragged by elements marked `data-tauri-drag-region`. Windows and Linux keep their own title bars.
+
+## Frame rate on macOS
+
+WebKit holds pages to 60 frames a second by default. [frame_rate.rs](../../frontend/config/desktop/src/frame_rate.rs) turns that off with a private WebKit call, which the Mac App Store does not accept.

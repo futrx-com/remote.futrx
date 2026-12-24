@@ -91,7 +91,9 @@ pub fn open(app: &AppHandle, server: &Url, path: &str, overlay: bool) -> tauri::
     };
     #[cfg(not(target_os = "macos"))]
     let _ = overlay;
-    builder.build()?;
+    let _window = builder.build()?;
+    #[cfg(target_os = "macos")]
+    crate::frame_rate::uncap(&_window);
     Ok(())
 }
 
