@@ -1,4 +1,4 @@
-import { useDesktop } from "@/core/hooks/useDesktop.ts";
+import { useDesktop } from "@/core/hooks/useDesktop.web.ts";
 import { useLocalAuthController } from "@/modules/auth/hooks/useLocalAuthController.web.ts";
 import type { LoginMode } from "@/modules/auth/models/auth.ts";
 import { Key, Loader } from "@/core/ui/web/icons.tsx";

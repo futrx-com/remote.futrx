@@ -25,7 +25,7 @@ import { useSidebarState } from "@/modules/workspace/hooks/useSidebarState.ts";
 import { useSidebarSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { useWorkspaceCommands } from "@/modules/workspace/hooks/useWorkspaceCommands.ts";
 
-import { useDesktop } from "@/core/hooks/useDesktop.ts";
+import { useDesktop } from "@/core/hooks/useDesktop.web.ts";
 import { useAccountSignOut } from "@/modules/auth/hooks/useAccountSignOut.web.ts";
 
 export function SidebarContainer({ updateTag }: { updateTag: string | null }) {

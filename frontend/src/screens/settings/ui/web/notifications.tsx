@@ -1,6 +1,6 @@
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
-import { useDesktop } from "@/core/hooks/useDesktop.ts";
-import { useDesktopNotifications } from "@/modules/notifications/hooks/useDesktopNotifications.ts";
+import { useDesktop } from "@/core/hooks/useDesktop.web.ts";
+import { useDesktopNotifications } from "@/modules/notifications/hooks/useDesktopNotifications.web.ts";
 import { usePushNotifications } from "@/modules/notifications/hooks/usePushNotifications.web.ts";
 import { NotificationSettings } from "@/modules/notifications/ui/web/NotificationSettings.tsx";
 

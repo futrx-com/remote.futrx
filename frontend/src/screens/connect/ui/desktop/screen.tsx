@@ -1,4 +1,4 @@
-import { useServerConnection } from "@/core/hooks/useServerConnection.ts";
+import { useServerConnection } from "@/core/hooks/useServerConnection.desktop.ts";
 
 /** Asks which Remote server to open. The only screen bundled with the app. */
 export function ConnectScreen() {
