@@ -44,6 +44,14 @@ const SPLASH_SCRIPT: &str = concat!(
     include_str!("splash.js")
 );
 
+/// Opens applications in a panel over the server's page.
+const POPUP_SCRIPT: &str = concat!(
+    "const POPUP_CSS = `",
+    include_str!("popup.css"),
+    "`;",
+    include_str!("popup.js")
+);
+
 /// Creates the window on the bundled connect screen.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let downloads = app.clone();
@@ -70,7 +78,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             download(&downloads, event);
             true
         })
-        .initialization_script(SPLASH_SCRIPT);
+        .initialization_script(SPLASH_SCRIPT)
+        .initialization_script(POPUP_SCRIPT);
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)

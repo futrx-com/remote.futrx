@@ -14,7 +14,7 @@ So a change to the web app reaches desktop users when their server updates, with
 
 | Path, under `frontend/` | Holds |
 | --- | --- |
-| `config/desktop/src/` | The Rust shell: connect, window, menu, tray, links, downloads |
+| `config/desktop/src/` | The Rust shell: connect, window, menu, tray, links, downloads, updates |
 | `config/desktop/capabilities/` | What the connect screen may call |
 | `src/screens/connect/ui/desktop/` | The connect screen |
 | `src/core/transport/shell/desktopBridge.ts` | The only file that calls the shell |
@@ -55,7 +55,19 @@ Development builds also accept `http://localhost` as a server address.
 
 The [desktop workflow](../../.github/workflows/desktop-release.yml) builds installers for macOS (Apple Silicon and Intel), Windows (x64 and ARM) and Linux (x64 and ARM). Pull requests that touch the app get test builds as workflow artifacts. A version tag attaches the installers to its release.
 
-Signing uses the repository secrets named at the top of the workflow. Without them, macOS and Windows warn users before opening the app. There is no auto-update yet: it needs a signing key that must be kept for the life of the app.
+Signing uses the repository secrets named at the top of the workflow. Without them, macOS and Windows warn users before opening the app.
+
+## Updates
+
+The app updates from the GitHub releases of the repository that built it. It reads `latest.json` from the latest release at start, every six hours and from **Check for Updates…**, asks before installing, and restarts. The updater picks the file for the system, processor and package: app bundle, NSIS, MSI, AppImage, deb or rpm. Installing a deb or rpm asks for the administrator password.
+
+Updates are on only in tag builds made with an update key. Make one once, from `frontend/config/desktop/`:
+
+```sh
+npm run tauri -- signer generate -w ~/.tauri/remote-update.key
+```
+
+Set the repository secrets `TAURI_SIGNING_PRIVATE_KEY` (the key file) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and the variable `TAURI_UPDATER_PUBKEY` (the `.pub` file). Keep the key: installed apps accept only updates signed with it. Apps built before the key was set have to be reinstalled by hand once. [updates.rs](../../frontend/config/desktop/src/updates.rs) holds the app's side.
 
 ## macOS title bar
 
@@ -64,3 +76,7 @@ On macOS the window has no title bar: the window buttons sit on the page. The ap
 ## Frame rate on macOS
 
 WebKit holds pages to 60 frames a second by default. [frame_rate.rs](../../frontend/config/desktop/src/frame_rate.rs) turns that off with a private WebKit call, which the Mac App Store does not accept.
+
+## Application panel
+
+An application's address (a host under the server's, or a `/apps/` launch) opens in a panel over the workspace instead of a new window. [popup.js](../../frontend/config/desktop/src/popup.js) takes over `window.open` and `target="_blank"` links for those. Closing the panel keeps the page loaded, up to the last five, so reopening is instant. They are dropped when the app quits or the workspace reloads.
