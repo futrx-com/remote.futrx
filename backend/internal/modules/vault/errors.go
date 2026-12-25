@@ -1,0 +1,38 @@
+package vault
+
+import "errors"
+
+var (
+	ErrUnavailable     = errors.New("protected secrets are not configured on this server")
+	ErrNotFound        = errors.New("protected secret not found")
+	ErrInvalidKey      = errors.New("invalid name (must match [A-Za-z_][A-Za-z0-9_]*)")
+	ErrReservedKey     = errors.New("this name is reserved by the system; choose another one")
+	ErrInvalidVariable = errors.New("invalid address variable (must match [A-Za-z_][A-Za-z0-9_]*, differ from the name, and not be reserved)")
+	ErrVariableTaken   = errors.New("another protected secret in this project already uses that variable name")
+	ErrInvalidSite     = errors.New("the site must be an https:// address without a username, query or fragment")
+	ErrInvalidAuth     = errors.New("choose how the site expects the secret: bearer, basic, header or query, with a valid name where one is needed")
+	ErrInvalidRule     = errors.New("invalid rule")
+	ErrRulesRequired   = errors.New("allow at least one request")
+	ErrTooManyRules    = errors.New("too many rules for one secret")
+	ErrTooManySecrets  = errors.New("this project already has the maximum number of protected secrets")
+	ErrInvalidValue    = errors.New("the value must have 16 to 8192 characters: plain letters, digits and symbols, without line breaks or spaces around it")
+	ErrValueRequired   = errors.New("enter the value again: it is required for a new secret and whenever the site or how it expects the secret changes")
+	ErrPlainSecret     = errors.New("a secret with this name already exists and agents can read it. Delete it first, then protect a newly created value here")
+	// ErrUnreadable means the stored value cannot be decrypted: the key file
+	// is gone or replaced, or the record was changed outside Remote.
+	ErrUnreadable = errors.New("the stored value cannot be read on this server; enter it again")
+
+	ErrInvalidGrant   = errors.New("this address is not valid. It works only while the agent run it was given to is active, from a container on this server")
+	ErrAccess         = errors.New("the user this agent works for no longer has access to the project")
+	ErrInvalidRequest = errors.New("invalid request: check the path and query, and send no body with GET")
+	ErrMethod         = errors.New("this method cannot be used with a protected secret")
+	ErrNotAllowed     = errors.New("this request is not allowed for this secret")
+	ErrTooManyChanges = errors.New("this agent run has made too many requests that change something; start a new run")
+	// ErrBlockedAddress means the site resolves to this server or a private
+	// network, which the gateway must not open to agents.
+	ErrBlockedAddress = errors.New("the site is on this server or a private network, which protected secrets cannot reach")
+	// ErrUpstream means the site could not be reached or broke off.
+	ErrUpstream = errors.New("the site could not be reached")
+	// ErrUncheckable means a response could not be searched for the value.
+	ErrUncheckable = errors.New("the site sent a compressed or partial answer, which cannot be checked for the secret")
+)

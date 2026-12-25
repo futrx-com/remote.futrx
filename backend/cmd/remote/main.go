@@ -208,6 +208,7 @@ func main() {
 		CurrentVersion:         buildVersion,
 		InstallDir:             cfg.InstallDir,
 		DataDir:                cfg.DataDir,
+		VaultKeyFile:           cfg.VaultKeyFile,
 		WorkspaceRoot:          project.WorkspaceRoot,
 		UpdateLifecycle:        updateLifecycle,
 		Home:                   host.Home,

@@ -25,6 +25,10 @@ type Server struct {
 	// InstallDir is $INSTALL_DIR, where Remote is installed
 	// (default /opt/remote.futrx).
 	InstallDir string
+	// VaultKeyFile is $VAULT_KEY_FILE, the key protected secrets are encrypted
+	// with (default /etc/remote.futrx/vault.key). It is kept out of DataDir so
+	// a copy of that folder alone cannot reveal them.
+	VaultKeyFile string
 	// BaseURL is $BASE_URL, the public address chosen at installation.
 	BaseURL string
 	// AgentCapabilityTimeout is $AGENT_CAPABILITY_TIMEOUT, a Go duration that
@@ -51,6 +55,7 @@ func LoadServer() Server {
 		Port:                   envString("PORT", "7682"),
 		DataDir:                envString("DATA_DIR", "/opt/remote.futrx/data"),
 		InstallDir:             envString("INSTALL_DIR", "/opt/remote.futrx"),
+		VaultKeyFile:           envString("VAULT_KEY_FILE", "/etc/remote.futrx/vault.key"),
 		BaseURL:                envString("BASE_URL", ""),
 		AgentCapabilityTimeout: envDuration("AGENT_CAPABILITY_TIMEOUT", 30*time.Second),
 		SetupTokenTTL:          envDuration("SETUP_TOKEN_TTL", 30*time.Minute),

@@ -27,6 +27,7 @@ type Service struct {
 	requireAccess    projectAuthorizer
 	workspace        *workspaceaccessservice.Service
 	access           *accessList
+	protected        ProtectedSecrets
 	// buildVersion is the release the server was built as, recorded on every
 	// new project as its CreatedRelease. Empty or unparsable means none.
 	buildVersion string
@@ -42,6 +43,15 @@ type builtFrom struct {
 	containers ContainerDependencies
 	secrets    SecretsRepository
 	access     AccessRepository
+}
+
+// ProtectedSecrets are the project's secrets that agents can use but not
+// read. The vault service keeps them.
+type ProtectedSecrets interface {
+	// Protects reports whether the project protects a secret named key.
+	Protects(ctx context.Context, id project.ID, key string) (bool, error)
+	// DeleteProject removes the protected secrets of a deleted project.
+	DeleteProject(ctx context.Context, id project.ID) error
 }
 
 // StoreWrapper decorates the project metadata repository, for example to
@@ -125,6 +135,10 @@ func New(
 func (s *Service) With(options ...Option) *Service {
 	return New(s.built.repo, s.built.containers, s.built.secrets, s.built.access, options...)
 }
+
+// SetProtectedSecrets connects the vault service, which is built after this
+// one because it asks it about projects and members.
+func (s *Service) SetProtectedSecrets(protected ProtectedSecrets) { s.protected = protected }
 
 // StartForHarness waits for a project-owned start. Canceling the run releases
 // the waiter without interrupting container setup or application recovery.
@@ -218,6 +232,21 @@ func (s *Service) listSecrets(ctx context.Context, id project.ID) ([]project.Sec
 	return s.secrets.list(ctx, id)
 }
 
+// HasSecret reports whether the project has an environment variable named
+// key. It reveals no value, so it is not audited as a secret read.
+func (s *Service) HasSecret(ctx context.Context, id project.ID, key string) (bool, error) {
+	secrets, err := s.listSecrets(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	for _, secret := range secrets {
+		if secret.Key == key {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // SetSecret authorizes and audits a project environment variable update.
 func (s *Service) SetSecret(ctx context.Context, id project.ID, key, value string) (project.Secret, error) {
 	if err := bind(s.authorizer, project.PermissionSecretsManage)(ctx, id); err != nil {
@@ -239,6 +268,15 @@ func (s *Service) setSecret(ctx context.Context, id project.ID, key, value strin
 	m, err := s.repo.Get(ctx, id)
 	if err != nil {
 		return project.Secret{}, err
+	}
+	if s.protected != nil {
+		protected, err := s.protected.Protects(ctx, id, key)
+		if err != nil {
+			return project.Secret{}, err
+		}
+		if protected {
+			return project.Secret{}, project.ErrSecretProtected
+		}
 	}
 	return s.secrets.set(ctx, m, key, value)
 }
@@ -494,6 +532,11 @@ func (s *Service) delete(ctx context.Context, id project.ID) (project.Meta, erro
 	}
 	if err := s.secrets.deleteAll(ctx, id); err != nil {
 		log.Printf("projects: delete secrets %s: %v", id, err)
+	}
+	if s.protected != nil {
+		if err := s.protected.DeleteProject(ctx, id); err != nil {
+			log.Printf("projects: delete protected secrets %s: %v", id, err)
+		}
 	}
 	if err := s.access.deleteAll(ctx, id); err != nil {
 		log.Printf("projects: delete access %s: %v", id, err)

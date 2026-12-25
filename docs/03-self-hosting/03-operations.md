@@ -18,6 +18,7 @@ This page lists Remote's services and files, the commands you use day to day, an
 | --- | --- |
 | `/opt/remote.futrx` | The installed release. Updates overwrite it. |
 | `/opt/remote.futrx/data` | Remote's data: users, sign-in keys, settings, chats, project secrets, saved agent accounts and API keys, app packages and app data. |
+| `/etc/remote.futrx/vault.key` | The key that protected secrets are encrypted with. It exists once you add one. |
 | `/var/lib/remote/projects/<project>/workspace` | A project's files. Its container sees them as `/workspace`. |
 | `/var/lib/remote/projects/<project>/agent-home` | A project's agent sign-ins, sessions and settings. |
 | `/root` | The agent CLIs' own sign-ins and settings on the server. |
@@ -25,7 +26,7 @@ This page lists Remote's services and files, the commands you use day to day, an
 
 `<project>` is the project's short name, as shown in its preview addresses.
 
-The files in `/opt/remote.futrx/data` and `/root` hold secrets. Only root can read them, but they are not encrypted.
+The files in `/opt/remote.futrx/data` and `/root` hold secrets. Only root can read them. Only protected secrets are encrypted. To keep their key somewhere else, set `VAULT_KEY_FILE` for the `remote.futrx` service.
 
 ## Everyday commands
 
@@ -93,6 +94,8 @@ Back up these paths:
    ```
 
 4. Encrypt the archive and copy it off the server. It contains every secret and sign-in.
+
+If you use protected secrets, also copy `/etc/remote.futrx/vault.key`, and store it apart from the archive. Whoever has both can read them. Without the key you have to enter their values again.
 
 To restore on the same server, stop Remote, run `sudo tar -xzpf /var/backups/remote-<date>.tar.gz -C /`, then start Remote.
 

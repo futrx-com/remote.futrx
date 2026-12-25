@@ -93,6 +93,10 @@ type RunRequest struct {
 	// RuntimeEnv carries short-lived, backend-issued capabilities into a run.
 	// Provider adapters must not persist these values in project configuration.
 	RuntimeEnv map[string]string
+	// SecretEnv carries the variables of the project's protected secrets for
+	// this run. They follow the rules of plain project secrets: a variable the
+	// CLI signs in with stays the adapter's.
+	SecretEnv map[string]string
 	// InteractionResponses carries UI answers back to server-initiated
 	// requests while the provider turn remains active.
 	InteractionResponses <-chan InteractionResponse

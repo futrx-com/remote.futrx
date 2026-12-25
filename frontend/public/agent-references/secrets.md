@@ -5,3 +5,13 @@
 - Let the tool read its configured variable from the environment, or let the application load `/workspace/.env` with its dotenv loader. Keep values out of commands, logs, and chat.
 - New agent runs receive updated values. A subshell inherits its parent’s environment, so opening one inside the current run does not refresh secrets.
 - For a systemd service, pass each required key by name with `systemd-run --setenv=KEY_NAME`. Relaunch the service with the updated environment after rotation.
+
+## Protected secrets
+
+A value that starts with `protected-by-remote-send-requests-to-` is a placeholder. The real value stays on the server, and you can't read it.
+
+- The placeholder ends with the name of a variable, such as `API_KEY_URL`. Send requests to the address in that variable instead of the site's own, with the same path after it. Remote adds the login. For example, `curl "$API_KEY_URL/servers"`.
+- Tools that read their address from that variable, and Git with the repository's usual remote, work without changes.
+- A `403` that starts with `Remote:` lists the requests that are allowed. Ask the user to change the rules in **Containers → Secrets** if the task needs another one. Don't look for a way around them.
+- The address works only during this run and only on this server. Never write it to a file, log or chat. Services you start and Terminal can't use it later.
+- If a program needs the real value itself, ask the user for a test value as a normal secret.

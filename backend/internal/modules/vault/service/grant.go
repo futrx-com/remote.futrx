@@ -1,0 +1,160 @@
+package service
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"io"
+	"sync"
+	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
+)
+
+// grants are the gateway addresses of the agent runs in progress, and the
+// requests being made with them. They live in memory only, so a restart ends
+// them all.
+type grants struct {
+	now func() time.Time
+
+	mu     sync.Mutex
+	active map[string]*grant
+	calls  map[*grantedCall]struct{}
+}
+
+// grant is what one run may use: the protected secrets of its project, on
+// behalf of the user it works for.
+type grant struct {
+	projectID vault.ProjectID
+	email     string
+	expires   time.Time
+	used      map[string]bool
+	refusals  int
+	changes   int
+}
+
+// grantedCall is one request in progress. It ends with its answer, or as
+// soon as the run, or the secret it uses, does.
+type grantedCall struct {
+	token     string
+	projectID vault.ProjectID
+	email     string
+	key       string
+	cancel    context.CancelFunc
+}
+
+// grantedBody ends its call when the answer has been read.
+type grantedBody struct {
+	io.ReadCloser
+	end func()
+}
+
+// issue returns a new grant and drops the expired ones.
+func (g *grants) issue(projectID vault.ProjectID, email string) (string, error) {
+	raw := make([]byte, vault.GrantBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	token := base64.RawURLEncoding.EncodeToString(raw)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for stale, issued := range g.active {
+		if !issued.expires.After(g.now()) {
+			delete(g.active, stale)
+		}
+	}
+	g.active[token] = &grant{projectID: projectID, email: email, expires: g.now().Add(vault.GrantTTL), used: map[string]bool{}}
+	return token, nil
+}
+
+// begin registers a request that uses key and returns the context it must
+// run in, or nil when the grant is not active. Every call must be ended.
+func (g *grants) begin(ctx context.Context, token, key string) (context.Context, *grantedCall) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	issued := g.active[token]
+	if issued == nil || !issued.expires.After(g.now()) {
+		return ctx, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, issued.expires.Sub(g.now()))
+	call := &grantedCall{token: token, projectID: issued.projectID, email: issued.email, key: key, cancel: cancel}
+	g.calls[call] = struct{}{}
+	return ctx, call
+}
+
+// end releases a request that is over.
+func (g *grants) end(call *grantedCall) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.calls, call)
+	call.cancel()
+}
+
+// firstRead reports whether the grant had not been used to read with key
+// before, and remembers that it now has.
+func (g *grants) firstRead(token, key string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	issued := g.active[token]
+	if issued == nil || issued.used[key] {
+		return false
+	}
+	issued.used[key] = true
+	return true
+}
+
+// countChange counts a request that may change something and reports whether
+// the grant allows another one.
+func (g *grants) countChange(token string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	issued := g.active[token]
+	if issued == nil || issued.changes >= vault.MaxChangesPerRun {
+		return false
+	}
+	issued.changes++
+	return true
+}
+
+// countRefusal counts a refused request and reports whether to record it.
+func (g *grants) countRefusal(token string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	issued := g.active[token]
+	if issued == nil || issued.refusals >= vault.MaxRefusalsRecorded {
+		return false
+	}
+	issued.refusals++
+	return true
+}
+
+// revoke ends a grant and the requests made with it.
+func (g *grants) revoke(token string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.active, token)
+	for call := range g.calls {
+		if call.token == token {
+			call.cancel()
+		}
+	}
+}
+
+// interrupt ends the requests that use a project's secret, or any of its
+// secrets when key is empty.
+func (g *grants) interrupt(projectID vault.ProjectID, key string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for call := range g.calls {
+		if call.projectID == projectID && (key == "" || call.key == key) {
+			call.cancel()
+		}
+	}
+}
+
+// Close closes the site's body and ends the call.
+func (b *grantedBody) Close() error {
+	// First, because closing waits for the request, which this cancels.
+	b.end()
+	return b.ReadCloser.Close()
+}

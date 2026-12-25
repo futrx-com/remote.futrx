@@ -11,6 +11,9 @@ var (
 	ErrInvalidSecretKey      = errors.New("invalid secret key (must match [A-Za-z_][A-Za-z0-9_]*)")
 	ErrInvalidLimits         = errors.New("invalid container resource limits")
 	ErrSecretsUnavailable    = errors.New("secrets store is not configured")
+	// ErrSecretProtected keeps a plain secret from putting a value agents can
+	// read next to the protected secret of the same name.
+	ErrSecretProtected = errors.New("a protected secret already uses this name; change it under Protected secrets")
 	// ErrSharesUnavailable answers the shares route when the server runs
 	// without public preview links.
 	ErrSharesUnavailable = errors.New("share link store is not configured")

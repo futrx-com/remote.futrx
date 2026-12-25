@@ -37,6 +37,9 @@ type Config struct {
 	// Shares serves /api/projects/{id}/shares/... Without it the route
 	// answers 503.
 	Shares SharesRoute
+	// Vault serves /api/projects/{id}/vault/... Without it the route answers
+	// 503.
+	Vault VaultRoute
 	// ApplicationSubdomain resolves an application's web label within a
 	// project for certificate admission and application hosts. Without it no
 	// application host is admitted.
@@ -58,6 +61,11 @@ type SharesRoute interface {
 	HandleProject(w http.ResponseWriter, r *http.Request, id project.ID, email string, parts []string) error
 }
 
+// VaultRoute serves a project's protected secrets.
+type VaultRoute interface {
+	HandleProject(w http.ResponseWriter, r *http.Request, id project.ID, email string, parts []string) error
+}
+
 // subroute serves a child resource after the parent has checked project access.
 type subroute func(w http.ResponseWriter, r *http.Request, id project.ID, email string, parts []string) error
 
@@ -74,6 +82,7 @@ func New(projects *service.Service, config Config) *Handler {
 		project.UsageRouteSegment:        h.usage,
 		project.ApplicationsRouteSegment: h.applications,
 		project.SharesRouteSegment:       h.shares,
+		project.VaultRouteSegment:        h.vault,
 	}
 	return h
 }
@@ -554,7 +563,7 @@ func SendError(w http.ResponseWriter, err error) {
 		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, project.ErrSecretsUnavailable):
 		coretransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
-	case errors.Is(err, project.ErrNameAlreadyExists):
+	case errors.Is(err, project.ErrNameAlreadyExists), errors.Is(err, project.ErrSecretProtected):
 		coretransport.SendErr(w, http.StatusConflict, err.Error())
 	case errors.Is(err, project.ErrNotFound):
 		coretransport.SendErr(w, http.StatusNotFound, "project not found")
@@ -592,4 +601,13 @@ func (h *Handler) shares(w http.ResponseWriter, r *http.Request, id project.ID, 
 		return nil
 	}
 	return h.config.Shares.HandleProject(w, r, id, email, parts[2:])
+}
+
+// vault delegates the management of protected secrets.
+func (h *Handler) vault(w http.ResponseWriter, r *http.Request, id project.ID, email string, parts []string) error {
+	if h.config.Vault == nil {
+		coretransport.SendErr(w, http.StatusServiceUnavailable, "protected secrets unavailable")
+		return nil
+	}
+	return h.config.Vault.HandleProject(w, r, id, email, parts[2:])
 }

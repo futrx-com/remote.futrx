@@ -73,7 +73,7 @@ The built-in **member** role applies to every user who isn't an admin and has no
 
 ### Audit log
 
-See who signed in, changed projects, read secrets, ran agents and changed settings. Filter by **Project ID**, **Actor**, **Action**, **From** and **To**, then select **Apply filters**. Use the export button to download the entries.
+See who signed in, changed projects, read secrets, ran agents and changed settings. Filter **Action** by `project.secret.protected.` to see which protected secrets agents used, and for which requests. Filter by **Project ID**, **Actor**, **Action**, **From** and **To**, then select **Apply filters**. Use the export button to download the entries.
 
 ## Server
 

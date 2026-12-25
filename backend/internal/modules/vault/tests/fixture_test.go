@@ -1,0 +1,219 @@
+package tests
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"io"
+	"net/textproto"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
+)
+
+const (
+	projectID = vault.ProjectID("aaaaaaaaaaa1")
+	member    = "member@example.com"
+	secret    = "s3cr3t/value+with=signs"
+	container = "10.10.0.7"
+)
+
+// directory is the project and user directory the vault asks.
+type directory struct {
+	members, admins, registered map[string]bool
+	plain                       map[string]bool
+}
+
+func (d *directory) Get(_ context.Context, id project.ID) (project.Meta, error) {
+	if id != projectID && id != "aaaaaaaaaaa2" {
+		return project.Meta{}, project.ErrNotFound
+	}
+	return project.Meta{ID: id}, nil
+}
+
+func (d *directory) HasAccess(_ context.Context, id project.ID, email string) (bool, error) {
+	return id == projectID && d.members[email], nil
+}
+
+func (d *directory) HasSecret(_ context.Context, _ project.ID, key string) (bool, error) {
+	return d.plain[key], nil
+}
+
+func (d *directory) IsRegistered(_ context.Context, email string) (bool, error) {
+	return d.registered[email], nil
+}
+
+func (d *directory) IsAdmin(_ context.Context, email string) (bool, error) {
+	return d.admins[email], nil
+}
+
+// permissions allows everything until denied is set.
+type permissions struct{ denied bool }
+
+func (p *permissions) Require(_ context.Context, check coreaccess.Check) error {
+	if p.denied || check.Permission != project.PermissionSecretsManage {
+		return coreaccess.ErrDenied
+	}
+	return nil
+}
+
+// auditLog keeps what was recorded.
+type auditLog struct{ entries []coreaudit.Entry }
+
+func (a *auditLog) Record(ctx context.Context, entry coreaudit.Entry) {
+	if caller, ok := coreaudit.CallerFrom(ctx); ok && entry.Actor.Empty() {
+		entry.Actor = caller.Actor
+	}
+	a.entries = append(a.entries, entry)
+}
+
+func (a *auditLog) count(action string) int {
+	total := 0
+	for _, entry := range a.entries {
+		if entry.Action == action {
+			total++
+		}
+	}
+	return total
+}
+
+// site records the request it gets and answers with answer.
+type site struct {
+	requests []service.UpstreamRequest
+	started  func(context.Context)
+	answer   func(service.UpstreamRequest) (service.Response, error)
+}
+
+func (s *site) Do(ctx context.Context, request service.UpstreamRequest) (service.Response, error) {
+	s.requests = append(s.requests, request)
+	if s.started != nil {
+		s.started(ctx)
+	}
+	if s.answer != nil {
+		return s.answer(request)
+	}
+	return respond(200, "ok"), nil
+}
+
+func (s *site) last(t *testing.T) service.UpstreamRequest {
+	t.Helper()
+	if len(s.requests) == 0 {
+		t.Fatal("the site got no request")
+	}
+	return s.requests[len(s.requests)-1]
+}
+
+func respond(status int, body string, header ...string) service.Response {
+	response := service.Response{Status: status, Header: textproto.MIMEHeader{}, Body: io.NopCloser(strings.NewReader(body))}
+	for i := 0; i+1 < len(header); i += 2 {
+		response.Header.Add(header[i], header[i+1])
+	}
+	return response
+}
+
+// fixture is a vault over real encrypted files and a fake site.
+type fixture struct {
+	*service.Service
+	directory   *directory
+	permissions *permissions
+	audit       *auditLog
+	site        *site
+	now         time.Time
+	dataDir     string
+	keyPath     string
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	dir := t.TempDir()
+	f := &fixture{
+		directory: &directory{
+			members: map[string]bool{member: true}, admins: map[string]bool{"admin@example.com": true},
+			registered: map[string]bool{member: true, "admin@example.com": true, "outsider@example.com": true},
+			plain:      map[string]bool{},
+		},
+		permissions: &permissions{}, audit: &auditLog{}, site: &site{},
+		now: time.Unix(1_800_000_000, 0), dataDir: filepath.Join(dir, "data"), keyPath: filepath.Join(dir, "etc", "vault.key"),
+	}
+	f.Service = f.open(t)
+	return f
+}
+
+// open returns a service over the fixture's files, as after a restart.
+func (f *fixture) open(t *testing.T) *service.Service {
+	t.Helper()
+	opened, err := service.Open(f.dataDir, f.keyPath, service.Dependencies{
+		Projects: f.directory, Identities: f.directory, Authorizer: f.permissions, Upstream: f.site,
+		BaseURL: "https://remote.test/", Audit: f.audit, Now: func() time.Time { return f.now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return opened
+}
+
+func bearer(rules ...string) service.Input {
+	return service.Input{Value: secret, BaseURL: "https://api.example.com/v1", Auth: vault.Auth{Type: vault.AuthBearer}, Rules: rules}
+}
+
+func (f *fixture) save(t *testing.T, key string, input service.Input) vault.Secret {
+	t.Helper()
+	saved, err := f.Save(context.Background(), projectID, key, input, member)
+	if err != nil {
+		t.Fatalf("save %s: %v", key, err)
+	}
+	return saved
+}
+
+// grant starts a run and returns its variables and the grant in them.
+func (f *fixture) grant(t *testing.T, email string) (variables map[string]string, token string, revoke func()) {
+	t.Helper()
+	variables, revoke, err := f.GrantRun(context.Background(), projectID, email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range variables {
+		if rest, ok := strings.CutPrefix(value, "https://remote.test"+vault.GatewayRoute); ok {
+			token, _, _ = strings.Cut(rest, "/")
+		}
+	}
+	return variables, token, revoke
+}
+
+func (f *fixture) send(token, key, method, path string, change ...func(*service.Request)) (service.Response, error) {
+	request := service.Request{Method: method, Path: path, Header: textproto.MIMEHeader{}, Body: io.NopCloser(strings.NewReader("")), ClientIP: container}
+	for _, apply := range change {
+		apply(&request)
+	}
+	return f.Forward(context.Background(), token, key, request)
+}
+
+func read(t *testing.T, response service.Response) string {
+	t.Helper()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
+}
+
+func wantError(t *testing.T, what string, err, want error) {
+	t.Helper()
+	if !errors.Is(err, want) {
+		t.Errorf("%s = %v, want %v", what, err, want)
+	}
+}
+
+// randomBytes returns data that does not compress.
+func randomBytes(size int) []byte {
+	data := make([]byte, size)
+	_, _ = rand.Read(data)
+	return data
+}

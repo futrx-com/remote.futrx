@@ -59,6 +59,7 @@ const (
 	UsageRouteSegment        = "usage"
 	ApplicationsRouteSegment = "applications"
 	SharesRouteSegment       = "shares"
+	VaultRouteSegment        = "vault"
 )
 
 // PreviewMinPort and PreviewMaxPort bound the ports a project preview host

@@ -8,14 +8,16 @@ import (
 )
 
 // newProjectRoutes returns the project routes, which also serve the
-// project hosts: an application's origin, its usage, and its share links.
-func newProjectRoutes(deps httpDependencies, applications projecttransport.ApplicationsRoute, usage projecttransport.UsageRoute, shares projecttransport.SharesRoute) *projecttransport.Handler {
+// project hosts: an application's origin, its usage, its share links, and its
+// protected secrets.
+func newProjectRoutes(deps httpDependencies, applications projecttransport.ApplicationsRoute, usage projecttransport.UsageRoute, shares projecttransport.SharesRoute, vault projecttransport.VaultRoute) *projecttransport.Handler {
 	config := projecttransport.Config{
 		PublicHostname:         deps.PublicHostname,
 		AuthenticationDisabled: deps.Services.Auth == nil,
 		Applications:           applications,
 		Usage:                  usage,
 		Shares:                 shares,
+		Vault:                  vault,
 	}
 	if deps.Services.Applications != nil {
 		installed := deps.Services.Applications

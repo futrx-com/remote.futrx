@@ -56,7 +56,7 @@ Kept data is not a backup. See [Operations](../03-self-hosting/03-operations.md)
 
 - **Admins** see every project and chat. They manage users, apps and server settings, and only they can delete projects or change resource limits.
 - **Members** see only the projects they belong to. In those projects they can use the chats, files, previews, secrets and apps, and add other members.
-- **Secrets** reach the project's agents as environment variables and a `.env` file. Any agent or member in the project can read them.
+- **Secrets** reach the project's agents as environment variables and a `.env` file. Any agent or member in the project can read them. [Protected secrets](../02-user-guide/01-projects.md#protect-a-secret) stay on the server, and agents can only use them.
 - **Loose chats**, which are chats outside any project, run directly on the host, not in a container. Every signed-in user can see them.
 - Anyone with root access to the server can read all project data.
 

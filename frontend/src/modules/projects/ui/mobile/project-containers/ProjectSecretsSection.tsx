@@ -1,6 +1,7 @@
 import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import { useProjectContainerFormat } from "@/modules/projects/hooks/useProjectContainerFormat.ts";
 import { useState } from "react";
+import { View } from "react-native";
 import type { ProjectSecret } from "@/modules/projects/models/project.ts";
 import type { SecretsRecord } from "@/modules/projects/models/project.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
@@ -56,10 +57,10 @@ export function ProjectSecretsSection({
         onDelete={onDelete}
       />
       <Span className="text-[11.5px] leading-relaxed text-ink-400">
-        Secrets are passed to the selected agent CLI as{" "}
-        <Span className="font-mono">--env KEY=VALUE</Span> on every prompt run.
-        They never land in the container's filesystem and are not synced back
-        from it.
+        Every agent and member of this project can read these secrets. Agents
+        get them as environment variables, and Remote also writes them to{" "}
+        <Span className="font-mono text-[11.5px]">/workspace/.env</Span>. Edits
+        to that file are not saved here.
       </Span>
     </>
   );
@@ -221,14 +222,15 @@ function SecretRow({
 
   return (
     <Div className="gap-1 rounded-md border border-line bg-tint px-3 py-2">
-      <Div className="min-w-0 flex-row items-center gap-2">
+      {/* A View, because a Div joins the texts inside it into one line. */}
+      <View className="min-w-0 flex-row items-center gap-2">
         <Span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-ink-50">
           {secret.key}
         </Span>
         <Span className="text-[11px] text-ink-400">
           updated {formatUnixDateTime(secret.updatedAt)}
         </Span>
-      </Div>
+      </View>
       {editing ? (
         <Div className="items-start gap-2">
           <Input

@@ -65,6 +65,54 @@ Secrets are environment variables, such as API keys, for the agents in a project
 
 Agents get the value on their next run. Remote also writes secrets to `/workspace/.env`. Every member and agent in the project can read them. To change one, select **edit** next to it.
 
+For a real login or API key, use a protected secret instead.
+
+## Protect a secret
+
+Agents can use a protected secret but never see it. Remote keeps the value on the server, sends the agent's requests to the site itself, and adds the value on the way. You choose the site and which requests are allowed.
+
+1. Create a new key at the site, with as few permissions as it offers. Agents may already have read an older one. Use a key the site generates, of at least 16 characters. An agent could guess a password a person made up.
+2. Open the **Secrets** tab and select **Add protected secret**.
+3. Enter a **Name**, the **Value**, and the **Site**, such as `https://api.hetzner.cloud/v1`.
+4. Choose **How the site expects it**. Most APIs use a **Bearer token**.
+5. Under **Allowed requests**, keep **View only** or write one rule per line.
+6. Select **Save**.
+
+Agents can use it from their next run. You can't show the value again. To send it to another site, you have to enter it again.
+
+### Write rules
+
+A rule is a method and a path, which starts after the site address. `*` stands for one part of the path and `**` for the rest. Everything no rule allows is refused.
+
+| Rule | Allows |
+| --- | --- |
+| `GET /**` | Reading everything |
+| `POST /servers/*/actions/reboot` | Rebooting any server |
+| `FETCH /owner/*` | Cloning and pulling every Git repository of `owner` |
+| `PUSH /owner/repo` | Pushing to one repository, and pulling from it |
+
+Reading can reveal other secrets. Allow only the paths an agent needs if a site shows keys or passwords in its answers.
+
+### Connect a tool
+
+An agent gets the address for its requests in a variable named after the secret, such as `API_KEY_URL`. If a command-line tool reads its address from another variable, enter that name under **Advanced → Address variable**, and name the secret as the tool expects.
+
+| Tool | Name | Site | Address variable |
+| --- | --- | --- | --- |
+| `hcloud` | `HCLOUD_TOKEN` | `https://api.hetzner.cloud/v1` | `HCLOUD_ENDPOINT` |
+| `wrangler` | `CLOUDFLARE_API_TOKEN` | `https://api.cloudflare.com/client/v4` | `CLOUDFLARE_API_BASE_URL` |
+
+### Use it for Git
+
+For GitHub, create a fine-grained token limited to the repositories the agent needs. Choose **Username and password** with the username `x-access-token`, the site `https://github.com`, and `FETCH` or `PUSH` rules. Git then works with the addresses your repositories already have, including `git@github.com:owner/repo.git`. A fine-grained token covers one owner. For a second owner, add another secret with the site `https://github.com/second-owner` and rules such as `PUSH /repo`.
+
+### What doesn't work
+
+- Terminals, setup scripts and services outside an agent's run can't use protected secrets.
+- The site must be on the public internet and use HTTPS.
+- A program that needs the real value itself, for example to sign something, can't use one. Give it a test value as a normal secret.
+- SSH keys, database logins, WebSockets and downloads in parts aren't supported.
+
 ## Share a project
 
 1. Open the **Sharing** tab.

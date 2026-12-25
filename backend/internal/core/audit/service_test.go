@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -271,3 +272,31 @@ func (p *queryProbe) Export(ctx context.Context, from, to time.Time, dst io.Writ
 }
 
 func (p *queryProbe) Prune(oldest time.Time) (int, error) { return p.store.Prune(oldest) }
+
+// One entry must never grow past the line a query can read back, or the whole
+// month becomes unreadable.
+func TestRecordBoundsLongMetaWithoutChangingTheCallersMap(t *testing.T) {
+	store, err := NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := New(store)
+	long := strings.Repeat("&", 300_000)
+	meta := Meta{"path": long, "query": long, "status": 200, "key": "TOKEN"}
+	service.Record(context.Background(), Entry{Action: "test.long", Target: Target{ID: long, Name: long}, Meta: meta, OK: true})
+	service.Record(context.Background(), Entry{Action: "test.next", OK: true})
+
+	page, err := service.Query(context.Background(), Query{})
+	if err != nil || len(page.Entries) != 2 {
+		t.Fatalf("query = %d entries, %v", len(page.Entries), err)
+	}
+	for _, entry := range page.Entries {
+		if entry.Action == "test.long" &&
+			(len(entry.Meta["path"].(string)) != maxMetaLength || len(entry.Meta["query"].(string)) != maxMetaLength || entry.Meta["key"] != "TOKEN") {
+			t.Fatalf("meta = %v", entry.Meta)
+		}
+	}
+	if meta["path"] != long {
+		t.Fatal("the caller's map was changed")
+	}
+}

@@ -47,10 +47,10 @@ export function ProjectSecretsSection({
         onDelete={onDelete}
       />
       <p className="text-[11.5px] text-ink-400 leading-relaxed">
-        Secrets are passed to the selected agent CLI as{" "}
-        <span className="font-mono">--env KEY=VALUE</span> on every prompt run.
-        They never land in the container's filesystem and are not synced back
-        from it.
+        Every agent and member of this project can read these secrets. Agents
+        get them as environment variables, and Remote also writes them to{" "}
+        <span className="font-mono">/workspace/.env</span>. Edits to that file
+        are not saved here.
       </p>
     </>
   );

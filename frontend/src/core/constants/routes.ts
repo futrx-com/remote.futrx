@@ -104,6 +104,10 @@ export const API_ROUTES = {
     secrets: (id: string) => `/api/projects/${encodeURIComponent(id)}/secrets`,
     secret: (id: string, key: string) =>
       `/api/projects/${encodeURIComponent(id)}/secrets/${encodeURIComponent(key)}`,
+    protectedSecrets: (id: string) =>
+      `/api/projects/${encodeURIComponent(id)}/vault`,
+    protectedSecret: (id: string, key: string) =>
+      `/api/projects/${encodeURIComponent(id)}/vault/${encodeURIComponent(key)}`,
     usage: (id: string, query = "") =>
       `/api/projects/${encodeURIComponent(id)}/usage${query ? `?${query}` : ""}`,
     shares: (id: string) => `/api/projects/${encodeURIComponent(id)}/shares`,
