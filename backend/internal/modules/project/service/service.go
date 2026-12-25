@@ -56,6 +56,9 @@ type ProtectedSecrets interface {
 	// GrantSetup returns the variables that let the setup script use every
 	// protected secret, until the returned function is called.
 	GrantSetup(ctx context.Context, id project.ID) (map[string]string, func(), error)
+	// Postpone has RefreshEnvironment called later for a project whose
+	// container is without its current variables.
+	Postpone(id project.ID)
 	// DeleteProject removes the protected secrets of a deleted project.
 	DeleteProject(ctx context.Context, id project.ID) error
 }

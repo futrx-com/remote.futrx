@@ -18,13 +18,12 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 )
 
-// sealer encrypts values with AES-256-GCM under the key in its file.
+// sealer encrypts values with AES-256-GCM under the key in its file. It reads
+// the file each time: a value must never be encrypted with a key that is only
+// left in memory, because it would be lost with the next restart.
 type sealer struct {
 	path string
-
 	mu   sync.Mutex
-	key  []byte
-	aead cipher.AEAD
 }
 
 // seal encrypts value, bound to the destination it may be used for. It
@@ -60,18 +59,10 @@ func (s *sealer) open(sealed, destination []byte) (string, error) {
 	return string(value), nil
 }
 
-// cipher returns the cipher over the key file, reading it once. With create
-// it writes a new key when the file does not exist.
+// cipher returns the cipher over the key file. With create it writes a new
+// key when the file does not exist.
 func (s *sealer) cipher(create bool) (cipher.AEAD, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.aead != nil {
-		return s.aead, nil
-	}
-	key, err := s.readKey()
-	if create && errors.Is(err, os.ErrNotExist) {
-		key, err = s.createKey()
-	}
+	key, err := s.key(create)
 	if err != nil {
 		return nil, err
 	}
@@ -79,24 +70,34 @@ func (s *sealer) cipher(create bool) (cipher.AEAD, error) {
 	if err != nil {
 		return nil, fmt.Errorf("vault key: %w", err)
 	}
-	s.key = key
-	s.aead, err = cipher.NewGCM(block)
-	return s.aead, err
+	return cipher.NewGCM(block)
 }
 
 // derive returns a secret that only this server can compute for label and that
 // stays the same as long as the key file does. With create it writes a new key
 // when the file does not exist.
 func (s *sealer) derive(label string, create bool) ([]byte, error) {
-	if _, err := s.cipher(create); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, vault.ErrUnreadable
-		}
+	key, err := s.key(create)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, vault.ErrUnreadable
+	}
+	if err != nil {
 		return nil, err
 	}
-	mac := hmac.New(sha256.New, s.key)
+	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte(label))
 	return mac.Sum(nil), nil
+}
+
+// key returns the key in the file, or with create a new one when there is none.
+func (s *sealer) key(create bool) ([]byte, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key, err := s.readKey()
+	if create && errors.Is(err, os.ErrNotExist) {
+		return s.createKey()
+	}
+	return key, err
 }
 
 // readKey reads the 32-byte key.

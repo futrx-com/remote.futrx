@@ -11,11 +11,10 @@ const (
 	NoticeRoute = "/api/vault/notice"
 	// MoveDelay is how long the server runs before it moves the secrets agents
 	// can read here. A failed update has restored the previous version by then,
-	// which could not read them. MoveRetry is the time between later attempts.
-	MoveDelay = 3 * time.Minute
-	MoveRetry = 15 * time.Minute
-	// MoveProbes bounds the containers asked whether they reach the gateway.
-	MoveProbes = 3
+	// which could not read them. RetryInterval is the time between later
+	// attempts, and between those to bring containers up to date.
+	MoveDelay     = 3 * time.Minute
+	RetryInterval = 15 * time.Minute
 	// RequestBodyLimit bounds the body that saves a protected secret.
 	RequestBodyLimit = 256 << 10
 

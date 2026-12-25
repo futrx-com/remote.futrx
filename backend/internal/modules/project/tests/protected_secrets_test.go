@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,15 +16,22 @@ import (
 
 // protectedNames protects the names it holds.
 type protectedNames struct {
+	// mu is for the race detector, which cannot see the lock on a file.
+	mu      sync.Mutex
 	names   map[string]bool
 	deleted project.ID
 	err     error
 	// environment is for terminals and services, setup for the setup script.
 	environment, setup map[string]string
 	released           int
+	postponed          int
 }
 
+func (p *protectedNames) Postpone(project.ID) { p.postponed++ }
+
 func (p *protectedNames) Protects(_ context.Context, _ project.ID, key string) (bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	return p.names[key], p.err
 }
 
@@ -71,6 +79,7 @@ func TestAPlainSecretCannotTakeTheNameOfAProtectedOne(t *testing.T) {
 // envCopies keeps the two copies of a project's variables: its .env file and
 // its container's environment.
 type envCopies struct {
+	mu sync.Mutex
 	service.SecretsRepository
 	file      map[string]string
 	container map[string]string
@@ -78,6 +87,8 @@ type envCopies struct {
 }
 
 func (c *envCopies) WriteWorkspaceEnv(_ string, secrets []project.Secret) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.file = map[string]string{}
 	for _, secret := range secrets {
 		c.file[secret.Key] = secret.Value
@@ -86,6 +97,8 @@ func (c *envCopies) WriteWorkspaceEnv(_ string, secrets []project.Secret) error 
 }
 
 func (c *envCopies) ApplyDiff(_ context.Context, _ string, set map[string]string, unset []string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.err != nil {
 		return c.err
 	}
@@ -153,6 +166,10 @@ func TestReplacingAReadableSecretLeavesItsValueNowhere(t *testing.T) {
 		t.Fatalf("MoveSecrets with a damaged vault = %v", err)
 	}
 	protected.err = nil
+	// It is brought up to date later, even if nothing is left to move then.
+	if protected.postponed != 2 {
+		t.Fatalf("postponed %d times", protected.postponed)
+	}
 	refused := errors.New("not stored")
 	if err := svc.MoveSecrets(ctx, "deadbeef", func([]project.Secret) ([]string, error) { return []string{"TOKEN"}, refused }); !errors.Is(err, refused) {
 		t.Fatalf("MoveSecrets of a value that was not stored = %v", err)
@@ -179,6 +196,11 @@ func TestReplacingAReadableSecretLeavesItsValueNowhere(t *testing.T) {
 	}
 	if copies.file["TOKEN"] != "placeholder" || copies.container["TOKEN"] != "placeholder" || copies.file["OTHER"] == "" {
 		t.Fatalf(".env after another change = %v", copies.file)
+	}
+	// Nor does deleting a plain one of the same name, as after a move that
+	// stopped halfway.
+	if err := svc.DeleteSecret(ctx, "deadbeef", "TOKEN"); err != nil || copies.container["TOKEN"] != "placeholder" || copies.file["TOKEN"] != "placeholder" {
+		t.Fatalf("container after deleting the plain copy = %v, %v", copies.container, err)
 	}
 	// A name that is in use again is not removed, however late that comes.
 	if err := svc.RefreshEnvironment(ctx, "deadbeef", []string{"OTHER", "GONE"}); err != nil || copies.container["OTHER"] == "" {
@@ -276,6 +298,8 @@ func TestNothingChangesASecretWhileItMoves(t *testing.T) {
 		if err := svc.DeleteSecret(canceled, "deadbeef", "TOKEN"); !errors.Is(err, context.Canceled) {
 			t.Errorf("a canceled change = %v", err)
 		}
+		protected.mu.Lock()
+		defer protected.mu.Unlock()
 		protected.names["TOKEN"] = true
 		return []string{"TOKEN"}, nil
 	})
@@ -337,5 +361,60 @@ func TestAProjectStartsWhileTheVaultIsDamaged(t *testing.T) {
 	}
 	if !ran || copies.container["PLAIN"] != "readable" {
 		t.Fatalf("setup ran with its plain secret: %v, container = %v", ran, copies.container)
+	}
+}
+
+func TestANewContainerThatMissedItsVariablesGetsThemLater(t *testing.T) {
+	ctx := coreaccess.ContextWithSystemActor(context.Background())
+	copies := &envCopies{container: map[string]string{}, err: errors.New("lxd did not answer")}
+	protected := &protectedNames{}
+	repository := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusMissing}}
+	svc := service.New(repository, service.ContainerDependencies{
+		Lifecycle: &startTestLifecycle{state: project.ContainerStateMissing}, Environment: copies,
+	}, setupSecrets{values: []project.Secret{{Key: "PLAIN", Value: "readable"}}}, nil)
+	svc.SetProtectedSecrets(protected)
+	if _, err := svc.Start(ctx, "abcd"); err != nil || protected.postponed != 1 {
+		t.Fatalf("start = %v, postponed %d times", err, protected.postponed)
+	}
+}
+
+func TestAnotherProcessWaitsForAChangeOfTheVariables(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	// Two stores over one folder are what two processes have.
+	server, update := newSecretStore(t, dir), newSecretStore(t, dir)
+	release, err := server.LockChanges(ctx, "deadbeef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	short, cancel := context.WithTimeout(ctx, 60*time.Millisecond)
+	defer cancel()
+	if _, err := update.LockChanges(short, "deadbeef"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a second lock = %v", err)
+	}
+	if other, err := update.LockChanges(ctx, "cafecafe"); err != nil {
+		t.Fatalf("another project = %v", err)
+	} else {
+		other()
+	}
+	release()
+	again, err := update.LockChanges(ctx, "deadbeef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Deleting the project removes the file, and the next lock still counts.
+	if err := update.DeleteAll(ctx, "deadbeef"); err != nil {
+		t.Fatal(err)
+	}
+	defer again()
+	first, err := server.LockChanges(ctx, "deadbeef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first()
+	short, cancel = context.WithTimeout(ctx, 60*time.Millisecond)
+	defer cancel()
+	if _, err := update.LockChanges(short, "deadbeef"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a lock after a new file = %v", err)
 	}
 }

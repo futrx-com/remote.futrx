@@ -59,6 +59,18 @@ func (s *SecretStore) lock(id project.ID) *sync.Mutex {
 	return m
 }
 
+// LockChanges keeps every other holder, in this process or another one of the
+// server, from changing the project's variables until the returned function is
+// called. The methods here do not take it themselves.
+func (s *SecretStore) LockChanges(ctx context.Context, projectID project.ID) (func(), error) {
+	return corestorage.LockFile(ctx, s.lockPath(projectID))
+}
+
+// lockPath returns the file LockChanges locks for the given project.
+func (s *SecretStore) lockPath(id project.ID) string {
+	return filepath.Join(s.root, string(id)+".lock")
+}
+
 // loadLocked reads a project's records while its lock is held.
 func (s *SecretStore) loadLocked(id project.ID) (map[string]entry, error) {
 	raw, err := os.ReadFile(s.path(id))
@@ -153,8 +165,10 @@ func (s *SecretStore) DeleteAll(_ context.Context, projectID project.ID) error {
 	mu := s.lock(projectID)
 	mu.Lock()
 	defer mu.Unlock()
-	if err := os.Remove(s.path(projectID)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	for _, path := range []string{s.path(projectID), s.lockPath(projectID)} {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return nil
 }

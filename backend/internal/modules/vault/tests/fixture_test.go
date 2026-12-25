@@ -51,6 +51,10 @@ type directory struct {
 	refreshErrs map[project.ID]error
 	replaceErrs map[project.ID]error
 	lockErrs    map[project.ID]error
+	// stop keeps a refresh from happening, as when the server stops before it.
+	stop bool
+	// environment is what the project service asks for on a refresh.
+	environment func(context.Context, project.ID) (map[string]string, error)
 	// beforeMove is what happens right before a project's secrets are locked.
 	beforeMove func()
 }
@@ -59,7 +63,13 @@ func (d *directory) Get(_ context.Context, id project.ID) (project.Meta, error) 
 	if id != projectID && id != "aaaaaaaaaaa2" || d.deleted[id] {
 		return project.Meta{}, project.ErrNotFound
 	}
-	return project.Meta{ID: id, Name: "Project " + string(id[len(id)-1:])}, nil
+	meta := project.Meta{ID: id, Name: "Project " + string(id[len(id)-1:])}
+	for _, listed := range d.projects {
+		if listed.ID == id {
+			meta.Status, meta.Cwd = listed.Status, listed.Cwd
+		}
+	}
+	return meta, nil
 }
 
 func (d *directory) HasAccess(_ context.Context, id project.ID, email string) (bool, error) {
@@ -70,8 +80,14 @@ func (d *directory) HasSecret(_ context.Context, _ project.ID, key string) (bool
 	return d.plain[key], nil
 }
 
-func (d *directory) RefreshEnvironment(_ context.Context, id project.ID, stale []string) error {
+func (d *directory) RefreshEnvironment(ctx context.Context, id project.ID, stale []string) error {
+	if d.stop {
+		panic("the server stops here")
+	}
 	if err := d.refreshErrs[id]; err != nil {
+		return err
+	}
+	if _, err := d.environment(ctx, id); err != nil {
 		return err
 	}
 	stale = slices.Clone(stale)
@@ -210,10 +226,8 @@ type fixture struct {
 	now         time.Time
 	dataDir     string
 	keyPath     string
-	// setupErr is why the setup script cannot be read, and updating whether
-	// an update is replacing containers.
+	// setupErr is why the setup script cannot be read.
 	setupErr error
-	updating bool
 	baseURL  string
 }
 
@@ -251,12 +265,12 @@ func (f *fixture) open(t *testing.T) *service.Service {
 	opened, err := service.Open(f.dataDir, f.keyPath, service.Dependencies{
 		Projects: f.directory, Identities: f.directory, Authorizer: f.permissions, Upstream: f.site,
 		ReadSetup: func(string) (string, error) { return f.directory.setup, f.setupErr },
-		Updating:  func() bool { return f.updating },
 		BaseURL:   f.baseURL, Audit: f.audit, Now: func() time.Time { return f.now },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.directory.environment = opened.Environment
 	return opened
 }
 

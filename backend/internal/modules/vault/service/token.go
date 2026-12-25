@@ -29,10 +29,9 @@ type signer struct {
 }
 
 // lasting returns the token of the project's lasting address. It is
-// vault.ErrUnreadable when there is no encryption key, unless create makes
-// one.
-func (s signer) lasting(id vault.ProjectID, create bool) (string, error) {
-	signature, err := s.sign(lastingText(id), create)
+// vault.ErrUnreadable when there is no encryption key.
+func (s signer) lasting(id vault.ProjectID) (string, error) {
+	signature, err := s.sign(lastingText(id), false)
 	if err != nil {
 		return "", err
 	}
@@ -51,6 +50,12 @@ func (s signer) setup(id vault.ProjectID) (string, error) {
 		return "", err
 	}
 	return body + "-" + signature, nil
+}
+
+// keyID returns a name for the encryption key that does not reveal it, or
+// vault.ErrUnreadable when there is no key, unless create makes one.
+func (s signer) keyID(create bool) (string, error) {
+	return s.sign("name of the vault key", create)
 }
 
 // check returns what token says when this server signed it.

@@ -25,12 +25,9 @@ var (
 	ErrInvalidGrant = errors.New("this address is not valid. It works only while the agent run it was given to is active, from the project's container on this server")
 	ErrOnlyInRuns   = errors.New("this secret works only during an agent run. Someone who manages the project's secrets can allow use outside agent runs under Protected secrets")
 	ErrAccess       = errors.New("the user this agent works for no longer has access to the project")
-	// ErrUnreachable means no running container could reach the gateway, so
-	// nothing may depend on it yet.
-	ErrUnreachable = errors.New("no running project container reaches this server's gateway")
-	// ErrUpdating means an update is replacing containers. It would not see
-	// what moves meanwhile.
-	ErrUpdating       = errors.New("an update is replacing the project containers")
+	// ErrUnreachable means the project's container could not reach the
+	// gateway, so nothing there may depend on it yet.
+	ErrUnreachable    = errors.New("the project's container does not reach this server's gateway")
 	ErrInvalidRequest = errors.New("invalid request: check the path and query, and send no body with GET")
 	ErrMethod         = errors.New("this method cannot be used with a protected secret")
 	ErrNotAllowed     = errors.New("this request is not allowed for this secret")

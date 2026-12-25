@@ -162,7 +162,6 @@ func TestNothingMovesWhileContainersCannotReachTheGateway(t *testing.T) {
 		"the request does not arrive": func(f *fixture) {
 			f.directory.arrive, f.directory.probeErr = nil, errors.New("timeout")
 		},
-		"no container runs": func(f *fixture) { f.directory.projects[0].Status = project.StatusStopped },
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
@@ -178,7 +177,7 @@ func TestNothingMovesWhileContainersCannotReachTheGateway(t *testing.T) {
 			// It is tried again, and then works. What was added meanwhile is
 			// not part of it.
 			f.directory.readable[projectID]["CLOUDFLARE_API_TOKEN"] = cloudflareToken()
-			f.directory.arrive, f.directory.probeErr, f.directory.projects[0].Status = works, nil, project.StatusRunning
+			f.directory.arrive, f.directory.probeErr = works, nil
 			f.move(t)
 			if got := f.protectedKeys(t, projectID); got != "HCLOUD_TOKEN" {
 				t.Fatalf("the second time %q moved", got)
@@ -187,17 +186,81 @@ func TestNothingMovesWhileContainersCannotReachTheGateway(t *testing.T) {
 	}
 }
 
-func TestNothingMovesWhileAnUpdateReplacesContainers(t *testing.T) {
+func TestAStoppedProjectMovesWhenItRuns(t *testing.T) {
 	f := newFixture(t)
 	f.readable(projectID, "HCLOUD_TOKEN", hetznerToken())
-	f.updating = true
-	if err := f.MoveReadable(context.Background()); !errors.Is(err, vault.ErrUpdating) || f.protectedKeys(t, projectID) != "" {
-		t.Fatalf("move = %v", err)
+	f.directory.projects[0].Status = project.StatusStopped
+	f.move(t)
+	if f.protectedKeys(t, projectID) != "" || len(f.directory.probed) != 0 {
+		t.Fatal("the secret of a stopped project moved")
 	}
-	f.updating = false
+	f.directory.projects[0].Status = project.StatusRunning
 	f.move(t)
 	if f.protectedKeys(t, projectID) != "HCLOUD_TOKEN" {
-		t.Fatal("the secret did not move after the update")
+		t.Fatal("the secret did not move once the project ran")
+	}
+}
+
+func TestOneContainerDoesNotVouchForAnother(t *testing.T) {
+	f := newFixture(t)
+	f.directory.projects = append(f.directory.projects, project.Meta{ID: otherProject, Status: project.StatusRunning})
+	f.readable(projectID, "HCLOUD_TOKEN", hetznerToken())
+	f.readable(otherProject, "HCLOUD_TOKEN", hetznerToken())
+	// An agent sends the request of its own container another way.
+	f.directory.arrive = func(url string) {
+		if strings.Contains(url, string(projectID)) {
+			f.arriveFrom(url, container)
+		} else {
+			f.arriveFrom(url, "203.0.113.9")
+		}
+	}
+	if err := f.MoveReadable(context.Background()); !errors.Is(err, vault.ErrUnreachable) {
+		t.Fatalf("move = %v", err)
+	}
+	if f.protectedKeys(t, projectID) != "HCLOUD_TOKEN" || f.protectedKeys(t, otherProject) != "" {
+		t.Fatalf("moved %q and %q", f.protectedKeys(t, projectID), f.protectedKeys(t, otherProject))
+	}
+}
+
+func TestNothingMovesWithoutTheKeyTheServerKnows(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "TOKEN", bearer("GET /**"))
+	if err := f.UpdateContainers(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	f.readable(projectID, "HCLOUD_TOKEN", hetznerToken())
+	key, err := os.ReadFile(f.keyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// While the server runs, and after a restart.
+	for range 2 {
+		if err := os.Remove(f.keyPath); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.MoveReadable(context.Background()); !errors.Is(err, vault.ErrUnreadable) {
+			t.Fatalf("move without the key = %v", err)
+		}
+		if _, err := os.Stat(f.keyPath); !errors.Is(err, os.ErrNotExist) {
+			t.Fatal("the move made a second key")
+		}
+		if err := os.WriteFile(f.keyPath, []byte(strings.Repeat("A", 43)+"=\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.MoveReadable(context.Background()); err == nil {
+			t.Fatal("secrets moved under another key")
+		}
+		f.Service = f.open(t)
+	}
+	if f.directory.readable[projectID]["HCLOUD_TOKEN"] == "" {
+		t.Fatal("the readable copy is gone")
+	}
+	if err := os.WriteFile(f.keyPath, key, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.move(t)
+	if got := f.protectedKeys(t, projectID); got != "HCLOUD_TOKEN TOKEN" {
+		t.Fatalf("with the key back %q is protected", got)
 	}
 }
 
@@ -284,7 +347,7 @@ func TestTheProbeProvesTheWholeWay(t *testing.T) {
 
 func TestAnInterruptedMoveIsFinishedLater(t *testing.T) {
 	f := newFixture(t)
-	f.directory.projects = append(f.directory.projects, project.Meta{ID: otherProject, Status: project.StatusStopped})
+	f.directory.projects = append(f.directory.projects, project.Meta{ID: otherProject, Status: project.StatusRunning})
 	f.readable(projectID, "HCLOUD_TOKEN", hetznerToken())
 	f.readable(otherProject, "CLOUDFLARE_API_TOKEN", cloudflareToken())
 	broken := errors.New("the container did not answer")
@@ -426,7 +489,7 @@ func TestNoticeRoute(t *testing.T) {
 
 func TestAKeyMovedLaterOpensTheNoticeAgain(t *testing.T) {
 	f := newFixture(t)
-	f.directory.projects = append(f.directory.projects, project.Meta{ID: otherProject, Status: project.StatusStopped})
+	f.directory.projects = append(f.directory.projects, project.Meta{ID: otherProject, Status: project.StatusRunning})
 	f.readable(projectID, "HCLOUD_TOKEN", hetznerToken())
 	f.readable(otherProject, "CLOUDFLARE_API_TOKEN", cloudflareToken())
 	f.directory.lockErrs[otherProject] = errors.New("busy")

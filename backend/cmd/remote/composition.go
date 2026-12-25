@@ -386,7 +386,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		harnessRuntime,
 		promptOptions...,
 	)
-	vaultService, err := newVault(deps, projectService, permissionService, serverService, auditLog)
+	vaultService, err := newVault(deps, projectService, permissionService, auditLog)
 	if err != nil {
 		return serverServices{}, err
 	}

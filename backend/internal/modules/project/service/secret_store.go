@@ -21,7 +21,8 @@ import (
 //
 // Each project's changes happen one at a time, from reading the variables
 // until every copy has them. Otherwise a value that just moved to the vault
-// could be written back by whoever read it before.
+// could be written back by whoever read it before, such as the process that
+// replaces containers during an update.
 //
 // A nil SecretsRepository means secrets are unavailable; a nil
 // ContainerEnvironment skips container propagation; nil ProtectedSecrets add
@@ -31,7 +32,6 @@ type secretStore struct {
 	env       ContainerEnvironment
 	lifecycle ContainerLifecycle
 	protected ProtectedSecrets
-	changes   keyedMutex
 }
 
 // newSecretStore connects secret persistence to the project's container.
@@ -53,7 +53,7 @@ func (s *secretStore) set(ctx context.Context, m project.Meta, key, value string
 	if s.repo == nil {
 		return project.Secret{}, project.ErrSecretsUnavailable
 	}
-	unlock, err := s.changes.lockContext(ctx, m.ID)
+	unlock, err := s.lockChanges(ctx, m.ID)
 	if err != nil {
 		return project.Secret{}, err
 	}
@@ -72,7 +72,7 @@ func (s *secretStore) set(ctx context.Context, m project.Meta, key, value string
 	if err != nil {
 		return project.Secret{}, err
 	}
-	s.copyChange(ctx, m, map[string]string{key: value}, nil)
+	s.copyChange(ctx, m, key)
 	return saved, nil
 }
 
@@ -81,7 +81,7 @@ func (s *secretStore) delete(ctx context.Context, m project.Meta, key string) er
 	if s.repo == nil {
 		return project.ErrSecretsUnavailable
 	}
-	unlock, err := s.changes.lockContext(ctx, m.ID)
+	unlock, err := s.lockChanges(ctx, m.ID)
 	if err != nil {
 		return err
 	}
@@ -89,7 +89,7 @@ func (s *secretStore) delete(ctx context.Context, m project.Meta, key string) er
 	if err := s.repo.Delete(ctx, m.ID, key); err != nil {
 		return err
 	}
-	s.copyChange(ctx, m, nil, []string{key})
+	s.copyChange(ctx, m, key)
 	return nil
 }
 
@@ -98,14 +98,28 @@ func (s *secretStore) deleteAll(ctx context.Context, id project.ID) error {
 	if s.repo == nil {
 		return nil
 	}
-	defer s.changes.lock(id)()
+	unlock, err := s.lockChanges(context.WithoutCancel(ctx), id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	return s.repo.DeleteAll(ctx, id)
 }
 
+// lockChanges makes other changes of the project's variables wait until the
+// returned function is called.
+func (s *secretStore) lockChanges(ctx context.Context, id project.ID) (func(), error) {
+	if s.repo == nil {
+		return func() {}, nil
+	}
+	return s.repo.LockChanges(ctx, id)
+}
+
 // fill gives a new container every variable of the project. The plain ones
-// also reach it when the protected ones cannot be read.
+// also reach it when the protected ones cannot be read. What does not reach it
+// now does so later.
 func (s *secretStore) fill(ctx context.Context, m project.Meta) error {
-	unlock, err := s.changes.lockContext(ctx, m.ID)
+	unlock, err := s.lockChanges(ctx, m.ID)
 	if err != nil {
 		return err
 	}
@@ -117,13 +131,24 @@ func (s *secretStore) fill(ctx context.Context, m project.Meta) error {
 	if protectedErr != nil {
 		log.Printf("projects: %s starts without its protected secrets: %v", m.ContainerName, protectedErr)
 	}
-	return s.applyAll(ctx, m, environment, nil)
+	if err := s.applyAll(ctx, m, environment, nil); err != nil {
+		s.postpone(m.ID)
+		return err
+	}
+	return nil
+}
+
+// postpone has the vault service refresh the project later.
+func (s *secretStore) postpone(id project.ID) {
+	if s.protected != nil {
+		s.protected.Postpone(id)
+	}
 }
 
 // refresh writes every variable to the .env file and the container, and
 // removes the stale ones there.
 func (s *secretStore) refresh(ctx context.Context, m project.Meta, stale []string) error {
-	unlock, err := s.changes.lockContext(ctx, m.ID)
+	unlock, err := s.lockChanges(ctx, m.ID)
 	if err != nil {
 		return err
 	}
@@ -136,7 +161,7 @@ func (s *secretStore) refresh(ctx context.Context, m project.Meta, stale []strin
 // those. Their placeholders take the place of the values first, so an error
 // leaves nothing without a variable.
 func (s *secretStore) move(ctx context.Context, m project.Meta, protect func([]project.Secret) ([]string, error)) error {
-	unlock, err := s.changes.lockContext(ctx, m.ID)
+	unlock, err := s.lockChanges(ctx, m.ID)
 	if err != nil {
 		return err
 	}
@@ -150,6 +175,7 @@ func (s *secretStore) move(ctx context.Context, m project.Meta, protect func([]p
 		return err
 	}
 	if err := s.refreshLocked(ctx, m, nil); err != nil {
+		s.postpone(m.ID)
 		return err
 	}
 	for _, key := range keys {
@@ -182,22 +208,33 @@ func (s *secretStore) refreshLocked(ctx context.Context, m project.Meta, stale [
 	return s.applyAll(ctx, m, environment, stale)
 }
 
-// copyChange brings a stored change to the .env file and the container.
-func (s *secretStore) copyChange(ctx context.Context, m project.Meta, set map[string]string, unset []string) {
+// copyChange brings the change of one stored secret to the .env file and the
+// container.
+func (s *secretStore) copyChange(ctx context.Context, m project.Meta, key string) {
 	environment, protectedErr, err := s.environment(ctx, m.ID)
+	if err != nil {
+		log.Printf("projects: copy the change of %s to %s: %v", key, m.ID, err)
+		return
+	}
 	if protectedErr != nil {
 		log.Printf("projects: .env of %s is without its protected secrets: %v", m.ID, protectedErr)
 	}
-	if err == nil {
-		err = s.writeEnvFile(m, environment)
+	if err := s.writeEnvFile(m, environment); err != nil {
+		log.Printf("projects: sync .env for %s after a change of %s: %v", m.ID, key, err)
 	}
-	if err != nil {
-		log.Printf("projects: sync .env for %s: %v", m.ID, err)
+	if s.env == nil || m.ContainerName == "" {
+		return
 	}
-	if s.env != nil && m.ContainerName != "" {
-		if err := s.env.ApplyDiff(ctx, m.ContainerName, set, unset); err != nil {
-			log.Printf("projects: update the variables of %s: %v", m.ContainerName, err)
-		}
+	// After a deletion a protected secret may still use the name.
+	var set map[string]string
+	var unset []string
+	if value, current := environment[key]; current {
+		set = map[string]string{key: value}
+	} else {
+		unset = []string{key}
+	}
+	if err := s.env.ApplyDiff(ctx, m.ContainerName, set, unset); err != nil {
+		log.Printf("projects: update %s in %s: %v", key, m.ContainerName, err)
 	}
 }
 

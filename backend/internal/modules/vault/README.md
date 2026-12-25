@@ -20,7 +20,8 @@ which those are. Their tokens are signed with the encryption key instead of
 remembered (`service/token.go`), so they survive restarts, and an update can
 make them in its own process: `cmd/upgrade-workspaces` replaces containers and
 runs `setup.sh` there, over `OpenBeside`. The server cannot see such a script
-end, so that address works until its time is up. The
+end, and forgets in a restart that one did, so then the address works until its
+time is up. The
 [`project`](../project/README.md) module writes `Environment` to the
 container's configuration and to `/workspace/.env`, beside the plain secrets.
 
@@ -81,28 +82,31 @@ could not read the moved secrets.
 
 1. The secrets to move are picked and recorded once. One that somebody adds
    later stays where it was put.
-2. A running container must reach the gateway. The gateway itself notes that the
-   request arrived; what the container's tools say does not count.
+2. The project's container must reach the gateway. The gateway itself notes that
+   the request arrived; what the container's tools say does not count. Secrets of
+   a project that is not running wait until it is.
 3. Each project moves while its other secret changes wait
-   (`project.Service.MoveSecrets`), with the values and settings of that moment.
-   A readable copy goes only after its value was read back from the vault and its
-   placeholder is in place.
+   (`project.Service.MoveSecrets`), those of an update's process included, with
+   the values and settings of that moment. A readable copy goes only after its
+   value was read back from the vault and its placeholder is in place.
 
 What fails is tried again every 15 minutes, for the projects it failed for.
-Nothing moves while an update replaces containers.
+Nothing moves while the encryption key is not the one the server knows.
 
 ## Storage
 
 `<dataDir>/vault/<projectID>.json` holds the settings and the values,
 encrypted with AES-256-GCM. Each value is bound to its project, name, site and
 login method. The key is in `$VAULT_KEY_FILE` (`/etc/remote.futrx/vault.key`),
-created with the first secret. Without that file the values are lost.
+created with the first secret, and read for each use. Without that file the
+values are lost.
 
 `<dataDir>/vault/state.json` holds names, never values: where the gateway and the
 key are, which containers still have to hear of a change, which secrets are
 still to be moved, which moved ones have the value agents saw, and who closed
-the notice about them. Containers get new variables at the start of the server
-only when their addresses no longer work or an earlier change did not reach them.
+the notice about them. A change is recorded there before it is made, so a container
+follows even if the server stops in between or LXD does not answer. Apart from
+that, containers get new variables only when their addresses no longer work.
 
 ## Routes
 

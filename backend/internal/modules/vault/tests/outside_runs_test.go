@@ -103,7 +103,7 @@ func TestAForgedLastingAddressIsRefused(t *testing.T) {
 	if _, err := f.send(token, "TOKEN", "GET", "/servers"); !errors.Is(err, vault.ErrInvalidGrant) {
 		t.Fatalf("without the key = %v", err)
 	}
-	if variables, err := f.Environment(context.Background(), projectID); err != nil || len(variables) != 0 {
+	if variables, err := f.Environment(context.Background(), projectID); !errors.Is(err, vault.ErrUnreadable) || len(variables) != 0 {
 		t.Fatalf("environment without the key = %v, %v", variables, err)
 	}
 	// Setup still runs; the requests it makes say what is wrong.
@@ -185,7 +185,7 @@ func TestSetupNeedsNothingWithoutProtectedSecrets(t *testing.T) {
 	release()
 }
 
-func TestOnlyChangedVariablesRefreshTheContainer(t *testing.T) {
+func TestAChangedSecretRefreshesTheContainerIfItIsUsedThere(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	f.save(t, "RUNS", bearer("GET /**"))
@@ -193,10 +193,6 @@ func TestOnlyChangedVariablesRefreshTheContainer(t *testing.T) {
 		t.Fatal("a secret for runs only changed the container")
 	}
 	f.save(t, "TOKEN", outside("GET /**"))
-	// Other rules change nothing there, but a new value might.
-	rules := outside("* /**")
-	rules.Value = ""
-	f.save(t, "TOKEN", rules)
 	f.save(t, "TOKEN", outside("* /**"))
 	renamed := outside("* /**")
 	renamed.AddressVariable = "ENDPOINT"
@@ -208,7 +204,7 @@ func TestOnlyChangedVariablesRefreshTheContainer(t *testing.T) {
 	if err := f.Delete(ctx, projectID, "TOKEN"); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := strings.Join(f.directory.refreshed, "|"), "1:|1:|1:TOKEN_URL|1:ENDPOINT TOKEN|1:|1:ENDPOINT TOKEN"; got != want {
+	if got, want := strings.Join(f.directory.refreshed, "|"), "1:|1:TOKEN TOKEN_URL|1:TOKEN TOKEN_URL|1:ENDPOINT TOKEN|1:|1:ENDPOINT TOKEN"; got != want {
 		t.Fatalf("stale names = %q, want %q", got, want)
 	}
 }
@@ -384,15 +380,41 @@ func TestContainersAreUpdatedOnlyWhenTheirAddressesChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	restart("the key is back", "")
+	// Unless something needed it meanwhile.
+	for what, change := range map[string]func(){
+		"another plain secret": func() { _, _ = f.Environment(ctx, projectID) },
+		"another address":      func() { f.baseURL += "/x" },
+	} {
+		if err := os.Remove(f.keyPath); err != nil {
+			t.Fatal(err)
+		}
+		change()
+		restart(what+" without the key", "")
+		restart(what+" and still no key", "")
+		if err := os.WriteFile(f.keyPath, key, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		restart("the key is back after "+what, "1:")
+		restart("the start after that", "")
+	}
 	if err := os.Remove(f.keyPath); err != nil {
 		t.Fatal(err)
 	}
 	f.Service, f.directory.refreshed = f.open(t), nil
 	f.save(t, "TOKEN", outside("* /**"))
-	if got := strings.Join(f.directory.refreshed, "|"); got != "1:" {
+	if got := strings.Join(f.directory.refreshed, "|"); got != "1:TOKEN TOKEN_URL" {
 		t.Errorf("a value under a new key refreshed %q", got)
 	}
 	restart("the start with the new key", "1:")
+
+	// So is what a change did not reach because the server was stopped.
+	f.directory.stop = true
+	func() {
+		defer func() { _ = recover() }()
+		f.save(t, "TOKEN", outside("GET /**"))
+	}()
+	f.directory.stop = false
+	restart("a start after a stop in the middle of a change", "1:TOKEN TOKEN_URL")
 
 	// What a change did not reach is updated by the next start.
 	f.directory.refreshErrs[projectID] = errors.New("the container did not answer")

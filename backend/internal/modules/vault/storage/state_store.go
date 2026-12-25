@@ -1,21 +1,21 @@
 package storage
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 )
 
-// StateStore keeps vault.State in one file beside the projects' own.
+// StateStore keeps vault.State in one file beside the projects' own. Another
+// process of the server may change it too, during an update.
 type StateStore struct {
 	path string
-	mu   sync.Mutex
 }
 
 // NewStateStore returns the state in the vault folder of dataDir. Project
@@ -26,16 +26,28 @@ func NewStateStore(dataDir string) *StateStore {
 
 // Load returns the state, which is empty at first.
 func (s *StateStore) Load() (vault.State, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.load()
+	var state vault.State
+	raw, err := os.ReadFile(s.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return state, nil
+	}
+	if err != nil {
+		return state, err
+	}
+	if err := json.Unmarshal(raw, &state); err != nil {
+		return state, fmt.Errorf("%s is damaged; restore it from a backup: %w", s.path, err)
+	}
+	return state, nil
 }
 
 // Update saves what change makes of the state.
 func (s *StateStore) Update(change func(*vault.State)) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	state, err := s.load()
+	unlock, err := corestorage.LockFile(context.Background(), s.path+".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	state, err := s.Load()
 	if err != nil {
 		return err
 	}
@@ -48,20 +60,4 @@ func (s *StateStore) Update(change func(*vault.State)) error {
 		return err
 	}
 	return corestorage.SyncDir(filepath.Dir(s.path))
-}
-
-// load reads the state while the lock is held.
-func (s *StateStore) load() (vault.State, error) {
-	var state vault.State
-	raw, err := os.ReadFile(s.path)
-	if errors.Is(err, os.ErrNotExist) {
-		return state, nil
-	}
-	if err != nil {
-		return state, err
-	}
-	if err := json.Unmarshal(raw, &state); err != nil {
-		return state, fmt.Errorf("parse the vault's state: %w", err)
-	}
-	return state, nil
 }

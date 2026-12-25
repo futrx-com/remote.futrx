@@ -19,7 +19,6 @@ type mover struct {
 	state      StateRepository
 	projects   Projects
 	readSetup  func(folder string) (string, error)
-	updating   func() bool
 	signer     signer
 	containers *containers
 	address    func(token, key string) string
@@ -29,21 +28,19 @@ type mover struct {
 
 // run picks the secrets to move the first time, and moves those that are
 // still where agents can read them. An error means that some are left; they
-// work as before.
+// work as before. So do those of a project that is not running: they wait
+// without one.
 func (m *mover) run(ctx context.Context) error {
 	state, err := m.state.Load()
 	if err != nil || state.Planned && len(state.Pending) == 0 {
 		return err
 	}
-	if m.updating() {
-		return vault.ErrUpdating
-	}
-	projects, err := m.projects.List(ctx)
-	if err != nil {
-		return err
-	}
 	pending := state.Pending
 	if !state.Planned {
+		projects, err := m.projects.List(ctx)
+		if err != nil {
+			return err
+		}
 		pending = m.plan(ctx, projects)
 		if err := m.state.Update(func(state *vault.State) { state.Planned, state.Pending = true, pending }); err != nil {
 			return err
@@ -52,9 +49,7 @@ func (m *mover) run(ctx context.Context) error {
 	if len(pending) == 0 {
 		return nil
 	}
-	// Behind some networks a container's requests arrive from a public
-	// address and are refused. Nothing may depend on the gateway there.
-	if err := m.checkReachable(ctx, projects); err != nil {
+	if err := m.checkKey(state.Server.KeyID); err != nil {
 		return err
 	}
 	var failed []error
@@ -64,6 +59,23 @@ func (m *mover) run(ctx context.Context) error {
 		}
 	}
 	return errors.Join(failed...)
+}
+
+// checkKey makes sure that the encryption key is the known one, or makes the
+// first. What moved under a new one would be lost when the missing key is
+// put back.
+func (m *mover) checkKey(known string) error {
+	current, err := m.signer.keyID(known == "")
+	if err != nil {
+		return fmt.Errorf("vault key: %w", err)
+	}
+	if known == "" {
+		return m.state.Update(func(state *vault.State) { state.Server.KeyID = current })
+	}
+	if current != known {
+		return errors.New("the vault key was replaced a moment ago")
+	}
+	return nil
 }
 
 // plan returns the keys of the secrets to move, by project. A project whose
@@ -97,41 +109,18 @@ func (m *mover) pick(meta project.Meta, readable []project.Secret) []move {
 	return planMoves(readable, setup)
 }
 
-// checkReachable makes sure that a container's requests arrive here as such,
-// by having a running one send a request that names no secret. Only its
-// arrival counts: what the container reports may be made up.
-func (m *mover) checkReachable(ctx context.Context, projects []project.Meta) error {
-	err := vault.ErrUnreachable
-	probes := 0
-	for _, meta := range projects {
-		if m.containers.hasArrived() {
-			return nil
-		}
-		if meta.Status != project.StatusRunning || probes == vault.MoveProbes {
-			continue
-		}
-		probes++
-		token, tokenErr := m.signer.lasting(meta.ID, true)
-		if tokenErr != nil {
-			return tokenErr
-		}
-		if requestErr := m.projects.RequestFromContainer(ctx, meta.ID, m.address(token, "")); requestErr != nil {
-			err = fmt.Errorf("%w: %w", vault.ErrUnreachable, requestErr)
-		}
-	}
-	if m.containers.hasArrived() {
-		return nil
-	}
-	return err
-}
-
 // moveProject moves the picked secrets of one project that can still move.
 func (m *mover) moveProject(ctx context.Context, id vault.ProjectID, picked []string) error {
-	if m.updating() {
-		return vault.ErrUpdating
-	}
 	meta, err := m.projects.Get(ctx, id)
 	if err == nil {
+		if meta.Status != project.StatusRunning && !m.containers.hasArrived(id) {
+			return nil
+		}
+		// Behind some networks a container's requests arrive from a public
+		// address and are refused. Nothing may depend on the gateway there.
+		if err := m.checkReachable(ctx, id); err != nil {
+			return err
+		}
 		err = m.projects.MoveSecrets(ctx, id, func(readable []project.Secret) ([]string, error) {
 			return m.protect(coreaudit.WithProject(ctx, string(id)), meta, picked, readable)
 		})
@@ -141,6 +130,28 @@ func (m *mover) moveProject(ctx context.Context, id vault.ProjectID, picked []st
 		return err
 	}
 	return m.state.Update(func(state *vault.State) { delete(state.Pending, id) })
+}
+
+// checkReachable makes sure that the requests of the project's container
+// arrive here as such, by having it send one that names no secret. Only its
+// arrival counts: what the container reports may be made up. An agent can send
+// it another way, but then only its own project is affected.
+func (m *mover) checkReachable(ctx context.Context, id vault.ProjectID) error {
+	if m.containers.hasArrived(id) {
+		return nil
+	}
+	token, err := m.signer.lasting(id)
+	if err != nil {
+		return err
+	}
+	err = m.projects.RequestFromContainer(ctx, id, m.address(token, ""))
+	if m.containers.hasArrived(id) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %w", vault.ErrUnreachable, err)
+	}
+	return vault.ErrUnreachable
 }
 
 // protect stores the picked secrets in the vault and returns the keys of
