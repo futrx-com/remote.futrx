@@ -66,11 +66,11 @@ fn main() {
             let WindowEvent::CloseRequested { api, .. } = event else {
                 return;
             };
-            // Closing the workspace keeps the app in the tray, so alerts
-            // keep arriving. Without a tray or a server it closes as usual.
+            // Closing the workspace only hides it, so alerts keep arriving.
+            // With no way back to it, or no server, it closes as usual.
             if window.label() == window::MAIN
                 && shell::server(window.app_handle()).is_some()
-                && window.state::<shell::State>().has_tray()
+                && window.state::<shell::State>().can_reopen()
                 && window.hide().is_ok()
             {
                 api.prevent_close();

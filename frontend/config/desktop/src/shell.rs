@@ -8,9 +8,11 @@ use std::sync::{
 
 use tauri::{
     menu::{Menu, MenuEvent, MenuItem, Submenu},
-    tray::TrayIconBuilder,
     AppHandle, Manager, Url,
 };
+
+#[cfg(not(target_os = "macos"))]
+use tauri::tray::TrayIconBuilder;
 
 use crate::{server, window};
 
@@ -26,8 +28,10 @@ pub struct State {
 }
 
 impl State {
-    pub fn has_tray(&self) -> bool {
-        self.tray.load(Ordering::Relaxed)
+    /// Whether a closed window can be brought back: from the Dock on macOS,
+    /// from the tray icon elsewhere.
+    pub fn can_reopen(&self) -> bool {
+        cfg!(target_os = "macos") || self.tray.load(Ordering::Relaxed)
     }
 }
 
@@ -36,7 +40,7 @@ pub fn server(app: &AppHandle) -> Option<Url> {
     app.state::<State>().server.lock().unwrap().clone()
 }
 
-/// Adds the Server menu and the tray icon.
+/// Adds the app's menus and, outside macOS, the tray icon.
 pub fn install(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::default(app)?;
     menu.append(&Submenu::with_items(
@@ -62,6 +66,14 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
     app.set_menu(menu)?;
     app.on_menu_event(on_menu);
 
+    // macOS keeps the app in the Dock, so it adds nothing to the menu bar.
+    #[cfg(not(target_os = "macos"))]
+    add_tray(app)?;
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn add_tray(app: &AppHandle) -> tauri::Result<()> {
     let tray_menu = Menu::with_items(
         app,
         &[

@@ -31,8 +31,8 @@ On Linux, Tauri cannot tell an embedded frame's request from its window's. Frame
 
 ## Behaviour to know about
 
-- **Alerts** arrive over the workspace socket while the app is open or in the tray. They stop when you quit. Clicking one does not open its chat.
-- **Closing the window** hides it in the tray. Some Linux desktops show no tray icon. Starting the app again brings the window back.
+- **Alerts** arrive over the workspace socket while the app is running, even with its window closed. They stop when you quit. Clicking one does not open its chat.
+- **Closing the window** hides it. On macOS the Dock icon brings it back, and there is no menu bar icon. Windows and Linux use a tray icon. Some Linux desktops show none; starting the app again brings the window back.
 - **The unread badge** is not available on Windows.
 - **Google and Apple sign-in** happen in the system browser: the app shows a code, you type it in the browser, and the app collects the session. The server must be new enough to have `/auth/google/start`.
 - **Links** of the form `remote://chats/<id>` open that chat.
