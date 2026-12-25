@@ -5,6 +5,7 @@ import (
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
+	vaultservice "github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
 )
 
 // workspaceServices are the project and application services the upgrade
@@ -25,6 +26,13 @@ func openWorkspaceServices(
 	if err != nil {
 		return workspaceServices{}, err
 	}
+	// A new container and its setup script need the addresses of protected
+	// secrets as much as the plain secrets.
+	protected, err := vaultservice.OpenBeside(dataDir, vaultservice.Dependencies{Projects: projects})
+	if err != nil {
+		return workspaceServices{}, err
+	}
+	projects.SetProtectedSecrets(protected)
 	// Recycling replaces the container. Restore every running project app from
 	// the same catalog as the server, including its stored application packages.
 	catalog, err := applicationsservice.OpenCatalog(applicationsservice.EmbeddedCatalog(), dataDir)

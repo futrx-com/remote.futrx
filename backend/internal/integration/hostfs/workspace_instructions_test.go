@@ -77,4 +77,11 @@ func TestReadWorkspaceSetupReadsOnlyTheSetupScript(t *testing.T) {
 	if got, err := ReadWorkspaceSetup(workspace); got != "apt-get update" || err != nil {
 		t.Fatalf("setup script: %q, %v", got, err)
 	}
+	// One that fills the disk must not fill the server's memory.
+	if err := os.Truncate(filepath.Join(workspace, "setup.sh"), 64<<30); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ReadWorkspaceSetup(workspace); got != "" || err == nil {
+		t.Fatalf("a huge setup script: %d bytes, %v", len(got), err)
+	}
 }

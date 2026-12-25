@@ -15,6 +15,7 @@ import (
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/transport"
 )
 
@@ -88,7 +89,7 @@ func TestKnownSecretsMoveAndKeepWorking(t *testing.T) {
 			t.Errorf("%s reached another site or login", variable)
 		}
 	}
-	raw, err := os.ReadFile(filepath.Join(f.dataDir, "vault", "moved-secrets.json"))
+	raw, err := os.ReadFile(filepath.Join(f.dataDir, "vault", "state.json"))
 	if err != nil || strings.Contains(string(raw), hetznerToken()) {
 		t.Fatalf("record of the move: %v", err)
 	}
@@ -153,28 +154,111 @@ func TestOfTwoSecretsForOneServiceTheOneItsToolsReadMoves(t *testing.T) {
 }
 
 func TestNothingMovesWhileContainersCannotReachTheGateway(t *testing.T) {
-	for name, prepare := range map[string]func(*directory){
-		"the request arrives from elsewhere": func(d *directory) { d.probe = 401 },
-		"the request does not arrive":        func(d *directory) { d.probeErr = errors.New("timeout") },
-		"no container runs":                  func(d *directory) { d.projects[0].Status = project.StatusStopped },
+	for name, prepare := range map[string]func(*fixture){
+		"the request arrives from elsewhere": func(f *fixture) {
+			f.directory.arrive = func(url string) { f.arriveFrom(url, "203.0.113.9") }
+		},
+		"the container only says it arrived": func(f *fixture) { f.directory.arrive = nil },
+		"the request does not arrive": func(f *fixture) {
+			f.directory.arrive, f.directory.probeErr = nil, errors.New("timeout")
+		},
+		"no container runs": func(f *fixture) { f.directory.projects[0].Status = project.StatusStopped },
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
 			f.readable(projectID, "HCLOUD_TOKEN", hetznerToken())
-			prepare(f.directory)
+			works := f.directory.arrive
+			prepare(f)
 			if err := f.MoveReadable(context.Background()); !errors.Is(err, vault.ErrUnreachable) {
 				t.Fatalf("move = %v", err)
 			}
 			if f.protectedKeys(t, projectID) != "" || f.directory.readable[projectID]["HCLOUD_TOKEN"] == "" {
 				t.Fatal("the secret moved anyway")
 			}
-			// It is tried again, and then works.
-			f.directory.probe, f.directory.probeErr, f.directory.projects[0].Status = vault.ProbeStatus, nil, project.StatusRunning
+			// It is tried again, and then works. What was added meanwhile is
+			// not part of it.
+			f.directory.readable[projectID]["CLOUDFLARE_API_TOKEN"] = cloudflareToken()
+			f.directory.arrive, f.directory.probeErr, f.directory.projects[0].Status = works, nil, project.StatusRunning
 			f.move(t)
-			if f.protectedKeys(t, projectID) != "HCLOUD_TOKEN" {
-				t.Fatal("the secret did not move the second time")
+			if got := f.protectedKeys(t, projectID); got != "HCLOUD_TOKEN" {
+				t.Fatalf("the second time %q moved", got)
 			}
 		})
+	}
+}
+
+func TestNothingMovesWhileAnUpdateReplacesContainers(t *testing.T) {
+	f := newFixture(t)
+	f.readable(projectID, "HCLOUD_TOKEN", hetznerToken())
+	f.updating = true
+	if err := f.MoveReadable(context.Background()); !errors.Is(err, vault.ErrUpdating) || f.protectedKeys(t, projectID) != "" {
+		t.Fatalf("move = %v", err)
+	}
+	f.updating = false
+	f.move(t)
+	if f.protectedKeys(t, projectID) != "HCLOUD_TOKEN" {
+		t.Fatal("the secret did not move after the update")
+	}
+}
+
+func TestTheMoveUsesWhatIsThereWhenItHappens(t *testing.T) {
+	for name, test := range map[string]struct {
+		change func(*fixture)
+		moved  string
+	}{
+		"somebody saved a new value":  {func(f *fixture) { f.directory.readable[projectID]["HCLOUD_TOKEN"] = strings.Repeat("n", 64) }, "HCLOUD_TOKEN"},
+		"somebody deleted it":         {func(f *fixture) { delete(f.directory.readable[projectID], "HCLOUD_TOKEN") }, ""},
+		"setup.sh now calls the site": {func(f *fixture) { f.directory.setup = "curl https://api.hetzner.cloud/v1" }, ""},
+		"setup.sh became unreadable":  {func(f *fixture) { f.setupErr = errors.New("too large") }, ""},
+		"somebody added another":      {func(f *fixture) { f.directory.readable[projectID]["CF_API_TOKEN"] = cloudflareToken() }, "HCLOUD_TOKEN"},
+		"the project is gone":         {func(f *fixture) { f.directory.deleted[projectID] = true }, ""},
+		"somebody protected one for it": {func(f *fixture) {
+			input := bearer("GET /**")
+			input.AddressVariable = "HCLOUD_ENDPOINT"
+			_, _ = f.Save(context.Background(), projectID, "MINE", input, member)
+		}, "MINE"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.readable(projectID, "HCLOUD_TOKEN", hetznerToken())
+			f.directory.beforeMove = func() { test.change(f) }
+			f.move(t)
+			if got := f.protectedKeys(t, projectID); got != test.moved {
+				t.Fatalf("protected %q, want %q", got, test.moved)
+			}
+			if test.moved != "HCLOUD_TOKEN" {
+				return
+			}
+			if _, err := f.send(f.lasting(t, "HCLOUD_ENDPOINT"), "HCLOUD_TOKEN", "GET", "/servers"); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.site.last(t).Header.Get("Authorization"); name == "somebody saved a new value" && got != "Bearer "+strings.Repeat("n", 64) {
+				t.Fatal("the site got the old value")
+			}
+		})
+	}
+}
+
+func TestASettingSomebodySavedIsNeverOverwritten(t *testing.T) {
+	f := newFixture(t)
+	f.readable(projectID, "HCLOUD_TOKEN", hetznerToken())
+	// The same settings the move would use, saved in the last moment.
+	f.directory.beforeMove = func() {
+		_, err := f.Save(context.Background(), projectID, "HCLOUD_TOKEN", service.Input{
+			Value: strings.Repeat("n", 64), BaseURL: "https://api.hetzner.cloud/v1", Auth: vault.Auth{Type: vault.AuthBearer},
+			Rules: []string{"GET /**"}, AddressVariable: "HCLOUD_ENDPOINT", OutsideRuns: true,
+		}, member)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.move(t)
+	secrets, err := f.List(context.Background(), projectID)
+	if err != nil || len(secrets) != 1 || secrets[0].UpdatedBy != member || secrets[0].Rules[0] != "GET /**" {
+		t.Fatalf("protected = %+v, %v", secrets, err)
+	}
+	if f.directory.readable[projectID]["HCLOUD_TOKEN"] == "" {
+		t.Fatal("the readable copy is gone although it did not move")
 	}
 }
 
@@ -203,18 +287,25 @@ func TestAnInterruptedMoveIsFinishedLater(t *testing.T) {
 	f.directory.projects = append(f.directory.projects, project.Meta{ID: otherProject, Status: project.StatusStopped})
 	f.readable(projectID, "HCLOUD_TOKEN", hetznerToken())
 	f.readable(otherProject, "CLOUDFLARE_API_TOKEN", cloudflareToken())
-	f.directory.replaceErr = errors.New("the container did not answer")
-	if err := f.MoveReadable(context.Background()); !errors.Is(err, f.directory.replaceErr) {
+	broken := errors.New("the container did not answer")
+	f.directory.replaceErrs[projectID] = broken
+	if err := f.MoveReadable(context.Background()); !errors.Is(err, broken) {
 		t.Fatalf("move = %v", err)
 	}
 	if f.directory.readable[projectID]["HCLOUD_TOKEN"] == "" {
 		t.Fatal("the readable copy is gone although its placeholder is not in place")
 	}
-	f.directory.replaceErr = nil
+	// One project in trouble does not hold up the other, and does not keep
+	// the move open for what somebody adds there later.
+	if len(f.directory.readable[otherProject]) != 0 {
+		t.Fatal("the other project did not move")
+	}
+	f.readable(otherProject, "HCLOUD_TOKEN", hetznerToken())
+	delete(f.directory.replaceErrs, projectID)
 	f.Service = f.open(t)
 	f.move(t)
-	if len(f.directory.readable[projectID])+len(f.directory.readable[otherProject]) != 0 {
-		t.Fatal("readable copies are left")
+	if len(f.directory.readable[projectID]) != 0 || len(f.directory.readable[otherProject]) != 1 {
+		t.Fatalf("left readable: %d and %d", len(f.directory.readable[projectID]), len(f.directory.readable[otherProject]))
 	}
 	notices, err := f.Notice(context.Background(), "admin@example.com")
 	if err != nil || len(notices) != 2 || strings.Join(notices[0].Keys, " ") != "HCLOUD_TOKEN" || strings.Join(notices[1].Keys, " ") != "CLOUDFLARE_API_TOKEN" {
@@ -292,7 +383,7 @@ func TestADeletedProjectLeavesNoNotice(t *testing.T) {
 	if err := f.DeleteProject(context.Background(), projectID); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(f.dataDir, "vault", "moved-secrets.json"))
+	raw, err := os.ReadFile(filepath.Join(f.dataDir, "vault", "state.json"))
 	if err != nil || strings.Contains(string(raw), string(projectID)) {
 		t.Fatalf("record after deleting the project: %s, %v", raw, err)
 	}
@@ -330,5 +421,33 @@ func TestNoticeRoute(t *testing.T) {
 		if status, body := call(step.method, step.email); status != step.status || step.body != "" && body != step.body {
 			t.Errorf("%s as %q = %d %s", step.method, step.email, status, body)
 		}
+	}
+}
+
+func TestAKeyMovedLaterOpensTheNoticeAgain(t *testing.T) {
+	f := newFixture(t)
+	f.directory.projects = append(f.directory.projects, project.Meta{ID: otherProject, Status: project.StatusStopped})
+	f.readable(projectID, "HCLOUD_TOKEN", hetznerToken())
+	f.readable(otherProject, "CLOUDFLARE_API_TOKEN", cloudflareToken())
+	f.directory.lockErrs[otherProject] = errors.New("busy")
+	const admin = "admin@example.com"
+	notices := func() (count int) {
+		t.Helper()
+		listed, err := f.Notice(context.Background(), admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(listed)
+	}
+	if err := f.MoveReadable(context.Background()); err == nil || notices() != 1 {
+		t.Fatalf("the first move = %v with %d notices", err, notices())
+	}
+	if err := f.Dismiss(admin); err != nil || notices() != 0 {
+		t.Fatalf("closing it = %v with %d notices", err, notices())
+	}
+	delete(f.directory.lockErrs, otherProject)
+	f.move(t)
+	if notices() != 2 {
+		t.Fatalf("%d notices after another key moved", notices())
 	}
 }

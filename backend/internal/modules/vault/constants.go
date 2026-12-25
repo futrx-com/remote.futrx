@@ -9,25 +9,27 @@ const (
 	// NoticeRoute serves the signed-in user's one-time notice about the
 	// secrets that were moved here.
 	NoticeRoute = "/api/vault/notice"
-	// MoveRetry is how long the server waits before it tries again to move
-	// the secrets agents can read here, and MoveFirstRetry the first time.
-	MoveRetry      = time.Hour
-	MoveFirstRetry = 15 * time.Second
+	// MoveDelay is how long the server runs before it moves the secrets agents
+	// can read here. A failed update has restored the previous version by then,
+	// which could not read them. MoveRetry is the time between later attempts.
+	MoveDelay = 3 * time.Minute
+	MoveRetry = 15 * time.Minute
 	// MoveProbes bounds the containers asked whether they reach the gateway.
 	MoveProbes = 3
-	// ProbeStatus is what the gateway answers a holder of a valid address who
-	// names no secret.
-	ProbeStatus = 404
 	// RequestBodyLimit bounds the body that saves a protected secret.
 	RequestBodyLimit = 256 << 10
 
 	// GrantTTL ends a run's access even when the run itself never does.
 	GrantTTL = 4 * time.Hour
+	// SetupTTL does the same for the setup script, which may take 15 minutes.
+	SetupTTL = 20 * time.Minute
 	// GrantBytes is a grant's entropy before encoding.
 	GrantBytes = 32
-	// ProjectTokenPrefix starts the token in a project's lasting address,
-	// which works outside agent runs. The project's ID follows it.
-	ProjectTokenPrefix = "project-"
+	// ProjectTokenKind starts the token in a project's lasting address, which
+	// works outside agent runs, and SetupTokenKind one for a setup script. The
+	// project's ID follows, and a signature ends both.
+	ProjectTokenKind = "project"
+	SetupTokenKind   = "setup"
 	// ProjectWindow is how long the counters of a lasting address run before
 	// they start over.
 	ProjectWindow = 24 * time.Hour

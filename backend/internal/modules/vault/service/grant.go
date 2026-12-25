@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"io"
+	"maps"
 	"sync"
 	"time"
 
@@ -12,8 +13,8 @@ import (
 )
 
 // grants are the gateway addresses in use, and the requests being made with
-// them. They live in memory only, so a restart ends those of agent runs. A
-// project's lasting address opens again with its next request.
+// them. They live in memory only, so a restart ends those of agent runs. One
+// with a signed token opens again with its next request.
 type grants struct {
 	now func() time.Time
 
@@ -26,10 +27,12 @@ type grants struct {
 // project. A run's grant is for the user it works for. One without a user is
 // for the project's container: its setup, or its lasting address.
 type grant struct {
-	projectID  vault.ProjectID
-	email      string
-	lasting    bool
-	expires    time.Time
+	projectID vault.ProjectID
+	email     string
+	lasting   bool
+	expires   time.Time
+	// ended keeps a signed token from opening again.
+	ended      bool
 	used       map[string]bool
 	refusals   int
 	changes    int
@@ -62,11 +65,7 @@ func (g *grants) issue(projectID vault.ProjectID, email string) (string, error) 
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	for stale, issued := range g.active {
-		if !issued.expires.After(g.now()) {
-			delete(g.active, stale)
-		}
-	}
+	g.dropExpired()
 	g.active[token] = &grant{
 		projectID: projectID, email: email, expires: g.now().Add(vault.GrantTTL),
 		used: map[string]bool{}, maxChanges: vault.MaxChangesPerRun,
@@ -74,17 +73,28 @@ func (g *grants) issue(projectID vault.ProjectID, email string) (string, error) 
 	return token, nil
 }
 
-// openLasting makes the grant of a project's lasting address active, with new
-// counters once a day. It must never be called with an unchecked token.
-func (g *grants) openLasting(projectID vault.ProjectID, token string) {
+// open makes the grant of a signed token active, unless it is or has ended.
+// It must never be called with an unchecked token.
+func (g *grants) open(token string, signed signedToken) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if issued := g.active[token]; issued != nil && issued.expires.Sub(g.now()) > vault.GrantTTL {
+	issued := g.active[token]
+	if signed.expires.IsZero() {
+		// The counters of a lasting address start over once a day. A request
+		// that began before may finish.
+		if issued == nil || issued.expires.Sub(g.now()) <= vault.GrantTTL {
+			g.active[token] = &grant{
+				projectID: signed.projectID, lasting: true, expires: g.now().Add(vault.ProjectWindow + vault.GrantTTL),
+				used: map[string]bool{}, maxChanges: vault.MaxChangesPerDay,
+			}
+		}
 		return
 	}
-	g.active[token] = &grant{
-		projectID: projectID, lasting: true, expires: g.now().Add(vault.ProjectWindow + vault.GrantTTL),
-		used: map[string]bool{}, maxChanges: vault.MaxChangesPerDay,
+	if issued == nil && signed.expires.After(g.now()) {
+		g.active[token] = &grant{
+			projectID: signed.projectID, expires: signed.expires,
+			used: map[string]bool{}, maxChanges: vault.MaxChangesPerRun,
+		}
 	}
 }
 
@@ -93,7 +103,7 @@ func (g *grants) openLasting(projectID vault.ProjectID, token string) {
 func (g *grants) begin(ctx context.Context, token, key string) (context.Context, *grantedCall) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	issued := g.active[token]
+	issued := g.usable(token)
 	if issued == nil || !issued.expires.After(g.now()) {
 		return ctx, nil
 	}
@@ -118,7 +128,7 @@ func (g *grants) end(call *grantedCall) {
 func (g *grants) firstRead(token, key string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	issued := g.active[token]
+	issued := g.usable(token)
 	if issued == nil || issued.used[key] {
 		return false
 	}
@@ -131,7 +141,7 @@ func (g *grants) firstRead(token, key string) bool {
 func (g *grants) countChange(token string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	issued := g.active[token]
+	issued := g.usable(token)
 	if issued == nil || issued.changes >= issued.maxChanges {
 		return false
 	}
@@ -143,7 +153,7 @@ func (g *grants) countChange(token string) bool {
 func (g *grants) countRefusal(token string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	issued := g.active[token]
+	issued := g.usable(token)
 	if issued == nil || issued.refusals >= vault.MaxRefusalsRecorded {
 		return false
 	}
@@ -155,7 +165,8 @@ func (g *grants) countRefusal(token string) bool {
 func (g *grants) revoke(token string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	delete(g.active, token)
+	g.dropExpired()
+	g.active[token] = &grant{ended: true, expires: g.now().Add(vault.GrantTTL)}
 	for call := range g.calls {
 		if call.token == token {
 			call.cancel()
@@ -173,6 +184,20 @@ func (g *grants) interrupt(projectID vault.ProjectID, key string) {
 			call.cancel()
 		}
 	}
+}
+
+// usable returns the grant of token unless it has ended, while the lock is
+// held. A request may still count towards one that has just expired.
+func (g *grants) usable(token string) *grant {
+	if issued := g.active[token]; issued != nil && !issued.ended {
+		return issued
+	}
+	return nil
+}
+
+// dropExpired forgets the grants whose time is over, while the lock is held.
+func (g *grants) dropExpired() {
+	maps.DeleteFunc(g.active, func(_ string, issued *grant) bool { return !issued.expires.After(g.now()) })
 }
 
 // Close closes the site's body and ends the call.

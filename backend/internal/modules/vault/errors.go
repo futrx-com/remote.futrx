@@ -27,7 +27,10 @@ var (
 	ErrAccess       = errors.New("the user this agent works for no longer has access to the project")
 	// ErrUnreachable means no running container could reach the gateway, so
 	// nothing may depend on it yet.
-	ErrUnreachable    = errors.New("no running project container reaches this server's gateway")
+	ErrUnreachable = errors.New("no running project container reaches this server's gateway")
+	// ErrUpdating means an update is replacing containers. It would not see
+	// what moves meanwhile.
+	ErrUpdating       = errors.New("an update is replacing the project containers")
 	ErrInvalidRequest = errors.New("invalid request: check the path and query, and send no body with GET")
 	ErrMethod         = errors.New("this method cannot be used with a protected secret")
 	ErrNotAllowed     = errors.New("this request is not allowed for this secret")

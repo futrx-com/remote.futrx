@@ -28,10 +28,10 @@ func TestNetworkProbeReturnsEveryAddressButLoopback(t *testing.T) {
 
 func TestNetworkProbeSendsARequestFromTheContainer(t *testing.T) {
 	const url = "https://remote.test/vault-gateway/private/"
-	runner := &listenersRunner{out: "404\n"}
-	got, err := network.NewProbe(runner).RequestStatus(context.Background(), "project-1", url)
-	if err != nil || got != 404 {
-		t.Fatalf("status = %d, %v", got, err)
+	// The container's curl may print anything.
+	runner := &listenersRunner{out: "200 made up\n"}
+	if err := network.NewProbe(runner).Request(context.Background(), "project-1", url); err != nil {
+		t.Fatal(err)
 	}
 	call := runner.calls[0]
 	if !slices.Equal(call[:4], []string{"exec", "project-1", "--", "curl"}) || call[len(call)-1] != url {
@@ -42,7 +42,7 @@ func TestNetworkProbeSendsARequestFromTheContainer(t *testing.T) {
 func TestNetworkProbeFailuresKeepTheAddressPrivate(t *testing.T) {
 	ctx := context.Background()
 	broken := network.NewProbe(&listenersRunner{err: errors.New("exit status 7"), out: "https://remote.test/private"})
-	if _, err := broken.RequestStatus(ctx, "project-1", "https://remote.test/private"); err == nil || strings.Contains(err.Error(), "private") {
+	if err := broken.Request(ctx, "project-1", "https://remote.test/private"); err == nil || strings.Contains(err.Error(), "private") {
 		t.Errorf("failed request = %v", err)
 	}
 	if _, err := broken.Addresses(ctx, "project-1"); err == nil {
@@ -52,14 +52,11 @@ func TestNetworkProbeFailuresKeepTheAddressPrivate(t *testing.T) {
 	if _, err := garbled.Addresses(ctx, "project-1"); err == nil {
 		t.Error("addresses from garbage")
 	}
-	if _, err := garbled.RequestStatus(ctx, "project-1", "https://remote.test"); err == nil {
-		t.Error("a status from garbage")
-	}
 	unavailable := network.NewProbe(&listenersRunner{unavailable: true})
 	if _, err := unavailable.Addresses(ctx, "project-1"); !errors.Is(err, corelxd.ErrUnavailable) {
 		t.Errorf("addresses without LXD = %v", err)
 	}
-	if _, err := unavailable.RequestStatus(ctx, "project-1", "https://remote.test"); !errors.Is(err, corelxd.ErrUnavailable) {
+	if err := unavailable.Request(ctx, "project-1", "https://remote.test"); !errors.Is(err, corelxd.ErrUnavailable) {
 		t.Errorf("a request without LXD = %v", err)
 	}
 }

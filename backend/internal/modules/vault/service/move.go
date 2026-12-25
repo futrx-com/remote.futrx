@@ -48,7 +48,7 @@ func knownServices() []knownService {
 // planMoves picks the readable secrets of a project that can be moved without
 // breaking what uses them. The rest stay readable: without a known site a
 // secret would be of no use in the vault. setup is the project's setup script.
-func planMoves(readable []project.Secret, protected []vault.Secret, setup string) []move {
+func planMoves(readable []project.Secret, setup string) []move {
 	values := map[string]string{}
 	for _, secret := range readable {
 		values[secret.Key] = secret.Value
@@ -72,16 +72,23 @@ func planMoves(readable []project.Secret, protected []vault.Secret, setup string
 			// What the secret could be used for until now, by whom it could.
 			Rules: []string{vault.MethodAny + " /**"}, AddressVariable: known.addressVariable, OutsideRuns: true,
 		}
-		conflict := slices.ContainsFunc(protected, func(other vault.Secret) bool {
-			if other.Key == secret.Key {
-				// An earlier attempt got this far.
-				return !other.SameDestination(secret) || other.AddressVariable != secret.AddressVariable
-			}
-			return other.AddressVariable == secret.AddressVariable || other.AddressVariable == secret.Key || other.Key == secret.AddressVariable
-		})
-		if !conflict {
-			moves = append(moves, move{secret: secret, value: values[secret.Key]})
-		}
+		moves = append(moves, move{secret: secret, value: values[secret.Key]})
 	}
 	return moves
+}
+
+// conflicts reports whether the project's current protected secrets leave no
+// room for the moved one.
+func (m move) conflicts(current map[string]vault.Secret) bool {
+	existing, exists := current[m.secret.Key]
+	if exists {
+		// Only an earlier attempt that was interrupted may be repeated.
+		return existing.UpdatedBy != "" || !existing.SameDestination(m.secret) || existing.AddressVariable != m.secret.AddressVariable
+	}
+	for _, other := range current {
+		if other.SharesVariable(m.secret) {
+			return true
+		}
+	}
+	return len(current) >= vault.MaxPerProject
 }

@@ -30,6 +30,7 @@ const (
 type directory struct {
 	members, admins, registered map[string]bool
 	plain                       map[string]bool
+	deleted                     map[project.ID]bool
 
 	// projects, readable and setup are what the one-time move finds.
 	projects []project.Meta
@@ -38,19 +39,24 @@ type directory struct {
 	// addresses are those of the project's container.
 	addresses []string
 	lookups   int
-	// probe is the status a container's request gets.
-	probe    int
+	// probed are the addresses a container was asked to request. arrive makes
+	// the request, as the container's network does.
 	probed   []string
+	arrive   func(url string)
 	probeErr error
-	// refreshed are the stale names of each refresh, replaced the secrets
-	// whose readable copies were removed.
-	refreshed  [][]string
-	replaced   []string
-	replaceErr error
+	// refreshed are the stale names of each refresh, by project, and replaced
+	// the secrets whose readable copies were removed.
+	refreshed   []string
+	replaced    []string
+	refreshErrs map[project.ID]error
+	replaceErrs map[project.ID]error
+	lockErrs    map[project.ID]error
+	// beforeMove is what happens right before a project's secrets are locked.
+	beforeMove func()
 }
 
 func (d *directory) Get(_ context.Context, id project.ID) (project.Meta, error) {
-	if id != projectID && id != "aaaaaaaaaaa2" {
+	if id != projectID && id != "aaaaaaaaaaa2" || d.deleted[id] {
 		return project.Meta{}, project.ErrNotFound
 	}
 	return project.Meta{ID: id, Name: "Project " + string(id[len(id)-1:])}, nil
@@ -64,9 +70,13 @@ func (d *directory) HasSecret(_ context.Context, _ project.ID, key string) (bool
 	return d.plain[key], nil
 }
 
-func (d *directory) RefreshEnvironment(_ context.Context, _ project.ID, stale []string) error {
+func (d *directory) RefreshEnvironment(_ context.Context, id project.ID, stale []string) error {
+	if err := d.refreshErrs[id]; err != nil {
+		return err
+	}
+	stale = slices.Clone(stale)
 	slices.Sort(stale)
-	d.refreshed = append(d.refreshed, stale)
+	d.refreshed = append(d.refreshed, string(id[len(id)-1:])+":"+strings.Join(stale, " "))
 	return nil
 }
 
@@ -85,9 +95,23 @@ func (d *directory) ReadableSecrets(_ context.Context, id project.ID) ([]project
 	return secrets, nil
 }
 
-func (d *directory) ReplaceSecrets(_ context.Context, id project.ID, keys []string) error {
-	if d.replaceErr != nil {
-		return d.replaceErr
+func (d *directory) MoveSecrets(ctx context.Context, id project.ID, protect func([]project.Secret) ([]string, error)) error {
+	if d.beforeMove != nil {
+		d.beforeMove()
+	}
+	if err := d.lockErrs[id]; err != nil {
+		return err
+	}
+	if _, err := d.Get(ctx, id); err != nil {
+		return err
+	}
+	readable, _ := d.ReadableSecrets(ctx, id)
+	keys, err := protect(readable)
+	if err == nil && len(keys) > 0 {
+		err = d.replaceErrs[id]
+	}
+	if err != nil {
+		return err
 	}
 	for _, key := range keys {
 		delete(d.readable[id], key)
@@ -96,9 +120,12 @@ func (d *directory) ReplaceSecrets(_ context.Context, id project.ID, keys []stri
 	return nil
 }
 
-func (d *directory) RequestFromContainer(_ context.Context, _ project.ID, url string) (int, error) {
+func (d *directory) RequestFromContainer(_ context.Context, _ project.ID, url string) error {
 	d.probed = append(d.probed, url)
-	return d.probe, d.probeErr
+	if d.arrive != nil {
+		d.arrive(url)
+	}
+	return d.probeErr
 }
 
 func (d *directory) IsRegistered(_ context.Context, email string) (bool, error) {
@@ -183,6 +210,11 @@ type fixture struct {
 	now         time.Time
 	dataDir     string
 	keyPath     string
+	// setupErr is why the setup script cannot be read, and updating whether
+	// an update is replacing containers.
+	setupErr error
+	updating bool
+	baseURL  string
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -193,15 +225,24 @@ func newFixture(t *testing.T) *fixture {
 			members: map[string]bool{member: true}, admins: map[string]bool{"admin@example.com": true},
 			registered: map[string]bool{member: true, "admin@example.com": true, "outsider@example.com": true},
 			plain:      map[string]bool{},
-			addresses:  []string{container, "fd42::7"}, probe: vault.ProbeStatus,
-			projects: []project.Meta{{ID: projectID, Status: project.StatusRunning, Cwd: "/projects/one"}},
-			readable: map[project.ID]map[string]string{},
+			addresses:  []string{container, "fd42::7"},
+			projects:   []project.Meta{{ID: projectID, Status: project.StatusRunning, Cwd: "/projects/one"}},
+			readable:   map[project.ID]map[string]string{}, deleted: map[project.ID]bool{},
+			refreshErrs: map[project.ID]error{}, replaceErrs: map[project.ID]error{}, lockErrs: map[project.ID]error{},
 		},
-		permissions: &permissions{}, audit: &auditLog{}, site: &site{},
+		baseURL: "https://remote.test/", permissions: &permissions{}, audit: &auditLog{}, site: &site{},
 		now: time.Unix(1_800_000_000, 0), dataDir: filepath.Join(dir, "data"), keyPath: filepath.Join(dir, "etc", "vault.key"),
 	}
 	f.Service = f.open(t)
+	f.directory.arrive = func(url string) { f.arriveFrom(url, container) }
 	return f
+}
+
+// arriveFrom sends a container's request for url to the gateway from ip.
+func (f *fixture) arriveFrom(url, ip string) {
+	rest := strings.TrimPrefix(url, "https://remote.test"+vault.GatewayRoute)
+	token, key, _ := strings.Cut(rest, "/")
+	_, _ = f.send(token, key, "GET", "", from(ip))
 }
 
 // open returns a service over the fixture's files, as after a restart.
@@ -209,8 +250,9 @@ func (f *fixture) open(t *testing.T) *service.Service {
 	t.Helper()
 	opened, err := service.Open(f.dataDir, f.keyPath, service.Dependencies{
 		Projects: f.directory, Identities: f.directory, Authorizer: f.permissions, Upstream: f.site,
-		ReadSetup: func(string) (string, error) { return f.directory.setup, nil },
-		BaseURL:   "https://remote.test/", Audit: f.audit, Now: func() time.Time { return f.now },
+		ReadSetup: func(string) (string, error) { return f.directory.setup, f.setupErr },
+		Updating:  func() bool { return f.updating },
+		BaseURL:   f.baseURL, Audit: f.audit, Now: func() time.Time { return f.now },
 	})
 	if err != nil {
 		t.Fatal(err)

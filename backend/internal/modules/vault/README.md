@@ -8,16 +8,19 @@ the [`project`](../project/README.md) module.
 
 ## Who can use a secret
 
-| Holder                       | Address                                                       | Works                                  |
-| ---------------------------- | ------------------------------------------------------------- | -------------------------------------- |
-| An agent run                 | Random, `GrantRun`                                            | Until the run ends, for the run's user |
-| `setup.sh`                   | Random, or the lasting one if the secret has it, `GrantSetup` | Until the script ends                  |
-| Terminals, services, scripts | Lasting, `Environment`                                        | Always, for secrets with `OutsideRuns` |
+| Holder                       | Address                                                       | Works                                     |
+| ---------------------------- | ------------------------------------------------------------- | ----------------------------------------- |
+| An agent run                 | Random, `GrantRun`                                            | Until the run ends, for the run's user    |
+| `setup.sh`                   | Signed, or the lasting one if the secret has it, `GrantSetup` | Until the script ends, 20 minutes at most |
+| Terminals, services, scripts | Lasting and signed, `Environment`                             | Always, for secrets with `OutsideRuns`    |
 
 The last two name no user, so their requests must come from an address of the
 project's own container. `service/container.go` asks the container runtime
-which those are. The lasting address is derived from the encryption key and
-the project's ID, so it is stored nowhere and survives restarts. The
+which those are. Their tokens are signed with the encryption key instead of
+remembered (`service/token.go`), so they survive restarts, and an update can
+make them in its own process: `cmd/upgrade-workspaces` replaces containers and
+runs `setup.sh` there, over `OpenBeside`. The server cannot see such a script
+end, so that address works until its time is up. The
 [`project`](../project/README.md) module writes `Environment` to the
 container's configuration and to `/workspace/.env`, beside the plain secrets.
 
@@ -66,18 +69,27 @@ of their own.
 
 ## The one-time move
 
-`Service.Start` runs when the server starts. Once per server, it moves the
-plain secrets of `knownServices` here and removes their readable copies. Only
-secrets whose own tools read an address variable are listed, so what uses them
-keeps working. A secret stays readable when `setup.sh` calls its site directly
-or its address variable is taken. Before anything moves, a running container
-must reach the gateway; until one does, the server tries again every hour.
+`Service.Start` runs when the server starts. Once per server, `service/mover.go`
+moves the plain secrets of `knownServices` here and removes their readable
+copies. Only secrets whose own tools read an address variable are listed, so
+what uses them keeps working. A secret stays readable when `setup.sh` calls its
+site directly or its address variable is taken.
 
-It runs in the new version rather than as a script in `cmd/migrate`: a failed
-update restores the previous version, which could not read the moved secrets.
+It runs in the new version rather than as a script in `cmd/migrate`, and three
+minutes after the start: a failed update restores the previous version, which
+could not read the moved secrets.
 
-`<dataDir>/vault/moved-secrets.json` records that the move is done, which moved
-secrets still have the value agents saw, and who closed the notice about them.
+1. The secrets to move are picked and recorded once. One that somebody adds
+   later stays where it was put.
+2. A running container must reach the gateway. The gateway itself notes that the
+   request arrived; what the container's tools say does not count.
+3. Each project moves while its other secret changes wait
+   (`project.Service.MoveSecrets`), with the values and settings of that moment.
+   A readable copy goes only after its value was read back from the vault and its
+   placeholder is in place.
+
+What fails is tried again every 15 minutes, for the projects it failed for.
+Nothing moves while an update replaces containers.
 
 ## Storage
 
@@ -85,6 +97,12 @@ secrets still have the value agents saw, and who closed the notice about them.
 encrypted with AES-256-GCM. Each value is bound to its project, name, site and
 login method. The key is in `$VAULT_KEY_FILE` (`/etc/remote.futrx/vault.key`),
 created with the first secret. Without that file the values are lost.
+
+`<dataDir>/vault/state.json` holds names, never values: where the gateway and the
+key are, which containers still have to hear of a change, which secrets are
+still to be moved, which moved ones have the value agents saw, and who closed
+the notice about them. Containers get new variables at the start of the server
+only when their addresses no longer work or an earlier change did not reach them.
 
 ## Routes
 

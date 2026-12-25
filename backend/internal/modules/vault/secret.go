@@ -45,6 +45,12 @@ func (s Secret) SameDestination(other Secret) bool {
 	return s.BaseURL == other.BaseURL && s.Auth == other.Auth
 }
 
+// SharesVariable reports whether two secrets of one project would need the
+// same environment variable for different things.
+func (s Secret) SharesVariable(other Secret) bool {
+	return s.AddressVariable == other.AddressVariable || s.AddressVariable == other.Key || s.Key == other.AddressVariable
+}
+
 // Placeholder is what agents see instead of the value.
 func (s Secret) Placeholder() string {
 	return PlaceholderPrefix + s.AddressVariable

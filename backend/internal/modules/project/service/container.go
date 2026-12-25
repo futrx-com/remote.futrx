@@ -70,7 +70,8 @@ type ContainerNetwork interface {
 // ContainerProbe tells where a container is on the network and what it reaches.
 type ContainerProbe interface {
 	Addresses(ctx context.Context, containerName string) ([]string, error)
-	RequestStatus(ctx context.Context, containerName, url string) (int, error)
+	// Request has the running container send a GET to url.
+	Request(ctx context.Context, containerName, url string) error
 }
 
 // ContainerListeners discovers externally reachable guest applications.

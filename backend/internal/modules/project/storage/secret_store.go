@@ -192,13 +192,15 @@ func (s *SecretStore) WriteWorkspaceEnv(cwd string, secrets []project.Secret) er
 		tmp.Close()
 		return fmt.Errorf("write temp .env: %w", err)
 	}
+	// Chown to the container's mapped root uid BEFORE rename so the container
+	// sees correct ownership the instant the file appears. It goes through the
+	// open file, because the container can put a link at the name meanwhile.
+	if err := tmp.Chown(project.ContainerRootHostUID, project.ContainerRootHostUID); err != nil {
+		tmp.Close()
+		return fmt.Errorf("chown temp .env: %w", err)
+	}
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("close temp .env: %w", err)
-	}
-	// Chown to the container's mapped root uid BEFORE rename so the
-	// container sees correct ownership the instant the file appears.
-	if err := os.Chown(tmp.Name(), project.ContainerRootHostUID, project.ContainerRootHostUID); err != nil {
-		return fmt.Errorf("chown temp .env: %w", err)
 	}
 	if err := os.Rename(tmp.Name(), path); err != nil {
 		return fmt.Errorf("rename .env: %w", err)

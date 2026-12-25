@@ -9,6 +9,7 @@ import (
 	"time"
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
 )
@@ -192,6 +193,10 @@ func TestOnlyChangedVariablesRefreshTheContainer(t *testing.T) {
 		t.Fatal("a secret for runs only changed the container")
 	}
 	f.save(t, "TOKEN", outside("GET /**"))
+	// Other rules change nothing there, but a new value might.
+	rules := outside("* /**")
+	rules.Value = ""
+	f.save(t, "TOKEN", rules)
 	f.save(t, "TOKEN", outside("* /**"))
 	renamed := outside("* /**")
 	renamed.AddressVariable = "ENDPOINT"
@@ -203,12 +208,7 @@ func TestOnlyChangedVariablesRefreshTheContainer(t *testing.T) {
 	if err := f.Delete(ctx, projectID, "TOKEN"); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"", "TOKEN_URL", "ENDPOINT TOKEN", "", "ENDPOINT TOKEN"}
-	var got []string
-	for _, stale := range f.directory.refreshed {
-		got = append(got, strings.Join(stale, " "))
-	}
-	if strings.Join(got, "|") != strings.Join(want, "|") {
+	if got, want := strings.Join(f.directory.refreshed, "|"), "1:|1:|1:TOKEN_URL|1:ENDPOINT TOKEN|1:|1:ENDPOINT TOKEN"; got != want {
 		t.Fatalf("stale names = %q, want %q", got, want)
 	}
 }
@@ -271,5 +271,150 @@ func TestAPlainSecretMayNotReplaceAnAddress(t *testing.T) {
 		if got, err := f.Protects(context.Background(), projectID, name); err != nil || got != want {
 			t.Errorf("Protects(%s) = %v, %v", name, got, err)
 		}
+	}
+}
+
+func TestSetupInAnotherProcessUsesTheServersGateway(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "OPEN", outside("* /**"))
+	f.save(t, "RUNS", bearer("* /**"))
+	if err := f.UpdateContainers(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	// It knows only the data folder, as an update's own process does.
+	beside, err := service.OpenBeside(f.dataDir, service.Dependencies{Projects: f.directory, Now: func() time.Time { return f.now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	variables, release, err := beside.GrantSetup(context.Background(), projectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tokenIn(t, variables["OPEN_URL"]); got != f.lasting(t, "OPEN_URL") {
+		t.Error("the other process made another lasting address")
+	}
+	environment, err := beside.Environment(context.Background(), projectID)
+	if err != nil || environment["OPEN_URL"] != variables["OPEN_URL"] {
+		t.Errorf("environment = %v, %v", environment, err)
+	}
+	temporary := tokenIn(t, variables["RUNS_URL"])
+	if _, err := f.send(temporary, "RUNS", "GET", "/servers"); err != nil {
+		t.Fatalf("during setup = %v", err)
+	}
+	if _, err := f.send(temporary, "RUNS", "GET", "/servers", from("10.10.0.8")); !errors.Is(err, vault.ErrInvalidGrant) {
+		t.Fatalf("from another container = %v", err)
+	}
+	release()
+	// This server cannot know that it ended, but time ends it as well.
+	f.now = f.now.Add(vault.SetupTTL)
+	if _, err := f.send(temporary, "RUNS", "GET", "/servers"); !errors.Is(err, vault.ErrInvalidGrant) {
+		t.Fatalf("after its time = %v", err)
+	}
+	f.Service = f.open(t)
+	if _, err := f.send(temporary, "RUNS", "GET", "/servers"); !errors.Is(err, vault.ErrInvalidGrant) {
+		t.Fatalf("after its time and a restart = %v", err)
+	}
+}
+
+func TestAForgedSetupAddressIsRefused(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "RUNS", bearer("* /**"))
+	variables, release, err := f.GrantSetup(context.Background(), projectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	token := tokenIn(t, variables["RUNS_URL"])
+	parts := strings.SplitN(token, "-", 5)
+	if len(parts) != 5 {
+		t.Fatalf("%d parts", len(parts))
+	}
+	with := func(index int, part string) string {
+		changed := append([]string(nil), parts...)
+		changed[index] = part
+		return strings.Join(changed, "-")
+	}
+	for name, forged := range map[string]string{
+		"another kind": with(0, "project"), "another project": with(1, "aaaaaaaaaaa2"), "a later end": with(2, "9999999999"),
+		"a sign in the end": with(2, "+"+parts[2]), "another nonce": with(3, "00"), "no signature": with(4, ""),
+		"a cut signature": token[:len(token)-1], "only the kind": "setup", "no nonce": strings.Join(parts[:3], "-"),
+	} {
+		if _, err := f.send(forged, "RUNS", "GET", "/servers"); !errors.Is(err, vault.ErrInvalidGrant) {
+			t.Errorf("%s = %v", name, err)
+		}
+	}
+	if _, err := f.send(token, "RUNS", "GET", "/servers"); err != nil {
+		t.Fatalf("the real one = %v", err)
+	}
+}
+
+func TestContainersAreUpdatedOnlyWhenTheirAddressesChange(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	f.directory.projects = append(f.directory.projects, project.Meta{ID: otherProject})
+	restart := func(what, want string) {
+		t.Helper()
+		f.Service, f.directory.refreshed = f.open(t), nil
+		if err := f.UpdateContainers(ctx); err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if got := strings.Join(f.directory.refreshed, "|"); got != want {
+			t.Errorf("%s: refreshed %q, want %q", what, got, want)
+		}
+	}
+	restart("the first start", "")
+	f.save(t, "TOKEN", outside("* /**"))
+	restart("the start after the first secret", "")
+	restart("another start", "")
+
+	f.baseURL = "https://new.test"
+	restart("a new address", "1:")
+	restart("the start after that", "")
+
+	// A key that is gone for a while is still the same key.
+	key, err := os.ReadFile(f.keyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(f.keyPath); err != nil {
+		t.Fatal(err)
+	}
+	restart("no key", "")
+	if err := os.WriteFile(f.keyPath, key, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	restart("the key is back", "")
+	if err := os.Remove(f.keyPath); err != nil {
+		t.Fatal(err)
+	}
+	f.Service, f.directory.refreshed = f.open(t), nil
+	f.save(t, "TOKEN", outside("* /**"))
+	if got := strings.Join(f.directory.refreshed, "|"); got != "1:" {
+		t.Errorf("a value under a new key refreshed %q", got)
+	}
+	restart("the start with the new key", "1:")
+
+	// What a change did not reach is updated by the next start.
+	f.directory.refreshErrs[projectID] = errors.New("the container did not answer")
+	if err := f.Delete(ctx, projectID, "TOKEN"); err != nil {
+		t.Fatal(err)
+	}
+	restart("a container that still does not answer", "")
+	delete(f.directory.refreshErrs, projectID)
+	restart("a container that answers again", "1:TOKEN TOKEN_URL")
+	restart("the start after that", "")
+}
+
+func TestAnEndedRunCannotBeCountedAgain(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "TOKEN", bearer("* /**"))
+	_, token, revoke := f.grant(t, member)
+	// The run ends while its request is on the way.
+	f.site.started = func(context.Context) { revoke() }
+	if _, err := f.send(token, "TOKEN", "GET", "/servers"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.send(token, "TOKEN", "GET", "/servers"); !errors.Is(err, vault.ErrInvalidGrant) {
+		t.Fatalf("after the run = %v", err)
 	}
 }

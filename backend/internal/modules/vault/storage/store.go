@@ -127,16 +127,16 @@ func (s *Store) DeleteAll(_ context.Context, id vault.ProjectID) error {
 	return s.save(id, nil)
 }
 
-// ProjectToken returns the token in a project's lasting address. It is derived
-// from the encryption key, so it needs no place of its own and survives
-// restarts. With create a missing key file is written first; without it that
-// is vault.ErrUnreadable.
-func (s *Store) ProjectToken(id vault.ProjectID, create bool) (string, error) {
-	sum, err := s.sealer.derive("lasting address of project "+string(id), create)
+// Sign returns a signature of text that only this server can make. It depends
+// on the encryption key alone, so it survives restarts and other processes on
+// the server make the same. With create a missing key file is written first;
+// without it that is vault.ErrUnreadable.
+func (s *Store) Sign(text string, create bool) (string, error) {
+	sum, err := s.sealer.derive(text, create)
 	if err != nil {
 		return "", err
 	}
-	return vault.ProjectTokenPrefix + string(id) + "-" + base64.RawURLEncoding.EncodeToString(sum), nil
+	return base64.RawURLEncoding.EncodeToString(sum), nil
 }
 
 // lock takes the project's lock and returns the function that releases it.
@@ -182,11 +182,16 @@ func (s *Store) save(id vault.ProjectID, records map[string]record) error {
 		}
 		return nil
 	}
-	return corestorage.ReplaceFileWith(s.path(id), corestorage.FileMode, func(w io.Writer) error {
+	err := corestorage.ReplaceFileWith(s.path(id), corestorage.FileMode, func(w io.Writer) error {
 		encoder := json.NewEncoder(w)
 		encoder.SetIndent("", "  ")
 		return encoder.Encode(records)
 	})
+	if err != nil {
+		return err
+	}
+	// A moved secret's readable copy is deleted next, so this one must stay.
+	return corestorage.SyncDir(s.root)
 }
 
 // destination names what a value may be used for. It is authenticated with

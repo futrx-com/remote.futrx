@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strconv"
-	"strings"
 
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 )
@@ -54,16 +52,17 @@ func (p *Probe) Addresses(ctx context.Context, containerName string) ([]string, 
 	return addresses, nil
 }
 
-// RequestStatus has the running container send a GET to url and returns the
-// status of the answer. An error does not repeat url, which may be private.
-func (p *Probe) RequestStatus(ctx context.Context, containerName, url string) (int, error) {
+// Request has the running container send a GET to url. The container's own
+// curl does it, so its output is ignored and never kept whole. An error does
+// not repeat url, which may be private.
+func (p *Probe) Request(ctx context.Context, containerName, url string) error {
 	if !p.runner.Available() {
-		return 0, corelxd.ErrUnavailable
+		return corelxd.ErrUnavailable
 	}
-	out, err := corelxd.RunWithTimeout(ctx, p.runner, requestTimeout, "exec", containerName, "--",
-		"curl", "--silent", "--output", "/dev/null", "--max-time", "10", "--write-out", "%{http_code}", url)
+	_, err := corelxd.RunWithTimeout(corelxd.WithCaptureLimit(ctx, requestOutputLimit), p.runner, requestTimeout,
+		"exec", containerName, "--", "curl", "--silent", "--output", "/dev/null", "--max-time", "10", url)
 	if err != nil {
-		return 0, fmt.Errorf("send a request from %s: %w", containerName, err)
+		return fmt.Errorf("send a request from %s: %w", containerName, err)
 	}
-	return strconv.Atoi(strings.TrimSpace(out))
+	return nil
 }

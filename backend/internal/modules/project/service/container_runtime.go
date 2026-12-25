@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"maps"
 	"strings"
 	"time"
 
@@ -195,9 +194,9 @@ func (s *containerRuntime) VerifySetup(ctx context.Context, id project.ID) (proj
 	if !ok {
 		return project.Meta{}, errors.New("setup verification unavailable")
 	}
-	environment, release, err := s.setupEnvironment(ctx, id)
+	environment, release, err := s.secrets.setupEnvironment(ctx, id)
 	if err != nil {
-		return project.Meta{}, err
+		return project.Meta{}, fmt.Errorf("load project setup environment: %w", err)
 	}
 	defer release()
 	if err := verifier.Verify(ctx, m.ContainerName, environment); err != nil {
@@ -314,7 +313,7 @@ func (s *containerRuntime) startLocked(ctx context.Context, id project.ID) (proj
 			return meta, converged, startErr
 		}
 		if state == project.ContainerStateMissing {
-			if syncErr := s.secrets.syncContainer(ctx, id, m.ContainerName, nil); syncErr != nil {
+			if syncErr := s.secrets.fill(ctx, m); syncErr != nil {
 				log.Printf("projects: sync env to %s after ensure: %v", m.ContainerName, syncErr)
 			}
 		}
@@ -379,7 +378,7 @@ func (s *containerRuntime) upgrade(ctx context.Context, id project.ID, includeBu
 	if err := s.containerLifecycle.Ensure(ctx, m); err != nil {
 		return s.setStartError(ctx, id, err)
 	}
-	if syncErr := s.secrets.syncContainer(ctx, id, m.ContainerName, nil); syncErr != nil {
+	if syncErr := s.secrets.fill(ctx, m); syncErr != nil {
 		log.Printf("projects: sync env to %s after upgrade: %v", m.ContainerName, syncErr)
 	}
 	if err := s.ensureUserSetup(ctx, m); err != nil {
@@ -393,34 +392,12 @@ func (s *containerRuntime) ensureUserSetup(ctx context.Context, m project.Meta) 
 	if s.containerSetup == nil {
 		return nil
 	}
-	environment, release, err := s.setupEnvironment(ctx, m.ID)
+	environment, release, err := s.secrets.setupEnvironment(ctx, m.ID)
 	if err != nil {
-		return err
+		return fmt.Errorf("load project setup environment: %w", err)
 	}
 	defer release()
 	return s.containerSetup.Ensure(ctx, m.ContainerName, environment)
-}
-
-// setupEnvironment collects the project's secrets for the setup process. The
-// script can use the protected ones until the returned function is called.
-func (s *containerRuntime) setupEnvironment(ctx context.Context, id project.ID) (map[string]string, func(), error) {
-	secrets, err := s.secrets.list(ctx, id)
-	if err != nil {
-		return nil, nil, fmt.Errorf("load project setup environment: %w", err)
-	}
-	environment := make(map[string]string, len(secrets))
-	for _, secret := range secrets {
-		environment[secret.Key] = secret.Value
-	}
-	if s.secrets.protected == nil {
-		return environment, func() {}, nil
-	}
-	protected, release, err := s.secrets.protected.GrantSetup(ctx, id)
-	if err != nil {
-		return nil, nil, fmt.Errorf("load protected secrets for setup: %w", err)
-	}
-	maps.Copy(environment, protected)
-	return environment, release, nil
 }
 
 // setStartError keeps the persisted project status useful for the UI while

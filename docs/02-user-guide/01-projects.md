@@ -109,6 +109,8 @@ An agent gets the address for its requests in a variable named after the secret,
 
 Terminals, services and scripts can use a secret only with **Also let terminals and services use it** on. They find the placeholder and an address that keeps working in their environment and in `/workspace/.env`. The address works only from this project's container. With this on, an agent can use it between its runs too, but still only for the requests you allow, and without seeing the value.
 
+Remote rewrites `/workspace/.env` when you turn this on, as it does when you add a normal secret. Lines you added to that file yourself are lost.
+
 Open a new terminal and restart your services after you add or change such a secret.
 
 ### Use it for Git
@@ -123,7 +125,7 @@ For GitHub, create a fine-grained token limited to the repositories the agent ne
 
 ### Replace moved keys
 
-An update moves the keys Remote knows how to protect out of your project secrets, once: the Hetzner Cloud and Cloudflare API tokens. They keep their name and may do everything they could before, also in terminals and services. All other secrets stay readable, because Remote doesn't know which site they are for. A Hetzner or Cloudflare token stays readable too if `setup.sh` calls that site directly, or if the project already sets the tool's address variable.
+An update moves the keys Remote knows how to protect out of your project secrets, once, a few minutes after it finishes: the Hetzner Cloud and Cloudflare API tokens. They keep their name and may do everything they could before, also in terminals and services. All other secrets stay readable, because Remote doesn't know which site they are for. A Hetzner or Cloudflare token stays readable too if `setup.sh` calls that site directly, or if the project already sets the tool's address variable. If a project has two tokens for the same service, only the one its tool reads moves.
 
 Agents could read the moved keys before, so replace them. The sidebar lists them under **Replace your keys**:
 

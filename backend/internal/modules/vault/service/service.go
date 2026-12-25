@@ -3,7 +3,6 @@ package service
 import (
 	"cmp"
 	"context"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log"
@@ -26,11 +25,13 @@ import (
 // an agent can work with a site without ever holding the login for it.
 type Service struct {
 	repo       Repository
-	moved      MovedRepository
+	state      StateRepository
 	deps       Dependencies
 	grants     *grants
+	signer     signer
 	containers *containers
-	gatewayURL string
+	mover      *mover
+	server     vault.Server
 	now        func() time.Time
 }
 
@@ -49,7 +50,10 @@ type Dependencies struct {
 	// ReadSetup returns the setup script in a project's workspace folder, or
 	// nothing when there is none. Nil means no project has one.
 	ReadSetup func(folder string) (string, error)
-	Audit     coreaudit.Recorder
+	// Updating reports whether an update is replacing containers, which the
+	// move of readable secrets waits for. Nil means there never is one.
+	Updating func() bool
+	Audit    coreaudit.Recorder
 	// Now is the clock; nil means the wall clock.
 	Now func() time.Time
 }
@@ -63,16 +67,16 @@ type Repository interface {
 	Update(ctx context.Context, id vault.ProjectID, change func(current map[string]vault.Secret) (vault.Secret, string, error)) (vault.Secret, error)
 	Delete(ctx context.Context, id vault.ProjectID, key string) error
 	DeleteAll(ctx context.Context, id vault.ProjectID) error
-	// ProjectToken returns the token of the project's lasting address. It is
+	// Sign returns a signature of text that only this server can make. It is
 	// vault.ErrUnreadable when there is no encryption key, unless create
 	// makes one.
-	ProjectToken(id vault.ProjectID, create bool) (string, error)
+	Sign(text string, create bool) (string, error)
 }
 
-// MovedRepository keeps the record of the one-time move of readable secrets.
-type MovedRepository interface {
-	Load() (vault.MovedSecrets, error)
-	Update(change func(*vault.MovedSecrets)) error
+// StateRepository keeps what the service remembers about itself.
+type StateRepository interface {
+	Load() (vault.State, error)
+	Update(change func(*vault.State)) error
 }
 
 // Projects is what the service asks the project service.
@@ -93,12 +97,13 @@ type Projects interface {
 
 	List(ctx context.Context) ([]project.Meta, error)
 	ReadableSecrets(ctx context.Context, id project.ID) ([]project.Secret, error)
-	// ReplaceSecrets removes every readable copy of keys, which must be
-	// protected by now, and puts their placeholders in place.
-	ReplaceSecrets(ctx context.Context, id project.ID, keys []string) error
-	// RequestFromContainer returns the status a request to url gets when the
-	// project's running container makes it.
-	RequestFromContainer(ctx context.Context, id project.ID, url string) (int, error)
+	// MoveSecrets passes the project's plain secrets to protect and replaces
+	// every readable copy of the keys it returns by their placeholders. No
+	// secret of the project changes meanwhile.
+	MoveSecrets(ctx context.Context, id project.ID, protect func(readable []project.Secret) ([]string, error)) error
+	// RequestFromContainer has the project's running container send a request
+	// to url.
+	RequestFromContainer(ctx context.Context, id project.ID, url string) error
 }
 
 // Identities says whether the user a run works for may still use the server.
@@ -121,31 +126,59 @@ type Upstream interface {
 
 var (
 	_ Repository      = (*storage.Store)(nil)
-	_ MovedRepository = (*storage.MovedStore)(nil)
+	_ StateRepository = (*storage.StateStore)(nil)
 )
 
 // Open opens the protected secrets in dataDir, encrypted with the key in
 // keyPath, and returns a Service over them.
 func Open(dataDir, keyPath string, deps Dependencies) (*Service, error) {
-	store, err := storage.New(dataDir, keyPath)
+	return open(dataDir, vault.Server{GatewayURL: strings.TrimRight(deps.BaseURL, "/") + vault.GatewayRoute, KeyFile: keyPath}, deps)
+}
+
+// OpenBeside is Open for another process of the same server, such as the one
+// that replaces containers during an update. It hands out addresses of the
+// server's gateway, so it uses the settings the server last started with.
+func OpenBeside(dataDir string, deps Dependencies) (*Service, error) {
+	state, err := storage.NewStateStore(dataDir).Load()
+	if err != nil {
+		return nil, err
+	}
+	return open(dataDir, state.Server, deps)
+}
+
+// open returns a Service over the files in dataDir for server.
+func open(dataDir string, server vault.Server, deps Dependencies) (*Service, error) {
+	repo, err := storage.New(dataDir, server.KeyFile)
 	if err != nil {
 		return nil, fmt.Errorf("init vault store: %w", err)
 	}
-	return New(store, storage.NewMovedStore(dataDir), deps), nil
+	return New(repo, storage.NewStateStore(dataDir), server, deps), nil
 }
 
-// New returns a Service over repo and moved.
-func New(repo Repository, moved MovedRepository, deps Dependencies) *Service {
+// New returns a Service over repo and state that hands out addresses of
+// server's gateway.
+func New(repo Repository, state StateRepository, server vault.Server, deps Dependencies) *Service {
 	deps.Audit = coreaudit.RecorderOrNop(deps.Audit)
 	if deps.Now == nil {
 		deps.Now = time.Now
 	}
-	return &Service{
-		repo: repo, moved: moved, deps: deps, now: deps.Now,
-		grants:     &grants{now: deps.Now, active: map[string]*grant{}, calls: map[*grantedCall]struct{}{}},
-		containers: &containers{lookup: deps.Projects.ContainerAddresses, now: deps.Now, known: map[vault.ProjectID]*containerAddresses{}},
-		gatewayURL: strings.TrimRight(deps.BaseURL, "/") + vault.GatewayRoute,
+	if deps.ReadSetup == nil {
+		deps.ReadSetup = func(string) (string, error) { return "", nil }
 	}
+	if deps.Updating == nil {
+		deps.Updating = func() bool { return false }
+	}
+	s := &Service{
+		repo: repo, state: state, deps: deps, now: deps.Now, server: server,
+		grants:     &grants{now: deps.Now, active: map[string]*grant{}, calls: map[*grantedCall]struct{}{}},
+		signer:     signer{sign: repo.Sign, now: deps.Now},
+		containers: &containers{lookup: deps.Projects.ContainerAddresses, now: deps.Now, known: map[vault.ProjectID]*containerAddresses{}},
+	}
+	s.mover = &mover{
+		repo: s.repo, state: s.state, projects: deps.Projects, readSetup: deps.ReadSetup, updating: deps.Updating,
+		signer: s.signer, containers: s.containers, address: s.address, record: s.record, now: s.now,
+	}
+	return s
 }
 
 // List returns the project's protected secrets, without their values.
@@ -166,7 +199,9 @@ func (s *Service) Save(ctx context.Context, id vault.ProjectID, key string, inpu
 	saved, err := s.save(ctx, id, key, input, by)
 	if err == nil {
 		s.grants.interrupt(id, key)
-		s.refresh(ctx, id, before)
+		// A new value may come with a new encryption key, and then with
+		// another address too.
+		s.refresh(ctx, id, before, saved.OutsideRuns && input.Value != "")
 		if input.Value != "" {
 			s.replaced(id, key)
 		}
@@ -185,7 +220,7 @@ func (s *Service) Delete(ctx context.Context, id vault.ProjectID, key string) er
 	err := s.repo.Delete(ctx, id, key)
 	s.grants.interrupt(id, key)
 	if err == nil {
-		s.refresh(ctx, id, before)
+		s.refresh(ctx, id, before, false)
 		s.replaced(id, key)
 	}
 	s.record(ctx, coreaudit.ActionProjectProtectedSecretDelete, id, coreaudit.Meta{"key": key}, err)
@@ -212,8 +247,10 @@ func (s *Service) Protects(ctx context.Context, id vault.ProjectID, key string) 
 func (s *Service) DeleteProject(ctx context.Context, id vault.ProjectID) error {
 	defer s.grants.interrupt(id, "")
 	s.containers.forget(id)
-	s.replaced(id, "")
-	return s.repo.DeleteAll(ctx, id)
+	return errors.Join(
+		s.repo.DeleteAll(ctx, id),
+		s.state.Update(func(state *vault.State) { state.Forget(id) }),
+	)
 }
 
 // GrantRun lets one agent run of the project use its protected secrets on
@@ -246,13 +283,16 @@ func (s *Service) GrantSetup(ctx context.Context, id vault.ProjectID) (map[strin
 	if err != nil || len(secrets) == 0 {
 		return nil, func() {}, err
 	}
-	token, err := s.grants.issue(id, "")
+	token, err := s.signer.setup(id)
+	if errors.Is(err, vault.ErrUnreadable) {
+		// The values cannot be read either, and each request will say so.
+		token, err = s.grants.issue(id, "")
+	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("issue vault grant: %w", err)
 	}
-	lasting, err := s.repo.ProjectToken(id, false)
+	lasting, err := s.signer.lasting(id, false)
 	if err != nil {
-		// The values cannot be read either, and each request will say so.
 		lasting = token
 	}
 	variables := s.variables(secrets, func(secret vault.Secret) string {
@@ -266,8 +306,18 @@ func (s *Service) GrantSetup(ctx context.Context, id vault.ProjectID) (map[strin
 
 // Environment returns the variables for everything else in the project's
 // container, such as a terminal or a service: those of the secrets that work
-// outside agent runs, at the project's lasting address.
+// outside agent runs, at the project's lasting address. After an error the
+// container is brought up to date when the server next starts.
 func (s *Service) Environment(ctx context.Context, id vault.ProjectID) (map[string]string, error) {
+	variables, err := s.environment(ctx, id)
+	if err != nil {
+		s.postpone(id, nil)
+	}
+	return variables, err
+}
+
+// environment is Environment without its consequences.
+func (s *Service) environment(ctx context.Context, id vault.ProjectID) (map[string]string, error) {
 	secrets, err := s.repo.List(ctx, id)
 	if err != nil {
 		return nil, err
@@ -276,7 +326,7 @@ func (s *Service) Environment(ctx context.Context, id vault.ProjectID) (map[stri
 	if len(secrets) == 0 {
 		return nil, nil
 	}
-	token, err := s.repo.ProjectToken(id, false)
+	token, err := s.signer.lasting(id, false)
 	if errors.Is(err, vault.ErrUnreadable) {
 		return nil, nil
 	}
@@ -291,11 +341,11 @@ func (s *Service) Environment(ctx context.Context, id vault.ProjectID) (map[stri
 func (s *Service) Notice(ctx context.Context, email string) ([]vault.ReplaceNotice, error) {
 	notices := []vault.ReplaceNotice{}
 	email = coreaccess.NormalizeEmail(email)
-	moved, err := s.moved.Load()
-	if err != nil || email == "" || slices.Contains(moved.DismissedBy, email) {
+	state, err := s.state.Load()
+	if err != nil || email == "" || slices.Contains(state.DismissedBy, email) {
 		return notices, err
 	}
-	for id, keys := range moved.Replace {
+	for id, keys := range state.Replace {
 		err := s.checkUser(ctx, id, email)
 		if err == nil {
 			err = s.authorize(ctx, id)
@@ -327,43 +377,75 @@ func (s *Service) Dismiss(email string) error {
 	if email == "" {
 		return vault.ErrAccess
 	}
-	return s.moved.Update(func(moved *vault.MovedSecrets) {
-		if !slices.Contains(moved.DismissedBy, email) {
-			moved.DismissedBy = append(moved.DismissedBy, email)
+	return s.state.Update(func(state *vault.State) {
+		if !slices.Contains(state.DismissedBy, email) {
+			state.DismissedBy = append(state.DismissedBy, email)
 		}
 	})
 }
 
-// Start moves the secrets agents can read here, once per server, and brings
-// every container's variables up to date. It returns when that is done, and
+// Start brings the containers' variables up to date and, once per server,
+// moves the secrets agents can read here. It returns when that is done, and
 // tries again while it cannot be, until ctx ends.
 func (s *Service) Start(ctx context.Context) {
-	// The first attempt can come before the server listens.
-	for wait := vault.MoveFirstRetry; ; wait = vault.MoveRetry {
-		err := s.MoveReadable(ctx)
-		if err == nil {
-			break
-		}
-		log.Printf("vault: the secrets agents can read were not all moved, trying again in %s: %v", wait, err)
+	if err := s.UpdateContainers(ctx); err != nil {
+		log.Printf("vault: bring the variables of containers up to date: %v", err)
+	}
+	for wait := vault.MoveDelay; ; wait = vault.MoveRetry {
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
 		}
+		err := s.MoveReadable(ctx)
+		if err == nil {
+			return
+		}
+		log.Printf("vault: not every secret agents can read was moved, trying again in %s: %v", vault.MoveRetry, err)
 	}
-	// The server's address or key may have changed since the last start.
-	projects, err := s.deps.Projects.List(ctx)
+}
+
+// UpdateContainers records where this server's gateway is and gives new
+// variables to the containers that need them: all that have any when an
+// address from before no longer works, and those an earlier change did not
+// reach.
+func (s *Service) UpdateContainers(ctx context.Context) error {
+	server := s.server
+	keyID, err := s.repo.Sign("name of the vault key", false)
+	if err != nil && !errors.Is(err, vault.ErrUnreadable) {
+		return err
+	}
+	server.KeyID = keyID
+	state, err := s.state.Load()
 	if err != nil {
-		log.Printf("vault: refresh containers: %v", err)
+		return err
 	}
-	for _, meta := range projects {
-		if len(s.outsideVariables(ctx, meta.ID)) == 0 {
-			continue
+	var outdated []vault.ProjectID
+	if state.SetServer(server) {
+		projects, err := s.deps.Projects.List(ctx)
+		if err != nil {
+			return err
 		}
-		if err := s.deps.Projects.RefreshEnvironment(ctx, meta.ID, nil); err != nil {
-			log.Printf("vault: refresh the variables of project %s: %v", meta.ID, err)
+		for _, meta := range projects {
+			if len(s.outsideVariables(ctx, meta.ID)) > 0 {
+				outdated = append(outdated, meta.ID)
+			}
 		}
 	}
+	err = s.state.Update(func(current *vault.State) {
+		current.SetServer(server)
+		for _, id := range outdated {
+			current.Postpone(id, nil)
+		}
+		state = *current
+	})
+	if err != nil {
+		return err
+	}
+	for _, id := range slices.Collect(maps.Keys(state.Refresh)) {
+		s.updateContainer(ctx, id, nil)
+	}
+	return nil
 }
 
 // MoveReadable protects the project secrets that planMoves picks, with the
@@ -371,48 +453,15 @@ func (s *Service) Start(ctx context.Context) {
 // succeeded once it does nothing. An error means that something is left to
 // move; what it left out still works as before.
 func (s *Service) MoveReadable(ctx context.Context) error {
-	moved, err := s.moved.Load()
-	if err != nil || moved.Done {
-		return err
-	}
-	projects, err := s.deps.Projects.List(ctx)
-	if err != nil {
-		return err
-	}
-	var failed []error
-	plans := map[vault.ProjectID][]move{}
-	for _, meta := range projects {
-		moves, err := s.plan(ctx, meta)
-		if err != nil {
-			failed = append(failed, fmt.Errorf("project %s: %w", meta.ID, err))
-		} else if len(moves) > 0 {
-			plans[meta.ID] = moves
-		}
-	}
-	if len(plans) > 0 {
-		// Behind some networks a container's requests arrive from a public
-		// address and are refused. Nothing may depend on the gateway there.
-		if err := s.checkReachable(ctx, projects); err != nil {
-			return err
-		}
-	}
-	for id, moves := range plans {
-		if err := s.moveSecrets(ctx, id, moves); err != nil {
-			failed = append(failed, fmt.Errorf("project %s: %w", id, err))
-		}
-	}
-	if len(failed) > 0 {
-		return errors.Join(failed...)
-	}
-	return s.moved.Update(func(moved *vault.MovedSecrets) { moved.Done = true })
+	return s.mover.run(ctx)
 }
 
 // Forward makes one request with a protected secret for whoever token was
-// given to: it checks the run or container and the rules, adds the value, and returns
-// the site's answer without it.
+// given to: it checks the run or container and the rules, adds the value, and
+// returns the site's answer without it.
 func (s *Service) Forward(ctx context.Context, token, key string, request Request) (Response, error) {
-	if id, ok := s.lastingProject(token); ok {
-		s.grants.openLasting(id, token)
+	if signed, ok := s.signer.check(token); ok {
+		s.grants.open(token, signed)
 	}
 	ctx, call := s.grants.begin(ctx, token, key)
 	if call == nil {
@@ -513,7 +562,7 @@ func (s *Service) save(ctx context.Context, id vault.ProjectID, key string, inpu
 			return vault.Secret{}, "", vault.ErrValueRequired
 		}
 		for _, other := range current {
-			if other.Key != key && (other.Key == next.AddressVariable || other.AddressVariable == next.AddressVariable || other.AddressVariable == key) {
+			if other.Key != key && other.SharesVariable(next) {
 				return vault.Secret{}, "", vault.ErrVariableTaken
 			}
 		}
@@ -587,18 +636,6 @@ func (s *Service) variables(secrets []vault.Secret, tokenFor func(vault.Secret) 
 	return variables
 }
 
-// lastingProject returns the project whose lasting address holds token.
-func (s *Service) lastingProject(token string) (vault.ProjectID, bool) {
-	rest, ok := strings.CutPrefix(token, vault.ProjectTokenPrefix)
-	name, _, _ := strings.Cut(rest, "-")
-	id := vault.ProjectID(name)
-	if !ok || !project.ValidID(id) {
-		return "", false
-	}
-	expected, err := s.repo.ProjectToken(id, false)
-	return id, err == nil && subtle.ConstantTimeCompare([]byte(token), []byte(expected)) == 1
-}
-
 // outsideVariables returns what Environment does, or nothing when that fails.
 func (s *Service) outsideVariables(ctx context.Context, id vault.ProjectID) map[string]string {
 	variables, err := s.Environment(ctx, id)
@@ -609,12 +646,11 @@ func (s *Service) outsideVariables(ctx context.Context, id vault.ProjectID) map[
 }
 
 // refresh updates the project's container when a change gave it other
-// variables than before. The change itself is saved already, so a failure is
-// only logged; the next start of the server tries again.
-func (s *Service) refresh(ctx context.Context, id vault.ProjectID, before map[string]string) {
+// variables than before, or always.
+func (s *Service) refresh(ctx context.Context, id vault.ProjectID, before map[string]string, always bool) {
 	ctx = context.WithoutCancel(ctx)
 	after := s.outsideVariables(ctx, id)
-	if maps.Equal(before, after) {
+	if !always && maps.Equal(before, after) {
 		return
 	}
 	var stale []string
@@ -623,104 +659,61 @@ func (s *Service) refresh(ctx context.Context, id vault.ProjectID, before map[st
 			stale = append(stale, name)
 		}
 	}
-	if err := s.deps.Projects.RefreshEnvironment(ctx, id, stale); err != nil {
+	s.updateContainer(ctx, id, stale)
+}
+
+// updateContainer gives the project's container and .env file their current
+// variables, without the stale ones. The change they come from is saved
+// already, so a failure is only logged; the next start of the server tries
+// again.
+func (s *Service) updateContainer(ctx context.Context, id vault.ProjectID, stale []string) {
+	state, err := s.state.Load()
+	if err != nil {
+		log.Printf("vault: read what is left to update: %v", err)
+	}
+	left, waiting := state.Refresh[id]
+	stale = append(stale, left...)
+	if err := s.deps.Projects.RefreshEnvironment(ctx, id, stale); err != nil && !errors.Is(err, project.ErrNotFound) {
 		log.Printf("vault: refresh the variables of project %s: %v", id, err)
+		s.postpone(id, stale)
+		return
+	}
+	if waiting {
+		if err := s.state.Update(func(state *vault.State) { delete(state.Refresh, id) }); err != nil {
+			log.Printf("vault: record that project %s is up to date: %v", id, err)
+		}
 	}
 }
 
-// replaced takes a secret, or all of a project's when key is empty, off the
-// notice about values agents could read.
+// postpone leaves a project's variables, and removing the stale ones, to the
+// next start of the server.
+func (s *Service) postpone(id vault.ProjectID, stale []string) {
+	state, err := s.state.Load()
+	if _, waiting := state.Refresh[id]; err == nil && waiting && len(stale) == 0 {
+		return
+	}
+	if err == nil {
+		err = s.state.Update(func(state *vault.State) { state.Postpone(id, stale) })
+	}
+	if err != nil {
+		log.Printf("vault: record that project %s is not up to date: %v", id, err)
+	}
+}
+
+// replaced takes a secret off the notice about values agents could read.
 func (s *Service) replaced(id vault.ProjectID, key string) {
-	moved, err := s.moved.Load()
-	if err == nil && len(moved.Replace[id]) > 0 {
-		err = s.moved.Update(func(moved *vault.MovedSecrets) { moved.Remove(id, key) })
+	state, err := s.state.Load()
+	if err == nil && len(state.Replace[id]) > 0 {
+		err = s.state.Update(func(state *vault.State) { state.Replaced(id, key) })
 	}
 	if err != nil {
 		log.Printf("vault: update the notice about moved secrets: %v", err)
 	}
 }
 
-// plan returns the secrets of one project to move.
-func (s *Service) plan(ctx context.Context, meta project.Meta) ([]move, error) {
-	readable, err := s.deps.Projects.ReadableSecrets(ctx, meta.ID)
-	if err != nil || len(readable) == 0 {
-		return nil, err
-	}
-	protected, err := s.repo.List(ctx, meta.ID)
-	if err != nil {
-		return nil, err
-	}
-	setup := ""
-	if s.deps.ReadSetup != nil {
-		if setup, err = s.deps.ReadSetup(meta.Cwd); err != nil {
-			// Whether the move would break it is unknown, now and later.
-			log.Printf("vault: the secrets of project %s stay readable, because its setup script cannot be read: %v", meta.ID, err)
-			return nil, nil
-		}
-	}
-	return planMoves(readable, protected, setup), nil
-}
-
-// checkReachable makes sure that a container's requests arrive here as such,
-// by having a running one send a request that names no secret.
-func (s *Service) checkReachable(ctx context.Context, projects []project.Meta) error {
-	err := vault.ErrUnreachable
-	probes := 0
-	for _, meta := range projects {
-		if meta.Status != project.StatusRunning || probes == vault.MoveProbes {
-			continue
-		}
-		probes++
-		token, tokenErr := s.repo.ProjectToken(meta.ID, true)
-		if tokenErr != nil {
-			return tokenErr
-		}
-		status, requestErr := s.deps.Projects.RequestFromContainer(ctx, meta.ID, s.address(token, ""))
-		if requestErr != nil {
-			err = fmt.Errorf("%w: %w", vault.ErrUnreachable, requestErr)
-			continue
-		}
-		if status == vault.ProbeStatus {
-			return nil
-		}
-		err = fmt.Errorf("%w: it answered with status %d", vault.ErrUnreachable, status)
-	}
-	return err
-}
-
-// moveSecrets moves the picked secrets of one project. A readable copy goes
-// only after its value was read back from the vault.
-func (s *Service) moveSecrets(ctx context.Context, id vault.ProjectID, moves []move) error {
-	ctx = coreaudit.WithProject(ctx, string(id))
-	var keys []string
-	for _, next := range moves {
-		next.secret.UpdatedAt = s.now().Unix()
-		_, err := s.repo.Update(ctx, id, func(map[string]vault.Secret) (vault.Secret, string, error) {
-			return next.secret, next.value, nil
-		})
-		if err == nil {
-			var stored string
-			if _, stored, err = s.repo.Reveal(ctx, id, next.secret.Key); err == nil && stored != next.value {
-				err = vault.ErrUnreadable
-			}
-		}
-		s.record(ctx, coreaudit.ActionProjectProtectedSecretSet, id,
-			coreaudit.Meta{"key": next.secret.Key, "site": next.secret.BaseURL, "moved": true}, err)
-		if err != nil {
-			return err
-		}
-		keys = append(keys, next.secret.Key)
-	}
-	// Recorded first: a value agents saw must never miss from the notice.
-	if err := s.moved.Update(func(moved *vault.MovedSecrets) { moved.Add(id, keys) }); err != nil {
-		return err
-	}
-	return s.deps.Projects.ReplaceSecrets(ctx, id, keys)
-}
-
 // address returns where a run sends the requests that use key.
 func (s *Service) address(token, key string) string {
-	return s.gatewayURL + token + "/" + key
+	return s.server.GatewayURL + token + "/" + key
 }
 
 // authorize requires the permission to manage the project's secrets.
@@ -764,6 +757,9 @@ func (s *Service) checkContainer(ctx context.Context, id vault.ProjectID, client
 	owns, err := s.containers.owns(ctx, id, clientIP)
 	if errors.Is(err, project.ErrNotFound) || err == nil && !owns {
 		return vault.ErrInvalidGrant
+	}
+	if err == nil {
+		s.containers.arrived()
 	}
 	return err
 }

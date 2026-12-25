@@ -27,7 +27,6 @@ type Service struct {
 	requireAccess    projectAuthorizer
 	workspace        *workspaceaccessservice.Service
 	access           *accessList
-	protected        ProtectedSecrets
 	// buildVersion is the release the server was built as, recorded on every
 	// new project as its CreatedRelease. Empty or unparsable means none.
 	buildVersion string
@@ -114,7 +113,7 @@ func New(
 		containerRuntime: containerRuntime{
 			lifecycleCtx:       context.Background(),
 			repo:               repo,
-			secrets:            newSecretStore(secrets, containers.Environment),
+			secrets:            newSecretStore(secrets, containers),
 			containerLifecycle: containers.Lifecycle,
 			containerInspector: containers.Inspector,
 			containerNetwork:   containers.Network,
@@ -147,7 +146,7 @@ func (s *Service) With(options ...Option) *Service {
 // SetProtectedSecrets connects the vault service, which is built after this
 // one because it asks it about projects and members.
 func (s *Service) SetProtectedSecrets(protected ProtectedSecrets) {
-	s.protected, s.secrets.protected = protected, protected
+	s.secrets.protected = protected
 }
 
 // StartForHarness waits for a project-owned start. Canceling the run releases
@@ -265,33 +264,26 @@ func (s *Service) RefreshEnvironment(ctx context.Context, id project.ID, stale [
 	if err != nil {
 		return err
 	}
-	if err := s.secrets.syncEnvFile(ctx, m.ID, m.Cwd); err != nil {
-		return err
-	}
-	if s.containerLifecycle != nil {
-		// A container that is created later gets them then.
-		state, err := s.containerLifecycle.State(ctx, m.ContainerName)
-		if err != nil || state == project.ContainerStateMissing {
-			return err
-		}
-	}
-	return s.secrets.syncContainer(ctx, m.ID, m.ContainerName, stale)
+	return s.secrets.refresh(ctx, m, stale)
 }
 
-// ReadableSecrets returns the project's plain secrets with their values. It is
-// for the vault service, which moves them once: it checks no permission.
+// MoveSecrets hands the project's plain secrets, with their values, to
+// protect, which stores some of them in the vault and returns their keys.
+// Their readable copies are then replaced by placeholders. No secret of the
+// project changes meanwhile. It is for the vault service, which moves them
+// once: it checks no permission.
+func (s *Service) MoveSecrets(ctx context.Context, id project.ID, protect func(readable []project.Secret) ([]string, error)) error {
+	m, err := s.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	return s.secrets.move(ctx, m, protect)
+}
+
+// ReadableSecrets returns the project's plain secrets with their values. Like
+// MoveSecrets it is for the vault service and checks no permission.
 func (s *Service) ReadableSecrets(ctx context.Context, id project.ID) ([]project.Secret, error) {
 	return s.listSecrets(ctx, id)
-}
-
-// ReplaceSecrets deletes the plain secrets named keys, which the vault
-// protects by now. Their placeholders take the place of the values first, so
-// an error leaves nothing without a variable.
-func (s *Service) ReplaceSecrets(ctx context.Context, id project.ID, keys []string) error {
-	if err := s.RefreshEnvironment(ctx, id, nil); err != nil {
-		return err
-	}
-	return s.secrets.forget(ctx, id, keys)
 }
 
 // ContainerAddresses returns the network addresses of the project's container.
@@ -306,17 +298,18 @@ func (s *Service) ContainerAddresses(ctx context.Context, id project.ID) ([]stri
 	return s.containerProbe.Addresses(ctx, m.ContainerName)
 }
 
-// RequestFromContainer returns the status a GET to url is answered with when
-// the project's running container sends it.
-func (s *Service) RequestFromContainer(ctx context.Context, id project.ID, url string) (int, error) {
+// RequestFromContainer has the project's running container send a GET to url.
+// What the container says about the answer is not to be trusted, so only a
+// failure to send is reported.
+func (s *Service) RequestFromContainer(ctx context.Context, id project.ID, url string) error {
 	m, err := s.Get(ctx, id)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	if s.containerProbe == nil || m.ContainerName == "" {
-		return 0, errors.New("container network probe unavailable")
+		return errors.New("container network probe unavailable")
 	}
-	return s.containerProbe.RequestStatus(ctx, m.ContainerName, url)
+	return s.containerProbe.Request(ctx, m.ContainerName, url)
 }
 
 // SetSecret authorizes and audits a project environment variable update.
@@ -340,15 +333,6 @@ func (s *Service) setSecret(ctx context.Context, id project.ID, key, value strin
 	m, err := s.repo.Get(ctx, id)
 	if err != nil {
 		return project.Secret{}, err
-	}
-	if s.protected != nil {
-		protected, err := s.protected.Protects(ctx, id, key)
-		if err != nil {
-			return project.Secret{}, err
-		}
-		if protected {
-			return project.Secret{}, project.ErrSecretProtected
-		}
 	}
 	return s.secrets.set(ctx, m, key, value)
 }
@@ -477,7 +461,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, callerEmail string
 		// Push any pre-existing project secrets into the freshly launched
 		// container's env. Empty on first create; matters on recreate
 		// (delete + relaunch with secrets already stored).
-		if syncErr := s.secrets.syncContainer(ctx, m.ID, m.ContainerName, nil); syncErr != nil {
+		if syncErr := s.secrets.fill(ctx, m); syncErr != nil {
 			log.Printf("projects: sync env to %s after launch: %v", m.ContainerName, syncErr)
 		}
 		if err := s.ensureUserSetup(ctx, m); err != nil {
@@ -605,8 +589,8 @@ func (s *Service) delete(ctx context.Context, id project.ID) (project.Meta, erro
 	if err := s.secrets.deleteAll(ctx, id); err != nil {
 		log.Printf("projects: delete secrets %s: %v", id, err)
 	}
-	if s.protected != nil {
-		if err := s.protected.DeleteProject(ctx, id); err != nil {
+	if s.secrets.protected != nil {
+		if err := s.secrets.protected.DeleteProject(ctx, id); err != nil {
 			log.Printf("projects: delete protected secrets %s: %v", id, err)
 		}
 	}
