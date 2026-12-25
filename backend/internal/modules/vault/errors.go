@@ -22,8 +22,12 @@ var (
 	// is gone or replaced, or the record was changed outside Remote.
 	ErrUnreadable = errors.New("the stored value cannot be read on this server; enter it again")
 
-	ErrInvalidGrant   = errors.New("this address is not valid. It works only while the agent run it was given to is active, from a container on this server")
-	ErrAccess         = errors.New("the user this agent works for no longer has access to the project")
+	ErrInvalidGrant = errors.New("this address is not valid. It works only while the agent run it was given to is active, from the project's container on this server")
+	ErrOnlyInRuns   = errors.New("this secret works only during an agent run. Someone who manages the project's secrets can allow use outside agent runs under Protected secrets")
+	ErrAccess       = errors.New("the user this agent works for no longer has access to the project")
+	// ErrUnreachable means no running container could reach the gateway, so
+	// nothing may depend on it yet.
+	ErrUnreachable    = errors.New("no running project container reaches this server's gateway")
 	ErrInvalidRequest = errors.New("invalid request: check the path and query, and send no body with GET")
 	ErrMethod         = errors.New("this method cannot be used with a protected secret")
 	ErrNotAllowed     = errors.New("this request is not allowed for this secret")

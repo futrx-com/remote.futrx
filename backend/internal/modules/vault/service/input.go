@@ -17,6 +17,7 @@ type Input struct {
 	Auth            vault.Auth `json:"auth"`
 	Rules           []string   `json:"rules"`
 	AddressVariable string     `json:"addressVariable"`
+	OutsideRuns     bool       `json:"outsideRuns"`
 }
 
 // secret checks the input and returns the secret it describes under key.
@@ -62,7 +63,9 @@ func (in Input) secret(key string) (vault.Secret, error) {
 	if in.Value != "" && !validValue(in.Value) {
 		return vault.Secret{}, vault.ErrInvalidValue
 	}
-	return vault.Secret{Key: key, BaseURL: base, Auth: auth, Rules: rules, AddressVariable: variable}, nil
+	return vault.Secret{
+		Key: key, BaseURL: base, Auth: auth, Rules: rules, AddressVariable: variable, OutsideRuns: in.OutsideRuns,
+	}, nil
 }
 
 // site returns the address in its one normal form, so two spellings of the

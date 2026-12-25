@@ -12,6 +12,7 @@ import { ProjectGroup } from "@/core/layouts/workspace/ProjectGroup.web.tsx";
 import { SidebarEmptyState } from "@/modules/workspace/ui/web/sidebar/SidebarEmptyState.tsx";
 import { SidebarSkeleton } from "@/modules/workspace/ui/web/sidebar/SidebarSkeleton.tsx";
 import { SearchBar } from "@/core/layouts/workspace/SearchBar.web.tsx";
+import { SecretsToReplaceNotice } from "@/modules/projects/ui/web/SecretsToReplaceNotice.tsx";
 import { UpdateNotice } from "@/modules/workspace/ui/web/sidebar/UpdateNotice.tsx";
 import { AccountMenu } from "@/modules/workspace/ui/web/sidebar/AccountMenu.tsx";
 import type { RowMenuItem } from "@/modules/workspace/ui/web/RowMenu.tsx";
@@ -91,7 +92,10 @@ export function Sidebar({
   onForkChat: (chat: ChatMeta, event: SyntheticEvent) => void;
   onRenameChat: (chat: ChatMeta, title: string) => void;
   onReorderProjects: (projectIds: string[]) => void;
-  onOpenProjectContainers: (projectId: string, tab?: "general") => void;
+  onOpenProjectContainers: (
+    projectId: string,
+    tab?: "general" | "secrets",
+  ) => void;
   updateTag: string | null;
   appUpdates?: number;
   onOpenUpdates: () => void;
@@ -133,6 +137,11 @@ export function Sidebar({
           account={
             account?.authenticated && (
               <div className="flex flex-col items-center gap-1">
+                <SecretsToReplaceNotice
+                  signedIn
+                  compact
+                  onOpen={(id) => onOpenProjectContainers(id, "secrets")}
+                />
                 <UpdateNotice
                   coreTag={updateTag}
                   appCount={appUpdates}
@@ -335,6 +344,10 @@ export function Sidebar({
 
         {account?.authenticated && (
           <div className="sidebar-expanded">
+            <SecretsToReplaceNotice
+              signedIn
+              onOpen={(id) => onOpenProjectContainers(id, "secrets")}
+            />
             <UpdateNotice
               coreTag={updateTag}
               appCount={appUpdates}

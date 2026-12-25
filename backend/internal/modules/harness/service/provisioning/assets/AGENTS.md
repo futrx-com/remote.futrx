@@ -37,6 +37,14 @@ Use Start or Restart to apply a change or retry a failed setup.
   the launching shell or PTY. Transient services stop with the container and
   must be started again after boot.
 
+### Secrets
+
+A variable whose value starts with `protected-by-remote-send-requests-to-` is
+a protected secret: you can use it but not read it. Send requests to the
+address in the variable that the value names, with the same path after it, and
+Remote adds the login. Tools that read their address from that variable work
+without changes.
+
 ## Task references
 
 Read only the references that match the task.

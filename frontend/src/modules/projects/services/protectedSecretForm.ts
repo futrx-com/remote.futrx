@@ -29,9 +29,11 @@ class ProtectedSecretFormLogic {
         authName: "",
         rules: PROTECTED_SECRET_VIEW_ONLY_RULE,
         addressVariable: "",
+        outsideRuns: false,
       };
     }
-    const { key, baseUrl, auth, rules, addressVariable } = existing;
+    const { key, baseUrl, auth, rules, addressVariable, outsideRuns } =
+      existing;
     return {
       key,
       value: "",
@@ -43,6 +45,7 @@ class ProtectedSecretFormLogic {
         addressVariable === this.defaultAddressVariable(key)
           ? ""
           : addressVariable,
+      outsideRuns,
     };
   }
 
@@ -136,6 +139,7 @@ class ProtectedSecretFormLogic {
       rules: this.rules(draft),
       addressVariable:
         draft.addressVariable.trim() || this.defaultAddressVariable(draft.key),
+      outsideRuns: draft.outsideRuns,
     };
   }
 

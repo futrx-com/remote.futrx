@@ -12,6 +12,7 @@ const stored: ProtectedSecret = {
   auth: { type: "header", name: "X-Token" },
   rules: ["GET /**", "POST /servers"],
   addressVariable: "HETZNER_TOKEN_URL",
+  outsideRuns: true,
   updatedAt: 1,
   updatedBy: "owner@example.com",
 };
@@ -39,6 +40,7 @@ test("a new secret starts as a bearer token that may only view", () => {
   assert.equal(draft.authType, "bearer");
   assert.equal(draft.rules, "GET /**");
   assert.equal(draft.value, "");
+  assert.equal(draft.outsideRuns, false);
 });
 
 test("editing starts from the stored secret with an empty value", () => {
@@ -50,6 +52,7 @@ test("editing starts from the stored secret with an empty value", () => {
     authName: "X-Token",
     rules: "GET /**\nPOST /servers",
     addressVariable: "",
+    outsideRuns: true,
   });
   assert.equal(
     protectedSecretForm.draft({ ...stored, addressVariable: "CLOUD" })
@@ -68,6 +71,7 @@ test("saving an unchanged secret leaves the value out", () => {
     auth: stored.auth,
     rules: stored.rules,
     addressVariable: stored.addressVariable,
+    outsideRuns: true,
   });
 });
 
@@ -124,6 +128,7 @@ test("the request trims what was typed and fills in the default address", () => 
       auth: { type: "bearer" },
       rules: ["GET /**", "POST /items"],
       addressVariable: "API_KEY_URL",
+      outsideRuns: false,
     },
   );
   const input = protectedSecretForm.input(
@@ -135,6 +140,8 @@ test("the request trims what was typed and fills in the default address", () => 
   );
   assert.deepEqual(input.auth, { type: "basic", name: "git" });
   assert.equal(input.addressVariable, "SITE");
+  const shared = protectedSecretForm.input(newDraft({ outsideRuns: true }));
+  assert.equal(shared.outsideRuns, true);
 });
 
 test("accepts a complete new secret", () => {

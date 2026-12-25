@@ -26,6 +26,7 @@ func TestContainerStackExposesCompleteCapabilityBundles(t *testing.T) {
 		projects.Environment != stack.Environment ||
 		projects.Inspector != stack.Inspection ||
 		projects.Network != stack.Network ||
+		projects.Probe != stack.Probe ||
 		projects.Listeners != stack.Listeners ||
 		projects.Setup != stack.UserSetup {
 		t.Fatal("project dependencies do not match the composed container capabilities")

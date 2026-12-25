@@ -13,6 +13,7 @@ import { RecentChats } from "@/modules/workspace/ui/mobile/sidebar/RecentChats";
 import { SidebarEmptyState } from "@/modules/workspace/ui/mobile/sidebar/SidebarEmptyState";
 import { SidebarSkeleton } from "@/modules/workspace/ui/mobile/sidebar/SidebarSkeleton";
 import { WorkspaceNavigationRail } from "@/modules/workspace/ui/mobile/sidebar/WorkspaceNavigationRail";
+import { SecretsToReplaceNotice } from "@/modules/projects/ui/mobile/SecretsToReplaceNotice";
 import { UpdateNotice } from "@/modules/workspace/ui/mobile/sidebar/UpdateNotice";
 import { SidebarSearchResults } from "@/modules/workspace/ui/mobile/sidebar/SidebarSearchResults";
 import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch";
@@ -37,7 +38,7 @@ export function Sidebar({
   state: WorkspaceState;
   search: WorkspaceSearch;
   createProject: () => void;
-  openProject: (id: string) => void;
+  openProject: (id: string, tab?: "secrets") => void;
   close: () => void;
   panel: (name: string) => void;
 }) {
@@ -204,6 +205,13 @@ export function Sidebar({
           )}
         </ScrollView>
 
+        <SecretsToReplaceNotice
+          signedIn={!!s.session?.authenticated}
+          onOpen={(id) => {
+            openProject(id, "secrets");
+            if (!desktop) close();
+          }}
+        />
         {sidebar.dismissedNotices.core !== s.update && (
           <UpdateNotice
             coreTag={s.update || null}

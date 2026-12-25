@@ -152,6 +152,33 @@ export function ProtectedSecretForm({
         </Span>
       </Div>
 
+      <Button
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: draft.outsideRuns }}
+        onClick={() => change({ outsideRuns: !draft.outsideRuns })}
+        className="flex items-start gap-2"
+      >
+        <Div
+          className={`mt-0.5 h-4 w-4 items-center justify-center rounded border ${
+            draft.outsideRuns
+              ? "border-accent-blue bg-accent-blue"
+              : "border-line-strong"
+          }`}
+        >
+          {draft.outsideRuns && (
+            <Ico name="Check" className="h-3 w-3 text-on-accent" />
+          )}
+        </Div>
+        <Div className="flex-1 gap-0.5">
+          <Span className={LABEL}>Also let terminals and services use it</Span>
+          <Span className={HINT}>
+            Then anything in this project&apos;s container can make the allowed
+            requests at any time, not only while an agent works.{" "}
+            <Span className={CODE}>setup.sh</Span> can always use it.
+          </Span>
+        </Div>
+      </Button>
+
       <Div className="gap-2">
         <Button
           onClick={() => setAdvanced(!advanced)}

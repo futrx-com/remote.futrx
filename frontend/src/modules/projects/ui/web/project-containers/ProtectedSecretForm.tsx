@@ -163,6 +163,27 @@ export function ProtectedSecretForm({
         </p>
       </div>
 
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          checked={draft.outsideRuns}
+          onChange={(event) =>
+            change({ outsideRuns: event.currentTarget.checked })
+          }
+          className="mt-0.5"
+        />
+        <span className="space-y-0.5">
+          <span className={`block ${LABEL}`}>
+            Also let terminals and services use it
+          </span>
+          <span className={`block ${HINT}`}>
+            Then anything in this project&apos;s container can make the allowed
+            requests at any time, not only while an agent works.{" "}
+            <Code>setup.sh</Code> can always use it.
+          </span>
+        </span>
+      </label>
+
       <div className="space-y-2">
         <button
           type="button"

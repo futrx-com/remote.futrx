@@ -399,6 +399,7 @@
       "imports": ["ProjectContainerPrimitives", "RemoveButton", "EmptyState"]
     },
     "project-containers/ProjectUsageLine": {},
+    "SecretsToReplaceNotice": {},
     "project-containers/ProtectedSecretForm": { "imports": ["Select"] },
     "project-containers/ProtectedSecretsSection": {
       "imports": [

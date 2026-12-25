@@ -6,6 +6,18 @@ const (
 	// GatewayRoute is where agents send the requests that use a protected
 	// secret: GatewayRoute + grant + "/" + key + the path at the site.
 	GatewayRoute = "/vault-gateway/"
+	// NoticeRoute serves the signed-in user's one-time notice about the
+	// secrets that were moved here.
+	NoticeRoute = "/api/vault/notice"
+	// MoveRetry is how long the server waits before it tries again to move
+	// the secrets agents can read here, and MoveFirstRetry the first time.
+	MoveRetry      = time.Hour
+	MoveFirstRetry = 15 * time.Second
+	// MoveProbes bounds the containers asked whether they reach the gateway.
+	MoveProbes = 3
+	// ProbeStatus is what the gateway answers a holder of a valid address who
+	// names no secret.
+	ProbeStatus = 404
 	// RequestBodyLimit bounds the body that saves a protected secret.
 	RequestBodyLimit = 256 << 10
 
@@ -13,6 +25,17 @@ const (
 	GrantTTL = 4 * time.Hour
 	// GrantBytes is a grant's entropy before encoding.
 	GrantBytes = 32
+	// ProjectTokenPrefix starts the token in a project's lasting address,
+	// which works outside agent runs. The project's ID follows it.
+	ProjectTokenPrefix = "project-"
+	// ProjectWindow is how long the counters of a lasting address run before
+	// they start over.
+	ProjectWindow = 24 * time.Hour
+	// ContainerAddressTTL is how long a container's network addresses are
+	// trusted, and ContainerAddressRetry how soon they may be asked for again
+	// for a request from another address.
+	ContainerAddressTTL   = 30 * time.Second
+	ContainerAddressRetry = 2 * time.Second
 
 	// MinValueLength keeps out short passwords. An answer shows whether it
 	// contained the value, so an agent can test guesses, and a short or
@@ -37,6 +60,8 @@ const (
 	// MaxChangesPerRun bounds the requests other than GET and HEAD in one run.
 	// Every one of them is recorded.
 	MaxChangesPerRun = 10_000
+	// MaxChangesPerDay is the same bound for a project's lasting address.
+	MaxChangesPerDay = 100_000
 	// MaxPerProject bounds the protected secrets of one project.
 	MaxPerProject = 100
 

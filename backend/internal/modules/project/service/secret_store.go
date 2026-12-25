@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
+	"slices"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
@@ -14,11 +16,16 @@ import (
 // is best-effort — a failure there is logged, never returned, so a stored
 // secret is never lost to a container hiccup.
 //
+// The last two also hold the variables of the protected secrets that work
+// outside agent runs, so whatever reads a secret there finds its placeholder.
+//
 // A nil SecretsRepository means secrets are unavailable; a nil
-// ContainerEnvironment skips container propagation.
+// ContainerEnvironment skips container propagation; nil ProtectedSecrets add
+// nothing.
 type secretStore struct {
-	repo SecretsRepository
-	env  ContainerEnvironment
+	repo      SecretsRepository
+	env       ContainerEnvironment
+	protected ProtectedSecrets
 }
 
 // newSecretStore connects secret persistence to the container environment.
@@ -86,37 +93,68 @@ func (s *secretStore) deleteAll(ctx context.Context, id project.ID) error {
 	return s.repo.DeleteAll(ctx, id)
 }
 
-// syncContainer pushes every stored secret for the project into the
-// container's LXD environment.* config.
-func (s *secretStore) syncContainer(ctx context.Context, id project.ID, containerName string) error {
+// forget deletes stored entries without touching their other copies.
+func (s *secretStore) forget(ctx context.Context, id project.ID, keys []string) error {
+	if s.repo == nil {
+		return project.ErrSecretsUnavailable
+	}
+	for _, key := range keys {
+		if err := s.repo.Delete(ctx, id, key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// environment returns every variable the project's container should have. A
+// protected secret goes before a plain one of the same name.
+func (s *secretStore) environment(ctx context.Context, id project.ID) (map[string]string, error) {
+	secrets, err := s.list(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("list secrets: %w", err)
+	}
+	environment := make(map[string]string, len(secrets))
+	for _, secret := range secrets {
+		environment[secret.Key] = secret.Value
+	}
+	if s.protected != nil {
+		protected, err := s.protected.Environment(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("list protected secrets: %w", err)
+		}
+		maps.Copy(environment, protected)
+	}
+	return environment, nil
+}
+
+// syncContainer pushes every variable of the project into the container's LXD
+// environment.* config and removes the stale ones.
+func (s *secretStore) syncContainer(ctx context.Context, id project.ID, containerName string, stale []string) error {
 	if s.env == nil || containerName == "" {
 		return nil
 	}
-	if s.repo == nil {
-		return nil
-	}
-	secs, err := s.repo.List(ctx, id)
+	environment, err := s.environment(ctx, id)
 	if err != nil {
 		return err
 	}
-	if len(secs) == 0 {
+	if len(environment) == 0 && len(stale) == 0 {
 		return nil
 	}
-	set := make(map[string]string, len(secs))
-	for _, sec := range secs {
-		set[sec.Key] = sec.Value
-	}
-	return s.env.ApplyDiff(ctx, containerName, set, nil)
+	return s.env.ApplyDiff(ctx, containerName, environment, stale)
 }
 
-// syncEnvFile mirrors the project's stored secrets into its workspace.
+// syncEnvFile mirrors the project's variables into its workspace.
 func (s *secretStore) syncEnvFile(ctx context.Context, id project.ID, cwd string) error {
 	if cwd == "" || s.repo == nil {
 		return nil
 	}
-	secrets, err := s.repo.List(ctx, id)
+	environment, err := s.environment(ctx, id)
 	if err != nil {
-		return fmt.Errorf("list secrets: %w", err)
+		return err
 	}
-	return s.repo.WriteWorkspaceEnv(cwd, secrets)
+	variables := make([]project.Secret, 0, len(environment))
+	for _, name := range slices.Sorted(maps.Keys(environment)) {
+		variables = append(variables, project.Secret{Key: name, Value: environment[name]})
+	}
+	return s.repo.WriteWorkspaceEnv(cwd, variables)
 }

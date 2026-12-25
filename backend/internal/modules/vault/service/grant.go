@@ -11,9 +11,9 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 )
 
-// grants are the gateway addresses of the agent runs in progress, and the
-// requests being made with them. They live in memory only, so a restart ends
-// them all.
+// grants are the gateway addresses in use, and the requests being made with
+// them. They live in memory only, so a restart ends those of agent runs. A
+// project's lasting address opens again with its next request.
 type grants struct {
 	now func() time.Time
 
@@ -22,15 +22,18 @@ type grants struct {
 	calls  map[*grantedCall]struct{}
 }
 
-// grant is what one run may use: the protected secrets of its project, on
-// behalf of the user it works for.
+// grant is what one holder of an address may use: the protected secrets of a
+// project. A run's grant is for the user it works for. One without a user is
+// for the project's container: its setup, or its lasting address.
 type grant struct {
-	projectID vault.ProjectID
-	email     string
-	expires   time.Time
-	used      map[string]bool
-	refusals  int
-	changes   int
+	projectID  vault.ProjectID
+	email      string
+	lasting    bool
+	expires    time.Time
+	used       map[string]bool
+	refusals   int
+	changes    int
+	maxChanges int
 }
 
 // grantedCall is one request in progress. It ends with its answer, or as
@@ -39,6 +42,7 @@ type grantedCall struct {
 	token     string
 	projectID vault.ProjectID
 	email     string
+	lasting   bool
 	key       string
 	cancel    context.CancelFunc
 }
@@ -63,8 +67,25 @@ func (g *grants) issue(projectID vault.ProjectID, email string) (string, error) 
 			delete(g.active, stale)
 		}
 	}
-	g.active[token] = &grant{projectID: projectID, email: email, expires: g.now().Add(vault.GrantTTL), used: map[string]bool{}}
+	g.active[token] = &grant{
+		projectID: projectID, email: email, expires: g.now().Add(vault.GrantTTL),
+		used: map[string]bool{}, maxChanges: vault.MaxChangesPerRun,
+	}
 	return token, nil
+}
+
+// openLasting makes the grant of a project's lasting address active, with new
+// counters once a day. It must never be called with an unchecked token.
+func (g *grants) openLasting(projectID vault.ProjectID, token string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if issued := g.active[token]; issued != nil && issued.expires.Sub(g.now()) > vault.GrantTTL {
+		return
+	}
+	g.active[token] = &grant{
+		projectID: projectID, lasting: true, expires: g.now().Add(vault.ProjectWindow + vault.GrantTTL),
+		used: map[string]bool{}, maxChanges: vault.MaxChangesPerDay,
+	}
 }
 
 // begin registers a request that uses key and returns the context it must
@@ -76,8 +97,10 @@ func (g *grants) begin(ctx context.Context, token, key string) (context.Context,
 	if issued == nil || !issued.expires.After(g.now()) {
 		return ctx, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, issued.expires.Sub(g.now()))
-	call := &grantedCall{token: token, projectID: issued.projectID, email: issued.email, key: key, cancel: cancel}
+	ctx, cancel := context.WithTimeout(ctx, min(issued.expires.Sub(g.now()), vault.GrantTTL))
+	call := &grantedCall{
+		token: token, projectID: issued.projectID, email: issued.email, lasting: issued.lasting, key: key, cancel: cancel,
+	}
 	g.calls[call] = struct{}{}
 	return ctx, call
 }
@@ -109,7 +132,7 @@ func (g *grants) countChange(token string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	issued := g.active[token]
-	if issued == nil || issued.changes >= vault.MaxChangesPerRun {
+	if issued == nil || issued.changes >= issued.maxChanges {
 		return false
 	}
 	issued.changes++

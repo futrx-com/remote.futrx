@@ -11,7 +11,10 @@ import (
 	"syscall"
 )
 
-const workspaceInstructionsFile = "AGENTS.md"
+const (
+	workspaceInstructionsFile = "AGENTS.md"
+	workspaceSetupFile        = "setup.sh"
+)
 
 var errNotRegularFile = errors.New("not a regular file")
 
@@ -26,6 +29,17 @@ type secureWorkspace struct {
 
 // ReadWorkspaceInstructions reads the editable rules for one project turn.
 func ReadWorkspaceInstructions(path string) (string, error) {
+	return readWorkspaceFile(path, workspaceInstructionsFile)
+}
+
+// ReadWorkspaceSetup reads a project's setup script.
+func ReadWorkspaceSetup(path string) (string, error) {
+	return readWorkspaceFile(path, workspaceSetupFile)
+}
+
+// readWorkspaceFile reads name in the workspace at path, or nothing when it is
+// absent.
+func readWorkspaceFile(path, name string) (string, error) {
 	if !filepath.IsAbs(path) {
 		return "", fmt.Errorf("invalid workspace root %q", path)
 	}
@@ -36,7 +50,7 @@ func ReadWorkspaceInstructions(path string) (string, error) {
 	defer workspace.close()
 	// Resolve relative to the project root even if the user replaces the file
 	// with a symlink during the read.
-	file, _, err := workspace.openRegular(workspaceInstructionsFile)
+	file, _, err := workspace.openRegular(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}

@@ -19,6 +19,7 @@ type routes struct {
 	EmailSettings     routeRegistrar
 	Server            routeRegistrar
 	AgentApplications routeRegistrar
+	Vault             routeRegistrar
 	VaultGateway      routeRegistrar
 	WorkspaceFiles    routeRegistrar
 	ChatWS            socketRegistrar
@@ -71,6 +72,7 @@ func newRouter(handlers routes) http.Handler {
 	register(handlers.EmailSettings)
 	register(handlers.Server)
 	register(handlers.AgentApplications)
+	register(handlers.Vault)
 	register(handlers.VaultGateway)
 	register(handlers.Usage)
 	register(handlers.Permissions)

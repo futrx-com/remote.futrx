@@ -90,7 +90,7 @@ func (g *Gateway) sendError(w http.ResponseWriter, err error) {
 		status = http.StatusBadGateway
 	case errors.Is(err, vault.ErrUnreadable):
 		status = http.StatusConflict
-	case errors.Is(err, vault.ErrAccess), errors.Is(err, vault.ErrNotAllowed), errors.Is(err, vault.ErrBlockedAddress):
+	case errors.Is(err, vault.ErrAccess), errors.Is(err, vault.ErrOnlyInRuns), errors.Is(err, vault.ErrNotAllowed), errors.Is(err, vault.ErrBlockedAddress):
 	default:
 		log.Printf("vault: gateway request failed: %v", err)
 		coretransport.SendErr(w, http.StatusInternalServerError, "protected secret request failed")

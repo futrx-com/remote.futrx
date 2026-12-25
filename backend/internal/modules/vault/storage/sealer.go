@@ -3,7 +3,9 @@ package storage
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -21,6 +23,7 @@ type sealer struct {
 	path string
 
 	mu   sync.Mutex
+	key  []byte
 	aead cipher.AEAD
 }
 
@@ -76,8 +79,24 @@ func (s *sealer) cipher(create bool) (cipher.AEAD, error) {
 	if err != nil {
 		return nil, fmt.Errorf("vault key: %w", err)
 	}
+	s.key = key
 	s.aead, err = cipher.NewGCM(block)
 	return s.aead, err
+}
+
+// derive returns a secret that only this server can compute for label and that
+// stays the same as long as the key file does. With create it writes a new key
+// when the file does not exist.
+func (s *sealer) derive(label string, create bool) ([]byte, error) {
+	if _, err := s.cipher(create); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, vault.ErrUnreadable
+		}
+		return nil, err
+	}
+	mac := hmac.New(sha256.New, s.key)
+	mac.Write([]byte(label))
+	return mac.Sum(nil), nil
 }
 
 // readKey reads the 32-byte key.

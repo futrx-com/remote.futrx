@@ -76,7 +76,8 @@ Agents can use a protected secret but never see it. Remote keeps the value on th
 3. Enter a **Name**, the **Value**, and the **Site**, such as `https://api.hetzner.cloud/v1`.
 4. Choose **How the site expects it**. Most APIs use a **Bearer token**.
 5. Under **Allowed requests**, keep **View only** or write one rule per line.
-6. Select **Save**.
+6. To use it outside agent runs too, select **Also let terminals and services use it**.
+7. Select **Save**.
 
 Agents can use it from their next run. You can't show the value again. To send it to another site, you have to enter it again.
 
@@ -102,16 +103,36 @@ An agent gets the address for its requests in a variable named after the secret,
 | `hcloud` | `HCLOUD_TOKEN` | `https://api.hetzner.cloud/v1` | `HCLOUD_ENDPOINT` |
 | `wrangler` | `CLOUDFLARE_API_TOKEN` | `https://api.cloudflare.com/client/v4` | `CLOUDFLARE_API_BASE_URL` |
 
+### Use it in setup.sh, terminals and services
+
+`setup.sh` can use every protected secret while it runs. It gets the same variables as an agent. A script that calls a site directly must send its requests to the address variable instead, for example `curl "$API_KEY_URL/servers"`.
+
+Terminals, services and scripts can use a secret only with **Also let terminals and services use it** on. They find the placeholder and an address that keeps working in their environment and in `/workspace/.env`. The address works only from this project's container. With this on, an agent can use it between its runs too, but still only for the requests you allow, and without seeing the value.
+
+Open a new terminal and restart your services after you add or change such a secret.
+
 ### Use it for Git
 
 For GitHub, create a fine-grained token limited to the repositories the agent needs. Choose **Username and password** with the username `x-access-token`, the site `https://github.com`, and `FETCH` or `PUSH` rules. Git then works with the addresses your repositories already have, including `git@github.com:owner/repo.git`. A fine-grained token covers one owner. For a second owner, add another secret with the site `https://github.com/second-owner` and rules such as `PUSH /repo`.
 
 ### What doesn't work
 
-- Terminals, setup scripts and services outside an agent's run can't use protected secrets.
 - The site must be on the public internet and use HTTPS.
 - A program that needs the real value itself, for example to sign something, can't use one. Give it a test value as a normal secret.
 - SSH keys, database logins, WebSockets and downloads in parts aren't supported.
+
+### Replace moved keys
+
+An update moves the keys Remote knows how to protect out of your project secrets, once: the Hetzner Cloud and Cloudflare API tokens. They keep their name and may do everything they could before, also in terminals and services. All other secrets stay readable, because Remote doesn't know which site they are for. A Hetzner or Cloudflare token stays readable too if `setup.sh` calls that site directly, or if the project already sets the tool's address variable.
+
+Agents could read the moved keys before, so replace them. The sidebar lists them under **Replace your keys**:
+
+1. Create a new key at the site.
+2. Select the project in the notice, then **edit** next to the key.
+3. Enter the new value, limit **Allowed requests** to what your agents need, and select **Save**.
+4. Delete the old key at the site.
+
+A key leaves the notice when you save a new value. **Don't show again** closes the notice for you only.
 
 ## Share a project
 

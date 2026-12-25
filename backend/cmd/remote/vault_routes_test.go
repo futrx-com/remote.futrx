@@ -72,6 +72,10 @@ func TestVaultRoutesOnTheServer(t *testing.T) {
 	if answer.Code != http.StatusOK || answer.Body.String() != "https://api.example.com/me?a=1 Bearer "+variables["TOKEN"] {
 		t.Fatalf("gateway = %d %s", answer.Code, answer.Body)
 	}
+	// The notice about moved secrets belongs to a signed-in user.
+	if notice := call(http.MethodGet, vault.NoticeRoute, ""); notice.Code != http.StatusUnauthorized {
+		t.Fatalf("notice without a user = %d %s", notice.Code, notice.Body)
+	}
 	revoke()
 	if answer := call(http.MethodGet, address+"/me", ""); answer.Code != http.StatusUnauthorized {
 		t.Fatalf("after the run = %d", answer.Code)

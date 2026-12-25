@@ -86,6 +86,7 @@ func newHTTPHandler(deps httpDependencies) (http.Handler, error) {
 		EmailSettings:     newEmailRoutes(deps),
 		Server:            newServerRoutes(deps),
 		AgentApplications: agentApplicationsHandler,
+		Vault:             vaultHandler,
 		VaultGateway:      vaultGateway,
 		Permissions:       accesshandler.New(deps.Services.Permissions),
 		Usage:             usageHandler,

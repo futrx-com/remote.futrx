@@ -92,9 +92,9 @@ function Shell({
       ProjectSettingsTab | undefined) ?? "info",
   );
   const infoProject = s.projects.find((item) => item.id === infoProjectId);
-  function openProject(id: string) {
+  function openProject(id: string, tab: ProjectSettingsTab = "info") {
     change("");
-    setInfoTab("info");
+    setInfoTab(tab);
     setInfoProjectId(id);
   }
   const createProject = () => showProjectForm(true);

@@ -67,6 +67,12 @@ type ContainerNetwork interface {
 	Repair(ctx context.Context, containerName string) error
 }
 
+// ContainerProbe tells where a container is on the network and what it reaches.
+type ContainerProbe interface {
+	Addresses(ctx context.Context, containerName string) ([]string, error)
+	RequestStatus(ctx context.Context, containerName, url string) (int, error)
+}
+
 // ContainerListeners discovers externally reachable guest applications.
 type ContainerListeners interface {
 	List(ctx context.Context, containerName string) ([]ContainerApp, error)
@@ -80,6 +86,7 @@ type ContainerDependencies struct {
 	Environment ContainerEnvironment
 	Inspector   ContainerInspector
 	Network     ContainerNetwork
+	Probe       ContainerProbe
 	Listeners   ContainerListeners
 	Setup       ContainerSetup
 }

@@ -20,8 +20,11 @@ type Secret struct {
 	Rules []string `json:"rules"`
 	// AddressVariable names the variable agents get the gateway address in.
 	AddressVariable string `json:"addressVariable"`
-	UpdatedAt       int64  `json:"updatedAt"`
-	UpdatedBy       string `json:"updatedBy"`
+	// OutsideRuns also lets the project's terminals, services and scripts use
+	// the secret, at an address that keeps working when no agent runs.
+	OutsideRuns bool   `json:"outsideRuns"`
+	UpdatedAt   int64  `json:"updatedAt"`
+	UpdatedBy   string `json:"updatedBy"`
 }
 
 // Auth is how a site expects the secret. Name is the username for AuthBasic,

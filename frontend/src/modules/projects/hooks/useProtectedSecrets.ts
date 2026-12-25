@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useStore } from "zustand";
 import { projectService } from "@/modules/projects/services/projectService.ts";
 import type {
   ProjectDataLoadSignal,
@@ -8,10 +9,12 @@ import type {
   ProtectedSecretInput,
   ProtectedSecretsRecord,
 } from "@/modules/projects/models/protectedSecret.ts";
+import { secretsToReplaceStore } from "@/modules/projects/state/secretsToReplaceStore.ts";
 
 /** The project's protected secrets, which never include their values. */
 export function useProtectedSecrets(project: ProjectMeta | null) {
   const projectId = project?.id ?? null;
+  const changed = useStore(secretsToReplaceStore, (state) => state.changed);
   const [state, setState] = useState<{
     projectId: string | null;
     record: ProtectedSecretsRecord;
@@ -71,8 +74,9 @@ export function useProtectedSecrets(project: ProjectMeta | null) {
           saved,
         ].sort((left, right) => left.key.localeCompare(right.key)),
       }));
+      void changed(projectId);
     },
-    [projectId, update],
+    [projectId, update, changed],
   );
 
   const remove = useCallback(
@@ -83,8 +87,9 @@ export function useProtectedSecrets(project: ProjectMeta | null) {
         ...record,
         data: record.data?.filter((secret) => secret.key !== key),
       }));
+      void changed(projectId);
     },
-    [projectId, update],
+    [projectId, update, changed],
   );
 
   const record =

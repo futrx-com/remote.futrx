@@ -33,6 +33,7 @@ const input: ProtectedSecretInput = {
   auth: { type: "bearer" },
   rules: ["GET /**"],
   addressVariable: "API_KEY_URL",
+  outsideRuns: false,
 };
 
 test("lists protected secrets and reads a null list as empty", async () => {
@@ -68,4 +69,18 @@ test("passes on the server's explanation when saving fails", async () => {
   await expect(
     projectProtectedSecretsApi.setProtectedSecret("p1", "API_KEY", input),
   ).rejects.toThrow("a secret has this name");
+});
+
+test("lists the secrets to replace and closes the notice about them", async () => {
+  const listed = [{ projectId: "p1", name: "Shop", keys: ["HCLOUD_TOKEN"] }];
+  const sent = serve(() => Response.json({ projects: listed }));
+  assert.deepEqual(
+    await projectProtectedSecretsApi.listSecretsToReplace(),
+    listed,
+  );
+  await projectProtectedSecretsApi.dismissSecretsToReplace();
+  assert.deepEqual(
+    sent.map(({ method, url }) => `${method} ${url}`),
+    ["GET /api/vault/notice", "DELETE /api/vault/notice"],
+  );
 });

@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -124,6 +125,18 @@ func (s *Store) Delete(_ context.Context, id vault.ProjectID, key string) error 
 func (s *Store) DeleteAll(_ context.Context, id vault.ProjectID) error {
 	defer s.lock(id)()
 	return s.save(id, nil)
+}
+
+// ProjectToken returns the token in a project's lasting address. It is derived
+// from the encryption key, so it needs no place of its own and survives
+// restarts. With create a missing key file is written first; without it that
+// is vault.ErrUnreadable.
+func (s *Store) ProjectToken(id vault.ProjectID, create bool) (string, error) {
+	sum, err := s.sealer.derive("lasting address of project "+string(id), create)
+	if err != nil {
+		return "", err
+	}
+	return vault.ProjectTokenPrefix + string(id) + "-" + base64.RawURLEncoding.EncodeToString(sum), nil
 }
 
 // lock takes the project's lock and returns the function that releases it.

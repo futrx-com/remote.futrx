@@ -267,6 +267,11 @@ func TestUsersetupFailureOutputIsBoundedAndSecretsAreRedacted(t *testing.T) {
 	if err == nil || strings.Contains(err.Error(), env["SETUP_TEST_SECRET"]) || !strings.Contains(err.Error(), "[redacted]") {
 		t.Fatalf("unsafe failure: %v", err)
 	}
+	runner.script("echo failed on line 3\nexit 1\n", 0700)
+	err = usersetup.NewProvisioner(runner).Ensure(context.Background(), "project-1", map[string]string{"GIT_CONFIG_COUNT": "3"})
+	if err == nil || !strings.Contains(err.Error(), "failed on line 3") {
+		t.Fatalf("Git's count was treated as a secret: %v", err)
+	}
 	runner.script("head -c 1048576 /dev/zero | tr '\\000' x\nprintf LAST_ERROR\nexit 1\n", 0700)
 	err = usersetup.NewProvisioner(runner).Ensure(context.Background(), "project-1", nil)
 	if err == nil || len(err.Error()) > 4500 || !strings.Contains(err.Error(), "LAST_ERROR") {

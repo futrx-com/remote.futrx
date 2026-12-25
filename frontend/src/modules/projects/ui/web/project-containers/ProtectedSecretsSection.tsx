@@ -151,6 +151,7 @@ function ProtectedSecretRow({
             title={secret.rules.join("\n")}
           >
             Allowed: {allowedRequestsSummary(secret.rules)}
+            {secret.outsideRuns && " · also for terminals and services"}
           </div>
         </div>
         <button

@@ -2,6 +2,7 @@ package transport
 
 import (
 	"errors"
+	"log"
 	"net/http"
 
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
@@ -9,8 +10,9 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
 )
 
-// Handler serves the management of a project's protected secrets. The
-// project router checks access to the project before it calls this handler.
+// Handler serves the management of a project's protected secrets, for which
+// the project router checks access to the project first, and the signed-in
+// user's notice about the secrets that were moved here.
 type Handler struct {
 	vault *service.Service
 }
@@ -18,6 +20,11 @@ type Handler struct {
 // New returns the management routes over vault.
 func New(vault *service.Service) *Handler {
 	return &Handler{vault: vault}
+}
+
+// RegisterRoutes mounts the notice on mux.
+func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc(vault.NoticeRoute, h.serveNotice)
 }
 
 // HandleProject serves /api/projects/{id}/vault and /vault/{key}. parts are
@@ -61,6 +68,39 @@ func (h *Handler) HandleProject(w http.ResponseWriter, r *http.Request, id vault
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 	return nil
+}
+
+// serveNotice answers GET with the moved secrets the caller should replace, by
+// project, and DELETE by closing the notice for them.
+func (h *Handler) serveNotice(w http.ResponseWriter, r *http.Request) {
+	caller, ok := coretransport.CallerFrom(r.Context())
+	if !ok || caller.Email == "" {
+		coretransport.SendErr(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	if h.vault == nil {
+		coretransport.SendErr(w, http.StatusServiceUnavailable, vault.ErrUnavailable.Error())
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		notices, err := h.vault.Notice(r.Context(), caller.Email)
+		if err != nil {
+			log.Printf("vault: read the notice about moved secrets: %v", err)
+			coretransport.SendErr(w, http.StatusInternalServerError, "could not read the notice")
+			return
+		}
+		coretransport.SendJSON(w, http.StatusOK, map[string][]vault.ReplaceNotice{"projects": notices})
+	case http.MethodDelete:
+		if err := h.vault.Dismiss(caller.Email); err != nil {
+			log.Printf("vault: close the notice about moved secrets: %v", err)
+			coretransport.SendErr(w, http.StatusInternalServerError, "could not close the notice")
+			return
+		}
+		coretransport.SendJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	default:
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
 }
 
 // sendError answers the module's own errors and returns any other.

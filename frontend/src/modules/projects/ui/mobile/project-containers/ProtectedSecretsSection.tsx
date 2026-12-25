@@ -154,6 +154,7 @@ function ProtectedSecretRow({
           </Span>
           <Span className="text-[12px] text-ink-300">
             Allowed: {allowedRequestsSummary(secret.rules)}
+            {secret.outsideRuns && " · also for terminals and services"}
           </Span>
         </View>
         <Button

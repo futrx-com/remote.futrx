@@ -283,6 +283,8 @@ func main() {
 		}
 	}()
 
+	go serviceSet.Vault.Start(ctx)
+
 	log.Printf("remote.futrx listening on %s", address)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)

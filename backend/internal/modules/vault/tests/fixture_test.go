@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/textproto"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -29,13 +30,30 @@ const (
 type directory struct {
 	members, admins, registered map[string]bool
 	plain                       map[string]bool
+
+	// projects, readable and setup are what the one-time move finds.
+	projects []project.Meta
+	readable map[project.ID]map[string]string
+	setup    string
+	// addresses are those of the project's container.
+	addresses []string
+	lookups   int
+	// probe is the status a container's request gets.
+	probe    int
+	probed   []string
+	probeErr error
+	// refreshed are the stale names of each refresh, replaced the secrets
+	// whose readable copies were removed.
+	refreshed  [][]string
+	replaced   []string
+	replaceErr error
 }
 
 func (d *directory) Get(_ context.Context, id project.ID) (project.Meta, error) {
 	if id != projectID && id != "aaaaaaaaaaa2" {
 		return project.Meta{}, project.ErrNotFound
 	}
-	return project.Meta{ID: id}, nil
+	return project.Meta{ID: id, Name: "Project " + string(id[len(id)-1:])}, nil
 }
 
 func (d *directory) HasAccess(_ context.Context, id project.ID, email string) (bool, error) {
@@ -44,6 +62,43 @@ func (d *directory) HasAccess(_ context.Context, id project.ID, email string) (b
 
 func (d *directory) HasSecret(_ context.Context, _ project.ID, key string) (bool, error) {
 	return d.plain[key], nil
+}
+
+func (d *directory) RefreshEnvironment(_ context.Context, _ project.ID, stale []string) error {
+	slices.Sort(stale)
+	d.refreshed = append(d.refreshed, stale)
+	return nil
+}
+
+func (d *directory) ContainerAddresses(context.Context, project.ID) ([]string, error) {
+	d.lookups++
+	return d.addresses, nil
+}
+
+func (d *directory) List(context.Context) ([]project.Meta, error) { return d.projects, nil }
+
+func (d *directory) ReadableSecrets(_ context.Context, id project.ID) ([]project.Secret, error) {
+	var secrets []project.Secret
+	for key, value := range d.readable[id] {
+		secrets = append(secrets, project.Secret{Key: key, Value: value})
+	}
+	return secrets, nil
+}
+
+func (d *directory) ReplaceSecrets(_ context.Context, id project.ID, keys []string) error {
+	if d.replaceErr != nil {
+		return d.replaceErr
+	}
+	for _, key := range keys {
+		delete(d.readable[id], key)
+	}
+	d.replaced = append(d.replaced, keys...)
+	return nil
+}
+
+func (d *directory) RequestFromContainer(_ context.Context, _ project.ID, url string) (int, error) {
+	d.probed = append(d.probed, url)
+	return d.probe, d.probeErr
 }
 
 func (d *directory) IsRegistered(_ context.Context, email string) (bool, error) {
@@ -138,6 +193,9 @@ func newFixture(t *testing.T) *fixture {
 			members: map[string]bool{member: true}, admins: map[string]bool{"admin@example.com": true},
 			registered: map[string]bool{member: true, "admin@example.com": true, "outsider@example.com": true},
 			plain:      map[string]bool{},
+			addresses:  []string{container, "fd42::7"}, probe: vault.ProbeStatus,
+			projects: []project.Meta{{ID: projectID, Status: project.StatusRunning, Cwd: "/projects/one"}},
+			readable: map[project.ID]map[string]string{},
 		},
 		permissions: &permissions{}, audit: &auditLog{}, site: &site{},
 		now: time.Unix(1_800_000_000, 0), dataDir: filepath.Join(dir, "data"), keyPath: filepath.Join(dir, "etc", "vault.key"),
@@ -151,7 +209,8 @@ func (f *fixture) open(t *testing.T) *service.Service {
 	t.Helper()
 	opened, err := service.Open(f.dataDir, f.keyPath, service.Dependencies{
 		Projects: f.directory, Identities: f.directory, Authorizer: f.permissions, Upstream: f.site,
-		BaseURL: "https://remote.test/", Audit: f.audit, Now: func() time.Time { return f.now },
+		ReadSetup: func(string) (string, error) { return f.directory.setup, nil },
+		BaseURL:   "https://remote.test/", Audit: f.audit, Now: func() time.Time { return f.now },
 	})
 	if err != nil {
 		t.Fatal(err)
