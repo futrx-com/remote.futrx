@@ -3,8 +3,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
-#[cfg(target_os = "macos")]
-mod frame_rate;
 mod server;
 mod shell;
 mod updates;

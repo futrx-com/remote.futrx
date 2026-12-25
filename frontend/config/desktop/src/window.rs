@@ -87,8 +87,6 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .traffic_light_position(tauri::LogicalPosition::new(18.0, 25.0))
         .initialization_script(TITLEBAR_SCRIPT);
     let window = builder.build()?;
-    #[cfg(target_os = "macos")]
-    crate::frame_rate::uncap(&window);
     // The webview is white until its first paint.
     if window.theme().is_ok_and(|theme| theme == Theme::Dark) {
         let _ = window.set_background_color(Some(Color(16, 17, 20, 255)));
