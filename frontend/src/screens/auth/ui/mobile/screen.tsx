@@ -49,6 +49,17 @@ export default function Screen({
       />
     );
 
+  if (!login.methods && !login.pending)
+    return (
+      <slots.Connect
+        address={login.remoteUrl}
+        onChangeAddress={login.changeServer}
+        onConnect={login.connect}
+        connecting={login.submitting}
+        error={login.error}
+      />
+    );
+
   return (
     <SafeAreaView style={styles.shell}>
       <ScrollView
@@ -97,13 +108,11 @@ export default function Screen({
             >
               {login.pending
                 ? "Enter the 6-digit code from your authenticator app, or one of your recovery codes."
-                : !login.methods
-                  ? "Enter your Remote server address or a chat link."
-                  : login.methods.password
-                    ? login.methods.google
-                      ? "Administrators use their local password. Invited users sign in with Google."
-                      : "Use the local administrator password set up on this Remote server."
-                    : "Sign in with an invited account."}
+                : login.methods?.password
+                  ? login.methods.google
+                    ? "Administrators use their local password. Invited users sign in with Google."
+                    : "Use the local administrator password set up on this Remote server."
+                  : "Sign in with an invited account."}
             </Text>
           </View>
 
@@ -138,26 +147,6 @@ export default function Screen({
           ) : (
             <>
               <View className="gap-3">
-                {!login.methods ? (
-                  <Field label="Remote URL">
-                    <TextInput
-                      accessibilityLabel="Remote URL"
-                      keyboardType="url"
-                      autoComplete="off"
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      editable={!login.submitting}
-                      placeholder="https://remote.example.com"
-                      placeholderTextColor={theme.subtle}
-                      style={styles.input}
-                      value={login.remoteUrl}
-                      onChangeText={login.changeServer}
-                      onSubmitEditing={
-                        !login.methods ? login.connect : undefined
-                      }
-                    />
-                  </Field>
-                ) : null}
                 {login.methods?.password && (
                   <>
                     <Field label="Admin email">
@@ -184,13 +173,11 @@ export default function Screen({
                     </Field>
                   </>
                 )}
-                {(!login.methods || login.methods.password) && (
+                {login.methods?.password && (
                   <Button
-                    label={
-                      login.methods ? "Sign in as administrator" : "Continue"
-                    }
+                    label="Sign in as administrator"
                     busy={login.submitting}
-                    onPress={login.methods ? login.signIn : login.connect}
+                    onPress={login.signIn}
                   />
                 )}
               </View>

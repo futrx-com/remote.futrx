@@ -1,6 +1,6 @@
 {
   "connect": {
-    "screen": { "platforms": ["desktop"] }
+    "screen": { "platforms": ["mobile", "desktop"] }
   },
   "chat": {
     "screen": {
