@@ -440,3 +440,25 @@ func TestAnEndedRunCannotBeCountedAgain(t *testing.T) {
 		t.Fatalf("after the run = %v", err)
 	}
 }
+
+func TestAnUpdateSettlesOnlyTheChangesItHasSeen(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "FIRST", outside("* /**"))
+	// While the container gets the first change, the second is announced, and
+	// the server stops before its turn.
+	f.directory.duringRefresh = func() {
+		f.directory.duringRefresh, f.directory.stop = nil, true
+		defer func() { _ = recover(); f.directory.stop = false }()
+		f.save(t, "SECOND", outside("* /**"))
+	}
+	f.save(t, "FIRST", outside("GET /**"))
+	f.Service, f.directory.refreshed = f.open(t), nil
+	for range 2 {
+		if err := f.UpdateContainers(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := strings.Join(f.directory.refreshed, "|"); got != "1:FIRST FIRST_URL" {
+		t.Fatalf("after the restart %q was refreshed", got)
+	}
+}

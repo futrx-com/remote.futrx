@@ -22,6 +22,10 @@ var (
 	// is gone or replaced, or the record was changed outside Remote.
 	ErrUnreadable = errors.New("the stored value cannot be read on this server; enter it again")
 
+	// ErrOtherKey means that values were encrypted with a key that is no
+	// longer in the key file.
+	ErrOtherKey = errors.New("the vault key was replaced; put the right one back, or enter the values stored under it again")
+
 	ErrInvalidGrant = errors.New("this address is not valid. It works only while the agent run it was given to is active, from the project's container on this server")
 	ErrOnlyInRuns   = errors.New("this secret works only during an agent run. Someone who manages the project's secrets can allow use outside agent runs under Protected secrets")
 	ErrAccess       = errors.New("the user this agent works for no longer has access to the project")

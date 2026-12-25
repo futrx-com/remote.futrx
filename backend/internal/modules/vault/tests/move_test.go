@@ -247,14 +247,33 @@ func TestNothingMovesWithoutTheKeyTheServerKnows(t *testing.T) {
 		if err := os.WriteFile(f.keyPath, []byte(strings.Repeat("A", 43)+"=\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.MoveReadable(context.Background()); err == nil {
-			t.Fatal("secrets moved under another key")
+		if err := f.MoveReadable(context.Background()); !errors.Is(err, vault.ErrOtherKey) {
+			t.Fatalf("move under another key = %v", err)
 		}
 		f.Service = f.open(t)
+	}
+	// Nor once the server has taken note of the other key.
+	if err := f.UpdateContainers(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.MoveReadable(context.Background()); !errors.Is(err, vault.ErrOtherKey) {
+		t.Fatalf("move under the key the server got used to = %v", err)
 	}
 	if f.directory.readable[projectID]["HCLOUD_TOKEN"] == "" {
 		t.Fatal("the readable copy is gone")
 	}
+	if err := os.WriteFile(f.keyPath, key, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.UpdateContainers(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	// It goes missing again in the middle of the move.
+	f.directory.beforeMove = func() { _ = os.Remove(f.keyPath) }
+	if err := f.MoveReadable(context.Background()); !errors.Is(err, vault.ErrUnreadable) || f.directory.readable[projectID]["HCLOUD_TOKEN"] == "" {
+		t.Fatalf("move when the key goes missing = %v", err)
+	}
+	f.directory.beforeMove = nil
 	if err := os.WriteFile(f.keyPath, key, 0o600); err != nil {
 		t.Fatal(err)
 	}

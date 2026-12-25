@@ -91,7 +91,8 @@ could not read the moved secrets.
    value was read back from the vault and its placeholder is in place.
 
 What fails is tried again every 15 minutes, for the projects it failed for.
-Nothing moves while the encryption key is not the one the server knows.
+Nothing moves while the encryption key is not the one the server knows, or does
+not open every stored value.
 
 ## Storage
 

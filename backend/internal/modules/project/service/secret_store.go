@@ -118,7 +118,12 @@ func (s *secretStore) lockChanges(ctx context.Context, id project.ID) (func(), e
 // fill gives a new container every variable of the project. The plain ones
 // also reach it when the protected ones cannot be read. What does not reach it
 // now does so later.
-func (s *secretStore) fill(ctx context.Context, m project.Meta) error {
+func (s *secretStore) fill(ctx context.Context, m project.Meta) (err error) {
+	defer func() {
+		if err != nil {
+			s.postpone(m.ID)
+		}
+	}()
 	unlock, err := s.lockChanges(ctx, m.ID)
 	if err != nil {
 		return err
@@ -131,11 +136,7 @@ func (s *secretStore) fill(ctx context.Context, m project.Meta) error {
 	if protectedErr != nil {
 		log.Printf("projects: %s starts without its protected secrets: %v", m.ContainerName, protectedErr)
 	}
-	if err := s.applyAll(ctx, m, environment, nil); err != nil {
-		s.postpone(m.ID)
-		return err
-	}
-	return nil
+	return s.applyAll(ctx, m, environment, nil)
 }
 
 // postpone has the vault service refresh the project later.

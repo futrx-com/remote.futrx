@@ -53,6 +53,8 @@ type directory struct {
 	lockErrs    map[project.ID]error
 	// stop keeps a refresh from happening, as when the server stops before it.
 	stop bool
+	// duringRefresh is what happens while a refresh is under way.
+	duringRefresh func()
 	// environment is what the project service asks for on a refresh.
 	environment func(context.Context, project.ID) (map[string]string, error)
 	// beforeMove is what happens right before a project's secrets are locked.
@@ -83,6 +85,9 @@ func (d *directory) HasSecret(_ context.Context, _ project.ID, key string) (bool
 func (d *directory) RefreshEnvironment(ctx context.Context, id project.ID, stale []string) error {
 	if d.stop {
 		panic("the server stops here")
+	}
+	if d.duringRefresh != nil {
+		d.duringRefresh()
 	}
 	if err := d.refreshErrs[id]; err != nil {
 		return err

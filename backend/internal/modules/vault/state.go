@@ -12,9 +12,9 @@ import (
 type State struct {
 	// Server is what the addresses in the containers were made with.
 	Server Server `json:"server"`
-	// Refresh lists the projects whose .env file and container could not be
-	// updated, with the variables to remove there.
-	Refresh map[project.ID][]string `json:"refresh,omitempty"`
+	// Refresh lists the projects whose .env file and container are still to be
+	// updated.
+	Refresh map[project.ID]Refresh `json:"refresh,omitempty"`
 
 	// Planned is set once, when the secrets to move were picked. A secret
 	// somebody later adds for agents to read stays where it was put.
@@ -25,6 +25,15 @@ type State struct {
 	Replace map[project.ID][]string `json:"replace,omitempty"`
 	// DismissedBy lists the users who closed the notice about them.
 	DismissedBy []string `json:"dismissedBy,omitempty"`
+}
+
+// Refresh is what is left to do for one project's variables.
+type Refresh struct {
+	// Stale names the variables to remove.
+	Stale []string `json:"stale,omitempty"`
+	// Changes counts what it was asked for, so that an update only settles
+	// the changes it has seen.
+	Changes int `json:"changes"`
 }
 
 // Server is what an address of the gateway depends on.
@@ -60,7 +69,19 @@ func (s *State) SetServer(server Server) bool {
 // Postpone records that a project's variables are still to be updated and
 // the stale ones among them removed.
 func (s *State) Postpone(id project.ID, stale []string) {
-	s.Refresh = withNames(s.Refresh, id, stale)
+	if s.Refresh == nil {
+		s.Refresh = map[project.ID]Refresh{}
+	}
+	left := s.Refresh[id]
+	s.Refresh[id] = Refresh{Stale: union(left.Stale, stale), Changes: left.Changes + 1}
+}
+
+// Refreshed records that a project's variables were updated, for everything
+// that seen counted.
+func (s *State) Refreshed(id project.ID, seen Refresh) {
+	if s.Refresh[id].Changes == seen.Changes {
+		delete(s.Refresh, id)
+	}
 }
 
 // Moved records that keys of a project were moved with the value they had.
@@ -69,7 +90,10 @@ func (s *State) Moved(id project.ID, keys []string) {
 	if slices.ContainsFunc(keys, func(key string) bool { return !slices.Contains(s.Replace[id], key) }) {
 		s.DismissedBy = nil
 	}
-	s.Replace = withNames(s.Replace, id, keys)
+	if s.Replace == nil {
+		s.Replace = map[project.ID][]string{}
+	}
+	s.Replace[id] = union(s.Replace[id], keys)
 }
 
 // Replaced records that key of a project no longer has the value agents saw.
@@ -89,14 +113,9 @@ func (s *State) Forget(id project.ID) {
 	delete(s.Replace, id)
 }
 
-// withNames returns lists with names added to those of a project, which it
-// contains even when there are none.
-func withNames(lists map[project.ID][]string, id project.ID, names []string) map[project.ID][]string {
-	if lists == nil {
-		lists = map[project.ID][]string{}
-	}
-	all := append(slices.Clone(lists[id]), names...)
+// union returns the names in either list once, in order.
+func union(a, b []string) []string {
+	all := append(slices.Clone(a), b...)
 	slices.Sort(all)
-	lists[id] = slices.Compact(all)
-	return lists
+	return slices.Compact(all)
 }

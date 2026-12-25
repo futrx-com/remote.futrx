@@ -69,7 +69,9 @@ type Repository interface {
 	// Update runs change while the project's secrets are locked and saves
 	// what it returns. An empty value keeps the stored one.
 	Update(ctx context.Context, id vault.ProjectID, change func(current map[string]vault.Secret) (vault.Secret, string, error)) (vault.Secret, error)
-	Delete(ctx context.Context, id vault.ProjectID, key string) error
+	// Delete calls before with the project's current secrets, while they are
+	// locked, when there is one to delete.
+	Delete(ctx context.Context, id vault.ProjectID, key string, before func(current map[string]vault.Secret)) error
 	DeleteAll(ctx context.Context, id vault.ProjectID) error
 	// Sign returns a signature of text that only this server can make. It is
 	// vault.ErrUnreadable when there is no encryption key, unless create
@@ -217,13 +219,11 @@ func (s *Service) Delete(ctx context.Context, id vault.ProjectID, key string) er
 	if err := s.authorize(ctx, id); err != nil {
 		return err
 	}
-	secrets, err := s.repo.List(ctx, id)
-	if err == nil {
-		current := byKey(secrets)
-		update := s.announce(id, current, current[key].OutsideRuns)
-		err = s.repo.Delete(ctx, id, key)
-		s.finish(ctx, update)
-	}
+	var update *containerUpdate
+	err := s.repo.Delete(ctx, id, key, func(current map[string]vault.Secret) {
+		update = s.announce(id, current, current[key].OutsideRuns)
+	})
+	s.finish(ctx, update)
 	s.grants.interrupt(id, key)
 	if err == nil {
 		s.replaced(id, key)
@@ -669,7 +669,8 @@ func (s *Service) updateContainer(ctx context.Context, id vault.ProjectID, stale
 	if err != nil {
 		log.Printf("vault: read what is left to update: %v", err)
 	}
-	stale = append(stale, state.Refresh[id]...)
+	left := state.Refresh[id]
+	stale = append(stale, left.Stale...)
 	slices.Sort(stale)
 	stale = slices.Compact(stale)
 	if err := s.deps.Projects.RefreshEnvironment(ctx, id, stale); err != nil && !errors.Is(err, project.ErrNotFound) {
@@ -677,7 +678,7 @@ func (s *Service) updateContainer(ctx context.Context, id vault.ProjectID, stale
 		s.postpone(id, stale)
 		return
 	}
-	if err := s.state.Update(func(state *vault.State) { delete(state.Refresh, id) }); err != nil {
+	if err := s.state.Update(func(state *vault.State) { state.Refreshed(id, left) }); err != nil {
 		log.Printf("vault: record that project %s is up to date: %v", id, err)
 	}
 }
@@ -685,14 +686,7 @@ func (s *Service) updateContainer(ctx context.Context, id vault.ProjectID, stale
 // postpone records that a project's variables, and removing the stale ones,
 // are left to do.
 func (s *Service) postpone(id vault.ProjectID, stale []string) {
-	state, err := s.state.Load()
-	if _, waiting := state.Refresh[id]; err == nil && waiting && len(stale) == 0 {
-		return
-	}
-	if err == nil {
-		err = s.state.Update(func(state *vault.State) { state.Postpone(id, stale) })
-	}
-	if err != nil {
+	if err := s.state.Update(func(state *vault.State) { state.Postpone(id, stale) }); err != nil {
 		log.Printf("vault: record that project %s is not up to date: %v", id, err)
 	}
 }
@@ -821,13 +815,4 @@ func fromThisServer(clientIP string) bool {
 // outsideRuns returns those of secrets that also work outside agent runs.
 func outsideRuns(secrets []vault.Secret) []vault.Secret {
 	return slices.DeleteFunc(slices.Clone(secrets), func(secret vault.Secret) bool { return !secret.OutsideRuns })
-}
-
-// byKey returns secrets by their keys.
-func byKey(secrets []vault.Secret) map[string]vault.Secret {
-	keyed := make(map[string]vault.Secret, len(secrets))
-	for _, secret := range secrets {
-		keyed[secret.Key] = secret
-	}
-	return keyed
 }

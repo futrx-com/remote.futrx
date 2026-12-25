@@ -89,11 +89,7 @@ func (s *Store) Update(
 	if err != nil {
 		return vault.Secret{}, err
 	}
-	current := make(map[string]vault.Secret, len(records))
-	for key, stored := range records {
-		current[key] = stored.Secret
-	}
-	next, value, err := change(current)
+	next, value, err := change(settings(records))
 	if err != nil {
 		return vault.Secret{}, err
 	}
@@ -108,7 +104,8 @@ func (s *Store) Update(
 }
 
 // Delete removes one secret and reports vault.ErrNotFound when it is absent.
-func (s *Store) Delete(_ context.Context, id vault.ProjectID, key string) error {
+// It calls before with the project's current secrets first.
+func (s *Store) Delete(_ context.Context, id vault.ProjectID, key string, before func(current map[string]vault.Secret)) error {
 	defer s.lock(id)()
 	records, err := s.load(id)
 	if err != nil {
@@ -117,6 +114,7 @@ func (s *Store) Delete(_ context.Context, id vault.ProjectID, key string) error 
 	if _, ok := records[key]; !ok {
 		return vault.ErrNotFound
 	}
+	before(settings(records))
 	delete(records, key)
 	return s.save(id, records)
 }
@@ -192,6 +190,15 @@ func (s *Store) save(id vault.ProjectID, records map[string]record) error {
 	}
 	// A moved secret's readable copy is deleted next, so this one must stay.
 	return corestorage.SyncDir(s.root)
+}
+
+// settings returns the secrets of records without their values.
+func settings(records map[string]record) map[string]vault.Secret {
+	secrets := make(map[string]vault.Secret, len(records))
+	for key, stored := range records {
+		secrets[key] = stored.Secret
+	}
+	return secrets
 }
 
 // destination names what a value may be used for. It is authenticated with

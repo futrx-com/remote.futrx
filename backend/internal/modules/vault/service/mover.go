@@ -35,12 +35,12 @@ func (m *mover) run(ctx context.Context) error {
 	if err != nil || state.Planned && len(state.Pending) == 0 {
 		return err
 	}
+	projects, err := m.projects.List(ctx)
+	if err != nil {
+		return err
+	}
 	pending := state.Pending
 	if !state.Planned {
-		projects, err := m.projects.List(ctx)
-		if err != nil {
-			return err
-		}
 		pending = m.plan(ctx, projects)
 		if err := m.state.Update(func(state *vault.State) { state.Planned, state.Pending = true, pending }); err != nil {
 			return err
@@ -49,31 +49,54 @@ func (m *mover) run(ctx context.Context) error {
 	if len(pending) == 0 {
 		return nil
 	}
-	if err := m.checkKey(state.Server.KeyID); err != nil {
+	keyID, err := m.key(ctx, state.Server.KeyID, projects)
+	if err != nil {
 		return err
 	}
 	var failed []error
 	for id, keys := range pending {
-		if err := m.moveProject(ctx, id, keys); err != nil {
+		if err := m.moveProject(ctx, id, keys, keyID); err != nil {
 			failed = append(failed, fmt.Errorf("project %s: %w", id, err))
 		}
 	}
 	return errors.Join(failed...)
 }
 
-// checkKey makes sure that the encryption key is the known one, or makes the
-// first. What moved under a new one would be lost when the missing key is
-// put back.
-func (m *mover) checkKey(known string) error {
+// key returns the name of the encryption key the secrets move under, or makes
+// the first one. It must be the known one and open every value there is: what
+// moved under another would be lost when the right key is put back.
+func (m *mover) key(ctx context.Context, known string, projects []project.Meta) (string, error) {
 	current, err := m.signer.keyID(known == "")
+	if err != nil {
+		return "", fmt.Errorf("vault key: %w", err)
+	}
+	if known == "" {
+		if err := m.state.Update(func(state *vault.State) { state.Server.KeyID = current }); err != nil {
+			return "", err
+		}
+	} else if current != known {
+		return "", vault.ErrOtherKey
+	}
+	for _, meta := range projects {
+		// A damaged file says nothing about the key.
+		secrets, _ := m.repo.List(ctx, meta.ID)
+		for _, secret := range secrets {
+			if _, _, err := m.repo.Reveal(ctx, meta.ID, secret.Key); errors.Is(err, vault.ErrUnreadable) {
+				return "", fmt.Errorf("%s of project %s: %w", secret.Key, meta.ID, vault.ErrOtherKey)
+			}
+		}
+	}
+	return current, nil
+}
+
+// checkKey makes sure that the encryption key is still the one named keyID.
+func (m *mover) checkKey(keyID string) error {
+	current, err := m.signer.keyID(false)
 	if err != nil {
 		return fmt.Errorf("vault key: %w", err)
 	}
-	if known == "" {
-		return m.state.Update(func(state *vault.State) { state.Server.KeyID = current })
-	}
-	if current != known {
-		return errors.New("the vault key was replaced a moment ago")
+	if current != keyID {
+		return vault.ErrOtherKey
 	}
 	return nil
 }
@@ -110,7 +133,7 @@ func (m *mover) pick(meta project.Meta, readable []project.Secret) []move {
 }
 
 // moveProject moves the picked secrets of one project that can still move.
-func (m *mover) moveProject(ctx context.Context, id vault.ProjectID, picked []string) error {
+func (m *mover) moveProject(ctx context.Context, id vault.ProjectID, picked []string, keyID string) error {
 	meta, err := m.projects.Get(ctx, id)
 	if err == nil {
 		if meta.Status != project.StatusRunning && !m.containers.hasArrived(id) {
@@ -122,7 +145,15 @@ func (m *mover) moveProject(ctx context.Context, id vault.ProjectID, picked []st
 			return err
 		}
 		err = m.projects.MoveSecrets(ctx, id, func(readable []project.Secret) ([]string, error) {
-			return m.protect(coreaudit.WithProject(ctx, string(id)), meta, picked, readable)
+			if err := m.checkKey(keyID); err != nil {
+				return nil, err
+			}
+			keys, err := m.protect(coreaudit.WithProject(ctx, string(id)), meta, picked, readable)
+			if err == nil {
+				// The readable copies go next.
+				err = m.checkKey(keyID)
+			}
+			return keys, err
 		})
 	}
 	// A project deleted meanwhile has nothing left to move.
