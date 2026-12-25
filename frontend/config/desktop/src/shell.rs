@@ -12,7 +12,7 @@ use tauri::{
     AppHandle, Manager, Url,
 };
 
-use crate::{server, updates, window};
+use crate::{server, window};
 
 #[derive(Default)]
 pub struct State {
@@ -59,14 +59,6 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
             &shortcut(app, "zoom-reset", "Actual Size", "CmdOrCtrl+0")?,
         ],
     )?)?;
-    if updates::configured(app) {
-        menu.append(&Submenu::with_items(
-            app,
-            "Updates",
-            true,
-            &[&item(app, "check-updates", "Check for Updates…")?],
-        )?)?;
-    }
     app.set_menu(menu)?;
     app.on_menu_event(on_menu);
 
@@ -78,10 +70,6 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
             &item(app, "quit", "Quit")?,
         ],
     )?;
-    if updates::configured(app) {
-        // Above "Quit". The tray is the only menu some Linux desktops show.
-        tray_menu.insert(&item(app, "check-updates", "Check for Updates…")?, 2)?;
-    }
     let mut tray = TrayIconBuilder::new().tooltip("Remote").menu(&tray_menu);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
@@ -129,7 +117,6 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
             }
         }
         "change-server" => change_server(app),
-        "check-updates" => updates::check_now(app),
         "quit" => app.exit(0),
         "zoom-in" => zoom(app, 1),
         "zoom-out" => zoom(app, -1),

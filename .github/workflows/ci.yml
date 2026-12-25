@@ -39,7 +39,7 @@ jobs:
         working-directory: .github/scripts
         run: |
           npm ci --prefix deploy-test/storage --ignore-scripts
-          node --test pr-labels.test.cjs desktop-update-manifest.test.cjs deploy-test/report.test.cjs deploy-test/storage/worker.test.mjs
+          node --test pr-labels.test.cjs deploy-test/report.test.cjs deploy-test/storage/worker.test.mjs
       - name: Check frontend formatting with Prettier
         run: npm run format:check
       - name: Run frontend tests
