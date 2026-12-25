@@ -7,6 +7,7 @@ mod commands;
 mod frame_rate;
 mod server;
 mod shell;
+mod updates;
 mod window;
 
 #[cfg(target_os = "macos")]
@@ -21,6 +22,7 @@ fn main() {
             window::reveal(app);
         }))
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         // Without its click script, which would call a command the server's
         // page has no grant for. `window::open` handles links natively.
@@ -40,6 +42,7 @@ fn main() {
             commands::change_server,
         ])
         .setup(|app| {
+            updates::install(app.handle())?;
             shell::install(app.handle())?;
             window::create(app.handle())?;
 

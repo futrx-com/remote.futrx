@@ -14,7 +14,7 @@ use tauri::{
 #[cfg(not(target_os = "macos"))]
 use tauri::tray::TrayIconBuilder;
 
-use crate::{server, window};
+use crate::{server, updates, window};
 
 #[derive(Default)]
 pub struct State {
@@ -63,6 +63,9 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
             &shortcut(app, "zoom-reset", "Actual Size", "CmdOrCtrl+0")?,
         ],
     )?)?;
+    if updates::configured(app) {
+        add_update_item(app, &menu)?;
+    }
     app.set_menu(menu)?;
     app.on_menu_event(on_menu);
 
@@ -82,6 +85,10 @@ fn add_tray(app: &AppHandle) -> tauri::Result<()> {
             &item(app, "quit", "Quit")?,
         ],
     )?;
+    if updates::configured(app) {
+        // Above "Quit". The tray is the only menu some Linux desktops show.
+        tray_menu.insert(&item(app, "check-updates", "Check for Updates…")?, 2)?;
+    }
     let mut tray = TrayIconBuilder::new().tooltip("Remote").menu(&tray_menu);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
@@ -91,6 +98,25 @@ fn add_tray(app: &AppHandle) -> tauri::Result<()> {
         Err(error) => eprintln!("no tray icon: {error}"),
     }
     Ok(())
+}
+
+/// Under "About" in the app's own menu, where Mac apps keep it.
+#[cfg(target_os = "macos")]
+fn add_update_item(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
+    if let Some(app_menu) = menu.items()?.first().and_then(|first| first.as_submenu()) {
+        app_menu.insert(&item(app, "check-updates", "Check for Updates…")?, 1)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn add_update_item(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
+    menu.append(&Submenu::with_items(
+        app,
+        "Updates",
+        true,
+        &[&item(app, "check-updates", "Check for Updates…")?],
+    )?)
 }
 
 fn item(app: &AppHandle, id: &str, text: &str) -> tauri::Result<MenuItem<tauri::Wry>> {
@@ -129,6 +155,7 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
             }
         }
         "change-server" => change_server(app),
+        "check-updates" => updates::check_now(app),
         "quit" => app.exit(0),
         "zoom-in" => zoom(app, 1),
         "zoom-out" => zoom(app, -1),
