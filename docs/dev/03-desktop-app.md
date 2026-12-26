@@ -1,6 +1,6 @@
 # Desktop app
 
-The desktop app is a [Tauri](https://v2.tauri.app) shell for macOS, Windows and Linux. It has one window: it asks for a server address, then shows that server's web app there. The only UI it bundles is the connect screen. The logo covers the window while either loads ([splash.js](../../frontend/config/desktop/src/splash.js)).
+The desktop app is a [Tauri](https://v2.tauri.app) shell for macOS, Windows and Linux. It has a window for each account: it asks for a server address, then shows that server's web app there. The only UI it bundles is the connect screen. The logo covers the window while either loads ([splash.js](../../frontend/config/desktop/src/splash.js)).
 
 ## Why it loads the server's UI
 
@@ -14,18 +14,26 @@ So a change to the web app reaches desktop users when their server updates, with
 
 | Path, under `frontend/` | Holds |
 | --- | --- |
-| `config/desktop/src/` | The Rust shell: connect, window, menu, tray, links, downloads, updates |
+| `config/desktop/src/` | The Rust shell: connect, window, menu, tray, links, downloads, updates, accounts |
 | `config/desktop/capabilities/` | What the connect screen may call |
 | `src/screens/connect/ui/desktop/` | The connect screen |
 | `src/core/transport/shell/desktopBridge.ts` | The only file that calls the shell |
 
-The web app asks `useDesktop().isDesktop` when it has to behave differently: alerts, external links, opening editors, Google and Apple sign-in, and **Change server**.
+The web app asks `useDesktop().isDesktop` when it has to behave differently: alerts, external links, opening editors, Google and Apple sign-in, and **Switch account**.
+
+## Accounts
+
+**Switch account** in the account menu, and the **Accounts** menu (Ctrl or ⌘ with 1-9), list the accounts, add one and remove the shown one. The app adds the account menu entry itself ([accounts.js](../../frontend/config/desktop/src/accounts.js)), so it works with any server. It finds that menu by its "Account menu for …" label: check the app when renaming it.
+
+Every account has its own window and cookie store. They all stay loaded, so switching is immediate and alerts arrive from each. Two accounts on one server can both be signed in, except on macOS before 14, where they share cookies. In full screen, each account has its own space.
+
+`~/remote/accounts.json` lists each account's server and email. The app never sees or stores a password: people sign in on the server's own page, and the session cookie stays in that account's store.
 
 ## What a server's page may do
 
-The page gets four commands, listed in `src/window.rs`: show a notification, set the unread badge, open a web or mail link in the system browser, and change server. It gets no access to files or processes. Installed applications run in the same page, so they can call these too.
+The page gets five commands, listed in `src/window.rs`: show a notification, set the unread badge, open a web or mail link in the system browser, name its account by email, and open the account switcher. It gets no access to files or processes. Installed applications run in the same page, so they can call these too.
 
-The grant covers one origin. The connect screen's own commands are limited to the bundled page. A grant cannot be withdrawn while the app runs, so changing server restarts it.
+The grant covers one origin in one account's window, and a window never moves to another server. The connect screen's own commands are limited to the bundled page. The switcher is a native menu, so a page cannot read the other accounts.
 
 On Linux, Tauri cannot tell an embedded frame's request from its window's. Frames are not given the key that commands require, but do not add a command that would be harmful if one reached it.
 

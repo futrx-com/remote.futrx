@@ -233,7 +233,7 @@ export function LoginScreen({
             onClick={desktop.changeServer}
             className="block w-full text-center text-xs text-ink-400 underline hover:text-ink-100"
           >
-            Change server
+            Switch account
           </button>
         )}
       </div>

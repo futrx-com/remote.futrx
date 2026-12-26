@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "connect",
   "description": "What the bundled connect screen may call: local pages only, so not the connected server's page, which is granted its own commands at run time, in src/window.rs.",
-  "windows": ["main"],
+  "windows": ["main", "account-*"],
   "permissions": [
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",

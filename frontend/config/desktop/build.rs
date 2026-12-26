@@ -8,6 +8,7 @@ fn main() {
         "set_badge",
         "open_external",
         "change_server",
+        "account_email",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to run the Tauri build script");

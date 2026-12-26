@@ -1,6 +1,6 @@
-//! The app's one window: the bundled connect screen, then the connected
-//! server's web UI. What that may call, and where its links, new windows and
-//! downloads go.
+//! The app's windows, one for each account: the bundled connect screen, then
+//! the server's web UI. What that may call, and where its links, new windows
+//! and downloads go.
 
 use std::path::{Path, PathBuf};
 
@@ -13,13 +13,11 @@ use tauri::{
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::{server, shell};
-
-/// The label of the window.
-pub const MAIN: &str = "main";
+use crate::{accounts, server, shell};
 
 /// Everything the server's page may ask of this computer.
-const REMOTE_PERMISSIONS: [&str; 4] = [
+const REMOTE_PERMISSIONS: [&str; 5] = [
+    "allow-account-email",
     "allow-notify",
     "allow-set-badge",
     "allow-open-external",
@@ -55,14 +53,21 @@ const POPUP_SCRIPT: &str = concat!(
 /// Has the page reconnect after the computer sleeps.
 const RESUME_SCRIPT: &str = include_str!("resume.js");
 
-/// Creates the window on the bundled connect screen.
-pub fn create(app: &AppHandle) -> tauri::Result<()> {
+/// Adds "Switch account" to the server's page and reports who is signed in.
+const ACCOUNTS_SCRIPT: &str = include_str!("accounts.js");
+
+/// Creates account `id`'s window on the bundled connect screen, which takes it
+/// to the account's server if there is one.
+pub fn create(app: &AppHandle, id: u32, visible: bool) -> tauri::Result<()> {
+    let label = accounts::label(id);
     let downloads = app.clone();
-    let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
         .title("Remote")
         .inner_size(1280.0, 820.0)
         .min_inner_size(480.0, 520.0)
         .center()
+        .visible(visible)
+        .focused(visible)
         // The web UI handles dropped files itself.
         .disable_drag_drop_handler()
         // A hidden window has to keep its socket, or alerts stop.
@@ -75,7 +80,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         })
         .on_new_window({
             let app = app.clone();
-            move |url, _| new_window(&app, &url)
+            let label = label.clone();
+            move |url, _| new_window(&app, &label, &url)
         })
         .on_download(move |_, event| {
             download(&downloads, event);
@@ -83,7 +89,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         })
         .initialization_script(RESUME_SCRIPT)
         .initialization_script(SPLASH_SCRIPT)
-        .initialization_script(POPUP_SCRIPT);
+        .initialization_script(POPUP_SCRIPT)
+        .initialization_script(ACCOUNTS_SCRIPT);
+    // The first account keeps the default store, and its sign-in with it.
+    let builder = own_store(app, builder, id)?;
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
@@ -95,21 +104,52 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     if window.theme().is_ok_and(|theme| theme == Theme::Dark) {
         let _ = window.set_background_color(Some(Color(16, 17, 20, 255)));
     }
-    // The menu is for the workspace. macOS has one for the whole app.
+    // The menu is for the workspace, or for leaving this screen for an account
+    // already there. macOS has one for the whole app.
     #[cfg(not(target_os = "macos"))]
-    let _ = window.hide_menu();
+    if !shell::has_accounts(app) {
+        let _ = window.hide_menu();
+    }
     Ok(())
 }
 
-/// Takes the window to `server`, at `path`.
-pub fn open(app: &AppHandle, server: &Url, path: &str) -> tauri::Result<()> {
-    // Granted to this origin in this window only. A grant cannot be taken
-    // back, which is why changing server restarts the app.
+/// Gives every account after the first its own cookies, so that two accounts
+/// on one server can both stay signed in.
+fn own_store<'a>(
+    app: &AppHandle,
+    builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>,
+    id: u32,
+) -> tauri::Result<WebviewWindowBuilder<'a, tauri::Wry, AppHandle>> {
+    if id == 1 {
+        return Ok(builder);
+    }
+    // macOS names a store by number (from macOS 14), the others by folder.
+    #[cfg(target_os = "macos")]
+    let builder = {
+        let _ = app;
+        let mut store = *b"remote-acct-0000";
+        store[12..].copy_from_slice(&id.to_be_bytes());
+        builder.data_store_identifier(store)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.data_directory(
+        app.path()
+            .app_local_data_dir()?
+            .join("accounts")
+            .join(id.to_string()),
+    );
+    Ok(builder)
+}
+
+/// Takes the window called `label` to `server`, at `path`.
+pub fn open(app: &AppHandle, label: &str, server: &Url, path: &str) -> tauri::Result<()> {
+    // Granted to this origin in this account's window only. A grant cannot be
+    // taken back, so a label is never given to another server.
     let capability = REMOTE_PERMISSIONS.iter().fold(
-        CapabilityBuilder::new("server")
+        CapabilityBuilder::new(format!("server-{label}"))
             .local(false)
             .remote(format!("{}/*", server.origin().ascii_serialization()))
-            .window(MAIN),
+            .window(label),
         |capability, permission| capability.permission(*permission),
     );
     // For the drag regions of the macOS title bar overlay.
@@ -118,7 +158,7 @@ pub fn open(app: &AppHandle, server: &Url, path: &str) -> tauri::Result<()> {
         .permission("core:window:allow-internal-toggle-maximize");
     app.add_capability(capability)?;
 
-    let Some(window) = app.get_webview_window(MAIN) else {
+    let Some(window) = app.get_webview_window(label) else {
         return Ok(());
     };
     #[cfg(not(target_os = "macos"))]
@@ -127,8 +167,8 @@ pub fn open(app: &AppHandle, server: &Url, path: &str) -> tauri::Result<()> {
 }
 
 /// The server's own pages open in the app; other links go to the browser.
-fn new_window(app: &AppHandle, url: &Url) -> NewWindowResponse<tauri::Wry> {
-    let owned = shell::server(app).is_some_and(|server| server::owns(&server, url));
+fn new_window(app: &AppHandle, label: &str, url: &Url) -> NewWindowResponse<tauri::Wry> {
+    let owned = shell::server(app, label).is_some_and(|server| server::owns(&server, url));
     if url.scheme() == "about" || owned {
         return NewWindowResponse::Allow;
     }
@@ -205,10 +245,10 @@ fn free_path(directory: &Path, name: &str) -> PathBuf {
         .expect("an unused file name")
 }
 
-/// Brings the app to the front, whichever window it is showing.
+/// Brings the app to the front, on the account it was showing.
 pub fn reveal(app: &AppHandle) {
     let window = app
-        .get_webview_window(MAIN)
+        .get_webview_window(&shell::shown(app))
         .or_else(|| app.webview_windows().into_values().next());
     if let Some(window) = window {
         let _ = window.show();

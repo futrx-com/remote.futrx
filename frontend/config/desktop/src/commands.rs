@@ -1,5 +1,6 @@
 //! The commands the two pages can call. Which page may call which is set by
-//! `capabilities/connect.json` and `window::open`.
+//! `capabilities/connect.json` and `window::open`. Each acts for the account of
+//! the window that calls it.
 
 use tauri::{AppHandle, Manager, Url, WebviewWindow};
 use tauri_plugin_notification::NotificationExt;
@@ -10,24 +11,19 @@ use crate::{server, shell, window};
 const MAX_TEXT: usize = 500;
 
 #[tauri::command]
-pub fn saved_server(app: AppHandle) -> Option<String> {
-    let directory = app.path().app_config_dir().ok()?;
-    server::load(&directory).map(|url| url.origin().ascii_serialization())
+pub fn saved_server(window: WebviewWindow) -> Option<String> {
+    shell::account_server(window.app_handle(), window.label())
 }
 
 /// Checks the server, remembers it and takes the window there. Async, so that
 /// a slow server does not freeze the window.
 #[tauri::command]
-pub async fn connect(app: AppHandle, address: String) -> Result<(), String> {
+pub async fn connect(window: WebviewWindow, address: String) -> Result<(), String> {
     let server = server::parse(&address)?;
     server::check(&server).await?;
-    let directory = app
-        .path()
-        .app_config_dir()
-        .map_err(|error| error.to_string())?;
-    server::save(&directory, &server).map_err(|error| error.to_string())?;
-    if shell::server(&app).is_none() {
-        shell::enter(&app, server).map_err(|error| error.to_string())?;
+    let (app, label) = (window.app_handle(), window.label());
+    if shell::server(app, label).is_none() {
+        shell::enter(app, label, server).map_err(|error| error.to_string())?;
     }
     Ok(())
 }
@@ -50,7 +46,12 @@ fn shorten(text: String) -> String {
 /// one. Windows has no count badge.
 #[tauri::command]
 pub fn set_badge(window: WebviewWindow, count: u32) {
-    let _ = window.set_badge_count((count > 0).then_some(i64::from(count)));
+    shell::set_badge(&window, count);
+}
+
+#[tauri::command]
+pub fn account_email(window: WebviewWindow, email: String) {
+    shell::set_email(window.app_handle(), window.label(), &shorten(email));
 }
 
 #[tauri::command]
@@ -60,7 +61,9 @@ pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Offers the other accounts. Named for the one server the app once had, which
+/// servers' pages may still ask for.
 #[tauri::command]
-pub fn change_server(app: AppHandle) {
-    shell::change_server(&app);
+pub fn change_server(window: WebviewWindow) -> Result<(), String> {
+    shell::choose_account(&window).map_err(|error| error.to_string())
 }

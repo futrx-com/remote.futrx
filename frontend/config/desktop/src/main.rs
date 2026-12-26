@@ -1,7 +1,9 @@
-//! The Remote desktop app: one window, first on a connect screen bundled with
-//! the app, then on the chosen server's own web UI, with a few native features.
+//! The Remote desktop app: a window for each account, first on a connect screen
+//! bundled with the app, then on the server's own web UI, with a few native
+//! features.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod accounts;
 mod commands;
 mod server;
 mod shell;
@@ -12,6 +14,7 @@ mod window;
 use tauri::RunEvent;
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_window_state::StateFlags;
 
 fn main() {
     let builder = tauri::Builder::default();
@@ -38,7 +41,12 @@ fn main() {
                 .open_js_links_on_click(false)
                 .build(),
         )
-        .plugin(tauri_plugin_window_state::Builder::new().build())
+        // Where each window was, but not whether it showed: accounts decide that.
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
+                .build(),
+        )
         .manage(shell::State::default())
         .invoke_handler(tauri::generate_handler![
             commands::saved_server,
@@ -47,11 +55,12 @@ fn main() {
             commands::set_badge,
             commands::open_external,
             commands::change_server,
+            commands::account_email,
         ])
         .setup(|app| {
             updates::install(app.handle())?;
             shell::install(app.handle())?;
-            window::create(app.handle())?;
+            shell::start(app.handle())?;
 
             // Installed packages register the scheme themselves. An AppImage
             // and a development build have to do it on each launch.
@@ -78,12 +87,14 @@ fn main() {
             };
             // Closing the workspace only hides it, so alerts keep arriving.
             // With no way back to it, or no server, it closes as usual.
-            if window.label() == window::MAIN
-                && shell::server(window.app_handle()).is_some()
+            if shell::server(window.app_handle(), window.label()).is_some()
                 && window.state::<shell::State>().can_reopen()
                 && window.hide().is_ok()
             {
                 api.prevent_close();
+            } else if shell::shown(window.app_handle()) == window.label() {
+                // A closed connect screen gives way to the last account.
+                shell::back(window.app_handle());
             }
         })
         .build(tauri::generate_context!())

@@ -1,13 +1,13 @@
 //! The Remote server this app talks to: reading its address, deciding which
-//! addresses belong to it, checking it answers, and remembering it.
+//! addresses belong to it and checking it answers.
 
 use std::{fs, path::Path, time::Duration};
 use url::{Host, Url};
 
-/// The file in the app's config directory that remembers the server.
+/// Where versions of the app before accounts remembered their one server.
 const FILE: &str = "server.json";
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(serde::Deserialize)]
 struct Saved {
     server: String,
 }
@@ -93,26 +93,11 @@ pub async fn check(server: &Url) -> Result<(), String> {
     }
 }
 
-/// The remembered server, if one was saved and still reads as an address.
+/// The server remembered in `directory`, if one was saved and still reads as an address.
 pub fn load(directory: &Path) -> Option<Url> {
     let bytes = fs::read(directory.join(FILE)).ok()?;
     let saved: Saved = serde_json::from_slice(&bytes).ok()?;
     parse(&saved.server).ok()
-}
-
-pub fn save(directory: &Path, server: &Url) -> std::io::Result<()> {
-    fs::create_dir_all(directory)?;
-    let saved = Saved {
-        server: server.origin().ascii_serialization(),
-    };
-    fs::write(directory.join(FILE), serde_json::to_vec(&saved)?)
-}
-
-pub fn forget(directory: &Path) -> std::io::Result<()> {
-    match fs::remove_file(directory.join(FILE)) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
-    }
 }
 
 #[cfg(test)]
@@ -192,19 +177,5 @@ mod tests {
         ] {
             assert_eq!(link_path(&url(link)), None, "{link}");
         }
-    }
-
-    #[test]
-    fn remembers_and_forgets_the_server() {
-        let directory =
-            std::env::temp_dir().join(format!("remote-desktop-test-{}", std::process::id()));
-        let server = url("https://remote.example.com");
-        assert_eq!(load(&directory), None);
-        save(&directory, &server).unwrap();
-        assert_eq!(load(&directory), Some(server));
-        forget(&directory).unwrap();
-        forget(&directory).unwrap();
-        assert_eq!(load(&directory), None);
-        fs::remove_dir_all(directory).unwrap();
     }
 }

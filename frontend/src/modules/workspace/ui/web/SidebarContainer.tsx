@@ -109,7 +109,7 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
     ...(desktop.isDesktop
       ? [
           {
-            label: "Change server",
+            label: "Switch account",
             icon: <Server className="h-3.5 w-3.5" />,
             separated: true,
             onSelect: desktop.changeServer,
