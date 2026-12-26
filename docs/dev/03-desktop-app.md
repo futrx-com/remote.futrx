@@ -60,6 +60,8 @@ The [desktop workflow](../../.github/workflows/desktop-release.yml) builds insta
 
 Signing uses the repository secrets named at the top of the workflow. Without them, macOS and Windows warn users before opening the app.
 
+The macOS `.dmg` opens on [dmg-background.png](../../frontend/config/desktop/icons/dmg-background.png), 660×400 drawn at twice that size. The icon positions in `tauri.conf.json` match its arrow.
+
 ## Updates
 
 The app updates from the GitHub releases of the repository that built it. It reads `latest.json` from the latest release at start, every six hours and from **Check for Updates…** (in the **Remote** menu on macOS, **Updates** elsewhere), asks before installing, and restarts. The updater picks the file for the system, processor and package: app bundle, NSIS, MSI, AppImage, deb or rpm. Installing a deb or rpm asks for the administrator password.

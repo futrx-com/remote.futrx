@@ -189,6 +189,8 @@ jobs:
           if [ -n "${UPDATER_CONFIG:-}" ]; then
             args+=(--config "$UPDATER_CONFIG")
           fi
+          # With CI set, the bundler skips laying out the .dmg window.
+          if [ "$RUNNER_OS" = macOS ]; then export CI=false; fi
           npm run build:desktop -- "${args[@]}"
       - name: Collect the installers
         run: |
