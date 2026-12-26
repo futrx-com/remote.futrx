@@ -32,6 +32,7 @@ On Linux, Tauri cannot tell an embedded frame's request from its window's. Frame
 ## Behaviour to know about
 
 - **Alerts** arrive over the workspace socket while the app is running, even with its window closed. They stop when you quit. Clicking one does not open its chat.
+- **After sleep**, [resume.js](../../frontend/config/desktop/src/resume.js) has the page reconnect, and on macOS a page whose process the system ended is loaded again.
 - **Closing the window** hides it. On macOS the Dock icon brings it back, and there is no menu bar icon. Windows and Linux use a tray icon. Some Linux desktops show none; starting the app again brings the window back.
 - **The unread badge** is not available on Windows.
 - **Google and Apple sign-in** happen in the system browser: the app shows a code, you type it in the browser, and the app collects the session. The server must be new enough to have `/auth/google/start`.
@@ -53,6 +54,8 @@ Development builds also accept `http://localhost` as a server address.
 
 ## Releases
 
+A tag build carries its tag's version, and a test build the latest release tag's. `package.json`'s version is only what a local build shows.
+
 The [desktop workflow](../../.github/workflows/desktop-release.yml) builds installers for macOS (Apple Silicon and Intel), Windows (x64 and ARM) and Linux (x64 and ARM). Pull requests that touch the app get test builds as workflow artifacts. A version tag attaches the installers to its release.
 
 Signing uses the repository secrets named at the top of the workflow. Without them, macOS and Windows warn users before opening the app.
@@ -61,7 +64,7 @@ Signing uses the repository secrets named at the top of the workflow. Without th
 
 The app updates from the GitHub releases of the repository that built it. It reads `latest.json` from the latest release at start, every six hours and from **Check for Updates…** (in the **Remote** menu on macOS, **Updates** elsewhere), asks before installing, and restarts. The updater picks the file for the system, processor and package: app bundle, NSIS, MSI, AppImage, deb or rpm. Installing a deb or rpm asks for the administrator password.
 
-Updates are on only in tag builds made with an update key. Make one once, from `frontend/config/desktop/`:
+Updates work only in tag builds made with an update key; in other builds the menu item says so. Make one once, from `frontend/config/desktop/`:
 
 ```sh
 npm run tauri -- signer generate -w ~/.tauri/remote-update.key

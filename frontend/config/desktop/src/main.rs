@@ -14,7 +14,16 @@ use tauri::{Manager, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // macOS may end a page's process to reclaim memory, which leaves the window
+    // blank until the page is loaded again.
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|webview| {
+        if let Err(error) = webview.reload() {
+            eprintln!("could not reload the page: {error}");
+        }
+    });
+    builder
         // Must be the first plugin: a second launch hands over and exits.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::reveal(app);

@@ -63,9 +63,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
             &shortcut(app, "zoom-reset", "Actual Size", "CmdOrCtrl+0")?,
         ],
     )?)?;
-    if updates::configured(app) {
-        add_update_item(app, &menu)?;
-    }
+    add_update_item(app, &menu)?;
     app.set_menu(menu)?;
     app.on_menu_event(on_menu);
 
@@ -85,10 +83,8 @@ fn add_tray(app: &AppHandle) -> tauri::Result<()> {
             &item(app, "quit", "Quit")?,
         ],
     )?;
-    if updates::configured(app) {
-        // Above "Quit". The tray is the only menu some Linux desktops show.
-        tray_menu.insert(&item(app, "check-updates", "Check for Updates…")?, 2)?;
-    }
+    // Above "Quit". The tray is the only menu some Linux desktops show.
+    tray_menu.insert(&item(app, "check-updates", "Check for Updates…")?, 2)?;
     let mut tray = TrayIconBuilder::new().tooltip("Remote").menu(&tray_menu);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());

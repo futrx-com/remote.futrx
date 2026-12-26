@@ -28,7 +28,7 @@ struct State {
 }
 
 /// Whether this build was given somewhere to update from.
-pub fn configured(app: &AppHandle) -> bool {
+fn configured(app: &AppHandle) -> bool {
     app.config().plugins.0.contains_key("updater")
 }
 
@@ -49,6 +49,14 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
 
 /// The menu's "Check for Updates…", which always answers.
 pub fn check_now(app: &AppHandle) {
+    if !configured(app) {
+        // Not waited for: this runs on the main thread, which draws it.
+        app.dialog()
+            .message("This is a test build, which does not update itself.")
+            .title("Update Remote")
+            .show(|_| {});
+        return;
+    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move { check(&app, true).await });
 }

@@ -52,6 +52,9 @@ const POPUP_SCRIPT: &str = concat!(
     include_str!("popup.js")
 );
 
+/// Has the page reconnect after the computer sleeps.
+const RESUME_SCRIPT: &str = include_str!("resume.js");
+
 /// Creates the window on the bundled connect screen.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let downloads = app.clone();
@@ -78,6 +81,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             download(&downloads, event);
             true
         })
+        .initialization_script(RESUME_SCRIPT)
         .initialization_script(SPLASH_SCRIPT)
         .initialization_script(POPUP_SCRIPT);
     #[cfg(target_os = "macos")]

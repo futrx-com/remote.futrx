@@ -174,9 +174,14 @@ jobs:
       - name: Build
         run: |
           args=(--target "${{ matrix.target }}" --bundles "${{ matrix.bundles }}")
-          # A release carries the tag's version.
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            args+=(--config "{\"version\":\"$GITHUB_REF_NAME\"}")
+          # A release carries the tag's version, a test build the latest one's.
+          version="$GITHUB_REF_NAME"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            version="$(git ls-remote --tags --refs origin | sed 's|.*refs/tags/||' |
+              { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1)"
+          fi
+          if [ -n "$version" ]; then
+            args+=(--config "{\"version\":\"$version\"}")
           fi
           if [ -n "${SIGNING_CONFIG:-}" ]; then
             args+=(--config "$SIGNING_CONFIG")
