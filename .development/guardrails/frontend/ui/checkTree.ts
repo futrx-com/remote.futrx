@@ -4,7 +4,7 @@
 //
 // Run it from frontend/:
 //
-//   npm run check:ui                          web and mobile
+//   npm run check:ui                          every platform
 //   npm run check:ui -- --platform web        one platform
 //
 // First it checks the tree itself: every entry has only `imports` and
@@ -24,7 +24,9 @@
 //     re-exports another file (`export { default } from "…"`) renders nothing
 //     itself, so it must be written out or deleted.
 //
-// An entry without `platforms` belongs on every platform. Only component
+// An entry without `platforms` belongs on every platform with its own UI: web
+// and mobile. The desktop app shows the server's web UI, so it has only the
+// entries that name it. Only component
 // (.tsx) imports count; hooks, services and type-only imports do not. Dom, Ico
 // and icons are not components: what they import counts as imported by the
 // component that uses them.
@@ -43,8 +45,8 @@ import {
 
 const TREE = fileURLToPath(new URL("./tree/", import.meta.url));
 const FILES = ["screens", "modules", "core"] as const;
-/** Checked when no --platform is given. Add "desktop" when the app starts. */
-const DEFAULT_PLATFORMS: Platform[] = ["web", "mobile"];
+/** Checked when no --platform is given. */
+const DEFAULT_PLATFORMS: Platform[] = ["web", "mobile", "desktop"];
 /**
  * Not components: mobile's HTML-shaped primitives and the icon set. What one
  * imports counts as imported by the component that uses it.
@@ -73,8 +75,9 @@ const color = process.stdout.isTTY
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+// The desktop app bundles only what names it; the rest of its UI is web's.
 const belongs = (entry: Entry, platform: Platform) =>
-  !entry.platforms || entry.platforms.includes(platform);
+  entry.platforms?.includes(platform) ?? platform !== "desktop";
 const only = (entry: Entry) => `${entry.platforms!.join(" and ")} only`;
 
 /** True when a file declares nothing of its own: only imports and re-exports. */

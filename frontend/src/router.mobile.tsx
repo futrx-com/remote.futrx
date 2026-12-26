@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import Remote from "./screens/auth/ui/mobile/screen";
 import { Welcome } from "./screens/auth/ui/mobile/Welcome";
+import ConnectScreen from "./screens/connect/ui/mobile/screen";
 import { AppProviders } from "./core/providers/AppProviders.mobile";
 import { ProjectSettingsProvider } from "./core/providers/ProjectSettingsProvider.mobile";
 import { GlobalSettingsLayout } from "./core/layouts/settings/GlobalSettingsLayout.mobile";
@@ -10,6 +11,7 @@ import type { AuthSlots } from "./core/layouts/workspace/slots.mobile";
 
 const slots: AuthSlots = {
   Welcome,
+  Connect: ConnectScreen,
   workspace: {
     Providers: AppProviders,
     GlobalSettings: GlobalSettingsLayout,

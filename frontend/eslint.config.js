@@ -61,7 +61,7 @@ export default tseslint.config(
         "require",
       ],
       "boundaries/files": [
-        { category: "app-ui", pattern: "src/{main,App}.web.tsx" },
+        { category: "app-ui", pattern: "src/{main,App}.{web,desktop}.tsx" },
       ],
       "boundaries/elements": [
         ...LAYERS.flatMap(layer),

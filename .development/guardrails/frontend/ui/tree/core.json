@@ -46,7 +46,7 @@
       "imports": ["ProjectIcon", "ProjectStatusDot"]
     },
     "chat/WorkspaceActions": {
-      "platforms": ["web", "desktop"],
+      "platforms": ["web"],
       "imports": ["ShortcutButton", "ExtensionSlot"]
     },
     "server/ReleaseNotes": { "imports": ["Markdown"] },

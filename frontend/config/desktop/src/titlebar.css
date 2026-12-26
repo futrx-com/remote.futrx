@@ -1,0 +1,48 @@
+/* The macOS app draws its window buttons over the server's page: the top left
+   84 by 52 pixels are theirs. The app carries these rules itself, so that they
+   work with any server; titlebar.js adds them. */
+html[data-titlebar="overlay"] .codex-sidebar > header.sidebar-expanded {
+  position: relative;
+  padding-top: 3.25rem;
+}
+
+/* The open and close buttons sit at one place beside the window buttons. Only
+   the one that applies is visible. */
+html[data-titlebar="overlay"]
+  .codex-sidebar
+  button[aria-label="Collapse sidebar"],
+html[data-titlebar="overlay"]
+  .codex-sidebar
+  button[aria-label="Expand sidebar"] {
+  position: fixed;
+  top: 0.625rem;
+  left: 5.25rem;
+}
+
+html[data-titlebar="overlay"] .settings-sidebar {
+  padding-top: 3.25rem;
+}
+
+html[data-titlebar="overlay"] .settings-page > .top-chrome {
+  padding-left: 5.25rem;
+}
+
+/* A closed sidebar leaves the window entirely, and the header makes room. */
+@media (min-width: 768px) {
+  html[data-titlebar="overlay"] .drawer-panel[data-collapsed="true"] {
+    margin-left: -292px;
+  }
+
+  html[data-titlebar="overlay"]
+    .codex-sidebar[data-collapsed="true"]
+    ~ .codex-main
+    .top-chrome {
+    padding-left: 8rem;
+  }
+}
+
+@media (max-width: 767px) {
+  html[data-titlebar="overlay"] .codex-main .top-chrome {
+    padding-left: 5.25rem;
+  }
+}

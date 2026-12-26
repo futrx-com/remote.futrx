@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
@@ -16,19 +17,48 @@ import (
 
 // googleLoginHandler runs the Google sign-in round-trip.
 type googleLoginHandler struct {
-	service *service.Service
+	service  *service.Service
+	attempts *browserSignIn
 }
 
-// RegisterRoutes mounts /auth/google/login and /auth/google/callback on mux.
+// RegisterRoutes mounts /auth/google/login and /auth/google/callback on mux,
+// and the routes an app signs in with through another browser.
 func (h *googleLoginHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/auth/google/login", h.login)
 	mux.HandleFunc("/auth/google/callback", h.callback)
+	mux.HandleFunc("POST /auth/google/start", h.start)
+	mux.HandleFunc("POST /auth/google/poll", h.attempts.poll)
+}
+
+// start creates a sign-in attempt, when Google sign-in is configured.
+func (h *googleLoginHandler) start(w http.ResponseWriter, r *http.Request) {
+	if !h.service.GoogleOAuthEnabled() {
+		coretransport.SendErr(w, http.StatusServiceUnavailable, "Google sign-in is not configured on this server.")
+		return
+	}
+	h.attempts.start(w, r)
 }
 
 // login starts Google sign-in: it remembers a safe return_to and a fresh
-// OAuth state in cookies and redirects to Google's consent page.
+// OAuth state in cookies and redirects to Google's consent page. With an
+// app's attempt, it first asks for the attempt's code and carries the attempt
+// in the state cookie.
 func (h *googleLoginHandler) login(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
+	var attempt string
+	switch r.Method {
+	case http.MethodGet:
+		if id := r.URL.Query().Get("attempt"); id != "" {
+			w.Header().Set("Cache-Control", "no-store")
+			h.attempts.confirm(w, id)
+			return
+		}
+	case http.MethodPost:
+		id, ok := h.attempts.submitted(w, r)
+		if !ok {
+			return
+		}
+		attempt = id
+	default:
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
@@ -38,8 +68,13 @@ func (h *googleLoginHandler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state := base64.RawURLEncoding.EncodeToString(stateBytes)
+	cookieState := state
+	if attempt != "" {
+		// The state is base64url, so the dot cannot belong to it.
+		cookieState += "." + attempt
+	}
 	http.SetCookie(w, &http.Cookie{
-		Name: auth.StateCookieName, Value: state,
+		Name: auth.StateCookieName, Value: cookieState,
 		Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 		MaxAge: 600,
 	})
@@ -66,7 +101,11 @@ func (h *googleLoginHandler) login(w http.ResponseWriter, r *http.Request) {
 // to the remembered return_to. Refusals redirect with an error code.
 func (h *googleLoginHandler) callback(w http.ResponseWriter, r *http.Request) {
 	stateCookie, err := r.Cookie(auth.StateCookieName)
-	if err != nil || r.URL.Query().Get("state") != stateCookie.Value {
+	var state, attempt string
+	if err == nil {
+		state, attempt, _ = strings.Cut(stateCookie.Value, ".")
+	}
+	if state == "" || r.URL.Query().Get("state") != state {
 		http.Error(w, "bad oauth state - try logging in again", http.StatusBadRequest)
 		return
 	}
@@ -76,6 +115,10 @@ func (h *googleLoginHandler) callback(w http.ResponseWriter, r *http.Request) {
 	})
 
 	code := r.URL.Query().Get("code")
+	if attempt != "" {
+		h.finishAttempt(w, r, attempt, code)
+		return
+	}
 	if code == "" {
 		http.Error(w, "missing code", http.StatusBadRequest)
 		return
@@ -116,4 +159,26 @@ func (h *googleLoginHandler) callback(w http.ResponseWriter, r *http.Request) {
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 	})
 	http.Redirect(w, r, target, http.StatusFound)
+}
+
+// finishAttempt signs the app's attempt in. The browser that ran the sign-in
+// gets no session of its own.
+func (h *googleLoginHandler) finishAttempt(w http.ResponseWriter, r *http.Request, attempt, code string) {
+	w.Header().Set("Cache-Control", "no-store")
+	if code == "" {
+		h.attempts.finish(attempt, service.LoginResult{})
+		http.Error(w, "Google sign-in was cancelled or failed.", http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	result, err := h.service.CompleteGoogleLogin(ctx, code, localClientIP(r), r.UserAgent())
+	if err != nil {
+		h.attempts.finish(attempt, service.LoginResult{})
+		http.Error(w, "Google sign-in failed. Check that this Google account is invited to this server.", http.StatusUnauthorized)
+		return
+	}
+	h.attempts.finish(attempt, result)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = w.Write([]byte("Google sign-in complete. You can close this tab and return to Remote."))
 }

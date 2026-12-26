@@ -8,6 +8,10 @@
     "build": "npm run build:web",
     "dev:mobile": "node scripts/mobile.mjs start",
     "build:mobile": "node scripts/mobile.mjs export",
+    "dev:desktop": "npm run dev --workspace @remote.futrx/desktop",
+    "build:desktop": "npm run build --workspace @remote.futrx/desktop --",
+    "dev:desktop-ui": "vite --config config/desktop/vite.config.ts",
+    "build:desktop-ui": "npm run typecheck:desktop && vite build --config config/desktop/vite.config.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -22,11 +26,13 @@
     "dev:web": "vite",
     "build:web": "npm run typecheck:web && vite build",
     "typecheck:mobile": "npm run typecheck --workspace @remote.futrx/mobile",
+    "typecheck:desktop": "npm run typecheck --workspace @remote.futrx/desktop",
     "typecheck:web": "tsc --project config/web/tsconfig.json"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
+    "@tauri-apps/api": "^2.13.0",
     "mermaid": "^12.2.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
@@ -54,6 +60,7 @@
     "vitest": "^4.1.12"
   },
   "workspaces": [
+    "config/desktop",
     "config/mobile"
   ]
 }

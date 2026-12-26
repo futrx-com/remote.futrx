@@ -1,6 +1,11 @@
 import { sendHttpRequest } from "@/core/transport/http/http";
 import { requestJson } from "@/core/transport/http/apiRequest";
-import type { GoogleOAuthSettings } from "@/modules/auth/models/auth.ts";
+import type {
+  GoogleOAuthSettings,
+  SignInAttempt,
+  SignInProgress,
+  SignInProvider,
+} from "@/modules/auth/models/auth.ts";
 import type { AuthSession } from "@/modules/auth/models/session.ts";
 import { ApiError } from "@/core/errors/apiError.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
@@ -16,6 +21,7 @@ export async function fetchAuthSession(): Promise<AuthSession> {
       claimed: !!data.claimed,
       localAdminConfigured: !!data.localAdminConfigured,
       googleOAuthEnabled: !!data.googleOAuthEnabled,
+      appleOAuthEnabled: !!data.appleOAuthEnabled,
       googleClientId: data.googleClientId ?? "",
       adminEmail: data.adminEmail ?? "",
       email: data.email ?? "",
@@ -51,6 +57,19 @@ export const twoFactorApi = {
   cancel: async (): Promise<void> => {
     await sendHttpRequest("POST", API_ROUTES.auth2fa.cancel);
   },
+};
+
+// browserSignInApi signs in through another browser: it starts an attempt,
+// the person finishes it there after typing the code, and polling collects
+// the session.
+export const browserSignInApi = {
+  start: (provider: SignInProvider) =>
+    requestPreSessionJson<SignInAttempt>(`/auth/${provider}/start`, undefined),
+  poll: (provider: SignInProvider, { id, secret }: SignInAttempt) =>
+    requestPreSessionJson<SignInProgress>(`/auth/${provider}/poll`, {
+      id,
+      secret,
+    }),
 };
 
 export const googleOAuthApi = {
