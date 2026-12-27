@@ -83,6 +83,7 @@
     button.setAttribute("role", "menuitemradio");
     button.setAttribute("aria-checked", String(account.current));
     const name = account.email || account.server;
+    button.title = `${name} \u2014 ${account.server}`;
     const text = element("span", "remote-account-text");
     text.append(element("span", "", name));
     if (account.email) {
@@ -110,8 +111,28 @@
     return button;
   }
 
-  // The list of accounts, above the page's account button where there is one.
-  async function show() {
+  // Where to draw the list: in place of the account menu it was opened from.
+  // Without one, above the page's account button, or else in the middle.
+  function place(menu) {
+    if (menu) {
+      list.style.left = `${menu.left}px`;
+      list.style.width = `${menu.width}px`;
+      list.style.bottom = `${innerHeight - menu.bottom}px`;
+      return;
+    }
+    const button = [
+      ...document.querySelectorAll('button[aria-label^="Account menu"]'),
+    ]
+      .map((found) => found.getBoundingClientRect())
+      .find((rect) => rect.width && rect.right > 0 && rect.left < innerWidth);
+    list.style.left = button
+      ? `${Math.max(8, Math.min(button.left, innerWidth - 308))}px`
+      : "max(8px, calc(50% - 150px))";
+    if (button) list.style.bottom = `${innerHeight - button.top + 8}px`;
+    else list.style.top = "25vh";
+  }
+
+  async function show(menu) {
     const accounts = await invoke("list_accounts");
     close();
     list = element("div", "remote-accounts");
@@ -129,21 +150,14 @@
         "remove_account",
       ),
     );
-    const anchor = document
-      .querySelector('button[aria-label^="Account menu"]')
-      ?.getBoundingClientRect();
-    list.style.left = anchor
-      ? `${Math.max(8, Math.min(anchor.left, innerWidth - 308))}px`
-      : "max(8px, calc(50% - 150px))";
-    if (anchor) list.style.bottom = `${innerHeight - anchor.top + 8}px`;
-    else list.style.top = "25vh";
+    place(menu);
     document.body.append(list);
     addEventListener("pointerdown", outside, true);
     addEventListener("keydown", keys, true);
     list.querySelector('[aria-checked="true"]')?.focus();
   }
   // The shell opens it too, for a page's own "Switch account".
-  window.__remoteAccounts = () => void show();
+  window.__remoteAccounts = (menu) => void show(menu);
 
   // Adds "Switch account" to the page's account menu, on whatever version of
   // the web app the server runs.
@@ -161,11 +175,13 @@
     item.querySelector("svg")?.parentElement.replaceChildren("\u21c4");
     text.nextElementSibling?.remove();
     item.addEventListener("click", () => {
+      // Read before the menu goes, so that the list can take its place.
+      const at = menu.getBoundingClientRect();
       menu.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
       );
       // After the page's menu has closed, so that it does not close the list.
-      setTimeout(window.__remoteAccounts, 50);
+      setTimeout(window.__remoteAccounts, 50, at);
     });
     // Above "Log out" and the line over it.
     const last = items[items.length - 1];

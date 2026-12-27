@@ -1,6 +1,7 @@
 /* The account list, drawn like the web app's own menus. The colours are the
    page's theme variables; the fallbacks are its dark theme. */
 .remote-accounts {
+  box-sizing: border-box;
   position: fixed;
   z-index: 2147483000;
   display: flex;
