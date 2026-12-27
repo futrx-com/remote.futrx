@@ -72,10 +72,14 @@ func TestWorkspaceUpgradeUsesTheSelectedRelease(t *testing.T) {
 	f := newWorkspaceFixture(t)
 	u := f.upgrade()
 	u.selectedRef = "0.21.0"
+	u.outdatedOnly = true
 	if err := u.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	args := f.upgradeArgs(t)
+	if !strings.Contains(args, "--outdated-only") {
+		t.Fatalf("current containers would be replaced: %s", args)
+	}
 	if !strings.Contains(args, "/migrate --target-version=0.21.0") {
 		t.Fatalf("selected release was not the migration target: %s", args)
 	}

@@ -87,6 +87,7 @@ A published app needs a program: a host backend or a container command.
 - `background`: restart the backend after a server restart or crash.
 - `agentTurns`: let the backend start and read agent turns.
 - `agentTools`: let agents call the backend.
+- `projectDirectory`: opt into [project chat and member lookups](04-backends.md#project-chat-and-member-lookups) on individual backend calls.
 
 The last three default to `false`. See [Backends](04-backends.md).
 

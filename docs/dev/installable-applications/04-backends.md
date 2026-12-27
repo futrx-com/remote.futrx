@@ -65,6 +65,28 @@ Remote sets `Request.Caller` (email, admin flag, permissions), so you can trust 
 
 Anyone who can use the installed copy can call its backend. Set `"backend": { "access": "admin" }` to allow only administrators. Check finer rules with [permissions](05-agents-and-events.md#permissions).
 
+### Project chat and member lookups
+
+Set `backend.projectDirectory` to `true` for a project app. Request only the fields needed for the current call. For example, to validate a chat before linking it to a record, use the running project installation's ID.
+
+```js
+await remote.backend.call("link", {
+  instanceId,
+  query: { remoteChats: chatId },
+  body: { chatId },
+});
+```
+
+| Query | Remote supplies in the Go backend |
+| --- | --- |
+| `remoteChats=list` | `Request.Project.Chats` with IDs and titles in this project |
+| `remoteChats=<id>` | The same slice with one match, empty for an unknown or out-of-project chat |
+| `remoteMembers=list` | `Request.Project.Members` with the project's member emails, subject to `projects.access.manage` |
+
+You can combine the member and chat queries. Remote selects the project from the installation and rechecks access for the current caller. Global copies cannot request lookups. A failed authorization or lookup stops the call before it reaches your backend.
+
+**Validate the returned values on every write.** The client controls both the request body and query and can omit either. Reject a link if `req.Project == nil`, if the submitted ID is empty, or if no returned chat has that exact ID. Check assignments against the returned member list in the same way. An omitted query or disabled capability leaves `req.Project` nil. Lookups return no transcripts, agent sessions or account credentials.
+
 ### Lifecycle and failures
 
 - Stop and uninstall end the process. A new release replaces it on the next call or event.

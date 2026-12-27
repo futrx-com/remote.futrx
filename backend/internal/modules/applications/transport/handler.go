@@ -577,14 +577,14 @@ func sendAppError(w http.ResponseWriter, err error) {
 	case errors.Is(err, applications.ErrPackagesUnavailable),
 		errors.Is(err, applications.ErrMarketplaceUnavailable):
 		coretransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
-	case errors.Is(err, applications.ErrUnknownApplication),
+	case errors.Is(err, applications.ErrAccessInvalid), errors.Is(err, applications.ErrUnknownApplication),
 		errors.Is(err, applications.ErrScope),
 		errors.Is(err, applications.ErrProjectneeded),
 		errors.Is(err, applications.ErrRequiredEnv),
 		errors.Is(err, applications.ErrInvalidEnv),
 		errors.Is(err, applications.ErrPortRange):
 		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, applications.ErrUnavailable):
+	case errors.Is(err, applications.ErrUnavailable), errors.Is(err, applications.ErrProjectAccessUnavailable):
 		coretransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
 	default:
 		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())

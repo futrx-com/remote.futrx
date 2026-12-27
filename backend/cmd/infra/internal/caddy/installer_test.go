@@ -29,7 +29,7 @@ type releaseFixture struct {
 // packageBody is the fake .deb content the checksums describe.
 var packageBody = []byte("verified Caddy package\n")
 
-// ServeHTTP answers the release API and asset downloads.
+// ServeHTTP answers the latest-release redirect, its page and asset downloads.
 func (f *releaseFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.downloads = append(f.downloads, r.URL.Path)
@@ -42,11 +42,16 @@ func (f *releaseFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	checksum := hex.EncodeToString(sum[:])
 	switch {
 	case strings.HasSuffix(r.URL.Path, "/releases/latest"):
-		if f.scenario == "invalid-release" {
-			fmt.Fprint(w, `{"tag_name":"v2.11.7-beta.1"}`)
-		} else {
-			fmt.Fprint(w, `{"tag_name":"v2.11.7"}`)
+		switch f.scenario {
+		case "no-release":
+			fmt.Fprint(w, "no redirect")
+		case "invalid-release":
+			http.Redirect(w, r, "/caddyserver/caddy/releases/tag/v2.11.7-beta.1", http.StatusFound)
+		default:
+			http.Redirect(w, r, "/caddyserver/caddy/releases/tag/v2.11.7", http.StatusFound)
 		}
+	case strings.Contains(r.URL.Path, "/releases/tag/"):
+		fmt.Fprint(w, "release page")
 	case strings.HasSuffix(r.URL.Path, "_checksums.txt"):
 		line := fmt.Sprintf("%s  caddy_2.11.7_linux_%s.deb\n", checksum, f.releaseArch)
 		switch f.scenario {
@@ -120,7 +125,7 @@ func installCaddy(t *testing.T, fixture *releaseFixture, debArch string) (string
 
 	var out bytes.Buffer
 	installer := NewInstaller(runner, host.Console{Out: &out, Err: &out}, apt.New(runner, host.Console{Out: &out, Err: &out}))
-	installer.ReleaseAPI = server.URL + "/repos/caddyserver/caddy/releases/latest"
+	installer.LatestRelease = server.URL + "/caddyserver/caddy/releases/latest"
 	installer.DownloadBase = server.URL + "/caddyserver/caddy/releases/download"
 	installer.Retries = 0
 	err := installer.Install(context.Background())
@@ -156,7 +161,7 @@ func TestInstallEveryArchitecture(t *testing.T) {
 
 func TestInstallRefusesUnverifiedReleases(t *testing.T) {
 	for _, scenario := range []string{
-		"invalid-release", "download-failure", "missing-checksum", "duplicate-checksum",
+		"no-release", "invalid-release", "download-failure", "missing-checksum", "duplicate-checksum",
 		"corrupt-package", "wrong-package", "wrong-version", "wrong-architecture",
 		"install-failure", "installed-version-mismatch",
 	} {

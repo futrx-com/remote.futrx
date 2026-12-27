@@ -24,14 +24,15 @@ func (s hostUpdateSteps) Install(ctx context.Context, options installOptions) er
 	return newInstaller(s.runner, s.console, options, "/").Run(ctx)
 }
 
-// UpgradeWorkspaces recycles project containers onto the base image the
-// convergence just rebuilt, running the selected release's versioned
-// migrations.
-func (s hostUpdateSteps) UpgradeWorkspaces(ctx context.Context, selectedRef string, includeBusy bool) error {
+// UpgradeWorkspaces recycles project containers launched from an older base
+// image recipe, stopping any agent running in them, and runs the selected
+// release's versioned migrations in all.
+func (s hostUpdateSteps) UpgradeWorkspaces(ctx context.Context, selectedRef string) error {
 	upgrade := newWorkspaceUpgrade(s.runner, s.console, s.installDir, envOr(filepath.Join(s.installDir, "data"), "FUTRX_DATA_DIR"))
 	upgrade.selectedRef = selectedRef
 	upgrade.rebake = false
-	upgrade.includeBusy = includeBusy
+	upgrade.outdatedOnly = true
+	upgrade.includeBusy = true
 	return upgrade.Run(ctx)
 }
 

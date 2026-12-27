@@ -12,6 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 )
@@ -50,7 +51,7 @@ func TestUpgradeAllBudgetsEachWorkspaceIncludingAppRestoration(t *testing.T) {
 					}
 					return waitForUpgrade(ctx, duration)
 				}
-				upgraded, skipped, setupFailed, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, false, newProgressWriter(""), nil, restore)
+				upgraded, _, skipped, setupFailed, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, false, newProgressWriter(""), nil, nil, restore)
 				if err != nil || upgraded != tc.wantUpgraded || skipped != 0 || setupFailed != 0 || failed != tc.wantFailed {
 					t.Fatalf("upgradeAll = %d upgraded, %d skipped, %d failed, %v", upgraded, skipped, failed, err)
 				}
@@ -70,7 +71,7 @@ func TestUpgradeAllStopsAfterParentCancellation(t *testing.T) {
 	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, project.Meta) error { return nil }}
 	projects := projectservice.New(newUpgradeTestRepository(3), projectservice.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
 	restore := func(context.Context, string) error { cancel(); return nil }
-	upgraded, skipped, setupFailed, failed, err := upgradeAll(ctx, projects, lifecycle, false, false, newProgressWriter(""), nil, restore)
+	upgraded, _, skipped, setupFailed, failed, err := upgradeAll(ctx, projects, lifecycle, false, false, newProgressWriter(""), nil, nil, restore)
 	if !errors.Is(err, context.Canceled) || upgraded != 1 || skipped != 0 || setupFailed != 0 || failed != 0 {
 		t.Fatalf("upgradeAll = %d upgraded, %d skipped, %d failed, %v", upgraded, skipped, failed, err)
 	}
@@ -91,6 +92,8 @@ type upgradeTestLifecycle struct {
 	projectservice.ContainerLifecycle
 	ensure func(context.Context, project.Meta) error
 	states map[string]projectservice.ContainerState
+	// busy marks every container as running an agent until it is stopped.
+	busy, stopped bool
 }
 
 func (l *upgradeTestLifecycle) State(ctx context.Context, name string) (projectservice.ContainerState, error) {
@@ -98,6 +101,20 @@ func (l *upgradeTestLifecycle) State(ctx context.Context, name string) (projects
 		return state, ctx.Err()
 	}
 	return project.ContainerStateMissing, ctx.Err()
+}
+
+func (l *upgradeTestLifecycle) Busy(context.Context, string) (bool, error) {
+	return l.busy, nil
+}
+
+func (l *upgradeTestLifecycle) Stop(context.Context, string) error {
+	l.busy, l.stopped = false, true
+	return nil
+}
+
+func (l *upgradeTestLifecycle) Delete(_ context.Context, name string) error {
+	delete(l.states, name)
+	return nil
 }
 
 func (l *upgradeTestLifecycle) Ensure(ctx context.Context, meta project.Meta) error {
@@ -221,7 +238,7 @@ func TestUpgradeAllSeparatesSetupRepairFromInfrastructureFailure(t *testing.T) {
 				return nil
 			}
 			path := filepath.Join(t.TempDir(), "progress.json")
-			upgraded, skipped, setupFailed, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, false, newProgressWriter(path), nil, restore)
+			upgraded, _, skipped, setupFailed, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, false, newProgressWriter(path), nil, nil, restore)
 			if err != nil || skipped != 0 || upgraded != tc.wantUpgraded || setupFailed != tc.wantSetupFailed || failed != tc.wantFailed {
 				t.Fatalf("upgradeAll = upgraded=%d skipped=%d setup=%d failed=%d err=%v", upgraded, skipped, setupFailed, failed, err)
 			}
@@ -273,7 +290,7 @@ func TestUpgradeDefersApplicationsUntilSetupRepairIsVerified(t *testing.T) {
 		restored = append(restored, id)
 		return nil
 	}
-	upgraded, skipped, setupFailed, failed, err := upgradeAll(ctx, projects, lifecycle, false, false, newProgressWriter(""), nil, restore)
+	upgraded, _, skipped, setupFailed, failed, err := upgradeAll(ctx, projects, lifecycle, false, false, newProgressWriter(""), nil, nil, restore)
 	if err != nil || upgraded != 2 || skipped != 0 || setupFailed != 1 || failed != 0 || !slices.Equal(restored, []string{"0001"}) {
 		t.Fatalf("upgrade result: upgraded=%d skipped=%d setup=%d failed=%d restored=%v err=%v", upgraded, skipped, setupFailed, failed, restored, err)
 	}
@@ -307,7 +324,7 @@ func TestWorkspaceMigrationRunsBeforeRestorationAndPropagatesFailure(t *testing.
 		return nil
 	}
 	for _, dryRun := range []bool{true, false} {
-		upgraded, _, _, failed, err := upgradeAll(context.Background(), projects, lifecycle, dryRun, false, newProgressWriter(""), migrate, restore)
+		upgraded, _, _, _, failed, err := upgradeAll(context.Background(), projects, lifecycle, dryRun, false, newProgressWriter(""), nil, migrate, restore)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -335,5 +352,97 @@ func TestWorkspaceHookPassesReleaseAndProjectToCommand(t *testing.T) {
 	got, err := os.ReadFile(result)
 	if err != nil || string(got) != "--target-version=0.40.0\n--project-id=abcd\n--container=project-a\n--created-release=0.39.0\n" {
 		t.Fatalf("arguments=%q err=%v", got, err)
+	}
+}
+
+func TestUpgradeKeepsAndMigratesContainersOnTheCurrentRecipe(t *testing.T) {
+	repo := newUpgradeTestRepository(4)
+	repo.metas[2].Status = project.StatusError
+	lifecycle := &upgradeTestLifecycle{
+		ensure: func(context.Context, project.Meta) error { return nil },
+		// 0000 is current, 0001 outdated, 0002 failed, and 0003 has no container.
+		states: map[string]projectservice.ContainerState{
+			"0000": project.ContainerStateRunning, "0001": project.ContainerStateRunning, "0002": project.ContainerStateRunning,
+		},
+	}
+	projects := projectservice.New(repo, projectservice.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
+	current := func(_ context.Context, meta project.Meta) bool { return meta.ID != "0001" }
+	var migrated, restored []string
+	migrate := func(_ context.Context, meta project.Meta) error {
+		migrated = append(migrated, string(meta.ID))
+		return nil
+	}
+	restore := func(_ context.Context, id string) error {
+		restored = append(restored, id)
+		return nil
+	}
+	for _, dryRun := range []bool{true, false} {
+		upgraded, kept, skipped, _, failed, err := upgradeAll(context.Background(), projects, lifecycle, dryRun, false, newProgressWriter(""), current, migrate, restore)
+		if err != nil || upgraded != 3 || kept != 1 || skipped != 0 || failed != 0 {
+			t.Fatalf("dry run %v: %d upgraded, %d kept, %d skipped, %d failed, %v", dryRun, upgraded, kept, skipped, failed, err)
+		}
+		if dryRun && len(migrated)+len(restored) != 0 {
+			t.Fatalf("dry run migrated %v and restored %v", migrated, restored)
+		}
+	}
+	if !slices.Equal(migrated, []string{"0000", "0001", "0002", "0003"}) || !slices.Equal(restored, []string{"0001", "0002", "0003"}) {
+		t.Fatalf("migrated %v, restored %v", migrated, restored)
+	}
+}
+
+func TestUpgradeReportsAFailedMigrationOfAKeptContainer(t *testing.T) {
+	lifecycle := &upgradeTestLifecycle{states: map[string]projectservice.ContainerState{"0000": project.ContainerStateRunning}}
+	projects := projectservice.New(newUpgradeTestRepository(1), projectservice.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
+	current := func(context.Context, project.Meta) bool { return true }
+	migrate := func(context.Context, project.Meta) error { return errors.New("script failed") }
+	_, kept, _, _, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, false, newProgressWriter(""), current, migrate, nil)
+	if err != nil || kept != 0 || failed != 1 {
+		t.Fatalf("%d kept, %d failed, %v", kept, failed, err)
+	}
+}
+
+// labelRunner answers config get with a container's fingerprint label.
+type labelRunner struct {
+	corelxd.Runner
+	label string
+	err   error
+}
+
+func (r labelRunner) Run(_ context.Context, args ...string) (string, error) {
+	if !slices.Equal(args, []string{"config", "get", "project-a", "image.recipe"}) {
+		return "", fmt.Errorf("unexpected command %q", args)
+	}
+	return r.label, r.err
+}
+
+func TestLaunchedFromComparesTheContainerLabel(t *testing.T) {
+	for _, tc := range []struct {
+		runner labelRunner
+		want   bool
+	}{
+		{labelRunner{label: "abc\n"}, true},
+		{labelRunner{label: "old\n"}, false},
+		{labelRunner{label: "\n"}, false},
+		{labelRunner{label: "abc", err: errors.New("exit 1")}, false},
+	} {
+		if got := launchedFrom(tc.runner, "abc")(context.Background(), project.Meta{ContainerName: "project-a"}); got != tc.want {
+			t.Errorf("label %q, error %v: current = %v", tc.runner.label, tc.runner.err, got)
+		}
+	}
+}
+
+func TestUpgradeStopsRunningAgentsOnlyWhenBusyIsIncluded(t *testing.T) {
+	for _, includeBusy := range []bool{false, true} {
+		lifecycle := &upgradeTestLifecycle{
+			states: map[string]projectservice.ContainerState{"0000": project.ContainerStateRunning},
+			busy:   true,
+			ensure: func(context.Context, project.Meta) error { return nil },
+		}
+		projects := projectservice.New(newUpgradeTestRepository(1), projectservice.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
+		restore := func(context.Context, string) error { return nil }
+		upgraded, _, skipped, _, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, includeBusy, newProgressWriter(""), nil, nil, restore)
+		if err != nil || failed != 0 || (upgraded == 1) != includeBusy || (skipped == 1) == includeBusy || lifecycle.stopped != includeBusy {
+			t.Fatalf("includeBusy=%v: %d upgraded, %d skipped, %d failed, stopped=%v, %v", includeBusy, upgraded, skipped, failed, lifecycle.stopped, err)
+		}
 	}
 }

@@ -79,7 +79,10 @@ func (r *imageRecordingRuntime) StopContainer(_ context.Context, containerName s
 	return r.stopResponse.output, r.stopResponse.err
 }
 
-func (r *imageRecordingRuntime) PublishImage(_ context.Context, containerName, alias, description string) (string, error) {
+func (r *imageRecordingRuntime) PublishImage(_ context.Context, containerName, alias, description, fingerprint string) (string, error) {
+	if fingerprint != image.Fingerprint() {
+		return "", errors.New("published without the recipe fingerprint")
+	}
 	r.events = append(r.events, "publish "+containerName+" "+alias+" "+description)
 	return r.publishResponse.output, r.publishResponse.err
 }

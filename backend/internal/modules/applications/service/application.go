@@ -238,6 +238,8 @@ type ApplicationBackend struct {
 	Background bool `json:"background,omitempty"`
 	// AgentTurns permits this backend to request and observe normal agent turns.
 	AgentTurns bool `json:"agentTurns,omitempty"`
+	// ProjectDirectory opts into caller-scoped chat and member lookups.
+	ProjectDirectory bool `json:"projectDirectory,omitempty"`
 	// AgentTools exposes this backend to scoped project-agent calls.
 	AgentTools bool `json:"agentTools,omitempty"`
 	// Access is who may call the backend. Empty means BackendAccessRegistered.

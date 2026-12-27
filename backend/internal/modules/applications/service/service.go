@@ -217,6 +217,7 @@ type Option func(*settings)
 // settings collects what the options supply before New builds the parts of
 // the service from them.
 type settings struct {
+	lookups            projectLookups
 	backendHost        BackendHost
 	packageCatalog     PackageCatalog
 	marketplace        Marketplace
@@ -412,7 +413,7 @@ func New(
 	events := &lifecycleEvents{publisher: config.publisher}
 	gate := newPermissionGate(config.authorizer)
 	gate.now = config.clock
-	backends := &backendRunner{host: config.backendHost, inventory: inv, permissions: gate, audit: config.audit}
+	backends := &backendRunner{lookups: config.lookups, host: config.backendHost, inventory: inv, permissions: gate, audit: config.audit}
 	var runtime *agentRuntime
 	if config.agentDependencies != nil {
 		runtime = newAgentRuntime(config.agentContext, *config.agentDependencies, inv)

@@ -361,7 +361,8 @@ to read its release notes and install the release. Checking for a release never 
 The in-app updater selects the deployment path from the release version:
 patch releases rebuild and restart only the frontend/backend application,
 while major or minor releases also converge host infrastructure, rebuild the
-workspace image, and recycle idle containers.
+workspace image and replace outdated containers when that image changed.
+Every update stops any running agent.
 
 To force a full infrastructure convergence from the server, run:
 
@@ -369,7 +370,7 @@ To force a full infrastructure convergence from the server, run:
 sudo bash /opt/remote.futrx/infra/update.sh
 ```
 
-The full updater preserves project files and provider homes. Coordinate a maintenance window, or use `--skip-workspaces`, when agents are actively running. See [Updates](docs/03-self-hosting/02-updates.md) for details.
+The full updater preserves project files and provider homes. It stops any running agent, so coordinate a maintenance window if people are working. See [Updates](docs/03-self-hosting/02-updates.md) for details.
 
 ## Learn more
 

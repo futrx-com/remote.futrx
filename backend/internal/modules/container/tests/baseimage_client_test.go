@@ -67,9 +67,9 @@ func TestBaseimageClientTranslatesImageOperations(t *testing.T) {
 		{
 			name: "publish image",
 			invoke: func(client *lxdbaseimage.Client) (string, error) {
-				return client.PublishImage(context.Background(), "builder", "remote-base", "base description")
+				return client.PublishImage(context.Background(), "builder", "remote-base", "base description", "abc123")
 			},
-			wantArgs: []string{"publish", "builder", "--alias", "remote-base", "--compression", "none", "description=base description"},
+			wantArgs: []string{"publish", "builder", "--alias", "remote-base", "--compression", "none", "description=base description", "recipe=abc123"},
 		},
 	}
 
