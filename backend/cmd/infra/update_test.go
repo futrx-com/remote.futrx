@@ -61,8 +61,8 @@ func (s *recordedSteps) Install(_ context.Context, options installOptions) error
 }
 
 // UpgradeWorkspaces records the workspace upgrade.
-func (s *recordedSteps) UpgradeWorkspaces(_ context.Context, ref string, includeBusy bool) error {
-	s.calls = append(s.calls, "workspaces "+ref+" busy="+map[bool]string{true: "yes", false: "no"}[includeBusy]+"@"+s.phase())
+func (s *recordedSteps) UpgradeWorkspaces(_ context.Context, ref string) error {
+	s.calls = append(s.calls, "workspaces "+ref+"@"+s.phase())
 	return nil
 }
 
@@ -147,14 +147,14 @@ func TestUpdateApplicationKindDefaultsToTheLatestRelease(t *testing.T) {
 
 func TestUpdateConvergesAMinorReleaseAndRecyclesWorkspaces(t *testing.T) {
 	f := newUpdateFixture(t)
-	u, out, _ := f.updater(t, updateOptions{includeBusy: true})
+	u, out, _ := f.updater(t, updateOptions{})
 	if err := u.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(f.selector.requested, []string{"0.5.0"}) {
 		t.Fatalf("selections = %v, want the classified latest release", f.selector.requested)
 	}
-	want := []string{"install@host-convergence", "workspaces 0.5.0 busy=yes@workspace-migration"}
+	want := []string{"install@host-convergence", "workspaces 0.5.0@workspace-migration"}
 	if !slices.Equal(f.steps.calls, want) {
 		t.Fatalf("calls = %v, want %v", f.steps.calls, want)
 	}

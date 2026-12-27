@@ -5,9 +5,9 @@
 # `remote-infra update --kind=infrastructure`, which selects the release
 # (--ref, or the latest release tag), hands over to that release's own
 # remote-infra when the selection moves the checkout, converges the host like
-# install.sh, rebuilds the base image and recycles eligible workspaces onto it.
-# Workspace replacement is disruptive; use --skip-workspaces to leave project
-# containers untouched.
+# install.sh, rebuilds the base image and recycles outdated workspaces onto it.
+# Updating stops any running agent; use --skip-workspaces to leave project
+# containers untouched. --include-busy only matters to older releases.
 #
 # Usage:
 #   sudo bash /opt/remote.futrx/infra/update.sh [hostname] [--ref=<release-tag>]

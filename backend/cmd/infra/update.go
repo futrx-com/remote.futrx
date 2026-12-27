@@ -57,7 +57,8 @@ type updateOptions struct {
 	// kind is release.KindApplication or release.KindInfrastructure; empty
 	// classifies the update from the installed and target versions.
 	kind string
-	// includeBusy also recycles workspaces with an active agent process.
+	// includeBusy is only passed on to older releases, which skip workspaces
+	// with an active agent process without it. This release always stops them.
 	includeBusy bool
 	// skipWorkspaces keeps the existing base image and project containers.
 	skipWorkspaces bool
@@ -78,8 +79,9 @@ type releaseSelector interface {
 type updateSteps interface {
 	// Install converges the host like remote-infra install.
 	Install(ctx context.Context, options installOptions) error
-	// UpgradeWorkspaces recycles project containers onto the current image.
-	UpgradeWorkspaces(ctx context.Context, selectedRef string, includeBusy bool) error
+	// UpgradeWorkspaces recycles project containers onto the current image,
+	// stopping any agent running in them.
+	UpgradeWorkspaces(ctx context.Context, selectedRef string) error
 	// DeployApplication deploys an application-only release.
 	DeployApplication(ctx context.Context, ref string) error
 }
@@ -91,8 +93,8 @@ Updates an installed host. The application kind deploys the frontend and
 backend of a release in the installed MAJOR.MINOR line. The infrastructure
 kind selects the release, hands over to its own remote-infra when that moves
 the checkout, converges host dependencies and configuration like install,
-and, when the base image recipe changed, rebuilds it and recycles eligible
-workspaces onto it. A release
+and, when the base image recipe changed, rebuilds it and recycles outdated
+workspaces onto it. Updating stops any running agent. A release
 that predates remote-infra (0.47.0 or earlier) is handed to its own
 infra/update.sh instead.
 
@@ -100,7 +102,7 @@ Flags:
   --ref=<ref>        release tag (or QA ref) to update to; default: latest release
   --kind=<kind>      application or infrastructure; default: classified from the
                      installed and target versions
-  --include-busy     also recycle workspaces with an active agent process
+  --include-busy     accepted for older releases; agents are always stopped
   --skip-workspaces  keep the existing base image and project containers
   --selected         the checkout is already at --ref
 
@@ -297,7 +299,7 @@ func (u updater) converge(ctx context.Context, ref string) error {
 			return err
 		}
 		u.progress.Write("workspace-migration", "Preparing workspace migration")
-		if err := u.steps.UpgradeWorkspaces(ctx, ref, u.options.includeBusy); err != nil {
+		if err := u.steps.UpgradeWorkspaces(ctx, ref); err != nil {
 			return err
 		}
 	}

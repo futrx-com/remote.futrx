@@ -25,11 +25,6 @@ import (
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 )
 
-const (
-	busyGrace = 30 * time.Second
-	busyPoll  = 2 * time.Second
-)
-
 func main() {
 	dryRun := flag.Bool("dry-run", false, "show the project upgrade plan without changing containers")
 	includeBusy := flag.Bool("include-busy", false, "stop and replace containers with active agent processes")
@@ -86,24 +81,6 @@ func launchedFrom(lxc corelxd.Runner, fingerprint string) func(context.Context, 
 	return func(ctx context.Context, meta project.Meta) bool {
 		out, err := lxc.Run(ctx, "config", "get", meta.ContainerName, containerimage.ContainerFingerprintKey)
 		return err == nil && strings.TrimSpace(out) == fingerprint
-	}
-}
-
-// staysBusy reports whether the container is still busy after busyGrace. Remote
-// checks each project's apps when it starts, which looks like an agent run, and
-// an update that kept the base image gets here seconds after that restart.
-func staysBusy(ctx context.Context, lifecycle projectservice.ContainerLifecycle, container string) (bool, error) {
-	deadline := time.Now().Add(busyGrace)
-	for {
-		busy, err := lifecycle.Busy(ctx, container)
-		if err != nil || !busy || !time.Now().Before(deadline) {
-			return busy, err
-		}
-		select {
-		case <-ctx.Done():
-			return false, ctx.Err()
-		case <-time.After(busyPoll):
-		}
 	}
 }
 
@@ -171,8 +148,8 @@ func upgradeAll(
 			continue
 		}
 		busy := false
-		if state != project.ContainerStateMissing {
-			busy, err = staysBusy(workspaceCtx, lifecycle, meta.ContainerName)
+		if state != project.ContainerStateMissing && !includeBusy {
+			busy, err = lifecycle.Busy(workspaceCtx, meta.ContainerName)
 			if err != nil {
 				cancel()
 				failed++
@@ -180,7 +157,7 @@ func upgradeAll(
 				continue
 			}
 		}
-		if busy && !includeBusy {
+		if busy {
 			cancel()
 			skipped++
 			log.Printf("SKIP %s: active agent process", meta.Slug)

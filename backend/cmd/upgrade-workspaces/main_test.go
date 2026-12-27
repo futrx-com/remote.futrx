@@ -92,8 +92,8 @@ type upgradeTestLifecycle struct {
 	projectservice.ContainerLifecycle
 	ensure func(context.Context, project.Meta) error
 	states map[string]projectservice.ContainerState
-	// busyUntil is when every container becomes idle.
-	busyUntil time.Time
+	// busy marks every container as running an agent until it is stopped.
+	busy, stopped bool
 }
 
 func (l *upgradeTestLifecycle) State(ctx context.Context, name string) (projectservice.ContainerState, error) {
@@ -104,7 +104,12 @@ func (l *upgradeTestLifecycle) State(ctx context.Context, name string) (projects
 }
 
 func (l *upgradeTestLifecycle) Busy(context.Context, string) (bool, error) {
-	return time.Now().Before(l.busyUntil), nil
+	return l.busy, nil
+}
+
+func (l *upgradeTestLifecycle) Stop(context.Context, string) error {
+	l.busy, l.stopped = false, true
+	return nil
 }
 
 func (l *upgradeTestLifecycle) Delete(_ context.Context, name string) error {
@@ -426,25 +431,18 @@ func TestLaunchedFromComparesTheContainerLabel(t *testing.T) {
 	}
 }
 
-func TestUpgradeWaitsOutStartupChecksButSkipsARunningAgent(t *testing.T) {
-	for _, tc := range []struct {
-		busy                  time.Duration
-		wantKept, wantSkipped int
-	}{
-		{20 * time.Second, 1, 0},
-		{time.Hour, 0, 1},
-	} {
-		synctest.Test(t, func(t *testing.T) {
-			lifecycle := &upgradeTestLifecycle{
-				states:    map[string]projectservice.ContainerState{"0000": project.ContainerStateRunning},
-				busyUntil: time.Now().Add(tc.busy),
-			}
-			projects := projectservice.New(newUpgradeTestRepository(1), projectservice.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
-			current := func(context.Context, project.Meta) bool { return true }
-			_, kept, skipped, _, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, false, newProgressWriter(""), current, nil, nil)
-			if err != nil || kept != tc.wantKept || skipped != tc.wantSkipped || failed != 0 {
-				t.Fatalf("busy for %v: %d kept, %d skipped, %d failed, %v", tc.busy, kept, skipped, failed, err)
-			}
-		})
+func TestUpgradeStopsRunningAgentsOnlyWhenBusyIsIncluded(t *testing.T) {
+	for _, includeBusy := range []bool{false, true} {
+		lifecycle := &upgradeTestLifecycle{
+			states: map[string]projectservice.ContainerState{"0000": project.ContainerStateRunning},
+			busy:   true,
+			ensure: func(context.Context, project.Meta) error { return nil },
+		}
+		projects := projectservice.New(newUpgradeTestRepository(1), projectservice.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
+		restore := func(context.Context, string) error { return nil }
+		upgraded, _, skipped, _, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, includeBusy, newProgressWriter(""), nil, nil, restore)
+		if err != nil || failed != 0 || (upgraded == 1) != includeBusy || (skipped == 1) == includeBusy || lifecycle.stopped != includeBusy {
+			t.Fatalf("includeBusy=%v: %d upgraded, %d skipped, %d failed, stopped=%v, %v", includeBusy, upgraded, skipped, failed, lifecycle.stopped, err)
+		}
 	}
 }

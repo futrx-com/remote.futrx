@@ -123,10 +123,10 @@ export function UpdatesSettings({
             {infrastructureUpdate ? (
               <>
                 This release crosses a major or minor version boundary. It
-                converges the host, rebuilds the application and base image, and
-                recycles idle project containers. Containers with a running
-                agent are skipped. Expect a few minutes where the app is
-                unreachable.
+                converges the host and rebuilds the application. If the base
+                image changed, it also rebuilds that image and replaces the
+                project containers made from the old one. Expect a few minutes
+                where the app is unreachable.
               </>
             ) : (
               <>
@@ -136,6 +136,9 @@ export function UpdatesSettings({
                 while the service restarts.
               </>
             )}
+          </Span>
+          <Span className="mt-2 text-[12.5px] leading-relaxed text-accent-yellow">
+            Updating stops any running agent.
           </Span>
           <Button
             onClick={() => void onApply(latestTag)}
