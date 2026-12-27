@@ -23,7 +23,7 @@ The web app asks `useDesktop().isDesktop` when it has to behave differently: ale
 
 ## Accounts
 
-**Switch account** in the account menu, and the **Accounts** menu (Ctrl or ⌘ with 1-9), list the accounts, add one and remove the shown one. The app adds the account menu entry itself ([accounts.js](../../frontend/config/desktop/src/accounts.js)), so it works with any server. It finds that menu by its "Account menu for …" label: check the app when renaming it.
+**Switch account** in the account menu, and the **Accounts** menu (Ctrl or ⌘ with 1-9), list the accounts, add one and remove the shown one. The first opens a list on the page, drawn with the page's theme ([accounts.css](../../frontend/config/desktop/src/accounts.css)). The app adds the account menu entry itself ([accounts.js](../../frontend/config/desktop/src/accounts.js)), so it works with any server. It finds that menu by its "Account menu for …" label: check the app when renaming it.
 
 Every account has its own window and cookie store. They all stay loaded, so switching is immediate and alerts arrive from each. Two accounts on one server can both be signed in, except on macOS before 14, where they share cookies. In full screen, each account has its own space.
 
@@ -31,9 +31,9 @@ Every account has its own window and cookie store. They all stay loaded, so swit
 
 ## What a server's page may do
 
-The page gets five commands, listed in `src/window.rs`: show a notification, set the unread badge, open a web or mail link in the system browser, name its account by email, and open the account switcher. It gets no access to files or processes. Installed applications run in the same page, so they can call these too.
+The page gets nine commands, listed in `src/window.rs`: show a notification, set the unread badge, open a web or mail link in the system browser, name its account by email, and open, read and use the account list. It gets no access to files or processes. Installed applications run in the same page, so they can call these too.
 
-The grant covers one origin in one account's window, and a window never moves to another server. The connect screen's own commands are limited to the bundled page. The switcher is a native menu, so a page cannot read the other accounts.
+The grant covers one origin in one account's window, and a window never moves to another server. The connect screen's own commands are limited to the bundled page. For its account list, a server's page and the applications in it can read every account's server and email, and can switch accounts. Removing one is confirmed in a dialog the page cannot answer.
 
 On Linux, Tauri cannot tell an embedded frame's request from its window's. Frames are not given the key that commands require, but do not add a command that would be harmful if one reached it.
 

@@ -1,0 +1,142 @@
+/* The account list, drawn like the web app's own menus. The colours are the
+   page's theme variables; the fallbacks are its dark theme. */
+.remote-accounts {
+  position: fixed;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 80px);
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--line, rgb(255 255 255 / 0.065));
+  border-radius: 12px;
+  background: rgb(var(--bg-raised-rgb, 34 36 41));
+  color: rgb(var(--fg, 222 225 230));
+  box-shadow: var(--shadow-pop, 0 12px 32px -8px rgb(0 0 0 / 0.8));
+  font-size: 13px;
+  animation: remote-accounts-in 0.13s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.remote-accounts-title {
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 32px;
+  color: rgb(var(--fg-subtle, 149 156 168));
+}
+
+.remote-accounts button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.remote-accounts button:hover,
+.remote-accounts button:focus-visible {
+  background: var(--tint-strong, rgb(255 255 255 / 0.07));
+}
+
+.remote-accounts button.remote-account {
+  height: 46px;
+}
+
+.remote-accounts button[aria-checked="true"] {
+  background: var(--tint-active, rgb(255 255 255 / 0.09));
+}
+
+.remote-account-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--tint-active, rgb(255 255 255 / 0.09));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.remote-account-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.remote-account-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-account-server {
+  font-size: 11.5px;
+  color: rgb(var(--fg-subtle, 149 156 168));
+}
+
+.remote-account-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: rgb(var(--fg-subtle, 149 156 168));
+}
+
+.remote-accounts svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.remote-account-end svg {
+  color: rgb(var(--accent-green, 123 216 143));
+}
+
+.remote-accounts button.remote-account-action svg {
+  margin: 0 7px;
+  opacity: 0.8;
+}
+
+.remote-accounts button.remote-account-remove {
+  color: rgb(var(--accent-red, 255 128 120));
+}
+
+.remote-accounts-line {
+  flex: none;
+  height: 1px;
+  margin: 4px;
+  background: var(--line, rgb(255 255 255 / 0.065));
+}
+
+@keyframes remote-accounts-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .remote-accounts {
+    animation: none;
+  }
+}

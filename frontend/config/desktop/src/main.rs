@@ -56,6 +56,10 @@ fn main() {
             commands::open_external,
             commands::change_server,
             commands::account_email,
+            commands::list_accounts,
+            commands::switch_account,
+            commands::add_account,
+            commands::remove_account,
         ])
         .setup(|app| {
             updates::install(app.handle())?;

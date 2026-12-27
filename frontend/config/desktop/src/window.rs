@@ -16,8 +16,12 @@ use tauri_plugin_opener::OpenerExt;
 use crate::{accounts, server, shell};
 
 /// Everything the server's page may ask of this computer.
-const REMOTE_PERMISSIONS: [&str; 5] = [
+const REMOTE_PERMISSIONS: [&str; 9] = [
     "allow-account-email",
+    "allow-list-accounts",
+    "allow-switch-account",
+    "allow-add-account",
+    "allow-remove-account",
     "allow-notify",
     "allow-set-badge",
     "allow-open-external",
@@ -54,7 +58,12 @@ const POPUP_SCRIPT: &str = concat!(
 const RESUME_SCRIPT: &str = include_str!("resume.js");
 
 /// Adds "Switch account" to the server's page and reports who is signed in.
-const ACCOUNTS_SCRIPT: &str = include_str!("accounts.js");
+const ACCOUNTS_SCRIPT: &str = concat!(
+    "const ACCOUNTS_CSS = `",
+    include_str!("accounts.css"),
+    "`;",
+    include_str!("accounts.js")
+);
 
 /// Creates account `id`'s window on the bundled connect screen, which takes it
 /// to the account's server if there is one.

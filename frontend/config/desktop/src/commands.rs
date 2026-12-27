@@ -5,7 +5,7 @@
 use tauri::{AppHandle, Manager, Url, WebviewWindow};
 use tauri_plugin_notification::NotificationExt;
 
-use crate::{server, shell, window};
+use crate::{accounts, server, shell, window};
 
 /// Long alerts are cut by the system anyway.
 const MAX_TEXT: usize = 500;
@@ -61,9 +61,34 @@ pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Offers the other accounts. Named for the one server the app once had, which
-/// servers' pages may still ask for.
+/// Opens the page's account list. Named for the one server the app once had,
+/// which servers' pages may still ask for.
 #[tauri::command]
 pub fn change_server(window: WebviewWindow) -> Result<(), String> {
-    shell::choose_account(&window).map_err(|error| error.to_string())
+    window
+        .eval("window.__remoteAccounts?.()")
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn list_accounts(window: WebviewWindow) -> Vec<shell::Listed> {
+    shell::list(window.app_handle(), window.label())
+}
+
+// Async, as these show and create windows.
+
+#[tauri::command]
+pub async fn switch_account(app: AppHandle, id: u32) {
+    shell::switch(&app, &accounts::label(id));
+}
+
+#[tauri::command]
+pub async fn add_account(app: AppHandle) -> Result<(), String> {
+    shell::add_account(&app).map_err(|error| error.to_string())
+}
+
+/// Asks first, in a dialog the page cannot answer.
+#[tauri::command]
+pub async fn remove_account(app: AppHandle) {
+    shell::confirm_removal(&app);
 }

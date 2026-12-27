@@ -9,6 +9,10 @@ fn main() {
         "open_external",
         "change_server",
         "account_email",
+        "list_accounts",
+        "switch_account",
+        "add_account",
+        "remove_account",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to run the Tauri build script");

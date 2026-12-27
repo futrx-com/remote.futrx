@@ -20,12 +20,17 @@ pub struct Account {
 }
 
 impl Account {
-    /// What the menus call it.
-    pub fn name(&self) -> String {
-        let host = Url::parse(&self.server)
+    /// The server's name, without the scheme.
+    pub fn host(&self) -> String {
+        Url::parse(&self.server)
             .ok()
             .and_then(|url| url.host_str().map(str::to_string))
-            .unwrap_or_else(|| self.server.clone());
+            .unwrap_or_else(|| self.server.clone())
+    }
+
+    /// What the menus call it.
+    pub fn name(&self) -> String {
+        let host = self.host();
         match &self.email {
             Some(email) => format!("{email} — {host}"),
             None => host,

@@ -194,16 +194,33 @@ pub fn back(app: &AppHandle) {
     }
 }
 
-/// Shows the accounts at the pointer.
-pub fn choose_account(window: &WebviewWindow) -> tauri::Result<()> {
-    let app = window.app_handle();
-    let menu = Menu::new(app)?;
-    add_accounts(app, &menu)?;
-    window.popup_menu(&menu)
+/// What the page's account list shows of one account.
+#[derive(serde::Serialize)]
+pub struct Listed {
+    id: u32,
+    server: String,
+    email: Option<String>,
+    current: bool,
+}
+
+/// The accounts, marking the one of the window called `label`.
+pub fn list(app: &AppHandle, label: &str) -> Vec<Listed> {
+    let state = app.state::<State>();
+    let accounts = state.accounts.lock().unwrap();
+    accounts
+        .list
+        .iter()
+        .map(|account| Listed {
+            id: account.id,
+            server: account.host(),
+            email: account.email.clone(),
+            current: accounts::label(account.id) == label,
+        })
+        .collect()
 }
 
 /// Asks, then signs the shown account out of this computer and forgets it.
-fn confirm_removal(app: &AppHandle) {
+pub fn confirm_removal(app: &AppHandle) {
     let label = shown(app);
     let Some(name) = accounts::id(&label).and_then(|id| {
         let state = app.state::<State>();
