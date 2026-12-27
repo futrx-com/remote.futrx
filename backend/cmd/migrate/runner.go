@@ -73,12 +73,22 @@ func (r *Runner) Apply(ctx context.Context, projectID, containerName, createdVer
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return fmt.Errorf("lock workspace migrations for %s: %w", projectID, err)
 	}
+	running := false
 	for _, m := range pending {
 		receipt := filepath.Join(dir, m.id+".done")
 		if _, err := os.Stat(receipt); err == nil {
 			continue
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
+		}
+		// The updater keeps a stopped container stopped unless it has work here.
+		if !running {
+			stop, err := r.start(ctx, containerName)
+			if err != nil {
+				return err
+			}
+			defer stop()
+			running = true
 		}
 		// Scripts must be retry-safe: a process can exit after the script
 		// succeeds but before the host records that fact.
@@ -92,4 +102,20 @@ func (r *Runner) Apply(ctx context.Context, projectID, containerName, createdVer
 		}
 	}
 	return nil
+}
+
+// start makes sure the container runs and returns a function that stops it
+// again if it was stopped.
+func (r *Runner) start(ctx context.Context, containerName string) (stop func(), err error) {
+	out, err := r.container.Run(ctx, "list", "^"+containerName+"$", "--format=csv", "--columns=s")
+	if err != nil {
+		return nil, fmt.Errorf("read state of %s: %w: %s", containerName, err, strings.TrimSpace(out))
+	}
+	if strings.TrimSpace(out) != "STOPPED" {
+		return func() {}, nil
+	}
+	if out, err := r.container.Run(ctx, "start", containerName); err != nil {
+		return nil, fmt.Errorf("start %s: %w: %s", containerName, err, strings.TrimSpace(out))
+	}
+	return func() { _, _ = r.container.Run(context.WithoutCancel(ctx), "stop", containerName) }, nil
 }

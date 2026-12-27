@@ -7,6 +7,15 @@ const (
 	// default.
 	Alias = "futrx-remote-dev-base"
 
+	// FingerprintProperty is the image property that holds the Fingerprint the
+	// image was built from. LXD copies image properties onto every container
+	// launched from the image, as ContainerFingerprintKey.
+	FingerprintProperty = "recipe"
+
+	// ContainerFingerprintKey is a container's config key for the fingerprint
+	// of the image it was launched from.
+	ContainerFingerprintKey = "image." + FingerprintProperty
+
 	// SourceImage is the upstream image used as the builder rootfs when
 	// (re)building Alias.
 	SourceImage = "ubuntu:24.04"

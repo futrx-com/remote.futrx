@@ -91,7 +91,8 @@ Updates an installed host. The application kind deploys the frontend and
 backend of a release in the installed MAJOR.MINOR line. The infrastructure
 kind selects the release, hands over to its own remote-infra when that moves
 the checkout, converges host dependencies and configuration like install,
-rebuilds the base image and recycles eligible workspaces onto it. A release
+and, when the base image recipe changed, rebuilds it and recycles eligible
+workspaces onto it. A release
 that predates remote-infra (0.47.0 or earlier) is handed to its own
 infra/update.sh instead.
 
@@ -288,9 +289,10 @@ func (u updater) converge(ctx context.Context, ref string) error {
 		}
 		u.progress.Write("finishing", "Finishing the infrastructure update")
 	} else {
-		// The base image is rebuilt once by the convergence, after the new
-		// backend is built; the workspace upgrade only recycles containers.
-		u.progress.Write("host-convergence", "Converging the host and rebuilding the workspace image")
+		// The convergence rebuilds the base image when its recipe changed,
+		// after the new backend is built; the workspace upgrade only recycles
+		// containers launched from an older recipe.
+		u.progress.Write("host-convergence", "Converging the host and the workspace image")
 		if err := u.steps.Install(ctx, install); err != nil {
 			return err
 		}

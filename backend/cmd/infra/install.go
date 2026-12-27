@@ -26,6 +26,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/sshd"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/swap"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/systemd"
+	containerimage "github.com/futrx-com/remote.futrx.com/internal/modules/container/service/image"
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
 )
 
@@ -88,7 +89,7 @@ type installOptions struct {
 	googleClientSecret string
 	// skipDNSCheck skips the public DNS check.
 	skipDNSCheck bool
-	// rebuildBaseImage rebuilds the base image even when it is published.
+	// rebuildBaseImage rebuilds a published base image whose recipe changed.
 	rebuildBaseImage bool
 	// selected means the checkout is already at checkoutRef, so no release
 	// is selected and no hand-off happens.
@@ -137,7 +138,7 @@ Options:
   --google-client-id=<id>    enable Google sign-in; the secret comes from
                              FUTRX_GOOGLE_CLIENT_SECRET
   --skip-dns-check           skip the public DNS check
-  --rebuild-base-image       rebuild the base image even when published
+  --rebuild-base-image       rebuild a published base image if its recipe changed
   --selected                 the checkout is already at --checkout-ref
 
 --selected is a cross-release contract: an older remote-infra execs a newer
@@ -743,7 +744,8 @@ func (i *installer) rollbackLegacyService(ctx context.Context, binary string, le
 }
 
 // ensureBaseImage builds the LXD image every project container launches
-// from, unless it is already published and no rebuild was requested.
+// from, unless it is already published and either no rebuild was requested or
+// it was built from this release's recipe.
 func (i *installer) ensureBaseImage(ctx context.Context) error {
 	i.console.Step("Base image: %s", baseImageAlias)
 	if _, err := i.runner.LookPath("lxc"); err != nil {
@@ -768,7 +770,12 @@ func (i *installer) ensureBaseImage(ctx context.Context) error {
 	}
 	var args []string
 	if i.options.rebuildBaseImage {
-		i.console.Warn("Base image rebuild requested — rebuilding from scratch")
+		fingerprint, err := i.runner.Output(ctx, host.Cmd("lxc", "image", "get-property", baseImageAlias, containerimage.FingerprintProperty))
+		if err == nil && strings.TrimSpace(fingerprint) == containerimage.Fingerprint() {
+			i.console.OK("%s already matches this release's recipe — skipping build", baseImageAlias)
+			return nil
+		}
+		i.console.Warn("Base image recipe changed or unknown — rebuilding from scratch")
 		args = append(args, "-overwrite")
 	}
 	i.console.Step("Running cmd/build-base-image (the first build can take up to 10 minutes)")

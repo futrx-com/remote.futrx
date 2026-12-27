@@ -6,6 +6,7 @@ import (
 	"context"
 
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/container/service/image"
 )
 
 // Client is the command adapter for the base-image application workflow.
@@ -45,12 +46,13 @@ func (c *Client) StopContainer(ctx context.Context, containerName string) (strin
 }
 
 // PublishImage publishes the stopped containerName as an uncompressed image
-// under alias with the given description.
+// under alias with the given description and recipe fingerprint.
 func (c *Client) PublishImage(
 	ctx context.Context,
 	containerName,
 	alias,
-	description string,
+	description,
+	fingerprint string,
 ) (string, error) {
 	// --compression none: LXD's default gzip pack of the multi-GB rootfs is
 	// far slower than the publish timeout on single-vCPU hosts, killing the
@@ -67,5 +69,6 @@ func (c *Client) PublishImage(
 		"--compression",
 		"none",
 		"description="+description,
+		image.FingerprintProperty+"="+fingerprint,
 	)
 }
