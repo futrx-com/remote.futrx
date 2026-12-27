@@ -45,6 +45,8 @@ type workspaceUpgrade struct {
 	dryRun bool
 	// rebake rebuilds the base image first.
 	rebake bool
+	// outdatedOnly keeps containers launched from the current image recipe.
+	outdatedOnly bool
 	// includeBusy also replaces containers with an active agent.
 	includeBusy bool
 	// targetVersion runs versioned migrations through this release.
@@ -57,8 +59,8 @@ const workspacesUsage = `Usage: sudo /opt/remote.futrx/backend/remote-infra upgr
 Rebakes futrx-remote-dev-base and replaces every eligible project container
 with one launched from it. Workspace files survive; anything installed in a
 container's root filesystem outside /workspace is lost, and an executable
-/workspace/setup.sh is replayed afterwards. An infrastructure update runs this
-itself, after rebuilding the base image.
+/workspace/setup.sh is replayed afterwards. An infrastructure update does this
+itself, but only for an image and containers whose recipe changed.
 
 Flags:
   --dry-run                show what would happen, change nothing
@@ -201,6 +203,9 @@ func (u workspaceUpgrade) replaceContainers(ctx context.Context) error {
 	var args []string
 	if u.dryRun {
 		args = append(args, "--dry-run")
+	}
+	if u.outdatedOnly {
+		args = append(args, "--outdated-only")
 	}
 	if u.includeBusy {
 		args = append(args, "--include-busy")

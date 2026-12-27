@@ -86,7 +86,9 @@ each CLI, and those can change without a note. Check them directly:
 5. Deploy to QA with the full updater from a pushed ref, `npm run
 qa:update -- <ref>`: it installs the host's CLIs. `deploy-local` and
    `deploy-app` only update project containers, which install the new pin on
-   their next run.
+   their next run. A CLI pin alone never rebuilds the base image or replaces
+   containers. They only move up to a newer pin, so to go back to an older
+   one also run `remote-infra upgrade-workspaces` on the server.
 6. On QA, with the updated CLI, check:
    - a new chat: a turn with a tool call, then a second turn (resume);
    - plan mode, and stopping a turn;
@@ -107,8 +109,9 @@ qa:update -- <ref>`: it installs the host's CLIs. `deploy-local` and
 3. With that Node, run the frontend's `npm ci`, `npm test`, and `npm run
 build`, and the backend tests.
 4. Deploy with the full updater, `npm run qa:update -- <ref>`. It upgrades
-   the host's Node, rebuilds the base image, and replaces idle project
-   containers. A container that was busy keeps its Node until it is replaced;
+   the host's Node, rebuilds the base image because its recipe changed, and
+   replaces idle project containers. A container that was busy keeps its Node
+   until it is replaced;
    installing Kimi there, which runs the base image recipe, also upgrades it.
 5. On QA, check `node --version` on the host and in a replaced container, a
    Kimi chat, and the web app.

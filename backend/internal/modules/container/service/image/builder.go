@@ -27,7 +27,7 @@ type Runtime interface {
 	LaunchContainer(ctx context.Context, sourceImage, containerName string) (string, error)
 	ExecuteScript(ctx context.Context, containerName, script string) (string, error)
 	StopContainer(ctx context.Context, containerName string) (string, error)
-	PublishImage(ctx context.Context, containerName, alias, description string) (string, error)
+	PublishImage(ctx context.Context, containerName, alias, description, fingerprint string) (string, error)
 }
 
 // ProfileSource supplies immutable snapshots for recipe generation.
@@ -230,6 +230,7 @@ func (b *Builder) Build(ctx context.Context, alias string) error {
 			baseImageBuilderName,
 			alias,
 			description(profiles),
+			Fingerprint(),
 		)
 	})
 	if err != nil {

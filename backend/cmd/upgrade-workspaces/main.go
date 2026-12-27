@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"strings"
 	"syscall"
 	"time"
 
@@ -18,14 +19,21 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
+	containerimage "github.com/futrx-com/remote.futrx.com/internal/modules/container/service/image"
 	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/builtin"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 )
 
+const (
+	busyGrace = 30 * time.Second
+	busyPoll  = 2 * time.Second
+)
+
 func main() {
 	dryRun := flag.Bool("dry-run", false, "show the project upgrade plan without changing containers")
 	includeBusy := flag.Bool("include-busy", false, "stop and replace containers with active agent processes")
+	outdatedOnly := flag.Bool("outdated-only", false, "keep containers launched from the current base image recipe")
 	progressFile := flag.String("progress-file", "", "atomically publish structured workspace-upgrade progress")
 	flag.Usage = func() {
 		fmt.Fprintln(flag.CommandLine.Output(), "Usage: upgrade-workspaces [flags] [-- command [args...]]")
@@ -46,14 +54,19 @@ func main() {
 		log.Fatalf("init services: %v", err)
 	}
 
+	var current func(context.Context, project.Meta) bool
+	if *outdatedOnly {
+		current = launchedFrom(lxcClient, containerimage.Fingerprint())
+	}
 	progress := newProgressWriter(*progressFile)
-	upgraded, skipped, setupFailed, failed, err := upgradeAll(
+	upgraded, kept, skipped, setupFailed, failed, err := upgradeAll(
 		context.Background(),
 		services.Projects,
 		containerStack.Lifecycle,
 		*dryRun,
 		*includeBusy,
 		progress,
+		current,
 		workspaceHook(flag.Args()),
 		services.Applications.RestoreProject,
 	)
@@ -61,9 +74,36 @@ func main() {
 		log.Fatalf("upgrade workspaces: %v", err)
 	}
 
-	fmt.Printf("workspace upgrade: %d upgraded, %d busy skipped, %d need setup repair, %d failed\n", upgraded, skipped, setupFailed, failed)
+	fmt.Printf("workspace upgrade: %d upgraded, %d already current, %d busy skipped, %d need setup repair, %d failed\n", upgraded, kept, skipped, setupFailed, failed)
 	if failed > 0 {
 		os.Exit(1)
+	}
+}
+
+// launchedFrom reports whether a project's container was launched from the image
+// recipe with fingerprint. A container without one predates fingerprints.
+func launchedFrom(lxc corelxd.Runner, fingerprint string) func(context.Context, project.Meta) bool {
+	return func(ctx context.Context, meta project.Meta) bool {
+		out, err := lxc.Run(ctx, "config", "get", meta.ContainerName, containerimage.ContainerFingerprintKey)
+		return err == nil && strings.TrimSpace(out) == fingerprint
+	}
+}
+
+// staysBusy reports whether the container is still busy after busyGrace. Remote
+// checks each project's apps when it starts, which looks like an agent run, and
+// an update that kept the base image gets here seconds after that restart.
+func staysBusy(ctx context.Context, lifecycle projectservice.ContainerLifecycle, container string) (bool, error) {
+	deadline := time.Now().Add(busyGrace)
+	for {
+		busy, err := lifecycle.Busy(ctx, container)
+		if err != nil || !busy || !time.Now().Before(deadline) {
+			return busy, err
+		}
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-time.After(busyPoll):
+		}
 	}
 }
 
@@ -85,24 +125,26 @@ func workspaceHook(command []string) func(context.Context, project.Meta) error {
 }
 
 // upgradeAll walks every project and replaces its container onto the current
-// base image, applying the dry-run and include-busy policy per project. It
-// logs one outcome line per project as it goes and returns the tallies main
-// reports.
+// base image, applying the dry-run and include-busy policy per project. A
+// healthy project whose container is current is kept and only migrated; a nil
+// current keeps none. It logs one outcome line per project as it goes and
+// returns the tallies main reports.
 func upgradeAll(
 	ctx context.Context,
 	projects *projectservice.Service,
 	lifecycle projectservice.ContainerLifecycle,
 	dryRun, includeBusy bool,
 	progress progressWriter,
+	current func(context.Context, project.Meta) bool,
 	migrate func(context.Context, project.Meta) error,
 	restoreProject func(context.Context, string) error,
-) (upgraded, skipped, setupFailed, failed int, err error) {
+) (upgraded, kept, skipped, setupFailed, failed int, err error) {
 	// This root-run maintenance command has no authenticated user. Upgrade is
 	// guarded by projects.controls.manage, so act as the explicit system actor.
 	ctx = rbac.ContextWithSystemActor(ctx)
 	metas, err := projects.List(ctx)
 	if err != nil {
-		return 0, 0, 0, 0, err
+		return 0, 0, 0, 0, 0, err
 	}
 	var setupFailures []string
 	total := len(metas)
@@ -112,7 +154,7 @@ func upgradeAll(
 
 	for index, meta := range metas {
 		if err := ctx.Err(); err != nil {
-			return upgraded, skipped, setupFailed, failed, err
+			return upgraded, kept, skipped, setupFailed, failed, err
 		}
 		// Budget each workspace independently: setup and app restoration for
 		// earlier projects must not consume the next project's migration time.
@@ -130,7 +172,7 @@ func upgradeAll(
 		}
 		busy := false
 		if state != project.ContainerStateMissing {
-			busy, err = lifecycle.Busy(workspaceCtx, meta.ContainerName)
+			busy, err = staysBusy(workspaceCtx, lifecycle, meta.ContainerName)
 			if err != nil {
 				cancel()
 				failed++
@@ -142,6 +184,22 @@ func upgradeAll(
 			cancel()
 			skipped++
 			log.Printf("SKIP %s: active agent process", meta.Slug)
+			continue
+		}
+		// A project in error may have failed halfway through a replacement.
+		if current != nil && state != project.ContainerStateMissing && meta.Status != project.StatusError && current(workspaceCtx, meta) {
+			var migrateErr error
+			if migrate != nil && !dryRun {
+				migrateErr = migrate(workspaceCtx, meta)
+			}
+			cancel()
+			if migrateErr != nil {
+				failed++
+				log.Printf("FAIL %s: workspace migration: %v", meta.Slug, migrateErr)
+				continue
+			}
+			kept++
+			log.Printf("KEEP %s: container already uses the current base image", meta.Slug)
 			continue
 		}
 		if dryRun {
@@ -211,9 +269,9 @@ func upgradeAll(
 		}
 	}
 
-	summary := fmt.Sprintf("Workspace migration complete: %d upgraded, %d busy skipped, %d need setup repair, %d failed", upgraded, skipped, setupFailed, failed)
+	summary := fmt.Sprintf("Workspace migration complete: %d upgraded, %d already current, %d busy skipped, %d need setup repair, %d failed", upgraded, kept, skipped, setupFailed, failed)
 	if err := progress.write(total, total, "", summary, setupFailures...); err != nil {
 		log.Printf("progress: %v", err)
 	}
-	return upgraded, skipped, setupFailed, failed, nil
+	return upgraded, kept, skipped, setupFailed, failed, nil
 }

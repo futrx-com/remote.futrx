@@ -1,6 +1,8 @@
 package image
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -32,6 +34,22 @@ type cliInstallPlanCollector struct {
 	seenNPMPackages     map[string]struct{}
 	seenBinaries        map[string]struct{}
 	seenVersionCommands map[string]struct{}
+}
+
+// Fingerprint identifies what only a rebuilt image can give a container: the
+// source image, the base recipe and the Node pins. Agent CLI pins are left
+// out, because a container installs a new pin before its next agent run.
+func Fingerprint() string {
+	sum := sha256.Sum256([]byte(strings.Join([]string{
+		SourceImage, basePreamble(), harnessprovisioning.MustPin("NODE_MIN_VERSION"),
+	}, "\n")))
+	return hex.EncodeToString(sum[:])
+}
+
+// basePreamble is the provider-neutral recipe with the pinned Node major.
+func basePreamble() string {
+	return strings.ReplaceAll(
+		baseImageInstallPreamble, "__NODE_MAJOR__", harnessprovisioning.MustPin("NODE_MAJOR"))
 }
 
 // InstallScript generates the provider-neutral base recipe plus every
@@ -134,8 +152,7 @@ func (c versionCommand) render() string {
 // check of the toolchain and every CLI's version.
 func renderInstallScript(plan cliInstallPlan) string {
 	var script strings.Builder
-	script.WriteString(strings.ReplaceAll(
-		baseImageInstallPreamble, "__NODE_MAJOR__", harnessprovisioning.MustPin("NODE_MAJOR")))
+	script.WriteString(basePreamble())
 	if len(plan.npmPackages) > 0 {
 		script.WriteString("\n\n# Agent CLIs.\nnpm install -g ")
 		writeShellWords(&script, plan.npmPackages)

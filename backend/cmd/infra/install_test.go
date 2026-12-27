@@ -11,6 +11,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host/hosttest"
+	containerimage "github.com/futrx-com/remote.futrx.com/internal/modules/container/service/image"
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
 )
 
@@ -419,5 +420,34 @@ func TestInstallLeavesAnInactiveUFWAlone(t *testing.T) {
 	}
 	if f.runner.Ran("ufw allow") || f.runner.Ran("ufw route") {
 		t.Fatalf("changed an inactive UFW: %v", f.runner.Calls())
+	}
+}
+
+func TestInstallRebuildsTheBaseImageOnlyWhenItsRecipeChanged(t *testing.T) {
+	for _, tc := range []struct {
+		name, label string
+		missing     bool
+		want        bool
+	}{
+		{"current", containerimage.Fingerprint() + "\n", false, false},
+		{"changed", "older\n", false, true},
+		{"built before fingerprints", "\n", false, true},
+		{"not published", "", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newInstallFixture(t)
+			label := f.runner.On("lxc image get-property " + baseImageAlias + " recipe")
+			if tc.missing {
+				label.Fail(1, "Image not found")
+			} else {
+				label.Return(tc.label)
+			}
+			if err := f.installer(installOptions{rebuildBaseImage: true}).ensureBaseImage(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.runner.Ran("go run ./cmd/build-base-image -overwrite"); got != tc.want {
+				t.Fatalf("rebuilt = %v, want %v: %v", got, tc.want, f.runner.Calls())
+			}
+		})
 	}
 }

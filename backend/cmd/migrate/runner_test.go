@@ -34,7 +34,20 @@ func TestCatalogSelectsAndOrdersCrossedReleases(t *testing.T) {
 type migrationContainer struct {
 	corelxd.Runner
 	fail  bool
+	state string
 	calls []string
+	power []string
+}
+
+func (c *migrationContainer) Run(_ context.Context, args ...string) (string, error) {
+	switch args[0] {
+	case "list":
+		return c.state + "\n", nil
+	case "start", "stop":
+		c.power = append(c.power, args[0])
+		return "", nil
+	}
+	return "", errors.New("unexpected container command")
 }
 
 func (c *migrationContainer) RunStdin(_ context.Context, script io.Reader, args ...string) (string, error) {
@@ -83,5 +96,30 @@ func TestApplyPersistsPerProjectSuccessAndRetriesErrors(t *testing.T) {
 	}
 	if err := apply("../aa01", ""); err == nil {
 		t.Fatal("accepted invalid project ID")
+	}
+}
+
+func TestApplyStartsAStoppedContainerOnlyForPendingScripts(t *testing.T) {
+	dir := t.TempDir()
+	container := &migrationContainer{state: "STOPPED"}
+	for range 2 {
+		runner, err := newRunner(container, "0.42.0", dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := runner.Apply(context.Background(), "aa01", "project", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(container.calls) != 2 || !slices.Equal(container.power, []string{"start", "stop"}) {
+		t.Fatalf("%d scripts, power changes %v", len(container.calls), container.power)
+	}
+	container.state, container.power = "RUNNING", nil
+	runner, err := newRunner(container, "0.42.0", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.Apply(context.Background(), "aa02", "project", ""); err != nil || len(container.power) != 0 {
+		t.Fatalf("running container: %v, power changes %v", err, container.power)
 	}
 }
