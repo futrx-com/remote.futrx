@@ -26,11 +26,11 @@ Release numbers look like `MAJOR.MINOR.PATCH`, for example `0.52.1`.
 | Update | Example | What it does | Downtime |
 | --- | --- | --- | --- |
 | Patch | `0.52.0` → `0.52.1` | Rebuilds and restarts Remote. The server setup, base image and project containers stay as they are. If the new version doesn't start, Remote puts the previous one back when it safely can. | A short reconnect |
-| Minor or major | `0.52.1` → `0.53.0` | Updates the server setup and agent CLIs, and rebuilds and restarts Remote. If the release changes the base image, such as its Ubuntu or Node version, it also rebuilds that image and replaces idle project containers made from the old one. | A short reconnect, or several minutes if containers are replaced |
+| Minor or major | `0.52.1` → `0.53.0` | Updates the server setup and agent CLIs, and rebuilds and restarts Remote. If the release changes the base image, such as its Ubuntu or Node version, it also rebuilds that image and replaces the project containers made from the old one. | A short reconnect, or several minutes if containers are replaced |
 
 While containers are being replaced, Remote doesn't accept new prompts.
 
-Remote tries to skip containers where an agent is still working, but this check can miss a running agent. Install minor and major updates when no agent is working.
+Every update stops any running agent, because it restarts Remote. Work already saved in `/workspace` stays, and you can continue the chat after the update.
 
 ## What an update keeps
 
@@ -60,8 +60,7 @@ It always takes the minor or major path, even for a patch release. It installs t
 | Option | What it does |
 | --- | --- |
 | `--ref=0.53.0` | Install this release instead of the latest. |
-| `--skip-workspaces` | Update the server and Remote, but keep the current base image and project containers. Use it while agents are working. |
-| `--include-busy` | Also replace containers where an agent is running. This stops those runs. |
+| `--skip-workspaces` | Update the server and Remote, but keep the current base image and project containers. Running agents still stop when Remote restarts. |
 | `--help` | Show the usage. |
 
 For example, to update now without touching any project container:
@@ -70,7 +69,7 @@ For example, to update now without touching any project container:
 sudo bash /opt/remote.futrx/infra/update.sh --skip-workspaces
 ```
 
-To rebuild the base image and replace every idle project container, even if nothing changed:
+To rebuild the base image and replace every idle project container, even if nothing changed (add `--include-busy` to stop running agents and replace theirs too):
 
 ```bash
 sudo /opt/remote.futrx/backend/remote-infra upgrade-workspaces

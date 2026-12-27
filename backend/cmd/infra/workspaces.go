@@ -17,13 +17,14 @@ import (
 
 // workspaceUpgrade converges every project container to the current base
 // image: it rebakes the image, then hands replacement to the Go lifecycle in
-// cmd/upgrade-workspaces, which migrates agent homes, replaces each idle
+// cmd/upgrade-workspaces, which migrates agent homes, replaces each
 // container, reattaches durable mounts and validates the result.
 //
 // Workspace files survive (they are bind-mounted from the host); anything
 // installed in a container's root filesystem outside /workspace is lost, and
 // an executable /workspace/setup.sh is replayed after replacement. Containers
-// with a running agent are skipped unless includeBusy is set. The control
+// with a running agent are skipped unless includeBusy is set, as an
+// infrastructure update does. The control
 // plane stays online in maintenance mode, rejecting new prompts until
 // replacement completes.
 type workspaceUpgrade struct {
