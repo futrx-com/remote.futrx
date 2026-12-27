@@ -107,11 +107,11 @@ An agent gets the address for its requests in a variable named after the secret,
 
 `setup.sh` can use every protected secret while it runs. It gets the same variables as an agent. A script that calls a site directly must send its requests to the address variable instead, for example `curl "$API_KEY_URL/servers"`.
 
-Terminals, services and scripts can use a secret only with **Also let terminals and services use it** on. They find the placeholder and an address that keeps working in their environment and in `/workspace/.env`. The address works only from this project's container. With this on, an agent can use it between its runs too, but still only for the requests you allow, and without seeing the value.
+Terminals, services and scripts can use a secret only with **Also let terminals and services use it** on. They find the placeholder and an address that keeps working in `/workspace/.env`. The address works only from this project's container. With this on, an agent can use it between its runs too, but still only for the requests you allow, and without seeing the value.
 
 Remote rewrites `/workspace/.env` when you turn this on, as it does when you add a normal secret. Lines you added to that file yourself are lost.
 
-Open a new terminal and restart your services after you add or change such a secret.
+The Terminal app doesn't load your secrets by itself, neither these nor normal ones. Run `set -a; source /workspace/.env; set +a` in it first. Do that again, and restart your services, after you add or change such a secret.
 
 ### Use it for Git
 
