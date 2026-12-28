@@ -1,6 +1,6 @@
 # Desktop app
 
-The desktop app is a [Tauri](https://v2.tauri.app) shell for macOS, Windows and Linux. It has a window for each account: it asks for a server address, then shows that server's web app there. The only UI it bundles is the connect screen. The logo covers the window while either loads ([splash.js](../../frontend/config/desktop/src/splash.js)).
+The desktop app is a [Tauri](https://v2.tauri.app) shell for macOS, Windows and Linux. It has a window for each account: it asks for a server address, then shows that server's web app there. The only UI it bundles is the connect screen. The logo covers the window while either loads ([splash.js](../../frontend/config/desktop/src/inject/splash.js)).
 
 ## Why it loads the server's UI
 
@@ -14,7 +14,11 @@ So a change to the web app reaches desktop users when their server updates, with
 
 | Path, under `frontend/` | Holds |
 | --- | --- |
-| `config/desktop/src/` | The Rust shell: connect, window, menu, tray, links, downloads, updates, accounts |
+| `config/desktop/src/` | The Rust shell: `main.rs`, the commands pages call, server addresses, updates |
+| `config/desktop/src/accounts/` | The saved accounts, and switching between them |
+| `config/desktop/src/shell/` | App state, menus, tray, links, zoom, badge |
+| `config/desktop/src/window/` | Creating the windows, downloads, loading page scripts |
+| `config/desktop/src/inject/` | Scripts and styles the app adds to a server's page |
 | `config/desktop/capabilities/` | What the connect screen may call |
 | `src/screens/connect/ui/desktop/` | The connect screen |
 | `src/core/transport/shell/desktopBridge.ts` | The only file that calls the shell |
@@ -23,7 +27,7 @@ The web app asks `useDesktop().isDesktop` when it has to behave differently: ale
 
 ## Accounts
 
-**Switch account** in the account menu, and the **Accounts** menu (Ctrl or ⌘ with 1-9), list the accounts, add one and remove the shown one. The first opens a list on the page, drawn with the page's theme ([accounts.css](../../frontend/config/desktop/src/accounts.css)). The app adds the account menu entry itself ([accounts.js](../../frontend/config/desktop/src/accounts.js)), so it works with any server. It finds that menu by its "Account menu for …" label: check the app when renaming it.
+**Switch account** in the account menu, and the **Accounts** menu (Ctrl or ⌘ with 1-9), list the accounts, add one and remove the shown one. The first opens a list on the page, drawn with the page's theme ([accounts.css](../../frontend/config/desktop/src/inject/accounts.css)). The app adds the account menu entry itself ([accounts.js](../../frontend/config/desktop/src/inject/accounts.js)), so it works with any server. It finds that menu by its "Account menu for …" label: check the app when renaming it.
 
 Every account has its own window and cookie store. They all stay loaded, so switching is immediate and alerts arrive from each. Two accounts on one server can both be signed in, except on macOS before 14, where they share cookies. In full screen, each account has its own space.
 
@@ -31,7 +35,7 @@ Every account has its own window and cookie store. They all stay loaded, so swit
 
 ## What a server's page may do
 
-The page gets nine commands, listed in `src/window.rs`: show a notification, set the unread badge, open a web or mail link in the system browser, name its account by email, and open, read and use the account list. It gets no access to files or processes. Installed applications run in the same page, so they can call these too.
+The page gets nine commands, listed in `src/window/mod.rs`: show a notification, set the unread badge, open a web or mail link in the system browser, name its account by email, and open, read and use the account list. It gets no access to files or processes. Installed applications run in the same page, so they can call these too.
 
 The grant covers one origin in one account's window, and a window never moves to another server. The connect screen's own commands are limited to the bundled page. For its account list, a server's page and the applications in it can read every account's server and email, and can switch accounts. Removing one is confirmed in a dialog the page cannot answer.
 
@@ -40,7 +44,7 @@ On Linux, Tauri cannot tell an embedded frame's request from its window's. Frame
 ## Behaviour to know about
 
 - **Alerts** arrive over the workspace socket while the app is running, even with its window closed. They stop when you quit. Clicking one does not open its chat.
-- **After sleep**, [resume.js](../../frontend/config/desktop/src/resume.js) has the page reconnect, and on macOS a page whose process the system ended is loaded again.
+- **After sleep**, [resume.js](../../frontend/config/desktop/src/inject/resume.js) has the page reconnect, and on macOS a page whose process the system ended is loaded again.
 - **Closing the window** hides it. On macOS the Dock icon brings it back, and there is no menu bar icon. Windows and Linux use a tray icon. Some Linux desktops show none; starting the app again brings the window back.
 - **The unread badge** is not available on Windows.
 - **Google and Apple sign-in** happen in the system browser: the app shows a code, you type it in the browser, and the app collects the session. The server must be new enough to have `/auth/google/start`.
@@ -84,8 +88,8 @@ Set the repository secrets `TAURI_SIGNING_PRIVATE_KEY` (the key file) and `TAURI
 
 ## macOS title bar
 
-On macOS the window has no title bar: the window buttons sit on the page. The app makes room by itself, so this works with any server. [titlebar.js](../../frontend/config/desktop/src/titlebar.js) adds [titlebar.css](../../frontend/config/desktop/src/titlebar.css) to the page and lets its headers drag the window. A closed sidebar leaves the window entirely, and its button stays beside the window buttons. Both files select the web UI by class name and by the sidebar's "Collapse sidebar" and "Expand sidebar" labels: check the app when renaming those. Windows and Linux keep their own title bars.
+On macOS the window has no title bar: the window buttons sit on the page. The app makes room by itself, so this works with any server. [titlebar.js](../../frontend/config/desktop/src/inject/titlebar.js) adds [titlebar.css](../../frontend/config/desktop/src/inject/titlebar.css) to the page and lets its headers drag the window. A closed sidebar leaves the window entirely, and its button stays beside the window buttons. Both files select the web UI by class name and by the sidebar's "Collapse sidebar" and "Expand sidebar" labels: check the app when renaming those. Windows and Linux keep their own title bars.
 
 ## Application panel
 
-An application's address (a host under the server's, or a `/apps/` launch) opens in a panel over the workspace instead of a new window. [popup.js](../../frontend/config/desktop/src/popup.js) takes over `window.open` and `target="_blank"` links for those. Closing the panel keeps the page loaded, up to the last five, so reopening is instant. They are dropped when the app quits or the workspace reloads.
+An application's address (a host under the server's, or a `/apps/` launch) opens in a panel over the workspace instead of a new window. [popup.js](../../frontend/config/desktop/src/inject/popup.js) takes over `window.open` and `target="_blank"` links for those. Closing the panel keeps the page loaded, up to the last five, so reopening is instant. They are dropped when the app quits or the workspace reloads.

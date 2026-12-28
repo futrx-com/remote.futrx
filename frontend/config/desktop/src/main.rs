@@ -64,7 +64,7 @@ fn main() {
         .setup(|app| {
             updates::install(app.handle())?;
             shell::install(app.handle())?;
-            shell::start(app.handle())?;
+            accounts::start(app.handle())?;
 
             // Installed packages register the scheme themselves. An AppImage
             // and a development build have to do it on each launch.
@@ -98,7 +98,7 @@ fn main() {
                 api.prevent_close();
             } else if shell::shown(window.app_handle()) == window.label() {
                 // A closed connect screen gives way to the last account.
-                shell::back(window.app_handle());
+                accounts::back(window.app_handle());
             }
         })
         .build(tauri::generate_context!())

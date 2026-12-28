@@ -1,2 +1,2 @@
-import "./src/splash.css";
+import "./src/inject/splash.css";
 import "../../src/main.desktop.tsx";

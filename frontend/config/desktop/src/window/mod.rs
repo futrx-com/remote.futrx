@@ -1,19 +1,24 @@
 //! The app's windows, one for each account: the bundled connect screen, then
-//! the server's web UI. What that may call, and where its links, new windows
-//! and downloads go.
+//! the server's web UI. What that may call, and where its links and new windows
+//! go.
 
-use std::path::{Path, PathBuf};
+mod downloads;
+mod scripts;
 
 use tauri::{
     ipc::CapabilityBuilder,
     utils::config::{BackgroundThrottlingPolicy, Color},
-    webview::{DownloadEvent, NewWindowResponse},
+    webview::NewWindowResponse,
     AppHandle, Manager, Theme, Url, WebviewUrl, WebviewWindowBuilder,
 };
-use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{accounts, server, shell};
+
+use downloads::download;
+#[cfg(target_os = "macos")]
+use scripts::TITLEBAR_SCRIPT;
+use scripts::{ACCOUNTS_SCRIPT, POPUP_SCRIPT, RESUME_SCRIPT, SPLASH_SCRIPT};
 
 /// Everything the server's page may ask of this computer.
 const REMOTE_PERMISSIONS: [&str; 9] = [
@@ -27,43 +32,6 @@ const REMOTE_PERMISSIONS: [&str; 9] = [
     "allow-open-external",
     "allow-change-server",
 ];
-
-/// Makes room on the server's page for the macOS window buttons, and lets its
-/// headers drag the window.
-#[cfg(target_os = "macos")]
-const TITLEBAR_SCRIPT: &str = concat!(
-    "const TITLEBAR_CSS = `",
-    include_str!("titlebar.css"),
-    "`;",
-    include_str!("titlebar.js")
-);
-
-/// The logo shown over the server's page until it can be used.
-const SPLASH_SCRIPT: &str = concat!(
-    "const SPLASH_CSS = `",
-    include_str!("splash.css"),
-    "`;",
-    include_str!("splash.js")
-);
-
-/// Opens applications in a panel over the server's page.
-const POPUP_SCRIPT: &str = concat!(
-    "const POPUP_CSS = `",
-    include_str!("popup.css"),
-    "`;",
-    include_str!("popup.js")
-);
-
-/// Has the page reconnect after the computer sleeps.
-const RESUME_SCRIPT: &str = include_str!("resume.js");
-
-/// Adds "Switch account" to the server's page and reports who is signed in.
-const ACCOUNTS_SCRIPT: &str = concat!(
-    "const ACCOUNTS_CSS = `",
-    include_str!("accounts.css"),
-    "`;",
-    include_str!("accounts.js")
-);
 
 /// Creates account `id`'s window on the bundled connect screen, which takes it
 /// to the account's server if there is one.
@@ -195,65 +163,6 @@ pub fn open_external(app: &AppHandle, url: &Url) {
     }
 }
 
-/// Saves into the Downloads folder without replacing a file, then says so.
-fn download(app: &AppHandle, event: DownloadEvent<'_>) {
-    match event {
-        DownloadEvent::Requested { destination, .. } => {
-            // A Linux account without user folders names no Downloads folder,
-            // and the file would land in the working directory.
-            let directory = app
-                .path()
-                .download_dir()
-                .or_else(|_| app.path().home_dir().map(|home| home.join("Downloads")));
-            if let Ok(directory) = directory {
-                if let Err(error) = std::fs::create_dir_all(&directory) {
-                    eprintln!("could not create the Downloads folder: {error}");
-                }
-                let name = destination
-                    .file_name()
-                    .map(|name| name.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "download".into());
-                *destination = free_path(&directory, &name);
-            }
-        }
-        DownloadEvent::Finished { success, .. } => {
-            let body = if success {
-                "Saved to your Downloads folder."
-            } else {
-                "The download failed."
-            };
-            let _ = app
-                .notification()
-                .builder()
-                .title("Remote")
-                .body(body)
-                .show();
-        }
-        _ => {}
-    }
-}
-
-/// `name` in `directory`, numbered when something is already there.
-fn free_path(directory: &Path, name: &str) -> PathBuf {
-    let path = directory.join(name);
-    if !path.exists() {
-        return path;
-    }
-    let name = Path::new(name);
-    let stem = name
-        .file_stem()
-        .unwrap_or(name.as_os_str())
-        .to_string_lossy();
-    let extension = name
-        .extension()
-        .map(|extension| format!(".{}", extension.to_string_lossy()))
-        .unwrap_or_default();
-    (1..)
-        .map(|n| directory.join(format!("{stem} ({n}){extension}")))
-        .find(|path| !path.exists())
-        .expect("an unused file name")
-}
-
 /// Brings the app to the front, on the account it was showing.
 pub fn reveal(app: &AppHandle) {
     let window = app
@@ -263,23 +172,5 @@ pub fn reveal(app: &AppHandle) {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::free_path;
-
-    #[test]
-    fn never_replaces_a_download() {
-        let directory =
-            std::env::temp_dir().join(format!("remote-desktop-dl-{}", std::process::id()));
-        std::fs::create_dir_all(&directory).unwrap();
-        assert_eq!(free_path(&directory, "a.txt"), directory.join("a.txt"));
-        std::fs::write(directory.join("a.txt"), "").unwrap();
-        assert_eq!(free_path(&directory, "a.txt"), directory.join("a (1).txt"));
-        std::fs::write(directory.join("notes"), "").unwrap();
-        assert_eq!(free_path(&directory, "notes"), directory.join("notes (1)"));
-        std::fs::remove_dir_all(directory).unwrap();
     }
 }

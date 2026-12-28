@@ -12,7 +12,7 @@ const MAX_TEXT: usize = 500;
 
 #[tauri::command]
 pub fn saved_server(window: WebviewWindow) -> Option<String> {
-    shell::account_server(window.app_handle(), window.label())
+    accounts::account_server(window.app_handle(), window.label())
 }
 
 /// Checks the server, remembers it and takes the window there. Async, so that
@@ -51,7 +51,7 @@ pub fn set_badge(window: WebviewWindow, count: u32) {
 
 #[tauri::command]
 pub fn account_email(window: WebviewWindow, email: String) {
-    shell::set_email(window.app_handle(), window.label(), &shorten(email));
+    accounts::set_email(window.app_handle(), window.label(), &shorten(email));
 }
 
 #[tauri::command]
@@ -71,24 +71,24 @@ pub fn change_server(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn list_accounts(window: WebviewWindow) -> Vec<shell::Listed> {
-    shell::list(window.app_handle(), window.label())
+pub fn list_accounts(window: WebviewWindow) -> Vec<accounts::Listed> {
+    accounts::list(window.app_handle(), window.label())
 }
 
 // Async, as these show and create windows.
 
 #[tauri::command]
 pub async fn switch_account(app: AppHandle, id: u32) {
-    shell::switch(&app, &accounts::label(id));
+    accounts::switch(&app, &accounts::label(id));
 }
 
 #[tauri::command]
 pub async fn add_account(app: AppHandle) -> Result<(), String> {
-    shell::add_account(&app).map_err(|error| error.to_string())
+    accounts::add_account(&app).map_err(|error| error.to_string())
 }
 
 /// Asks first, in a dialog the page cannot answer.
 #[tauri::command]
 pub async fn remove_account(app: AppHandle) {
-    shell::confirm_removal(&app);
+    accounts::confirm_removal(&app);
 }
