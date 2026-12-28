@@ -60,6 +60,8 @@ fn main() {
             commands::switch_account,
             commands::add_account,
             commands::remove_account,
+            commands::can_cancel,
+            commands::cancel_account,
         ])
         .setup(|app| {
             updates::install(app.handle())?;

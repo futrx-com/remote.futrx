@@ -3,7 +3,7 @@ import { useServerConnection } from "@/core/hooks/useServerConnection.desktop.ts
 
 /** Asks which Remote server to open. The only screen bundled with the app. */
 export function ConnectScreen() {
-  const { address, setAddress, connecting, error, submit } =
+  const { address, setAddress, connecting, error, submit, cancel } =
     useServerConnection();
 
   // On success the window goes to the server while this is still showing.
@@ -58,6 +58,15 @@ export function ConnectScreen() {
         >
           Connect
         </button>
+        {cancel && (
+          <button
+            type="button"
+            onClick={cancel}
+            className="btn btn-ghost btn-lg btn-block"
+          >
+            Cancel
+          </button>
+        )}
         <div className="text-xs text-accent-red empty:hidden" role="alert">
           {error}
         </div>

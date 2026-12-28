@@ -119,6 +119,31 @@ pub fn switch(app: &AppHandle, label: &str) {
     });
 }
 
+/// Whether the window called `label` is adding an account, and there is another
+/// to go back to.
+pub fn can_cancel(app: &AppHandle, label: &str) -> bool {
+    let state = app.state::<State>();
+    let accounts = state.accounts.lock().unwrap();
+    !accounts.list.is_empty() && id(label).is_some_and(|id| accounts.get(id).is_none())
+}
+
+/// Leaves that window for the account last used, which closes it.
+pub fn cancel(app: &AppHandle, label: &str) {
+    if !can_cancel(app, label) {
+        return;
+    }
+    let current = app
+        .state::<State>()
+        .accounts
+        .lock()
+        .unwrap()
+        .current()
+        .map(|account| account.id);
+    if let Some(current) = current {
+        switch(app, &accounts::label(current));
+    }
+}
+
 /// Goes back to the account last used, if there is one.
 pub fn back(app: &AppHandle) {
     let current = app

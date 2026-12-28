@@ -7,6 +7,8 @@ export function useServerConnection() {
   const [address, setAddress] = useState("");
   const [connecting, setConnecting] = useState(true);
   const [error, setError] = useState("");
+  // Only when adding an account beside others.
+  const [cancellable, setCancellable] = useState(false);
 
   async function connect(target: string) {
     setConnecting(true);
@@ -20,6 +22,22 @@ export function useServerConnection() {
       setConnecting(false);
     }
   }
+
+  useEffect(() => {
+    desktopService
+      .canCancel()
+      .then(setCancellable)
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!cancellable) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") desktopService.cancelAccount();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cancellable]);
 
   useEffect(() => {
     desktopService
@@ -38,5 +56,6 @@ export function useServerConnection() {
     connecting,
     error,
     submit: () => connect(address),
+    cancel: cancellable ? () => desktopService.cancelAccount() : undefined,
   };
 }

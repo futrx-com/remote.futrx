@@ -83,6 +83,16 @@ pub async fn switch_account(app: AppHandle, id: u32) {
 }
 
 #[tauri::command]
+pub fn can_cancel(window: WebviewWindow) -> bool {
+    accounts::can_cancel(window.app_handle(), window.label())
+}
+
+#[tauri::command]
+pub async fn cancel_account(window: WebviewWindow) {
+    accounts::cancel(window.app_handle(), window.label());
+}
+
+#[tauri::command]
 pub async fn add_account(app: AppHandle) -> Result<(), String> {
     accounts::add_account(&app).map_err(|error| error.to_string())
 }

@@ -7,6 +7,8 @@ export const desktopBridge = {
   available: isTauri(),
   savedServer: () => invoke<string | null>("saved_server"),
   connect: (address: string) => invoke<void>("connect", { address }),
+  canCancel: () => invoke<boolean>("can_cancel"),
+  cancelAccount: () => invoke<void>("cancel_account"),
   notify: (title: string, body: string) =>
     invoke<void>("notify", { title, body }),
   setBadge: (count: number) => invoke<void>("set_badge", { count }),

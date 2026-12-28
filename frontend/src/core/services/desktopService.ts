@@ -6,6 +6,10 @@ export const desktopService = {
   isDesktop: desktopBridge.available,
   savedServer: desktopBridge.savedServer,
   connect: desktopBridge.connect,
+  canCancel: desktopBridge.canCancel,
+  cancelAccount(): void {
+    void desktopBridge.cancelAccount().catch(() => {});
+  },
 
   async notify(title: string, body: string): Promise<void> {
     if (desktopBridge.available) await desktopBridge.notify(title, body);
