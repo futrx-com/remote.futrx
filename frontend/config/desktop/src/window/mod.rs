@@ -106,7 +106,7 @@ fn own_store<'a>(
         let _ = app;
         let mut store = *b"remote-acct-0000";
         store[12..].copy_from_slice(&id.to_be_bytes());
-        builder.data_store_identifier(store)
+        builder.profile_identifier(store)
     };
     #[cfg(not(target_os = "macos"))]
     let builder = builder.data_directory(

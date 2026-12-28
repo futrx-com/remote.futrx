@@ -6,8 +6,8 @@ use tauri::{
 };
 
 #[cfg(not(target_os = "macos"))]
-use super::has_accounts;
-use super::{navigate, server, shown, shown_window, zoom, State};
+use super::{has_accounts, server};
+use super::{navigate, shown, shown_window, zoom, State};
 use crate::{accounts, updates, window};
 
 /// The accounts, the shown one ticked, and what can be done with them.
