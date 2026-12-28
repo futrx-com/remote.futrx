@@ -3,8 +3,10 @@ package service
 import (
 	"encoding/base64"
 	"io"
+	"maps"
 	"net/textproto"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
@@ -42,6 +44,14 @@ type UpstreamRequest struct {
 	Header        textproto.MIMEHeader
 	Body          io.ReadCloser
 	ContentLength int64
+}
+
+// placement is one place in a request where the placeholder is replaced: a
+// header's value, or a pair in the query when header is empty.
+type placement struct {
+	header string
+	index  int
+	filled string
 }
 
 // reads reports whether the request only reads, by its method.
@@ -91,7 +101,8 @@ func refusedHeader(name string) bool {
 			return true
 		}
 	}
-	return strings.Contains(name, "_")
+	// CoinMarketCap's login header is the exception.
+	return strings.Contains(name, "_") && name != "X-Cmc_pro_api_key"
 }
 
 // passedOn returns a copy of header without the connection's own headers,
@@ -124,18 +135,21 @@ func connectionHeaders() []string {
 // authenticate puts value where the site expects it. A request that already
 // carries a login of its own keeps it: some sites hand out short-lived
 // tokens for follow-up requests, and those must arrive unchanged.
-func (r *UpstreamRequest) authenticate(secret vault.Secret, value string) {
+func (r *UpstreamRequest) authenticate(secret vault.Secret, value string) error {
 	placeholder := secret.Placeholder()
 	switch secret.Auth.Type {
+	case vault.AuthAuto:
+		return r.fillIn(secret, value)
 	case vault.AuthBearer:
 		r.setHeader("Authorization", placeholder, "Bearer "+value)
 	case vault.AuthBasic:
-		r.setHeader("Authorization", placeholder, "Basic "+basicCredentials(secret, value))
+		r.setHeader("Authorization", placeholder, basicLogin(secret.Auth.Name, value))
 	case vault.AuthHeader:
 		r.setHeader(secret.Auth.Name, placeholder, value)
 	case vault.AuthQuery:
 		r.setParameter(secret.Auth.Name, placeholder, value)
 	}
+	return nil
 }
 
 // setHeader sets a header that is absent or holds the placeholder, as it is
@@ -173,9 +187,192 @@ func (r *UpstreamRequest) setParameter(name, placeholder, value string) {
 	r.URL.RawQuery = strings.Join(append(kept, url.QueryEscape(name)+"="+url.QueryEscape(value)), "&")
 }
 
-// basicCredentials encodes the username and value as Basic login does.
-func basicCredentials(secret vault.Secret, value string) string {
-	return base64.StdEncoding.EncodeToString([]byte(secret.Auth.Name + ":" + value))
+// fillIn puts value where the agent's tool put the placeholder, and adds the
+// usual login to a request without any. The agent chooses the place, so it
+// must be one where logins go: elsewhere a site could store the value and show
+// it to others. And it must be the only login, because some sites pass the
+// rest of a request on to an address the agent names.
+func (r *UpstreamRequest) fillIn(secret vault.Secret, value string) error {
+	placeholder := secret.Placeholder()
+	if holds(r.URL.Path, placeholder) {
+		return vault.ErrPlacement
+	}
+	// Supabase takes the project's key and a user's login side by side.
+	supabase := strings.HasSuffix(r.URL.Hostname(), ".supabase.co")
+	var places []placement
+	ownLogin := false
+	for _, name := range slices.Sorted(maps.Keys(r.Header)) {
+		login, certain := loginHeader(name)
+		for i, current := range r.Header[name] {
+			filled, ok := value, strings.TrimSpace(current) == placeholder
+			if name == "Authorization" {
+				filled, ok = filledLogin(current, placeholder, value)
+			}
+			switch {
+			case login && ok:
+				places = append(places, placement{name, i, filled})
+			case holds(current, placeholder):
+				return vault.ErrPlacement
+			case certain && strings.TrimSpace(current) != "" && (!supabase || name != "Authorization"):
+				ownLogin = true
+			}
+		}
+	}
+	// A request that writes may store its parameters.
+	reads := (r.Method == "GET" || r.Method == "HEAD") && !vault.OverridesRequest(r.URL.RawQuery)
+	pairs := strings.Split(r.URL.RawQuery, "&")
+	for i, pair := range pairs {
+		name, rawValue, _ := strings.Cut(pair, "=")
+		current, err := url.QueryUnescape(rawValue)
+		login, _ := loginParameter(name)
+		switch {
+		case login && reads && err == nil && current == placeholder:
+			places = append(places, placement{"", i, name + "=" + url.QueryEscape(value)})
+			continue
+		case holds(pair, placeholder) || holds(current, placeholder):
+			return vault.ErrPlacement
+		}
+		for _, part := range strings.Split(pair, ";") {
+			name, rawValue, _ := strings.Cut(part, "=")
+			_, certain := loginParameter(name)
+			ownLogin = ownLogin || certain && rawValue != ""
+		}
+	}
+	switch {
+	case len(places) == 0:
+		if !ownLogin && r.Header.Get("Authorization") == "" {
+			r.Header.Set("Authorization", r.usualLogin(value))
+		}
+		return nil
+	case ownLogin, len(places) > 2, len(places) == 2 && (!supabase || places[0].header != "Apikey" || places[1].header != "Authorization"):
+		return vault.ErrPlacement
+	}
+	for _, place := range places {
+		if place.header != "" {
+			r.Header[place.header][place.index] = place.filled
+		} else {
+			pairs[place.index] = place.filled
+			r.URL.RawQuery = strings.Join(pairs, "&")
+		}
+	}
+	return nil
+}
+
+// usualLogin is the login for a request that came without one: what Git hosts
+// take for Git, and a bearer token for everything else.
+func (r *UpstreamRequest) usualLogin(value string) string {
+	path, err := vault.ParseRequestPath(r.URL.EscapedPath())
+	largeFiles := strings.Contains(r.URL.Path, "/info/lfs/")
+	if largeFiles || err == nil && vault.IsGitRequest(r.Method, path, r.URL.RawQuery) {
+		return basicLogin(vault.GitUsername, value)
+	}
+	return "Bearer " + value
+}
+
+// loginHeader reports whether sites read a login from this header:
+// Authorization, or a name such as X-Api-Key, Private-Token or
+// X-Shopify-Access-Token, with at most one word for the company. A name that
+// also has other uses, such as X-Csrf-Token, is not certain to hold one.
+func loginHeader(name string) (login, certain bool) {
+	name = strings.ToLower(name)
+	switch name {
+	case "authorization", "accesskey", "dd-application-key", "fastly-key", "ocp-apim-subscription-key", "x-appwrite-key", "x-cg-demo-api-key",
+		"x-cg-pro-api-key", "x-cmc_pro_api_key", "x-functions-key", "x-hasura-admin-secret", "x-honeycomb-team",
+		"x-postmark-account-token", "x-postmark-server-token", "x-rapidapi-key",
+		"x-shopify-storefront-access-token":
+		return true, true
+	}
+	name = strings.TrimPrefix(name, "x-")
+	for _, ending := range []string{"api-key", "apikey", "api-token", "access-token", "auth-token", "auth-key", "token"} {
+		company, ok := strings.CutSuffix(name, ending)
+		if ok && (company == "" || strings.Index(company, "-") == len(company)-1 && company != "meta-") {
+			return true, ending != "token"
+		}
+	}
+	return false, false
+}
+
+// loginParameter reports whether sites read a login from this URL parameter,
+// and whether it is certain to hold one when an agent fills it in itself. The
+// signature of a presigned address is a login too.
+func loginParameter(raw string) (login, certain bool) {
+	name, ok := vault.ParameterName(raw)
+	if !ok {
+		return false, true
+	}
+	switch name {
+	case "api_key", "apikey", "api_token", "access_key", "access_token", "auth", "auth_token", "token":
+		return true, true
+	case "appid", "key":
+		return true, false
+	case "awsaccesskeyid", "x_amz_credential", "x_amz_signature", "x_goog_credential", "x_goog_signature":
+		return false, true
+	}
+	return false, false
+}
+
+// filledLogin returns an Authorization header with value in place of the
+// placeholder, and whether it is a login with nothing else around it. A site
+// that repeats a part of the header could otherwise be made to cut the value
+// in pieces, which are not recognized in its answer.
+func filledLogin(header, placeholder, value string) (string, bool) {
+	scheme, login, found := strings.Cut(strings.TrimSpace(header), " ")
+	if !found {
+		scheme, login = "", scheme
+	}
+	if len(scheme) > vault.MaxSchemeLength || strings.Trim(strings.ToLower(scheme), "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
+		return "", false
+	}
+	for _, form := range []string{placeholder, "token=" + placeholder, `token="` + placeholder + `"`} {
+		if login == form {
+			return strings.TrimSpace(scheme + " " + strings.Replace(form, placeholder, value, 1)), true
+		}
+	}
+	username, password, ok := basicPair(scheme, login)
+	switch {
+	case ok && password == placeholder && !holds(username, placeholder) && len(username) <= vault.MaxUsernameLength:
+		return basicLogin(username, value), true
+	// A colon in the value would end the username early.
+	case ok && username == placeholder && !holds(password, placeholder) && !strings.Contains(value, ":"):
+		return basicLogin(value, password), true
+	}
+	return "", false
+}
+
+// holds reports whether text has the placeholder, also inside a Basic login.
+// A longer name after it makes it the placeholder of another secret.
+func holds(text, placeholder string) bool {
+	scheme, login, _ := strings.Cut(strings.TrimSpace(text), " ")
+	if username, password, ok := basicPair(scheme, login); ok {
+		text = username + ":" + password
+	}
+	for {
+		_, after, found := strings.Cut(text, placeholder)
+		if !found {
+			return false
+		}
+		if after == "" || !vault.ValidVariable("_"+after[:1]) {
+			return true
+		}
+		text = after
+	}
+}
+
+// basicPair decodes the username and password of a Basic login.
+func basicPair(scheme, login string) (username, password string, ok bool) {
+	if !strings.EqualFold(scheme, "Basic") {
+		return "", "", false
+	}
+	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(login))
+	if err != nil {
+		return "", "", false
+	}
+	return strings.Cut(string(decoded), ":")
+}
+
+// basicLogin encodes a username and password as Basic login does.
+func basicLogin(username, password string) string {
+	return "Basic " + base64.StdEncoding.EncodeToString([]byte(username+":"+password))
 }
 
 // forAgent prepares a site's answer for the agent. It leaves out headers

@@ -29,7 +29,7 @@ type Secret struct {
 
 // Auth is how a site expects the secret. Name is the username for AuthBasic,
 // the header for AuthHeader, the URL parameter for AuthQuery, and unused for
-// AuthBearer.
+// AuthAuto and AuthBearer.
 type Auth struct {
 	Type string `json:"type"`
 	Name string `json:"name,omitempty"`
@@ -56,13 +56,27 @@ func (s Secret) Placeholder() string {
 	return PlaceholderPrefix + s.AddressVariable
 }
 
+// gitHost reports whether the site is a well-known Git host.
+func (s Secret) gitHost() bool {
+	base, err := url.Parse(s.BaseURL)
+	if err != nil {
+		return false
+	}
+	switch base.Host {
+	case "github.com", "gitlab.com", "codeberg.org":
+		return true
+	}
+	return false
+}
+
 // GitRemotes returns the prefixes of Git remotes this secret serves, such as
-// https://github.com/ and git@github.com:, or nil when no rule allows Git.
+// https://github.com/ and git@github.com:, or nil when it is not for Git: no
+// rule names Git, and it does not allow everything at a well-known Git host.
 func (s Secret) GitRemotes() []string {
 	git := false
 	for _, text := range s.Rules {
 		rule, err := ParseRule(text)
-		git = git || err == nil && rule.git()
+		git = git || err == nil && (rule.git() || rule.everything() && s.Auth.Type == AuthAuto && s.gitHost())
 	}
 	base, err := url.Parse(s.BaseURL)
 	if !git || err != nil {

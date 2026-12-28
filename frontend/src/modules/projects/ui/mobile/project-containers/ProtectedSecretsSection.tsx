@@ -44,9 +44,8 @@ export function ProtectedSecretsSection({
         </Div>
       )}
       <Span className="text-[12.5px] leading-relaxed text-ink-300">
-        Agents can use these without seeing the value: only through Remote, for
-        one site, and only for the requests you allow. After saving, the value
-        is never shown again.
+        Agents can use these without seeing the value, and only for the site you
+        enter. After saving, the value is never shown again.
       </Span>
       {adding ? (
         <ProtectedSecretForm

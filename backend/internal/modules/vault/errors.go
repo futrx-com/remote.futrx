@@ -10,7 +10,7 @@ var (
 	ErrInvalidVariable = errors.New("invalid address variable (must match [A-Za-z_][A-Za-z0-9_]*, differ from the name, and not be reserved)")
 	ErrVariableTaken   = errors.New("another protected secret in this project already uses that variable name")
 	ErrInvalidSite     = errors.New("the site must be an https:// address without a username, query or fragment")
-	ErrInvalidAuth     = errors.New("choose how the site expects the secret: bearer, basic, header or query, with a valid name where one is needed")
+	ErrInvalidAuth     = errors.New("choose how the site expects the secret: auto, bearer, basic, header or query, with a valid name where one is needed")
 	ErrInvalidRule     = errors.New("invalid rule")
 	ErrRulesRequired   = errors.New("allow at least one request")
 	ErrTooManyRules    = errors.New("too many rules for one secret")
@@ -33,6 +33,10 @@ var (
 	// gateway, so nothing there may depend on it yet.
 	ErrUnreachable    = errors.New("the project's container does not reach this server's gateway")
 	ErrInvalidRequest = errors.New("invalid request: check the path and query, and send no body with GET")
+	// ErrPlacement means the placeholder is where the gateway does not replace
+	// it, or more than one login came with the request.
+	ErrPlacement = errors.New("send the placeholder once, in a login header such as Authorization or X-Api-Key, or when only reading in a URL parameter such as api_key, with no other login beside it. " +
+		"If this site needs it elsewhere, someone who manages the project's secrets can choose the place under Protected secrets, Advanced")
 	ErrMethod         = errors.New("this method cannot be used with a protected secret")
 	ErrNotAllowed     = errors.New("this request is not allowed for this secret")
 	ErrTooManyChanges = errors.New("this agent run has made too many requests that change something; start a new run")

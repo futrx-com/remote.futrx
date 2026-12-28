@@ -80,7 +80,7 @@ func (g *Gateway) sendError(w http.ResponseWriter, err error) {
 		status = http.StatusUnauthorized
 	case errors.Is(err, vault.ErrNotFound):
 		status = http.StatusNotFound
-	case errors.Is(err, vault.ErrInvalidRequest):
+	case errors.Is(err, vault.ErrInvalidRequest), errors.Is(err, vault.ErrPlacement):
 		status = http.StatusBadRequest
 	case errors.Is(err, vault.ErrMethod):
 		status = http.StatusMethodNotAllowed

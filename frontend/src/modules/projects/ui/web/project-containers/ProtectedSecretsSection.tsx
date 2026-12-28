@@ -35,9 +35,8 @@ export function ProtectedSecretsSection({
         </div>
       )}
       <p className="text-[12.5px] text-ink-300 leading-relaxed">
-        Agents can use these without seeing the value: only through Remote, for
-        one site, and only for the requests you allow. After saving, the value
-        is never shown again.
+        Agents can use these without seeing the value, and only for the site you
+        enter. After saving, the value is never shown again.
       </p>
       {adding ? (
         <ProtectedSecretForm

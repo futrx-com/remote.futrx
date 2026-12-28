@@ -31,8 +31,9 @@ container's configuration and to `/workspace/.env`, beside the plain secrets.
 memory. The agent's environment gets two variables per secret: the secret's
 own name with a placeholder, and its address variable (`<NAME>_URL` unless
 changed) with `<BASE_URL>/vault-gateway/<grant>/<NAME>`. A secret with a
-`FETCH` or `PUSH` rule also gets Git `insteadOf` settings, so existing
-`git@host:` and `https://host/` remotes use the gateway.
+`FETCH` or `PUSH` rule, or one that allows everything at a well-known Git host,
+also gets Git `insteadOf` settings, so existing `git@host:` and `https://host/`
+remotes use the gateway.
 
 `Service.Forward` handles a request to that address:
 
@@ -46,8 +47,11 @@ changed) with `<BASE_URL>/vault-gateway/<grant>/<NAME>`. A secret with a
    resolve to a parent folder are refused, and so are query parameters some
    frameworks take a method or path from, such as `_method`, unless the rule is
    `* /**`.
-4. The value is added as a bearer token, Basic password, header or URL
-   parameter. A request that brings its own login keeps it.
+4. The value is added. By default (`AuthAuto`) it replaces the placeholder where
+   the agent's tool put it, so nobody has to know how the site takes a login.
+   Without a placeholder it goes out as a bearer token, or as the password Git
+   hosts expect. Someone can also fix the place: bearer token, Basic password,
+   header or URL parameter. A request that brings its own login keeps it.
 5. `integration/upstream` connects over HTTPS to public addresses only and
    follows no redirect.
 6. The value is removed from the answer's headers and body as it streams, plain,
@@ -58,6 +62,15 @@ changed) with `<BASE_URL>/vault-gateway/<grant>/<NAME>`. A secret with a
 
 A request in progress ends when its run ends or its secret is changed or
 deleted.
+
+With `AuthAuto` an agent chooses where the value goes, so `fillIn` in
+`service/request.go` refuses every place but one login header or, for requests
+that read, one login parameter. In a header such as `X-Amz-Meta-*` a site would
+store the value, perhaps where everyone can read it. With text of the agent's
+choice around it, a site could repeat only a part of it. And a site that passes
+requests on, as scraping services and AI gateways do, could be told to send a
+second copy to any address. Keep that in mind before you add a name. Such a site
+can still pass on the login header itself, whatever the login method.
 
 An agent can make some sites repeat a text it chose, so `service/redaction.go`
 must never let a partly right guess show: not in what is held back, and not in

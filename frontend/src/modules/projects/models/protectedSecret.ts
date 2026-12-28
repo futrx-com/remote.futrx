@@ -1,9 +1,11 @@
-export type ProtectedSecretAuthType = "bearer" | "basic" | "header" | "query";
+/** "auto" puts the value where the agent's own tool sends the placeholder. */
+export type ProtectedSecretAuthType =
+  "auto" | "bearer" | "basic" | "header" | "query";
 
 /** How the site expects the secret. */
 export interface ProtectedSecretAuth {
   type: ProtectedSecretAuthType;
-  /** The username, header or URL parameter; unused for a bearer token. */
+  /** The username, header or URL parameter; unused for "auto" and "bearer". */
   name?: string;
 }
 

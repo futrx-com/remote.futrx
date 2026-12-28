@@ -35,10 +35,45 @@ function editDraft(
   return { ...protectedSecretForm.draft(stored), ...overrides };
 }
 
-test("a new secret starts as a bearer token that may only view", () => {
+test("a name, a value and a site are enough", () => {
+  const draft = {
+    ...protectedSecretForm.draft(),
+    key: "API_KEY",
+    value: "not-a-real-value",
+    baseUrl: "api.example.com",
+  };
+  assert.equal(protectedSecretForm.validate(draft, []), null);
+  assert.deepEqual(protectedSecretForm.input(draft), {
+    value: "not-a-real-value",
+    baseUrl: "https://api.example.com",
+    auth: { type: "auto" },
+    rules: ["* /**"],
+    addressVariable: "API_KEY_URL",
+    outsideRuns: false,
+  });
+});
+
+test("https:// may be left out, but no other scheme is accepted", () => {
+  for (const [typed, sent] of [
+    ["api.example.com/v1/", "https://api.example.com/v1"],
+    ["api.example.com:8443/v1", "https://api.example.com:8443/v1"],
+    ["https://api.example.com", "https://api.example.com"],
+  ]) {
+    const draft = newDraft({ baseUrl: typed });
+    assert.equal(protectedSecretForm.validate(draft, []), null, typed);
+    assert.equal(protectedSecretForm.input(draft).baseUrl, sent);
+  }
+});
+
+test("only a problem under Advanced is reported as one", () => {
+  const { advancedProblem } = protectedSecretForm;
+  const problem = advancedProblem.bind(protectedSecretForm);
+  assert.equal(problem(newDraft({ key: "", value: "", baseUrl: "" })), null);
+  assert.match(problem(newDraft({ rules: "" })) ?? "", /^Allow at least one/);
+});
+
+test("a new secret starts with an empty value, for agent runs only", () => {
   const draft = protectedSecretForm.draft();
-  assert.equal(draft.authType, "bearer");
-  assert.equal(draft.rules, "GET /**");
   assert.equal(draft.value, "");
   assert.equal(draft.outsideRuns, false);
 });
@@ -118,6 +153,7 @@ test("the request trims what was typed and fills in the default address", () => 
       newDraft({
         key: " API_KEY ",
         baseUrl: " https://api.example.com/v1/ ",
+        authType: "bearer",
         authName: "left over",
         rules: "GET /**\n\n  POST /items  \r\n",
       }),
@@ -171,13 +207,14 @@ test("names what to fix in a new secret", () => {
   assert.match(problem({ value: "short" }), /at least 16 characters/);
   for (const baseUrl of [
     "",
-    "api.example.com",
     "http://api.example.com",
     "https://",
     "https://user@api.example.com",
+    "user:password@api.example.com",
+    "my api key",
     "https://api.example.com/?key=1",
   ]) {
-    assert.match(problem({ baseUrl }), /starts with https:/, baseUrl);
+    assert.match(problem({ baseUrl }), /https address/, baseUrl);
   }
   assert.match(problem({ authType: "basic" }), /^Enter the username/);
   assert.match(problem({ authType: "header" }), /^Enter the header name/);

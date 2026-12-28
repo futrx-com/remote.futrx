@@ -27,6 +27,7 @@ export function useProtectedSecretForm({
   const [draft, setDraft] = useState(() => protectedSecretForm.draft(existing));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [advanced, setAdvanced] = useState(false);
 
   const change = (patch: Partial<ProtectedSecretDraft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -44,7 +45,13 @@ export function useProtectedSecretForm({
     if (submitting) return;
     const problem = protectedSecretForm.validate(draft, takenKeys, existing);
     setError(problem);
-    if (problem) return;
+    if (problem) {
+      // The field to fix must be visible.
+      if (problem === protectedSecretForm.advancedProblem(draft)) {
+        setAdvanced(true);
+      }
+      return;
+    }
     setSubmitting(true);
     try {
       await onSave(draft.key.trim(), protectedSecretForm.input(draft));
@@ -67,6 +74,8 @@ export function useProtectedSecretForm({
     defaultAddressVariable: protectedSecretForm.defaultAddressVariable(
       draft.key,
     ),
+    advanced,
+    toggleAdvanced: () => setAdvanced((open) => !open),
     submitting,
     error,
     submit,

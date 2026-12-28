@@ -69,24 +69,27 @@ For a real login or API key, use a protected secret instead.
 
 ## Protect a secret
 
-Agents can use a protected secret but never see it. Remote keeps the value on the server, sends the agent's requests to the site itself, and adds the value on the way. You choose the site and which requests are allowed.
+Agents can use a protected secret but never see it. Remote keeps the value on the server, sends the agent's requests to the site itself, and adds the value on the way. An agent that needs a key tells you what to enter.
 
 1. Create a new key at the site, with as few permissions as it offers. Agents may already have read an older one. Use a key the site generates, of at least 16 characters. An agent could guess a password a person made up.
 2. Open the **Secrets** tab and select **Add protected secret**.
-3. Enter a **Name**, the **Value**, and the **Site**, such as `https://api.hetzner.cloud/v1`.
-4. Choose **How the site expects it**. Most APIs use a **Bearer token**.
-5. Under **Allowed requests**, keep **View only** or write one rule per line.
-6. To use it outside agent runs too, select **Also let terminals and services use it**.
-7. Select **Save**.
+3. Enter a **Name**, such as `HCLOUD_TOKEN`, and the **Value**.
+4. Enter the **Site**: the address of the API the key is for, such as `api.hetzner.cloud/v1`. If you're not sure, ask your agent.
+5. Select **Save**.
 
 Agents can use it from their next run. You can't show the value again. To send it to another site, you have to enter it again.
 
-### Write rules
+Everything else is optional and under **Advanced**.
+
+### Limit what agents can do with it
+
+Agents can make every request the key allows at that site. To limit them, change **Advanced → Allowed requests**. Select **View only**, or write one rule per line.
 
 A rule is a method and a path, which starts after the site address. `*` stands for one part of the path and `**` for the rest. Everything no rule allows is refused.
 
 | Rule | Allows |
 | --- | --- |
+| `* /**` | Everything |
 | `GET /**` | Reading everything |
 | `POST /servers/*/actions/reboot` | Rebooting any server |
 | `FETCH /owner/*` | Cloning and pulling every Git repository of `owner` |
@@ -94,20 +97,24 @@ A rule is a method and a path, which starts after the site address. `*` stands f
 
 Reading can reveal other secrets. Allow only the paths an agent needs if a site shows keys or passwords in its answers.
 
+### Choose where the key goes
+
+Remote puts the key where the agent's tool sends it: in a login header, a username or password, or a URL parameter such as `api_key`. If a site wants it somewhere unusual, your agent asks you to choose the place under **Advanced → How the site expects it**.
+
 ### Connect a tool
 
-An agent gets the address for its requests in a variable named after the secret, such as `API_KEY_URL`. If a command-line tool reads its address from another variable, enter that name under **Advanced → Address variable**, and name the secret as the tool expects.
+An agent gets the address for its requests in a variable named after the secret, such as `API_KEY_URL`. Some command-line tools read their address from a variable of their own. Agents can set it for each command. To set it for `setup.sh`, terminals and services too, enter its name under **Advanced → Address variable**.
 
 | Tool | Name | Site | Address variable |
 | --- | --- | --- | --- |
-| `hcloud` | `HCLOUD_TOKEN` | `https://api.hetzner.cloud/v1` | `HCLOUD_ENDPOINT` |
-| `wrangler` | `CLOUDFLARE_API_TOKEN` | `https://api.cloudflare.com/client/v4` | `CLOUDFLARE_API_BASE_URL` |
+| `hcloud` | `HCLOUD_TOKEN` | `api.hetzner.cloud/v1` | `HCLOUD_ENDPOINT` |
+| `wrangler` | `CLOUDFLARE_API_TOKEN` | `api.cloudflare.com/client/v4` | `CLOUDFLARE_API_BASE_URL` |
 
 ### Use it in setup.sh, terminals and services
 
 `setup.sh` can use every protected secret while it runs. It gets the same variables as an agent. A script that calls a site directly must send its requests to the address variable instead, for example `curl "$API_KEY_URL/servers"`.
 
-Terminals, services and scripts can use a secret only with **Also let terminals and services use it** on. They find the placeholder and an address that keeps working in `/workspace/.env`. The address works only from this project's container. With this on, an agent can use it between its runs too, but still only for the requests you allow, and without seeing the value.
+Terminals, services and scripts can use a secret only with **Advanced → Also let terminals and services use it** on. They find the placeholder and an address that keeps working in `/workspace/.env`. The address works only from this project's container. With this on, an agent can use it between its runs too, but still only for the requests you allow, and without seeing the value.
 
 Remote rewrites `/workspace/.env` when you turn this on, as it does when you add a normal secret. Lines you added to that file yourself are lost.
 
@@ -115,7 +122,9 @@ The Terminal app doesn't load your secrets by itself, neither these nor normal o
 
 ### Use it for Git
 
-For GitHub, create a fine-grained token limited to the repositories the agent needs. Choose **Username and password** with the username `x-access-token`, the site `https://github.com`, and `FETCH` or `PUSH` rules. Git then works with the addresses your repositories already have, including `git@github.com:owner/repo.git`. A fine-grained token covers one owner. For a second owner, add another secret with the site `https://github.com/second-owner` and rules such as `PUSH /repo`.
+For GitHub, create a fine-grained token limited to the repositories the agent needs, and enter `github.com` as the site. Git then works with the addresses your repositories already have, including `git@github.com:owner/repo.git`. The same goes for `gitlab.com` and `codeberg.org`. For another Git server, also add `FETCH` or `PUSH` rules under **Advanced → Allowed requests**.
+
+A fine-grained token covers one owner. For a second owner, add another secret with the site `github.com/second-owner`. GitHub's API is a different site, `api.github.com`, and needs a secret of its own.
 
 ### What doesn't work
 
@@ -131,7 +140,7 @@ Agents could read the moved keys before, so replace them. The sidebar lists them
 
 1. Create a new key at the site.
 2. Select the project in the notice, then **edit** next to the key.
-3. Enter the new value, limit **Allowed requests** to what your agents need, and select **Save**.
+3. Enter the new value and select **Save**.
 4. Delete the old key at the site.
 
 A key leaves the notice when you save a new value. **Don't show again** closes the notice for you only.

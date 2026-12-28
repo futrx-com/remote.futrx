@@ -8,6 +8,7 @@ export const PROTECTED_SECRET_AUTH_METHODS: Record<
   ProtectedSecretAuthType,
   { label: string; name?: { label: string; placeholder: string } }
 > = {
+  auto: { label: "Automatic" },
   bearer: { label: "Bearer token" },
   basic: {
     label: "Username and password",

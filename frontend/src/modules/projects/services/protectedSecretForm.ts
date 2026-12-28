@@ -1,7 +1,7 @@
 import {
   PROTECTED_SECRET_AUTH_METHODS,
+  PROTECTED_SECRET_EVERYTHING_RULE,
   PROTECTED_SECRET_MIN_VALUE_LENGTH,
-  PROTECTED_SECRET_VIEW_ONLY_RULE,
 } from "@/modules/projects/constants/protectedSecret.ts";
 import type {
   ProtectedSecret,
@@ -14,6 +14,8 @@ import type {
 const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 // A pattern rather than `new URL()`, which React Native only partly supports.
 const SITE = /^https:\/\/[^\s/?#@]+(\/[^\s?#]*)?$/i;
+// Such as http:, but not the host in api.example.com:8443.
+const SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d+(\/|$))/i;
 const RULE = /^(\*|[A-Za-z]+)\s+\/\S*$/;
 
 /** Rules of the add/edit form. The server checks everything again. */
@@ -25,9 +27,9 @@ class ProtectedSecretFormLogic {
         key: "",
         value: "",
         baseUrl: "",
-        authType: "bearer",
+        authType: "auto",
         authName: "",
-        rules: PROTECTED_SECRET_VIEW_ONLY_RULE,
+        rules: PROTECTED_SECRET_EVERYTHING_RULE,
         addressVariable: "",
         outsideRuns: false,
       };
@@ -111,8 +113,13 @@ class ProtectedSecretFormLogic {
       return `The value must have at least ${PROTECTED_SECRET_MIN_VALUE_LENGTH} characters.`;
     }
     if (!SITE.test(this.site(draft))) {
-      return "Enter the site as an address that starts with https://, such as https://api.example.com.";
+      return "Enter the site's https address, such as api.example.com.";
     }
+    return this.advancedProblem(draft);
+  }
+
+  /** What to fix under "Advanced", or null. */
+  advancedProblem(draft: ProtectedSecretDraft): string | null {
     const name = PROTECTED_SECRET_AUTH_METHODS[draft.authType].name;
     if (name && !draft.authName.trim()) {
       return `Enter the ${name.label.toLowerCase()}.`;
@@ -143,8 +150,10 @@ class ProtectedSecretFormLogic {
     };
   }
 
+  /** Nobody has to type https://, but another scheme stays and is refused. */
   private site(draft: ProtectedSecretDraft): string {
-    return draft.baseUrl.trim().replace(/\/+$/, "");
+    const typed = draft.baseUrl.trim().replace(/\/+$/, "");
+    return !typed || SCHEME.test(typed) ? typed : `https://${typed}`;
   }
 
   private auth(draft: ProtectedSecretDraft): ProtectedSecretAuth {

@@ -39,15 +39,25 @@ Use Start or Restart to apply a change or retry a failed setup.
 
 ### Secrets
 
+If a task needs a key or token that is not in the environment, don't only say
+that it is missing. Tell the user exactly what to enter in the project's
+settings under **Secrets → Add protected secret**, so they only have to paste
+the key:
+
+- **Name:** the variable your tool reads it from, such as `HCLOUD_TOKEN`
+- **Value:** where to create the key, and which permissions it needs
+- **Site:** the base URL of the API, such as `api.hetzner.cloud/v1`
+
+They never paste a key into the chat.
+
 A variable whose value starts with `protected-by-remote-send-requests-to-` is
-a protected secret: you can use it but not read it. Send requests to the
-address in the variable that the value names, with the same path after it, and
-Remote adds the login. Tools that read their address from that variable work
-without changes.
+a protected secret: you can use it but not read it. Use the value as if it were
+the real one, but send requests to the address in the variable that it names,
+with the same path after it. Remote puts the real value in place.
 
 ## Task references
 
 Read only the references that match the task.
 
-- When a task invovles a project/workspace/container secret, read [Secrets](https://{{PUBLIC_HOSTNAME}}/agent-references/secrets.md).
+- When a task needs a key or token, or involves a project/workspace/container secret, read [Secrets](https://{{PUBLIC_HOSTNAME}}/agent-references/secrets.md).
 - When a task invovles the creation of a site, webpage, a dev server, or a preview URL, read [Dev servers](https://{{PUBLIC_HOSTNAME}}/agent-references/dev-servers.md). Serve from `/workspace` and use a Remote preview by default.

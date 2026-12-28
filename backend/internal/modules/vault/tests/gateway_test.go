@@ -314,7 +314,7 @@ func TestGitWorksThroughTheGateway(t *testing.T) {
 		backend.ServeHTTP(w, r)
 	})
 	s.save(t, "GIT_TOKEN", service.Input{
-		Value: secret, BaseURL: "https://example.com", Auth: vault.Auth{Type: vault.AuthBasic, Name: "x-access-token"},
+		Value: secret, BaseURL: "https://example.com", Auth: vault.Auth{Type: vault.AuthAuto},
 		Rules: []string{"PUSH /owner/open", "FETCH /owner/readonly"},
 	})
 	variables := s.variables(t)

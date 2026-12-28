@@ -94,7 +94,7 @@ func checkedAuth(auth vault.Auth) (vault.Auth, error) {
 	auth.Name = strings.TrimSpace(auth.Name)
 	valid := false
 	switch auth.Type {
-	case vault.AuthBearer:
+	case vault.AuthAuto, vault.AuthBearer:
 		auth.Name, valid = "", true
 	case vault.AuthBasic:
 		valid = auth.Name != "" && !strings.Contains(auth.Name, ":") && printable(auth.Name)

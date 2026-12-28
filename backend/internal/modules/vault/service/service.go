@@ -595,11 +595,13 @@ func (s *Service) send(ctx context.Context, call *grantedCall, request Request) 
 	if err != nil {
 		return Response{}, err
 	}
+	requested := *outgoing.URL
+	if err := outgoing.authenticate(secret, value); err != nil {
+		return Response{}, err
+	}
 	if !request.reads() && !s.grants.countChange(call.token) {
 		return Response{}, vault.ErrTooManyChanges
 	}
-	requested := *outgoing.URL
-	outgoing.authenticate(secret, value)
 	redactor := newRedactor(secret, value)
 	response, err := s.deps.Upstream.Do(ctx, outgoing)
 	if errors.Is(err, vault.ErrBlockedAddress) {

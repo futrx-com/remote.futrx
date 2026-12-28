@@ -47,6 +47,10 @@ const (
 	// MaxEscapeLength is the longest way to write one character that is still
 	// recognized in an answer: an HTML reference such as &#x00002F;.
 	MaxEscapeLength = 12
+	// MaxSchemeLength is the longest name of a login scheme before a value an
+	// agent placed, such as Bearer, and MaxUsernameLength the longest username.
+	MaxSchemeLength   = 24
+	MaxUsernameLength = 128
 	// IgnoredPrefix is how many characters at the start of a value may be
 	// misread when an answer is searched for it.
 	IgnoredPrefix = 4
@@ -77,6 +81,8 @@ const (
 
 // How a site expects the secret, as stored and as sent by the page.
 const (
+	// AuthAuto replaces the placeholder where the agent's own tool put it.
+	AuthAuto   = "auto"
 	AuthBearer = "bearer"
 	AuthBasic  = "basic"
 	AuthHeader = "header"
@@ -97,4 +103,6 @@ const (
 const (
 	GitUploadPack  = "git-upload-pack"
 	GitReceivePack = "git-receive-pack"
+	// GitUsername is the username Git hosts take beside an access token.
+	GitUsername = "x-access-token"
 )

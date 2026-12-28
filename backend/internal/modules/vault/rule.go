@@ -90,7 +90,7 @@ func (r Rule) Allows(method string, path RequestPath, rawQuery string) bool {
 	if r.git() {
 		return r.allowsGit(method, path, rawQuery)
 	}
-	if r.String() != MethodAny+" /**" && overridesRequest(rawQuery) {
+	if !r.everything() && OverridesRequest(rawQuery) {
 		return false
 	}
 	if r.method != MethodAny && r.method != method && (r.method != "GET" || method != "HEAD") {
@@ -98,6 +98,15 @@ func (r Rule) Allows(method string, path RequestPath, rawQuery string) bool {
 	}
 	return matchParts(r.parts, path.parts)
 }
+
+// IsGitRequest reports whether a request belongs to cloning, pulling or
+// pushing, whatever the repository.
+func IsGitRequest(method string, path RequestPath, rawQuery string) bool {
+	return Rule{method: MethodPush, parts: []string{"**"}}.allowsGit(method, path, rawQuery)
+}
+
+// everything reports whether the rule allows every request.
+func (r Rule) everything() bool { return r.String() == MethodAny+" /**" }
 
 // git reports whether the rule is about a Git repository.
 func (r Rule) git() bool {
@@ -182,22 +191,30 @@ func changesFolder(part string) bool {
 	return strings.ContainsFunc(part, func(r rune) bool { return r < ' ' || r == 0x7f })
 }
 
-// overridesRequest reports whether a query has a parameter that common
+// ParameterName returns the name of a query parameter as the least strict
+// framework reads it: PHP takes dots, spaces and an open bracket in it for
+// underscores. It is not ok when sites may disagree about where it ends.
+func ParameterName(raw string) (name string, ok bool) {
+	name, err := url.QueryUnescape(raw)
+	if err != nil || strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+		return "", false
+	}
+	name = strings.ToLower(strings.TrimLeft(name, " "))
+	name = strings.NewReplacer(".", "_", " ", "_", "-", "_", "[", "_").Replace(name)
+	// The rest of an array's name, as in _method[] or _method[a].
+	return strings.TrimRight(name, "_]"), true
+}
+
+// OverridesRequest reports whether a query has a parameter that common
 // frameworks read as the real method or path, or a name that they may read
-// differently: PHP ends a name at a NUL, takes dots, spaces and an open
-// bracket in it for underscores, and older servers separate parameters with
-// semicolons too.
-func overridesRequest(rawQuery string) bool {
+// differently. Older servers separate parameters with semicolons too.
+func OverridesRequest(rawQuery string) bool {
 	for _, pair := range strings.FieldsFunc(rawQuery, func(r rune) bool { return r == '&' || r == ';' }) {
 		raw, _, _ := strings.Cut(pair, "=")
-		name, err := url.QueryUnescape(raw)
-		if err != nil || strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+		name, ok := ParameterName(raw)
+		if !ok {
 			return true
 		}
-		name = strings.ToLower(strings.TrimLeft(name, " "))
-		name = strings.NewReplacer(".", "_", " ", "_", "-", "_", "[", "_").Replace(name)
-		// The rest of an array's name, as in _method[] or _method[a].
-		name = strings.TrimRight(name, "_]")
 		for _, override := range []string{"_method", "_httpmethod", "rest_route", "x_http_method", "x_http_method_override", "x_method_override"} {
 			if name == override || strings.HasPrefix(name, override+"_") {
 				return true
