@@ -16,9 +16,9 @@ use tauri_plugin_opener::OpenerExt;
 use crate::{accounts, server, shell};
 
 use downloads::download;
-#[cfg(target_os = "macos")]
-use scripts::TITLEBAR_SCRIPT;
 use scripts::{ACCOUNTS_SCRIPT, POPUP_SCRIPT, RESUME_SCRIPT, SPLASH_SCRIPT};
+#[cfg(target_os = "macos")]
+use scripts::{SCROLLBARS_SCRIPT, TITLEBAR_SCRIPT};
 
 /// Everything the server's page may ask of this computer.
 const REMOTE_PERMISSIONS: [&str; 9] = [
@@ -75,7 +75,8 @@ pub fn create(app: &AppHandle, id: u32, visible: bool) -> tauri::Result<()> {
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
         .traffic_light_position(tauri::LogicalPosition::new(18.0, 25.0))
-        .initialization_script(TITLEBAR_SCRIPT);
+        .initialization_script(TITLEBAR_SCRIPT)
+        .initialization_script(SCROLLBARS_SCRIPT);
     let window = builder.build()?;
     // The webview is white until its first paint.
     if window.theme().is_ok_and(|theme| theme == Theme::Dark) {

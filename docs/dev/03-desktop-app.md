@@ -90,6 +90,10 @@ Set the repository secrets `TAURI_SIGNING_PRIVATE_KEY` (the key file) and `TAURI
 
 On macOS the window has no title bar: the window buttons sit on the page. The app makes room by itself, so this works with any server. [titlebar.js](../../frontend/config/desktop/src/inject/titlebar.js) adds [titlebar.css](../../frontend/config/desktop/src/inject/titlebar.css) to the page and lets its headers drag the window. A closed sidebar leaves the window entirely, and its button stays beside the window buttons. Both files select the web UI by class name and by the sidebar's "Collapse sidebar" and "Expand sidebar" labels: check the app when renaming those. Windows and Linux keep their own title bars.
 
+## macOS scrollbars
+
+[scrollbars.css](../../frontend/config/desktop/src/inject/scrollbars.css) gives every scrolling area the web app's thin scrollbar. It turns off `scrollbar-width` and `scrollbar-color`, which this WebKit would otherwise draw as the system's wide bar, and leaves `.no-scrollbar` areas hidden.
+
 ## Application panel
 
 An application's address (a host under the server's, or a `/apps/` launch) opens in a panel over the workspace instead of a new window. [popup.js](../../frontend/config/desktop/src/inject/popup.js) takes over `window.open` and `target="_blank"` links for those. Closing the panel keeps the page loaded, up to the last five, so reopening is instant. They are dropped when the app quits or the workspace reloads.

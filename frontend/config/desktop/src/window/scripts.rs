@@ -10,6 +10,15 @@ pub(super) const TITLEBAR_SCRIPT: &str = concat!(
     include_str!("../inject/titlebar.js")
 );
 
+/// Keeps the page's scrollbars thin.
+#[cfg(target_os = "macos")]
+pub(super) const SCROLLBARS_SCRIPT: &str = concat!(
+    "const SCROLLBARS_CSS = `",
+    include_str!("../inject/scrollbars.css"),
+    "`;",
+    include_str!("../inject/scrollbars.js")
+);
+
 /// The logo shown over the server's page until it can be used.
 pub(super) const SPLASH_SCRIPT: &str = concat!(
     "const SPLASH_CSS = `",
