@@ -9,7 +9,6 @@ import (
 	"maps"
 	"net/netip"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -457,7 +456,7 @@ func (s *Service) MoveReadable(ctx context.Context) error {
 }
 
 // Forward makes one request with a protected secret for whoever token was
-// given to: it checks the run or container and the rules, adds the value, and
+// given to: it checks the run or container, adds the value, and
 // returns the site's answer without it.
 func (s *Service) Forward(ctx context.Context, token, key string, request Request) (Response, error) {
 	if signed, ok := s.signer.check(token); ok {
@@ -546,13 +545,21 @@ func (s *Service) save(
 	if _, err := s.deps.Projects.Get(ctx, id); err != nil {
 		return vault.Secret{}, err
 	}
-	for _, name := range []string{next.Key, next.AddressVariable} {
+	plain, err := s.deps.Projects.HasSecret(ctx, id, key)
+	if err != nil {
+		return vault.Secret{}, err
+	}
+	if plain {
+		return vault.Secret{}, fmt.Errorf("%s: %w", key, vault.ErrPlainSecret)
+	}
+	var variables []string
+	for _, name := range addressVariables(next) {
 		plain, err := s.deps.Projects.HasSecret(ctx, id, name)
 		if err != nil {
 			return vault.Secret{}, err
 		}
-		if plain {
-			return vault.Secret{}, fmt.Errorf("%s: %w", name, vault.ErrPlainSecret)
+		if !plain {
+			variables = append(variables, name)
 		}
 	}
 	next.UpdatedAt, next.UpdatedBy = s.now().Unix(), by
@@ -564,17 +571,19 @@ func (s *Service) save(
 		if input.Value == "" && (!exists || !stored.SameDestination(next)) {
 			return vault.Secret{}, "", vault.ErrValueRequired
 		}
-		for _, other := range current {
-			if other.Key != key && other.SharesVariable(next) {
-				return vault.Secret{}, "", vault.ErrVariableTaken
-			}
+		if exists && stored.SameDestination(next) {
+			// What already uses the secret keeps finding its address.
+			variables = []string{stored.AddressVariable}
+		}
+		if next.AddressVariable = freeVariable(next, variables, current); next.AddressVariable == "" {
+			return vault.Secret{}, "", vault.ErrVariableTaken
 		}
 		before(current, next)
 		return next, input.Value, nil
 	})
 }
 
-// send checks request against the rules of the secret and sends it.
+// send adds the value of the secret to request and sends it to the site.
 func (s *Service) send(ctx context.Context, call *grantedCall, request Request) (Response, error) {
 	secret, value, err := s.repo.Reveal(ctx, call.projectID, call.key)
 	if err != nil {
@@ -587,9 +596,6 @@ func (s *Service) send(ctx context.Context, call *grantedCall, request Request) 
 	if request.Method == "TRACE" || request.Method == "CONNECT" || strings.Trim(request.Method, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "" ||
 		request.Header.Get("Upgrade") != "" {
 		return Response{}, vault.ErrMethod
-	}
-	if err := allowed(secret, request); err != nil {
-		return Response{}, err
 	}
 	outgoing, err := newUpstreamRequest(secret, request)
 	if err != nil {
@@ -772,23 +778,6 @@ func (s *Service) record(ctx context.Context, action string, id vault.ProjectID,
 		entry.Error = err.Error()
 	}
 	s.deps.Audit.Record(ctx, entry)
-}
-
-// allowed checks request against the secret's rules. The refusal lists them,
-// so an agent can see what it may do instead of guessing.
-func allowed(secret vault.Secret, request Request) error {
-	path, err := vault.ParseRequestPath(request.Path)
-	if err != nil {
-		return err
-	}
-	for _, text := range secret.Rules {
-		if rule, err := vault.ParseRule(text); err == nil && rule.Allows(request.Method, path, request.RawQuery) {
-			return nil
-		}
-	}
-	rules := append([]string(nil), secret.Rules...)
-	sort.Strings(rules)
-	return fmt.Errorf("%w. Allowed: %s", vault.ErrNotAllowed, strings.Join(rules, ", "))
 }
 
 // parameterNames lists the names in a query, for the audit log. Values may be

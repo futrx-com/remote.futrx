@@ -61,7 +61,7 @@ func (s *Store) List(_ context.Context, id vault.ProjectID) ([]vault.Secret, err
 }
 
 // Reveal returns one secret together with its value, read as one, so the
-// value is never used under rules it was not saved with.
+// value is never sent to a site it was not saved for.
 func (s *Store) Reveal(_ context.Context, id vault.ProjectID, key string) (vault.Secret, string, error) {
 	defer s.lock(id)()
 	records, err := s.load(id)
@@ -205,6 +205,6 @@ func settings(records map[string]record) map[string]vault.Secret {
 // the encrypted value, so a value copied to another project, key or site in
 // the file no longer decrypts.
 func destination(id vault.ProjectID, secret vault.Secret) []byte {
-	bound, _ := json.Marshal([]string{string(id), secret.Key, secret.BaseURL, secret.Auth.Type, secret.Auth.Name})
+	bound, _ := json.Marshal([]string{string(id), secret.Key, secret.BaseURL})
 	return bound
 }

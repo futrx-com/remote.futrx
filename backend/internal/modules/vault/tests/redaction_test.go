@@ -27,7 +27,7 @@ const placeholder = "protected-by-remote-send-requests-to-API_TOKEN_URL"
 func answered(t *testing.T, response service.Response) (service.Response, error) {
 	t.Helper()
 	f := newFixture(t)
-	f.save(t, "API_TOKEN", bearer("GET /**"))
+	f.save(t, "API_TOKEN", newSecret())
 	f.site.answer = func(service.UpstreamRequest) (service.Response, error) { return response, nil }
 	_, token, _ := f.grant(t, member)
 	return f.send(token, "API_TOKEN", "GET", "/echo")
@@ -97,7 +97,7 @@ func TestAwkwardValuesAreRemovedToo(t *testing.T) {
 		"query": url.QueryEscape(awkward), "path": url.PathEscape(awkward),
 	} {
 		f := newFixture(t)
-		input := bearer("GET /**")
+		input := newSecret()
 		input.Value = awkward
 		f.save(t, "API_TOKEN", input)
 		f.site.answer = func(service.UpstreamRequest) (service.Response, error) { return respond(200, "["+form+"]"), nil }
@@ -149,14 +149,14 @@ func TestHoldingBackDoesNotRevealPartsOfTheValue(t *testing.T) {
 
 func TestBasicCredentialsAreRemovedFromAnswers(t *testing.T) {
 	f := newFixture(t)
-	input := bearer("GET /**")
-	input.Auth = vault.Auth{Type: vault.AuthBasic, Name: "me"}
-	f.save(t, "API_TOKEN", input)
+	f.save(t, "API_TOKEN", newSecret())
 	f.site.answer = func(r service.UpstreamRequest) (service.Response, error) {
 		return respond(200, "you sent "+r.Header.Get("Authorization")), nil
 	}
 	_, token, _ := f.grant(t, member)
-	response, err := f.send(token, "API_TOKEN", "GET", "/")
+	response, err := f.send(token, "API_TOKEN", "GET", "/", func(r *service.Request) {
+		r.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("me:"+placeholder)))
+	})
 	// "me:" fills the first group of Base64 characters.
 	if got := read(t, response); err != nil || strings.TrimRight(got, "=") != "you sent Basic bWU6"+placeholder {
 		t.Fatalf("answer = %q, %v", got, err)
@@ -200,7 +200,7 @@ func TestAnAnswerThatBreaksOffKeepsWhatWasHeldBack(t *testing.T) {
 func TestTextBeforeTheValueCannotHideIt(t *testing.T) {
 	for _, value := range []string{secret, "edca/0123456789+x", "5edca/0123456789+", "0025ca/0123456789", "a/bcdefgh ijklmnop"} {
 		f := newFixture(t)
-		input := bearer("GET /**")
+		input := newSecret()
 		input.Value = value
 		f.save(t, "API_TOKEN", input)
 		_, token, _ := f.grant(t, member)
@@ -337,7 +337,7 @@ func (c *closeRecorder) Close() error {
 
 func TestErrorsFromTheSiteAreCleaned(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "API_TOKEN", bearer("GET /**"))
+	f.save(t, "API_TOKEN", newSecret())
 	f.site.answer = func(service.UpstreamRequest) (service.Response, error) {
 		return service.Response{}, errors.New("bad header " + secret)
 	}

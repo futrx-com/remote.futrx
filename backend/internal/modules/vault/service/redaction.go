@@ -14,8 +14,7 @@ import (
 
 // redactor replaces a value with its placeholder wherever a site repeats it:
 // as it is or in Base64, plain or escaped as JSON, URLs and HTML do. It is a
-// safety net. A site that changes the value in another way can still reveal
-// it, which is why the rules decide first which requests may be made at all.
+// safety net: a site that changes the value in another way can still reveal it.
 //
 // An agent can often make a site repeat a text of its choice. So neither what
 // is held back nor how long the search takes may depend on how much of the

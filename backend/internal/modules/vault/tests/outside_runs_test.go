@@ -15,8 +15,8 @@ import (
 )
 
 // outside is a secret that also works outside agent runs.
-func outside(rules ...string) service.Input {
-	input := bearer(rules...)
+func outside() service.Input {
+	input := newSecret()
 	input.OutsideRuns = true
 	return input
 }
@@ -48,7 +48,7 @@ func from(ip string) func(*service.Request) {
 
 func TestALastingAddressWorksWithoutARunButOnlyFromItsContainer(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "TOKEN", outside("* /**"))
+	f.save(t, "TOKEN", outside())
 	token := f.lasting(t, "TOKEN_URL")
 
 	for ip, want := range map[string]error{
@@ -84,7 +84,7 @@ func TestALastingAddressWorksWithoutARunButOnlyFromItsContainer(t *testing.T) {
 
 func TestAForgedLastingAddressIsRefused(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "TOKEN", outside("* /**"))
+	f.save(t, "TOKEN", outside())
 	token := f.lasting(t, "TOKEN_URL")
 	other := strings.Replace(token, string(projectID), "aaaaaaaaaaa2", 1)
 	for name, forged := range map[string]string{
@@ -119,8 +119,8 @@ func TestAForgedLastingAddressIsRefused(t *testing.T) {
 
 func TestASecretForRunsOnlyIsNotUsableOutsideThem(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "OPEN", outside("* /**"))
-	f.save(t, "RUNS", bearer("* /**"))
+	f.save(t, "OPEN", outside())
+	f.save(t, "RUNS", newSecret())
 	variables, err := f.Environment(context.Background(), projectID)
 	if err != nil {
 		t.Fatal(err)
@@ -145,8 +145,8 @@ func TestASecretForRunsOnlyIsNotUsableOutsideThem(t *testing.T) {
 
 func TestSetupUsesEverySecretUntilItEnds(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "OPEN", outside("* /**"))
-	f.save(t, "RUNS", bearer("FETCH /owner/repo", "GET /**"))
+	f.save(t, "OPEN", outside())
+	f.save(t, "RUNS", secretFor("https://github.com"))
 	variables, release, err := f.GrantSetup(context.Background(), projectID)
 	if err != nil {
 		t.Fatal(err)
@@ -188,14 +188,14 @@ func TestSetupNeedsNothingWithoutProtectedSecrets(t *testing.T) {
 func TestAChangedSecretRefreshesTheContainerIfItIsUsedThere(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	f.save(t, "RUNS", bearer("GET /**"))
+	f.save(t, "RUNS", newSecret())
 	if len(f.directory.refreshed) != 0 {
 		t.Fatal("a secret for runs only changed the container")
 	}
-	f.save(t, "TOKEN", outside("GET /**"))
-	f.save(t, "TOKEN", outside("* /**"))
-	renamed := outside("* /**")
-	renamed.AddressVariable = "ENDPOINT"
+	f.save(t, "TOKEN", outside())
+	f.save(t, "TOKEN", outside())
+	renamed := outside()
+	renamed.BaseURL = "https://api.hetzner.cloud/v1"
 	f.save(t, "TOKEN", renamed)
 	off := renamed
 	off.OutsideRuns = false
@@ -204,14 +204,14 @@ func TestAChangedSecretRefreshesTheContainerIfItIsUsedThere(t *testing.T) {
 	if err := f.Delete(ctx, projectID, "TOKEN"); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := strings.Join(f.directory.refreshed, "|"), "1:|1:TOKEN TOKEN_URL|1:TOKEN TOKEN_URL|1:ENDPOINT TOKEN|1:|1:ENDPOINT TOKEN"; got != want {
+	if got, want := strings.Join(f.directory.refreshed, "|"), "1:|1:TOKEN TOKEN_URL|1:TOKEN TOKEN_URL|1:HCLOUD_ENDPOINT TOKEN|1:|1:HCLOUD_ENDPOINT TOKEN"; got != want {
 		t.Fatalf("stale names = %q, want %q", got, want)
 	}
 }
 
 func TestManyRequestsLookUpTheContainerOnce(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "TOKEN", outside("* /**"))
+	f.save(t, "TOKEN", outside())
 	token := f.lasting(t, "TOKEN_URL")
 	for range 50 {
 		if _, err := f.send(token, "TOKEN", "GET", "/servers"); err != nil {
@@ -236,7 +236,7 @@ func TestManyRequestsLookUpTheContainerOnce(t *testing.T) {
 
 func TestUseOutsideRunsIsRecordedDailyAndNamesNoUser(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "TOKEN", outside("* /**"))
+	f.save(t, "TOKEN", outside())
 	token := f.lasting(t, "TOKEN_URL")
 	read := func() {
 		for range 3 {
@@ -262,7 +262,7 @@ func TestUseOutsideRunsIsRecordedDailyAndNamesNoUser(t *testing.T) {
 
 func TestAPlainSecretMayNotReplaceAnAddress(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "TOKEN", outside("* /**"))
+	f.save(t, "TOKEN", outside())
 	for name, want := range map[string]bool{"TOKEN": true, "TOKEN_URL": true, "OTHER": false} {
 		if got, err := f.Protects(context.Background(), projectID, name); err != nil || got != want {
 			t.Errorf("Protects(%s) = %v, %v", name, got, err)
@@ -272,8 +272,8 @@ func TestAPlainSecretMayNotReplaceAnAddress(t *testing.T) {
 
 func TestSetupInAnotherProcessUsesTheServersGateway(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "OPEN", outside("* /**"))
-	f.save(t, "RUNS", bearer("* /**"))
+	f.save(t, "OPEN", outside())
+	f.save(t, "RUNS", newSecret())
 	if err := f.UpdateContainers(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -314,7 +314,7 @@ func TestSetupInAnotherProcessUsesTheServersGateway(t *testing.T) {
 
 func TestAForgedSetupAddressIsRefused(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "RUNS", bearer("* /**"))
+	f.save(t, "RUNS", newSecret())
 	variables, release, err := f.GrantSetup(context.Background(), projectID)
 	if err != nil {
 		t.Fatal(err)
@@ -359,7 +359,7 @@ func TestContainersAreUpdatedOnlyWhenTheirAddressesChange(t *testing.T) {
 		}
 	}
 	restart("the first start", "")
-	f.save(t, "TOKEN", outside("* /**"))
+	f.save(t, "TOKEN", outside())
 	restart("the start after the first secret", "")
 	restart("another start", "")
 
@@ -401,7 +401,7 @@ func TestContainersAreUpdatedOnlyWhenTheirAddressesChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Service, f.directory.refreshed = f.open(t), nil
-	f.save(t, "TOKEN", outside("* /**"))
+	f.save(t, "TOKEN", outside())
 	if got := strings.Join(f.directory.refreshed, "|"); got != "1:TOKEN TOKEN_URL" {
 		t.Errorf("a value under a new key refreshed %q", got)
 	}
@@ -411,7 +411,7 @@ func TestContainersAreUpdatedOnlyWhenTheirAddressesChange(t *testing.T) {
 	f.directory.stop = true
 	func() {
 		defer func() { _ = recover() }()
-		f.save(t, "TOKEN", outside("GET /**"))
+		f.save(t, "TOKEN", outside())
 	}()
 	f.directory.stop = false
 	restart("a start after a stop in the middle of a change", "1:TOKEN TOKEN_URL")
@@ -429,7 +429,7 @@ func TestContainersAreUpdatedOnlyWhenTheirAddressesChange(t *testing.T) {
 
 func TestAnEndedRunCannotBeCountedAgain(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "TOKEN", bearer("* /**"))
+	f.save(t, "TOKEN", newSecret())
 	_, token, revoke := f.grant(t, member)
 	// The run ends while its request is on the way.
 	f.site.started = func(context.Context) { revoke() }
@@ -443,15 +443,15 @@ func TestAnEndedRunCannotBeCountedAgain(t *testing.T) {
 
 func TestAnUpdateSettlesOnlyTheChangesItHasSeen(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "FIRST", outside("* /**"))
+	f.save(t, "FIRST", outside())
 	// While the container gets the first change, the second is announced, and
 	// the server stops before its turn.
 	f.directory.duringRefresh = func() {
 		f.directory.duringRefresh, f.directory.stop = nil, true
 		defer func() { _ = recover(); f.directory.stop = false }()
-		f.save(t, "SECOND", outside("* /**"))
+		f.save(t, "SECOND", outside())
 	}
-	f.save(t, "FIRST", outside("GET /**"))
+	f.save(t, "FIRST", outside())
 	f.Service, f.directory.refreshed = f.open(t), nil
 	for range 2 {
 		if err := f.UpdateContainers(context.Background()); err != nil {

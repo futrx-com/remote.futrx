@@ -114,7 +114,7 @@ func TestTheGatewayOverHTTP(t *testing.T) {
 			_, _ = io.WriteString(w, r.Method+" "+r.Host+" "+string(body)+" "+r.Header.Get("Authorization")+strings.Repeat("x", 100_000))
 		}
 	})
-	input := bearer("GET /**", "POST /echo")
+	input := newSecret()
 	input.BaseURL = "https://example.com/v1"
 	s.save(t, "API_TOKEN", input)
 	address := s.variables(t)["API_TOKEN_URL"]
@@ -135,7 +135,7 @@ func TestTheGatewayOverHTTP(t *testing.T) {
 		header            []string
 		status            int
 	}{
-		{"not allowed", "DELETE", address + "/echo", nil, 403},
+		{"TRACE", "TRACE", address + "/echo", nil, 405},
 		{"browser", "GET", address + "/echo", []string{"Sec-Fetch-Site", "none", "Sec-Fetch-Mode", "navigate", "Sec-Fetch-Dest", "document"}, 403},
 		{"Node.js", "GET", address + "/echo", []string{"Sec-Fetch-Mode", "cors"}, 200},
 		{"outside", "GET", address + "/echo", []string{"X-Forwarded-For", "10.0.0.1, 203.0.113.7"}, 401},
@@ -158,7 +158,7 @@ func TestAnUnfinishedRequestEndsWithItsRun(t *testing.T) {
 		close(received)
 		_, _ = io.Copy(io.Discard, r.Body)
 	})
-	input := bearer("POST /batch")
+	input := newSecret()
 	input.BaseURL = "https://example.com"
 	s.save(t, "API_TOKEN", input)
 	variables, revoke, err := s.GrantRun(context.Background(), projectID, member)
@@ -190,7 +190,7 @@ func TestAnUnfinishedRequestEndsWithItsRun(t *testing.T) {
 
 func TestManagingOverHTTPNeverShowsTheValue(t *testing.T) {
 	s := newServer(t, nil)
-	body := `{"value":"` + secret + `","baseUrl":"https://example.com","auth":{"type":"bearer"},"rules":["get /**"]}`
+	body := `{"value":"` + secret + `","baseUrl":"https://example.com"}`
 	response, saved := call(t, "PUT", s.url+"/manage/API_TOKEN", body)
 	if response.StatusCode != 200 {
 		t.Fatalf("save = %d %s", response.StatusCode, saved)
@@ -198,7 +198,7 @@ func TestManagingOverHTTPNeverShowsTheValue(t *testing.T) {
 	var secrets []vault.Secret
 	response, listed := call(t, "GET", s.url+"/manage/", "")
 	if err := json.Unmarshal([]byte(listed), &secrets); err != nil || response.StatusCode != 200 || len(secrets) != 1 ||
-		secrets[0].AddressVariable != "API_TOKEN_URL" || secrets[0].UpdatedBy != member || secrets[0].Rules[0] != "GET /**" {
+		secrets[0].AddressVariable != "API_TOKEN_URL" || secrets[0].UpdatedBy != member {
 		t.Fatalf("list = %d %s", response.StatusCode, listed)
 	}
 	for _, text := range []string{saved, listed} {
@@ -257,7 +257,7 @@ func TestTheGatewayReachesOnlyPublicAddresses(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.Service = opened
-		input := bearer("GET /**")
+		input := newSecret()
 		input.BaseURL = "https://" + host
 		f.save(t, "API_TOKEN", input)
 		_, token, _ := f.grant(t, member)
@@ -291,10 +291,9 @@ func TestGitWorksThroughTheGateway(t *testing.T) {
 			t.Fatalf("%v\n%s", err, output)
 		}
 	}
-	for _, name := range []string{"open", "readonly", "hidden"} {
-		must(run(root, nil, "init", "--bare", "--initial-branch=main", filepath.Join("repos", "owner", name+".git")))
-		must(run(root, nil, "-C", filepath.Join("repos", "owner", name+".git"), "config", "http.receivepack", "true"))
-	}
+	bare := filepath.Join("repos", "owner", "open.git")
+	must(run(root, nil, "init", "--bare", "--initial-branch=main", bare))
+	must(run(root, nil, "-C", bare, "config", "http.receivepack", "true"))
 	backend := &cgi.Handler{Path: git, Args: []string{"http-backend"}, Env: []string{"GIT_PROJECT_ROOT=" + filepath.Join(root, "repos"), "GIT_HTTP_EXPORT_ALL=1"}}
 	chunked := false
 	s := newServer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -313,10 +312,7 @@ func TestGitWorksThroughTheGateway(t *testing.T) {
 		}
 		backend.ServeHTTP(w, r)
 	})
-	s.save(t, "GIT_TOKEN", service.Input{
-		Value: secret, BaseURL: "https://example.com", Auth: vault.Auth{Type: vault.AuthAuto},
-		Rules: []string{"PUSH /owner/open", "FETCH /owner/readonly"},
-	})
+	s.save(t, "GIT_TOKEN", secretFor("https://example.com"))
 	variables := s.variables(t)
 
 	must(run(root, variables, "clone", "git@example.com:owner/open.git", "work"))
@@ -335,13 +331,7 @@ func TestGitWorksThroughTheGateway(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "again", "file")); err != nil {
 		t.Fatalf("the pushed file did not come back: %v", err)
 	}
-	must(run(root, variables, "ls-remote", "ssh://git@example.com/owner/readonly.git"))
-	if output, err := run(work, variables, "push", "git@example.com:owner/readonly.git", "HEAD:main"); err == nil {
-		t.Fatalf("pushed to a read-only repository:\n%s", output)
-	}
-	if output, err := run(root, variables, "ls-remote", "git@example.com:owner/hidden.git"); err == nil {
-		t.Fatalf("read a repository no rule names:\n%s", output)
-	}
+	must(run(root, variables, "ls-remote", "ssh://git@example.com/owner/open.git"))
 	config, err := os.ReadFile(filepath.Join(work, ".git", "config"))
 	if err != nil || strings.Contains(string(config), vault.GatewayRoute) || strings.Contains(string(config), secret) {
 		t.Fatalf("the clone kept a gateway address or the token: %v\n%s", err, config)

@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { PROTECTED_SECRET_AUTH_METHODS } from "@/modules/projects/constants/protectedSecret.ts";
 import type {
   ProtectedSecret,
-  ProtectedSecretAuthType,
   ProtectedSecretDraft,
   ProtectedSecretInput,
 } from "@/modules/projects/models/protectedSecret.ts";
@@ -27,7 +25,6 @@ export function useProtectedSecretForm({
   const [draft, setDraft] = useState(() => protectedSecretForm.draft(existing));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [advanced, setAdvanced] = useState(false);
 
   const change = (patch: Partial<ProtectedSecretDraft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -45,13 +42,7 @@ export function useProtectedSecretForm({
     if (submitting) return;
     const problem = protectedSecretForm.validate(draft, takenKeys, existing);
     setError(problem);
-    if (problem) {
-      // The field to fix must be visible.
-      if (problem === protectedSecretForm.advancedProblem(draft)) {
-        setAdvanced(true);
-      }
-      return;
-    }
+    if (problem) return;
     setSubmitting(true);
     try {
       await onSave(draft.key.trim(), protectedSecretForm.input(draft));
@@ -66,16 +57,7 @@ export function useProtectedSecretForm({
     draft,
     change,
     refusePaste,
-    changeAuthType: (type: ProtectedSecretAuthType) =>
-      change(protectedSecretForm.changeAuthType(type, existing)),
-    /** The extra name this login method needs, if any. */
-    authName: PROTECTED_SECRET_AUTH_METHODS[draft.authType].name,
     needsValue: protectedSecretForm.needsValue(draft, existing),
-    defaultAddressVariable: protectedSecretForm.defaultAddressVariable(
-      draft.key,
-    ),
-    advanced,
-    toggleAdvanced: () => setAdvanced((open) => !open),
     submitting,
     error,
     submit,

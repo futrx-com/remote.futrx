@@ -4,7 +4,6 @@ import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import { AlertCircle, Plus } from "@/core/ui/web/icons.tsx";
 import { EmptyState } from "@/core/ui/web/EmptyState.tsx";
 import { RemoveButton } from "@/core/ui/web/RemoveButton.tsx";
-import { useProjectSettingsPresentation } from "@/modules/projects/hooks/useProjectSettingsPresentation.ts";
 import type {
   ProtectedSecret,
   ProtectedSecretInput,
@@ -91,7 +90,6 @@ function ProtectedSecretRow({
   onDelete: (key: string) => Promise<void>;
 }) {
   const { formatUnixDateTime } = useTimeFormat();
-  const { allowedRequestsSummary } = useProjectSettingsPresentation();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -145,13 +143,11 @@ function ProtectedSecretRow({
           <div className="font-mono text-[12.5px] text-ink-100 break-all">
             {secret.baseUrl}
           </div>
-          <div
-            className="text-[12px] text-ink-300 break-words"
-            title={secret.rules.join("\n")}
-          >
-            Allowed: {allowedRequestsSummary(secret.rules)}
-            {secret.outsideRuns && " · also for terminals and services"}
-          </div>
+          {secret.outsideRuns && (
+            <div className="text-[12px] text-ink-300">
+              Also for terminals and services
+            </div>
+          )}
         </div>
         <button
           type="button"

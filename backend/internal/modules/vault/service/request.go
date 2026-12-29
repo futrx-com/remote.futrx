@@ -54,8 +54,8 @@ type placement struct {
 	filled string
 }
 
-// reads reports whether the request only reads, by its method.
-func (r Request) reads() bool { return r.Method == "GET" || r.Method == "HEAD" }
+// reads reports whether the request only reads.
+func (r Request) reads() bool { return onlyReads(r.Method, r.RawQuery) }
 
 // newUpstreamRequest builds the request to the site of secret, without the
 // value.
@@ -63,9 +63,12 @@ func newUpstreamRequest(secret vault.Secret, request Request) (UpstreamRequest, 
 	if request.Path != "" && !strings.HasPrefix(request.Path, "/") || strings.Contains(request.RawQuery, "#") {
 		return UpstreamRequest{}, vault.ErrInvalidRequest
 	}
+	if err := vault.CheckPath(request.Path); err != nil {
+		return UpstreamRequest{}, err
+	}
 	// Servers that ignore the body of a GET would read it as the next request
 	// on the connection, which another secret's request may share.
-	if request.reads() && request.ContentLength != 0 {
+	if (request.Method == "GET" || request.Method == "HEAD") && request.ContentLength != 0 {
 		return UpstreamRequest{}, vault.ErrInvalidRequest
 	}
 	target, err := url.Parse(secret.BaseURL + request.Path)
@@ -85,9 +88,15 @@ func newUpstreamRequest(secret vault.Secret, request Request) (UpstreamRequest, 
 	}, nil
 }
 
+// onlyReads reports whether a request reads by its method, and has nothing in
+// its query that a site may take for another one.
+func onlyReads(method, rawQuery string) bool {
+	return (method == "GET" || method == "HEAD") && !vault.OverridesRequest(rawQuery)
+}
+
 // refusedHeader reports whether an agent's header stays behind: what describes
-// its connection to Remote, what could change the method or path the rules
-// were checked for, and what asks for an answer that cannot be searched for
+// its connection to Remote, what could change the method or path that Remote
+// checked and records, and what asks for an answer that cannot be searched for
 // the value, compressed or cut in pieces. Some servers take an underscore in
 // a name for a dash, so names with one stay behind as well.
 func refusedHeader(name string) bool {
@@ -132,67 +141,14 @@ func connectionHeaders() []string {
 	}
 }
 
-// authenticate puts value where the site expects it. A request that already
-// carries a login of its own keeps it: some sites hand out short-lived
-// tokens for follow-up requests, and those must arrive unchanged.
-func (r *UpstreamRequest) authenticate(secret vault.Secret, value string) error {
-	placeholder := secret.Placeholder()
-	switch secret.Auth.Type {
-	case vault.AuthAuto:
-		return r.fillIn(secret, value)
-	case vault.AuthBearer:
-		r.setHeader("Authorization", placeholder, "Bearer "+value)
-	case vault.AuthBasic:
-		r.setHeader("Authorization", placeholder, basicLogin(secret.Auth.Name, value))
-	case vault.AuthHeader:
-		r.setHeader(secret.Auth.Name, placeholder, value)
-	case vault.AuthQuery:
-		r.setParameter(secret.Auth.Name, placeholder, value)
-	}
-	return nil
-}
-
-// setHeader sets a header that is absent or holds the placeholder, as it is
-// or inside Basic credentials.
-func (r *UpstreamRequest) setHeader(name, placeholder, value string) {
-	for _, current := range r.Header.Values(name) {
-		if strings.Contains(current, placeholder) {
-			continue
-		}
-		scheme, encoded, _ := strings.Cut(current, " ")
-		decoded, err := base64.StdEncoding.DecodeString(encoded)
-		if !strings.EqualFold(scheme, "Basic") || err != nil || !strings.Contains(string(decoded), placeholder) {
-			return
-		}
-	}
-	r.Header.Set(name, value)
-}
-
-// setParameter sets a URL parameter that is absent or holds the placeholder,
-// leaving the rest of the query exactly as it was sent.
-func (r *UpstreamRequest) setParameter(name, placeholder, value string) {
-	var kept []string
-	for _, pair := range strings.Split(r.URL.RawQuery, "&") {
-		rawName, rawValue, _ := strings.Cut(pair, "=")
-		if decoded, err := url.QueryUnescape(rawName); err == nil && decoded == name {
-			if current, _ := url.QueryUnescape(rawValue); current != "" && current != placeholder {
-				return
-			}
-			continue
-		}
-		if pair != "" {
-			kept = append(kept, pair)
-		}
-	}
-	r.URL.RawQuery = strings.Join(append(kept, url.QueryEscape(name)+"="+url.QueryEscape(value)), "&")
-}
-
-// fillIn puts value where the agent's tool put the placeholder, and adds the
-// usual login to a request without any. The agent chooses the place, so it
+// authenticate puts value where the agent's tool put the placeholder, and adds
+// the usual login to a request without any. A request with a login of its own
+// keeps it: some sites hand out short-lived tokens for follow-up requests, and
+// those must arrive unchanged. The agent chooses the place, so it
 // must be one where logins go: elsewhere a site could store the value and show
 // it to others. And it must be the only login, because some sites pass the
 // rest of a request on to an address the agent names.
-func (r *UpstreamRequest) fillIn(secret vault.Secret, value string) error {
+func (r *UpstreamRequest) authenticate(secret vault.Secret, value string) error {
 	placeholder := secret.Placeholder()
 	if holds(r.URL.Path, placeholder) {
 		return vault.ErrPlacement
@@ -219,7 +175,7 @@ func (r *UpstreamRequest) fillIn(secret vault.Secret, value string) error {
 		}
 	}
 	// A request that writes may store its parameters.
-	reads := (r.Method == "GET" || r.Method == "HEAD") && !vault.OverridesRequest(r.URL.RawQuery)
+	reads := onlyReads(r.Method, r.URL.RawQuery)
 	pairs := strings.Split(r.URL.RawQuery, "&")
 	for i, pair := range pairs {
 		name, rawValue, _ := strings.Cut(pair, "=")
@@ -261,9 +217,8 @@ func (r *UpstreamRequest) fillIn(secret vault.Secret, value string) error {
 // usualLogin is the login for a request that came without one: what Git hosts
 // take for Git, and a bearer token for everything else.
 func (r *UpstreamRequest) usualLogin(value string) string {
-	path, err := vault.ParseRequestPath(r.URL.EscapedPath())
 	largeFiles := strings.Contains(r.URL.Path, "/info/lfs/")
-	if largeFiles || err == nil && vault.IsGitRequest(r.Method, path, r.URL.RawQuery) {
+	if largeFiles || vault.IsGitRequest(r.Method, r.URL.Path, r.URL.RawQuery) {
 		return basicLogin(vault.GitUsername, value)
 	}
 	return "Bearer " + value

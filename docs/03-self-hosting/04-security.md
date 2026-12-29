@@ -8,7 +8,7 @@ Remote limits the damage an agent can do. It is not a safe place to run hostile 
 
 - **Projects are kept apart.** Each project runs in its own unprivileged LXC container. Containers can't connect to each other over the network.
 - **Everything needs a sign-in.** The app, previews and installed apps check that you are signed in and a member of the project. A preview becomes public only when a project member creates a share link for it.
-- **Protected secrets stay out of the project.** Agents use them through Remote, for one site and the requests you allow, and never see the value. See [Protect a secret](../02-user-guide/01-projects.md#protect-a-secret).
+- **Protected secrets stay out of the project.** Agents use them through Remote, for one site, and never see the value. See [Protect a secret](../02-user-guide/01-projects.md#protect-a-secret).
 - **Only Caddy faces the internet.** Remote listens on `127.0.0.1`. Caddy serves HTTPS with automatic certificates.
 - **SSH takes keys only.** The installer turns off SSH password login.
 - **Sign-ins are guarded.** After five failed password attempts, Remote blocks further tries for a while. Remote also supports two-factor authentication.
@@ -18,7 +18,7 @@ Remote limits the damage an agent can do. It is not a safe place to run hostile 
 - **The kernel is shared.** All containers run on the server's Linux kernel. A kernel bug can let code escape its container.
 - **Administrators see everything.** An administrator can open every project, chat, file and secret. So can anyone with root on the server.
 - **Agents are root in their project.** Agents run as root inside the project container and can reach any site on the internet. Some, such as Claude Code in its default mode, run every command without asking you.
-- **Protected secrets can still be misused.** An agent can make any request at the site, unless you limit them under **Advanced**, also between its runs if terminals and services may use the secret, and a site can repeat a value in a form Remote doesn't recognize. A site that forwards requests to other addresses, such as a scraping service, may send the value along. Any member can change the rules, but sending the value to another site requires entering it again.
+- **Protected secrets can still be misused.** An agent can do everything the key allows at its site, so give the key as few permissions as possible. If terminals and services may use the secret, an agent can also use it between its runs. A site can repeat a value in a form Remote doesn't recognize. A site that forwards requests to other addresses, such as a scraping service, may send the value along. Sending the value to another site requires entering it again.
 - **Project secrets are open to the project.** Every agent in the project can read its secrets, and Remote also writes them to `/workspace/.env`. By default, every project member can read and change them.
 - **Agents act with your credentials.** The agent account or API key a chat uses is placed in the project so the agent can use it. The agent can read it, and it can use any token in the project secrets. Hidden instructions in a web page, file or repository (prompt injection) can steer an agent to misuse them.
 - **Private apps are unreviewed.** With Developer Mode on, an admin can upload an app that FutrX hasn't reviewed or signed. Its code can reach host data, project data and signed-in sessions. See [Install a private build](../dev/installable-applications/07-publishing.md#install-a-private-build).

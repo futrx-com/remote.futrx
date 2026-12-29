@@ -1,23 +1,7 @@
-/** "auto" puts the value where the agent's own tool sends the placeholder. */
-export type ProtectedSecretAuthType =
-  "auto" | "bearer" | "basic" | "header" | "query";
-
-/** How the site expects the secret. */
-export interface ProtectedSecretAuth {
-  type: ProtectedSecretAuthType;
-  /** The username, header or URL parameter; unused for "auto" and "bearer". */
-  name?: string;
-}
-
 /** A secret agents can use through Remote. The server never returns its value. */
 export interface ProtectedSecret {
   key: string;
   baseUrl: string;
-  auth: ProtectedSecretAuth;
-  /** Allowed requests, such as "GET /servers/**", relative to `baseUrl`. */
-  rules: string[];
-  /** The environment variable agents get the secret's address in. */
-  addressVariable: string;
   /** Terminals, services and scripts can use it too, not only agent runs. */
   outsideRuns: boolean;
   /** Unix seconds. */
@@ -29,9 +13,6 @@ export interface ProtectedSecret {
 export interface ProtectedSecretInput {
   value?: string;
   baseUrl: string;
-  auth: ProtectedSecretAuth;
-  rules: string[];
-  addressVariable: string;
   outsideRuns: boolean;
 }
 
@@ -62,11 +43,5 @@ export interface ProtectedSecretDraft {
   key: string;
   value: string;
   baseUrl: string;
-  authType: ProtectedSecretAuthType;
-  authName: string;
-  /** One rule per line. */
-  rules: string;
-  /** Empty means the default name. */
-  addressVariable: string;
   outsideRuns: boolean;
 }

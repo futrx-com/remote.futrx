@@ -9,9 +9,6 @@ import { protectedSecretForm } from "@/modules/projects/services/protectedSecret
 const stored: ProtectedSecret = {
   key: "HETZNER_TOKEN",
   baseUrl: "https://api.hetzner.cloud/v1",
-  auth: { type: "header", name: "X-Token" },
-  rules: ["GET /**", "POST /servers"],
-  addressVariable: "HETZNER_TOKEN_URL",
   outsideRuns: true,
   updatedAt: 1,
   updatedBy: "owner@example.com",
@@ -46,9 +43,6 @@ test("a name, a value and a site are enough", () => {
   assert.deepEqual(protectedSecretForm.input(draft), {
     value: "not-a-real-value",
     baseUrl: "https://api.example.com",
-    auth: { type: "auto" },
-    rules: ["* /**"],
-    addressVariable: "API_KEY_URL",
     outsideRuns: false,
   });
 });
@@ -65,13 +59,6 @@ test("https:// may be left out, but no other scheme is accepted", () => {
   }
 });
 
-test("only a problem under Advanced is reported as one", () => {
-  const { advancedProblem } = protectedSecretForm;
-  const problem = advancedProblem.bind(protectedSecretForm);
-  assert.equal(problem(newDraft({ key: "", value: "", baseUrl: "" })), null);
-  assert.match(problem(newDraft({ rules: "" })) ?? "", /^Allow at least one/);
-});
-
 test("a new secret starts with an empty value, for agent runs only", () => {
   const draft = protectedSecretForm.draft();
   assert.equal(draft.value, "");
@@ -83,17 +70,8 @@ test("editing starts from the stored secret with an empty value", () => {
     key: "HETZNER_TOKEN",
     value: "",
     baseUrl: "https://api.hetzner.cloud/v1",
-    authType: "header",
-    authName: "X-Token",
-    rules: "GET /**\nPOST /servers",
-    addressVariable: "",
     outsideRuns: true,
   });
-  assert.equal(
-    protectedSecretForm.draft({ ...stored, addressVariable: "CLOUD" })
-      .addressVariable,
-    "CLOUD",
-  );
 });
 
 test("saving an unchanged secret leaves the value out", () => {
@@ -103,23 +81,18 @@ test("saving an unchanged secret leaves the value out", () => {
   assert.equal("value" in input, false);
   assert.deepEqual(input, {
     baseUrl: stored.baseUrl,
-    auth: stored.auth,
-    rules: stored.rules,
-    addressVariable: stored.addressVariable,
     outsideRuns: true,
   });
 });
 
-test("the value is needed again once the site or login method changed", () => {
+test("the value is needed again once the site changed", () => {
   const needsValue = (overrides: Partial<ProtectedSecretDraft>) =>
     protectedSecretForm.needsValue(editDraft(overrides), stored);
 
   assert.equal(needsValue({}), false);
-  assert.equal(needsValue({ rules: "* /**", addressVariable: "X" }), false);
+  assert.equal(needsValue({ outsideRuns: false }), false);
   assert.equal(needsValue({ baseUrl: `${stored.baseUrl}/ ` }), false);
   assert.equal(needsValue({ baseUrl: "https://evil.example.com" }), true);
-  assert.equal(needsValue({ authName: "X-Other" }), true);
-  assert.equal(needsValue({ authType: "bearer" }), true);
 
   const moved = editDraft({ baseUrl: "https://other.example.com" });
   assert.match(
@@ -136,63 +109,21 @@ test("the value is needed again once the site or login method changed", () => {
   );
 });
 
-test("changing the login method clears its name and changing back restores it", () => {
-  assert.deepEqual(protectedSecretForm.changeAuthType("query", stored), {
-    authType: "query",
-    authName: "",
-  });
-  assert.deepEqual(protectedSecretForm.changeAuthType("header", stored), {
-    authType: "header",
-    authName: "X-Token",
-  });
-});
-
-test("the request trims what was typed and fills in the default address", () => {
+test("the request trims what was typed", () => {
   assert.deepEqual(
     protectedSecretForm.input(
       newDraft({
         key: " API_KEY ",
         baseUrl: " https://api.example.com/v1/ ",
-        authType: "bearer",
-        authName: "left over",
-        rules: "GET /**\n\n  POST /items  \r\n",
+        outsideRuns: true,
       }),
     ),
     {
       value: "not-a-real-value",
       baseUrl: "https://api.example.com/v1",
-      auth: { type: "bearer" },
-      rules: ["GET /**", "POST /items"],
-      addressVariable: "API_KEY_URL",
-      outsideRuns: false,
+      outsideRuns: true,
     },
   );
-  const input = protectedSecretForm.input(
-    newDraft({
-      authType: "basic",
-      authName: " git ",
-      addressVariable: " SITE ",
-    }),
-  );
-  assert.deepEqual(input.auth, { type: "basic", name: "git" });
-  assert.equal(input.addressVariable, "SITE");
-  const shared = protectedSecretForm.input(newDraft({ outsideRuns: true }));
-  assert.equal(shared.outsideRuns, true);
-});
-
-test("accepts a complete new secret", () => {
-  for (const overrides of [
-    {},
-    { rules: "* /**" },
-    { rules: "PUSH /owner/repo\nfetch /owner/*" },
-    { baseUrl: "https://api.example.com:8443/v1" },
-    { authType: "query", authName: "api_key" } as const,
-  ]) {
-    assert.equal(
-      protectedSecretForm.validate(newDraft(overrides), ["OTHER"]),
-      null,
-    );
-  }
 });
 
 test("names what to fix in a new secret", () => {
@@ -216,12 +147,6 @@ test("names what to fix in a new secret", () => {
   ]) {
     assert.match(problem({ baseUrl }), /https address/, baseUrl);
   }
-  assert.match(problem({ authType: "basic" }), /^Enter the username/);
-  assert.match(problem({ authType: "header" }), /^Enter the header name/);
-  assert.match(problem({ authType: "query" }), /^Enter the parameter name/);
-  assert.match(problem({ rules: " \n " }), /^Allow at least one/);
-  assert.match(problem({ rules: "GET /**\nservers" }), /^"servers" is not/);
-  assert.match(problem({ addressVariable: "MY URL" }), /^The address variable/);
 });
 
 test("refuses a pasted value of several lines, but not a trailing line break", () => {

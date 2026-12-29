@@ -30,9 +30,6 @@ function serve(response: () => Response): SentRequest[] {
 const input: ProtectedSecretInput = {
   value: "not-a-real-value",
   baseUrl: "https://api.example.com",
-  auth: { type: "bearer" },
-  rules: ["GET /**"],
-  addressVariable: "API_KEY_URL",
   outsideRuns: false,
 };
 

@@ -8,41 +8,10 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 )
 
-// knownService is a service whose own tools read the address to use from a
-// variable. A secret for it can be moved without changing what uses it.
-type knownService struct {
-	// keys are the usual names of its secret, the one its tools read first.
-	keys    []string
-	baseURL string
-	// addressVariable is what its tools read the address from.
-	addressVariable string
-	// host is what a script that calls the service directly mentions.
-	host string
-	// length is the length of its secret, or 0 when it varies. It tells the
-	// secret from one for another service of the same company.
-	length int
-}
-
 // move is one secret to move, with the value it has now.
 type move struct {
 	secret vault.Secret
 	value  string
-}
-
-// knownServices lists the services whose secrets move by themselves. Add one
-// only after running its tools against a gateway address: many drop the
-// address's path, and some read a different variable in each language.
-func knownServices() []knownService {
-	return []knownService{
-		{
-			keys:    []string{"HCLOUD_TOKEN", "HETZNER_API_TOKEN", "HETZNER_CLOUD_TOKEN", "HETZNER_TOKEN", "HCLOUD_API_TOKEN"},
-			baseURL: "https://api.hetzner.cloud/v1", addressVariable: "HCLOUD_ENDPOINT", host: "api.hetzner.cloud", length: 64,
-		},
-		{
-			keys:    []string{"CLOUDFLARE_API_TOKEN", "CF_API_TOKEN"},
-			baseURL: "https://api.cloudflare.com/client/v4", addressVariable: "CLOUDFLARE_API_BASE_URL", host: "api.cloudflare.com",
-		},
-	}
 }
 
 // planMoves picks the readable secrets of a project that can be moved without
@@ -68,9 +37,9 @@ func planMoves(readable []project.Secret, setup string) []move {
 			continue
 		}
 		secret := vault.Secret{
-			Key: known.keys[index], BaseURL: known.baseURL, Auth: vault.Auth{Type: vault.AuthBearer},
-			// What the secret could be used for until now, by whom it could.
-			Rules: []string{vault.MethodAny + " /**"}, AddressVariable: known.addressVariable, OutsideRuns: true,
+			Key: known.keys[index], BaseURL: known.baseURL, AddressVariable: known.addressVariable,
+			// Whatever could use the secret until now still can.
+			OutsideRuns: true,
 		}
 		moves = append(moves, move{secret: secret, value: values[secret.Key]})
 	}

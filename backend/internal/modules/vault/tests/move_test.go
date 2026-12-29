@@ -126,9 +126,7 @@ func TestSecretsThatWouldBreakStayReadable(t *testing.T) {
 		},
 		"it is empty": func(f *fixture) { f.readable(projectID, "HCLOUD_TOKEN", "") },
 		"the vault has another secret for it": func(f *fixture) {
-			input := bearer("GET /**")
-			input.AddressVariable = "HCLOUD_ENDPOINT"
-			f.save(t, "MINE", input)
+			f.save(t, "MINE", secretFor("https://api.hetzner.cloud/v1"))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -224,7 +222,7 @@ func TestOneContainerDoesNotVouchForAnother(t *testing.T) {
 
 func TestNothingMovesWithoutTheKeyTheServerKnows(t *testing.T) {
 	f := newFixture(t)
-	f.save(t, "TOKEN", bearer("GET /**"))
+	f.save(t, "TOKEN", newSecret())
 	if err := f.UpdateContainers(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -295,9 +293,7 @@ func TestTheMoveUsesWhatIsThereWhenItHappens(t *testing.T) {
 		"somebody added another":      {func(f *fixture) { f.directory.readable[projectID]["CF_API_TOKEN"] = cloudflareToken() }, "HCLOUD_TOKEN"},
 		"the project is gone":         {func(f *fixture) { f.directory.deleted[projectID] = true }, ""},
 		"somebody protected one for it": {func(f *fixture) {
-			input := bearer("GET /**")
-			input.AddressVariable = "HCLOUD_ENDPOINT"
-			_, _ = f.Save(context.Background(), projectID, "MINE", input, member)
+			_, _ = f.Save(context.Background(), projectID, "MINE", secretFor("https://api.hetzner.cloud/v1"), member)
 		}, "MINE"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -327,8 +323,7 @@ func TestASettingSomebodySavedIsNeverOverwritten(t *testing.T) {
 	// The same settings the move would use, saved in the last moment.
 	f.directory.beforeMove = func() {
 		_, err := f.Save(context.Background(), projectID, "HCLOUD_TOKEN", service.Input{
-			Value: strings.Repeat("n", 64), BaseURL: "https://api.hetzner.cloud/v1", Auth: vault.Auth{Type: vault.AuthBearer},
-			Rules: []string{"GET /**"}, AddressVariable: "HCLOUD_ENDPOINT", OutsideRuns: true,
+			Value: strings.Repeat("n", 64), BaseURL: "https://api.hetzner.cloud/v1", OutsideRuns: true,
 		}, member)
 		if err != nil {
 			t.Fatal(err)
@@ -336,7 +331,7 @@ func TestASettingSomebodySavedIsNeverOverwritten(t *testing.T) {
 	}
 	f.move(t)
 	secrets, err := f.List(context.Background(), projectID)
-	if err != nil || len(secrets) != 1 || secrets[0].UpdatedBy != member || secrets[0].Rules[0] != "GET /**" {
+	if err != nil || len(secrets) != 1 || secrets[0].UpdatedBy != member {
 		t.Fatalf("protected = %+v, %v", secrets, err)
 	}
 	if f.directory.readable[projectID]["HCLOUD_TOKEN"] == "" {
@@ -428,11 +423,11 @@ func TestTheNoticeListsWhatToReplaceUntilItIs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := outside("GET /**")
-	input.Value, input.BaseURL, input.AddressVariable = "", secrets[1].BaseURL, secrets[1].AddressVariable
+	input := outside()
+	input.Value, input.BaseURL = "", secrets[1].BaseURL
 	f.save(t, "HCLOUD_TOKEN", input)
 	if got := keys(member); !strings.Contains(got, "HCLOUD_TOKEN") {
-		t.Fatalf("after changing its rules the notice is %q", got)
+		t.Fatalf("after saving it without a new value the notice is %q", got)
 	}
 	input.Value = strings.Repeat("n", 64)
 	f.save(t, "HCLOUD_TOKEN", input)

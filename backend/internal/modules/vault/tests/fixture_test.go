@@ -279,9 +279,11 @@ func (f *fixture) open(t *testing.T) *service.Service {
 	return opened
 }
 
-func bearer(rules ...string) service.Input {
-	return service.Input{Value: secret, BaseURL: "https://api.example.com/v1", Auth: vault.Auth{Type: vault.AuthBearer}, Rules: rules}
-}
+// secretFor is what the page saves for a secret of site.
+func secretFor(site string) service.Input { return service.Input{Value: secret, BaseURL: site} }
+
+// newSecret is one for the usual test site.
+func newSecret() service.Input { return secretFor("https://api.example.com/v1") }
 
 func (f *fixture) save(t *testing.T, key string, input service.Input) vault.Secret {
 	t.Helper()

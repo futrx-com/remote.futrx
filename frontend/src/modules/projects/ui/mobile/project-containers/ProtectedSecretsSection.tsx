@@ -8,7 +8,6 @@ import { IcoOf } from "@/core/ui/mobile/Ico";
 import { BTN_SECONDARY } from "@/core/ui/mobile/buttonClasses.ts";
 import { EmptyState } from "@/core/ui/mobile/EmptyState.tsx";
 import { RemoveButton } from "@/core/ui/mobile/RemoveButton.tsx";
-import { useProjectSettingsPresentation } from "@/modules/projects/hooks/useProjectSettingsPresentation.ts";
 import type {
   ProtectedSecret,
   ProtectedSecretInput,
@@ -99,7 +98,6 @@ function ProtectedSecretRow({
   onDelete: (key: string) => Promise<void>;
 }) {
   const { formatUnixDateTime } = useTimeFormat();
-  const { allowedRequestsSummary } = useProjectSettingsPresentation();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -151,10 +149,11 @@ function ProtectedSecretRow({
           <Span className="font-mono text-[12.5px] text-ink-100">
             {secret.baseUrl}
           </Span>
-          <Span className="text-[12px] text-ink-300">
-            Allowed: {allowedRequestsSummary(secret.rules)}
-            {secret.outsideRuns && " · also for terminals and services"}
-          </Span>
+          {secret.outsideRuns && (
+            <Span className="text-[12px] text-ink-300">
+              Also for terminals and services
+            </Span>
+          )}
         </View>
         <Button
           onClick={() => {

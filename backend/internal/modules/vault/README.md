@@ -2,9 +2,10 @@
 
 A protected secret is one a project's agents can use but never read. The
 module keeps the value encrypted on the host and makes the requests that need
-it itself, through a gateway that knows which site the value is for and which
-requests are allowed. Plain project secrets, which agents can read, belong to
-the [`project`](../project/README.md) module.
+it itself, through a gateway that knows which site the value is for. Agents may
+make every request there, so the key's own permissions are the limit. Plain
+project secrets, which agents can read, belong to the
+[`project`](../project/README.md) module.
 
 ## Who can use a secret
 
@@ -29,11 +30,12 @@ container's configuration and to `/workspace/.env`, beside the plain secrets.
 
 `Service.GrantRun` gives each agent run of a project one random grant, held in
 memory. The agent's environment gets two variables per secret: the secret's
-own name with a placeholder, and its address variable (`<NAME>_URL` unless
-changed) with `<BASE_URL>/vault-gateway/<grant>/<NAME>`. A secret with a
-`FETCH` or `PUSH` rule, or one that allows everything at a well-known Git host,
-also gets Git `insteadOf` settings, so existing `git@host:` and `https://host/`
-remotes use the gateway.
+own name with a placeholder, and its address variable with
+`<BASE_URL>/vault-gateway/<grant>/<NAME>`. That variable is `<NAME>_URL`, or the
+one the site's own tool reads (`service/known_service.go`) if nothing else in
+the project uses it. A secret also gets Git `insteadOf` settings, so existing
+`git@host:` and `https://host/` remotes use the gateway, unless its host starts
+with `api.`.
 
 `Service.Forward` handles a request to that address:
 
@@ -42,16 +44,12 @@ remotes use the gateway.
    restart.
 2. The run's user must still be registered and belong to the project. Without a
    user, the request must come from the project's container.
-3. A rule must allow the method and path. Rules are relative to the site. `*`
-   matches within one path part and a final `**` the rest. Paths a site might
-   resolve to a parent folder are refused, and so are query parameters some
-   frameworks take a method or path from, such as `_method`, unless the rule is
-   `* /**`.
-4. The value is added. By default (`AuthAuto`) it replaces the placeholder where
-   the agent's tool put it, so nobody has to know how the site takes a login.
-   Without a placeholder it goes out as a bearer token, or as the password Git
-   hosts expect. Someone can also fix the place: bearer token, Basic password,
-   header or URL parameter. A request that brings its own login keeps it.
+3. The path must stay below the site. Paths a site might resolve to a parent
+   folder are refused.
+4. The value replaces the placeholder where the agent's tool put it, so nobody
+   has to know how the site takes a login. Without a placeholder it goes out as
+   a bearer token, or as the password Git hosts expect. A request that brings
+   its own login keeps it.
 5. `integration/upstream` connects over HTTPS to public addresses only and
    follows no redirect.
 6. The value is removed from the answer's headers and body as it streams, plain,
@@ -63,21 +61,21 @@ remotes use the gateway.
 A request in progress ends when its run ends or its secret is changed or
 deleted.
 
-With `AuthAuto` an agent chooses where the value goes, so `fillIn` in
+An agent chooses where the value goes, so `authenticate` in
 `service/request.go` refuses every place but one login header or, for requests
 that read, one login parameter. In a header such as `X-Amz-Meta-*` a site would
 store the value, perhaps where everyone can read it. With text of the agent's
 choice around it, a site could repeat only a part of it. And a site that passes
 requests on, as scraping services and AI gateways do, could be told to send a
 second copy to any address. Keep that in mind before you add a name. Such a site
-can still pass on the login header itself, whatever the login method.
+can still pass on the login header itself.
 
 An agent can make some sites repeat a text it chose, so `service/redaction.go`
 must never let a partly right guess show: not in what is held back, and not in
 how long the search takes. Keep both independent of partial matches when you
 change it.
 
-Changing the site or how it expects the secret requires the value again.
+Changing the site requires the value again.
 Otherwise anyone who can edit a secret could send the stored value to a site
 of their own.
 
@@ -110,8 +108,8 @@ not open every stored value.
 ## Storage
 
 `<dataDir>/vault/<projectID>.json` holds the settings and the values,
-encrypted with AES-256-GCM. Each value is bound to its project, name, site and
-login method. The key is in `$VAULT_KEY_FILE` (`/etc/remote.futrx/vault.key`),
+encrypted with AES-256-GCM. Each value is bound to its project, name and
+site. The key is in `$VAULT_KEY_FILE` (`/etc/remote.futrx/vault.key`),
 created with the first secret, and read for each use. Without that file the
 values are lost.
 
@@ -133,8 +131,10 @@ that, containers get new variables only when their addresses no longer work.
 - `/vault-gateway/{grant}/{name}/...` has no session. The grant is the login,
   and browsers are refused.
 
-Settings changes and every request other than `GET` and `HEAD` are audited each
-time, and a run may make 10,000 of those. Reads are audited once per run and
+Settings changes and every request that may change something are audited each
+time, and a run may make 10,000 of those. That is every one but `GET` and
+`HEAD`, and those too if some frameworks take another method from their query,
+as with `_method`. Reads are audited once per run and
 secret, and refused requests up to 1,000 times per run. For a lasting address
 the bounds are per day, with 100,000 changing requests.
 
@@ -143,8 +143,7 @@ the bounds are per day, with 100,000 changing requests.
 An agent running as root on the host, as in a chat outside a project, can read
 the key and the files. An agent can use a secret with `OutsideRuns` between its
 runs. A server whose containers reach it through a public address, as behind
-some cloud networks, refuses their requests. A site that returns the value in a form the gateway does not know can
-still reveal it, so allow only the requests an agent needs. A complete guess
-shows, because it is replaced, so values must be long and random. The gateway
-does not read request bodies: a site that takes `_method` from a form lets a
-`POST` rule do more.
+some cloud networks, refuses their requests. A site that returns the value in a
+form the gateway does not know can still reveal it. A complete guess shows,
+because it is replaced, so values must be long and random. A site that takes the
+value only in a request's body, its path or an unusual header does not work.

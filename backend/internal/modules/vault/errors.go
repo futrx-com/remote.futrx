@@ -3,21 +3,16 @@ package vault
 import "errors"
 
 var (
-	ErrUnavailable     = errors.New("protected secrets are not configured on this server")
-	ErrNotFound        = errors.New("protected secret not found")
-	ErrInvalidKey      = errors.New("invalid name (must match [A-Za-z_][A-Za-z0-9_]*)")
-	ErrReservedKey     = errors.New("this name is reserved by the system; choose another one")
-	ErrInvalidVariable = errors.New("invalid address variable (must match [A-Za-z_][A-Za-z0-9_]*, differ from the name, and not be reserved)")
-	ErrVariableTaken   = errors.New("another protected secret in this project already uses that variable name")
-	ErrInvalidSite     = errors.New("the site must be an https:// address without a username, query or fragment")
-	ErrInvalidAuth     = errors.New("choose how the site expects the secret: auto, bearer, basic, header or query, with a valid name where one is needed")
-	ErrInvalidRule     = errors.New("invalid rule")
-	ErrRulesRequired   = errors.New("allow at least one request")
-	ErrTooManyRules    = errors.New("too many rules for one secret")
-	ErrTooManySecrets  = errors.New("this project already has the maximum number of protected secrets")
-	ErrInvalidValue    = errors.New("the value must have 16 to 8192 characters: plain letters, digits and symbols, without line breaks or spaces around it")
-	ErrValueRequired   = errors.New("enter the value again: it is required for a new secret and whenever the site or how it expects the secret changes")
-	ErrPlainSecret     = errors.New("a secret with this name already exists and agents can read it. Delete it first, then protect a newly created value here")
+	ErrUnavailable    = errors.New("protected secrets are not configured on this server")
+	ErrNotFound       = errors.New("protected secret not found")
+	ErrInvalidKey     = errors.New("invalid name (must match [A-Za-z_][A-Za-z0-9_]* and have at most 124 characters)")
+	ErrReservedKey    = errors.New("this name is reserved by the system; choose another one")
+	ErrVariableTaken  = errors.New("another secret in this project already uses this name, or this name with _URL at the end; choose another one")
+	ErrInvalidSite    = errors.New("the site must be an https:// address without a username, query or fragment")
+	ErrTooManySecrets = errors.New("this project already has the maximum number of protected secrets")
+	ErrInvalidValue   = errors.New("the value must have 16 to 8192 characters: plain letters, digits and symbols, without line breaks or spaces around it")
+	ErrValueRequired  = errors.New("enter the value again: it is required for a new secret and whenever the site changes")
+	ErrPlainSecret    = errors.New("a secret with this name already exists and agents can read it. Delete it first, then protect a newly created value here")
 	// ErrUnreadable means the stored value cannot be decrypted: the key file
 	// is gone or replaced, or the record was changed outside Remote.
 	ErrUnreadable = errors.New("the stored value cannot be read on this server; enter it again")
@@ -36,9 +31,8 @@ var (
 	// ErrPlacement means the placeholder is where the gateway does not replace
 	// it, or more than one login came with the request.
 	ErrPlacement = errors.New("send the placeholder once, in a login header such as Authorization or X-Api-Key, or when only reading in a URL parameter such as api_key, with no other login beside it. " +
-		"If this site needs it elsewhere, someone who manages the project's secrets can choose the place under Protected secrets, Advanced")
+		"A site that takes it only elsewhere does not work with a protected secret")
 	ErrMethod         = errors.New("this method cannot be used with a protected secret")
-	ErrNotAllowed     = errors.New("this request is not allowed for this secret")
 	ErrTooManyChanges = errors.New("this agent run has made too many requests that change something; start a new run")
 	// ErrBlockedAddress means the site resolves to this server or a private
 	// network, which the gateway must not open to agents.

@@ -90,8 +90,7 @@ func TestAReplacedContainerKeepsItsProtectedSecrets(t *testing.T) {
 	}
 	for key, outsideRuns := range map[string]bool{"ALWAYS": true, "RUNS": false} {
 		if _, err := protected.Save(ctx, meta.ID, key, vaultservice.Input{
-			Value: "a-value-nobody-may-read", BaseURL: "https://api.example.com", Auth: vault.Auth{Type: vault.AuthBearer},
-			Rules: []string{"GET /**"}, OutsideRuns: outsideRuns,
+			Value: "a-value-nobody-may-read", BaseURL: "https://api.example.com", OutsideRuns: outsideRuns,
 		}, ""); err != nil {
 			t.Fatal(err)
 		}

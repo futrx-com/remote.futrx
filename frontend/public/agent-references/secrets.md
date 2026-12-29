@@ -18,8 +18,8 @@ The user should only have to paste the key. Find out the rest yourself, and tell
 
 - **Name:** the variable your tool reads the key from.
 - **Site:** the base URL of the API, as your tool or its documentation has it, with a fixed part such as `/v1`. It is not the company's website. For Git, it is the host, such as `github.com`. GitHub's API is a different site, `api.github.com`, and needs a secret of its own.
-- **Value:** say where to create the key, and which permissions it needs. Never ask for the key in the chat.
-- The form has nothing else to fill in. Mention **Advanced** only if you need it: a service or a script that runs without you needs **Also let terminals and services use it**.
+- **Value:** say where to create the key, and the fewest permissions that are enough. You can do everything the key allows, so they are the only limit. Never ask for the key in the chat.
+- The form has one more setting, **Also let terminals and services use it**. Mention it only for a service or a script that runs without you.
 - Ask for a secret agents can read only when a protected one can't work: for SSH keys, database logins, and programs that need the value itself.
 
 ## Protected secrets
@@ -28,11 +28,10 @@ A value that starts with `protected-by-remote-send-requests-to-` is a placeholde
 
 - The placeholder ends with the name of a variable, such as `API_KEY_URL`. Send requests to the address in that variable instead of the site's own, with the same path after it.
 - Use the placeholder like the real key. Remote replaces it on the way: `curl -H "X-Api-Key: $API_KEY" "$API_KEY_URL/servers"`. That works in login headers and in the username or password of `curl -u`. In URL parameters such as `api_key` it works only for requests that read. A request without a login gets the key as a bearer token.
-- Send the placeholder once per request, with no other login beside it. A `400` that starts with `Remote:` means it is somewhere Remote doesn't replace it, such as the path, the query of a `POST` or an unusual header. Use a login header if the site takes one. Otherwise ask the user to choose the place under **Advanced → How the site expects it**. Remote doesn't look into the request's body.
-- If a tool reads its address from another variable, set that one for the command: `HCLOUD_ENDPOINT="$HCLOUD_TOKEN_URL" hcloud server list`. Git works with the repository's usual remote.
-- A `403` that starts with `Remote:` lists the requests that are allowed. If the task needs another one, ask the user to change **Advanced → Allowed requests**. Don't look for a way around them.
+- Send the placeholder once per request, with no other login beside it. A `400` that starts with `Remote:` means it is somewhere Remote doesn't replace it, such as the path, the query of a `POST` or an unusual header. Use a login header if the site takes one. A site that takes the key only elsewhere doesn't work with a protected secret. Remote doesn't look into the request's body.
+- `hcloud`, `wrangler` and Git with the repository's usual remote work without changes. If another tool reads its address from a variable of its own, set that one for the command, for example `OPENAI_BASE_URL="$OPENAI_API_KEY_URL"`.
 - The address in your environment works only during this run. Never write it to a file, log or chat.
 - `/workspace/setup.sh` gets the same variables, for every protected secret. Use the address variable there too. A script that sends the placeholder to the site itself gets a login error.
-- A service, or a script that runs without you, needs the lasting address in `/workspace/.env`, under the same name. It works only from this project's container. Let the program load that file, for example with `EnvironmentFile=/workspace/.env` in a systemd unit. If the name isn't there, ask the user to turn on **Advanced → Also let terminals and services use it** for the secret.
+- A service, or a script that runs without you, needs the lasting address in `/workspace/.env`, under the same name. It works only from this project's container. Let the program load that file, for example with `EnvironmentFile=/workspace/.env` in a systemd unit. If the name isn't there, ask the user to turn on **Also let terminals and services use it** for the secret.
 - A key that worked before may be a placeholder now, because Remote moved it once. If a script then gets a login error, change the site's address in it to the variable the placeholder names.
 - If a program needs the real value itself, ask the user for a test value as a secret agents can read.

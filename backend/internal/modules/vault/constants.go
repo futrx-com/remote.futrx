@@ -56,13 +56,11 @@ const (
 	IgnoredPrefix = 4
 	// MaxKeyLength is the longest key a project secret may have too.
 	MaxKeyLength = 128
-	// MaxRules bounds the rules of one secret.
-	MaxRules = 100
 	// MaxRefusalsRecorded bounds the audit entries for one run's refused
 	// requests, so an agent that keeps asking cannot fill the disk. A refused
 	// request changed nothing.
 	MaxRefusalsRecorded = 1000
-	// MaxChangesPerRun bounds the requests other than GET and HEAD in one run.
+	// MaxChangesPerRun bounds the requests of one run that may change something.
 	// Every one of them is recorded.
 	MaxChangesPerRun = 10_000
 	// MaxChangesPerDay is the same bound for a project's lasting address.
@@ -70,33 +68,13 @@ const (
 	// MaxPerProject bounds the protected secrets of one project.
 	MaxPerProject = 100
 
-	// AddressSuffix follows the key in the default name of the variable that
+	// AddressSuffix follows the key in the usual name of the variable that
 	// holds a secret's gateway address.
 	AddressSuffix = "_URL"
 	// PlaceholderPrefix starts what an agent sees instead of a value. The
 	// name of the address variable follows it, so the placeholder explains
 	// itself to whoever prints it.
 	PlaceholderPrefix = "protected-by-remote-send-requests-to-"
-)
-
-// How a site expects the secret, as stored and as sent by the page.
-const (
-	// AuthAuto replaces the placeholder where the agent's own tool put it.
-	AuthAuto   = "auto"
-	AuthBearer = "bearer"
-	AuthBasic  = "basic"
-	AuthHeader = "header"
-	AuthQuery  = "query"
-)
-
-// Rule methods that are not HTTP methods.
-const (
-	// MethodAny allows every method.
-	MethodAny = "*"
-	// MethodFetch allows cloning and pulling one Git repository.
-	MethodFetch = "FETCH"
-	// MethodPush allows pushing to one Git repository, and fetching from it.
-	MethodPush = "PUSH"
 )
 
 // Services and endpoints of Git's smart HTTP protocol.

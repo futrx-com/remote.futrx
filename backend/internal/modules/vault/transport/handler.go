@@ -113,9 +113,8 @@ func (h *Handler) sendError(w http.ResponseWriter, err error) error {
 		status = http.StatusNotFound
 	case errors.Is(err, vault.ErrPlainSecret), errors.Is(err, vault.ErrVariableTaken), errors.Is(err, vault.ErrTooManySecrets):
 		status = http.StatusConflict
-	case errors.Is(err, vault.ErrInvalidKey), errors.Is(err, vault.ErrReservedKey), errors.Is(err, vault.ErrInvalidVariable), errors.Is(err, vault.ErrInvalidSite),
-		errors.Is(err, vault.ErrInvalidAuth), errors.Is(err, vault.ErrInvalidRule), errors.Is(err, vault.ErrRulesRequired),
-		errors.Is(err, vault.ErrTooManyRules), errors.Is(err, vault.ErrInvalidValue), errors.Is(err, vault.ErrValueRequired):
+	case errors.Is(err, vault.ErrInvalidKey), errors.Is(err, vault.ErrReservedKey), errors.Is(err, vault.ErrInvalidSite),
+		errors.Is(err, vault.ErrInvalidValue), errors.Is(err, vault.ErrValueRequired):
 	default:
 		return err
 	}
