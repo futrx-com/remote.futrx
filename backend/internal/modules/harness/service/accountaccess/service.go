@@ -232,3 +232,23 @@ func (s *Service) Targets(ctx context.Context) ([]Target, error) {
 	}
 	return out, nil
 }
+
+// Usable returns labels and IDs of accounts the actor can run with.
+func (s *Service) Usable(ctx context.Context, p service.ProviderID) map[string]string {
+	b, ok := s.bindings[p]
+	if !ok {
+		return nil
+	}
+	out := map[string]string{}
+	if _, err := s.Resolve(ctx, p, ""); err == nil {
+		out["default"] = "Default"
+	}
+	if accounts := b.Snapshot().Accounts; accounts != nil {
+		for _, a := range accounts.Items {
+			if allowed, err := s.canUse(ctx, p, a.ID); err == nil && allowed && a.ID != "" && a.ID != "default" {
+				out[a.ID] = a.Label
+			}
+		}
+	}
+	return out
+}

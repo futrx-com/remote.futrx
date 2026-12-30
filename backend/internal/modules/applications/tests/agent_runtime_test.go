@@ -132,6 +132,7 @@ func TestAgentTurnsAreReusableScopedAndDurable(t *testing.T) {
 	a := s.AgentTurnsForInstance("reminders")
 	b := s.AgentTurnsForInstance("build-monitor")
 	in := svcAgentInput("job-1")
+	in.AgentSelection = api.AgentSelection{Harness: "claude", Model: "example", ReasoningEffort: "high", AccountID: "work"}
 	first, err := a.Start(in)
 	if err != nil || first.TurnID == "" {
 		t.Fatalf("start: %+v %v", first, err)
@@ -140,7 +141,15 @@ func TestAgentTurnsAreReusableScopedAndDurable(t *testing.T) {
 	if err != nil || replay.TurnID != first.TurnID || f.prompts.count() != 1 {
 		t.Fatal("retry duplicated execution")
 	}
+	if f.prompts.inputs[0].Selection != in.AgentSelection {
+		t.Fatal("missing turn settings")
+	}
 	changed := in
+	changed.Model = "different"
+	if _, err := a.Start(changed); !errors.Is(err, api.ErrAgentRequestChanged) {
+		t.Fatalf("changed model: %v", err)
+	}
+	changed = in
 	changed.Prompt = "different"
 	if _, err := a.Start(changed); !errors.Is(err, api.ErrAgentRequestChanged) {
 		t.Fatalf("changed input: %v", err)
@@ -191,6 +200,13 @@ func TestAgentExecutionRechecksInstallationOwnerAndProject(t *testing.T) {
 	in := svcAgentInput("job")
 	cross := in
 	cross.ChatID = "other"
+	catalog := a.(api.AgentCatalog)
+	if _, err := catalog.Catalog(cross.ChatID, in.OwnerEmail); !errors.Is(err, api.ErrAgentAccess) {
+		t.Fatalf("cross-project catalog: %v", err)
+	}
+	if items, err := catalog.Catalog(in.ChatID, in.OwnerEmail); err != nil || len(items) != 1 {
+		t.Fatalf("catalog: %v %v", items, err)
+	}
 	if _, err := a.Start(cross); !errors.Is(err, api.ErrAgentAccess) {
 		t.Fatalf("cross-project start: %v", err)
 	}
@@ -351,4 +367,11 @@ func TestUninstallRemovesReceiptsAndLateCompletionCannotRestoreThem(t *testing.T
 	if _, found, err := f.repo.Get(context.Background(), "reminders", "job"); err != nil || found {
 		t.Fatalf("uninstalled receipt recreated: %t %v", found, err)
 	}
+}
+
+func (p *svcRuntimePrompts) Catalog(_ context.Context, id chat.ID, a runservice.Actor) ([]api.AgentHarness, error) {
+	if id != "chat" || a.Email != "owner@example.com" {
+		return nil, api.ErrAgentAccess
+	}
+	return []api.AgentHarness{{Harness: "claude"}}, nil
 }

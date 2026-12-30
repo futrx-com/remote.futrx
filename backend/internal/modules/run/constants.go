@@ -62,3 +62,12 @@ const InlineMediaMinBytes = 1024
 // HandoffMediaPrefix starts the name of each file a handoff saves for media
 // it takes out of history.
 const HandoffMediaPrefix = "handoff-"
+
+// Project CLI access is scoped to one chat per managed secret.
+const (
+	CLIGrantRoute        = "/api/cli/access"
+	CLICatalogRoute      = "/api/cli/catalog"
+	CLICompletionRoute   = "/api/cli/complete"
+	CLISecretPrefix      = "REMOTE_CLI_TOKEN_"
+	CLICompletionTimeout = 5 * time.Minute
+)

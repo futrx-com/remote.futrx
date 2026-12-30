@@ -210,7 +210,8 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 		return api.AgentTurn{}, err
 	}
 	handle, err := r.Prompts.Start(runservice.StartInput{
-		ChatID: chat.ID(in.ChatID), Prompt: in.Prompt, Actor: actor, ParentContext: r.ctx,
+		Selection: in.AgentSelection,
+		ChatID:    chat.ID(in.ChatID), Prompt: in.Prompt, Actor: actor, ParentContext: r.ctx,
 		ApplicationInstanceID: id, ApplicationID: i.ApplicationID, ApplicationRequestID: in.RequestID, ApplicationContext: in.Context,
 	}, nil)
 	if err != nil {
@@ -236,7 +237,7 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 
 // sameAgentRequest reports whether two requests are the same request.
 func sameAgentRequest(a, b api.AgentTurnRequest) bool {
-	return a.RequestID == b.RequestID && a.ChatID == b.ChatID && a.OwnerEmail == b.OwnerEmail && a.Prompt == b.Prompt && bytes.Equal(a.Context, b.Context)
+	return a.AgentSelection == b.AgentSelection && a.RequestID == b.RequestID && a.ChatID == b.ChatID && a.OwnerEmail == b.OwnerEmail && a.Prompt == b.Prompt && bytes.Equal(a.Context, b.Context)
 }
 
 // await records how a started turn ended, retrying until the receipt is
@@ -399,4 +400,35 @@ func (a *instanceAgentTurns) Read(in api.AgentTurnQuery) (api.AgentTurn, error) 
 // Forget deletes one of the backend's finished turns.
 func (a *instanceAgentTurns) Forget(id string) error {
 	return a.turns.forget(a.instanceID, id)
+}
+
+// Catalog applies the same installation, project and user checks as Start.
+func (a *instanceAgentTurns) Catalog(id, email string) ([]api.AgentHarness, error) {
+	t := a.turns
+	r := t.runtime
+	if r == nil {
+		return nil, api.ErrAgentUnavailable
+	}
+	unlock, ok := t.inventory.locks.tryRLock(a.instanceID)
+	if !ok {
+		return nil, api.ErrAgentBusy
+	}
+	defer unlock()
+	ctx, cancel := context.WithTimeout(r.ctx, 30*time.Second)
+	defer cancel()
+	i, err := t.installation(ctx, a.instanceID)
+	if err != nil {
+		return nil, err
+	}
+	actor, err := r.authorize(ctx, i, id, strings.ToLower(strings.TrimSpace(email)))
+	if err != nil {
+		return nil, err
+	}
+	catalog, ok := r.Prompts.(interface {
+		Catalog(context.Context, chat.ID, runservice.Actor) ([]api.AgentHarness, error)
+	})
+	if !ok {
+		return nil, api.ErrAgentUnavailable
+	}
+	return catalog.Catalog(ctx, chat.ID(id), actor)
 }

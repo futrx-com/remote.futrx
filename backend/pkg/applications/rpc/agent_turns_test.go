@@ -45,8 +45,19 @@ func TestAgentCallbackPreservesErrorsAndRecoversPanics(t *testing.T) {
 	if err := client.Forget("job"); !errors.Is(err, api.ErrAgentBusy) || stub.forgot != "job" {
 		t.Fatalf("forget: %v", err)
 	}
+	items, err := client.Catalog("chat", "owner")
+	if err != nil || len(items) != 1 || items[0].Harness != "claude" {
+		t.Fatalf("catalog: %v %v", items, err)
+	}
 	stub.panicStart = true
 	if _, err := client.Start(api.AgentTurnRequest{}); err == nil {
 		t.Fatal("panic disappeared across callback")
 	}
+}
+
+func (s *agentTurnsStub) Catalog(id, email string) ([]api.AgentHarness, error) {
+	if id != "chat" || email != "owner" {
+		return nil, api.ErrAgentAccess
+	}
+	return []api.AgentHarness{{Harness: "claude"}}, nil
 }

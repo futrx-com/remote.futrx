@@ -26,6 +26,7 @@ type AgentTurns interface {
 // with the same RequestID returns the accepted turn. Context is application-
 // owned data made available to that turn's scoped application tools.
 type AgentTurnRequest struct {
+	AgentSelection
 	RequestID  string          `json:"requestId"`
 	ChatID     string          `json:"chatId"`
 	OwnerEmail string          `json:"ownerEmail"`
@@ -61,4 +62,39 @@ type AgentContext struct {
 	Background bool            `json:"background,omitempty"`
 	RequestID  string          `json:"requestId,omitempty"`
 	Context    json.RawMessage `json:"context,omitempty"`
+}
+
+// AgentSelection overrides the saved chat settings for a single turn.
+type AgentSelection struct {
+	Harness         string `json:"harness,omitempty"`
+	Model           string `json:"model,omitempty"`
+	ReasoningEffort string `json:"reasoningEffort,omitempty"`
+	AccountID       string `json:"accountId,omitempty"`
+}
+
+// AgentCatalog is an optional extension of AgentTurns for discovery.
+type AgentCatalog interface {
+	Catalog(chatID, ownerEmail string) ([]AgentHarness, error)
+}
+
+// AgentHarness lists the caller's choices for one CLI.
+type AgentHarness struct {
+	Harness  string         `json:"harness"`
+	Label    string         `json:"label"`
+	Models   []AgentModel   `json:"models"`
+	Accounts []AgentAccount `json:"accounts"`
+}
+
+// AgentModel lists the reasoning settings supported by one model.
+type AgentModel struct {
+	ID                     string   `json:"id"`
+	Label                  string   `json:"label"`
+	ReasoningEfforts       []string `json:"reasoningEfforts"`
+	DefaultReasoningEffort string   `json:"defaultReasoningEffort,omitempty"`
+}
+
+// AgentAccount identifies a permitted login without credentials.
+type AgentAccount struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
 }

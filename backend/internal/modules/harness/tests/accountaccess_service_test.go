@@ -70,6 +70,9 @@ func accountaccessTestSavedAccountPolicy(t *testing.T, provider service.Provider
 			t.Fatalf("%q: %v", id, err)
 		}
 	}
+	if choices := access.Usable(member, provider); len(choices) != 1 || choices["team"] != "Team" {
+		t.Fatalf("unexpected CLI catalog: %v", choices)
+	}
 	snapshot := binding.Snapshot()
 	snapshot.Warning = "private diagnostic"
 	snapshot.Login.URL = "private login URL"
@@ -105,6 +108,9 @@ func accountaccessTestSavedAccountPolicy(t *testing.T, provider service.Provider
 	}
 	if _, err := access.Resolve(member, provider, "team"); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("deny must override role: %v", err)
+	}
+	if choices := access.Usable(member, provider); len(choices) != 0 {
+		t.Fatal("revoked login still listed")
 	}
 	visible, err = access.Visible(member, provider, snapshot)
 	if err != nil || len(visible.Accounts.Items) != 0 {

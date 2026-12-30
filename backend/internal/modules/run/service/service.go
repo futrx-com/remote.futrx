@@ -13,7 +13,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	"slices"
 	"strings"
 	"time"
@@ -21,17 +20,21 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/run"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/modules/usage/service"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 // Service runs agent turns: one at a time per chat, admitted against the
 // maintenance window, the caller's provider account, and the project's
 // setup repair.
 type Service struct {
+	models       CLIModels
+	accounts     CLIAccounts
 	instructions instructions
 	homeDir      string
 
@@ -260,9 +263,13 @@ func (s *Service) Start(input StartInput, emitTransient func(ChatEvent)) (RunHan
 	if parentCtx == nil {
 		parentCtx = context.Background()
 	}
+	if err := selectCLI(s, parentCtx, &input); err != nil {
+		return RunHandle{}, err
+	}
 	if s.accountAccess != nil {
 		parentCtx = accountActorContext(parentCtx, input)
 		meta, err := s.store.Get(parentCtx, input.ChatID)
+		input.applyCLI(&meta)
 		if err == nil {
 			_, err = s.accountAccess.Resolve(parentCtx, harnessservice.ProviderID(meta.Provider), meta.AccountID)
 		}
@@ -393,6 +400,10 @@ func (s *Service) runPromptAs(
 		emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
 		return err
 	}
+	if input.cliScope != nil && (meta.SetupRepair || scopeFor(meta) != *input.cliScope) {
+		return run.ErrCLIGrant
+	}
+	input.applyCLI(&meta)
 
 	if s.accountAccess != nil {
 		ctx = accountActorContext(ctx, input)
@@ -657,7 +668,7 @@ func (s *Service) takeSelectedSkills(ctx context.Context, id chat.ID, meta *Chat
 		m.LoadedSkills = chat.NormalizeSelectedSkills(append(slices.Clone(m.LoadedSkills), picked...), chat.Provider(provider))
 	})
 	if err == nil {
-		*meta = updated
+		meta.SelectedSkills, meta.LoadedSkills = updated.SelectedSkills, updated.LoadedSkills
 	}
 	return picked, loaded
 }
@@ -682,4 +693,13 @@ func (s *Service) restoreSelectedSkills(ctx context.Context, id chat.ID, picked,
 			return !before[key] && slices.ContainsFunc(picked, func(p chat.SkillRef) bool { return skillKey(p) == key })
 		})
 	})
+}
+
+// Catalog returns choices after the API has checked access to this chat.
+func (s *Service) Catalog(ctx context.Context, id chat.ID, a Actor) ([]api.AgentHarness, error) {
+	m, err := s.store.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return listChoices(s, ctx, m, a)
 }

@@ -373,6 +373,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	if err != nil {
 		return serverServices{}, fmt.Errorf("init handoff media: %w", err)
 	}
+	promptOptions = append(promptOptions, runservice.WithCLICatalog(harnessCapabilities, accountAccess))
 	promptOptions = append(promptOptions, runservice.WithCompaction(runservice.NewCompaction(runservice.CompactionDependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs, Media: handoffMedia})))
 	promptService := runservice.New(
 		chats,

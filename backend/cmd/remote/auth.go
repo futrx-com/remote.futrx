@@ -35,7 +35,7 @@ func newAuthRoutes(authService *authservice.Service) *authtransport.Handler {
 // newAuthMiddleware returns the auth middleware, which reads the browser
 // session through the auth module.
 func newAuthMiddleware(authService *authservice.Service) *coremiddleware.Auth {
-	return coremiddleware.NewAuth(authtransport.NewSessions(authService))
+	return coremiddleware.NewAuth(newBrowserSessions(authService))
 }
 
 // sessionToken returns the auth session token a request carries, for the
@@ -120,4 +120,9 @@ func newAuth(
 		},
 		auditOptions...,
 	)
+}
+
+// newBrowserSessions supplies the browser identity and directory checks.
+func newBrowserSessions(s *authservice.Service) coremiddleware.Sessions {
+	return authtransport.NewSessions(s)
 }

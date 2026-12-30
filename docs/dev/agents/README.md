@@ -1,5 +1,7 @@
 # Agent integrations
 
+See [Use a CLI subscription from a backend](cli-api.md) for installed applications and project dev servers.
+
 This page explains how Remote installs, signs in to, and runs agent CLIs such as Claude Code and Codex, and where each part lives.
 
 An agent integration, or harness, connects Remote to one agent CLI. All of them live in the [harness module](../../../backend/internal/modules/harness/README.md). The rest of Remote sees one shared contract: a run request goes in, and chat events come out.

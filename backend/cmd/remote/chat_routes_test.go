@@ -257,6 +257,7 @@ func (s *chatRouteAuditStore) snapshot() []coreaudit.Entry {
 // containing "wait" runs until it is cancelled and records the interaction
 // answers it receives; any other prompt answers "pong" and completes.
 type chatRouteAgent struct {
+	last    harnessservice.RunRequest
 	mu      sync.Mutex
 	callers []coreaudit.Caller
 	answers []harnessservice.InteractionResponse
@@ -274,6 +275,7 @@ func (*chatRouteAgent) Capabilities(context.Context, harnessservice.CapabilityRe
 func (a *chatRouteAgent) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	caller, _ := coreaudit.CallerFrom(ctx)
 	a.mu.Lock()
+	a.last = req
 	a.callers = append(a.callers, caller)
 	a.mu.Unlock()
 	if strings.Contains(req.Prompt, "wait") {
@@ -345,7 +347,11 @@ func newChatRouteFixture(t *testing.T) *chatRouteFixture {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.projects = projectservice.New(repo, projectservice.ContainerDependencies{}, nil, access)
+		secrets, err := projectstorage.NewSecretStore(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.projects = projectservice.New(repo, projectservice.ContainerDependencies{}, secrets, access, projectservice.WithAuthorizer(&chatRoutePolicy{}))
 		system := coreaccess.ContextWithSystemActor(ctx)
 		alpha, err := f.projects.Create(system, projectservice.CreateInput{Name: "Alpha"}, "member@example.com")
 		if err != nil {

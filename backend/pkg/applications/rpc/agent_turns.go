@@ -153,3 +153,46 @@ func (c *agentTurnsClient) Forget(id string) error {
 	_, err := c.call("Forget", AgentForgetArgs{id})
 	return err
 }
+
+type AgentCatalogArgs struct{ ChatID, OwnerEmail string }
+type AgentCatalogReply struct {
+	Harnesses []applications.AgentHarness
+	Result    AgentTurnReply
+}
+
+func (r *runtimeAgentTurns) Catalog(id, email string) ([]applications.AgentHarness, error) {
+	impl, err := r.capability()
+	if err != nil {
+		return nil, err
+	}
+	c, ok := impl.(applications.AgentCatalog)
+	if !ok {
+		return nil, applications.ErrAgentUnavailable
+	}
+	return c.Catalog(id, email)
+}
+func (s *agentTurnsServer) Catalog(args AgentCatalogArgs, reply *AgentCatalogReply) error {
+	items, err := recovered(func() ([]applications.AgentHarness, error) {
+		c, ok := s.impl.(applications.AgentCatalog)
+		if !ok {
+			return nil, applications.ErrAgentUnavailable
+		}
+		return c.Catalog(args.ChatID, args.OwnerEmail)
+	})
+	reply.Harnesses = items
+	setAgentError(&reply.Result, err)
+	return nil
+}
+func (c *agentTurnsClient) Catalog(id, email string) ([]applications.AgentHarness, error) {
+	var reply AgentCatalogReply
+	if err := c.client.Call("Plugin.Catalog", AgentCatalogArgs{id, email}, &reply); err != nil {
+		return nil, err
+	}
+	if err := agentErrors[reply.Result.Code]; err != nil {
+		return nil, err
+	}
+	if reply.Result.Error != "" {
+		return nil, errors.New(reply.Result.Error)
+	}
+	return reply.Harnesses, nil
+}

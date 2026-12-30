@@ -33,7 +33,9 @@ func newHTTPHandler(deps httpDependencies) (http.Handler, error) {
 	var authRoutes routeRegistrar
 	var middleware wrapper
 	if deps.Services.Auth != nil {
+		sessions := newCLISessions(deps.Services)
 		authRoutes = routeRegistrars{
+			sessions.cli,
 			newAuthRoutes(deps.Services.Auth),
 			newPreviewAccessRoutes(deps.Services.PreviewAccess),
 		}
@@ -47,7 +49,7 @@ func newHTTPHandler(deps httpDependencies) (http.Handler, error) {
 			)
 		}
 		providerAuthPrefixes = append(providerAuthPrefixes, "/api/agent-auth", "/ws/agent-auth/")
-		middleware = newAuthMiddleware(deps.Services.Auth).
+		middleware = coremiddleware.NewAuth(sessions).
 			RequireLocalAdminSetup(deps.Services.Auth.LocalAdminConfigured).
 			RequireProviderLogin(
 				deps.Services.Harnesses.AccessReady,

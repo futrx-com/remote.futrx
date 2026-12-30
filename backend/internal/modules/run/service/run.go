@@ -7,6 +7,7 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 // Actor is supplied by the authenticated socket or the stored schedule owner.
@@ -18,6 +19,8 @@ type Actor struct {
 
 // StartInput is one request to run the chat's agent on a prompt.
 type StartInput struct {
+	Selection             api.AgentSelection
+	cliScope              *cliScope
 	ChatID                chat.ID
 	Prompt                string
 	Actor                 Actor
@@ -49,4 +52,25 @@ type RunHandle struct {
 func accountActorContext(ctx context.Context, input StartInput) context.Context {
 	ctx = audit.EnsureCaller(ctx, audit.Caller{Actor: audit.Actor{Email: input.Actor.Email, IsAdmin: input.Actor.IsAdmin}})
 	return coreaccess.ContextWithActor(ctx, coreaccess.UserActor(input.Actor.Email))
+}
+
+// applyCLI overlays validated choices on a run-local copy of the chat.
+func (in StartInput) applyCLI(m *chat.Meta) {
+	v := in.Selection
+	if v.Harness != "" && v.Harness != string(m.Provider) {
+		m.Provider = chat.Provider(v.Harness)
+		m.Model, m.AccountID, m.ReasoningEffort, m.ServiceTier = "", "", "", ""
+	}
+	if v.Model != "" && v.Model != m.Model {
+		m.Model, m.ReasoningEffort, m.ServiceTier = v.Model, "", ""
+	}
+	if v.AccountID != "" {
+		m.AccountID = v.AccountID
+		if v.AccountID == "default" {
+			m.AccountID = ""
+		}
+	}
+	if v.ReasoningEffort != "" {
+		m.ReasoningEffort = v.ReasoningEffort
+	}
 }
