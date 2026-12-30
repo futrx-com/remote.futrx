@@ -26,7 +26,7 @@ func main() {
 ## Agent turns
 
 > [!WARNING]
-> **Check the provider’s terms before enabling agent turns.** Routing multiple users through one personal subscription can violate those terms, even when each person signs in to Remote separately. [Review provider policies](../agents/cli-api.md) and confirm that your plan permits this use.
+> **Check the provider’s terms before enabling agent turns.** Routing multiple users through one personal subscription can violate those terms, even when each person signs in to Remote separately. [Review provider policies](../agents/cli-api.md#account-sharing-and-provider-terms) and confirm that your plan permits this use.
 
 Use `applications.AgentCatalog` to discover choices and `AgentTurnRequest.AgentSelection` to override the harness, model, reasoning effort and account per turn. See [CLI access](../agents/cli-api.md) for execution permissions and the HTTP API for project dev servers.
 

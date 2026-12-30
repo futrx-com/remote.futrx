@@ -16,8 +16,6 @@ var (
 // AgentTurns is a host-owned capability bound to one installed application.
 // Backend code supplies the owner captured from Request.Caller. Remote derives
 // that owner's current authority and fences project installations to their project.
-// Check the provider's terms before enabling automation. Routing multiple
-// users through one personal subscription may violate those terms.
 type AgentTurns interface {
 	Start(AgentTurnRequest) (AgentTurn, error)
 	Read(AgentTurnQuery) (AgentTurn, error)
