@@ -1,0 +1,10 @@
+# Your data, keys and backups never go into version history.
+.data/
+
+node_modules/
+bin/
+dist/
+/frontend/dist
+.env
+*.log
+.cache/

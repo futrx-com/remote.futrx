@@ -1,0 +1,152 @@
+/* Forms */
+.form {
+  display: grid;
+  gap: var(--gap-3);
+}
+
+.field {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0.6875rem 0.875rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--round-1);
+  background: var(--field-bg);
+  box-shadow: inset 0 2px 4px var(--well);
+  resize: none;
+}
+
+.field ::placeholder {
+  color: var(--quiet);
+}
+
+.switch {
+  padding-inline: 0;
+  cursor: pointer;
+}
+
+.switch input {
+  position: relative;
+  flex: none;
+  width: 3.25rem;
+  height: 2rem;
+  border-radius: 1rem;
+  background: var(--edge);
+  appearance: none;
+  cursor: pointer;
+  transition: background-color var(--quick);
+}
+
+.switch input::before {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: var(--knob-shadow);
+  content: "";
+  transition: transform var(--calm);
+}
+
+.switch input:checked {
+  background: var(--button-face);
+  box-shadow: var(--gloss);
+}
+
+.switch input:checked::before {
+  transform: translateX(1.25rem);
+}
+
+.switch input:disabled {
+  opacity: 0.5;
+}
+
+.segmented {
+  display: flex;
+  min-width: 0;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 1.25rem;
+  background: var(--well);
+}
+
+.segmented legend {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.segmented label {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.segmented input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmented span {
+  display: grid;
+  place-items: center;
+  min-height: var(--touch);
+  padding-inline: 0.5rem;
+  border-radius: var(--round-1);
+  color: var(--quiet);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.segmented input:checked + span {
+  background: var(--button-face);
+  box-shadow: var(--button-shadow);
+  color: var(--accent-ink);
+}
+
+.segmented input:focus-visible + span {
+  outline: 3px solid var(--accent-text);
+  outline-offset: -2px;
+}
+
+.times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding-bottom: 0.75rem;
+}
+
+.times .time {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--edge);
+  border-radius: var(--round-1);
+  background: var(--field-bg);
+  box-shadow: inset 0 2px 4px var(--well);
+}
+
+.times input {
+  min-height: var(--touch);
+  padding-left: 0.75rem;
+  border: 0;
+  background: none;
+}

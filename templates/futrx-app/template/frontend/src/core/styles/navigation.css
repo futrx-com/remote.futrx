@@ -1,0 +1,64 @@
+.pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+}
+
+.pane[aria-hidden="true"]:not([data-moving]) {
+  display: none;
+}
+
+.pane[data-moving] {
+  will-change: transform;
+  pointer-events: none;
+}
+
+.pane[data-front] {
+  z-index: 1;
+  background: var(--canvas);
+  box-shadow: -8px 0 32px var(--shadow);
+}
+
+.nav .selection {
+  display: none;
+}
+
+/* The pill moves independently of the pages and stays behind the labels. */
+@media (width < 44rem) {
+  .nav {
+    isolation: isolate;
+  }
+
+  .nav .selection:not([hidden]) {
+    position: absolute;
+    display: block;
+    z-index: -1;
+    top: 7px;
+    bottom: 7px;
+    left: var(--dock-pad);
+    width: max(var(--touch), (100% - 2 * var(--dock-pad)) / var(--tab-count));
+    border-radius: 1.6875rem;
+    background: var(--selected);
+    box-shadow: var(--nav-shadow);
+    transform: translateX(calc(var(--tab-index) * 100%));
+    transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    pointer-events: none;
+  }
+
+  .nav a[aria-current] {
+    background: none;
+    box-shadow: none;
+  }
+
+  .nav a:active {
+    transform: scale(0.94);
+  }
+}
+
+@media (width < 22rem) {
+  .nav {
+    --dock-pad: 3px;
+  }
+}

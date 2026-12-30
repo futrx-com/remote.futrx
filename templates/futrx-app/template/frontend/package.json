@@ -1,0 +1,26 @@
+{
+  "name": "app-frontend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "imports": {
+    "#core/*": "./src/core/*",
+    "#modules/*": "./src/modules/*"
+  },
+  "dependencies": {
+    "lucide-react": "1.17.0",
+    "preact": "10.29.8",
+    "react": "npm:@preact/compat@18.3.2",
+    "react-dom": "npm:@preact/compat@18.3.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "axe-core": "4.14.1",
+    "playwright-core": "1.66.1",
+    "sharp": "0.35.6",
+    "typescript": "7.1.2",
+    "vite": "8.0.16"
+  }
+}

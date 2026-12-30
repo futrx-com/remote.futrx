@@ -1,0 +1,7 @@
+{
+  "fileLines": 400,
+  "tapPixels": 44,
+  "vagueNames": ["util", "utils", "helper", "helpers", "common", "misc", "stuff", "manager", "shared", "temp", "new", "old"],
+  "frontendPackages": ["lucide-react", "preact", "react", "react-dom"],
+  "backendPackages": ["github.com/SherClockHolmes/webpush-go", "github.com/coder/websocket", "modernc.org/sqlite"]
+}

@@ -1,0 +1,335 @@
+#!/usr/bin/env bash
+# Everything there is to do with this app. ./app help lists it.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+cd "$ROOT"
+# When Remote replaces the container, start the last successful release even if there are edits.
+CONFIG=app.json
+if [ "${1:-}" = install ] && [ "${2:-}" = --no-setup ] && [ -f bin/live/app.json ]; then
+  CONFIG=bin/live/app.json
+fi
+read_json() { node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))['$1']" "$CONFIG"; }
+SLUG="$(read_json slug)"
+PORT="$(read_json port)"
+UNIT="${SLUG%-app}-app-$PORT"
+UNIT_FILE="/etc/systemd/system/$UNIT.service"
+
+say() { printf '\n%s\n' "$*"; }
+fail() { echo "$*" >&2; exit 1; }
+go_ready() { . tools/toolchain.sh; }
+
+packages() {
+  # Installs only when the list of packages changed.
+  if [ ! -d frontend/node_modules ] || [ frontend/package-lock.json -nt frontend/node_modules/.package-lock.json ]; then
+    (cd frontend && npm ci --no-audit --no-fund --loglevel=error)
+  fi
+}
+
+build_backend() {
+  go_ready
+  (cd backend && go build -trimpath -ldflags "-s -w" -o "$STAGE/app" ./cmd/app)
+}
+
+build_frontend() {
+  packages
+  (cd frontend && node_modules/.bin/vite build --logLevel warn --outDir "$STAGE/frontend/dist" --emptyOutDir)
+}
+
+together() { # Runs commands at the same time and fails if one of them does.
+  local jobs=() job failed=0
+  for job in "$@"; do $job & jobs+=("$!"); done
+  for job in "${jobs[@]}"; do wait "$job" || failed=1; done
+  return "$failed"
+}
+
+# Build and validate both parts in isolation. Only the data folder is shared between releases.
+stage() {
+  STAGE="$(mktemp -d "$ROOT/bin/release.XXXXXX")"
+  trap 'rm -r -- "$STAGE"' EXIT
+  cp app.json "$STAGE/"
+  if [ "${1:-}" = reuse ] && [ -x bin/app ] && [ -d frontend/dist ]; then
+    packages
+    cp -aL bin/app "$STAGE/"
+    mkdir "$STAGE/frontend"
+    cp -aL frontend/dist "$STAGE/frontend/"
+  else
+    together build_backend build_frontend
+  fi
+  node guardrails/check.mjs --built "--dist=$STAGE/frontend/dist"
+  cmp -s app.json "$STAGE/app.json" || fail "app.json changed during the build. Run again."
+  # Both paths used by local commands follow one link, bin/current.
+  [ -L bin/app ] || ln -sT current/app bin/app
+  [ -L frontend/dist ] || ln -sT ../bin/current/frontend/dist frontend/dist
+  ln -s "${STAGE##*/}" "$STAGE/current"
+}
+
+# A local build may be newer than the running app. Keep both until superseded.
+publish() {
+  mv -T "$STAGE/current" bin/current
+  # This rename also lets the new server answer normal requests.
+  if [ -L "$STAGE/pending" ]; then mv -T "$STAGE/pending" bin/live; fi
+  trap - EXIT
+  local release
+  for release in bin/release.??????; do
+    if [ -f "$release/app.json" ] && ! [ "$release" -ef bin/current ] && ! [ "$release" -ef bin/live ]; then
+      rm -r -- "$release" || echo "Could not remove old build $release" >&2
+    fi
+  done
+}
+
+build() { stage; publish; }
+
+# Backup and restore must still work when the frontend cannot build.
+database_program() {
+  if [ -x bin/live/app ]; then
+    PROGRAM=bin/live/app
+  elif [ -x bin/app ]; then
+    PROGRAM=bin/app
+  else
+    STAGE="$(mktemp -d "$ROOT/bin/database.XXXXXX")"
+    trap 'rm -r -- "$STAGE"' EXIT
+    build_backend
+    PROGRAM="$STAGE/app"
+  fi
+}
+
+test_backend() { go_ready; (cd backend && go vet ./... && go test ./... 2>&1 | grep -v "no test files"); }
+test_frontend() {
+  packages
+  (cd frontend && node_modules/.bin/tsc && node --test --test-reporter=dot "src/**/*.test.ts")
+}
+test_guardrails() { packages; go_ready; node --test --test-reporter=dot "guardrails/tests/*.test.mjs"; }
+tests() { together test_backend test_frontend test_guardrails; }
+
+check() { packages; go_ready; node guardrails/check.mjs "$@"; }
+
+healthy() {
+  local try url="http://127.0.0.1:$PORT"
+  for try in $(seq 40); do
+    if systemctl is-active --quiet "$UNIT" && curl -fs -o /dev/null --max-time 2 "$url/healthz" &&
+      curl -fs --max-time 2 "$url/build.txt" | cmp -s - "${1:-bin/live}/frontend/dist/build.txt"; then
+      return 0
+    fi
+    sleep 0.25
+  done
+  journalctl -u "$UNIT" -n 20 --no-pager >&2 || true
+  echo "$UNIT did not serve the expected build on port $PORT." >&2
+  return 1
+}
+
+write_unit() {
+  local secrets=""
+  # The app keeps the ones it names and forgets the others at once.
+  if [ "$(node -p "(require(process.argv[1]).secrets ?? []).length > 0" "$STAGE/app.json")" = true ]; then
+    secrets="EnvironmentFile=-${FUTRX_SECRETS:-/workspace/.env}"
+  fi
+  cat > "$STAGE/unit.service" <<UNIT
+# Written by $ROOT/app install
+[Unit]
+Description=$(read_json name)
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+# The app tells systemd every minute that it works. If it goes quiet, it hangs and is restarted.
+Type=notify
+WatchdogSec=150
+TimeoutStartSec=120
+TimeoutAbortSec=10
+WorkingDirectory=$ROOT
+ExecStart="$STAGE/app"
+Environment="APP_ROOT=$STAGE" "APP_DATA=$ROOT/.data"
+Environment=GOMEMLIMIT=48MiB GOGC=50
+$secrets
+Restart=always
+RestartSec=2s
+# So a mistake in this app can't take the memory of the others.
+MemoryMax=512M
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+}
+
+port_is_free() {
+  if [ -f "$UNIT_FILE" ] && ! grep -Fxq "# Written by $ROOT/app install" "$UNIT_FILE"; then
+    fail "$UNIT belongs to another app."
+  fi
+  systemctl is-active --quiet "$UNIT" || [ -z "$(ss -Hltn "sport = :$PORT")" ] || fail "Port $PORT is used by something else. Change it in app.json."
+}
+
+start_release() {
+  install -m 644 "$1/unit.service" "$UNIT_FILE" || return 1
+  systemctl daemon-reload || return 1
+  systemctl enable --quiet "$UNIT" || return 1
+  systemctl restart "$UNIT" || return 1
+  healthy "$1"
+}
+
+# Stop systemd retrying a failed start. Reuse the previous binary, screens and settings together.
+rollback() {
+  trap - EXIT
+  if [ bin/live -ef "$STAGE" ]; then return; fi
+  systemctl stop "$UNIT" || true
+  if [ -n "$LAST_SERVICE" ]; then
+    echo "Deployment failed. Restarting the previous release." >&2
+    start_release "$LAST_SERVICE" || fail "Could not restart the previous release. Check ./app logs."
+  else
+    systemctl disable --quiet "$UNIT" || true
+    [ ! -f "$UNIT_FILE" ] || rm "$UNIT_FILE"
+    systemctl daemon-reload
+  fi
+  if [ bin/current -ef "$STAGE" ]; then
+    if [ -n "$LAST_BUILD" ]; then ln -sfnT "$LAST_BUILD" bin/current; else rm bin/current; fi
+  fi
+  rm -r -- "$STAGE"
+}
+
+deploy() {
+  port_is_free
+  write_unit
+  LAST_BUILD="$(readlink bin/current || true)"
+  LAST_SERVICE=""
+  if [ -f "$UNIT_FILE" ] && [ -f bin/live/unit.service ]; then LAST_SERVICE=bin/live; fi
+  ln -s "${STAGE##*/}" "$STAGE/pending"
+  trap rollback EXIT
+  start_release "$STAGE"
+  if [ "${1:-}" != --no-setup ]; then node tools/setup-entry.mjs add; fi
+  publish
+  address
+}
+
+install_app() {
+  if [ "$CONFIG" = bin/live/app.json ]; then
+    port_is_free
+    start_release bin/live
+    address
+  else
+    stage reuse
+    deploy "$@"
+  fi
+}
+
+uninstall_app() {
+  node tools/setup-entry.mjs remove
+  systemctl disable --now --quiet "$UNIT" 2>/dev/null || true
+  rm -f "/etc/systemd/system/$UNIT.service"
+  systemctl daemon-reload
+  echo "$UNIT is stopped and won't start again. Its folder and data are still in $ROOT."
+}
+
+restore() {
+  local copy="${1:-}"
+  if [ -z "$copy" ]; then
+    ls -1t .data/backups/*.db 2>/dev/null || fail "There are no copies yet."
+    fail "Pick one: ./app restore .data/backups/<name>. What is saved now is kept as a copy too."
+  fi
+  copy="$(readlink -f "$copy")"
+  [ -f "$copy" ] || fail "There is no $1."
+  database_program
+  local running=""
+  if systemctl is-active --quiet "$UNIT"; then running=yes; systemctl stop "$UNIT"; fi
+  local result=0
+  (umask 077; "$PROGRAM" restore "$copy") || result=$?
+  [ -z "$running" ] || { systemctl start "$UNIT"; healthy; }
+  [ "$result" = 0 ] || exit "$result"
+  echo "Put back $copy. The database it replaced is the newest .data/backups/replaced-*.db"
+}
+
+jobs_overview() {
+  curl -fsS --max-time 5 "http://127.0.0.1:$PORT/api/jobs" | node -e '
+    const time = (text) => (text ? new Date(text).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "not yet");
+    for (const { id, when, on, ranAt, problem } of JSON.parse(require("fs").readFileSync(0, "utf8"))) {
+      console.log(`${id.padEnd(20)} ${when.padEnd(28)} last: ${time(ranAt)}${on ? "" : "  switched off"}${problem ? `\n  FAILED: ${problem}` : ""}`);
+    }'
+}
+
+restart() {
+  [ -f "$UNIT_FILE" ] || fail "Run ./app install first."
+  stage reuse
+  deploy --no-setup
+}
+
+address() { say "Running at https://$(hostname -s)--$PORT.dev.$(read_json host)"; }
+
+ship() { # The way to finish every change.
+  check
+  tests
+  stage
+  deploy
+}
+
+new_module() {
+  packages
+  go_ready
+  node tools/new-module.mjs "$@"
+  gofmt -w backend/internal/modules backend/cmd
+}
+
+help() {
+  cat <<HELP
+$(read_json name), port $PORT
+
+Every day
+  ./app ship              check, test, build and restart. Finish every change with this
+  ./app new-module notes  add a working part with its own table, screens and tests
+  ./app browser           look at every screen in the browser: phone to desktop, light and dark, offline
+  ./app logs              follow the log
+  ./app status            is it running, and how much memory does it use
+
+Pieces of ship
+  ./app check [--prune]   the guardrails. --prune forgets old exceptions that are solved
+  ./app test              run the tests
+  ./app build             check and save a local build
+  ./app restart           run the last build with the current app.json
+
+Looks
+  ./app brand             remake icons and colors after changing them in app.json
+  ./app screenshots       remake the pictures shown when someone installs the app
+
+Now and then
+  ./app backup            copy the database into .data/backups. Happens by itself every night
+  ./app restore [copy]    list the copies, or put one back
+  ./app jobs              what runs on a clock, when it last ran, and what went wrong
+  ./app install           run permanently, also after a restart or a new container
+  ./app uninstall         stop running it. Keeps all data
+HELP
+}
+
+# Only one command at a time may switch or retire a release.
+case "${1:-help}" in
+  ship|build|restart|install|uninstall|screenshots|browser|backup|restore)
+    mkdir -p bin
+    exec 9>bin/build.lock
+    flock -n 9 || fail "Another app command is using this build. Try again when it finishes."
+    ;;
+esac
+
+case "${1:-help}" in
+  ship) ship ;;
+  check) shift; check "$@" ;;
+  test) tests ;;
+  build) build ;;
+  browser) packages; [ -x bin/app ] && [ -d frontend/dist ] || build; node guardrails/browser.mjs ;;
+  restart) restart ;;
+  install) shift; install_app "$@" ;;
+  uninstall) uninstall_app ;;
+  new-module) shift; new_module "$@" ;;
+  brand) packages; node tools/brand.mjs ;;
+  screenshots)
+    packages
+    [ -x bin/app ] && [ -d frontend/dist ] || build
+    node tools/screenshots.mjs
+    if [ -f "$UNIT_FILE" ]; then ship; else build; fi
+    ;;
+  backup) database_program; umask 077; "$PROGRAM" backup ;;
+  restore) restore "${2:-}" ;;
+  jobs) jobs_overview ;;
+  logs) journalctl -u "$UNIT" -n 50 -f ;;
+  status) systemctl status "$UNIT" --no-pager -n 5 ;;
+  help | --help | -h) help ;;
+  *) help; fail "There is no ./app $1." ;;
+esac
