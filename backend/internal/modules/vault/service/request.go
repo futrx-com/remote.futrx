@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"encoding/base64"
 	"io"
 	"maps"
@@ -46,14 +47,6 @@ type UpstreamRequest struct {
 	ContentLength int64
 }
 
-// placement is one place in a request where the placeholder is replaced: a
-// header's value, or a pair in the query when header is empty.
-type placement struct {
-	header string
-	index  int
-	filled string
-}
-
 // reads reports whether the request only reads.
 func (r Request) reads() bool { return onlyReads(r.Method, r.RawQuery) }
 
@@ -76,10 +69,16 @@ func newUpstreamRequest(secret vault.Secret, request Request) (UpstreamRequest, 
 		return UpstreamRequest{}, vault.ErrInvalidRequest
 	}
 	target.RawQuery = request.RawQuery
+	fill := substitution{placeholder: secret.Placeholder()}
 	header := passedOn(request.Header)
-	for name := range header {
-		if refusedHeader(name) {
-			delete(header, name)
+	maps.DeleteFunc(header, func(name string, values []string) bool {
+		// A cookie could be Remote's own. One with the placeholder is a login
+		// for the site.
+		return refusedHeader(name) && (name != "Cookie" || !fill.inHeaders(values))
+	})
+	for name, values := range request.Header {
+		if _, kept := header[textproto.CanonicalMIMEHeaderKey(name)]; !kept && fill.inHeaders(values) {
+			return UpstreamRequest{}, vault.ErrPlacement
 		}
 	}
 	return UpstreamRequest{
@@ -98,10 +97,11 @@ func onlyReads(method, rawQuery string) bool {
 // its connection to Remote, what could change the method or path that Remote
 // checked and records, and what asks for an answer that cannot be searched for
 // the value, compressed or cut in pieces. Some servers take an underscore in
-// a name for a dash, so names with one stay behind as well.
+// a name for a dash, so this does too.
 func refusedHeader(name string) bool {
+	name = textproto.CanonicalMIMEHeaderKey(strings.ReplaceAll(name, "_", "-"))
 	switch name {
-	case "Accept-Encoding", "Cookie", "Expect", "Forwarded", "Host", "If-Range", "Origin", "Range", "Referer", "Via",
+	case "Accept-Encoding", "Content-Length", "Cookie", "Expect", "Forwarded", "Host", "If-Range", "Origin", "Range", "Referer", "Via",
 		"X-Method-Override", "X-Real-Ip":
 		return true
 	}
@@ -110,8 +110,7 @@ func refusedHeader(name string) bool {
 			return true
 		}
 	}
-	// CoinMarketCap's login header is the exception.
-	return strings.Contains(name, "_") && name != "X-Cmc_pro_api_key"
+	return slices.Contains(connectionHeaders(), name)
 }
 
 // passedOn returns a copy of header without the connection's own headers,
@@ -141,77 +140,112 @@ func connectionHeaders() []string {
 	}
 }
 
-// authenticate puts value where the agent's tool put the placeholder, and adds
-// the usual login to a request without any. A request with a login of its own
-// keeps it: some sites hand out short-lived tokens for follow-up requests, and
-// those must arrive unchanged. The agent chooses the place, so it
-// must be one where logins go: elsewhere a site could store the value and show
-// it to others. And it must be the only login, because some sites pass the
-// rest of a request on to an address the agent names.
+// authenticate puts value wherever the agent's tool put the placeholder, as if
+// the tool had known it: in the path, the query, a header or the body. The
+// rest stays as it was written. A request without the placeholder and without
+// a login of its own gets the usual one. One with its own keeps it: some sites
+// hand out short-lived tokens for follow-up requests, and those must arrive
+// unchanged.
 func (r *UpstreamRequest) authenticate(secret vault.Secret, value string) error {
-	placeholder := secret.Placeholder()
-	if holds(r.URL.Path, placeholder) {
-		return vault.ErrPlacement
+	fill := substitution{placeholder: secret.Placeholder(), value: value}
+	usual := ""
+	if !r.hasLogin() {
+		usual = r.usualLogin(value)
 	}
-	// Supabase takes the project's key and a user's login side by side.
-	supabase := strings.HasSuffix(r.URL.Hostname(), ".supabase.co")
-	var places []placement
-	ownLogin := false
-	for _, name := range slices.Sorted(maps.Keys(r.Header)) {
-		login, certain := loginHeader(name)
-		for i, current := range r.Header[name] {
-			filled, ok := value, strings.TrimSpace(current) == placeholder
-			if name == "Authorization" {
-				filled, ok = filledLogin(current, placeholder, value)
-			}
-			switch {
-			case login && ok:
-				places = append(places, placement{name, i, filled})
-			case holds(current, placeholder):
-				return vault.ErrPlacement
-			case certain && strings.TrimSpace(current) != "" && (!supabase || name != "Authorization"):
-				ownLogin = true
-			}
-		}
+	inBody, unknown, err := r.fillBody(fill)
+	if err != nil {
+		return err
 	}
-	// A request that writes may store its parameters.
-	reads := onlyReads(r.Method, r.URL.RawQuery)
-	pairs := strings.Split(r.URL.RawQuery, "&")
-	for i, pair := range pairs {
-		name, rawValue, _ := strings.Cut(pair, "=")
-		current, err := url.QueryUnescape(rawValue)
-		login, _ := loginParameter(name)
-		switch {
-		case login && reads && err == nil && current == placeholder:
-			places = append(places, placement{"", i, name + "=" + url.QueryEscape(value)})
-			continue
-		case holds(pair, placeholder) || holds(current, placeholder):
-			return vault.ErrPlacement
-		}
-		for _, part := range strings.Split(pair, ";") {
-			name, rawValue, _ := strings.Cut(part, "=")
-			_, certain := loginParameter(name)
-			ownLogin = ownLogin || certain && rawValue != ""
-		}
+	inURL, err := r.fillURL(fill)
+	if err != nil {
+		return err
 	}
-	switch {
-	case len(places) == 0:
-		if !ownLogin && r.Header.Get("Authorization") == "" {
-			r.Header.Set("Authorization", r.usualLogin(value))
-		}
-		return nil
-	case ownLogin, len(places) > 2, len(places) == 2 && (!supabase || places[0].header != "Apikey" || places[1].header != "Authorization"):
-		return vault.ErrPlacement
-	}
-	for _, place := range places {
-		if place.header != "" {
-			r.Header[place.header][place.index] = place.filled
-		} else {
-			pairs[place.index] = place.filled
-			r.URL.RawQuery = strings.Join(pairs, "&")
-		}
+	if inHeader := r.fillHeader(fill); !inBody && !unknown && !inURL && !inHeader && usual != "" {
+		r.Header.Set("Authorization", usual)
 	}
 	return nil
+}
+
+// fillURL puts the value in the path and the query, and reports whether the
+// placeholder was there.
+func (r *UpstreamRequest) fillURL(fill substitution) (bool, error) {
+	path, inPath := fill.escaped(url.PathEscape).text(r.URL.EscapedPath())
+	if inPath {
+		// The value must not make a parent folder of what is around it either.
+		plain, err := url.PathUnescape(path)
+		if err != nil || vault.CheckPath(path) != nil {
+			return false, vault.ErrInvalidRequest
+		}
+		r.URL.Path, r.URL.RawPath = plain, path
+	}
+	query, inQuery := fill.escaped(url.QueryEscape).text(r.URL.RawQuery)
+	r.URL.RawQuery = query
+	return inPath || inQuery, nil
+}
+
+// fillHeader puts the value in the headers, and reports whether the
+// placeholder was there.
+func (r *UpstreamRequest) fillHeader(fill substitution) bool {
+	inHeader := false
+	for _, values := range r.Header {
+		for i := range values {
+			filled, found := fill.header(values[i])
+			values[i], inHeader = filled, inHeader || found
+		}
+	}
+	return inHeader
+}
+
+// fillBody puts the value in the body, and reports whether the placeholder was
+// there. That is unknown for a body of unknown length: it is sent as it
+// arrives, so its end comes after the headers.
+//
+// The site is told the length before it gets the body, and the value has
+// another length than the placeholder. So a short body is read first. A longer
+// one with the placeholder near its start is sent without its length. Without
+// one there it keeps its length, which some sites insist on for uploads, and a
+// placeholder further on ends the request.
+func (r *UpstreamRequest) fillBody(fill substitution) (found, unknown bool, err error) {
+	// What Git sends has checksums, and never a login.
+	if r.ContentLength == 0 || vault.IsGitRequest(r.Method, r.URL.Path, r.URL.RawQuery) {
+		return false, false, nil
+	}
+	contentType := r.Header.Get("Content-Type")
+	if r.ContentLength < 0 {
+		r.Body = &filledBody{substitution: fill.forBody(contentType, nil), source: r.Body}
+		return false, true, nil
+	}
+	start, err := io.ReadAll(io.LimitReader(r.Body, min(r.ContentLength, vault.BodySearchLimit)))
+	if err != nil {
+		return false, false, vault.ErrInvalidRequest
+	}
+	fill = fill.forBody(contentType, start)
+	if r.ContentLength <= vault.BodySearchLimit {
+		filled, _, found := fill.fill(start, true)
+		r.Body, r.ContentLength = wholeBody{bytes.NewReader(filled), r.Body}, int64(len(filled))
+		return found, false, nil
+	}
+	_, _, found = fill.fill(start, false)
+	r.Body = &filledBody{substitution: fill, source: r.Body, buffer: start, fixed: !found}
+	if found {
+		r.ContentLength = -1
+	}
+	return found, false, nil
+}
+
+// hasLogin reports whether the agent's tool gave the request a login.
+func (r *UpstreamRequest) hasLogin() bool {
+	for name, values := range r.Header {
+		if loginHeader(name) && strings.TrimSpace(strings.Join(values, "")) != "" {
+			return true
+		}
+	}
+	for _, pair := range strings.FieldsFunc(r.URL.RawQuery, func(c rune) bool { return c == '&' || c == ';' }) {
+		if name, value, _ := strings.Cut(pair, "="); value != "" && loginParameter(name) {
+			return true
+		}
+	}
+	return false
 }
 
 // usualLogin is the login for a request that came without one: what Git hosts
@@ -224,105 +258,43 @@ func (r *UpstreamRequest) usualLogin(value string) string {
 	return "Bearer " + value
 }
 
-// loginHeader reports whether sites read a login from this header:
-// Authorization, or a name such as X-Api-Key, Private-Token or
-// X-Shopify-Access-Token, with at most one word for the company. A name that
-// also has other uses, such as X-Csrf-Token, is not certain to hold one.
-func loginHeader(name string) (login, certain bool) {
+// loginHeader reports whether a header holds a login: Authorization, or a name
+// such as X-Api-Key or X-Shopify-Access-Token, with at most one word for the
+// company. A name that also has other uses, such as X-Csrf-Token, does not
+// count.
+func loginHeader(name string) bool {
 	name = strings.ToLower(name)
 	switch name {
 	case "authorization", "accesskey", "dd-application-key", "fastly-key", "ocp-apim-subscription-key", "x-appwrite-key", "x-cg-demo-api-key",
 		"x-cg-pro-api-key", "x-cmc_pro_api_key", "x-functions-key", "x-hasura-admin-secret", "x-honeycomb-team",
 		"x-postmark-account-token", "x-postmark-server-token", "x-rapidapi-key",
 		"x-shopify-storefront-access-token":
-		return true, true
+		return true
 	}
 	name = strings.TrimPrefix(name, "x-")
-	for _, ending := range []string{"api-key", "apikey", "api-token", "access-token", "auth-token", "auth-key", "token"} {
+	for _, ending := range []string{"api-key", "apikey", "api-token", "access-token", "auth-token", "auth-key"} {
 		company, ok := strings.CutSuffix(name, ending)
-		if ok && (company == "" || strings.Index(company, "-") == len(company)-1 && company != "meta-") {
-			return true, ending != "token"
-		}
-	}
-	return false, false
-}
-
-// loginParameter reports whether sites read a login from this URL parameter,
-// and whether it is certain to hold one when an agent fills it in itself. The
-// signature of a presigned address is a login too.
-func loginParameter(raw string) (login, certain bool) {
-	name, ok := vault.ParameterName(raw)
-	if !ok {
-		return false, true
-	}
-	switch name {
-	case "api_key", "apikey", "api_token", "access_key", "access_token", "auth", "auth_token", "token":
-		return true, true
-	case "appid", "key":
-		return true, false
-	case "awsaccesskeyid", "x_amz_credential", "x_amz_signature", "x_goog_credential", "x_goog_signature":
-		return false, true
-	}
-	return false, false
-}
-
-// filledLogin returns an Authorization header with value in place of the
-// placeholder, and whether it is a login with nothing else around it. A site
-// that repeats a part of the header could otherwise be made to cut the value
-// in pieces, which are not recognized in its answer.
-func filledLogin(header, placeholder, value string) (string, bool) {
-	scheme, login, found := strings.Cut(strings.TrimSpace(header), " ")
-	if !found {
-		scheme, login = "", scheme
-	}
-	if len(scheme) > vault.MaxSchemeLength || strings.Trim(strings.ToLower(scheme), "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
-		return "", false
-	}
-	for _, form := range []string{placeholder, "token=" + placeholder, `token="` + placeholder + `"`} {
-		if login == form {
-			return strings.TrimSpace(scheme + " " + strings.Replace(form, placeholder, value, 1)), true
-		}
-	}
-	username, password, ok := basicPair(scheme, login)
-	switch {
-	case ok && password == placeholder && !holds(username, placeholder) && len(username) <= vault.MaxUsernameLength:
-		return basicLogin(username, value), true
-	// A colon in the value would end the username early.
-	case ok && username == placeholder && !holds(password, placeholder) && !strings.Contains(value, ":"):
-		return basicLogin(value, password), true
-	}
-	return "", false
-}
-
-// holds reports whether text has the placeholder, also inside a Basic login.
-// A longer name after it makes it the placeholder of another secret.
-func holds(text, placeholder string) bool {
-	scheme, login, _ := strings.Cut(strings.TrimSpace(text), " ")
-	if username, password, ok := basicPair(scheme, login); ok {
-		text = username + ":" + password
-	}
-	for {
-		_, after, found := strings.Cut(text, placeholder)
-		if !found {
-			return false
-		}
-		if after == "" || !vault.ValidVariable("_"+after[:1]) {
+		if ok && (company == "" || strings.Index(company, "-") == len(company)-1) {
 			return true
 		}
-		text = after
 	}
+	return false
 }
 
-// basicPair decodes the username and password of a Basic login.
-func basicPair(scheme, login string) (username, password string, ok bool) {
-	if !strings.EqualFold(scheme, "Basic") {
-		return "", "", false
+// loginParameter reports whether a URL parameter holds a login. The signature
+// of a presigned address is one too. A name that also has other uses, such as
+// key, does not count, and one that sites may read differently does.
+func loginParameter(raw string) bool {
+	name, ok := vault.ParameterName(raw)
+	if !ok {
+		return true
 	}
-	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(login))
-	if err != nil {
-		return "", "", false
+	switch name {
+	case "api_key", "apikey", "api_token", "access_key", "access_token", "auth", "auth_token", "token",
+		"awsaccesskeyid", "x_amz_credential", "x_amz_signature", "x_goog_credential", "x_goog_signature":
+		return true
 	}
-	return strings.Cut(string(decoded), ":")
+	return false
 }
 
 // basicLogin encodes a username and password as Basic login does.

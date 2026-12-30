@@ -53,7 +53,9 @@ They never paste a key into the chat.
 A variable whose value starts with `protected-by-remote-send-requests-to-` is
 a protected secret: you can use it but not read it. Use the value as if it were
 the real one, but send requests to the address in the variable that it names,
-with the same path after it. Remote puts the real value in place.
+with the same path after it. Remote puts the real value in place, wherever in
+the request it is. So never write it into content that a site keeps, such as an
+issue, a message or an uploaded file: the real value would be readable there.
 
 ## Task references
 

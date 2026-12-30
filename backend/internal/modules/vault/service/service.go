@@ -506,7 +506,7 @@ func (s *Service) forwardFor(ctx context.Context, call *grantedCall, request Req
 	}
 	response, err := s.send(ctx, call, request)
 	// Any other error means the site never got the request.
-	refused := err != nil && !errors.Is(err, vault.ErrUpstream) && !errors.Is(err, vault.ErrUncheckable)
+	refused := err != nil && !errors.Is(err, vault.ErrUpstream) && !errors.Is(err, vault.ErrUncheckable) && !errors.Is(err, vault.ErrLatePlaceholder)
 	// Reads are recorded once per run and secret; a clone or a listing would
 	// otherwise fill the log. Everything that may change something always is,
 	// also when no answer came back.
@@ -612,6 +612,9 @@ func (s *Service) send(ctx context.Context, call *grantedCall, request Request) 
 	response, err := s.deps.Upstream.Do(ctx, outgoing)
 	if errors.Is(err, vault.ErrBlockedAddress) {
 		return Response{}, vault.ErrBlockedAddress
+	}
+	if errors.Is(err, vault.ErrLatePlaceholder) {
+		return Response{}, vault.ErrLatePlaceholder
 	}
 	if err != nil {
 		return Response{}, fmt.Errorf("%w: %s", vault.ErrUpstream, redactor.text(err.Error()))

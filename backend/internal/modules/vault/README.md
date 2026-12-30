@@ -31,9 +31,11 @@ flowchart TD
 the _grant_ proves the run has access to the project. The gateway uses
 `WEBHOOK_KEY` to look up the key and its saved destination in that project.
 
-## Why a webhook can show a placeholder
+## Where the key goes
 
-This command puts the placeholder in a POST body. Use only a test key with
+**The gateway puts the key wherever the caller put the placeholder:** in the
+path, a query parameter, a header or the body. Everything else stays as the
+caller wrote it. This command puts the placeholder in a POST body. Use only a test key with
 a request inspector. It can log the entire request.
 
 ```sh
@@ -42,19 +44,17 @@ curl "$WEBHOOK_KEY_URL" \
   --data-raw "data: ${WEBHOOK_KEY}"
 ```
 
-The original gateway only checked login headers and certain query parameters.
-It forwarded the body unchanged and supplied a bearer token because the
-command had no login. The webhook inspector showed both parts of the request.
+The webhook gets `data: KEY` in the body and no added header. A request with
+neither the placeholder nor a login of its own gets the key as a bearer token,
+or as a password for Git.
 
-| Headers                     | Raw Content         |
-| --------------------------- | ------------------- |
-| `Authorization: Bearer KEY` | `data: PLACEHOLDER` |
+**A placeholder in content that the site keeps becomes the real key there.** In
+the text of an issue or an uploaded file, for example, others can read it.
 
 ## Request substitution and response redaction
 
-**Planned change.** The gateway will replace the placeholder wherever the
-caller put it in the path, query parameters, headers or body. In this example,
-only the POST body changes. Here's what happens if the webhook echoes it.
+In this example, only the POST body changes. Here's what happens if the webhook
+echoes it.
 
 ```mermaid
 sequenceDiagram
@@ -71,7 +71,7 @@ sequenceDiagram
     G-->>A: 200 OK<br/>data: PLACEHOLDER
 ```
 
-**The gateway already filters responses.** If the site replies with just
+**The gateway filters responses.** If the site replies with just
 `OK`, the agent gets `OK`. If it echoes the key, the [redactor](service/redaction.go)
 replaces recognized copies in the response headers and body with the placeholder.
 
@@ -154,11 +154,23 @@ base URL. Changing it requires entering the key again. The
 [HTTPS client](integration/upstream/client.go) blocks private and host addresses
 when it connects and follows no redirects.
 
-[Authentication](service/request.go) handles headers such as `Authorization`
-and `X-Api-Key`, HTTP Basic credentials and, on reads, query parameters such
-as `api_key`. The current fallback for a request without a login is a bearer
-token or a Git password. The planned POST flow uses the body placeholder
-without adding a second copy of the key in a header.
+[Substitution](service/placeholder.go) writes the key as the place needs it:
+escaped in URLs, forms, JSON and XML, and inside HTTP Basic credentials. It
+can't see a placeholder in a compressed, encrypted or Base64 body. Bodies of Git
+requests stay as they are, because they carry checksums.
+
+[Request bodies](service/request.go) are replaced while they are sent. The key
+and the placeholder differ in length, which the site is told first:
+
+| Body                             | What the gateway does                                                                                                                        |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Up to 256 KB                     | Reads it first and sends the new length.                                                                                                     |
+| Larger, placeholder in the start | Sends it without a length.                                                                                                                   |
+| Larger, no placeholder there     | Keeps the length, which some sites need for uploads. A placeholder further on ends the request with an error, after the site got part of it. |
+| Sent in chunks                   | Replaces it anywhere. Adds no login of its own, because the placeholder may still come.                                                      |
+
+The gateway refuses a placeholder in a header it doesn't pass on, such as
+`Referer`. It passes on a `Cookie` header only when the placeholder is in it.
 
 [Redaction](service/redaction.go) checks headers and streaming bodies for
 plain text, Base64 and up to two layers of JSON, URL or HTML escaping.

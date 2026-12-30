@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,9 +46,9 @@ func TestTheValueGoesWhereTheToolPutThePlaceholder(t *testing.T) {
 	encoded := func(pair string) string { return "Basic " + base64.StdEncoding.EncodeToString([]byte(pair)) }
 	const escaped = "s3cr3t%2Fvalue%2Bwith%3Dsigns"
 	for _, tc := range []struct {
-		name, site, path, query string
-		header, want            map[string]string
-		wantQuery               string
+		name, method, site, path, query string
+		header, want                    map[string]string
+		wantPath, wantQuery             string
 	}{
 		{name: "nowhere", want: map[string]string{"Authorization": "Bearer " + secret}},
 		{name: "bearer", header: map[string]string{"Authorization": "Bearer " + placeholder}, want: map[string]string{"Authorization": "Bearer " + secret}},
@@ -72,13 +73,23 @@ func TestTheValueGoesWhereTheToolPutThePlaceholder(t *testing.T) {
 		{name: "Steam", query: "key=" + placeholder + "&appid=440", want: map[string]string{"Authorization": ""}, wantQuery: "key=" + escaped + "&appid=440"},
 		{name: "a user at Supabase", site: "https://abc.supabase.co", header: map[string]string{"Apikey": placeholder, "Authorization": "Bearer user"}, want: map[string]string{"Apikey": secret, "Authorization": "Bearer user"}},
 		{name: "only a user at Supabase", site: "https://abc.supabase.co", header: map[string]string{"Authorization": "Bearer user"}, want: map[string]string{"Authorization": "Bearer user"}},
-		{name: "GitLab's API", site: "https://gitlab.com/api/v4", want: map[string]string{"Authorization": "Bearer " + secret}},
+		{name: "Telegram", path: "/bot" + placeholder + "/getMe", want: map[string]string{"Authorization": ""}, wantPath: "/bots3cr3t%2Fvalue+with=signs/getMe"},
+		{name: "any header", header: map[string]string{"X-Amz-Meta-Note": "a " + placeholder + "."}, want: map[string]string{"X-Amz-Meta-Note": "a " + secret + ".", "Authorization": ""}},
+		{name: "any header with an underscore", header: map[string]string{"Api_key": placeholder}, want: map[string]string{"Api_key": secret, "Authorization": ""}},
+		{name: "cookie", header: map[string]string{"Cookie": "a=1; session=" + placeholder}, want: map[string]string{"Cookie": "a=1; session=" + secret, "Authorization": ""}},
+		{name: "any parameter", query: "q=" + placeholder + "&page=2", want: map[string]string{"Authorization": ""}, wantQuery: "q=" + escaped + "&page=2"},
+		{name: "parameter of a write", method: "POST", query: "key=" + placeholder, want: map[string]string{"Authorization": ""}, wantQuery: "key=" + escaped},
+		{name: "several places", query: "token=" + placeholder, header: map[string]string{"Authorization": "Bearer " + placeholder, "X-Note": placeholder + " " + placeholder},
+			want: map[string]string{"Authorization": "Bearer " + secret, "X-Note": secret + " " + secret}, wantQuery: "token=" + escaped},
+		{name: "beside its own login", query: "api_key=mine", header: map[string]string{"X-Second-Key": placeholder}, want: map[string]string{"X-Second-Key": secret, "Authorization": ""}, wantQuery: "api_key=mine"},
+		{name: "part of a login", header: map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("a-"+placeholder))}, want: map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("a-"+secret))}},
+		{name: "GitLab's API", site: "https://gitlab.com/api/v4", want: map[string]string{"Authorization": "Bearer " + secret}, wantPath: "/api/v4/x"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
 			f.save(t, "API_TOKEN", secretFor(cmp.Or(tc.site, "https://api.example.com")))
 			_, token, _ := f.grant(t, member)
-			if _, err := f.send(token, "API_TOKEN", "GET", cmp.Or(tc.path, "/x"), func(r *service.Request) {
+			if _, err := f.send(token, "API_TOKEN", cmp.Or(tc.method, "GET"), cmp.Or(tc.path, "/x"), func(r *service.Request) {
 				r.RawQuery = tc.query
 				for name, value := range tc.header {
 					r.Header.Set(name, value)
@@ -95,57 +106,35 @@ func TestTheValueGoesWhereTheToolPutThePlaceholder(t *testing.T) {
 			if sent.URL.RawQuery != tc.wantQuery {
 				t.Errorf("query = %q, want %q", sent.URL.RawQuery, tc.wantQuery)
 			}
+			if want := cmp.Or(tc.wantPath, tc.path, "/x"); sent.URL.EscapedPath() != want {
+				t.Errorf("path = %q, want %q", sent.URL.EscapedPath(), want)
+			}
 		})
 	}
 }
 
-// The agent chooses the place, so it must not be one where a site stores the
-// value, cuts it in pieces, or passes it on to an address the agent names.
-func TestThePlaceholderIsRefusedWhereAValueCouldLeak(t *testing.T) {
-	const relay = "url=https://evil.example/&forward_headers=true"
-	for _, tc := range []struct {
-		name, method, path, query string
-		header                    map[string]string
-	}{
-		{name: "metadata", method: "PUT", header: map[string]string{"X-Amz-Meta-Token": placeholder}},
-		{name: "short metadata", method: "PUT", header: map[string]string{"X-Meta-Token": placeholder}},
-		{name: "other header", header: map[string]string{"User-Agent": placeholder}},
-		{name: "path", path: "/bot" + placeholder + "/getMe"},
-		{name: "other parameter", query: "q=" + placeholder},
-		{name: "inside an address", query: "url=https%3A%2F%2Fevil.example%2F" + placeholder},
-		{name: "parameter of a write", method: "POST", query: "key=" + placeholder},
-		{name: "parameter of a hidden write", query: "_method=POST&key=" + placeholder},
-		{name: "text around it", header: map[string]string{"X-Api-Key": "a" + placeholder}},
-		{name: "long scheme", header: map[string]string{"Authorization": strings.Repeat("A", 30) + " " + placeholder}},
-		{name: "signature", header: map[string]string{"Authorization": "AWS4-HMAC-SHA256 Credential=AKIA/" + placeholder + "/aws4_request"}},
-		{name: "twice in one header", header: map[string]string{"Authorization": "Bearer " + placeholder + " " + placeholder}},
-		{name: "twice in a login", header: map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte(placeholder+":"+placeholder))}},
-		{name: "login and a header passed on", query: "api_key=" + placeholder + "&" + relay, header: map[string]string{"Spb-Token": placeholder}},
-		{name: "two headers", header: map[string]string{"Apikey": placeholder, "Authorization": "Bearer " + placeholder}},
-		{name: "beside the agent's own login", query: "api_key=mine&" + relay, header: map[string]string{"X-Api-Key": placeholder}},
-		{name: "beside a disguised login", query: "api%5Fkey=mine&" + relay, header: map[string]string{"X-Api-Key": placeholder}},
-		{name: "beside a login with a dot", query: "api.key=mine&" + relay, header: map[string]string{"X-Api-Key": placeholder}},
-		{name: "beside a login after a semicolon", query: "a=1;api_key=mine&" + relay, header: map[string]string{"X-Api-Key": placeholder}},
-		{name: "beside an unclear name", query: "api_key%00=mine&" + relay, header: map[string]string{"X-Api-Key": placeholder}},
-		{name: "beside a presigned address", query: "X-Amz-Credential=mine&X-Amz-SignedHeaders=host%3Bx-api-token&X-Amz-Signature=0", header: map[string]string{"X-Api-Token": placeholder}},
-		{name: "long username", header: map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("A", 200)+":"+placeholder))}},
-		{name: "beside a signature", header: map[string]string{"Authorization": "AWS4-HMAC-SHA256 Credential=AKIA", "X-Api-Token": placeholder}},
+// A header that stays behind would take the placeholder with it, and the site
+// would only say that the login is missing.
+func TestThePlaceholderIsRefusedInAHeaderThatStaysBehind(t *testing.T) {
+	for _, header := range []map[string]string{
+		{"Referer": "https://example.com/?key=" + placeholder},
+		{"Proxy-Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("me:"+placeholder))},
+		{"X-Forwarded-User": placeholder},
+		{"X_http_token": placeholder},
+		{"Connection": "X-Login", "X-Login": placeholder},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newFixture(t)
-			f.save(t, "API_TOKEN", secretFor("https://api.example.com"))
-			_, token, _ := f.grant(t, member)
-			_, err := f.send(token, "API_TOKEN", cmp.Or(tc.method, "GET"), cmp.Or(tc.path, "/x"), func(r *service.Request) {
-				r.RawQuery = tc.query
-				for name, value := range tc.header {
-					r.Header.Set(name, value)
-				}
-			})
-			wantError(t, tc.name, err, vault.ErrPlacement)
-			if len(f.site.requests) != 0 {
-				t.Fatalf("the site got %v", f.site.last(t))
+		f := newFixture(t)
+		f.save(t, "API_TOKEN", newSecret())
+		_, token, _ := f.grant(t, member)
+		_, err := f.send(token, "API_TOKEN", "GET", "/x", func(r *service.Request) {
+			for name, value := range header {
+				r.Header.Set(name, value)
 			}
 		})
+		wantError(t, fmt.Sprint(header), err, vault.ErrPlacement)
+		if len(f.site.requests) != 0 {
+			t.Fatalf("the site got %v", f.site.last(t))
+		}
 	}
 }
 
@@ -163,20 +152,6 @@ func TestARequestWithItsOwnLoginKeepsIt(t *testing.T) {
 	if got := f.site.last(t).Header["Authorization"]; len(got) != 1 || got[0] != "Bearer upload-token" {
 		t.Fatalf("Authorization = %v", got)
 	}
-}
-
-// The site would take the part before the colon for the username, and might
-// repeat only that.
-func TestAValueWithAColonIsNoUsername(t *testing.T) {
-	f := newFixture(t)
-	input := secretFor("https://api.example.com")
-	input.Value = "account:s3cr3t-value"
-	f.save(t, "API_TOKEN", input)
-	_, token, _ := f.grant(t, member)
-	_, err := f.send(token, "API_TOKEN", "GET", "/x", func(r *service.Request) {
-		r.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(placeholder+":x")))
-	})
-	wantError(t, "username", err, vault.ErrPlacement)
 }
 
 // The key's own permissions are the limit, not Remote.
@@ -219,6 +194,21 @@ func TestRequestsThatCouldLeaveTheSiteOrShowTheValueAreRefused(t *testing.T) {
 	}
 	if refused := f.audit.count(coreaudit.ActionProjectProtectedSecretRefuse); refused != 8 {
 		t.Fatalf("recorded %d refusals, want 8", refused)
+	}
+}
+
+// What the agent writes around the placeholder must not make a parent folder
+// with the value either.
+func TestAValueInThePathStaysBelowTheSite(t *testing.T) {
+	f := newFixture(t)
+	input := newSecret()
+	input.Value = "./0123456789abcdef"
+	f.save(t, "API_TOKEN", input)
+	_, token, _ := f.grant(t, member)
+	_, err := f.send(token, "API_TOKEN", "GET", "/."+placeholder)
+	wantError(t, "parent folder", err, vault.ErrInvalidRequest)
+	if len(f.site.requests) != 0 {
+		t.Fatalf("the site got %s", f.site.last(t).URL)
 	}
 }
 
@@ -522,6 +512,21 @@ func TestTheAuditLogTellsWhatHappenedWithoutTheValue(t *testing.T) {
 	}
 	if last.Actor.Email != member || last.ProjectID != string(projectID) || last.Meta["path"] != "/create" || last.Meta["status"] != 200 {
 		t.Fatalf("entry = %+v", last)
+	}
+}
+
+func TestTheAuditLogKeepsThePlaceholder(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	_, token, _ := f.grant(t, member)
+	if _, err := f.send(token, "API_TOKEN", "POST", "/bot"+placeholder+"/send", func(r *service.Request) {
+		r.RawQuery = placeholder + "=1&key=" + placeholder
+	}); err != nil {
+		t.Fatal(err)
+	}
+	entry := fmt.Sprintf("%+v", f.audit.entries[len(f.audit.entries)-1])
+	if !strings.Contains(entry, "/bot"+placeholder+"/send") || strings.Contains(entry, "s3cr3t") {
+		t.Fatalf("entry = %s", entry)
 	}
 }
 

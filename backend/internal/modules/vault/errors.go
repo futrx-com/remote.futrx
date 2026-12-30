@@ -28,12 +28,14 @@ var (
 	// gateway, so nothing there may depend on it yet.
 	ErrUnreachable    = errors.New("the project's container does not reach this server's gateway")
 	ErrInvalidRequest = errors.New("invalid request: check the path and query, and send no body with GET")
-	// ErrPlacement means the placeholder is where the gateway does not replace
-	// it, or more than one login came with the request.
-	ErrPlacement = errors.New("send the placeholder once, in a login header such as Authorization or X-Api-Key, or when only reading in a URL parameter such as api_key, with no other login beside it. " +
-		"A site that takes it only elsewhere does not work with a protected secret")
-	ErrMethod         = errors.New("this method cannot be used with a protected secret")
-	ErrTooManyChanges = errors.New("this agent run has made too many requests that change something; start a new run")
+	// ErrPlacement means the placeholder is in a header that stays behind.
+	ErrPlacement = errors.New("the placeholder is in a header that is not passed on to the site, such as Referer or Proxy-Authorization; " +
+		"put it in another header, the address or the body")
+	// ErrLatePlaceholder means the site was already told the length of the
+	// body when the placeholder came. It got only the part before it.
+	ErrLatePlaceholder = errors.New("the placeholder comes too late in this large body; put it in the first 256 KB, such as before a file, or send the body in chunks without its length")
+	ErrMethod          = errors.New("this method cannot be used with a protected secret")
+	ErrTooManyChanges  = errors.New("this agent run has made too many requests that change something; start a new run")
 	// ErrBlockedAddress means the site resolves to this server or a private
 	// network, which the gateway must not open to agents.
 	ErrBlockedAddress = errors.New("the site is on this server or a private network, which protected secrets cannot reach")

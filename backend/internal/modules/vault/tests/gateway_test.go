@@ -31,9 +31,13 @@ type server struct {
 	url string
 }
 
-func newServer(t *testing.T, handler http.HandlerFunc) *server {
+func newServer(t *testing.T, handler http.HandlerFunc, change ...func(*httptest.Server)) *server {
 	t.Helper()
-	far := httptest.NewTLSServer(handler)
+	far := httptest.NewUnstartedServer(handler)
+	for _, apply := range change {
+		apply(far)
+	}
+	far.StartTLS()
 	t.Cleanup(far.Close)
 	roots := x509.NewCertPool()
 	roots.AddCert(far.Certificate())

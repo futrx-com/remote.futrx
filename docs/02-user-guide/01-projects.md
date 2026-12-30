@@ -101,7 +101,7 @@ sequenceDiagram
 
 The gateway replaces any copies of the key it recognizes in the response headers and body. The site still receives the real key and can store or share it. [Choose a site you trust](../03-self-hosting/04-security.md#what-remote-doesnt-protect).
 
-**Seeing a placeholder in a webhook?** Check the request headers too. The original gateway added a bearer token when a request had no login and left the body unchanged. See [the planned POST flow](../../backend/internal/modules/vault/README.md#request-substitution-and-response-redaction).
+The gateway puts the key wherever the agent's tool put the placeholder: in the address, a header or the body. In content that the site keeps, such as an issue or an uploaded file, the placeholder becomes the real key too, and others can read it there.
 
 ### Use it in setup.sh, terminals and services
 

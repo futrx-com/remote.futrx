@@ -47,10 +47,9 @@ const (
 	// MaxEscapeLength is the longest way to write one character that is still
 	// recognized in an answer: an HTML reference such as &#x00002F;.
 	MaxEscapeLength = 12
-	// MaxSchemeLength is the longest name of a login scheme before a value an
-	// agent placed, such as Bearer, and MaxUsernameLength the longest username.
-	MaxSchemeLength   = 24
-	MaxUsernameLength = 128
+	// BodySearchLimit is how much of a request's body is searched for the
+	// placeholder before the site is told how long the body is.
+	BodySearchLimit = 256 << 10
 	// IgnoredPrefix is how many characters at the start of a value may be
 	// misread when an answer is searched for it.
 	IgnoredPrefix = 4
