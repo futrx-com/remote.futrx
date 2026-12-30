@@ -69,21 +69,45 @@ For a real login or API key, use a protected secret instead.
 
 ## Protect a secret
 
-Agents can use a protected secret but never see it. Remote keeps the value on the server, sends the agent's requests to the site itself, and adds the value on the way. An agent that needs a key tells you what to enter.
+Remote keeps the key on the server. Your agent gets a placeholder and a private URL for Remote's gateway. The gateway adds the key when it calls the site you choose.
 
-1. Create a new key at the site, with as few permissions as possible. An agent can do everything the key allows. Agents may already have read an older one. Use a key the site generates, of at least 16 characters. An agent could guess a password a person made up.
+**The agent can do anything the key allows.** For example, give it a read-only key to list servers without letting it delete them.
+
+1. Have the site generate a new key of at least 16 characters. Choose the fewest permissions you need.
 2. Open the **Secrets** tab and select **Add protected secret**.
-3. Enter a **Name**, such as `HCLOUD_TOKEN`, and the **Value**.
-4. Enter the **Site**: the address of the API the key is for, such as `api.hetzner.cloud/v1`. If you're not sure, ask your agent.
+3. Use the name your tool expects, such as `HCLOUD_TOKEN`. Paste the key into **Value**.
+4. In **Site**, enter the API address, including any fixed path, such as `api.hetzner.cloud/v1`. Your agent can tell you the name and site.
 5. Select **Save**.
 
-Agents can use it from their next run. You can't show the value again. To send it to another site, you have to enter it again.
+Agents can use the key on their next run. Remote won't display the saved value again. To change the site, enter the key again.
+
+### How the agent uses the key
+
+When the agent runs `hcloud server list`, `hcloud` reads the placeholder from `HCLOUD_TOKEN` and the gateway URL from `HCLOUD_ENDPOINT`.
+
+```mermaid
+sequenceDiagram
+    accTitle: Listing servers with a protected Hetzner key
+    accDescr: The tool sends a placeholder to Remote. Remote calls Hetzner with the real key and checks the reply before returning the server list.
+    participant T as hcloud
+    participant G as Remote gateway
+    participant S as Hetzner API
+    T->>G: List servers<br/>with placeholder
+    G->>S: List servers<br/>with real key
+    S-->>G: Server list
+    Note over G: Check reply<br/>for the key
+    G-->>T: Server list
+```
+
+The gateway replaces any copies of the key it recognizes in the response headers and body. The site still receives the real key and can store or share it. [Choose a site you trust](../03-self-hosting/04-security.md#what-remote-doesnt-protect).
+
+**Seeing a placeholder in a webhook?** Check the request headers too. The original gateway added a bearer token when a request had no login and left the body unchanged. See [the planned POST flow](../../backend/internal/modules/vault/README.md#request-substitution-and-response-redaction).
 
 ### Use it in setup.sh, terminals and services
 
-`setup.sh` can use every protected secret while it runs. It gets the same variables as an agent. A script that calls a site directly must send its requests to the address in the variable named after the secret, for example `curl "$API_KEY_URL/servers"`. `hcloud` and `wrangler` find the address by themselves.
+`setup.sh` can use all protected secrets while it runs. In scripts, use the gateway URL, for example `curl "$API_KEY_URL/servers"`. A direct request to the site bypasses the gateway, so it gets no key from Remote. `hcloud` and `wrangler` pick up the gateway URL automatically.
 
-Terminals, services and scripts can use a secret only with **Also let terminals and services use it** on. They find the placeholder and an address that keeps working in `/workspace/.env`. The address works only from this project's container. The same goes for an agent that a program in the project starts through the [CLI API](../dev/agents/cli-api.md). With this on, an agent can use it between its runs too, but still only for that site, and without seeing the value.
+Turn on **Also let terminals and services use it** if a program needs access between runs. This also covers agents started through the [CLI API](../dev/agents/cli-api.md). Remote writes the placeholder and a lasting URL to `/workspace/.env`. That URL works only inside this project's container.
 
 Remote rewrites `/workspace/.env` when you turn this on, as it does when you add a normal secret. Lines you added to that file yourself are lost.
 
@@ -99,7 +123,6 @@ A fine-grained token covers one owner. For a second owner, add another secret wi
 
 - The site must be on the public internet and use HTTPS.
 - A program that needs the real value itself, for example to sign something, can't use one. Give it a test value as a normal secret.
-- A site must take the key in a login header, as a username or password, or, for requests that only read, in a URL parameter such as `api_key`.
 - SSH keys, database logins, WebSockets and downloads in parts aren't supported.
 
 ### Replace moved keys

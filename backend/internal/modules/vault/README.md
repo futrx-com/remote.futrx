@@ -1,39 +1,83 @@
 # Protected secrets
 
-The vault lets a project agent use an API token without reading it. Remote
-encrypts the token and stores it on the host. The host's **gateway** adds the
-token to requests for the site you choose.
-
-**The agent can do anything the token allows at that site.** If the token can
-delete servers, so can the agent.
+Remote encrypts the key and keeps it on the host. The agent calls Remote's
+**gateway**, an HTTP proxy that adds the key on the way to the saved site
+and checks the reply for copies of the key.
 
 ## How a request works
 
-Suppose you want the agent to list your Hetzner servers. [Save a read-only
-token](../../../../docs/02-user-guide/01-projects.md#protect-a-secret) as
-`HCLOUD_TOKEN` for `api.hetzner.cloud/v1`. On the next run the agent can
-use `hcloud server list` as usual.
+When you [protect a key](../../../../docs/02-user-guide/01-projects.md#protect-a-secret)
+named `WEBHOOK_KEY`, Remote gives the next agent run two variables.
+
+| Variable          | What the tool gets                            |
+| ----------------- | --------------------------------------------- |
+| `WEBHOOK_KEY`     | A placeholder that marks where the key goes   |
+| `WEBHOOK_KEY_URL` | A private gateway URL for this run and secret |
+
+The agent asks the shell to run `curl`. The shell expands the variables, then
+`curl` connects to the URL it was given. Remote doesn't intercept the tool
+call or redirect other network traffic.
+
+```mermaid
+flowchart TD
+    accTitle: The URL determines who receives the request
+    accDescr: The gateway adds the protected key. A direct connection to the site bypasses the gateway and gets no key from Remote.
+    Tool["curl"] -->|WEBHOOK_KEY_URL| Gateway["Remote gateway"]
+    Gateway -->|Adds key| Site["Saved site"]
+    Tool -.->|Direct URL<br/>No key added| Site
+```
+
+**Keep the gateway URL private.** In `/vault-gateway/<grant>/WEBHOOK_KEY`,
+the _grant_ proves the run has access to the project. The gateway uses
+`WEBHOOK_KEY` to look up the key and its saved destination in that project.
+
+## Why a webhook can show a placeholder
+
+This command puts the placeholder in a POST body. Use only a test key with
+a request inspector. It can log the entire request.
+
+```sh
+curl "$WEBHOOK_KEY_URL" \
+  -H 'Content-Type: text/plain' \
+  --data-raw "data: ${WEBHOOK_KEY}"
+```
+
+The original gateway only checked login headers and certain query parameters.
+It forwarded the body unchanged and supplied a bearer token because the
+command had no login. The webhook inspector showed both parts of the request.
+
+| Headers                     | Raw Content         |
+| --------------------------- | ------------------- |
+| `Authorization: Bearer KEY` | `data: PLACEHOLDER` |
+
+## Request substitution and response redaction
+
+**Planned change.** The gateway will replace the placeholder wherever the
+caller put it in the path, query parameters, headers or body. In this example,
+only the POST body changes. Here's what happens if the webhook echoes it.
 
 ```mermaid
 sequenceDiagram
-    accTitle: How an agent lists Hetzner servers
-    accDescr: Only the gateway sends the real token to Hetzner. The agent gets the server list.
-    participant A as hcloud in the project
+    accTitle: Substitution on the way out and redaction on the way back
+    accDescr: The gateway puts the real key in the outgoing body. When the webhook echoes it, the gateway restores the placeholder before replying to curl.
+    participant A as curl
     participant G as Remote gateway
-    participant H as Hetzner API
-    A->>G: GET /servers with placeholder
-    Note over G: Check access and load token
-    G->>H: GET /v1/servers with real token
-    H-->>G: Server list
-    Note over G: Remove the token if echoed
-    G-->>A: Server list
+    participant W as Webhook
+    A->>G: POST<br/>data: PLACEHOLDER
+    Note over G: Check grant<br/>and insert key
+    G->>W: POST<br/>data: KEY
+    W-->>G: 200 OK<br/>data: KEY
+    Note over G: Redact headers<br/>and body
+    G-->>A: 200 OK<br/>data: PLACEHOLDER
 ```
 
-The agent gets two variables for this token.
+**The gateway already filters responses.** If the site replies with just
+`OK`, the agent gets `OK`. If it echoes the key, the [redactor](service/redaction.go)
+replaces recognized copies in the response headers and body with the placeholder.
 
-- `HCLOUD_TOKEN` holds a placeholder. Hetzner won't accept it directly.
-- `HCLOUD_ENDPOINT` points to the gateway. **Keep this URL private.** It
-  contains a credential called a _grant_ that Remote checks on every request.
+Redaction cannot undo what the site logged, forwarded or published. A site
+can also return the key in an encoding the redactor misses. Choose a trusted
+site and give the key only the permissions the agent needs.
 
 ## Who can use a secret?
 
@@ -66,18 +110,6 @@ flowchart TD
 [Back up the key separately](../../../../docs/03-self-hosting/03-operations.md#back-up).
 Losing it makes the saved values unrecoverable. Anyone with root access to the
 host, including an agent in a chat outside a project, can read the key and data.
-
-## What the gateway protects
-
-- **Destination.** The gateway only calls the saved HTTPS site and paths below
-  its base URL. It blocks private and host addresses and follows no redirects.
-  To change the site, enter the token again.
-- **Login.** Use a supported header such as `Authorization` or `X-Api-Key`.
-  Reads can also use a query parameter such as `api_key`. The gateway never
-  inserts a token into a path or request body.
-- **Response.** The gateway replaces recognized copies of the token with the
-  placeholder. A site can still forward the token or return it in an unfamiliar
-  encoding. Use a trusted site and a long, random token.
 
 ## Moving existing tokens
 
@@ -113,23 +145,26 @@ URL is `<BASE_URL>/vault-gateway/<grant>/<NAME>`. Remote uses a
 </details>
 
 <details>
-<summary>Request and response checks</summary>
+<summary>How the gateway checks requests and redacts responses</summary>
 
 The gateway refuses browsers and public source IPs, even for containers
 that reach the host over a public network. [Service.Forward](service/service.go)
-checks the grant, caller and path. The [HTTPS client](integration/upstream/client.go)
-checks the destination IP when it connects.
+checks the grant, caller and path. Requests must stay under the saved HTTPS
+base URL. Changing it requires entering the key again. The
+[HTTPS client](integration/upstream/client.go) blocks private and host addresses
+when it connects and follows no redirects.
 
-[Authentication](service/request.go) normally replaces one placeholder,
-including in a Basic auth username or password. The gateway keeps an existing
-login. If none is present, it supplies a bearer token or a Git password.
-Keep placement strict. A site could store a metadata header or forward a
-second copy of the token.
+[Authentication](service/request.go) handles headers such as `Authorization`
+and `X-Api-Key`, HTTP Basic credentials and, on reads, query parameters such
+as `api_key`. The current fallback for a request without a login is a bearer
+token or a Git password. The planned POST flow uses the body placeholder
+without adding a second copy of the key in a header.
 
 [Redaction](service/redaction.go) checks headers and streaming bodies for
 plain text, Base64 and up to two layers of JSON, URL or HTML escaping.
-The gateway drops headers that could affect Remote's origin, rejects compressed
-and partial responses, and discards unchecked bytes if a stream breaks.
+The [gateway](transport/gateway.go) returns the status, filtered headers and
+redacted body. It drops headers that could affect Remote's origin, rejects
+compressed and partial responses, and discards unchecked bytes if a stream breaks.
 
 Keep buffering and search time independent of partial matches. Otherwise a
 caller could learn how much of a guess was correct. A full match is visible
@@ -142,7 +177,8 @@ because the gateway replaces it.
 
 [Storage](storage/store.go) uses `$DATA_DIR/vault/<projectID>.json`.
 [AES-256-GCM](storage/sealer.go) binds each value to its project, name and
-site. Remote creates `$VAULT_KEY_FILE` on first use and reads it on each use.
+site. Remote generates a random 32-byte key on first use, saves it at
+`$VAULT_KEY_FILE` and reads it on each use.
 [State](state.go) tracks pending container changes, migration and replacement
 notices without storing secret values. Recording changes first lets Remote
 retry interrupted updates.
