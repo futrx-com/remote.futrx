@@ -53,7 +53,8 @@ type serviceDependencies struct {
 	PlatformInstructions      string
 	ReadWorkspaceInstructions func(string) (string, error)
 
-	Chats chatStore
+	Chats    chatStore
+	AppChats *chatservice.AppDatabases
 	// Projects is the project service over its open files. The composition
 	// root opens it before the permission service, which reads project
 	// membership. newServices creates a sibling over the same files. If nil, it
@@ -142,6 +143,7 @@ type serverServices struct {
 	SetupRepair         *runservice.Repairer
 	Chats               *chatservice.Service
 	ChatAccess          *chatservice.AccessService
+	FutrxChats          *runservice.PrivateChats
 	Projects            *projectservice.Service
 	Shares              *projectshareservice.Service
 	Prompt              *runservice.Service
@@ -186,6 +188,21 @@ type chatProjectResolver struct {
 	projects *projectservice.Service
 }
 
+// applicationCleanupAdapter connects project deletion to the application
+// service, which is constructed after the project service.
+type applicationCleanupAdapter struct {
+	applications **applicationsservice.Service
+}
+
+// DeleteProjectApplications removes a project's application records when the
+// application service is enabled.
+func (adapter applicationCleanupAdapter) DeleteProjectApplications(ctx context.Context, id project.ID) error {
+	if adapter.applications == nil || *adapter.applications == nil {
+		return nil
+	}
+	return applicationsservice.NewProjectCleanup(*adapter.applications).DeleteProjectApplications(ctx, id)
+}
+
 // newServices builds every module's service over deps and connects them:
 // each service gets the narrow interfaces it needs from the others, through
 // the adapters in this package. Background work it starts, such as the audit
@@ -206,6 +223,12 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	if deps.Permissions == nil {
 		return serverServices{}, errors.New("permission service is required")
 	}
+
+	if deps.AppChats == nil || deps.AppChats.Installed == nil || deps.AppChats.Futrx == nil {
+		return serverServices{}, errors.New("private app stores are required")
+	}
+	installedHub := runservice.NewHub(deps.AppChats.Installed)
+	futrxHub := runservice.NewHub(deps.AppChats.Futrx)
 
 	// The audit recorder is built first so every other service can take it.
 	// The configured retention already defaults to 12 months; a value below 1
@@ -240,6 +263,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	authservice.WithAudit(auditLog)(authService)
 	permissionService := deps.Permissions
 	workspaceAccess := workspaceaccessservice.New(permissionService)
+	var applicationsService *applicationsservice.Service
 	openProjects := deps.Projects
 	if openProjects == nil {
 		openProjects, err = projectservice.Open(deps.DataDir, project.WorkspaceRoot, projectservice.ContainerDependencies{})
@@ -255,15 +279,19 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		projectservice.WithAuthorizer(permissionService),
 		projectservice.WithAudit(auditLog),
 		projectservice.WithBuildVersion(deps.CurrentVersion),
-		projectservice.WithChatCleanup(projectservice.ChatDeletion{
-			Chats: chats,
-			Cancel: func(ctx context.Context, id chat.ID) error {
-				if runs == nil {
-					return errors.New("run controller is unavailable")
-				}
-				return runs.Cancel(ctx, id)
-			},
+		projectservice.WithChatCleanup(projectservice.ChatStores{
+			{Chats: deps.AppChats.Installed, Cancel: installedHub.Cancel},
+			{Chats: deps.AppChats.Futrx, Cancel: futrxHub.Cancel},
+			{
+				Chats: chats,
+				Cancel: func(ctx context.Context, id chat.ID) error {
+					if runs == nil {
+						return errors.New("run controller is unavailable")
+					}
+					return runs.Cancel(ctx, id)
+				}},
 		}),
+		projectservice.WithApplicationCleanup(applicationCleanupAdapter{applications: &applicationsService}),
 	)
 	harnessCredentials, err := harnessauth.OpenOwnership(deps.DataDir, permissionService, deps.Users, auditLog)
 	if err != nil {
@@ -378,6 +406,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	if err != nil {
 		return serverServices{}, fmt.Errorf("init handoff media: %w", err)
 	}
+	promptOptions = append(promptOptions, runservice.WithCLICatalog(harnessCapabilities, accountAccess))
 	promptOptions = append(promptOptions, runservice.WithCompaction(runservice.NewCompaction(runservice.CompactionDependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs, Media: handoffMedia})))
 	promptService := runservice.New(
 		chats,
@@ -392,6 +421,41 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	}
 	projectService.SetProtectedSecrets(vaultService)
 	promptService.SetProtectedSecrets(vaultService)
+	// The private channels share the engine, account checks and project
+	// admission. Only the public store has a notifying repository or a
+	// workspace subscriber. Use the channel's own store for native sessions.
+	private := func(db chatservice.Database, hub *runservice.Hub) (*runservice.PrivateChats, *runservice.Service, error) {
+		service := chatservice.New(db, chatProjectResolver{projects: projectService}, hub,
+			chatservice.WithSessionPolicy(harnessRuntime), chatservice.WithProviderPolicy(harnessRuntime),
+			chatservice.WithAuthorizer(permissionService), chatservice.WithAccountAccess(accountAccess),
+			chatservice.WithHomeDir(deps.Home))
+		media, err := workspacefilesservice.Open(deps.DataDir, workspacefilesservice.Config{}, workspacefilesservice.Dependencies{Chats: service})
+		if err != nil {
+			return nil, nil, err
+		}
+		compaction := runservice.NewCompaction(runservice.CompactionDependencies{
+			Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService,
+			Accounts: accountAccess, Progress: hub, Media: media,
+		})
+		telemetry := appRunTelemetry{audit: auditLog, usage: usageService}
+		engine := runservice.New(db, projectService, hub, harnessRuntime,
+			runservice.WithSharedAdmissions(promptService), runservice.WithStartGate(serverService),
+			runservice.WithHarnessPolicy(harnessRuntime), runservice.WithCLICatalog(harnessCapabilities, accountAccess),
+			runservice.WithAccountAccess(accountAccess), runservice.WithQuotaRecorder(harnessQuotaService),
+			runservice.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
+			runservice.WithHomeDir(deps.Home), runservice.WithCompaction(compaction),
+			runservice.WithAudit(telemetry), runservice.WithUsageRecorder(telemetry))
+		engine.SetProtectedSecrets(vaultService)
+		return runservice.NewPrivateChats(service, engine), engine, nil
+	}
+	installedChats, installedRuns, err := private(deps.AppChats.Installed, installedHub)
+	if err != nil {
+		return serverServices{}, fmt.Errorf("installed app conversations: %w", err)
+	}
+	futrxChats, _, err := private(deps.AppChats.Futrx, futrxHub)
+	if err != nil {
+		return serverServices{}, fmt.Errorf("Futrx app conversations: %w", err)
+	}
 	userSettingsService, err := usersettingsservice.Open(deps.DataDir, harnessRuntime)
 	if err != nil {
 		return serverServices{}, fmt.Errorf("init user settings: %w", err)
@@ -423,7 +487,6 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		}
 		previewAccess = previewaccessservice.New(authService, projectService, previewOptions...)
 	}
-	var applicationsService *applicationsservice.Service
 	if deps.AppRegistry != nil {
 		applicationOptions := []applicationsservice.Option{
 			applicationsservice.WithBackendHost(deps.AppBackends),
@@ -431,7 +494,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			applicationsservice.WithPackageCatalog(deps.AppPackages),
 			applicationsservice.WithLifecyclePublisher(deps.ApplicationLifecycle),
 			applicationsservice.WithEventSource(ctx, deps.ApplicationEvents),
-			applicationsservice.WithAgentRuntime(ctx, applicationsservice.AgentDependencies{Chats: chatService, Projects: projectService, Identities: authService, Prompts: promptService}),
+			applicationsservice.WithAgentRuntime(ctx, applicationsservice.AgentDependencies{Chats: chatService, Private: installedChats, Projects: projectService, Identities: authService, Prompts: installedRuns}),
 			applicationsservice.WithAgentToolURL(deps.AuthBaseURL),
 			applicationsservice.WithWorkspaceAccess(workspaceAccess),
 			applicationsservice.WithAudit(auditLog),
@@ -464,6 +527,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			host.SetAgentTurns(applicationsService)
 		}
 		promptService.SetApplicationToolIssuer(applicationsService)
+		installedRuns.SetApplicationToolIssuer(applicationsService)
 		applicationsService.StartBackground(ctx)
 		// Project reconciliation checks running workspaces against LXD.
 		// Only global copies need an independent upgrade pass here.
@@ -482,6 +546,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		SetupRepair:         runservice.NewRepairer(projectService, chats, authService, promptService, serverService),
 		Chats:               chatService,
 		ChatAccess:          chatAccessService,
+		FutrxChats:          futrxChats,
 		Projects:            projectService,
 		Shares:              shareService,
 		Prompt:              promptService,

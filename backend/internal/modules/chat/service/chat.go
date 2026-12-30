@@ -10,6 +10,11 @@ import (
 
 // CreateInput is what a new chat may set.
 type CreateInput struct {
+	// Private fields are assigned by the server, never by HTTP callers.
+	PrivateID             chat.ID `json:"-"`
+	PrivateOwner          string  `json:"-"`
+	ApplicationInstanceID string  `json:"-"`
+
 	Title           string          `json:"title,omitempty"`
 	Cwd             string          `json:"cwd,omitempty"`
 	Provider        chat.Provider   `json:"provider,omitempty"`

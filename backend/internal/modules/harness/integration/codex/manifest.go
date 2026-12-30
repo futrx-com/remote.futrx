@@ -44,7 +44,7 @@ func manifest() adapter.Manifest {
 			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
 			Turns:    adapter.TurnFeatures{BackgroundJobs: true, PlanMode: true, ExecutionPolicies: true, Interactions: true},
 			Handoff:  adapter.HandoffFeatures{NativeCompaction: true, NativeHistoryImport: true, ProbeIncoming: true},
-			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
+			Platform: adapter.PlatformFeatures{AppOverrides: true, CustomTools: true, ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
 		},
 		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
 			ID:           signInMethod,

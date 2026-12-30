@@ -13,6 +13,12 @@ type ChatCleanup interface {
 	DeleteProjectChats(ctx context.Context, projectID project.ID) error
 }
 
+// ApplicationCleanup removes application instances owned by a project before
+// its container is destroyed.
+type ApplicationCleanup interface {
+	DeleteProjectApplications(ctx context.Context, projectID project.ID) error
+}
+
 // ContainerLifecycle is the project service's container state-transition port.
 // Implementations may use LXD or any other runtime; project policy only relies
 // on these lifecycle operations.

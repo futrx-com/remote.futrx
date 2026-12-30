@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	harness "github.com/futrx-com/remote.futrx.com/internal/modules/harness"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 // ProviderID is the stable identifier of a harness provider, such as
@@ -60,6 +61,8 @@ type ContextOperation string
 // RunRequest is provider-neutral. Provider adapters translate it into the
 // concrete CLI flags and runtime setup required by Claude Code, Codex, etc.
 type RunRequest struct {
+	// Overrides starts a fresh, app-configured turn without ambient tools.
+	Overrides        *api.AgentOverrides
 	ContextOperation ContextOperation
 	// HistoryPrefix is quoted historical context for native import before the
 	// current prompt. A compact-only run can import it into an isolated thread.

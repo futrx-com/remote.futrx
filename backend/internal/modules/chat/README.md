@@ -1,5 +1,14 @@
 # Chat
 
+## Private application conversations
+
+`service.OpenAppDatabases` opens `app-chats/conversations.sqlite` for installed
+apps and `futrx-app-chats/conversations.sqlite` for Futrx apps. They share the
+ordinary schema and offline migration command. Include both directories in
+backups. Only the main store feeds Remote chat routes, search, workspace
+subscriptions and push. App-owned histories use their respective SDK or
+project socket.
+
 ## Owns
 
 Chats: their metadata, their conversation history, and searching it.

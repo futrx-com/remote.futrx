@@ -30,6 +30,19 @@ type containerRuntime struct {
 	// recovery. Different projects remain independent.
 	runState     keyedMutex
 	applications ApplicationRecovery
+	sockets      WorkspaceSockets
+}
+
+// WorkspaceSockets publishes local endpoints only in running workspaces.
+// Both arguments to Ready come from the host project record.
+type WorkspaceSockets interface {
+	Ready(projectID, cwd string)
+	Stop(projectID string)
+}
+
+// SetWorkspaceSockets attaches the listener manager before reconciliation.
+func (s *containerRuntime) SetWorkspaceSockets(sockets WorkspaceSockets) {
+	s.sockets = sockets
 }
 
 // WithLifecycleContext binds project startup and application recovery to the
@@ -91,6 +104,9 @@ func (s *containerRuntime) ready(ctx context.Context, id project.ID, replaced bo
 
 // stopping drains application work before altering a container or its root.
 func (s *containerRuntime) stopping(id project.ID) {
+	if s.sockets != nil {
+		s.sockets.Stop(string(id))
+	}
 	if s.applications != nil {
 		s.applications.ProjectStopping(string(id))
 	}
@@ -226,13 +242,17 @@ func (s *containerRuntime) VerifySetup(ctx context.Context, id project.ID) (proj
 
 // setSetupComplete records successful setup and completes an active repair.
 func (s *containerRuntime) setSetupComplete(ctx context.Context, id project.ID) (project.Meta, error) {
-	return s.repo.Update(ctx, id, func(m *project.Meta) {
+	meta, err := s.repo.Update(ctx, id, func(m *project.Meta) {
 		m.Status, m.ErrorMsg = project.StatusRunning, ""
 		m.SetupFailed = false
 		if m.SetupRepair != nil {
 			m.SetupRepair = &project.SetupRepair{ChatID: m.SetupRepair.ChatID, State: "succeeded", Message: "Project setup was repaired and verified."}
 		}
 	})
+	if err == nil && s.sockets != nil {
+		s.sockets.Ready(string(id), meta.Cwd)
+	}
+	return meta, err
 }
 
 // setContainerLimits validates overrides, applies them to the runtime, and persists them.
@@ -543,8 +563,15 @@ func (s *containerRuntime) Reconcile(ctx context.Context) error {
 		}
 		// Only check live workspaces at server startup. Never wake an idle
 		// container or bypass a failed setup to bring an application up.
-		if want == project.StatusRunning && m.Status != project.StatusError && s.applications != nil {
-			s.applications.ProjectReady(s.lifecycleCtx, string(m.ID), false)
+		if want == project.StatusRunning && m.Status != project.StatusError {
+			if s.sockets != nil {
+				s.sockets.Ready(string(m.ID), m.Cwd)
+			}
+			if s.applications != nil {
+				s.applications.ProjectReady(s.lifecycleCtx, string(m.ID), false)
+			}
+		} else if s.sockets != nil {
+			s.sockets.Stop(string(m.ID))
 		}
 		// Converge the resource envelope on every existing container so a
 		// deploy (backend restart) alone brings the whole fleet to the

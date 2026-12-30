@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -62,6 +63,33 @@ func (c svcRuntimeChats) EventPage(_ context.Context, _ chat.ID, q chat.EventPag
 	return chat.EventPage{Events: out}, nil
 }
 
+// svcPrivateChats gives each installed test app a different private history.
+type svcPrivateChats struct{ svcRuntimeChats }
+
+func (c svcPrivateChats) Get(_ context.Context, id chat.ID) (chat.Meta, error) {
+	name := "reminders"
+	if string(id) == strings.Repeat("b", 32) {
+		name = "build-monitor"
+	}
+	if string(id) == strings.Repeat("c", 32) {
+		name = "scheduler"
+	}
+	return chat.Meta{ID: id, ProjectID: "project", ApplicationInstanceID: name, PrivateOwner: "owner@example.com"}, nil
+}
+
+func (c svcPrivateChats) Create(ctx context.Context, _ runservice.Actor, instance string, _ chat.Meta, _ api.AgentSelection) (chat.Meta, error) {
+	k := "a"
+	if instance == "build-monitor" {
+		k = "b"
+	}
+	if instance == "scheduler" {
+		k = "c"
+	}
+	return c.Get(ctx, chat.ID(strings.Repeat(k, 32)))
+}
+
+func (c svcPrivateChats) RemoveInstance(context.Context, string) error { return nil }
+
 // svcRuntimePrompts starts agent runs that end when the test finishes them.
 type svcRuntimePrompts struct {
 	mu     sync.Mutex
@@ -113,7 +141,7 @@ func svcNewRuntimeFixture(t *testing.T) *svcRuntimeFixture {
 
 // dependencies are the agent services the fixture runs turns with.
 func (f *svcRuntimeFixture) dependencies() service.AgentDependencies {
-	return service.AgentDependencies{Chats: svcRuntimeChats{events: []chat.Event{{Seq: 1, TurnID: "turn-1", Text: "first"}, {Seq: 2, TurnID: "another", Text: "hidden"}, {Seq: 3, TurnID: "turn-1", Text: "last"}}}, Projects: f.access, Identities: f.access, Prompts: f.prompts, Turns: f.repo}
+	return service.AgentDependencies{Chats: svcRuntimeChats{}, Private: svcPrivateChats{svcRuntimeChats{events: []chat.Event{{Seq: 1, TurnID: "turn-1", Text: "first"}, {Seq: 2, TurnID: "another", Text: "hidden"}, {Seq: 3, TurnID: "turn-1", Text: "last"}}}}, Projects: f.access, Identities: f.access, Prompts: f.prompts, Turns: f.repo}
 }
 
 func (f *svcRuntimeFixture) service(t *testing.T) *service.Service {
@@ -132,6 +160,7 @@ func TestAgentTurnsAreReusableScopedAndDurable(t *testing.T) {
 	a := s.AgentTurnsForInstance("reminders")
 	b := s.AgentTurnsForInstance("build-monitor")
 	in := svcAgentInput("job-1")
+	in.AgentSelection = api.AgentSelection{Harness: "claude", Model: "example", ReasoningEffort: "high", AccountID: "work"}
 	first, err := a.Start(in)
 	if err != nil || first.TurnID == "" {
 		t.Fatalf("start: %+v %v", first, err)
@@ -140,7 +169,15 @@ func TestAgentTurnsAreReusableScopedAndDurable(t *testing.T) {
 	if err != nil || replay.TurnID != first.TurnID || f.prompts.count() != 1 {
 		t.Fatal("retry duplicated execution")
 	}
+	if f.prompts.inputs[0].Selection != in.AgentSelection {
+		t.Fatal("missing turn settings")
+	}
 	changed := in
+	changed.Model = "different"
+	if _, err := a.Start(changed); !errors.Is(err, api.ErrAgentRequestChanged) {
+		t.Fatalf("changed model: %v", err)
+	}
+	changed = in
 	changed.Prompt = "different"
 	if _, err := a.Start(changed); !errors.Is(err, api.ErrAgentRequestChanged) {
 		t.Fatalf("changed input: %v", err)
@@ -191,6 +228,13 @@ func TestAgentExecutionRechecksInstallationOwnerAndProject(t *testing.T) {
 	in := svcAgentInput("job")
 	cross := in
 	cross.ChatID = "other"
+	catalog := a.(api.AgentCatalog)
+	if _, err := catalog.Catalog(cross.ChatID, in.OwnerEmail); !errors.Is(err, api.ErrAgentAccess) {
+		t.Fatalf("cross-project catalog: %v", err)
+	}
+	if items, err := catalog.Catalog(in.ChatID, in.OwnerEmail); err != nil || len(items) != 1 {
+		t.Fatalf("catalog: %v %v", items, err)
+	}
 	if _, err := a.Start(cross); !errors.Is(err, api.ErrAgentAccess) {
 		t.Fatalf("cross-project start: %v", err)
 	}
@@ -350,5 +394,85 @@ func TestUninstallRemovesReceiptsAndLateCompletionCannotRestoreThem(t *testing.T
 	s.Close()
 	if _, found, err := f.repo.Get(context.Background(), "reminders", "job"); err != nil || found {
 		t.Fatalf("uninstalled receipt recreated: %t %v", found, err)
+	}
+}
+
+func (p svcPrivateChats) CatalogForScope(_ context.Context, id chat.ProjectID, a runservice.Actor) ([]api.AgentHarness, error) {
+	if id != "project" || a.Email != "owner@example.com" {
+		return nil, api.ErrAgentAccess
+	}
+	return []api.AgentHarness{{Harness: "claude"}}, nil
+}
+
+// TestPrivateAgentTurns checks that omitting the ID uses the app's own inbox,
+// including retries, and a private ID cannot cross installations or owners.
+func TestPrivateAgentTurns(t *testing.T) {
+	f := svcNewRuntimeFixture(t)
+	s := f.service(t)
+	app := s.AgentTurnsForInstance("reminders")
+	in := svcAgentInput("new")
+	in.ChatID = ""
+	if _, err := app.(api.AgentCatalog).Catalog("", in.OwnerEmail); err != nil {
+		t.Fatal(err)
+	}
+	first, err := app.Start(in)
+	if err != nil || first.ChatID == "" || string(f.prompts.inputs[0].ChatID) != first.ChatID {
+		t.Fatalf("new chat: %+v %v", first, err)
+	}
+	if retry, err := app.Start(in); err != nil || retry.ChatID != first.ChatID || f.prompts.count() != 1 {
+		t.Fatal("new chat retry created a second turn")
+	}
+	in.RequestID = "next"
+	in.ChatID = first.ChatID
+	second := s.AgentTurnsForInstance("build-monitor")
+	if _, err := second.Start(in); !errors.Is(err, api.ErrAgentAccess) {
+		t.Fatalf("cross-installation start: %v", err)
+	}
+	if _, err := second.(api.AgentCatalog).Catalog(in.ChatID, in.OwnerEmail); !errors.Is(err, api.ErrAgentAccess) {
+		t.Fatal("cross-installation catalog")
+	}
+	other := in
+	other.OwnerEmail = "other@example.com"
+	if _, err := app.Start(other); !errors.Is(err, api.ErrAgentAccess) {
+		t.Fatal("cross-owner start")
+	}
+	f.prompts.finish(0, runservice.RunResult{Output: "done"})
+	svcEventually(t, func() bool {
+		turn, err := app.Read(api.AgentTurnQuery{RequestID: "new"})
+		return err == nil && turn.Status == "succeeded"
+	})
+	if next, err := app.Start(in); err != nil || next.ChatID != first.ChatID {
+		t.Fatalf("continuation: %+v %v", next, err)
+	}
+	f.prompts.finish(1, runservice.RunResult{Output: "done"})
+}
+
+func TestAgentOverrideRetry(t *testing.T) {
+	f := svcNewRuntimeFixture(t)
+	app := f.service(t).AgentTurnsForInstance("reminders")
+	in := svcAgentInput("custom")
+	in.Overrides = &api.AgentOverrides{SystemPrompt: "custom"}
+	if _, err := app.Start(in); err != nil {
+		t.Fatal(err)
+	}
+	f.prompts.finish(0, runservice.RunResult{Output: "done"})
+	svcEventually(t, func() bool {
+		turn, err := app.Read(api.AgentTurnQuery{RequestID: in.RequestID})
+		return err == nil && turn.Status == "succeeded"
+	})
+	turn, err := app.(api.AgentStreamer).Stream(t.Context(), in, func(api.AgentStreamEvent) (api.AgentToolResult, error) {
+		t.Fatal("duplicate request replayed the stream")
+		return api.AgentToolResult{}, nil
+	})
+	if err != nil || turn.Output != "done" {
+		t.Fatal(turn, err)
+	}
+	in.Overrides.SystemPrompt = "changed"
+	if _, err := app.Start(in); !errors.Is(err, api.ErrAgentRequestChanged) {
+		t.Fatal(err)
+	}
+	in.Overrides = nil
+	if _, err := app.Start(in); !errors.Is(err, api.ErrAgentRequestChanged) {
+		t.Fatal(err)
 	}
 }

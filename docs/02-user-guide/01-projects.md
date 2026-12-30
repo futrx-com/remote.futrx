@@ -83,7 +83,7 @@ Agents can use it from their next run. You can't show the value again. To send i
 
 `setup.sh` can use every protected secret while it runs. It gets the same variables as an agent. A script that calls a site directly must send its requests to the address in the variable named after the secret, for example `curl "$API_KEY_URL/servers"`. `hcloud` and `wrangler` find the address by themselves.
 
-Terminals, services and scripts can use a secret only with **Also let terminals and services use it** on. They find the placeholder and an address that keeps working in `/workspace/.env`. The address works only from this project's container. With this on, an agent can use it between its runs too, but still only for that site, and without seeing the value.
+Terminals, services and scripts can use a secret only with **Also let terminals and services use it** on. They find the placeholder and an address that keeps working in `/workspace/.env`. The address works only from this project's container. The same goes for an agent that a program in the project starts through the [CLI API](../dev/agents/cli-api.md). With this on, an agent can use it between its runs too, but still only for that site, and without seeing the value.
 
 Remote rewrites `/workspace/.env` when you turn this on, as it does when you add a normal secret. Lines you added to that file yourself are lost.
 

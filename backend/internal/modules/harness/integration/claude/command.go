@@ -13,7 +13,9 @@ import (
 // argument: too long, or holding a NUL byte.
 func runArgs(req service.RunRequest) ([]string, string) {
 	args := baseArgs()
-	if req.Mode == service.RunModePlan {
+	if req.Overrides != nil {
+		args = append(args, "--permission-mode", "dontAsk")
+	} else if req.Mode == service.RunModePlan {
 		args = append(args, "--permission-mode", string(service.RunModePlan))
 	} else {
 		args = append(args, "--dangerously-skip-permissions")
@@ -62,6 +64,9 @@ func withSession(args []string, req service.RunRequest) ([]string, string) {
 	if req.ProjectID != "" {
 		// Project rules can change between turns of one Claude session.
 		args = append(args, "--system-prompt-snapshot", "off")
+	}
+	if req.Overrides != nil {
+		return args, ""
 	}
 	instructions := req.Instructions.Text()
 	if instructions == "" {

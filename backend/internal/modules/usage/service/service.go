@@ -170,13 +170,15 @@ func (s *Service) Summary(ctx context.Context, caller coreaccess.Caller, query Q
 			projects[record.ProjectID] = struct{}{}
 		}
 
-		key, label := groupKey(record, groupBy)
-		group, ok := groups[key]
-		if !ok {
-			group = &Group{Key: key, Label: label}
-			groups[key] = group
+		if groupBy != usage.GroupByChat || record.ChatID != "" {
+			key, label := groupKey(record, groupBy)
+			group, ok := groups[key]
+			if !ok {
+				group = &Group{Key: key, Label: label}
+				groups[key] = group
+			}
+			group.Totals.add(record)
 		}
-		group.Totals.add(record)
 
 		day := dayKey(record.At)
 		point, ok := days[day]
@@ -294,7 +296,7 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 		return RebuildResult{}, errors.New("usage rebuild needs a chat directory")
 	}
 
-	existing, err := s.existingByKey(ctx)
+	existing, private, err := s.existingByKey(ctx)
 	if err != nil {
 		return RebuildResult{}, err
 	}
@@ -309,7 +311,9 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 
 	slugs := s.projectSlugs(ctx)
 	result := RebuildResult{}
-	records := make([]usage.Record, 0, len(chats))
+	// Private runs have no public transcript. Preserve their accounting when
+	// rebuilding the public ledger without opening either app database.
+	records := private
 	for _, meta := range chats {
 		if err := ctx.Err(); err != nil {
 			return RebuildResult{}, err
@@ -383,7 +387,7 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 // recordFromRun maps a completed run onto a ledger record, or reports false
 // when the run names no chat.
 func (s *Service) recordFromRun(ctx context.Context, event RunEvent) (usage.Record, bool) {
-	if strings.TrimSpace(event.ChatID) == "" {
+	if strings.TrimSpace(event.ChatID) == "" && (!event.Private || event.RunID == "") {
 		return usage.Record{}, false
 	}
 	at := event.At
@@ -483,16 +487,21 @@ func (s *Service) scopeFor(ctx context.Context, caller coreaccess.Caller) (scope
 
 // existingByKey indexes the current ledger so a rebuild can preserve the
 // attribution only live recording knows about.
-func (s *Service) existingByKey(ctx context.Context) (map[string]usage.Record, error) {
+func (s *Service) existingByKey(ctx context.Context) (map[string]usage.Record, []usage.Record, error) {
+	var private []usage.Record
 	index := map[string]usage.Record{}
 	err := s.repo.Scan(ctx, 0, 0, func(record usage.Record) bool {
+		if record.ChatID == "" && record.RunID != "" {
+			private = append(private, record)
+			return true
+		}
 		index[recordKey(record.ChatID, record.At)] = record
 		return true
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return index, nil
+	return index, private, nil
 }
 
 // projectSlugs maps every project ID to its slug, or returns an empty map

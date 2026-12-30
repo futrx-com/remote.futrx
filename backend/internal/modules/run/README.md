@@ -56,13 +56,27 @@ end-to-end flow is in the
 
 ## Storage
 
-None of its own. Events and native sessions are stored by the chat store
+Each channel has an independent chat repository, hub and native session
+runtime. They share project admission so setup repair remains exclusive.
+Only the regular Remote repository publishes chat updates or triggers push.
+Events and native sessions are stored by the chat store
 the wiring passes in. Run state, subscribers, project admissions, and
 pending answers are kept in memory and end with the process.
 
 ## Routes
 
-None. The chat WebSocket, `/ws/chat/{id}`, is still served by
+`transport.Sockets` serves Futrx apps through `GET /api/cli/catalog`,
+`POST /api/cli/complete`, `POST /api/cli/tool-result` and `GET /api/cli/chats/{id}`
+only on the project workspace Unix socket. The listener supplies the project
+ID. `service.Completions` requires one registered member and checks chat scope
+before passing a request to `Service.Start`. These turns do not receive
+application tool credentials, and only those protected secrets that terminals
+and services may use. Optional streaming sends assistant text and
+app-defined function calls. A replacement configuration uses a fresh CLI
+session with visible history and no built-in tools. See the [CLI guide](../../../../docs/dev/agents/cli-api.md)
+for examples and the trust boundary.
+
+The chat WebSocket, `/ws/chat/{id}`, is still served by
 `internal/modules/chat/transport/socket.go`: it needs the legacy chat, project,
 and audit services, which a module's `transport/` may not import. It reaches
 the module through the `Hub` and the `Service`.
@@ -95,3 +109,6 @@ and a scripted conversation runtime. The end-to-end handoff scenarios run on
 the real SQLite runtime and the real harness descriptors, which `tests/` may
 not import, so they live with the store in
 `internal/stores/sqlitechat/run_*_test.go`.
+
+`cmd/remote/run_test.go` checks the workspace listener with real Unix
+connections, fake CLIs and the normal chat and run services.
