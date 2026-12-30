@@ -45,16 +45,33 @@ test("a name, a value and a site are enough", () => {
   });
 });
 
-test("https:// may be left out, but no other scheme is accepted", () => {
+test("https:// may be left out, and http:// has to be typed", () => {
   for (const [typed, sent] of [
     ["api.example.com/v1/", "https://api.example.com/v1"],
     ["api.example.com:8443/v1", "https://api.example.com:8443/v1"],
     ["https://api.example.com", "https://api.example.com"],
+    ["http://api.example.com/v1/", "http://api.example.com/v1"],
   ]) {
     const draft = newDraft({ baseUrl: typed });
     assert.equal(protectedSecretForm.validate(draft, []), null, typed);
     assert.equal(protectedSecretForm.input(draft).baseUrl, sent);
   }
+});
+
+test("says that http:// sends the key unencrypted", () => {
+  const hint = (baseUrl: string) =>
+    protectedSecretForm.siteHint(newDraft({ baseUrl }));
+  assert.match(hint(" HTTP://api.example.com"), /unencrypted/);
+  for (const baseUrl of ["", "https://api.example.com", "http.example.com"]) {
+    assert.doesNotMatch(hint(baseUrl), /unencrypted/, baseUrl);
+  }
+});
+
+test("changing https:// to http:// needs the value again", () => {
+  const draft = editDraft({
+    baseUrl: stored.baseUrl.replace("https:", "http:"),
+  });
+  assert.equal(protectedSecretForm.needsValue(draft, stored), true);
 });
 
 test("a new secret starts with an empty value", () => {
@@ -129,14 +146,16 @@ test("names what to fix in a new secret", () => {
   assert.equal(problem({ value: "7" }), "");
   for (const baseUrl of [
     "",
-    "http://api.example.com",
+    "http://",
+    "ssh://api.example.com",
+    "postgres://api.example.com",
     "https://",
     "https://user@api.example.com",
     "user:password@api.example.com",
     "my api key",
     "https://api.example.com/?key=1",
   ]) {
-    assert.match(problem({ baseUrl }), /https address/, baseUrl);
+    assert.match(problem({ baseUrl }), /web address/, baseUrl);
   }
 });
 

@@ -74,10 +74,7 @@ export function ProtectedSecretForm({
           className={`${INPUT} h-9`}
         />
       </Labelled>
-      <Labelled
-        label="Site"
-        hint="Where this key is used. Not sure? Ask your agent."
-      >
+      <Labelled label="Site" hint={form.siteHint}>
         <Input
           {...EXACT}
           value={draft.baseUrl}

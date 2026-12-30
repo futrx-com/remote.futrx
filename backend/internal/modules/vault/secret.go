@@ -12,7 +12,8 @@ import (
 type Secret struct {
 	Key string `json:"key"`
 	// BaseURL is the site, such as https://api.example.com/v1. Agents may make
-	// every request below it, and gateway paths are relative to it.
+	// every request below it, and gateway paths are relative to it. With
+	// http:// the value travels unencrypted.
 	BaseURL string `json:"baseUrl"`
 	// AddressVariable names the variable with the gateway address.
 	AddressVariable string `json:"addressVariable"`

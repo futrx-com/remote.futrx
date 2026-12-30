@@ -8,7 +8,7 @@ var (
 	ErrInvalidKey     = errors.New("invalid name (must match [A-Za-z_][A-Za-z0-9_]* and have at most 124 characters)")
 	ErrReservedKey    = errors.New("this name is reserved by the system; choose another one")
 	ErrVariableTaken  = errors.New("another variable or secret in this project already uses this name, or this name with _URL at the end; choose another one")
-	ErrInvalidSite    = errors.New("the site must be an https:// address without a username, query or fragment")
+	ErrInvalidSite    = errors.New("the site must be an https:// or http:// address without a username, query or fragment")
 	ErrTooManySecrets = errors.New("this project already has the maximum number of secrets")
 	ErrInvalidValue   = errors.New("the value can have only plain letters, digits and symbols, without line breaks or spaces around it")
 	ErrValueRequired  = errors.New("enter the value again: it is required for a new secret and whenever the site changes")

@@ -6,8 +6,8 @@ import type {
 
 const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 // A pattern rather than `new URL()`, which React Native only partly supports.
-const SITE = /^https:\/\/[^\s/?#@]+(\/[^\s?#]*)?$/i;
-// Such as http:, but not the host in api.example.com:8443.
+const SITE = /^https?:\/\/[^\s/?#@]+(\/[^\s?#]*)?$/i;
+// Such as ssh:, but not the host in api.example.com:8443.
 const SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d+(\/|$))/i;
 
 /** Rules of the add/edit form. The server checks everything again. */
@@ -27,6 +27,13 @@ class ProtectedSecretFormLogic {
    */
   needsValue(draft: ProtectedSecretDraft, existing?: ProtectedSecret): boolean {
     return this.site(draft) !== existing?.baseUrl;
+  }
+
+  /** What to know about the site, which depends on what is typed. */
+  siteHint(draft: ProtectedSecretDraft): string {
+    return /^http:/i.test(draft.baseUrl.trim())
+      ? "With http://, the key is sent unencrypted. Use it only if the site has no https://."
+      : "Where this key is used. Not sure? Ask your agent.";
   }
 
   /**
@@ -61,7 +68,7 @@ class ProtectedSecretFormLogic {
         : "Enter the value.";
     }
     if (!SITE.test(this.site(draft))) {
-      return "Enter the site's https address, such as api.example.com.";
+      return "Enter the site's web address, such as api.example.com.";
     }
     return null;
   }
@@ -74,7 +81,7 @@ class ProtectedSecretFormLogic {
     };
   }
 
-  /** Nobody has to type https://, but another scheme stays and is refused. */
+  /** Nobody has to type https://. Another scheme stays: http:// or a refused one. */
   private site(draft: ProtectedSecretDraft): string {
     const typed = draft.baseUrl.trim().replace(/\/+$/, "");
     return !typed || SCHEME.test(typed) ? typed : `https://${typed}`;

@@ -77,7 +77,7 @@ Remote keeps the key on the server. Your agent gets a placeholder and a private 
 1. Have the site generate a new key. Choose the fewest permissions you need.
 2. Open the **Secrets** tab and select **Add secret**.
 3. Use the name your tool expects, such as `HCLOUD_TOKEN`. Paste the key into **Value**.
-4. In **Site**, enter the API address, including any fixed path, such as `api.hetzner.cloud/v1`. Your agent can tell you the name and site.
+4. In **Site**, enter the API address, including any fixed path, such as `api.hetzner.cloud/v1`. Your agent can tell you the name and site. Remote uses `https://` unless you type `http://`, which sends the key unencrypted. Use it only if the site has no `https://`.
 5. Select **Save**.
 
 Agents, terminals and services in the project can use the key at any time until you delete it. An agent that is already working gets it on its next run. Remote won't display the saved value again. To change the site, enter the key again.
@@ -122,7 +122,7 @@ A fine-grained token covers one owner. For a second owner, add another secret wi
 
 ### What doesn't work
 
-- The site must be on the public internet and use HTTPS.
+- The site must be on the public internet.
 - A program that needs the real value itself, for example to sign something, can't use one. Give it a test value as a variable.
 - SSH keys, database logins, WebSockets and downloads in parts aren't supported.
 

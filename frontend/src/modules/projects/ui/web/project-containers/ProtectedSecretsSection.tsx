@@ -109,7 +109,7 @@ function SecretUsage() {
         </li>
       </ul>
       <p>
-        This works for sites with an https address. SSH keys and database logins
+        This works for websites and web APIs. SSH keys and database logins
         can&apos;t be used this way. Chats outside a project run on the server
         itself and can still reach stored values.
       </p>

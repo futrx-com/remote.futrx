@@ -60,6 +60,7 @@ func TestGitRequestsAreRecognized(t *testing.T) {
 func TestOnlySitesThatMayHostGitHaveRemotes(t *testing.T) {
 	for site, want := range map[string]bool{
 		"https://github.com": true, "https://gitlab.com/group": true, "https://git.example.com:8443": true,
+		"http://git.example.com": true,
 		"https://api.github.com": false, "https://api.hetzner.cloud/v1": false,
 	} {
 		if got := len(vault.Secret{BaseURL: site}.GitRemotes()) > 0; got != want {

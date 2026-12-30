@@ -58,6 +58,7 @@ export function useProtectedSecretForm({
     change,
     refusePaste,
     needsValue: protectedSecretForm.needsValue(draft, existing),
+    siteHint: protectedSecretForm.siteHint(draft),
     submitting,
     error,
     submit,

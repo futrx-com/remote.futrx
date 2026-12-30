@@ -142,9 +142,9 @@ because agents could have read them before the move.
 - **Agent logins.** A protected `ANTHROPIC_API_KEY` must not replace the account
   a Claude chat uses. The [harness](../harness/integration/runtime/container_command.go)
   removes such a placeholder from the agent's own process. Services still get it.
-- **Git.** Remote uses [`insteadOf`](secret.go) to route matching HTTPS and
-  SSH remotes through the gateway over HTTPS. It skips hosts starting with
-  `api.`.
+- **Git.** Remote uses [`insteadOf`](secret.go) to route matching web and SSH
+  remotes through the gateway, which uses the saved address. It skips hosts
+  starting with `api.`.
 
 </details>
 
@@ -153,10 +153,11 @@ because agents could have read them before the move.
 
 The gateway refuses browsers and public source IPs, even for containers
 that reach the host over a public network. [Service.Forward](service/service.go)
-checks the token, container and path. Requests must stay under the saved HTTPS
-base URL. Changing it requires entering the key again. The
-[HTTPS client](integration/upstream/client.go) blocks private and host addresses
-when it connects and follows no redirects.
+checks the token, container and path. Requests must stay under the saved
+base URL. Changing it requires entering the key again, also from `https://` to
+`http://`, which sends the key unencrypted. The
+[client](integration/upstream/client.go) blocks private and host addresses when
+it connects and follows no redirects.
 
 [Substitution](service/placeholder.go) writes the key as the place needs it:
 escaped in URLs, forms, JSON and XML, and inside HTTP Basic credentials. It

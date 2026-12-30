@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -25,7 +26,8 @@ import (
 )
 
 // server is a vault behind its real HTTP routes, whose requests to
-// https://example.com arrive at a local TLS server.
+// https://example.com arrive at a local TLS server, and those to
+// http://example.com at one without TLS.
 type server struct {
 	*fixture
 	url string
@@ -39,15 +41,19 @@ func newServer(t *testing.T, handler http.HandlerFunc, change ...func(*httptest.
 	}
 	far.StartTLS()
 	t.Cleanup(far.Close)
+	unencrypted := httptest.NewServer(handler)
+	t.Cleanup(unencrypted.Close)
+	listeners := map[string]net.Listener{"example.com:443": far.Listener, "example.com:80": unencrypted.Listener}
 	roots := x509.NewCertPool()
 	roots.AddCert(far.Certificate())
 	client := upstream.New(
 		upstream.WithTLS(&tls.Config{RootCAs: roots}),
 		upstream.WithDialer(func(ctx context.Context, network, address string) (net.Conn, error) {
-			if address != "example.com:443" {
-				t.Errorf("connected to %s", address)
+			listener, ok := listeners[address]
+			if !ok {
+				return nil, fmt.Errorf("unexpected connection to %s", address)
 			}
-			return new(net.Dialer).DialContext(ctx, network, far.Listener.Addr().String())
+			return new(net.Dialer).DialContext(ctx, network, listener.Addr().String())
 		}),
 	)
 	f := newFixture(t)
@@ -226,6 +232,37 @@ func TestManagingOverHTTPNeverShowsTheValue(t *testing.T) {
 	}
 }
 
+// The value goes unencrypted only to a site that was saved that way.
+func TestAnUnencryptedSite(t *testing.T) {
+	encrypted := make(chan bool, 1)
+	s := newServer(t, func(w http.ResponseWriter, r *http.Request) {
+		encrypted <- r.TLS != nil
+		if r.URL.Path == "/moved" {
+			http.Redirect(w, r, "https://example.com/moved", http.StatusMovedPermanently)
+			return
+		}
+		_, _ = io.WriteString(w, r.Host+" "+r.Header.Get("X-Key"))
+	})
+	for _, site := range []string{"http://example.com", "https://example.com"} {
+		s.save(t, "API_TOKEN", secretFor(site))
+		address := s.variables(t)["API_TOKEN_URL"]
+		response, body := call(t, "GET", address+"/echo", "", "X-Key", placeholder)
+		if want := "example.com " + placeholder; response.StatusCode != 200 || body != want {
+			t.Errorf("%s: got %d %q, want %q", site, response.StatusCode, body, want)
+		}
+		if got := <-encrypted; got != strings.HasPrefix(site, "https:") {
+			t.Errorf("%s: encrypted = %v", site, got)
+		}
+	}
+
+	// A redirect to the encrypted address is another site, so it is passed on.
+	s.save(t, "API_TOKEN", secretFor("http://example.com"))
+	response, _ := call(t, "GET", s.variables(t)["API_TOKEN_URL"]+"/moved", "")
+	if <-encrypted || response.StatusCode != http.StatusMovedPermanently || response.Header.Get("Location") != "https://example.com/moved" {
+		t.Errorf("redirect: got %d to %q", response.StatusCode, response.Header.Get("Location"))
+	}
+}
+
 func TestTheGatewayReachesOnlyPublicAddresses(t *testing.T) {
 	far := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("a private server was reached") }))
 	defer far.Close()
@@ -253,12 +290,11 @@ func TestTheGatewayReachesOnlyPublicAddresses(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.Service = opened
-		input := newSecret()
-		input.BaseURL = "https://" + host
-		f.save(t, "API_TOKEN", input)
-		token := f.token(t)
-		_, err = f.send(token, "API_TOKEN", "GET", "/")
-		wantError(t, host, err, vault.ErrBlockedAddress)
+		for _, scheme := range []string{"https://", "http://"} {
+			f.save(t, "API_TOKEN", secretFor(scheme+host))
+			_, err = f.send(f.token(t), "API_TOKEN", "GET", "/")
+			wantError(t, scheme+host, err, vault.ErrBlockedAddress)
+		}
 	}
 }
 

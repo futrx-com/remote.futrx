@@ -40,7 +40,7 @@ func (in Input) secret(key string) (vault.Secret, error) {
 // same site compare equal and gateway paths can be appended to it.
 func site(text string) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(text))
-	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil ||
+	if err != nil || parsed.Scheme != "https" && parsed.Scheme != "http" || parsed.Hostname() == "" || parsed.User != nil ||
 		parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || parsed.Opaque != "" {
 		return "", vault.ErrInvalidSite
 	}
@@ -53,8 +53,12 @@ func site(text string) (string, error) {
 			return "", vault.ErrInvalidSite
 		}
 	}
-	host := strings.TrimSuffix(strings.ToLower(parsed.Host), ":443")
-	return (&url.URL{Scheme: "https", Host: host, Path: trimmed}).String(), nil
+	usual := ":443"
+	if parsed.Scheme == "http" {
+		usual = ":80"
+	}
+	host := strings.TrimSuffix(strings.ToLower(parsed.Host), usual)
+	return (&url.URL{Scheme: parsed.Scheme, Host: host, Path: trimmed}).String(), nil
 }
 
 // validValue reports whether value can be sent in a header and found in a

@@ -79,10 +79,7 @@ export function ProtectedSecretForm({
           />
         </Labelled>
       </div>
-      <Labelled
-        label="Site"
-        hint="Where this key is used. Not sure? Ask your agent."
-      >
+      <Labelled label="Site" hint={form.siteHint}>
         <input
           value={draft.baseUrl}
           onInput={(event) => change({ baseUrl: event.currentTarget.value })}

@@ -411,6 +411,7 @@ func TestTheValueMustBeEnteredAgainToSendItElsewhere(t *testing.T) {
 
 	for name, change := range map[string]func(*service.Input){
 		"site":    func(in *service.Input) { in.BaseURL = "https://evil.example/v1" },
+		"http":    func(in *service.Input) { in.BaseURL = "http://api.example.com/v1" },
 		"path":    func(in *service.Input) { in.BaseURL = "https://api.example.com/v2" },
 		"newname": func(in *service.Input) {},
 	} {
@@ -422,6 +423,20 @@ func TestTheValueMustBeEnteredAgainToSendItElsewhere(t *testing.T) {
 		}
 		_, err := f.Save(ctx, projectID, key, input, member)
 		wantError(t, name, err, vault.ErrValueRequired)
+	}
+}
+
+func TestASiteHasOneSpelling(t *testing.T) {
+	f := newFixture(t)
+	for typed, want := range map[string]string{
+		"HTTP://API.example.com:80/v1/": "http://api.example.com/v1",
+		"http://api.example.com:443":    "http://api.example.com:443",
+		"https://api.example.com:80":    "https://api.example.com:80",
+		"http://192.0.2.7:8080":         "http://192.0.2.7:8080",
+	} {
+		if saved := f.save(t, "API_TOKEN", secretFor(typed)); saved.BaseURL != want {
+			t.Errorf("%s was saved as %s, want %s", typed, saved.BaseURL, want)
+		}
 	}
 }
 
@@ -443,7 +458,8 @@ func TestInvalidInputIsRefused(t *testing.T) {
 		"taken variable":   {"NEW", nil, vault.ErrVariableTaken},
 		"long key":         {strings.Repeat("K", 125), nil, vault.ErrInvalidKey},
 		"variable as key":  {"TAKEN_URL", nil, vault.ErrVariableTaken},
-		"http":             {"KEY", func(in *service.Input) { in.BaseURL = "http://api.example.com" }, vault.ErrInvalidSite},
+		"ssh":              {"KEY", func(in *service.Input) { in.BaseURL = "ssh://api.example.com" }, vault.ErrInvalidSite},
+		"no scheme":        {"KEY", func(in *service.Input) { in.BaseURL = "api.example.com" }, vault.ErrInvalidSite},
 		"login in site":    {"KEY", func(in *service.Input) { in.BaseURL = "https://a:b@api.example.com" }, vault.ErrInvalidSite},
 		"query in site":    {"KEY", func(in *service.Input) { in.BaseURL = "https://api.example.com/?a" }, vault.ErrInvalidSite},
 		"parent in site":   {"KEY", func(in *service.Input) { in.BaseURL = "https://api.example.com/a/../b" }, vault.ErrInvalidSite},
