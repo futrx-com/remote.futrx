@@ -26,6 +26,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/modules/chat/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
@@ -271,6 +272,11 @@ func (*chatRouteAgent) Capabilities(context.Context, harnessservice.CapabilityRe
 	return harnessservice.Capabilities{}, nil
 }
 
+// HistoryInput lets the same fake exercise the durable conversation runtime.
+func (*chatRouteAgent) HistoryInput(history harness.History, prompt string) (string, string, error) {
+	return harnessservice.PromptWithHistory(history, prompt)
+}
+
 // Run records the audit caller on ctx and answers the prompt.
 func (a *chatRouteAgent) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	caller, _ := coreaudit.CallerFrom(ctx)
@@ -278,6 +284,9 @@ func (a *chatRouteAgent) Run(ctx context.Context, req harnessservice.RunRequest,
 	a.last = req
 	a.callers = append(a.callers, caller)
 	a.mu.Unlock()
+	if req.TrackInputAcceptance {
+		emit(harnessservice.Event{Type: harnessservice.EventInputAccepted, Status: "ack"})
+	}
 	if strings.Contains(req.Prompt, "wait") {
 		for {
 			select {

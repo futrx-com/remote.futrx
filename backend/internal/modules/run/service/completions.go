@@ -7,7 +7,6 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/run"
@@ -16,8 +15,7 @@ import (
 
 // Completions runs CLI turns for a workspace identified by its host listener.
 type Completions struct {
-	access   *chatservice.AccessService
-	runs     *Service
+	private  *PrivateChats
 	projects *projectservice.Service
 	users    RegisteredUsers
 }
@@ -43,8 +41,8 @@ type cliScope struct {
 }
 
 // NewCompletions shares the same project, account and run checks as Remote.
-func NewCompletions(access *chatservice.AccessService, runs *Service, projects *projectservice.Service, users RegisteredUsers) *Completions {
-	return &Completions{access: access, runs: runs, projects: projects, users: users}
+func NewCompletions(private *PrivateChats, projects *projectservice.Service, users RegisteredUsers) *Completions {
+	return &Completions{private: private, projects: projects, users: users}
 }
 
 // scopeFor captures the execution settings checked again at launch.
@@ -71,7 +69,7 @@ func (c *Completions) Catalog(ctx context.Context, pid string) ([]api.AgentHarne
 	if err != nil {
 		return nil, err
 	}
-	choices, err := listChoices(c.runs, ctx, chat.Meta{ProjectID: chat.ProjectID(pid)}, a)
+	choices, err := c.private.CatalogForScope(ctx, chat.ProjectID(pid), a)
 	if current, check := c.actor(ctx, pid); check != nil || current != a {
 		return nil, run.ErrCLIGrant
 	}
@@ -85,29 +83,41 @@ func (c *Completions) conversation(ctx context.Context, pid, id string, a Actor,
 		if !chat.ValidID(chat.ID(id)) {
 			return chat.Meta{}, run.ErrCLIGrant
 		}
-		m, err := c.access.Get(ctx, chat.ID(id), a.Email, false)
-		if err != nil || m.ProjectID != chat.ProjectID(pid) || m.SetupRepair {
+		m, err := c.private.Get(ctx, chat.ID(id))
+		if err != nil || m.ProjectID != chat.ProjectID(pid) || m.PrivateOwner != a.Email || m.ApplicationInstanceID != "" || m.SetupRepair {
 			return chat.Meta{}, run.ErrCLIGrant
 		}
 		return m, nil
 	}
-	m := chat.Meta{ProjectID: chat.ProjectID(pid)}
-	choices, err := listChoices(c.runs, ctx, m, a)
+	return c.private.Create(ctx, a, "", chat.Meta{ProjectID: chat.ProjectID(pid)}, selection)
+}
+
+// History returns a bounded page of prompts and replies for the Futrx app's UI.
+// The private store is never enumerated by the HTTP API.
+func (c *Completions) History(ctx context.Context, pid, id string, before int64) (chat.EventPage, error) {
+	a, err := c.actor(ctx, pid)
+	if err != nil || id == "" {
+		return chat.EventPage{}, run.ErrCLIGrant
+	}
+	m, err := c.conversation(ctx, pid, id, a, api.AgentSelection{})
 	if err != nil {
-		return chat.Meta{}, err
+		return chat.EventPage{}, err
 	}
-	if len(choices) == 0 {
-		return chat.Meta{}, run.ErrCLIGrant
+	page, err := c.private.EventPage(ctx, m.ID, chat.EventPageQuery{Limit: 200, BeforeSeq: before})
+	if err != nil {
+		return chat.EventPage{}, err
 	}
-	m.Provider = chat.Provider(choices[0].Harness)
-	StartInput{Selection: selection}.applyCLI(&m)
-	if err := validateSelection(choices, m); err != nil {
-		return chat.Meta{}, err
+	if current, check := c.actor(ctx, pid); check != nil || current != a {
+		return chat.EventPage{}, run.ErrCLIGrant
 	}
-	return c.access.Create(ctx, chatservice.CreateInput{
-		ProjectID: m.ProjectID, Provider: m.Provider, AccountID: m.AccountID,
-		Model: m.Model, ReasoningEffort: m.ReasoningEffort,
-	}, a.Email, false)
+	messages := make([]chat.Event, 0, len(page.Events))
+	for _, e := range page.Events {
+		if e.Type == "user" || e.Type == "assistant_text" {
+			messages = append(messages, chat.Event{Type: e.Type, Text: e.Text, Seq: e.Seq, T: e.T, TurnID: e.TurnID})
+		}
+	}
+	page.Events = messages
+	return page, nil
 }
 
 // Complete waits for one ordinary turn. Cancellation follows the HTTP request.
@@ -136,7 +146,7 @@ func (c *Completions) Complete(ctx context.Context, pid, id, prompt string, sele
 		selection = api.AgentSelection{}
 	}
 	scope := scopeFor(m)
-	h, err := c.runs.Start(StartInput{
+	h, err := c.private.runs.Start(StartInput{
 		Selection: selection, ChatID: m.ID, Actor: a, ParentContext: ctx,
 		Prompt: prompt, cliScope: &scope, fromWorkspace: true,
 	}, nil)

@@ -203,7 +203,7 @@ func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	events := coreevents.NewApplicationBus(ctx)
 	defer events.Close()
 	host := svcNewBackendHost(t, catalog, backendhost.Options{Events: events})
-	s := service.New(catalog, f.store, nil, nil, nil, service.WithBackendHost(host), service.WithAgentRuntime(ctx, service.AgentDependencies{Chats: svcRuntimeChats{}, Projects: f.access, Identities: f.access, Prompts: f.prompts, Turns: f.repo}), service.WithAgentToolURL("https://remote.test"))
+	s := service.New(catalog, f.store, nil, nil, nil, service.WithBackendHost(host), service.WithAgentRuntime(ctx, f.dependencies()), service.WithAgentToolURL("https://remote.test"))
 	defer s.Close()
 	host.SetAgentTurns(s)
 	s.RestoreBackground(ctx)
@@ -231,7 +231,7 @@ func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	f.prompts.mu.Lock()
 	input := f.prompts.inputs[0]
 	f.prompts.mu.Unlock()
-	if input.ApplicationID != id || input.ApplicationRequestID == "" || input.ChatID != "chat" || input.Actor.Email != "owner@example.com" {
+	if input.ApplicationID != id || input.ApplicationRequestID == "" || input.ChatID != "cccccccccccccccccccccccccccccccc" || input.Actor.Email != "owner@example.com" {
 		t.Fatalf("origin: %+v", input)
 	}
 	// A child crash while Remote executes the turn must reconnect to its receipt.

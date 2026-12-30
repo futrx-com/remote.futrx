@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/run"
@@ -20,9 +21,10 @@ type cli struct {
 	projectID   string
 }
 
-// handler exposes only catalog and completion, without session middleware.
+// handler exposes only Futrx app endpoints, without session middleware.
 func (h *cli) handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+run.CLIHistoryRoute, h.history)
 	mux.HandleFunc("GET "+run.CLICatalogRoute, h.catalog)
 	mux.HandleFunc("POST "+run.CLICompletionRoute, h.complete)
 	return mux
@@ -82,4 +84,25 @@ func (h *cli) catalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	coretransport.SendJSON(w, 200, map[string]any{"harnesses": items})
+}
+
+// history supplies a known conversation to the calling app without exposing
+// search, project lists, tool details or raw provider output.
+func (h *cli) history(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	var before int64
+	if raw := r.URL.Query().Get("beforeSeq"); raw != "" {
+		value, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || value < 1 {
+			coretransport.SendErr(w, 400, "invalid beforeSeq")
+			return
+		}
+		before = value
+	}
+	page, err := h.completions.History(r.Context(), h.projectID, r.PathValue("id"), before)
+	if err != nil {
+		coretransport.SendErr(w, 403, "CLI access denied")
+		return
+	}
+	coretransport.SendJSON(w, 200, page)
 }

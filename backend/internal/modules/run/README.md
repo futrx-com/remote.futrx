@@ -56,13 +56,17 @@ end-to-end flow is in the
 
 ## Storage
 
-None of its own. Events and native sessions are stored by the chat store
+Each channel has an independent chat repository, hub and native session
+runtime. They share project admission so setup repair remains exclusive.
+Only the regular Remote repository publishes chat updates or triggers push.
+Events and native sessions are stored by the chat store
 the wiring passes in. Run state, subscribers, project admissions, and
 pending answers are kept in memory and end with the process.
 
 ## Routes
 
-`transport.Sockets` serves `GET /api/cli/catalog` and `POST /api/cli/complete`
+`transport.Sockets` serves Futrx apps through `GET /api/cli/catalog`,
+`POST /api/cli/complete` and `GET /api/cli/chats/{id}`
 only on the project workspace Unix socket. The listener supplies the project
 ID. `service.Completions` requires one registered member and checks chat scope
 before passing a request to `Service.Start`. These turns do not receive

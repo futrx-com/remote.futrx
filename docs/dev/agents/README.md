@@ -1,6 +1,6 @@
 # Agent integrations
 
-See [Use a CLI subscription from a backend](cli-api.md) for installed applications and project dev servers.
+See [Use a CLI subscription from a backend](cli-api.md) for installed Remote apps and Futrx apps.
 
 This page explains how Remote installs, signs in to, and runs agent CLIs such as Claude Code and Codex, and where each part lives.
 

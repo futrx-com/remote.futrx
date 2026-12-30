@@ -22,6 +22,10 @@ type SessionIDs map[Provider]string
 // Meta is a chat: its title, agent and settings, project, native sessions,
 // and when it was created, last written, and last read.
 type Meta struct {
+	// Private conversations belong to a user and, for installed apps, one installation.
+	PrivateOwner          string `json:"privateOwner,omitempty"`
+	ApplicationInstanceID string `json:"applicationInstanceId,omitempty"`
+
 	ID                   ID         `json:"id"`
 	Title                string     `json:"title"`
 	Provider             Provider   `json:"provider,omitempty"`

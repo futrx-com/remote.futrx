@@ -25,8 +25,12 @@ type AgentTurns interface {
 // AgentTurnRequest identifies one logical operation. Retrying identical input
 // with the same RequestID returns the accepted turn. Context is application-
 // owned data made available to that turn's scoped application tools.
+// Project apps may omit ChatID to start a private conversation. Reuse the
+// returned ChatID for follow-ups. A Remote chat ID seeds settings only.
 type AgentTurnRequest struct {
 	AgentSelection
+	// ProjectID selects a project for a global app starting a new conversation.
+	ProjectID  string          `json:"projectId,omitempty"`
 	RequestID  string          `json:"requestId"`
 	ChatID     string          `json:"chatId"`
 	OwnerEmail string          `json:"ownerEmail"`

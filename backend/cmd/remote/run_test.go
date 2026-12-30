@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -15,17 +16,40 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/run"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/modules/run/service"
 	runtransport "github.com/futrx-com/remote.futrx.com/internal/modules/run/transport"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
+
+// privateFixture uses the same durable conversation runtime as the server.
+func privateFixture(t *testing.T, f *chatRouteFixture, db chatservice.Database) (*runservice.PrivateChats, *runservice.Service, *runservice.Hub) {
+	t.Helper()
+	hub := runservice.NewHub(db)
+	registry := harnessservice.NewRegistry()
+	if err := registry.Register(f.agent); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Register(chatRouteCodex{f.agent}); err != nil {
+		t.Fatal(err)
+	}
+	engine := runservice.New(db, f.projects, hub, registry, runservice.WithSharedAdmissions(f.services.Prompt), runservice.WithCLICatalog(cliChoices{}, cliChoices{}))
+	chats := chatservice.New(db, chatRouteProjects{projects: f.projects}, hub, chatservice.WithAuthorizer(f.policy), chatservice.WithProviderPolicy(chatRouteProviders{}))
+	return runservice.NewPrivateChats(chats, engine), engine, hub
+}
 
 // TestWorkspaceCLI exercises a real Unix listener with fake providers.
 func TestWorkspaceCLI(t *testing.T) {
 	f := newChatRouteFixture(t)
-	runservice.WithCLICatalog(cliChoices{}, cliChoices{})(f.services.Prompt)
+	db, err := chatservice.OpenAppDatabases(t.Context(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	private, _, hub := privateFixture(t, f, db.Futrx)
 	system := coreaccess.ContextWithSystemActor(t.Context())
 	alpha, err := f.projects.Get(system, project.ID(f.alpha))
 	if err != nil {
@@ -37,7 +61,7 @@ func TestWorkspaceCLI(t *testing.T) {
 	const complete = "/api/cli/complete"
 	const catalog = "/api/cli/catalog"
 	const prompt = `{"prompt":"ping"}`
-	const existing = `{"prompt":"ping","chatId":"c0ffee02"}`
+	const human = `{"prompt":"ping","chatId":"c0ffee02"}`
 	public := f.open(t)
 	for _, path := range []string{catalog, complete, "/api/cli/access"} {
 		method := "POST"
@@ -50,7 +74,7 @@ func TestWorkspaceCLI(t *testing.T) {
 			t.Fatalf("public %s: %d", path, w.Code)
 		}
 	}
-	completions := runservice.NewCompletions(f.services.ChatAccess, f.services.Prompt, f.projects, f.auth)
+	completions := runservice.NewCompletions(private, f.projects, f.auth)
 	sockets := runtransport.NewSockets(completions, os.Geteuid())
 	defer sockets.Close()
 	f.projects.SetWorkspaceSockets(sockets)
@@ -114,11 +138,22 @@ func TestWorkspaceCLI(t *testing.T) {
 	}
 	send(complete, `{"prompt":"ping","chatId":"c0ffee01"}`, 403)
 	send(complete, `{"prompt":"ping","chatId":"c0ffee03"}`, 403)
-	finish := f.startRun("c0ffee02")
-	send(complete, existing, 409)
-	finish()
+	send(complete, human, 403)
 	id := send(complete, prompt, 200)
-	m, err := f.services.Chats.Get(t.Context(), chat.ID(id))
+	if _, err := f.services.Chats.Get(t.Context(), chat.ID(id)); !errors.Is(err, chat.ErrNotFound) {
+		t.Fatalf("publicly available: %v", err)
+	}
+	if _, err := db.Installed.Get(t.Context(), chat.ID(id)); !errors.Is(err, chat.ErrNotFound) {
+		t.Fatalf("cross-store access: %v", err)
+	}
+	existing := `{"chatId":"` + id + `","prompt":"ping"}`
+	rid, ok := hub.StartRun(chat.ID(id), func() {})
+	if !ok {
+		t.Fatal("busy")
+	}
+	send(complete, existing, 409)
+	hub.FinishRun(chat.ID(id), rid)
+	m, err := private.Get(t.Context(), chat.ID(id))
 	if err != nil || string(m.ProjectID) != f.alpha || m.Provider != "claude" {
 		t.Fatalf("wrong chat: %v %v", m, err)
 	}
@@ -129,13 +164,13 @@ func TestWorkspaceCLI(t *testing.T) {
 	if got := send(complete, `{"prompt":"again","chatId":"`+id+`"}`, 200); got != id {
 		t.Fatal("did not continue chat")
 	}
-	send(complete, `{"chatId":"c0ffee02","prompt":"ping","harness":"claude","model":"test","accountId":"work","reasoningEffort":"high"}`, 200)
+	send(complete, `{"chatId":"`+id+`","prompt":"ping","harness":"claude","model":"test","accountId":"work","reasoningEffort":"high"}`, 200)
 	req := f.agent.last
 	if req.Provider != "claude" || req.Model != "test" || req.AccountID != "work" || req.Preferences.ReasoningEffort != "high" {
 		t.Fatal("selection did not reach provider")
 	}
 	send(complete, existing, 200)
-	if f.agent.last.Provider != "codex" || f.agent.last.AccountID == "work" || f.agent.last.Model == "test" {
+	if f.agent.last.Provider != "claude" || f.agent.last.AccountID == "work" || f.agent.last.Model == "test" {
 		t.Fatal("overrides persisted")
 	}
 	selected := send(complete, `{"prompt":"ping","harness":"claude","model":"test","accountId":"work","reasoningEffort":"high"}`, 200)
@@ -143,10 +178,28 @@ func TestWorkspaceCLI(t *testing.T) {
 	if f.agent.last.Model != "test" || f.agent.last.AccountID != "work" || f.agent.last.Preferences.ReasoningEffort != "high" {
 		t.Fatal("initial choices missing on continuation")
 	}
+	history := func(id string, want int) {
+		t.Helper()
+		resp, err := client.Get("http://localhost/api/cli/chats/" + id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != want {
+			t.Fatalf("history status %d, want %d", resp.StatusCode, want)
+		}
+		if want == 200 && (!strings.Contains(string(data), "pong") || strings.Contains(string(data), "userEmail")) {
+			t.Fatalf("invalid history: %s", data)
+		}
+	}
+	history(id, 200)
+	history("c0ffee02", 403)
 	if err := f.projects.AddAccess(system, alpha.ID, "other@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	send(catalog, "", 403)
+	history(id, 403)
 	send(complete, existing, 403)
 	if err := f.projects.RemoveAccess(system, alpha.ID, "other@example.com"); err != nil {
 		t.Fatal(err)
@@ -166,6 +219,96 @@ func TestWorkspaceCLI(t *testing.T) {
 	}
 	if _, err := os.Lstat(path); !os.IsNotExist(err) {
 		t.Fatal("socket remained after delete")
+	}
+}
+
+// TestAppChatIsolation checks the private database boundary through the public
+// UI routes, application continuation, host restart and uninstall.
+func TestAppChatIsolation(t *testing.T) {
+	f := newChatRouteFixture(t)
+	ctx := t.Context()
+	root := t.TempDir()
+	db, err := chatservice.OpenAppDatabases(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	installed, engine, _ := privateFixture(t, f, db.Installed)
+	futrx, _, _ := privateFixture(t, f, db.Futrx)
+	actor := runservice.Actor{Email: "member@example.com"}
+	source, err := f.services.Chats.Get(ctx, "c0ffee02")
+	if err != nil {
+		t.Fatal(err)
+	}
+	create := func(app string) chat.Meta {
+		t.Helper()
+		m, err := installed.Create(ctx, actor, app, source, api.AgentSelection{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	m := create("first")
+	other := create("second")
+	if m.ID == source.ID || m.ID == other.ID || create("first").ID != m.ID || m.Provider != source.Provider {
+		t.Fatal("wrong template mapping")
+	}
+	h, err := engine.Start(runservice.StartInput{ChatID: m.ID, Actor: actor, Prompt: "privateNeedle", ApplicationInstanceID: "first"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result := <-h.Done; result.Err != nil || result.Output != "pong" {
+		t.Fatalf("private turn: %v", result.Err)
+	}
+	if _, err := futrx.Get(ctx, m.ID); !errors.Is(err, chat.ErrNotFound) {
+		t.Fatal("installed chat reached Futrx app store")
+	}
+	public := f.open(t)
+	for _, path := range []string{"/api/chats", "/api/chats/search?q=privateNeedle", "/api/chats/search-metadata", "/api/chats/" + string(m.ID)} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", path, nil)
+		if path == "/api/chats/search-metadata" {
+			req = httptest.NewRequest("POST", path, strings.NewReader(`{"query":"privateNeedle"}`))
+		}
+		public.ServeHTTP(w, req)
+		if strings.Contains(w.Body.String(), string(m.ID)) || strings.Contains(w.Body.String(), "privateNeedle") {
+			t.Fatalf("leak through %s", path)
+		}
+		if strings.HasSuffix(path, string(m.ID)) {
+			if w.Code == 200 {
+				t.Fatal("private deep link succeeded")
+			}
+		} else if w.Code != 200 {
+			t.Fatalf("%s: %d", path, w.Code)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := chatservice.MigrateAppDatabases(ctx, root); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := chatservice.OpenAppDatabases(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	installed, _, _ = privateFixture(t, f, reopened.Installed)
+	if create("first").ID != m.ID {
+		t.Fatal("lost template mapping")
+	}
+	page, err := installed.EventPage(ctx, m.ID, chat.EventPageQuery{})
+	if err != nil || len(page.Events) == 0 || page.Events[0].Text != "privateNeedle" {
+		t.Fatalf("lost private messages: %+v %v", page, err)
+	}
+	if err := installed.RemoveInstance(ctx, "first"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := installed.Get(ctx, m.ID); !errors.Is(err, chat.ErrNotFound) {
+		t.Fatal("orphan chat")
+	}
+	if _, err := installed.Get(ctx, other.ID); err != nil {
+		t.Fatal("removed unrelated chat")
 	}
 }
 

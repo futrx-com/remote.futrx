@@ -803,6 +803,7 @@ func (s *Service) create(ctx context.Context, in CreateInput) (chat.Meta, error)
 	}
 
 	meta, err := s.repo.Create(ctx, chat.Meta{
+		ID: in.PrivateID, PrivateOwner: in.PrivateOwner, ApplicationInstanceID: in.ApplicationInstanceID,
 		Title:           title,
 		Provider:        provider,
 		AccountID:       strings.TrimSpace(in.AccountID),

@@ -26,7 +26,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/run"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/modules/usage/service"
-	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 // Service runs agent turns: one at a time per chat, admitted against the
@@ -50,7 +49,7 @@ type Service struct {
 	meter               meter
 	startGate           StartGate
 	interactions        interactionResponseRouter
-	projectRuns         projectAdmissions
+	projectRuns         *projectAdmissions
 	audit               runAudit
 }
 
@@ -148,6 +147,7 @@ func New(
 	}
 	service := &Service{
 		store:        store,
+		projectRuns:  &projectAdmissions{},
 		projects:     projects,
 		hub:          hub,
 		harnesses:    harnesses,
@@ -164,6 +164,12 @@ func New(
 		service.compactions = NewCompaction(CompactionDependencies{Providers: harnesses, Accounts: service.accountAccess, Progress: hub, Projects: projects})
 	}
 	return service
+}
+
+// WithSharedAdmissions shares project exclusivity across independent databases.
+// A setup repair must also wait for installed app and Futrx app turns.
+func WithSharedAdmissions(other *Service) Option {
+	return func(s *Service) { s.projectRuns = other.projectRuns }
 }
 
 // WithStartGate refuses new runs while gate is blocked.
@@ -693,13 +699,4 @@ func (s *Service) restoreSelectedSkills(ctx context.Context, id chat.ID, picked,
 			return !before[key] && slices.ContainsFunc(picked, func(p chat.SkillRef) bool { return skillKey(p) == key })
 		})
 	})
-}
-
-// Catalog returns choices after the API has checked access to this chat.
-func (s *Service) Catalog(ctx context.Context, id chat.ID, a Actor) ([]api.AgentHarness, error) {
-	m, err := s.store.Get(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	return listChoices(s, ctx, m, a)
 }

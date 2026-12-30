@@ -66,6 +66,7 @@ const HandoffMediaPrefix = "handoff-"
 // Project CLI endpoints exist only on the workspace Unix socket.
 const (
 	CLISocketName        = ".remote-cli.sock"
+	CLIHistoryRoute      = "/api/cli/chats/{id}"
 	CLICatalogRoute      = "/api/cli/catalog"
 	CLICompletionRoute   = "/api/cli/complete"
 	CLIHeaderTimeout     = 10 * time.Second
