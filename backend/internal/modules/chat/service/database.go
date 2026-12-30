@@ -2,8 +2,11 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"path/filepath"
 
+	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat/storage"
 )
 
@@ -23,6 +26,13 @@ type Database interface {
 	ConversationRuntime
 	// Close releases the database and its process lock.
 	Close() error
+}
+
+// AppDatabases holds the two private stores. They never participate in
+// workspace discovery, search, sharing, push notifications or chat routes.
+type AppDatabases struct {
+	Installed Database
+	Futrx     Database
 }
 
 // ImportProgress is a committed checkpoint of the legacy chat import.
@@ -49,6 +59,44 @@ func OpenDatabase(ctx context.Context, dataDir string) (Database, error) {
 		return nil, fmt.Errorf("conversation migration required: %w", err)
 	}
 	return store, nil
+}
+
+// OpenAppDatabases opens physically separate copies of the conversation schema.
+func OpenAppDatabases(ctx context.Context, dataDir string) (*AppDatabases, error) {
+	installed, err := OpenDatabase(ctx, filepath.Join(dataDir, chat.InstalledAppDir))
+	if err != nil {
+		return nil, fmt.Errorf("installed app conversations: %w", err)
+	}
+	futrx, err := OpenDatabase(ctx, filepath.Join(dataDir, chat.FutrxAppDir))
+	if err != nil {
+		installed.Close()
+		return nil, fmt.Errorf("Futrx app conversations: %w", err)
+	}
+	return &AppDatabases{Installed: installed, Futrx: futrx}, nil
+}
+
+// Close releases both private stores and their process locks.
+func (a *AppDatabases) Close() error {
+	return errors.Join(a.Installed.Close(), a.Futrx.Close())
+}
+
+// MigrateAppDatabases upgrades existing app stores in the offline migration
+// command. New installations create them on first startup.
+func MigrateAppDatabases(ctx context.Context, dataDir string) error {
+	for _, dir := range []string{chat.InstalledAppDir, chat.FutrxAppDir} {
+		root := filepath.Join(dataDir, dir)
+		version, err := storage.SchemaVersion(ctx, root)
+		if err != nil {
+			return err
+		}
+		if version == 0 {
+			continue
+		}
+		if _, err := storage.Migrate(ctx, root, MigrationOptions{}); err != nil {
+			return fmt.Errorf("migrate %s: %w", dir, err)
+		}
+	}
+	return nil
 }
 
 // Migrate upgrades the conversation database in dataDir and imports the

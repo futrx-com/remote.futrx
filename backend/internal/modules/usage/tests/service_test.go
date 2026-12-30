@@ -638,3 +638,22 @@ func TestSummaryFallsBackToProjectGrouping(t *testing.T) {
 		}
 	}
 }
+
+// TestAppUsageSurvivesRebuild keeps app spending without exposing private IDs.
+func TestAppUsageSurvivesRebuild(t *testing.T) {
+	repo := newFakeRepository()
+	svc := service.New(repo, testProjects(), fakeChats{})
+	for _, id := range []string{"first", "second"} {
+		svc.RecordRun(t.Context(), service.RunEvent{Private: true, RunID: id, Provider: "claude", At: ms(1, 10), ProjectID: "aaaa1111"})
+	}
+	summary, err := svc.Summary(t.Context(), admin, service.Query{From: ms(1, 0), To: ms(2, 0), GroupBy: usage.GroupByChat})
+	if err != nil || len(summary.Groups) != 0 || summary.Totals.Runs != 2 {
+		t.Fatalf("private group leaked or cost missing: %+v %v", summary, err)
+	}
+	for range 2 {
+		result, err := svc.Rebuild(t.Context(), admin)
+		if err != nil || result.Records != 2 || result.Chats != 0 || len(repo.records) != 2 || repo.records[0].ChatID != "" {
+			t.Fatalf("unexpected rebuild: %+v %v", result, err)
+		}
+	}
+}

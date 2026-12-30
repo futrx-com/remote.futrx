@@ -90,6 +90,11 @@ func (l *lifecycle) removeInstalled(ctx context.Context, application Application
 		// Hold through instance deletion so a late turn cannot recreate a receipt.
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		if r.Private != nil {
+			if err := r.Private.RemoveInstance(ctx, inst.ID); err != nil {
+				return err
+			}
+		}
 		if err := r.Turns.Remove(ctx, inst.ID); err != nil {
 			return err
 		}

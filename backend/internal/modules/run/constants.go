@@ -62,3 +62,14 @@ const InlineMediaMinBytes = 1024
 // HandoffMediaPrefix starts the name of each file a handoff saves for media
 // it takes out of history.
 const HandoffMediaPrefix = "handoff-"
+
+// Project CLI endpoints exist only on the workspace Unix socket.
+const (
+	CLISocketName        = ".remote-cli.sock"
+	CLIHistoryRoute      = "/api/cli/chats/{id}"
+	CLICatalogRoute      = "/api/cli/catalog"
+	CLICompletionRoute   = "/api/cli/complete"
+	CLIToolResultRoute   = "/api/cli/tool-result"
+	CLIHeaderTimeout     = 10 * time.Second
+	CLICompletionTimeout = 5 * time.Minute
+)

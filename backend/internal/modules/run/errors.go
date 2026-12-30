@@ -3,6 +3,11 @@ package run
 import "errors"
 
 var (
+	ErrCLIOverrides      = errors.New("invalid or unsupported systemPrompt or tools for this harness")
+	ErrCLIStreamRequired = errors.New("custom tools require streaming")
+	ErrCLISelection      = errors.New("unsupported harness, model, reasoning effort or account")
+	ErrCLIGrant          = errors.New("CLI access denied")
+	ErrCLIInput          = errors.New("expected a nonempty prompt of at most 32768 bytes")
 	// ErrPromptAlreadyRunning means a run was started on a chat whose
 	// previous run has not finished.
 	ErrPromptAlreadyRunning = errors.New("a previous prompt is still running")

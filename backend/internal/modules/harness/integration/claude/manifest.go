@@ -27,12 +27,11 @@ import (
 // default compaction rules.
 //
 // Not claimed, and why:
-//   - Steering and interactions: print mode takes one
-//     prompt, and Remote approves every tool.
+//   - Steering: print mode takes one prompt. Interactions support the
+//     app-owned SDK MCP channel for replacement tools.
 //   - Native history import and probing incoming history: handoffs into
 //     Claude quote the history in the prompt.
-//   - Input beyond text and skills, MCP servers, and extensions:
-//     Remote sends Claude text and skills alone and gives it no MCP servers.
+//   - Input beyond text and skills, external MCP servers and extensions.
 //   - An API key or a cloud provider: Remote offers only the subscription.
 func manifest() adapter.Manifest {
 	return adapter.Manifest{
@@ -44,9 +43,9 @@ func manifest() adapter.Manifest {
 		Install:           CLISpec(),
 		Features: adapter.Features{
 			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
-			Turns:    adapter.TurnFeatures{BackgroundJobs: true, PlanMode: true},
+			Turns:    adapter.TurnFeatures{Interactions: true, BackgroundJobs: true, PlanMode: true},
 			Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
-			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
+			Platform: adapter.PlatformFeatures{AppOverrides: true, CustomTools: true, ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
 		},
 		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
 			ID:           signInMethod,

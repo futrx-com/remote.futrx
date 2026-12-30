@@ -156,9 +156,9 @@ func TestAgentTurnStartFailures(t *testing.T) {
 	f.prompts.finish(0, runservice.RunResult{Output: "done"})
 
 	invalid := svcAgentInput("job")
-	invalid.ChatID = ""
+	invalid.RequestID = ""
 	if _, err := svcAgentService(t, svcNewRuntimeFixture(t), context.Background(), f.dependencies()).AgentTurnsForInstance("reminders").Start(invalid); err == nil {
-		t.Fatal("a turn without a chat was accepted")
+		t.Fatal("a turn without a request ID was accepted")
 	}
 
 	stopped, stop := context.WithCancel(context.Background())

@@ -103,7 +103,7 @@ func svcNewBackendHost(t *testing.T, catalog backendhost.SourceCatalog, options 
 }
 
 const svcAgentBackendMain = `package main
-import("encoding/json";"errors";"github.com/futrx-com/remote.futrx.com/pkg/applications";"github.com/futrx-com/remote.futrx.com/pkg/applications/rpc")
+import("encoding/json";"context";"errors";"github.com/futrx-com/remote.futrx.com/pkg/applications";"github.com/futrx-com/remote.futrx.com/pkg/applications/rpc")
 type backend struct{turns applications.AgentTurns}
 func main(){rpc.ServeWithRuntime(func(r applications.Runtime)applications.Backend{return &backend{turns:r.AgentTurns}})}
 func(b *backend) Describe()(applications.Descriptor,error){return applications.Descriptor{APIVersion:applications.APIVersion},nil}
@@ -111,14 +111,50 @@ func(b *backend) Init(applications.Instance)error{return nil}
 func(b *backend) Handle(r applications.Request)(applications.Response,error){
  if r.Path=="read"{turn,err:=b.turns.Read(applications.AgentTurnQuery{RequestID:"job"});if errors.Is(err,applications.ErrAgentTurnNotFound){return applications.JSON(404,"missing"),nil};if err!=nil{return applications.Response{},err};return applications.JSON(200,turn),nil}
  var request applications.AgentTurnRequest;if err:=json.Unmarshal(r.Body,&request);err!=nil{return applications.Response{},err}
+ if r.Path=="stream"{
+  var text string
+  turn,err:=b.turns.(applications.AgentStreamer).Stream(context.Background(),request,func(e applications.AgentStreamEvent)(applications.AgentToolResult,error){
+   if e.Type=="delta"{text+=e.Text}
+   if e.Type=="tool_call"&&e.Name=="lookup"{return applications.AgentToolResult{Output:"tool reply"},nil}
+   return applications.AgentToolResult{},nil
+  })
+  if err!=nil{return applications.Response{},err}
+  return applications.JSON(200,text+" "+turn.Output),nil
+ }
  turn,err:=b.turns.Start(request);if errors.Is(err,applications.ErrAgentAccess){return applications.JSON(403,"denied"),nil};if err!=nil{return applications.Response{},err};return applications.JSON(200,turn),nil
 }`
+
+type streamFactory struct{ turns api.AgentTurns }
+
+func (f streamFactory) AgentTurnsForInstance(string) api.AgentTurns { return f.turns }
+
+type streamStub struct{ api.AgentTurns }
+
+func (streamStub) Stream(ctx context.Context, in api.AgentTurnRequest, handle api.AgentStreamHandler) (api.AgentTurn, error) {
+	if in.Overrides == nil || in.Overrides.SystemPrompt != "custom" || len(in.Overrides.Tools) != 1 {
+		return api.AgentTurn{}, errors.New("lost overrides")
+	}
+	if _, err := handle(api.AgentStreamEvent{Type: "delta", Text: "before"}); err != nil {
+		return api.AgentTurn{}, err
+	}
+	res, err := handle(api.AgentStreamEvent{Type: "tool_call", Name: "lookup"})
+	if err != nil {
+		return api.AgentTurn{}, err
+	}
+	if res.Output != "tool reply" {
+		return api.AgentTurn{}, errors.New("lost tool reply")
+	}
+	if _, err := handle(api.AgentStreamEvent{Type: "delta", Text: "after"}); err != nil {
+		return api.AgentTurn{}, err
+	}
+	return api.AgentTurn{Status: "succeeded", Output: "done"}, nil
+}
 
 func TestIndependentApplicationStartsAndReadsThroughGeneratedSDK(t *testing.T) {
 	f := svcNewRuntimeFixture(t)
 	s := f.service(t)
 	source := fstest.MapFS{"main.go": &fstest.MapFile{Data: []byte(svcAgentBackendMain)}}
-	host := svcNewBackendHost(t, svcBackendSource{source}, backendhost.Options{AgentTurns: s})
+	host := svcNewBackendHost(t, svcBackendSource{source}, backendhost.Options{AgentTurns: streamFactory{streamStub{s.AgentTurnsForInstance("build-monitor")}}})
 	// This test includes a cold SDK build, which can exceed a minute on QA.
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -131,10 +167,20 @@ func TestIndependentApplicationStartsAndReadsThroughGeneratedSDK(t *testing.T) {
 		t.Fatalf("typed reverse RPC error: %+v %v", missing, err)
 	}
 	input := svcAgentInput("job")
+	input.Overrides = &api.AgentOverrides{SystemPrompt: "custom", Tools: []api.AgentTool{{Name: "lookup"}}}
+	payload, _ := json.Marshal(input)
+	streamed, err := host.Call(ctx, instance, api.Request{Method: "POST", Path: "stream", Body: payload})
+	if err != nil || streamed.Status != 200 || string(streamed.Body) != `"beforeafter done"` {
+		t.Fatalf("stream: %+v %v", streamed, err)
+	}
+	input.Overrides = &api.AgentOverrides{}
 	body, _ := json.Marshal(input)
 	response, err := host.Call(ctx, instance, api.Request{Method: "POST", Path: "start", Body: body})
 	if err != nil || response.Status != 200 {
 		t.Fatalf("start: %+v %v", response, err)
+	}
+	if f.prompts.inputs[0].Overrides == nil {
+		t.Fatal("empty override reverted to unrestricted defaults")
 	}
 	f.prompts.finish(0, runservice.RunResult{Output: "build checked"})
 	svcEventually(t, func() bool {
@@ -203,7 +249,7 @@ func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	events := coreevents.NewApplicationBus(ctx)
 	defer events.Close()
 	host := svcNewBackendHost(t, catalog, backendhost.Options{Events: events})
-	s := service.New(catalog, f.store, nil, nil, nil, service.WithBackendHost(host), service.WithAgentRuntime(ctx, service.AgentDependencies{Chats: svcRuntimeChats{}, Projects: f.access, Identities: f.access, Prompts: f.prompts, Turns: f.repo}), service.WithAgentToolURL("https://remote.test"))
+	s := service.New(catalog, f.store, nil, nil, nil, service.WithBackendHost(host), service.WithAgentRuntime(ctx, f.dependencies()), service.WithAgentToolURL("https://remote.test"))
 	defer s.Close()
 	host.SetAgentTurns(s)
 	s.RestoreBackground(ctx)
@@ -231,7 +277,7 @@ func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	f.prompts.mu.Lock()
 	input := f.prompts.inputs[0]
 	f.prompts.mu.Unlock()
-	if input.ApplicationID != id || input.ApplicationRequestID == "" || input.ChatID != "chat" || input.Actor.Email != "owner@example.com" {
+	if input.ApplicationID != id || input.ApplicationRequestID == "" || input.ChatID != "cccccccccccccccccccccccccccccccc" || input.Actor.Email != "owner@example.com" {
 		t.Fatalf("origin: %+v", input)
 	}
 	// A child crash while Remote executes the turn must reconnect to its receipt.

@@ -11,6 +11,7 @@ import (
 // carries the raw provider usage blob so the ledger, not the prompt service,
 // owns the token/cost vocabulary.
 type RunEvent struct {
+	Private              bool
 	At                   int64
 	ChatID               string
 	ProjectID            string

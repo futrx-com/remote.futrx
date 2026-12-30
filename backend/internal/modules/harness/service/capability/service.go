@@ -426,3 +426,19 @@ func (c *Service) authorize(ctx context.Context, projectID project.ID, cookie st
 	}
 	return nil
 }
+
+// ListAuthorized discovers models after the caller has authorized the chat
+// and its project. It uses the same account-scoped cache as browser discovery.
+func (c *Service) ListAuthorized(ctx context.Context, projectID string) ([]service.Capabilities, error) {
+	if projectID == "" {
+		return c.List(ctx, ListQuery{})
+	}
+	if c.projects == nil {
+		return nil, ErrProjectLookupUnavailable
+	}
+	m, err := c.projects.Get(ctx, project.ID(projectID))
+	if err != nil {
+		return nil, err
+	}
+	return c.listScope(ctx, m.ContainerName, "project:"+string(m.ID)+":"+m.ContainerName, module.ScopeProject, false)
+}

@@ -16,6 +16,7 @@ import (
 // must arrive in order.
 type protocol struct {
 	req service.RunRequest
+	app *appMCP
 	// track reports input acceptance and native envelopes: asked for, or
 	// needed to tell whether a fork at a checkpoint started.
 	track              bool
@@ -123,8 +124,12 @@ func newProtocol(req service.RunRequest) *protocol {
 	}
 }
 
-// Start writes the prompt and closes the input.
+// Start sends a single prompt or opens the SDK channel for app tools.
 func (p *protocol) Start() (adapter.Output, error) {
+	if o := p.req.Overrides; o != nil && len(o.Tools) > 0 {
+		p.app = &appMCP{tools: o.Tools, prompt: p.req.Prompt, pending: map[string]json.RawMessage{}}
+		return p.app.initialize(), nil
+	}
 	output := adapter.Output{CloseInput: true}
 	if p.req.Prompt != "" {
 		output.Writes = [][]byte{[]byte(p.req.Prompt)}
@@ -143,14 +148,19 @@ func (p *protocol) Decode(line []byte) (adapter.Output, error) {
 	if err := json.Unmarshal(line, &raw); err != nil {
 		return adapter.Output{}, err
 	}
+	if p.app != nil && (raw.Type == "control_request" || raw.Type == "control_response") {
+		return p.app.control(line), nil
+	}
 	d := decoding{protocol: p, raw: raw, line: append(json.RawMessage(nil), line...), now: time.Now().UnixMilli()}
 	d.decode()
 	return adapter.Output{Events: d.events}, nil
 }
 
-// Send refuses input: claude runs one turn per process and takes no
-// steering, so an interrupt falls back to a signal.
-func (p *protocol) Send(adapter.Input) (adapter.Output, error) {
+// Send replies to the app's SDK MCP server. Interrupts use a signal.
+func (p *protocol) Send(input adapter.Input) (adapter.Output, error) {
+	if p.app != nil && input.Kind == adapter.InputAnswer {
+		return p.app.answer(input.Answer)
+	}
 	return adapter.Output{}, adapter.ErrInputUnsupported
 }
 

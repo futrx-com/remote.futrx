@@ -625,6 +625,27 @@ func (s *Service) HasAccess(ctx context.Context, id project.ID, email string) (b
 	return s.access.has(ctx, id, email)
 }
 
+// WorkspaceMember identifies the only possible account owner for a local
+// process. A workspace proves project membership, never which of several
+// people started a process. Do not select a user in a shared project.
+func (s *Service) WorkspaceMember(ctx context.Context, id project.ID) (string, error) {
+	meta, err := s.Get(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if meta.Status != project.StatusRunning || meta.SetupFailed {
+		return "", coreaccess.ErrDenied
+	}
+	members, err := s.access.list(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if len(members) != 1 || members[0] == "" {
+		return "", coreaccess.ErrDenied
+	}
+	return members[0], nil
+}
+
 // ListAccess returns the sorted, normalized membership list for a project.
 func (s *Service) ListAccess(ctx context.Context, id project.ID) ([]string, error) {
 	if err := s.requireAccess(ctx, id); err != nil {

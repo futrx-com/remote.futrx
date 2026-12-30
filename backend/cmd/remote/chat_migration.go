@@ -54,6 +54,9 @@ func runChatMigration(ctx context.Context, root string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if err := chatservice.MigrateAppDatabases(ctx, root); err != nil {
+		return err
+	}
 	if result.SchemaUpgrade != nil {
 		if r := result.SchemaUpgrade.SpaceReclaim; r != nil && r.Status == chat.ReclaimDeferred {
 			const gib = 1 << 30

@@ -72,7 +72,28 @@ func (attempt *providerAttempt) execute(
 		ledger: attempt.ledger, emit: emit,
 	}
 
-	if rnr.conversationRuntime != nil {
+	if rnr.conversationRuntime != nil && request.Overrides != nil {
+		// Native sessions contain previous instructions and tools. Rebuild only
+		// the visible messages, even after changing providers.
+		if request.ResumeID != "" || request.Fork || request.NativeCheckpoint != "" {
+			return run.ErrCLIOverrides
+		}
+		events, err := rnr.store.ReadEvents(ctx, id)
+		if err != nil {
+			return err
+		}
+		// The user event of this turn has already been saved.
+		for n, e := range events {
+			if e.TurnID == attempt.ledger.runID {
+				events = events[:n]
+				break
+			}
+		}
+		request.Prompt = promptWithVisibleHistory(events, request.Prompt)
+		if err = rnr.conversationRuntime.RecordRunInput(ctx, prepared.RunReference, harnessservice.PromptContextDelivery); err != nil {
+			return err
+		}
+	} else if rnr.conversationRuntime != nil {
 		adapter, ok := attempt.provider.(harnessservice.HistoryInputAdapter)
 		if !ok {
 			return errors.New(string(providerID) + " does not implement conversation history delivery")
@@ -114,6 +135,13 @@ func (attempt *providerAttempt) execute(
 	request.TrackInputAcceptance = tracking != nil
 	attempt.started = true
 	runErr = attempt.provider.Run(runCtx, request, func(event harnessservice.Event) {
+		if request.Overrides != nil {
+			// A temporary thread must never be resumed, forked or exported.
+			if event.Type == harnessservice.EventSessionUpdated {
+				return
+			}
+			event.SessionID, event.NativeCheckpoint = "", ""
+		}
 		event = withDefaultProvider(event, providerID)
 		if event.AccountID == "" {
 			event.AccountID = meta.AccountID

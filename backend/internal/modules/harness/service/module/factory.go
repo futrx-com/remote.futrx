@@ -43,9 +43,13 @@ type SessionSupport struct {
 // Features describes optional behavior the platform may expose for a harness.
 // The provider still owns the concrete CLI flags and protocol translation.
 type Features struct {
-	Sessions          SessionSupport
-	Skills            SkillStrategy
-	ApplicationTools  bool
+	Sessions         SessionSupport
+	Skills           SkillStrategy
+	ApplicationTools bool
+	// AppOverrides replaces instructions and removes ambient tools.
+	AppOverrides bool
+	// CustomTools permits app-supplied functions in an overridden turn.
+	CustomTools       bool
 	ExecutionPolicies bool
 	// Empty selects token streaming for modules that do not opt into block reveal.
 	StreamingPresentation StreamingPresentation
