@@ -2,8 +2,11 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"strings"
+	"sync"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
@@ -18,6 +21,14 @@ type Completions struct {
 	private  *PrivateChats
 	projects *projectservice.Service
 	users    RegisteredUsers
+	mu       sync.Mutex
+	pending  map[string]pendingTool
+}
+
+// pendingTool holds one outstanding call for a single workspace stream.
+type pendingTool struct {
+	project, owner string
+	answer         chan api.AgentToolResult
 }
 
 // RegisteredUsers checks that the current project member still has a login.
@@ -42,7 +53,7 @@ type cliScope struct {
 
 // NewCompletions shares the same project, account and run checks as Remote.
 func NewCompletions(private *PrivateChats, projects *projectservice.Service, users RegisteredUsers) *Completions {
-	return &Completions{private: private, projects: projects, users: users}
+	return &Completions{private: private, projects: projects, users: users, pending: map[string]pendingTool{}}
 }
 
 // scopeFor captures the execution settings checked again at launch.
@@ -120,8 +131,9 @@ func (c *Completions) History(ctx context.Context, pid, id string, before int64)
 	return page, nil
 }
 
-// Complete waits for one ordinary turn. Cancellation follows the HTTP request.
-func (c *Completions) Complete(ctx context.Context, pid, id, prompt string, selection api.AgentSelection) (Completion, error) {
+// Complete returns the final turn and optionally streams visible text and
+// function calls while it runs. Cancellation follows the HTTP request.
+func (c *Completions) Complete(ctx context.Context, pid, id, prompt string, selection api.AgentSelection, overrides *api.AgentOverrides, write func(api.AgentStreamEvent) error) (Completion, error) {
 	if len(prompt) > 32<<10 || strings.TrimSpace(prompt) == "" {
 		return Completion{}, run.ErrCLIInput
 	}
@@ -132,6 +144,19 @@ func (c *Completions) Complete(ctx context.Context, pid, id, prompt string, sele
 		return Completion{}, err
 	}
 	ctx = accountActorContext(ctx, StartInput{Actor: a})
+	if overrides != nil && id == "" {
+		choices, err := c.private.CatalogForScope(ctx, chat.ProjectID(pid), a)
+		if err != nil {
+			return Completion{}, err
+		}
+		provider := selection.Harness
+		if provider == "" && len(choices) > 0 {
+			provider = choices[0].Harness
+		}
+		if err = validateOverrides(choices, provider, overrides, write != nil); err != nil {
+			return Completion{}, err
+		}
+	}
 	m, err := c.conversation(ctx, pid, id, a, selection)
 	if errors.Is(err, coreaccess.ErrDenied) || errors.Is(err, chat.ErrProjectMembershipRequired) {
 		return Completion{}, run.ErrCLIGrant
@@ -147,7 +172,7 @@ func (c *Completions) Complete(ctx context.Context, pid, id, prompt string, sele
 	}
 	scope := scopeFor(m)
 	h, err := c.private.runs.Start(StartInput{
-		Selection: selection, ChatID: m.ID, Actor: a, ParentContext: ctx,
+		Overrides: overrides, Stream: write != nil, Selection: selection, ChatID: m.ID, Actor: a, ParentContext: ctx,
 		Prompt: prompt, cliScope: &scope, fromWorkspace: true,
 	}, nil)
 	if errors.Is(err, coreaccess.ErrDenied) {
@@ -156,10 +181,64 @@ func (c *Completions) Complete(ctx context.Context, pid, id, prompt string, sele
 	if err != nil {
 		return Completion{}, err
 	}
+	if write != nil {
+		if err := h.Pump(ctx, func(e api.AgentStreamEvent) (api.AgentToolResult, error) {
+			if e.Type == "tool_call" {
+				return c.call(ctx, pid, a, e, write)
+			}
+			return api.AgentToolResult{}, write(e)
+		}); err != nil {
+			return Completion{}, err
+		}
+	}
 	select {
 	case result := <-h.Done:
 		return Completion{ChatID: m.ID, TurnID: h.TurnID, Output: result.Output}, result.Err
 	case <-ctx.Done():
 		return Completion{}, ctx.Err()
 	}
+}
+
+// call replaces the native RPC ID with a one-use, unpredictable ID. A client
+// can only return text, never an approval or a raw provider response.
+func (c *Completions) call(ctx context.Context, pid string, actor Actor, e api.AgentStreamEvent, write func(api.AgentStreamEvent) error) (api.AgentToolResult, error) {
+	var key [16]byte
+	if _, err := rand.Read(key[:]); err != nil {
+		return api.AgentToolResult{}, err
+	}
+	e.CallID = hex.EncodeToString(key[:])
+	reply := make(chan api.AgentToolResult, 1)
+	c.mu.Lock()
+	c.pending[e.CallID] = pendingTool{project: pid, owner: actor.Email, answer: reply}
+	c.mu.Unlock()
+	defer func() { c.mu.Lock(); delete(c.pending, e.CallID); c.mu.Unlock() }()
+	if err := write(e); err != nil {
+		return api.AgentToolResult{}, err
+	}
+	select {
+	case result := <-reply:
+		return result, nil
+	case <-ctx.Done():
+		return api.AgentToolResult{}, ctx.Err()
+	}
+}
+
+// ToolResult accepts one reply on the originating project's socket.
+func (c *Completions) ToolResult(ctx context.Context, pid, id string, result api.AgentToolResult) error {
+	if len(result.Output) > 64<<10 {
+		return run.ErrCLIOverrides
+	}
+	actor, err := c.actor(ctx, pid)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	pending, ok := c.pending[id]
+	if !ok || pending.project != pid || pending.owner != actor.Email {
+		return run.ErrCLIGrant
+	}
+	delete(c.pending, id)
+	pending.answer <- result
+	return nil
 }

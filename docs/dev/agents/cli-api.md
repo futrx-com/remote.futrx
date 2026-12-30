@@ -9,7 +9,7 @@
 
 ## What a request can do
 
-**Only accept trusted prompts.** Each request runs a full agent turn. It can use tools, read project data, change files and consume subscription quota. Remote keeps the prompt and reply in chat history. Switching harnesses can send earlier messages to a different provider. Authenticate callers to your backend, restrict what they can ask for and keep conversations separate when callers should not share history. A public preview that forwards arbitrary prompts can give visitors these same powers.
+**Only accept trusted prompts.** By default each request runs a full agent turn. It can use tools, read project data, change files and consume subscription quota. Remote keeps the prompt and reply in chat history. Switching harnesses can send earlier messages to a different provider. Authenticate callers to your backend, restrict what they can ask for and keep conversations separate when callers should not share history. A public preview that forwards arbitrary prompts can give visitors these same powers.
 
 ## Where conversations live
 
@@ -51,6 +51,104 @@ turn, err := rt.AgentTurns.Start(applications.AgentTurnRequest{
 })
 ```
 
+## Stream replies and replace the agent configuration
+
+Read the harness entry from the catalog before showing controls. Both the installed app SDK and the Futrx app socket expose these flags.
+
+| Harness | `stream` | `systemPrompt` | `replaceTools` | `customTools` |
+| --- | --- | --- | --- | --- |
+| Codex and Codex-based pairings | Yes | Yes | Yes | Yes |
+| Claude Code and Claude-based pairings | Yes | Yes | Yes | Yes |
+| Pi | Yes | Yes | Yes | No |
+| Other harnesses | Yes | No | No | No |
+
+Streaming delivers visible assistant text as the CLI emits it. A delta can contain several tokens or an entire block. The stream excludes reasoning, provider diagnostics and the Remote notification trailer.
+
+**Set the configuration on every request.** Sending either `systemPrompt` or `tools` starts a fresh CLI session for this turn. Remote omits platform and workspace instructions, selected skills and application tool credentials. It supplies earlier user and assistant text from the private chat. A new chat starts without that history. No prior native session or tool output is imported.
+
+- Supply a nonblank `systemPrompt` to replace the configurable prompt. The harness and provider still apply their own mandatory policies and metadata. For example, Claude may include its identity and environment context.
+- Set `tools: []` for no tools. Supplying only a system prompt also disables all built-ins. When only tools are supplied, Codex uses an empty base prompt and the other CLIs can supply default instructions.
+- Provide an array of functions to expose exactly those functions to the model. The app implements them. Enable streaming so the app can answer calls. Unsupported replacements fail before the CLI starts.
+- **Omitting both fields restores regular agent access**, including the harness's normal tools. Do not retry a rejected override by dropping those fields. Choose the policy in your backend, independent of user input.
+
+Keep each system prompt within 32 KiB. Supply up to 32 functions with unique names starting with a letter or underscore, followed by letters, digits, underscores or hyphens, at most 64 characters. Each needs a description and a JSON Schema with `type: "object"`. Descriptions and schemas have a combined 64 KiB limit. Arguments and result text each have a 64 KiB limit per call. Validate the arguments and authorize each operation as the actual app user before accessing data or making changes. Never dispatch arbitrary commands by name.
+
+### Installed app streaming
+
+Use the optional `applications.AgentStreamer` interface with the current SDK. A non-nil `Overrides` replaces the configuration. `Start` can also take an override without functions. The new SDK refuses to run restricted requests on hosts that lack the feature.
+
+```go
+streamer, ok := rt.AgentTurns.(applications.AgentStreamer)
+if !ok {
+    return applications.ErrAgentUnavailable
+}
+turn, err := streamer.Stream(ctx, applications.AgentTurnRequest{
+    RequestID: jobID, OwnerEmail: req.Caller.Email, Prompt: "Where is order 1042?",
+    AgentSelection: applications.AgentSelection{Harness: "codex"},
+    Overrides: &applications.AgentOverrides{
+        SystemPrompt: "Answer order questions using the lookup function.",
+        Tools: []applications.AgentTool{{
+            Name: "get_order", Description: "Look up a customer's order",
+            Parameters: json.RawMessage(`{"type":"object","properties":{"orderId":{"type":"string"}},"required":["orderId"]}`),
+        }},
+    },
+}, func(e applications.AgentStreamEvent) (applications.AgentToolResult, error) {
+    switch e.Type {
+    case "start":
+        saveConversationID(e.ChatID)
+    case "delta":
+        showText(e.Text)
+    case "tool_call":
+        return authorizedLookup(req.Caller, e.Name, e.Arguments)
+    }
+    return applications.AgentToolResult{}, nil
+})
+```
+
+The example leaves storage, display and lookup to the app. A successful lookup returns `applications.AgentToolResult{Output: text}`. Use `IsError: true` for a recoverable function failure. A handler error or a cancelled context stops the turn. Check the returned error and the final receipt's status. A repeated request ID with identical input returns the existing receipt without replaying live events. Use `Read` for its history. A changed prompt or tool set needs a fresh request ID.
+
+### Futrx app streaming
+
+Send `stream: true` to the same completion endpoint. Omit it for a single JSON response. This example replaces the system prompt and disables all tools.
+
+```sh
+curl -N --unix-socket /workspace/.remote-cli.sock http://localhost/api/cli/complete \
+  -H 'Content-Type: application/json' \
+  -d '{"harness":"codex","prompt":"Describe a sunrise.","systemPrompt":"Answer in haiku.","tools":[],"stream":true}'
+```
+
+The response uses server-sent events. Read each `data:` line as JSON. Save `chatId` from `start`, append each `delta.text`, and wait for `done`. An `error` event or a disconnect before `done` means the turn did not complete successfully. Admission errors return a normal HTTP error before streaming begins.
+
+To add a function, send a request like this one.
+
+```json
+{
+  "harness": "codex",
+  "stream": true,
+  "systemPrompt": "Answer order questions using the lookup function.",
+  "prompt": "Where is order 1042?",
+  "tools": [{
+    "name": "get_order",
+    "description": "Look up a customer's order",
+    "parameters": {
+      "type": "object",
+      "properties": {"orderId": {"type": "string"}},
+      "required": ["orderId"]
+    }
+  }]
+}
+```
+
+A `tool_call` frame contains `name`, `arguments` and an opaque `callId`. Keep the stream open while your backend processes the call. Return the result on a **second connection** to the same workspace socket. Replace the sample ID with the received value.
+
+```sh
+curl --unix-socket /workspace/.remote-cli.sock http://localhost/api/cli/tool-result \
+  -H 'Content-Type: application/json' \
+  -d '{"callId":"CALL_ID","output":"Order 1042 shipped on Tuesday.","isError":false}'
+```
+
+A successful submission returns HTTP 204. A call ID is valid once, while the originating stream is open, for the same project and owner. Keep consuming events because the model can request more functions. The five-minute turn timeout includes function execution.
+
 ## Futrx apps
 
 Run these commands **inside the project container** as its usual root user. Remote publishes a private Unix socket at `/workspace/.remote-cli.sock` when the container is ready. The host binds that socket to the project. You can call it directly without an activation step, browser session, project ID or environment key. The main Remote website does not serve these routes.
@@ -61,7 +159,7 @@ Run these commands **inside the project container** as its usual root user. Remo
 curl --unix-socket /workspace/.remote-cli.sock http://localhost/api/cli/catalog
 ```
 
-Here `localhost` supplies the HTTP host header. The connection goes through the socket. The response has a `harnesses` array with the allowed CLIs. Each entry contains `harness`, `label`, `accounts` (ID and label), and `models` (ID, label, `reasoningEfforts` and an optional `defaultReasoningEffort`). Discovery does not consume a chat turn or verify remaining quota.
+Here `localhost` supplies the HTTP host header. The connection goes through the socket. The response has a `harnesses` array with the allowed CLIs. Each entry includes the [streaming and configuration flags](#stream-replies-and-replace-the-agent-configuration), `harness`, `label`, `accounts` (ID and label), and `models` (ID, label, `reasoningEfforts` and an optional `defaultReasoningEffort`). Discovery does not consume a chat turn or verify remaining quota.
 
 ### Start or continue a conversation
 
@@ -71,7 +169,7 @@ curl --unix-socket /workspace/.remote-cli.sock http://localhost/api/cli/complete
   -d '{"prompt":"Summarize the test failures."}'
 ```
 
-Only `prompt` is required. With no `chatId`, Remote creates a private Futrx app conversation in this project and uses the first available harness in the catalog, preferring the configured default. You can specify `harness`, `model`, `reasoningEffort` and `accountId` to set the initial chat defaults. Use IDs returned by the catalog. A successful response contains `chatId`, `turnId` and `output`.
+Only `prompt` is required. With no `chatId`, Remote creates a private Futrx app conversation in this project and uses the first available harness in the catalog, preferring the configured default. You can specify `harness`, `model`, `reasoningEffort` and `accountId` to set the initial chat defaults. Use IDs returned by the catalog. A successful non-streaming response contains `chatId`, `turnId` and `output`.
 
 Pass the returned `chatId` to continue the exchange. This example assumes the catalog offers these choices. Replace the sample chat ID with yours.
 

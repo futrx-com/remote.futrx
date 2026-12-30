@@ -63,6 +63,10 @@ type HandoffFeatures struct {
 type PlatformFeatures struct {
 	// ApplicationTools exposes the project's application tools to the CLI.
 	ApplicationTools bool
+	// AppOverrides replaces instructions and removes ambient tools.
+	AppOverrides bool
+	// CustomTools permits app-supplied functions in an overridden turn.
+	CustomTools bool
 	// Streaming is how a reply is revealed; empty means StreamTokens.
 	Streaming StreamingStyle
 	// Quota reads plan limits on demand; the adapter implements QuotaReader.

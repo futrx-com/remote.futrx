@@ -37,6 +37,7 @@ type appServerThreadResult struct {
 // file path, and model provider, plus the parent thread and agent nickname and
 // role reported for subagent threads.
 type appServerThread struct {
+	Ephemeral      bool    `json:"ephemeral"`
 	Path           string  `json:"path"`
 	ModelProvider  string  `json:"modelProvider"`
 	ID             string  `json:"id"`

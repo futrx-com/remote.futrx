@@ -1,10 +1,14 @@
 package rpc
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/rpc"
 	"sync"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -58,7 +62,8 @@ func (c *Client) BindAgentTurns(turns applications.AgentTurns) error {
 		return applications.ErrAgentUnavailable
 	}
 	id := c.broker.NextId()
-	go c.broker.AcceptAndServe(id, &agentTurnsServer{impl: turns})
+	broker, _ := c.broker.(streamBroker)
+	go c.broker.AcceptAndServe(id, &agentTurnsServer{impl: turns, broker: broker})
 	var reply BindAgentTurnsReply
 	if err := c.client.Call("Plugin.BindAgentTurns", BindAgentTurnsArgs{BrokerID: id}, &reply); err != nil {
 		return err
@@ -85,11 +90,14 @@ func (s *server) BindAgentTurns(args BindAgentTurnsArgs, reply *BindAgentTurnsRe
 		reply.Error = "agent runtime already bound"
 		return nil
 	}
-	s.turns.impl = &agentTurnsClient{client: rpc.NewClient(conn)}
+	s.turns.impl = &agentTurnsClient{client: rpc.NewClient(conn), broker: s.broker}
 	return nil
 }
 
-type agentTurnsServer struct{ impl applications.AgentTurns }
+type agentTurnsServer struct {
+	impl   applications.AgentTurns
+	broker streamBroker
+}
 
 func (s *agentTurnsServer) Start(args AgentStartArgs, reply *AgentTurnReply) error {
 	turn, err := recovered(func() (applications.AgentTurn, error) { return s.impl.Start(args.Request) })
@@ -128,7 +136,10 @@ func setAgentError(reply *AgentTurnReply, err error) {
 	}
 }
 
-type agentTurnsClient struct{ client *rpc.Client }
+type agentTurnsClient struct {
+	client *rpc.Client
+	broker streamBroker
+}
 
 func (c *agentTurnsClient) call(method string, args any) (applications.AgentTurn, error) {
 	var reply AgentTurnReply
@@ -144,6 +155,11 @@ func (c *agentTurnsClient) call(method string, args any) (applications.AgentTurn
 	return reply.Turn, nil
 }
 func (c *agentTurnsClient) Start(in applications.AgentTurnRequest) (applications.AgentTurn, error) {
+	// Legacy hosts ignore unknown gob fields. A separate method prevents
+	// them from executing a restricted request with full CLI permissions.
+	if in.Overrides != nil {
+		return c.call("StartCustom", AgentStartArgs{in})
+	}
 	return c.call("Start", AgentStartArgs{in})
 }
 func (c *agentTurnsClient) Read(in applications.AgentTurnQuery) (applications.AgentTurn, error) {
@@ -195,4 +211,152 @@ func (c *agentTurnsClient) Catalog(id, email string) ([]applications.AgentHarnes
 		return nil, errors.New(reply.Result.Error)
 	}
 	return reply.Harnesses, nil
+}
+
+func (s *agentTurnsServer) StartCustom(args AgentStartArgs, reply *AgentTurnReply) error {
+	if args.Request.Overrides == nil {
+		return applications.ErrAgentAccess
+	}
+	return s.Start(args, reply)
+}
+
+// streamBroker supplies a separate, full-duplex connection per turn.
+type streamBroker interface {
+	NextId() uint32
+	Accept(uint32) (net.Conn, error)
+	Dial(uint32) (net.Conn, error)
+}
+
+type streamFrame struct {
+	Event *applications.AgentStreamEvent `json:"event,omitempty"`
+	Final *AgentTurnReply                `json:"final,omitempty"`
+}
+
+func (r *runtimeAgentTurns) Stream(ctx context.Context, in applications.AgentTurnRequest, handler applications.AgentStreamHandler) (applications.AgentTurn, error) {
+	impl, err := r.capability()
+	if err != nil {
+		return applications.AgentTurn{}, err
+	}
+	streamer, ok := impl.(applications.AgentStreamer)
+	if !ok {
+		return applications.AgentTurn{}, applications.ErrAgentUnavailable
+	}
+	return streamer.Stream(ctx, in, handler)
+}
+
+// OpenStream allocates the channel on this installation's own broker. The
+// host only starts work after the calling backend connects.
+func (s *agentTurnsServer) OpenStream(args AgentStartArgs, reply *uint32) error {
+	streamer, ok := s.impl.(applications.AgentStreamer)
+	if !ok || s.broker == nil {
+		return applications.ErrAgentUnavailable
+	}
+	id := s.broker.NextId()
+	*reply = id
+	go func() {
+		conn, err := s.broker.Accept(id)
+		if err == nil {
+			serveAgentStream(conn, streamer, args.Request)
+		}
+	}()
+	return nil
+}
+
+// serveAgentStream watches the connection for cancellation even while the
+// provider is silent. Only a tool's text result can travel toward the host.
+func serveAgentStream(conn net.Conn, streamer applications.AgentStreamer, in applications.AgentTurnRequest) {
+	defer conn.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
+	results := make(chan applications.AgentToolResult)
+	go func() {
+		defer cancel()
+		decoder := json.NewDecoder(conn)
+		for {
+			var result applications.AgentToolResult
+			if err := decoder.Decode(&result); err != nil {
+				return
+			}
+			select {
+			case results <- result:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	encoder := json.NewEncoder(conn)
+	turn, err := recovered(func() (applications.AgentTurn, error) {
+		return streamer.Stream(ctx, in, func(e applications.AgentStreamEvent) (applications.AgentToolResult, error) {
+			var zero applications.AgentToolResult
+			if err := encoder.Encode(streamFrame{Event: &e}); err != nil {
+				return zero, err
+			}
+			if e.Type != "tool_call" {
+				return zero, nil
+			}
+			select {
+			case r := <-results:
+				return r, nil
+			case <-ctx.Done():
+				return zero, ctx.Err()
+			}
+		})
+	})
+	reply := AgentTurnReply{Turn: turn}
+	setAgentError(&reply, err)
+	_ = encoder.Encode(streamFrame{Final: &reply})
+}
+
+func (c *agentTurnsClient) Stream(ctx context.Context, in applications.AgentTurnRequest, handler applications.AgentStreamHandler) (applications.AgentTurn, error) {
+	var zero applications.AgentTurn
+	if c.broker == nil || handler == nil {
+		return zero, applications.ErrAgentUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
+	var id uint32
+	if err := c.client.Call("Plugin.OpenStream", AgentStartArgs{in}, &id); err != nil {
+		return zero, err
+	}
+	conn, err := c.broker.Dial(id)
+	if err != nil {
+		return zero, err
+	}
+	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
+	decoder, encoder := json.NewDecoder(conn), json.NewEncoder(conn)
+	for {
+		var frame streamFrame
+		if err := decoder.Decode(&frame); err != nil {
+			if ctx.Err() != nil {
+				return zero, ctx.Err()
+			}
+			return zero, err
+		}
+		if f := frame.Final; f != nil {
+			if e := agentErrors[f.Code]; e != nil {
+				return f.Turn, e
+			}
+			if f.Error != "" {
+				return f.Turn, errors.New(f.Error)
+			}
+			return f.Turn, nil
+		}
+		if frame.Event == nil {
+			return zero, applications.ErrAgentUnavailable
+		}
+		result, err := handler(*frame.Event)
+		if err != nil {
+			return zero, err
+		}
+		if frame.Event.Type == "tool_call" {
+			if err := encoder.Encode(result); err != nil {
+				return zero, err
+			}
+		}
+	}
 }

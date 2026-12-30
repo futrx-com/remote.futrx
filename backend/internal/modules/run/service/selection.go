@@ -2,8 +2,11 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
@@ -20,6 +23,8 @@ type CLIModels interface {
 type CLIAccounts interface {
 	Usable(context.Context, harnessservice.ProviderID) map[string]string
 }
+
+var toolName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$`)
 
 // WithCLICatalog enables discovery and per-turn selection.
 func WithCLICatalog(models CLIModels, accounts CLIAccounts) Option {
@@ -42,7 +47,13 @@ func listChoices(s *Service, ctx context.Context, m chat.Meta, a Actor) ([]api.A
 		if len(accounts) == 0 {
 			continue
 		}
-		h := api.AgentHarness{Harness: string(p.Provider), Label: p.Label, Models: []api.AgentModel{}}
+		h := api.AgentHarness{Stream: true, Harness: string(p.Provider), Label: p.Label, Models: []api.AgentModel{}}
+		if s.harnessPolicy != nil {
+			if d, ok := s.harnessPolicy.Descriptor(h.Harness); ok {
+				h.SystemPrompt, h.ReplaceTools = d.Features.AppOverrides, d.Features.AppOverrides
+				h.CustomTools = d.Features.CustomTools
+			}
+		}
 		for _, key := range slices.Sorted(maps.Keys(accounts)) {
 			h.Accounts = append(h.Accounts, api.AgentAccount{ID: key, Label: accounts[key]})
 		}
@@ -70,7 +81,7 @@ func listChoices(s *Service, ctx context.Context, m chat.Meta, a Actor) ([]api.A
 // selectCLI validates the effective choices before admission. Switching
 // harnesses resets provider-specific defaults. The stored chat is untouched.
 func selectCLI(s *Service, ctx context.Context, in *StartInput) error {
-	if in.Selection == (api.AgentSelection{}) {
+	if in.Selection == (api.AgentSelection{}) && in.Overrides == nil {
 		return nil
 	}
 	m, err := s.store.Get(ctx, in.ChatID)
@@ -89,6 +100,14 @@ func selectCLI(s *Service, ctx context.Context, in *StartInput) error {
 		return err
 	}
 	in.applyCLI(&m)
+	if in.Overrides != nil {
+		if m.PrivateOwner == "" || m.PrivateOwner != in.Actor.Email || m.ApplicationInstanceID != in.ApplicationInstanceID || (!in.fromWorkspace && in.ApplicationInstanceID == "") {
+			return run.ErrCLIGrant
+		}
+		if err := validateOverrides(catalog, string(m.Provider), in.Overrides, in.Stream); err != nil {
+			return err
+		}
+	}
 	return validateSelection(catalog, m)
 }
 
@@ -115,4 +134,31 @@ func validateSelection(catalog []api.AgentHarness, m chat.Meta) error {
 		}
 	}
 	return run.ErrCLISelection
+}
+
+// validateOverrides rejects unsupported tools before any provider is invoked.
+// Functions are data only. Remote never executes an app-provided command.
+func validateOverrides(catalog []api.AgentHarness, provider string, o *api.AgentOverrides, stream bool) error {
+	if !slices.ContainsFunc(catalog, func(h api.AgentHarness) bool {
+		return h.Harness == provider && h.ReplaceTools && (o.SystemPrompt == "" || h.SystemPrompt) && (len(o.Tools) == 0 || h.CustomTools)
+	}) {
+		return run.ErrCLIOverrides
+	}
+	if len(o.Tools) > 0 && !stream {
+		return run.ErrCLIStreamRequired
+	}
+	if len(o.Tools) > 32 || len(o.SystemPrompt) > 32<<10 || strings.ContainsRune(o.SystemPrompt, 0) || (o.SystemPrompt != "" && strings.TrimSpace(o.SystemPrompt) == "") {
+		return run.ErrCLIOverrides
+	}
+	names := map[string]bool{}
+	total := 0
+	for _, tool := range o.Tools {
+		var schema struct{ Type string }
+		total += len(tool.Parameters) + len(tool.Description)
+		if !toolName.MatchString(tool.Name) || names[tool.Name] || strings.TrimSpace(tool.Description) == "" || total > 64<<10 || json.Unmarshal(tool.Parameters, &schema) != nil || schema.Type != "object" {
+			return run.ErrCLIOverrides
+		}
+		names[tool.Name] = true
+	}
+	return nil
 }

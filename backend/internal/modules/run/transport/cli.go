@@ -2,12 +2,15 @@
 package transport
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
+	"time"
 
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/run"
@@ -27,6 +30,7 @@ func (h *cli) handler() http.Handler {
 	mux.HandleFunc("GET "+run.CLIHistoryRoute, h.history)
 	mux.HandleFunc("GET "+run.CLICatalogRoute, h.catalog)
 	mux.HandleFunc("POST "+run.CLICompletionRoute, h.complete)
+	mux.HandleFunc("POST "+run.CLIToolResultRoute, h.toolResult)
 	return mux
 }
 
@@ -35,17 +39,58 @@ func (h *cli) complete(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	var in struct {
 		api.AgentSelection
-		ChatID string `json:"chatId"`
-		Prompt string `json:"prompt"`
+		ChatID       string          `json:"chatId"`
+		Prompt       string          `json:"prompt"`
+		Stream       bool            `json:"stream"`
+		SystemPrompt json.RawMessage `json:"systemPrompt"`
+		Tools        json.RawMessage `json:"tools"`
 	}
 	if !decodeCLI(w, r, 256<<10, &in) {
 		coretransport.SendErr(w, 400, "invalid JSON")
 		return
 	}
-	result, err := h.completions.Complete(r.Context(), h.projectID, in.ChatID, in.Prompt, in.AgentSelection)
+	var overrides *api.AgentOverrides
+	if in.SystemPrompt != nil || in.Tools != nil {
+		overrides = &api.AgentOverrides{}
+		if in.SystemPrompt != nil && (json.Unmarshal(in.SystemPrompt, &overrides.SystemPrompt) != nil || overrides.SystemPrompt == "") {
+			coretransport.SendErr(w, 400, "expected a nonempty systemPrompt")
+			return
+		}
+		if in.Tools != nil {
+			decoder := json.NewDecoder(bytes.NewReader(in.Tools))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&overrides.Tools) != nil || overrides.Tools == nil {
+				coretransport.SendErr(w, 400, "expected a tools array")
+				return
+			}
+		}
+	}
+	var write func(api.AgentStreamEvent) error
+	started := false
+	if in.Stream {
+		write = func(e api.AgentStreamEvent) error {
+			if !started {
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.Header().Set("X-Accel-Buffering", "no")
+				started = true
+			}
+			return sendFrame(w, e)
+		}
+	}
+	result, err := h.completions.Complete(r.Context(), h.projectID, in.ChatID, in.Prompt, in.AgentSelection, overrides, write)
+	if started {
+		if err != nil {
+			_ = sendFrame(w, api.AgentStreamEvent{Type: "error", Text: "CLI turn failed"})
+		} else {
+			_ = sendFrame(w, api.AgentStreamEvent{Type: "done", ChatID: string(result.ChatID), TurnID: result.TurnID})
+		}
+		return
+	}
 	switch {
 	case err == nil:
 		coretransport.SendJSON(w, 200, result)
+	case errors.Is(err, run.ErrCLIOverrides), errors.Is(err, run.ErrCLIStreamRequired):
+		coretransport.SendErr(w, 400, err.Error())
 	case errors.Is(err, run.ErrCLISelection):
 		coretransport.SendErr(w, 400, run.ErrCLISelection.Error())
 	case errors.Is(err, run.ErrCLIInput):
@@ -105,4 +150,36 @@ func (h *cli) history(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	coretransport.SendJSON(w, 200, page)
+}
+
+// sendFrame flushes a single SSE message and bounds stalled writes.
+func sendFrame(w http.ResponseWriter, e api.AgentStreamEvent) error {
+	c := http.NewResponseController(w)
+	_ = c.SetWriteDeadline(time.Now().Add(run.CLIHeaderTimeout))
+	defer c.SetWriteDeadline(time.Time{})
+	data, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	if _, err = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", e.Type, data); err != nil {
+		return err
+	}
+	return c.Flush()
+}
+
+// toolResult delivers one backend's reply to a pending function call.
+func (h *cli) toolResult(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		CallID string `json:"callId"`
+		api.AgentToolResult
+	}
+	if !decodeCLI(w, r, 512<<10, &in) || in.CallID == "" || len(in.Output) > 64<<10 {
+		coretransport.SendErr(w, 400, "invalid tool result")
+		return
+	}
+	if err := h.completions.ToolResult(r.Context(), h.projectID, in.CallID, in.AgentToolResult); err != nil {
+		coretransport.SendErr(w, 403, "tool call unavailable")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

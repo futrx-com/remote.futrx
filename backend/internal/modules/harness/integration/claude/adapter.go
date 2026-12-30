@@ -62,7 +62,20 @@ func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Launch
 	if budget, ok := run.Options.Number(adapter.StandardMaxBudgetUSD); ok {
 		args = append(args, "--max-budget-usd", strconv.FormatFloat(budget, 'f', -1, 64))
 	}
-	if instructions != "" {
+	if o := req.Overrides; o != nil {
+		if req.ResumeID != "" || req.Fork || req.ExportsContext() {
+			return adapter.LaunchSpec{}, adapter.ErrInvalidInput
+		}
+		args = append(args, "--safe-mode", "--no-session-persistence", "--disable-slash-commands", "--tools", "", "--strict-mcp-config", "--setting-sources", "")
+		if o.SystemPrompt != "" {
+			spec.TempFiles = []adapter.TempFile{{Name: instructionsFile, Content: []byte(o.SystemPrompt)}}
+			args = append(args, "--system-prompt-file", at.TempDir+"/"+instructionsFile)
+		}
+		if len(o.Tools) > 0 {
+			args = append(args, "--input-format", "stream-json", "--mcp-config", `{"mcpServers":{"app":{"type":"sdk","name":"app"}}}`, "--allowedTools", "mcp__app")
+			spec.Env = append(spec.Env, "ENABLE_TOOL_SEARCH=false")
+		}
+	} else if instructions != "" {
 		spec.TempFiles = []adapter.TempFile{{Name: instructionsFile, Content: []byte(instructions)}}
 		args = append(args, "--append-system-prompt-file", at.TempDir+"/"+instructionsFile)
 	}

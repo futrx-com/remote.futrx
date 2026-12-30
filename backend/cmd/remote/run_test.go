@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,6 +19,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/run"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/modules/run/service"
@@ -36,7 +38,7 @@ func privateFixture(t *testing.T, f *chatRouteFixture, db chatservice.Database) 
 	if err := registry.Register(chatRouteCodex{f.agent}); err != nil {
 		t.Fatal(err)
 	}
-	engine := runservice.New(db, f.projects, hub, registry, runservice.WithSharedAdmissions(f.services.Prompt), runservice.WithCLICatalog(cliChoices{}, cliChoices{}))
+	engine := runservice.New(db, f.projects, hub, registry, runservice.WithSharedAdmissions(f.services.Prompt), runservice.WithCLICatalog(cliChoices{}, cliChoices{}), runservice.WithHarnessPolicy(cliChoices{}), runservice.WithProjectInstructions("default rules", nil))
 	chats := chatservice.New(db, chatRouteProjects{projects: f.projects}, hub, chatservice.WithAuthorizer(f.policy), chatservice.WithProviderPolicy(chatRouteProviders{}))
 	return runservice.NewPrivateChats(chats, engine), engine, hub
 }
@@ -194,6 +196,90 @@ func TestWorkspaceCLI(t *testing.T) {
 		}
 	}
 	history(id, 200)
+	// A tool result is necessary for the second delta, so buffering the
+	// response until completion would cause this test to time out.
+	for _, bad := range []string{`"tools":null`, `"systemPrompt":null`, `"systemPrompt":" "`, `"tools":[{}],"stream":true`, `"tools":[{"name":"lookup","description":"fn","parameters":{"type":"object"}}]`, `"tools":[],"harness":"other"`, `"tools":[],"harness":"unsupported"`, `"tools":[{"name":"lookup","description":"fn","parameters":{"type":"array"}}],"stream":true`} {
+		send(complete, `{"prompt":"invalid",`+bad+"}", 400)
+	}
+	customID := send(complete, `{"prompt":"begin","systemPrompt":"First","tools":[]}`, 200)
+	if req := f.agent.last; req.Overrides == nil || req.Overrides.SystemPrompt != "First" || req.Instructions.Text() != "" || req.RuntimeEnv != nil {
+		t.Fatalf("ambient defaults leaked: %+v", req)
+	}
+	stream := `{"prompt":"call","chatId":"` + customID + `","stream":true,"systemPrompt":"Second","tools":[{"name":"lookup","description":"look up order","parameters":{"type":"object"}}]}`
+	resp, err := client.Post("http://localhost"+complete, "application/json", strings.NewReader(stream))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "text/event-stream" {
+		t.Fatal(resp.Status)
+	}
+	scanner := bufio.NewScanner(resp.Body)
+	var kinds, output, call string
+	for scanner.Scan() {
+		line := scanner.Text()
+		if !strings.HasPrefix(line, "data: ") {
+			continue
+		}
+		var frame api.AgentStreamEvent
+		if err := json.Unmarshal([]byte(line[6:]), &frame); err != nil {
+			t.Fatal(err)
+		}
+		kinds += frame.Type + " "
+		output += frame.Text
+		if frame.Type == "tool_call" {
+			if frame.Name != "lookup" || len(frame.CallID) != 32 || string(frame.Arguments) != `{"id":7}` {
+				t.Fatalf("bad call %s", line)
+			}
+			call = `{"callId":"` + frame.CallID + `","output":"ok"}`
+			send(run.CLIToolResultRoute, `{"callId":"unknown","output":"fake"}`, 403)
+			send(run.CLIToolResultRoute, call, 204)
+			send(run.CLIToolResultRoute, call, 403)
+		}
+	}
+	if scanner.Err() != nil || output != "beforeafter" || kinds != "start delta tool_call delta done " {
+		t.Fatalf("events=%q text=%q err=%v", kinds, output, scanner.Err())
+	}
+	if req := f.agent.last; req.ResumeID != "" || req.Overrides.SystemPrompt != "Second" || !strings.Contains(req.Prompt, "begin") || strings.Contains(req.Prompt, "First") || strings.Count(req.Prompt, "call") != 1 {
+		t.Fatalf("wrong continuation: %+v", req)
+	}
+	send(complete, `{"prompt":"again","chatId":"`+customID+`"}`, 200)
+	if f.agent.last.Overrides != nil || !strings.Contains(f.agent.last.Instructions.Text(), "default rules") {
+		t.Fatal("turn leaked into defaults")
+	}
+	history(customID, 200)
+	// Breaking the stream while a tool call is outstanding revokes the reply
+	// ID and cancels the exact provider run.
+	interrupted, err := client.Post("http://localhost"+complete, "application/json", strings.NewReader(stream))
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan := bufio.NewScanner(interrupted.Body)
+	stale := ""
+	for scan.Scan() {
+		if line := scan.Text(); strings.HasPrefix(line, "data: ") {
+			var e api.AgentStreamEvent
+			if err := json.Unmarshal([]byte(line[6:]), &e); err != nil {
+				t.Fatal(err)
+			}
+			if e.Type == "tool_call" {
+				stale = e.CallID
+				break
+			}
+		}
+	}
+	interrupted.Body.Close()
+	if stale == "" {
+		t.Fatal("no pending tool")
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for hub.IsRunning(chat.ID(customID)) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if hub.IsRunning(chat.ID(customID)) {
+		t.Fatal("disconnect did not cancel provider")
+	}
+	send(run.CLIToolResultRoute, `{"callId":"`+stale+`","output":"stale"}`, 403)
 	history("c0ffee02", 403)
 	if err := f.projects.AddAccess(system, alpha.ID, "other@example.com"); err != nil {
 		t.Fatal(err)
@@ -259,6 +345,29 @@ func TestAppChatIsolation(t *testing.T) {
 	}
 	if result := <-h.Done; result.Err != nil || result.Output != "pong" {
 		t.Fatalf("private turn: %v", result.Err)
+	}
+	input := runservice.StartInput{Selection: api.AgentSelection{Harness: "claude"}, ChatID: other.ID, Actor: actor, Prompt: "lookup", ApplicationInstanceID: "first", Stream: true, Overrides: &api.AgentOverrides{SystemPrompt: "Only look up orders.", Tools: []api.AgentTool{{Name: "lookup", Description: "search", Parameters: json.RawMessage(`{"type":"object"}`)}}}}
+	if _, err := engine.Start(input, nil); !errors.Is(err, run.ErrCLIGrant) {
+		t.Fatalf("installation mismatch allowed: %v", err)
+	}
+	input.ApplicationInstanceID = "second"
+	live, err := engine.Start(input, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var text string
+	err = live.Pump(ctx, func(e api.AgentStreamEvent) (api.AgentToolResult, error) {
+		text += e.Text
+		if e.Type == "tool_call" && e.Name == "lookup" {
+			return api.AgentToolResult{Output: "ok"}, nil
+		}
+		return api.AgentToolResult{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result := <-live.Done; result.Err != nil || result.Output != "beforeafter" || result.Output != text {
+		t.Fatalf("installed app stream: %+v text=%s", result, text)
 	}
 	if _, err := futrx.Get(ctx, m.ID); !errors.Is(err, chat.ErrNotFound) {
 		t.Fatal("installed chat reached Futrx app store")
@@ -364,5 +473,11 @@ func (cliChoices) Usable(context.Context, harnessservice.ProviderID) map[string]
 	return map[string]string{"default": "Default", "work": "Work"}
 }
 func (cliChoices) ListAuthorized(context.Context, string) ([]harnessservice.Capabilities, error) {
-	return []harnessservice.Capabilities{{Provider: "claude", Models: []harnessservice.ModelCapability{{ID: "test", ReasoningEfforts: []harnessservice.CapabilityOption{{Value: "high"}}}, {ID: "private", Hidden: true}}}}, nil
+	return []harnessservice.Capabilities{{Provider: "claude", Models: []harnessservice.ModelCapability{{ID: "test", ReasoningEfforts: []harnessservice.CapabilityOption{{Value: "high"}}}, {ID: "private", Hidden: true}}}, {Provider: "unsupported"}}, nil
 }
+
+// Descriptor enables replacement only for the test Claude harness.
+func (cliChoices) Descriptor(provider string) (harnessmodule.Descriptor, bool) {
+	return harnessmodule.Descriptor{Features: harnessmodule.Features{AppOverrides: provider == "claude", CustomTools: provider == "claude", Sessions: harnessmodule.SessionSupport{Resume: true}}}, true
+}
+func (cliChoices) SupportsScope(string, harnessmodule.ExecutionScope) bool { return true }

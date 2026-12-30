@@ -69,6 +69,7 @@ const (
 	CLIHistoryRoute      = "/api/cli/chats/{id}"
 	CLICatalogRoute      = "/api/cli/catalog"
 	CLICompletionRoute   = "/api/cli/complete"
+	CLIToolResultRoute   = "/api/cli/tool-result"
 	CLIHeaderTimeout     = 10 * time.Second
 	CLICompletionTimeout = 5 * time.Minute
 )

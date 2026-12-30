@@ -287,6 +287,21 @@ func (a *chatRouteAgent) Run(ctx context.Context, req harnessservice.RunRequest,
 	if req.TrackInputAcceptance {
 		emit(harnessservice.Event{Type: harnessservice.EventInputAccepted, Status: "ack"})
 	}
+	if req.Overrides != nil && len(req.Overrides.Tools) > 0 {
+		emit(harnessservice.Event{Type: harnessservice.EventAssistantTextDelta, Text: "before<notification_summary>private</notification_summary>"})
+		emit(harnessservice.Event{Type: harnessservice.EventInteractionRequest, ToolName: "app/tool", InteractionID: "native", Input: json.RawMessage(`{"name":"lookup","arguments":{"id":7}}`)})
+		select {
+		case answer := <-req.InteractionResponses:
+			if answer.ID != "native" || string(answer.Result) != `{"output":"ok"}` {
+				return errors.New("bad result")
+			}
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		emit(harnessservice.Event{Type: harnessservice.EventAssistantTextDelta, Text: "after"})
+		emit(harnessservice.Event{Type: harnessservice.EventRunCompleted})
+		return nil
+	}
 	if strings.Contains(req.Prompt, "wait") {
 		for {
 			select {

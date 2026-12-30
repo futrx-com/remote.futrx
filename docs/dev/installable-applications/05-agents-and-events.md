@@ -28,7 +28,7 @@ func main() {
 > [!WARNING]
 > **Check the provider’s terms before enabling agent turns.** Routing multiple users through one personal subscription can violate those terms, even when each person signs in to Remote separately. [Review provider policies](../agents/cli-api.md#account-sharing-and-provider-terms) and confirm that your plan permits this use.
 
-Use `applications.AgentCatalog` to discover choices and `AgentTurnRequest.AgentSelection` to override the harness, model, reasoning effort and account per turn. See [CLI access](../agents/cli-api.md) for execution permissions and the HTTP API for Futrx apps.
+Use `applications.AgentCatalog` to discover choices and `AgentTurnRequest.AgentSelection` to override the harness, model, reasoning effort and account per turn. Use [AgentStreamer and AgentOverrides](../agents/cli-api.md#stream-replies-and-replace-the-agent-configuration) for live text, custom instructions and app-defined functions. See [CLI access](../agents/cli-api.md) for execution permissions and the HTTP API for Futrx apps.
 
 Project apps can omit `ChatID` to create a private conversation. Pass the returned `turn.ChatID` on subsequent calls. The installation and user own the conversation, and your application displays it. Remote keeps it out of its chat UI, search and chat notifications. An existing Remote chat ID supplies initial settings only. Use `Request.Caller.Email` for the initiating user.
 

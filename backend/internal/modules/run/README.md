@@ -66,11 +66,13 @@ pending answers are kept in memory and end with the process.
 ## Routes
 
 `transport.Sockets` serves Futrx apps through `GET /api/cli/catalog`,
-`POST /api/cli/complete` and `GET /api/cli/chats/{id}`
+`POST /api/cli/complete`, `POST /api/cli/tool-result` and `GET /api/cli/chats/{id}`
 only on the project workspace Unix socket. The listener supplies the project
 ID. `service.Completions` requires one registered member and checks chat scope
 before passing a request to `Service.Start`. These turns do not receive
-application tool credentials. See the [CLI guide](../../../../docs/dev/agents/cli-api.md)
+application tool credentials. Optional streaming sends assistant text and
+app-defined function calls. A replacement configuration uses a fresh CLI
+session with visible history and no built-in tools. See the [CLI guide](../../../../docs/dev/agents/cli-api.md)
 for examples and the trust boundary.
 
 The chat WebSocket, `/ws/chat/{id}`, is still served by

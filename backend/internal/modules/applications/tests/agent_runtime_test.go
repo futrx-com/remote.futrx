@@ -446,3 +446,33 @@ func TestPrivateAgentTurns(t *testing.T) {
 	}
 	f.prompts.finish(1, runservice.RunResult{Output: "done"})
 }
+
+func TestAgentOverrideRetry(t *testing.T) {
+	f := svcNewRuntimeFixture(t)
+	app := f.service(t).AgentTurnsForInstance("reminders")
+	in := svcAgentInput("custom")
+	in.Overrides = &api.AgentOverrides{SystemPrompt: "custom"}
+	if _, err := app.Start(in); err != nil {
+		t.Fatal(err)
+	}
+	f.prompts.finish(0, runservice.RunResult{Output: "done"})
+	svcEventually(t, func() bool {
+		turn, err := app.Read(api.AgentTurnQuery{RequestID: in.RequestID})
+		return err == nil && turn.Status == "succeeded"
+	})
+	turn, err := app.(api.AgentStreamer).Stream(t.Context(), in, func(api.AgentStreamEvent) (api.AgentToolResult, error) {
+		t.Fatal("duplicate request replayed the stream")
+		return api.AgentToolResult{}, nil
+	})
+	if err != nil || turn.Output != "done" {
+		t.Fatal(turn, err)
+	}
+	in.Overrides.SystemPrompt = "changed"
+	if _, err := app.Start(in); !errors.Is(err, api.ErrAgentRequestChanged) {
+		t.Fatal(err)
+	}
+	in.Overrides = nil
+	if _, err := app.Start(in); !errors.Is(err, api.ErrAgentRequestChanged) {
+		t.Fatal(err)
+	}
+}

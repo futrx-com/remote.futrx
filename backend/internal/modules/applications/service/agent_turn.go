@@ -106,6 +106,13 @@ type instanceAgentTurns struct {
 	instanceID string
 }
 
+// liveTurn joins an admitted run to the original streaming caller.
+type liveTurn struct {
+	ctx      context.Context
+	handle   runservice.RunHandle
+	finished chan api.AgentTurn
+}
+
 // newAgentRuntime returns a runtime whose turns end with ctx.
 func newAgentRuntime(ctx context.Context, deps AgentDependencies, inv *inventory) *agentRuntime {
 	ctx, cancel := context.WithCancel(ctx)
@@ -191,7 +198,7 @@ func (r *agentRuntime) authorize(ctx context.Context, i applications.Instance, i
 }
 
 // start starts the turn in, or returns its receipt when it already ran.
-func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, error) {
+func (t *agentTurns) start(id string, in api.AgentTurnRequest, live *liveTurn) (api.AgentTurn, error) {
 	unlock, ok := t.inventory.locks.tryRLock(id)
 	if !ok {
 		return api.AgentTurn{}, api.ErrAgentBusy
@@ -209,6 +216,16 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 	}
 	in.OwnerEmail = strings.ToLower(strings.TrimSpace(in.OwnerEmail))
 	in.Context = bytes.Clone(in.Context)
+	if in.Overrides != nil {
+		data, err := json.Marshal(in.Overrides)
+		if err != nil || len(data) > 256<<10 {
+			return api.AgentTurn{}, run.ErrCLIOverrides
+		}
+		in.Overrides = new(api.AgentOverrides)
+		if err := json.Unmarshal(data, in.Overrides); err != nil {
+			return api.AgentTurn{}, err
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.ctx, 30*time.Second)
 	defer cancel()
 	i, err := t.installation(ctx, id)
@@ -273,9 +290,14 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 	if err := r.Turns.Put(ctx, id, record); err != nil {
 		return api.AgentTurn{}, err
 	}
+	parent := r.ctx
+	if live != nil {
+		parent = live.ctx
+	}
 	handle, err := r.Prompts.Start(runservice.StartInput{
+		Overrides: in.Overrides, Stream: live != nil,
 		Selection: in.AgentSelection,
-		ChatID:    conversation.ID, Prompt: in.Prompt, Actor: actor, ParentContext: r.ctx,
+		ChatID:    conversation.ID, Prompt: in.Prompt, Actor: actor, ParentContext: parent,
 		ApplicationInstanceID: id, ApplicationID: i.ApplicationID, ApplicationRequestID: in.RequestID, ApplicationContext: in.Context,
 	}, nil)
 	if err != nil {
@@ -290,7 +312,10 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 	record.Turn.TurnID = handle.TurnID
 	r.active[key] = record
 	r.wait.Add(1)
-	go r.await(id, key, record, handle)
+	if live != nil {
+		live.handle = handle
+	}
+	go r.await(id, key, record, handle, live)
 	// The pending receipt already fences restart recovery; retain admission if
 	// recording the provider's transcript identity fails after the turn started.
 	if err := r.Turns.Put(ctx, id, record); err != nil {
@@ -301,13 +326,18 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 
 // sameAgentRequest reports whether two requests are the same request.
 func sameAgentRequest(a, b api.AgentTurnRequest) bool {
-	return a.ProjectID == b.ProjectID && a.AgentSelection == b.AgentSelection && a.RequestID == b.RequestID && a.ChatID == b.ChatID && a.OwnerEmail == b.OwnerEmail && a.Prompt == b.Prompt && bytes.Equal(a.Context, b.Context)
+	left, _ := json.Marshal(a.Overrides)
+	right, _ := json.Marshal(b.Overrides)
+	return bytes.Equal(left, right) && a.ProjectID == b.ProjectID && a.AgentSelection == b.AgentSelection && a.RequestID == b.RequestID && a.ChatID == b.ChatID && a.OwnerEmail == b.OwnerEmail && a.Prompt == b.Prompt && bytes.Equal(a.Context, b.Context)
 }
 
 // await records how a started turn ended, retrying until the receipt is
 // written, the copy is uninstalled, or the runtime stops.
-func (r *agentRuntime) await(id string, key agentRequestKey, record applications.AgentTurnRecord, handle runservice.RunHandle) {
+func (r *agentRuntime) await(id string, key agentRequestKey, record applications.AgentTurnRecord, handle runservice.RunHandle, live *liveTurn) {
 	defer r.wait.Done()
+	if live != nil {
+		defer close(live.finished)
+	}
 	defer func() { r.mu.Lock(); delete(r.active, key); r.mu.Unlock() }()
 	select {
 	case <-r.ctx.Done():
@@ -330,8 +360,14 @@ func (r *agentRuntime) await(id string, key agentRequestKey, record applications
 				return
 			}
 			err := r.Turns.Put(r.ctx, id, record)
+			if err == nil {
+				r.active[key] = record
+			}
 			r.mu.Unlock()
 			if err == nil {
+				if live != nil {
+					live.finished <- record.Turn
+				}
 				return
 			}
 			select {
@@ -460,7 +496,7 @@ func (r *agentRuntime) close() {
 
 // Start starts an agent turn for the backend.
 func (a *instanceAgentTurns) Start(in api.AgentTurnRequest) (api.AgentTurn, error) {
-	return a.turns.start(a.instanceID, in)
+	return a.turns.start(a.instanceID, in, nil)
 }
 
 // Read returns one of the backend's turns.
@@ -499,4 +535,37 @@ func (a *instanceAgentTurns) Catalog(id, email string) ([]api.AgentHarness, erro
 		return nil, err
 	}
 	return r.Private.CatalogForScope(ctx, meta.ProjectID, actor)
+}
+
+// Stream delivers events after admission releases the installation locks.
+// Closing the client or the host cancels the provider and all pending calls.
+func (a *instanceAgentTurns) Stream(ctx context.Context, in api.AgentTurnRequest, handler api.AgentStreamHandler) (api.AgentTurn, error) {
+	r := a.turns.runtime
+	if r == nil || handler == nil {
+		return api.AgentTurn{}, api.ErrAgentUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, run.CLICompletionTimeout)
+	defer cancel()
+	stop := context.AfterFunc(r.ctx, cancel)
+	defer stop()
+	if err := ctx.Err(); err != nil {
+		return api.AgentTurn{}, err
+	}
+	live := &liveTurn{ctx: ctx, finished: make(chan api.AgentTurn, 1)}
+	turn, err := a.turns.start(a.instanceID, in, live)
+	if err != nil || live.handle.Done == nil {
+		return turn, err
+	}
+	if err = live.handle.Pump(ctx, handler); err != nil {
+		return turn, err
+	}
+	select {
+	case <-ctx.Done():
+		return turn, ctx.Err()
+	case result, ok := <-live.finished:
+		if !ok {
+			return turn, api.ErrAgentUnavailable
+		}
+		return result, nil
+	}
 }
