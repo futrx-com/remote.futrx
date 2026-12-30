@@ -1,4 +1,3 @@
-import { PROTECTED_SECRET_MIN_VALUE_LENGTH } from "@/modules/projects/constants/protectedSecret.ts";
 import type {
   ProtectedSecret,
   ProtectedSecretDraft,
@@ -19,7 +18,6 @@ class ProtectedSecretFormLogic {
       key: existing?.key ?? "",
       value: "",
       baseUrl: existing?.baseUrl ?? "",
-      outsideRuns: existing?.outsideRuns ?? false,
     };
   }
 
@@ -54,16 +52,13 @@ class ProtectedSecretFormLogic {
         return "The name can only have letters, numbers and _, and can't start with a number.";
       }
       if (takenKeys.includes(key)) {
-        return `${key} is already a protected secret. Edit it in the list instead.`;
+        return `${key} is already a secret. Edit it in the list instead.`;
       }
     }
     if (!draft.value && this.needsValue(draft, existing)) {
       return existing
         ? "Enter the value again, because the site changed."
         : "Enter the value.";
-    }
-    if (draft.value && draft.value.length < PROTECTED_SECRET_MIN_VALUE_LENGTH) {
-      return `The value must have at least ${PROTECTED_SECRET_MIN_VALUE_LENGTH} characters.`;
     }
     if (!SITE.test(this.site(draft))) {
       return "Enter the site's https address, such as api.example.com.";
@@ -76,7 +71,6 @@ class ProtectedSecretFormLogic {
     return {
       ...(draft.value ? { value: draft.value } : {}),
       baseUrl: this.site(draft),
-      outsideRuns: draft.outsideRuns,
     };
   }
 

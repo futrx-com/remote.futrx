@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	"log"
-	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -803,7 +802,7 @@ func (p *provider) prepareProject(ctx context.Context, t *turn, at *adapter.Laun
 	t.target = harnessruntime.Target{Container: &harnessruntime.ContainerCommandSpec{
 		ContainerName:      prepared.ContainerName,
 		PrefixEnvironment:  p.containerPrefix(home, t.home != nil),
-		Secrets:            withSecretEnv(prepared.Secrets, t.req.SecretEnv),
+		Secrets:            prepared.Secrets,
 		ExcludedSecrets:    reservedVariables(p.manifest, p.method),
 		RuntimeEnvironment: t.req.RuntimeEnv,
 	}}
@@ -822,16 +821,6 @@ func (p *provider) prepareProject(ctx context.Context, t *turn, at *adapter.Laun
 	t.binary = p.binary
 	at.Scope, at.WorkDir, at.Home = adapter.ScopeProject, service.ProjectWorkspacePath, home
 	return nil
-}
-
-// withSecretEnv returns the project's secrets followed by the variables of its
-// protected ones, in name order. The later of two equal names wins.
-func withSecretEnv(secrets []service.ProjectSecret, variables map[string]string) []service.ProjectSecret {
-	out := slices.Clone(secrets)
-	for _, name := range slices.Sorted(maps.Keys(variables)) {
-		out = append(out, service.ProjectSecret{Key: name, Value: variables[name]})
-	}
-	return out
 }
 
 // prepareHost targets the CLI on the host, in the request's folder, in the
@@ -895,7 +884,7 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 	var options []StartOption
 	// A backend-issued application grant is scoped to one turn. Never
 	// retain it in a server shared with a different run.
-	if mux, ok := p.harness.(adapter.Multiplexer); ok && t.shared != nil && t.target.Container != nil && len(t.req.RuntimeEnv) == 0 && len(t.req.SecretEnv) == 0 && t.req.Overrides == nil {
+	if mux, ok := p.harness.(adapter.Multiplexer); ok && t.shared != nil && t.target.Container != nil && len(t.req.RuntimeEnv) == 0 && t.req.Overrides == nil {
 		client, err := t.shared.servers.connect(command, mux)
 		if err != nil {
 			return err

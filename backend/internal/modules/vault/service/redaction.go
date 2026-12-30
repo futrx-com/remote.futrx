@@ -76,8 +76,10 @@ func newRedactor(secret vault.Secret, value string) *redactor {
 	}
 	for _, form := range append(base64Forms(value), redactedForm{text: value}) {
 		// A broken escape just before the value, as in %5 before "e...", takes
-		// its first characters for its own. So they are not needed for a match.
-		form.text, form.before = form.text[vault.IgnoredPrefix:], form.before+vault.IgnoredPrefix
+		// its first characters for its own. So they are not needed for a match,
+		// as long as enough others are left to tell it from other text.
+		ignored := min(vault.IgnoredPrefix, max(0, len(form.text)-vault.MinSearched))
+		form.text, form.before = form.text[ignored:], form.before+ignored
 		drop := uint64(1)
 		for i := range len(form.text) {
 			form.hash = form.hash*r.base + uint64(form.text[i])
@@ -104,6 +106,9 @@ func base64Forms(value string) []redactedForm {
 		for before := range 3 {
 			encoded := encoding.EncodeToString([]byte(strings.Repeat(" ", before) + value))
 			start, end := (before*8+5)/6, (before+len(value))*8/6
+			if end-start < vault.MinBase64Searched {
+				continue
+			}
 			forms = append(forms, redactedForm{text: encoded[start:end], before: min(before, 1), after: len(encoded) - end})
 		}
 	}

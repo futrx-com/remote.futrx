@@ -420,7 +420,6 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		return serverServices{}, err
 	}
 	projectService.SetProtectedSecrets(vaultService)
-	promptService.SetProtectedSecrets(vaultService)
 	// The private channels share the engine, account checks and project
 	// admission. Only the public store has a notifying repository or a
 	// workspace subscriber. Use the channel's own store for native sessions.
@@ -445,7 +444,6 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			runservice.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
 			runservice.WithHomeDir(deps.Home), runservice.WithCompaction(compaction),
 			runservice.WithAudit(telemetry), runservice.WithUsageRecorder(telemetry))
-		engine.SetProtectedSecrets(vaultService)
 		return runservice.NewPrivateChats(service, engine), engine, nil
 	}
 	installedChats, installedRuns, err := private(deps.AppChats.Installed, installedHub)

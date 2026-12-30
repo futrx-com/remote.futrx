@@ -14,13 +14,10 @@ type Secret struct {
 	// BaseURL is the site, such as https://api.example.com/v1. Agents may make
 	// every request below it, and gateway paths are relative to it.
 	BaseURL string `json:"baseUrl"`
-	// AddressVariable names the variable agents get the gateway address in.
+	// AddressVariable names the variable with the gateway address.
 	AddressVariable string `json:"addressVariable"`
-	// OutsideRuns also lets the project's terminals, services and scripts use
-	// the secret, at an address that keeps working when no agent runs.
-	OutsideRuns bool   `json:"outsideRuns"`
-	UpdatedAt   int64  `json:"updatedAt"`
-	UpdatedBy   string `json:"updatedBy"`
+	UpdatedAt       int64  `json:"updatedAt"`
+	UpdatedBy       string `json:"updatedBy"`
 }
 
 // ProjectID identifies the project that owns a secret.

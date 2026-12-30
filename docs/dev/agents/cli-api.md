@@ -224,7 +224,7 @@ There is no list or search endpoint. Keep a mapping of your app's own threads to
 ### How Remote limits access
 
 - Remote checks the running project and its membership on each request. The project must have exactly one member and that person must still be registered. A shared container cannot prove which member started a process. For shared projects use the installed app SDK with an authenticated caller.
-- **Every process with access to the socket can use that member's permitted project CLI accounts.** Only run trusted code in the workspace. Remote applies the usual account checks and does not issue application tool credentials for socket turns. These turns can use a [protected secret](../../02-user-guide/01-projects.md#use-it-in-setupsh-terminals-and-services) only if **Also let terminals and services use it** is on. An account must still be connected and allowed by its provider.
+- **Every process with access to the socket can use that member's permitted project CLI accounts.** Only run trusted code in the workspace. Remote applies the usual account checks and does not issue application tool credentials for socket turns. These turns can use the project's [secrets](../../02-user-guide/01-projects.md#add-secrets). An account must still be connected and allowed by its provider.
 - Only a Futrx app conversation from this project and the same registered owner can be continued or read. Ordinary Remote chats, installed app chats and other projects are excluded. Request fields cannot select a user or project.
 - Remote closes the listener on container stop or removal and restores it after startup. Reconnect after a restart. No daily renewal is required.
 

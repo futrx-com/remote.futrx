@@ -326,22 +326,23 @@ func (r Response) forAgent(redactor *redactor, secret vault.Secret, requested *u
 	} {
 		delete(header, name)
 	}
-	// Only an address that is at the site itself: elsewhere the grant in the
-	// gateway's address would leave with the next request.
 	if location, err := requested.Parse(header.Get("Location")); err == nil && header.Get("Location") != "" {
-		target := location.String()
-		if rest, ok := strings.CutPrefix(target, secret.BaseURL+"/"); ok {
-			target = address + "/" + rest
-		}
-		header.Set("Location", target)
-	}
-	for i, link := range header["Link"] {
-		header["Link"][i] = strings.ReplaceAll(link, "<"+secret.BaseURL+"/", "<"+address+"/")
+		header.Set("Location", location.String())
 	}
 	for _, values := range header {
 		for i := range values {
 			values[i] = redactor.text(values[i])
 		}
+	}
+	// Only an address that is at the site itself: elsewhere the token in the
+	// gateway's address would leave with the next request. The gateway's comes
+	// after the search, which would break it if it contained a short value.
+	base := redactor.text(secret.BaseURL + "/")
+	if rest, ok := strings.CutPrefix(header.Get("Location"), base); ok {
+		header.Set("Location", address+"/"+rest)
+	}
+	for i, link := range header["Link"] {
+		header["Link"][i] = strings.ReplaceAll(link, "<"+base, "<"+address+"/")
 	}
 	return Response{Status: r.Status, Header: header, Body: redactor.reader(r.Body)}, nil
 }

@@ -39,7 +39,7 @@ func posted(t *testing.T, value, contentType, body string, chunked bool) (servic
 	input := newSecret()
 	input.Value = value
 	f.save(t, "API_TOKEN", input)
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	length := len(body)
 	if chunked {
 		length = -1
@@ -163,7 +163,7 @@ func TestTheValueIsPutIntoABodyInPieces(t *testing.T) {
 	} {
 		f := newFixture(t)
 		f.save(t, "API_TOKEN", newSecret())
-		_, token, _ := f.grant(t, member)
+		token := f.token(t)
 		if _, err := f.send(token, "API_TOKEN", "POST", "/x", withBody("text/plain", pieces, -1)); err != nil {
 			t.Fatal(err)
 		}
@@ -179,7 +179,7 @@ func TestABodyThatBreaksOffIsNotSentAsWhole(t *testing.T) {
 	}
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	_, err := f.send(token, "API_TOKEN", "POST", "/x", withBody("text/plain", broken(), 100))
 	wantError(t, "short", err, vault.ErrInvalidRequest)
 	if len(f.site.requests) != 0 {
@@ -197,7 +197,7 @@ func TestABodyThatBreaksOffIsNotSentAsWhole(t *testing.T) {
 func TestWhatGitSendsIsUnchanged(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "GIT_TOKEN", secretFor("https://git.example.com"))
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	body := "PACK " + strings.Replace(placeholder, "API", "GIT", 1)
 	for _, length := range []int{len(body), -1} {
 		if _, err := f.send(token, "GIT_TOKEN", "POST", "/o/r.git/git-receive-pack", withBody("application/x-git-receive-pack-request", strings.NewReader(body), length)); err != nil {

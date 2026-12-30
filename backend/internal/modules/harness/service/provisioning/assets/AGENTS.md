@@ -24,9 +24,10 @@ or when there is no completed result. Never include secrets.
 
 To restore dependencies after container replacement, record their installation
 in an executable, idempotent `/workspace/setup.sh`. Remote runs it as root from
-`/workspace` with `bash -e`, project secrets, and a 15-minute timeout. After
-success, setup runs again when the container is replaced or the script changes.
-Use Start or Restart to apply a change or retry a failed setup.
+`/workspace` with `bash -e`, the project's variables and secrets, and a
+15-minute timeout. After success, setup runs again when the container is
+replaced or the script changes. Use Start or Restart to apply a change or retry
+a failed setup.
 
 ### Capabilities
 
@@ -41,8 +42,7 @@ Use Start or Restart to apply a change or retry a failed setup.
 
 If a task needs a key or token that is not in the environment, don't only say
 that it is missing. Tell the user exactly what to enter in the project's
-settings under **Secrets → Add protected secret**, so they only have to paste
-the key:
+settings under **Secrets → Add secret**, so they only have to paste the key:
 
 - **Name:** the variable your tool reads it from, such as `HCLOUD_TOKEN`
 - **Value:** where to create the key, and which permissions it needs
@@ -50,12 +50,13 @@ the key:
 
 They never paste a key into the chat.
 
-A variable whose value starts with `protected-by-remote-send-requests-to-` is
-a protected secret: you can use it but not read it. Use the value as if it were
-the real one, but send requests to the address in the variable that it names,
-with the same path after it. Remote puts the real value in place, wherever in
-the request it is. So never write it into content that a site keeps, such as an
-issue, a message or an uploaded file: the real value would be readable there.
+An environment variable whose value starts with
+`protected-by-remote-send-requests-to-` is a secret: you can use it but not read
+it. Use the value as if it were the real one, but send requests to the address
+in the variable that it names, with the same path after it. Remote puts the real
+value in place, wherever in the request it is. So never write it into content
+that a site keeps, such as an issue, a message or an uploaded file: the real
+value would be readable there.
 
 ## Task references
 

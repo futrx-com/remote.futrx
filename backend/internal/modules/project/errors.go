@@ -8,12 +8,12 @@ var (
 	ErrNameAlreadyExists     = errors.New("project name already exists")
 	ErrInvalidID             = errors.New("invalid project id")
 	ErrNotFound              = errors.New("project not found")
-	ErrInvalidSecretKey      = errors.New("invalid secret key (must match [A-Za-z_][A-Za-z0-9_]*)")
+	ErrInvalidSecretKey      = errors.New("invalid name (must match [A-Za-z_][A-Za-z0-9_]*)")
 	ErrInvalidLimits         = errors.New("invalid container resource limits")
 	ErrSecretsUnavailable    = errors.New("secrets store is not configured")
-	// ErrSecretProtected keeps a plain secret from putting a value agents can
+	// ErrSecretProtected keeps a variable from putting a value agents can
 	// read next to the protected secret of the same name.
-	ErrSecretProtected = errors.New("a protected secret already uses this name; change it under Protected secrets")
+	ErrSecretProtected = errors.New("a secret already uses this name; change it under Secrets")
 	// ErrSharesUnavailable answers the shares route when the server runs
 	// without public preview links.
 	ErrSharesUnavailable = errors.New("share link store is not configured")

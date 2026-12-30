@@ -3,12 +3,12 @@
 Check names only with `[[ -v API_KEY ]]` or list them with `compgen -e`. Never inspect values, dump the environment or print `/workspace/.env`. Keep keys and gateway URLs out of logs and chat.
 
 - **Missing key** — [ask the user to add it](#ask-for-a-key).
-- **Plain secret** — let the tool read its environment variable.
-- **Protected secret** — use Remote's gateway as shown below.
+- **Variable** — let the tool read it from the environment.
+- **Secret** — you can use it but not read it. Go through Remote's gateway as shown below.
 
-## Protected secrets
+## Use a secret
 
-For a protected `API_KEY`, use both variables.
+A secret named `API_KEY` gives you two environment variables. Use both.
 
 - `$API_KEY_URL` is the gateway address. Append the endpoint path.
 - `$API_KEY` is a placeholder. Put it where the API expects the key.
@@ -23,18 +23,18 @@ Git, `hcloud` and `wrangler` usually work unchanged. If login fails, check the b
 
 ## Ask for a key
 
-Direct the user to **Project settings → Secrets → Add protected secret**. Never ask for the key in chat.
+Direct the user to **Project settings → Secrets → Add secret**. Never ask for the key in chat.
 
 - **Name** — give the exact variable, e.g. `HCLOUD_TOKEN`.
 - **Value** — link to key creation and specify the minimum permissions.
 - **Site** — give the API base URL including any fixed path, e.g. `api.hetzner.cloud/v1`. For GitHub, use `github.com` for Git and `api.github.com` for API calls.
 
-For SSH, database logins or local signing, request a test credential as a plain secret.
+For SSH, database logins or local signing, request a test credential as a variable.
 
 ## Setup and services
 
 Key changes take effect on the next agent run. A subshell won't refresh them.
 
-`setup.sh` uses the same variables. Never save a run's temporary URL.
+`setup.sh`, terminals and services can use every secret with the same two environment variables. The gateway URL works only inside this project's container.
 
-For services, ask the user to enable **Also let terminals and services use it**. Load `/workspace/.env` in the service (`EnvironmentFile=/workspace/.env` for systemd). Restart it after key changes.
+In a service, load `/workspace/.env` (`EnvironmentFile=/workspace/.env` for systemd). Restart it after key changes.

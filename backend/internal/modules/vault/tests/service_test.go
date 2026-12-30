@@ -17,11 +17,10 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
 )
 
-func TestARunGetsPlaceholdersAndTheSiteGetsTheValue(t *testing.T) {
+func TestTheContainerGetsPlaceholdersAndTheSiteGetsTheValue(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	variables, token, revoke := f.grant(t, member)
-	defer revoke()
+	variables, token := f.variables(t), f.token(t)
 
 	if variables["API_TOKEN"] != "protected-by-remote-send-requests-to-API_TOKEN_URL" ||
 		variables["API_TOKEN_URL"] != "https://remote.test/vault-gateway/"+token+"/API_TOKEN" || len(variables) != 2 {
@@ -88,7 +87,7 @@ func TestTheValueGoesWhereTheToolPutThePlaceholder(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
 			f.save(t, "API_TOKEN", secretFor(cmp.Or(tc.site, "https://api.example.com")))
-			_, token, _ := f.grant(t, member)
+			token := f.token(t)
 			if _, err := f.send(token, "API_TOKEN", cmp.Or(tc.method, "GET"), cmp.Or(tc.path, "/x"), func(r *service.Request) {
 				r.RawQuery = tc.query
 				for name, value := range tc.header {
@@ -125,7 +124,7 @@ func TestThePlaceholderIsRefusedInAHeaderThatStaysBehind(t *testing.T) {
 	} {
 		f := newFixture(t)
 		f.save(t, "API_TOKEN", newSecret())
-		_, token, _ := f.grant(t, member)
+		token := f.token(t)
 		_, err := f.send(token, "API_TOKEN", "GET", "/x", func(r *service.Request) {
 			for name, value := range header {
 				r.Header.Set(name, value)
@@ -143,7 +142,7 @@ func TestThePlaceholderIsRefusedInAHeaderThatStaysBehind(t *testing.T) {
 func TestARequestWithItsOwnLoginKeepsIt(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	if _, err := f.send(token, "API_TOKEN", "POST", "/upload", func(r *service.Request) {
 		r.Header.Set("Authorization", "Bearer upload-token")
 	}); err != nil {
@@ -158,7 +157,7 @@ func TestARequestWithItsOwnLoginKeepsIt(t *testing.T) {
 func TestEveryRequestAtTheSiteIsAllowed(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	for _, method := range []string{"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE", "PROPFIND"} {
 		if _, err := f.send(token, "API_TOKEN", method, "/servers/1"); err != nil {
 			t.Errorf("%s = %v", method, err)
@@ -171,7 +170,7 @@ func TestEveryRequestAtTheSiteIsAllowed(t *testing.T) {
 func TestRequestsThatCouldLeaveTheSiteOrShowTheValueAreRefused(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	for _, tc := range []struct {
 		method, path string
 		want         error
@@ -200,22 +199,46 @@ func TestRequestsThatCouldLeaveTheSiteOrShowTheValueAreRefused(t *testing.T) {
 // What the agent writes around the placeholder must not make a parent folder
 // with the value either.
 func TestAValueInThePathStaysBelowTheSite(t *testing.T) {
-	f := newFixture(t)
-	input := newSecret()
-	input.Value = "./0123456789abcdef"
-	f.save(t, "API_TOKEN", input)
-	_, token, _ := f.grant(t, member)
-	_, err := f.send(token, "API_TOKEN", "GET", "/."+placeholder)
-	wantError(t, "parent folder", err, vault.ErrInvalidRequest)
-	if len(f.site.requests) != 0 {
-		t.Fatalf("the site got %s", f.site.last(t).URL)
+	for value, path := range map[string]string{"./0123456789abcdef": "/." + placeholder, "..": "/" + placeholder + "/keys", ".": "/." + placeholder} {
+		f := newFixture(t)
+		input := newSecret()
+		input.Value = value
+		f.save(t, "API_TOKEN", input)
+		_, err := f.send(f.token(t), "API_TOKEN", "GET", path)
+		wantError(t, value, err, vault.ErrInvalidRequest)
+		if len(f.site.requests) != 0 {
+			t.Fatalf("the site got %s", f.site.last(t).URL)
+		}
+	}
+}
+
+// Sites decide how long their keys are.
+func TestAValueMayHaveAnyLength(t *testing.T) {
+	for _, value := range []string{"7", "ab", "xyz", "1234", "hunter2", "Winter2026!", base64.StdEncoding.EncodeToString(randomBytes(30_000))} {
+		f := newFixture(t)
+		input := newSecret()
+		input.Value = value
+		f.save(t, "API_TOKEN", input)
+		f.site.answer = func(r service.UpstreamRequest) (service.Response, error) {
+			return respond(200, "["+r.Header.Get("X-Key")+"]", "X-Echo", r.Header.Get("X-Key")), nil
+		}
+		response, err := f.send(f.token(t), "API_TOKEN", "GET", "/", func(r *service.Request) { r.Header.Set("X-Key", placeholder) })
+		if err != nil {
+			t.Fatalf("%.12s: %v", value, err)
+		}
+		if got := f.site.last(t).Header.Get("X-Key"); got != value {
+			t.Errorf("%.12s: the site got %.60q", value, got)
+		}
+		if got := read(t, response); got != "["+placeholder+"]" || response.Header.Get("X-Echo") != placeholder {
+			t.Errorf("%.12s: the answer is %.90q, its header %.90q", value, got, response.Header.Get("X-Echo"))
+		}
 	}
 }
 
 func TestAgentHeadersThatCouldChangeTheRequestAreDropped(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	if _, err := f.send(token, "API_TOKEN", "GET", "/", func(r *service.Request) {
 		for name, value := range map[string]string{
 			"Connection": "Authorization, X-Custom", "X-Custom": "1", "Accept-Encoding": "br", "Cookie": "session=1",
@@ -233,81 +256,55 @@ func TestAgentHeadersThatCouldChangeTheRequestAreDropped(t *testing.T) {
 	}
 }
 
-func TestAGrantEndsWithItsRun(t *testing.T) {
+func TestAnUnknownAddressOrPlaceIsRefused(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	_, token, revoke := f.grant(t, member)
-	if _, err := f.send(token, "API_TOKEN", "GET", "/"); err != nil {
-		t.Fatal(err)
-	}
+	token := f.token(t)
 	_, err := f.send(token, "OTHER", "GET", "/")
 	wantError(t, "unknown key", err, vault.ErrNotFound)
 	_, err = f.send("wrong", "API_TOKEN", "GET", "/")
-	wantError(t, "unknown grant", err, vault.ErrInvalidGrant)
+	wantError(t, "unknown address", err, vault.ErrInvalidAddress)
 	for _, ip := range []string{"203.0.113.9", "2001:db8::1", "", "unknown"} {
-		_, err = f.send(token, "API_TOKEN", "GET", "/", func(r *service.Request) { r.ClientIP = ip })
-		wantError(t, "from "+ip, err, vault.ErrInvalidGrant)
+		_, err = f.send(token, "API_TOKEN", "GET", "/", from(ip))
+		wantError(t, "from "+ip, err, vault.ErrInvalidAddress)
 	}
-	revoke()
-	_, err = f.send(token, "API_TOKEN", "GET", "/")
-	wantError(t, "after the run", err, vault.ErrInvalidGrant)
-
-	_, token, _ = f.grant(t, member)
-	f.now = f.now.Add(vault.GrantTTL)
-	_, err = f.send(token, "API_TOKEN", "GET", "/")
-	wantError(t, "after four hours", err, vault.ErrInvalidGrant)
-}
-
-func TestLosingAccessOrTheSecretTakesEffectDuringARun(t *testing.T) {
-	f := newFixture(t)
-	f.save(t, "API_TOKEN", newSecret())
-	_, token, _ := f.grant(t, member)
-	_, adminToken, _ := f.grant(t, "admin@example.com")
-
-	f.directory.members[member] = false
-	_, err := f.send(token, "API_TOKEN", "GET", "/")
-	wantError(t, "removed member", err, vault.ErrAccess)
-	f.directory.members[member], f.directory.registered[member] = true, false
-	_, err = f.send(token, "API_TOKEN", "GET", "/")
-	wantError(t, "removed user", err, vault.ErrAccess)
-	if _, err := f.send(adminToken, "API_TOKEN", "GET", "/"); err != nil {
-		t.Fatalf("administrator: %v", err)
+	if len(f.site.requests) != 0 {
+		t.Fatalf("the site got %d requests", len(f.site.requests))
 	}
 	if err := f.Delete(context.Background(), projectID, "API_TOKEN"); err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.send(adminToken, "API_TOKEN", "GET", "/")
+	_, err = f.send(token, "API_TOKEN", "GET", "/")
 	wantError(t, "deleted secret", err, vault.ErrNotFound)
 }
 
-// A request that is still open when its run, or the secret it uses, ends must
-// end too. Otherwise an agent keeps a connection with the login for later.
-func TestRequestsInProgressEndWithTheirRunOrSecret(t *testing.T) {
+// A request that is still open when the secret it uses ends must end too.
+// Otherwise an agent keeps a connection with the login for later.
+func TestRequestsInProgressEndWithTheirSecret(t *testing.T) {
 	ctx := context.Background()
 	for name, tc := range map[string]struct {
-		stop func(f *fixture, revoke func())
+		stop func(f *fixture)
 		ends bool
 	}{
-		"run ended":      {func(_ *fixture, revoke func()) { revoke() }, true},
-		"secret deleted": {func(f *fixture, _ func()) { _ = f.Delete(ctx, projectID, "API_TOKEN") }, true},
-		"secret changed": {func(f *fixture, _ func()) {
+		"secret deleted": {func(f *fixture) { _ = f.Delete(ctx, projectID, "API_TOKEN") }, true},
+		"secret changed": {func(f *fixture) {
 			_, _ = f.Save(ctx, projectID, "API_TOKEN", newSecret(), member)
 		}, true},
-		"project deleted":      {func(f *fixture, _ func()) { _ = f.DeleteProject(ctx, projectID) }, true},
-		"other secret deleted": {func(f *fixture, _ func()) { _ = f.Delete(ctx, projectID, "OTHER") }, false},
+		"project deleted":      {func(f *fixture) { _ = f.DeleteProject(ctx, projectID) }, true},
+		"other secret deleted": {func(f *fixture) { _ = f.Delete(ctx, projectID, "OTHER") }, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
 			f.save(t, "API_TOKEN", newSecret())
 			f.save(t, "OTHER", newSecret())
-			_, token, revoke := f.grant(t, member)
+			token := f.token(t)
 			var request context.Context
 			f.site.started = func(ctx context.Context) { request = ctx }
 			response, err := f.send(token, "API_TOKEN", "POST", "/stream")
 			if err != nil || request.Err() != nil {
 				t.Fatalf("before: %v, %v", err, request.Err())
 			}
-			tc.stop(f, revoke)
+			tc.stop(f)
 			if ended := request.Err() != nil; ended != tc.ends {
 				t.Fatalf("ended = %v, want %v", ended, tc.ends)
 			}
@@ -320,28 +317,28 @@ func TestRequestsInProgressEndWithTheirRunOrSecret(t *testing.T) {
 
 // An agent must neither fill the log with refusals nor use them up to hide
 // what it changes afterwards.
-func TestOneRunCanNeitherFillNorBlindTheAuditLog(t *testing.T) {
+func TestOneProjectCanNeitherFillNorBlindTheAuditLog(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	_, token, _ := f.grant(t, member)
-	for i := range vault.MaxRefusalsRecorded + 50 {
+	token := f.token(t)
+	for i := range vault.MaxRefusalsPerDay + 50 {
 		key := "API_TOKEN"
 		if i%2 == 0 {
 			key = "UNKNOWN"
 		}
 		_, _ = f.send(token, key, "TRACE", "/refused")
 	}
-	if got := f.audit.count(coreaudit.ActionProjectProtectedSecretRefuse); got != vault.MaxRefusalsRecorded {
-		t.Fatalf("recorded %d refusals, want %d", got, vault.MaxRefusalsRecorded)
+	if got := f.audit.count(coreaudit.ActionProjectProtectedSecretRefuse); got != vault.MaxRefusalsPerDay {
+		t.Fatalf("recorded %d refusals, want %d", got, vault.MaxRefusalsPerDay)
 	}
 	f.audit.entries = nil
-	for range vault.MaxChangesPerRun {
+	for range vault.MaxChangesPerDay {
 		if _, err := f.send(token, "API_TOKEN", "DELETE", "/servers/1"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := f.audit.count(coreaudit.ActionProjectProtectedSecretUse); got != vault.MaxChangesPerRun {
-		t.Fatalf("recorded %d changes, want %d", got, vault.MaxChangesPerRun)
+	if got := f.audit.count(coreaudit.ActionProjectProtectedSecretUse); got != vault.MaxChangesPerDay {
+		t.Fatalf("recorded %d changes, want %d", got, vault.MaxChangesPerDay)
 	}
 	sent := len(f.site.requests)
 	_, err := f.send(token, "API_TOKEN", "DELETE", "/servers/1")
@@ -352,13 +349,17 @@ func TestOneRunCanNeitherFillNorBlindTheAuditLog(t *testing.T) {
 	if _, err := f.send(token, "API_TOKEN", "GET", "/servers"); err != nil {
 		t.Fatalf("reading after that: %v", err)
 	}
+	f.now = f.now.Add(vault.CounterWindow)
+	if _, err := f.send(token, "API_TOKEN", "DELETE", "/servers/1"); err != nil {
+		t.Fatalf("the next day: %v", err)
+	}
 }
 
 // Some frameworks take the method from the query, so this may be a change.
 func TestAHiddenChangeIsRecordedEachTime(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	for range 3 {
 		if _, err := f.send(token, "API_TOKEN", "GET", "/posts/1", func(r *service.Request) { r.RawQuery = "_method=DELETE" }); err != nil {
 			t.Fatal(err)
@@ -375,7 +376,7 @@ func TestAChangeWithoutAnAnswerIsRecorded(t *testing.T) {
 	f.site.answer = func(service.UpstreamRequest) (service.Response, error) {
 		return service.Response{}, errors.New("reset")
 	}
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	_, _ = f.send(token, "API_TOKEN", "POST", "/orders")
 	if got := f.audit.count(coreaudit.ActionProjectProtectedSecretUse); got != 1 {
 		t.Fatalf("recorded %d, want the attempt", got)
@@ -385,24 +386,10 @@ func TestAChangeWithoutAnAnswerIsRecorded(t *testing.T) {
 func TestAGetWithABodyIsRefused(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	for _, length := range []int64{5, -1} {
 		_, err := f.send(token, "API_TOKEN", "GET", "/", func(r *service.Request) { r.ContentLength = length })
 		wantError(t, "GET with a body", err, vault.ErrInvalidRequest)
-	}
-}
-
-func TestRunsWithoutProtectedSecretsGetNothing(t *testing.T) {
-	f := newFixture(t)
-	if variables, revoke, err := f.GrantRun(context.Background(), projectID, member); variables != nil || revoke != nil || err != nil {
-		t.Fatalf("empty project = %v, %v", variables, err)
-	}
-	f.save(t, "API_TOKEN", newSecret())
-	if variables, _, err := f.GrantRun(context.Background(), projectID, ""); variables != nil || err != nil {
-		t.Fatalf("run without a user = %v, %v", variables, err)
-	}
-	if variables, _, err := f.GrantRun(context.Background(), "aaaaaaaaaaa2", member); variables != nil || err != nil {
-		t.Fatalf("other project = %v, %v", variables, err)
 	}
 }
 
@@ -417,7 +404,7 @@ func TestTheValueMustBeEnteredAgainToSendItElsewhere(t *testing.T) {
 	if saved := f.save(t, "API_TOKEN", keep); saved.BaseURL != "https://api.example.com/v1" {
 		t.Fatalf("saved = %+v", saved)
 	}
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	if _, err := f.send(token, "API_TOKEN", "POST", "/servers"); err != nil || f.site.last(t).Header.Get("Authorization") != "Bearer "+secret {
 		t.Fatalf("kept value was not used: %v", err)
 	}
@@ -461,7 +448,7 @@ func TestInvalidInputIsRefused(t *testing.T) {
 		"query in site":    {"KEY", func(in *service.Input) { in.BaseURL = "https://api.example.com/?a" }, vault.ErrInvalidSite},
 		"parent in site":   {"KEY", func(in *service.Input) { in.BaseURL = "https://api.example.com/a/../b" }, vault.ErrInvalidSite},
 		"no host":          {"KEY", func(in *service.Input) { in.BaseURL = "https:///x" }, vault.ErrInvalidSite},
-		"short value":      {"KEY", func(in *service.Input) { in.Value = "Winter2026!" }, vault.ErrInvalidValue},
+		"spaces around it": {"KEY", func(in *service.Input) { in.Value = " value" }, vault.ErrInvalidValue},
 		"non-ASCII value":  {"KEY", func(in *service.Input) { in.Value = "pässwörd-pässwörd" }, vault.ErrInvalidValue},
 		"multi-line value": {"KEY", func(in *service.Input) { in.Value = "first line\nsecond line" }, vault.ErrInvalidValue},
 	} {
@@ -492,7 +479,7 @@ func TestManagingNeedsPermission(t *testing.T) {
 func TestTheAuditLogTellsWhatHappenedWithoutTheValue(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	for range 3 {
 		if _, err := f.send(token, "API_TOKEN", "GET", "/list"); err != nil {
 			t.Fatal(err)
@@ -510,7 +497,7 @@ func TestTheAuditLogTellsWhatHappenedWithoutTheValue(t *testing.T) {
 	if last.Target.Type != coreaudit.TargetSecret || last.Target.ID != "API_TOKEN" || last.Target.Name != "API_TOKEN · POST /create" {
 		t.Fatalf("target = %+v", last.Target)
 	}
-	if last.Actor.Email != member || last.ProjectID != string(projectID) || last.Meta["path"] != "/create" || last.Meta["status"] != 200 {
+	if last.ProjectID != string(projectID) || last.Meta["path"] != "/create" || last.Meta["status"] != 200 {
 		t.Fatalf("entry = %+v", last)
 	}
 }
@@ -518,7 +505,7 @@ func TestTheAuditLogTellsWhatHappenedWithoutTheValue(t *testing.T) {
 func TestTheAuditLogKeepsThePlaceholder(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
-	_, token, _ := f.grant(t, member)
+	token := f.token(t)
 	if _, err := f.send(token, "API_TOKEN", "POST", "/bot"+placeholder+"/send", func(r *service.Request) {
 		r.RawQuery = placeholder + "=1&key=" + placeholder
 	}); err != nil {
@@ -549,19 +536,13 @@ func TestValuesAreEncryptedAndBoundToTheirDestination(t *testing.T) {
 		}
 	}
 
-	reopened := f.open(t)
-	variables, _, err := reopened.GrantRun(context.Background(), projectID, member)
-	if err != nil || len(variables) != 2 {
-		t.Fatalf("after a restart: %v, %v", variables, err)
-	}
-
+	token := f.token(t)
 	send := func(vaultService *service.Service) error {
 		f.Service = vaultService
-		_, token, _ := f.grant(t, member)
 		_, err := f.send(token, "API_TOKEN", "GET", "/")
 		return err
 	}
-	if err := send(reopened); err != nil {
+	if err := send(f.open(t)); err != nil {
 		t.Fatalf("after a restart: %v", err)
 	}
 	// Someone who can edit the file, but not read the key, cannot redirect it.
@@ -609,7 +590,7 @@ func TestGitRemotesGoThroughTheGateway(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "GIT_TOKEN", secretFor("https://github.com/owner"))
 	f.save(t, "API_TOKEN", newSecret())
-	variables, _, _ := f.grant(t, member)
+	variables := f.variables(t)
 	want := map[string]string{
 		"GIT_CONFIG_COUNT":   "3",
 		"GIT_CONFIG_KEY_0":   "url." + variables["GIT_TOKEN_URL"] + "/.insteadOf",

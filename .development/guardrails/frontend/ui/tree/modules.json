@@ -404,6 +404,7 @@
     "project-containers/ProtectedSecretsSection": {
       "imports": [
         "ProjectContainerPrimitives",
+        "ProjectSettingsPanels",
         "ProtectedSecretForm",
         "RemoveButton",
         "EmptyState"

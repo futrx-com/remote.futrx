@@ -51,12 +51,9 @@ type ProtectedSecrets interface {
 	// Protects reports whether the project's protected secrets use the
 	// variable key.
 	Protects(ctx context.Context, id project.ID, key string) (bool, error)
-	// Environment returns the variables that let the project's terminals and
-	// services use the protected secrets that allow it. No value is in them.
+	// Environment returns the variables that let everything in the project's
+	// container use the protected secrets. No value is in them.
 	Environment(ctx context.Context, id project.ID) (map[string]string, error)
-	// GrantSetup returns the variables that let the setup script use every
-	// protected secret, until the returned function is called.
-	GrantSetup(ctx context.Context, id project.ID) (map[string]string, func(), error)
 	// Postpone has RefreshEnvironment called later for a project whose
 	// container is without its current variables.
 	Postpone(id project.ID)
@@ -248,6 +245,13 @@ func (s *Service) listSecrets(ctx context.Context, id project.ID) ([]project.Sec
 		return nil, err
 	}
 	return s.secrets.list(ctx, id)
+}
+
+// ProtectedEnvironment returns the variables of the project's protected
+// secrets for an agent run. The run goes on without them when the vault cannot
+// be read.
+func (s *Service) ProtectedEnvironment(ctx context.Context, id project.ID) map[string]string {
+	return s.secrets.protectedEnvironment(ctx, id)
 }
 
 // HasSecret reports whether the project has an environment variable named

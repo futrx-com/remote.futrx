@@ -55,31 +55,32 @@ Only admins can delete a project. This can't be undone.
 
 Remote removes the container, the project's files, its settings and its chats.
 
-## Add secrets
+The **Secrets** tab has two kinds of values:
 
-Secrets are environment variables, such as API keys, for the agents in a project.
+- **Variables** can be read by agents. Use them for settings, such as `LOG_LEVEL`.
+- **Secrets** are protected from agents, which can use them but not read them. Use them for API keys and tokens.
+
+## Add variables
 
 1. Open the **Secrets** tab.
-2. Enter a name, such as `STRIPE_API_KEY`, and its value.
+2. Under **Variables**, enter a name, such as `LOG_LEVEL`, and its value.
 3. Select **Add**.
 
-Agents get the value on their next run. Remote also writes secrets to `/workspace/.env`. Every member and agent in the project can read them. To change one, select **edit** next to it.
+Agents get the value as an environment variable on their next run. Remote also writes variables to `/workspace/.env`. Every member and agent in the project can read them. To change one, select **edit** next to it.
 
-For a real login or API key, use a protected secret instead.
-
-## Protect a secret
+## Add secrets
 
 Remote keeps the key on the server. Your agent gets a placeholder and a private URL for Remote's gateway. The gateway adds the key when it calls the site you choose.
 
 **The agent can do anything the key allows.** For example, give it a read-only key to list servers without letting it delete them.
 
-1. Have the site generate a new key of at least 16 characters. Choose the fewest permissions you need.
-2. Open the **Secrets** tab and select **Add protected secret**.
+1. Have the site generate a new key. Choose the fewest permissions you need.
+2. Open the **Secrets** tab and select **Add secret**.
 3. Use the name your tool expects, such as `HCLOUD_TOKEN`. Paste the key into **Value**.
 4. In **Site**, enter the API address, including any fixed path, such as `api.hetzner.cloud/v1`. Your agent can tell you the name and site.
 5. Select **Save**.
 
-Agents can use the key on their next run. Remote won't display the saved value again. To change the site, enter the key again.
+Agents, terminals and services in the project can use the key at any time until you delete it. An agent that is already working gets it on its next run. Remote won't display the saved value again. To change the site, enter the key again.
 
 ### How the agent uses the key
 
@@ -99,19 +100,19 @@ sequenceDiagram
     G-->>T: Server list
 ```
 
-The gateway replaces any copies of the key it recognizes in the response headers and body. The site still receives the real key and can store or share it. [Choose a site you trust](../03-self-hosting/04-security.md#what-remote-doesnt-protect).
+The gateway replaces any copies of the key it recognizes in the response headers and body. With a very short key, such as `1234`, it also replaces other text that happens to be the same. The site still receives the real key and can store or share it. [Choose a site you trust](../03-self-hosting/04-security.md#what-remote-doesnt-protect).
 
 The gateway puts the key wherever the agent's tool put the placeholder: in the address, a header or the body. In content that the site keeps, such as an issue or an uploaded file, the placeholder becomes the real key too, and others can read it there.
 
 ### Use it in setup.sh, terminals and services
 
-`setup.sh` can use all protected secrets while it runs. In scripts, use the gateway URL, for example `curl "$API_KEY_URL/servers"`. A direct request to the site bypasses the gateway, so it gets no key from Remote. `hcloud` and `wrangler` pick up the gateway URL automatically.
+Everything in the project can use a secret: agents, `setup.sh`, terminals, services and agents started through the [CLI API](../dev/agents/cli-api.md). Remote writes the placeholder and the gateway URL to `/workspace/.env`. The URL works only inside this project's container.
 
-Turn on **Also let terminals and services use it** if a program needs access between runs. This also covers agents started through the [CLI API](../dev/agents/cli-api.md). Remote writes the placeholder and a lasting URL to `/workspace/.env`. That URL works only inside this project's container.
+In your own scripts, use the gateway URL, for example `curl "$API_KEY_URL/servers"`. A direct request to the site bypasses the gateway, so it gets no key from Remote. `hcloud` and `wrangler` pick up the gateway URL automatically.
 
-Remote rewrites `/workspace/.env` when you turn this on, as it does when you add a normal secret. Lines you added to that file yourself are lost.
+Remote rewrites `/workspace/.env` whenever you add, change or delete a variable or secret. Lines you added to that file yourself are lost.
 
-The Terminal app doesn't load your secrets by itself, neither these nor normal ones. Run `set -a; source /workspace/.env; set +a` in it first. Do that again, and restart your services, after you add or change such a secret.
+The Terminal app doesn't load your variables and secrets by itself. Run `set -a; source /workspace/.env; set +a` in it first. Do that again, and restart your services, after you add or change one.
 
 ### Use it for Git
 
@@ -122,12 +123,12 @@ A fine-grained token covers one owner. For a second owner, add another secret wi
 ### What doesn't work
 
 - The site must be on the public internet and use HTTPS.
-- A program that needs the real value itself, for example to sign something, can't use one. Give it a test value as a normal secret.
+- A program that needs the real value itself, for example to sign something, can't use one. Give it a test value as a variable.
 - SSH keys, database logins, WebSockets and downloads in parts aren't supported.
 
 ### Replace moved keys
 
-An update moves the keys Remote knows how to protect out of your project secrets, once, a few minutes after it finishes: the Hetzner Cloud and Cloudflare API tokens. They keep their name and may do everything they could before, also in terminals and services. All other secrets stay readable, because Remote doesn't know which site they are for. A Hetzner or Cloudflare token stays readable too if `setup.sh` calls that site directly, or if the project already sets the tool's address variable. If a project has two tokens for the same service, only the one its tool reads moves.
+An update moves the keys Remote knows how to protect from your variables to your secrets, once, a few minutes after it finishes: the Hetzner Cloud and Cloudflare API tokens. They keep their name and may do everything they could before. All other variables stay readable, because Remote doesn't know which site they are for. A Hetzner or Cloudflare token stays readable too if `setup.sh` calls that site directly, or if the project already sets the tool's address variable. If a project has two tokens for the same service, only the one its tool reads moves.
 
 Agents could read the moved keys before, so replace them. The sidebar lists them under **Replace your keys**:
 

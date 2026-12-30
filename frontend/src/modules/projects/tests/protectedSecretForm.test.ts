@@ -9,7 +9,6 @@ import { protectedSecretForm } from "@/modules/projects/services/protectedSecret
 const stored: ProtectedSecret = {
   key: "HETZNER_TOKEN",
   baseUrl: "https://api.hetzner.cloud/v1",
-  outsideRuns: true,
   updatedAt: 1,
   updatedBy: "owner@example.com",
 };
@@ -43,7 +42,6 @@ test("a name, a value and a site are enough", () => {
   assert.deepEqual(protectedSecretForm.input(draft), {
     value: "not-a-real-value",
     baseUrl: "https://api.example.com",
-    outsideRuns: false,
   });
 });
 
@@ -59,10 +57,8 @@ test("https:// may be left out, but no other scheme is accepted", () => {
   }
 });
 
-test("a new secret starts with an empty value, for agent runs only", () => {
-  const draft = protectedSecretForm.draft();
-  assert.equal(draft.value, "");
-  assert.equal(draft.outsideRuns, false);
+test("a new secret starts with an empty value", () => {
+  assert.equal(protectedSecretForm.draft().value, "");
 });
 
 test("editing starts from the stored secret with an empty value", () => {
@@ -70,7 +66,6 @@ test("editing starts from the stored secret with an empty value", () => {
     key: "HETZNER_TOKEN",
     value: "",
     baseUrl: "https://api.hetzner.cloud/v1",
-    outsideRuns: true,
   });
 });
 
@@ -81,7 +76,6 @@ test("saving an unchanged secret leaves the value out", () => {
   assert.equal("value" in input, false);
   assert.deepEqual(input, {
     baseUrl: stored.baseUrl,
-    outsideRuns: true,
   });
 });
 
@@ -90,7 +84,6 @@ test("the value is needed again once the site changed", () => {
     protectedSecretForm.needsValue(editDraft(overrides), stored);
 
   assert.equal(needsValue({}), false);
-  assert.equal(needsValue({ outsideRuns: false }), false);
   assert.equal(needsValue({ baseUrl: `${stored.baseUrl}/ ` }), false);
   assert.equal(needsValue({ baseUrl: "https://evil.example.com" }), true);
 
@@ -115,13 +108,11 @@ test("the request trims what was typed", () => {
       newDraft({
         key: " API_KEY ",
         baseUrl: " https://api.example.com/v1/ ",
-        outsideRuns: true,
       }),
     ),
     {
       value: "not-a-real-value",
       baseUrl: "https://api.example.com/v1",
-      outsideRuns: true,
     },
   );
 });
@@ -133,9 +124,9 @@ test("names what to fix in a new secret", () => {
   assert.match(problem({ key: " " }), /^Enter a name/);
   assert.match(problem({ key: "1KEY" }), /^The name can only/);
   assert.match(problem({ key: "MY-KEY" }), /^The name can only/);
-  assert.match(problem({ key: "TAKEN" }), /already a protected secret/);
+  assert.match(problem({ key: "TAKEN" }), /already a secret/);
   assert.match(problem({ value: "" }), /^Enter the value/);
-  assert.match(problem({ value: "short" }), /at least 16 characters/);
+  assert.equal(problem({ value: "7" }), "");
   for (const baseUrl of [
     "",
     "http://api.example.com",
@@ -159,7 +150,7 @@ test("refuses a pasted value of several lines, but not a trailing line break", (
 
 test("no problem text repeats the typed value", () => {
   const problem = protectedSecretForm.validate(
-    newDraft({ value: "abc-xyz" }),
+    newDraft({ value: "abc-xyz", baseUrl: "" }),
     [],
   );
   assert.ok(problem);

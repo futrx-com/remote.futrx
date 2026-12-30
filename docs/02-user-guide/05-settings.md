@@ -73,7 +73,7 @@ The built-in **member** role applies to every user who isn't an admin and has no
 
 ### Audit log
 
-See who signed in, changed projects, read secrets, ran agents and changed settings. Filter **Action** by `project.secret.protected.` to see which protected secrets were used, and for which requests. An entry without an actor comes from `setup.sh`, a terminal or a service. Filter by **Project ID**, **Actor**, **Action**, **From** and **To**, then select **Apply filters**. Use the export button to download the entries.
+See who signed in, changed projects, read secrets, ran agents and changed settings. Filter **Action** by `project.secret.protected.` to see which secrets were used, and for which requests. Those uses have no actor, because Remote knows only the project they came from. Filter by **Project ID**, **Actor**, **Action**, **From** and **To**, then select **Apply filters**. Use the export button to download the entries.
 
 ## Server
 

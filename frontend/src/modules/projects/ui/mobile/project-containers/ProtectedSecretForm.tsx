@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Button, Div, Input, Span } from "@/core/ui/mobile/Dom";
-import { Ico } from "@/core/ui/mobile/Ico";
 import { BTN_GHOST, BTN_PRIMARY } from "@/core/ui/mobile/buttonClasses.ts";
 import { useProtectedSecretForm } from "@/modules/projects/hooks/useProtectedSecretForm.ts";
 import type {
@@ -10,7 +9,6 @@ import type {
 
 const LABEL = "text-[11.5px] text-ink-300";
 const HINT = "text-[11px] leading-relaxed text-ink-400";
-const CODE = "font-mono text-[11px] text-ink-300";
 const INPUT =
   "w-full rounded border border-line bg-inset px-2.5 font-mono text-[13px] text-ink-50";
 /** Names and addresses are typed exactly, so no keyboard help. */
@@ -90,33 +88,6 @@ export function ProtectedSecretForm({
           className={`${INPUT} h-9`}
         />
       </Labelled>
-      <Button
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: draft.outsideRuns }}
-        onClick={() => change({ outsideRuns: !draft.outsideRuns })}
-        className="flex items-start gap-2"
-      >
-        <Div
-          className={`mt-0.5 h-4 w-4 items-center justify-center rounded border ${
-            draft.outsideRuns
-              ? "border-accent-blue bg-accent-blue"
-              : "border-line-strong"
-          }`}
-        >
-          {draft.outsideRuns && (
-            <Ico name="Check" className="h-3 w-3 text-on-accent" />
-          )}
-        </Div>
-        <Div className="flex-1 gap-0.5">
-          <Span className={LABEL}>Also let terminals and services use it</Span>
-          <Span className={HINT}>
-            Then anything in this project&apos;s container can use it at any
-            time, not only while an agent works.{" "}
-            <Span className={CODE}>setup.sh</Span> can always use it.
-          </Span>
-        </Div>
-      </Button>
-
       {!!form.error && (
         <Div
           accessibilityRole="alert"

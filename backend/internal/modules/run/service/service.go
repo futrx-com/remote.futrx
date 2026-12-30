@@ -13,7 +13,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -48,7 +47,6 @@ type Service struct {
 	harnesses           HarnessRegistry
 	harnessPolicy       HarnessPolicy
 	applicationTools    ApplicationToolIssuer
-	protectedSecrets    ProtectedSecrets
 	meter               meter
 	startGate           StartGate
 	interactions        interactionResponseRouter
@@ -114,13 +112,6 @@ type StartGate interface {
 // agent tools.
 type ApplicationToolIssuer interface {
 	IssueApplicationTools(context.Context, ApplicationToolRequest) (ApplicationToolAccess, error)
-}
-
-// ProtectedSecrets lets a run use its project's protected secrets without
-// reading them. It returns the variables to add to the agent's environment
-// and the function that ends the access, both nil when there are none.
-type ProtectedSecrets interface {
-	GrantRun(ctx context.Context, id project.ID, email string) (map[string]string, func(), error)
 }
 
 // ApplicationToolRequest is the run an issuer grants application tools to.
@@ -261,9 +252,6 @@ func WithHomeDir(dir string) Option {
 // SetApplicationToolIssuer installs issuer once the applications service
 // that implements it exists.
 func (s *Service) SetApplicationToolIssuer(issuer ApplicationToolIssuer) { s.applicationTools = issuer }
-
-// SetProtectedSecrets installs the vault service once it exists.
-func (s *Service) SetProtectedSecrets(protected ProtectedSecrets) { s.protectedSecrets = protected }
 
 // Start admits a run of the chat's agent on input's prompt and runs it in
 // the background. A refused run reports its reason to emitTransient and
@@ -519,22 +507,6 @@ func (s *Service) runPromptAs(
 		}
 		runtimeEnv = access.Env
 	}
-	// A program in the project that starts a turn itself gets no more than it
-	// has: the protected secrets of terminals and services, which are in the
-	// container's environment. A turn without the normal tools has no use for any.
-	secretEnv := map[string]string(nil)
-	if input.Overrides == nil && !input.fromWorkspace && meta.ProjectID != "" && s.protectedSecrets != nil {
-		variables, revoke, err := s.protectedSecrets.GrantRun(ctx, project.ID(meta.ProjectID), input.Actor.Email)
-		if err != nil {
-			err = fmt.Errorf("prepare protected secrets: %w", err)
-			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
-			return err
-		}
-		if revoke != nil {
-			defer revoke()
-		}
-		secretEnv = variables
-	}
 	resumeID := sessionIDForProvider(meta, providerID)
 	if s.harnessPolicy != nil && !descriptor.Features.Sessions.Resume {
 		resumeID = ""
@@ -647,7 +619,6 @@ func (s *Service) runPromptAs(
 				SandboxPolicy:   chat.NormalizeSandboxPolicy(meta.SandboxPolicy),
 			},
 			RuntimeEnv:           runtimeEnv,
-			SecretEnv:            secretEnv,
 			InteractionResponses: interactionResponses,
 		},
 	}

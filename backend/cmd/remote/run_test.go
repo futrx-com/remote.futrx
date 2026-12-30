@@ -421,64 +421,6 @@ func TestAppChatIsolation(t *testing.T) {
 	}
 }
 
-// grantedSecrets gives every run it is asked about the same variable.
-type grantedSecrets struct{}
-
-func (grantedSecrets) GrantRun(context.Context, project.ID, string) (map[string]string, func(), error) {
-	return map[string]string{"TOKEN": "placeholder"}, nil, nil
-}
-
-// TestAppChatSecrets checks which app turns may use the project's protected
-// secrets: an installed app's, unless it replaces the agent's tools, and never
-// one that a program in the project starts itself.
-func TestAppChatSecrets(t *testing.T) {
-	f := newChatRouteFixture(t)
-	ctx := t.Context()
-	db, err := chatservice.OpenAppDatabases(ctx, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	installed, engine, _ := privateFixture(t, f, db.Installed)
-	futrx, workspace, _ := privateFixture(t, f, db.Futrx)
-	engine.SetProtectedSecrets(grantedSecrets{})
-	workspace.SetProtectedSecrets(grantedSecrets{})
-	source, err := f.services.Chats.Get(ctx, "c0ffee02")
-	if err != nil {
-		t.Fatal(err)
-	}
-	actor := runservice.Actor{Email: "member@example.com"}
-	m, err := installed.Create(ctx, actor, "app", source, api.AgentSelection{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	turn := func(overrides *api.AgentOverrides) {
-		t.Helper()
-		h, err := engine.Start(runservice.StartInput{ChatID: m.ID, Actor: actor, Prompt: "ping", ApplicationInstanceID: "app", Selection: api.AgentSelection{Harness: "claude"}, Overrides: overrides}, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if result := <-h.Done; result.Err != nil {
-			t.Fatal(result.Err)
-		}
-	}
-	turn(nil)
-	if got := f.agent.last.SecretEnv["TOKEN"]; got != "placeholder" {
-		t.Fatalf("an installed app's turn got %q", got)
-	}
-	turn(&api.AgentOverrides{SystemPrompt: "Only answer."})
-	if got := f.agent.last; got.Overrides == nil || got.SecretEnv != nil {
-		t.Fatalf("a turn without the normal tools got %v", got.SecretEnv)
-	}
-	completions := runservice.NewCompletions(futrx, f.projects, f.auth)
-	if _, err := completions.Complete(ctx, f.alpha, "", "from a program", api.AgentSelection{}, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.agent.last; !strings.Contains(got.Prompt, "from a program") || got.SecretEnv != nil {
-		t.Fatalf("a program's turn %q got %v", got.Prompt, got.SecretEnv)
-	}
-}
-
 // TestWorkspaceSocketPaths ensures an untrusted workspace cannot redirect host
 // permission changes and shutdown only removes the endpoint it created.
 func TestWorkspaceSocketPaths(t *testing.T) {

@@ -17,14 +17,12 @@ import (
 // protectedNames protects the names it holds.
 type protectedNames struct {
 	// mu is for the race detector, which cannot see the lock on a file.
-	mu      sync.Mutex
-	names   map[string]bool
-	deleted project.ID
-	err     error
-	// environment is for terminals and services, setup for the setup script.
-	environment, setup map[string]string
-	released           int
-	postponed          int
+	mu          sync.Mutex
+	names       map[string]bool
+	deleted     project.ID
+	err         error
+	environment map[string]string
+	postponed   int
 }
 
 func (p *protectedNames) Postpone(project.ID) { p.postponed++ }
@@ -37,10 +35,6 @@ func (p *protectedNames) Protects(_ context.Context, _ project.ID, key string) (
 
 func (p *protectedNames) Environment(context.Context, project.ID) (map[string]string, error) {
 	return p.environment, p.err
-}
-
-func (p *protectedNames) GrantSetup(context.Context, project.ID) (map[string]string, func(), error) {
-	return p.setup, func() { p.released++ }, p.err
 }
 
 func (p *protectedNames) DeleteProject(_ context.Context, id project.ID) error {
@@ -206,7 +200,7 @@ func TestReplacingAReadableSecretLeavesItsValueNowhere(t *testing.T) {
 	if err := svc.RefreshEnvironment(ctx, "deadbeef", []string{"OTHER", "GONE"}); err != nil || copies.container["OTHER"] == "" {
 		t.Fatalf("a variable in use was removed: %v", err)
 	}
-	// Turning use outside agent runs off removes both variables.
+	// Deleting the protected secret removes both variables.
 	protected.environment = nil
 	if err := svc.RefreshEnvironment(ctx, "deadbeef", []string{"TOKEN", "TOKEN_URL"}); err != nil {
 		t.Fatal(err)
@@ -246,33 +240,23 @@ func TestTheContainerProbeIsAskedAboutTheProjectsContainer(t *testing.T) {
 	}
 }
 
-func TestSetupCanUseProtectedSecretsWhileItRuns(t *testing.T) {
+func TestSetupCanUseProtectedSecrets(t *testing.T) {
 	ctx := coreaccess.ContextWithSystemActor(context.Background())
-	for _, fails := range []bool{false, true} {
-		protected := &protectedNames{setup: map[string]string{"TOKEN": "placeholder", "TOKEN_URL": "https://remote.test/x"}}
-		setup := setupFunc(func(_ context.Context, _ string, env map[string]string) error {
-			if env["TOKEN"] != "placeholder" || env["TOKEN_URL"] == "" || env["PLAIN"] != "readable" {
-				t.Errorf("setup got %v", env)
-			}
-			if protected.released != 0 {
-				t.Error("the access ended before setup did")
-			}
-			if fails {
-				return errors.New("setup.sh failed")
-			}
-			return nil
-		})
-		repository := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusMissing}}
-		svc := service.New(repository, service.ContainerDependencies{
-			Lifecycle: &startTestLifecycle{state: project.ContainerStateMissing}, Setup: setup,
-		}, setupSecrets{values: []project.Secret{{Key: "PLAIN", Value: "readable"}}}, nil)
-		svc.SetProtectedSecrets(protected)
-		if _, err := svc.Start(ctx, "abcd"); (err != nil) != fails {
-			t.Fatalf("start = %v", err)
-		}
-		if protected.released != 1 {
-			t.Fatalf("access released %d times", protected.released)
-		}
+	var got map[string]string
+	setup := setupFunc(func(_ context.Context, _ string, env map[string]string) error {
+		got = env
+		return nil
+	})
+	repository := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusMissing}}
+	svc := service.New(repository, service.ContainerDependencies{
+		Lifecycle: &startTestLifecycle{state: project.ContainerStateMissing}, Setup: setup,
+	}, setupSecrets{values: []project.Secret{{Key: "PLAIN", Value: "readable"}}}, nil)
+	svc.SetProtectedSecrets(&protectedNames{environment: map[string]string{"TOKEN": "placeholder", "TOKEN_URL": "https://remote.test/x"}})
+	if _, err := svc.Start(ctx, "abcd"); err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"PLAIN": "readable", "TOKEN": "placeholder", "TOKEN_URL": "https://remote.test/x"}; !maps.Equal(got, want) {
+		t.Fatalf("setup got %v", got)
 	}
 }
 

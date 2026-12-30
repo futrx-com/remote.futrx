@@ -210,11 +210,10 @@ func (s *containerRuntime) VerifySetup(ctx context.Context, id project.ID) (proj
 	if !ok {
 		return project.Meta{}, errors.New("setup verification unavailable")
 	}
-	environment, release, err := s.secrets.setupEnvironment(ctx, id)
+	environment, err := s.secrets.setupEnvironment(ctx, id)
 	if err != nil {
 		return project.Meta{}, fmt.Errorf("load project setup environment: %w", err)
 	}
-	defer release()
 	if err := verifier.Verify(ctx, m.ContainerName, environment); err != nil {
 		if ctx.Err() != nil {
 			return m, err
@@ -412,11 +411,10 @@ func (s *containerRuntime) ensureUserSetup(ctx context.Context, m project.Meta) 
 	if s.containerSetup == nil {
 		return nil
 	}
-	environment, release, err := s.secrets.setupEnvironment(ctx, m.ID)
+	environment, err := s.secrets.setupEnvironment(ctx, m.ID)
 	if err != nil {
 		return fmt.Errorf("load project setup environment: %w", err)
 	}
-	defer release()
 	return s.containerSetup.Ensure(ctx, m.ContainerName, environment)
 }
 

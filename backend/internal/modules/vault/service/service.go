@@ -26,7 +26,7 @@ type Service struct {
 	repo       Repository
 	state      StateRepository
 	deps       Dependencies
-	grants     *grants
+	calls      *calls
 	signer     signer
 	containers *containers
 	mover      *mover
@@ -111,7 +111,7 @@ type Projects interface {
 	RequestFromContainer(ctx context.Context, id project.ID, url string) error
 }
 
-// Identities says whether the user a run works for may still use the server.
+// Identities says whether a user may still use the server.
 type Identities interface {
 	IsRegistered(ctx context.Context, email string) (bool, error)
 	IsAdmin(ctx context.Context, email string) (bool, error)
@@ -172,8 +172,8 @@ func New(repo Repository, state StateRepository, server vault.Server, deps Depen
 	}
 	s := &Service{
 		repo: repo, state: state, deps: deps, now: deps.Now, server: server,
-		grants:     &grants{now: deps.Now, active: map[string]*grant{}, calls: map[*grantedCall]struct{}{}},
-		signer:     signer{sign: repo.Sign, now: deps.Now},
+		calls:      &calls{now: deps.Now, active: map[*call]struct{}{}, days: map[vault.ProjectID]*day{}},
+		signer:     signer{sign: repo.Sign},
 		containers: &containers{lookup: deps.Projects.ContainerAddresses, now: deps.Now, known: map[vault.ProjectID]*containerAddresses{}, reached: map[vault.ProjectID]bool{}},
 	}
 	s.mover = &mover{
@@ -198,12 +198,12 @@ func (s *Service) Save(ctx context.Context, id vault.ProjectID, key string, inpu
 		return vault.Secret{}, err
 	}
 	var update *containerUpdate
-	saved, err := s.save(ctx, id, key, input, by, func(current map[string]vault.Secret, next vault.Secret) {
-		update = s.announce(id, current, next.OutsideRuns || current[key].OutsideRuns)
+	saved, err := s.save(ctx, id, key, input, by, func(current map[string]vault.Secret) {
+		update = s.announce(id, current)
 	})
 	s.finish(ctx, update)
 	if err == nil {
-		s.grants.interrupt(id, key)
+		s.calls.interrupt(id, key)
 		if input.Value != "" {
 			s.replaced(id, key)
 		}
@@ -212,18 +212,17 @@ func (s *Service) Save(ctx context.Context, id vault.ProjectID, key string, inpu
 	return saved, err
 }
 
-// Delete removes a protected secret and audits it. Agent runs in progress
-// lose it at once.
+// Delete removes a protected secret and audits it. It stops working at once.
 func (s *Service) Delete(ctx context.Context, id vault.ProjectID, key string) error {
 	if err := s.authorize(ctx, id); err != nil {
 		return err
 	}
 	var update *containerUpdate
 	err := s.repo.Delete(ctx, id, key, func(current map[string]vault.Secret) {
-		update = s.announce(id, current, current[key].OutsideRuns)
+		update = s.announce(id, current)
 	})
 	s.finish(ctx, update)
-	s.grants.interrupt(id, key)
+	s.calls.interrupt(id, key)
 	if err == nil {
 		s.replaced(id, key)
 	}
@@ -249,7 +248,7 @@ func (s *Service) Protects(ctx context.Context, id vault.ProjectID, key string) 
 
 // DeleteProject removes everything kept for a deleted project.
 func (s *Service) DeleteProject(ctx context.Context, id vault.ProjectID) error {
-	defer s.grants.interrupt(id, "")
+	defer s.calls.forget(id)
 	s.containers.forget(id)
 	return errors.Join(
 		s.repo.DeleteAll(ctx, id),
@@ -257,75 +256,25 @@ func (s *Service) DeleteProject(ctx context.Context, id vault.ProjectID) error {
 	)
 }
 
-// GrantRun lets one agent run of the project use its protected secrets on
-// behalf of email. It returns the variables for the agent's environment,
-// which hold placeholders and gateway addresses, and the function that ends
-// the access. A project without protected secrets needs neither.
-func (s *Service) GrantRun(ctx context.Context, id vault.ProjectID, email string) (map[string]string, func(), error) {
-	email = coreaccess.NormalizeEmail(email)
-	if id == "" || email == "" {
-		return nil, nil, nil
-	}
-	secrets, err := s.repo.List(ctx, id)
-	if err != nil || len(secrets) == 0 {
-		return nil, nil, err
-	}
-	token, err := s.grants.issue(id, email)
-	if err != nil {
-		return nil, nil, fmt.Errorf("issue vault grant: %w", err)
-	}
-	variables := s.variables(secrets, func(vault.Secret) string { return token })
-	return variables, func() { s.grants.revoke(token) }, nil
-}
-
-// GrantSetup lets the project's setup script use its protected secrets until
-// the returned function is called. A secret that works outside agent runs gets
-// its lasting address, because a script writes what it is given into files
-// and services that must keep working.
-func (s *Service) GrantSetup(ctx context.Context, id vault.ProjectID) (map[string]string, func(), error) {
-	secrets, err := s.repo.List(ctx, id)
-	if err != nil || len(secrets) == 0 {
-		return nil, func() {}, err
-	}
-	token, err := s.signer.setup(id)
-	if errors.Is(err, vault.ErrUnreadable) {
-		// The values cannot be read either, and each request will say so.
-		token, err = s.grants.issue(id, "")
-	}
-	if err != nil {
-		return nil, nil, fmt.Errorf("issue vault grant: %w", err)
-	}
-	lasting, err := s.signer.lasting(id)
-	if err != nil {
-		lasting = token
-	}
-	variables := s.variables(secrets, func(secret vault.Secret) string {
-		if secret.OutsideRuns {
-			return lasting
-		}
-		return token
-	})
-	return variables, func() { s.grants.revoke(token) }, nil
-}
-
-// Environment returns the variables for everything else in the project's
-// container, such as a terminal or a service: those of the secrets that work
-// outside agent runs, at the project's lasting address. After an error, which
-// a missing encryption key is too, the container is brought up to date later.
+// Environment returns the variables that let everything in the project's
+// container use its protected secrets, such as an agent, a terminal, a service
+// or the setup script. They hold placeholders and gateway addresses, which
+// stay the same as long as the secrets do. After an error, which a missing
+// encryption key is too, the container is brought up to date later.
 func (s *Service) Environment(ctx context.Context, id vault.ProjectID) (map[string]string, error) {
 	secrets, err := s.repo.List(ctx, id)
-	if err == nil {
-		secrets = outsideRuns(secrets)
-		if len(secrets) == 0 {
-			return nil, nil
-		}
-		var token string
-		if token, err = s.signer.lasting(id); err == nil {
-			return s.variables(secrets, func(vault.Secret) string { return token }), nil
-		}
+	if err == nil && len(secrets) == 0 {
+		return nil, nil
 	}
-	s.Postpone(id)
-	return nil, err
+	var token string
+	if err == nil {
+		token, err = s.signer.token(id)
+	}
+	if err != nil {
+		s.Postpone(id)
+		return nil, err
+	}
+	return s.variables(secrets, token), nil
 }
 
 // Postpone has the project's container brought up to date later.
@@ -428,7 +377,7 @@ func (s *Service) UpdateContainers(ctx context.Context) error {
 		}
 		for _, meta := range projects {
 			secrets, err := s.repo.List(ctx, meta.ID)
-			if err != nil || len(outsideRuns(secrets)) > 0 {
+			if err != nil || len(secrets) > 0 {
 				s.Postpone(meta.ID)
 			}
 		}
@@ -455,18 +404,19 @@ func (s *Service) MoveReadable(ctx context.Context) error {
 	return s.mover.run(ctx)
 }
 
-// Forward makes one request with a protected secret for whoever token was
-// given to: it checks the run or container, adds the value, and
-// returns the site's answer without it.
+// Forward makes one request with a protected secret for the project that token
+// belongs to: it checks that its container asks, adds the value, and returns
+// the site's answer without it.
 func (s *Service) Forward(ctx context.Context, token, key string, request Request) (Response, error) {
-	if signed, ok := s.signer.check(token); ok {
-		s.grants.open(token, signed)
+	if !fromThisServer(request.ClientIP) {
+		return Response{}, vault.ErrInvalidAddress
 	}
-	ctx, call := s.grants.begin(ctx, token, key)
-	if call == nil {
-		return Response{}, vault.ErrInvalidGrant
+	id, err := s.signer.project(token)
+	if err != nil {
+		return Response{}, err
 	}
-	// The connection to the site closes only after the agent's body has been
+	ctx, call := s.calls.begin(ctx, token, id, key)
+	// The connection to the site closes only after the caller's body has been
 	// read, which an agent could put off forever.
 	keep := func() bool { return true }
 	if request.Interrupt != nil {
@@ -474,30 +424,21 @@ func (s *Service) Forward(ctx context.Context, token, key string, request Reques
 	}
 	end := func() {
 		keep()
-		s.grants.end(call)
+		s.calls.end(call)
 	}
 	response, err := s.forwardFor(ctx, call, request)
 	if err != nil {
 		end()
 		return Response{}, err
 	}
-	response.Body = &grantedBody{ReadCloser: response.Body, end: end}
+	response.Body = &callBody{ReadCloser: response.Body, end: end}
 	return response, nil
 }
 
-// forwardFor checks who a call is for, sends it and audits it.
-func (s *Service) forwardFor(ctx context.Context, call *grantedCall, request Request) (Response, error) {
-	if !fromThisServer(request.ClientIP) {
-		return Response{}, vault.ErrInvalidGrant
-	}
-	ctx = coreaudit.WithProject(coreaudit.WithCaller(ctx, coreaudit.Caller{
-		Actor: coreaudit.Actor{Email: call.email}, IP: request.ClientIP,
-	}), string(call.projectID))
-	check := func() error { return s.checkUser(ctx, call.projectID, call.email) }
-	if call.email == "" {
-		check = func() error { return s.checkContainer(ctx, call.projectID, request.ClientIP) }
-	}
-	if err := check(); err != nil {
+// forwardFor checks where a call comes from, sends it and audits it.
+func (s *Service) forwardFor(ctx context.Context, call *call, request Request) (Response, error) {
+	ctx = coreaudit.WithProject(coreaudit.WithCaller(ctx, coreaudit.Caller{IP: request.ClientIP}), string(call.projectID))
+	if err := s.checkContainer(ctx, call.projectID, request.ClientIP); err != nil {
 		return Response{}, err
 	}
 	// Without a name this only shows that the way here works.
@@ -507,21 +448,18 @@ func (s *Service) forwardFor(ctx context.Context, call *grantedCall, request Req
 	response, err := s.send(ctx, call, request)
 	// Any other error means the site never got the request.
 	refused := err != nil && !errors.Is(err, vault.ErrUpstream) && !errors.Is(err, vault.ErrUncheckable) && !errors.Is(err, vault.ErrLatePlaceholder)
-	// Reads are recorded once per run and secret; a clone or a listing would
+	// Reads are recorded once per secret and day; a clone or a listing would
 	// otherwise fill the log. Everything that may change something always is,
 	// also when no answer came back.
 	record, action := true, coreaudit.ActionProjectProtectedSecretUse
 	switch {
 	case refused:
-		record, action = s.grants.countRefusal(call.token), coreaudit.ActionProjectProtectedSecretRefuse
+		record, action = s.calls.countRefusal(call.projectID), coreaudit.ActionProjectProtectedSecretRefuse
 	case request.reads():
-		record = err == nil && s.grants.firstRead(call.token, call.key)
+		record = err == nil && s.calls.firstRead(call.projectID, call.key)
 	}
 	if record {
 		meta := coreaudit.Meta{"key": call.key, "method": request.Method, "path": request.Path}
-		if call.email == "" {
-			meta["outsideRun"] = true
-		}
 		if names := parameterNames(request.RawQuery); names != "" {
 			meta["parameters"] = names
 		}
@@ -536,7 +474,7 @@ func (s *Service) forwardFor(ctx context.Context, call *grantedCall, request Req
 // save checks input and stores it, after calling before with what it changes.
 func (s *Service) save(
 	ctx context.Context, id vault.ProjectID, key string, input Input, by string,
-	before func(current map[string]vault.Secret, next vault.Secret),
+	before func(current map[string]vault.Secret),
 ) (vault.Secret, error) {
 	next, err := input.secret(key)
 	if err != nil {
@@ -578,19 +516,16 @@ func (s *Service) save(
 		if next.AddressVariable = freeVariable(next, variables, current); next.AddressVariable == "" {
 			return vault.Secret{}, "", vault.ErrVariableTaken
 		}
-		before(current, next)
+		before(current)
 		return next, input.Value, nil
 	})
 }
 
 // send adds the value of the secret to request and sends it to the site.
-func (s *Service) send(ctx context.Context, call *grantedCall, request Request) (Response, error) {
+func (s *Service) send(ctx context.Context, call *call, request Request) (Response, error) {
 	secret, value, err := s.repo.Reveal(ctx, call.projectID, call.key)
 	if err != nil {
 		return Response{}, err
-	}
-	if call.lasting && !secret.OutsideRuns {
-		return Response{}, vault.ErrOnlyInRuns
 	}
 	// TRACE answers with the request it received, login included.
 	if request.Method == "TRACE" || request.Method == "CONNECT" || strings.Trim(request.Method, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "" ||
@@ -605,7 +540,7 @@ func (s *Service) send(ctx context.Context, call *grantedCall, request Request) 
 	if err := outgoing.authenticate(secret, value); err != nil {
 		return Response{}, err
 	}
-	if !request.reads() && !s.grants.countChange(call.token) {
+	if !request.reads() && !s.calls.countChange(call.projectID) {
 		return Response{}, vault.ErrTooManyChanges
 	}
 	redactor := newRedactor(secret, value)
@@ -627,13 +562,12 @@ func (s *Service) send(ctx context.Context, call *grantedCall, request Request) 
 }
 
 // variables returns the environment that lets a process use secrets: their
-// placeholders, their addresses with the token tokenFor picks, and settings
-// for Git.
-func (s *Service) variables(secrets []vault.Secret, tokenFor func(vault.Secret) string) map[string]string {
+// placeholders, their addresses with token, and settings for Git.
+func (s *Service) variables(secrets []vault.Secret, token string) map[string]string {
 	variables := map[string]string{}
 	remotes := 0
 	for _, secret := range secrets {
-		address := s.address(tokenFor(secret), secret.Key)
+		address := s.address(token, secret.Key)
 		variables[secret.Key] = secret.Placeholder()
 		variables[secret.AddressVariable] = address
 		// Git reads configuration from numbered variables. These make it use
@@ -653,18 +587,15 @@ func (s *Service) variables(secrets []vault.Secret, tokenFor func(vault.Secret) 
 
 // announce records, before a secret changes, that the project's container has
 // to follow, so that it does even when the server stops in between. It returns
-// the update to finish afterwards, or nil when nothing there changes.
-func (s *Service) announce(id vault.ProjectID, current map[string]vault.Secret, changes bool) *containerUpdate {
-	if !changes {
-		return nil
-	}
-	variables := s.variables(outsideRuns(slices.Collect(maps.Values(current))), func(vault.Secret) string { return "" })
+// the update to finish afterwards.
+func (s *Service) announce(id vault.ProjectID, current map[string]vault.Secret) *containerUpdate {
+	variables := s.variables(slices.Collect(maps.Values(current)), "")
 	update := &containerUpdate{projectID: id, stale: slices.Collect(maps.Keys(variables))}
 	s.postpone(id, update.stale)
 	return update
 }
 
-// finish makes the update that announce returned.
+// finish makes the update that announce returned, if a change got that far.
 func (s *Service) finish(ctx context.Context, update *containerUpdate) {
 	if update != nil {
 		s.updateContainer(context.WithoutCancel(ctx), update.projectID, update.stale...)
@@ -713,7 +644,7 @@ func (s *Service) replaced(id vault.ProjectID, key string) {
 	}
 }
 
-// address returns where a run sends the requests that use key.
+// address returns where the project with token sends the requests that use key.
 func (s *Service) address(token, key string) string {
 	return s.server.GatewayURL + token + "/" + key
 }
@@ -732,8 +663,8 @@ func (s *Service) authorize(ctx context.Context, id vault.ProjectID) error {
 	})
 }
 
-// checkUser requires that the user a run works for is still registered and
-// still belongs to the project, or is an administrator.
+// checkUser requires that the user is registered and belongs to the project,
+// or is an administrator.
 func (s *Service) checkUser(ctx context.Context, id vault.ProjectID, email string) error {
 	registered, err := s.deps.Identities.IsRegistered(ctx, email)
 	if err != nil {
@@ -752,13 +683,13 @@ func (s *Service) checkUser(ctx context.Context, id vault.ProjectID, email strin
 	return err
 }
 
-// checkContainer requires that a request without a user comes from the
-// project's own container. Its address stands in files there, so it must be of
-// no use to anyone who copies it.
+// checkContainer requires that a request comes from the project's own
+// container. The gateway address stands in files there, so it must be of no
+// use to anyone who copies it.
 func (s *Service) checkContainer(ctx context.Context, id vault.ProjectID, clientIP string) error {
 	owns, err := s.containers.owns(ctx, id, clientIP)
 	if errors.Is(err, project.ErrNotFound) || err == nil && !owns {
-		return vault.ErrInvalidGrant
+		return vault.ErrInvalidAddress
 	}
 	if err == nil {
 		s.containers.arrived(id)
@@ -804,9 +735,4 @@ func fromThisServer(clientIP string) bool {
 	}
 	ip = ip.Unmap()
 	return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()
-}
-
-// outsideRuns returns those of secrets that also work outside agent runs.
-func outsideRuns(secrets []vault.Secret) []vault.Secret {
-	return slices.DeleteFunc(slices.Clone(secrets), func(secret vault.Secret) bool { return !secret.OutsideRuns })
 }

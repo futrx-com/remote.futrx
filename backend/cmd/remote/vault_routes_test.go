@@ -6,11 +6,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 	vaultservice "github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
 )
@@ -23,6 +28,14 @@ func (vaultRouteSite) Do(_ context.Context, request vaultservice.UpstreamRequest
 		Status: http.StatusOK, Header: textproto.MIMEHeader{},
 		Body: io.NopCloser(strings.NewReader(request.URL.String() + " " + request.Header.Get("Authorization"))),
 	}, nil
+}
+
+// vaultRouteProjects are the server's projects, whose container is at an
+// address the test sends from.
+type vaultRouteProjects struct{ *projectservice.Service }
+
+func (vaultRouteProjects) ContainerAddresses(context.Context, project.ID) ([]string, error) {
+	return []string{"10.0.0.5"}, nil
 }
 
 // vaultRouteUsers registers everyone and allows everything.
@@ -38,7 +51,7 @@ func TestVaultRoutesOnTheServer(t *testing.T) {
 	f := newChatRouteFixture(t)
 	dir := t.TempDir()
 	protected, err := vaultservice.Open(dir, filepath.Join(dir, "vault.key"), vaultservice.Dependencies{
-		Projects: f.projects, Identities: vaultRouteUsers{}, Authorizer: vaultRouteUsers{}, Upstream: vaultRouteSite{},
+		Projects: vaultRouteProjects{f.projects}, Identities: vaultRouteUsers{}, Authorizer: vaultRouteUsers{}, Upstream: vaultRouteSite{},
 		BaseURL: "https://remote.test",
 	})
 	if err != nil {
@@ -63,7 +76,7 @@ func TestVaultRoutesOnTheServer(t *testing.T) {
 		strings.Contains(saved.Body.String()+listed.Body.String(), value) {
 		t.Fatalf("saved = %d %s, listed = %d %s", saved.Code, saved.Body, listed.Code, listed.Body)
 	}
-	variables, revoke, err := protected.GrantRun(context.Background(), vault.ProjectID(f.alpha), "member@example.com")
+	variables, err := protected.Environment(context.Background(), vault.ProjectID(f.alpha))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,9 +89,75 @@ func TestVaultRoutesOnTheServer(t *testing.T) {
 	if notice := call(http.MethodGet, vault.NoticeRoute, ""); notice.Code != http.StatusUnauthorized {
 		t.Fatalf("notice without a user = %d %s", notice.Code, notice.Body)
 	}
-	revoke()
-	if answer := call(http.MethodGet, address+"/me", ""); answer.Code != http.StatusUnauthorized {
-		t.Fatalf("after the run = %d", answer.Code)
+	if deleted := call(http.MethodDelete, path+"/TOKEN", ""); deleted.Code != http.StatusOK {
+		t.Fatalf("deleted = %d %s", deleted.Code, deleted.Body)
+	}
+	if answer := call(http.MethodGet, address+"/me", ""); answer.Code != http.StatusNotFound {
+		t.Fatalf("after deleting it = %d", answer.Code)
+	}
+}
+
+// Every agent run gets a project's protected secrets the way it gets the
+// others, whoever starts it, and is told which are only placeholders.
+func TestARunGetsTheProjectsProtectedSecrets(t *testing.T) {
+	ctx := coreaccess.ContextWithSystemActor(context.Background())
+	dir := t.TempDir()
+	projects, err := projectservice.Open(dir, t.TempDir(), projectservice.ContainerDependencies{}, projectservice.WithAuthorizer(coreaccess.SystemOnlyAuthorizer{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta, err := projects.Create(ctx, projectservice.CreateInput{Name: "One"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := func() *vaultservice.Service {
+		protected, err := vaultservice.Open(dir, filepath.Join(dir, "vault.key"), vaultservice.Dependencies{
+			Projects: projects, Identities: vaultRouteUsers{}, Authorizer: vaultRouteUsers{}, BaseURL: "https://remote.test",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		projects.SetProtectedSecrets(protected)
+		return protected
+	}
+	protected := open()
+	resolver := harnessProjectResolver{projects: projects}
+	list := func() []harnessservice.ProjectSecret {
+		t.Helper()
+		secrets, err := resolver.ListSecrets(ctx, harnessservice.ProjectID(meta.ID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return secrets
+	}
+	if secrets := list(); len(secrets) != 0 {
+		t.Fatalf("a project without secrets has %+v", secrets)
+	}
+	if _, err := protected.Save(ctx, meta.ID, "TOKEN", vaultservice.Input{Value: "a-real-credential", BaseURL: "https://api.example.com"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := projects.SetSecret(ctx, meta.ID, "PLAIN", "readable"); err != nil {
+		t.Fatal(err)
+	}
+	environment, err := protected.Environment(ctx, meta.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []harnessservice.ProjectSecret{
+		{Key: "PLAIN", Value: "readable"},
+		{Key: "TOKEN", Value: environment["TOKEN"], Protected: true},
+		{Key: "TOKEN_URL", Value: environment["TOKEN_URL"], Protected: true},
+	}
+	if got := list(); !slices.Equal(got, want) {
+		t.Fatalf("a run gets %+v, want %+v", got, want)
+	}
+	// A vault that cannot be read does not take the plain ones with it.
+	if err := os.Remove(filepath.Join(dir, "vault.key")); err != nil {
+		t.Fatal(err)
+	}
+	open()
+	if got := list(); !slices.Equal(got, want[:1]) {
+		t.Fatalf("without the vault a run gets %+v", got)
 	}
 }
 

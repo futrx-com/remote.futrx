@@ -30,7 +30,6 @@ function serve(response: () => Response): SentRequest[] {
 const input: ProtectedSecretInput = {
   value: "not-a-real-value",
   baseUrl: "https://api.example.com",
-  outsideRuns: false,
 };
 
 test("lists protected secrets and reads a null list as empty", async () => {

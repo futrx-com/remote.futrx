@@ -1,18 +1,22 @@
 # Protected secrets
 
+The settings page and the guides call these **Secrets**. What agents can read,
+the project module's plain secrets, are **Variables** there.
+
 Remote encrypts the key and keeps it on the host. The agent calls Remote's
 **gateway**, an HTTP proxy that adds the key on the way to the saved site
 and checks the reply for copies of the key.
 
 ## How a request works
 
-When you [protect a key](../../../../docs/02-user-guide/01-projects.md#protect-a-secret)
-named `WEBHOOK_KEY`, Remote gives the next agent run two variables.
+When you [protect a key](../../../../docs/02-user-guide/01-projects.md#add-secrets)
+named `WEBHOOK_KEY`, Remote gives everything in the project's container two
+variables.
 
-| Variable          | What the tool gets                            |
-| ----------------- | --------------------------------------------- |
-| `WEBHOOK_KEY`     | A placeholder that marks where the key goes   |
-| `WEBHOOK_KEY_URL` | A private gateway URL for this run and secret |
+| Variable          | What the tool gets                                |
+| ----------------- | ------------------------------------------------- |
+| `WEBHOOK_KEY`     | A placeholder that marks where the key goes       |
+| `WEBHOOK_KEY_URL` | A private gateway URL for this project and secret |
 
 The agent asks the shell to run `curl`. The shell expands the variables, then
 `curl` connects to the URL it was given. Remote doesn't intercept the tool
@@ -27,9 +31,10 @@ flowchart TD
     Tool -.->|Direct URL<br/>No key added| Site
 ```
 
-**Keep the gateway URL private.** In `/vault-gateway/<grant>/WEBHOOK_KEY`,
-the _grant_ proves the run has access to the project. The gateway uses
-`WEBHOOK_KEY` to look up the key and its saved destination in that project.
+**The gateway URL works only from the project's own container.** In
+`/vault-gateway/<token>/WEBHOOK_KEY`, the _token_ names the project. The
+gateway uses `WEBHOOK_KEY` to look up the key and its saved destination in
+that project.
 
 ## Where the key goes
 
@@ -64,7 +69,7 @@ sequenceDiagram
     participant G as Remote gateway
     participant W as Webhook
     A->>G: POST<br/>data: PLACEHOLDER
-    Note over G: Check grant<br/>and insert key
+    Note over G: Check container<br/>and insert key
     G->>W: POST<br/>data: KEY
     W-->>G: 200 OK<br/>data: KEY
     Note over G: Redact headers<br/>and body
@@ -81,16 +86,15 @@ site and give the key only the permissions the agent needs.
 
 ## Who can use a secret?
 
-| Caller                                                                                    | Protected secrets     | Duration                                             |
-| ----------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------- |
-| Project chat agent                                                                        | All                   | Until the run ends or Remote restarts, up to 4 hours |
-| `setup.sh`                                                                                | All                   | For the script, up to 20 minutes by default          |
-| Terminals, services, scripts and [CLI API](../../../../docs/dev/agents/cli-api.md) agents | Only those you enable | While enabled, even between runs                     |
+**Everything in the project's container can use every protected secret, at any
+time:** agents, `setup.sh`, terminals, services, scripts and
+[CLI API](../../../../docs/dev/agents/cli-api.md) agents. This lasts until
+someone deletes the secret. A script that an agent leaves behind can use it too.
 
-Turn on **Also let terminals and services use it** (`OutsideRuns`) for a
-lasting URL that works only from this project's container. Remote gives
-`setup.sh` that same URL. The [project module](../project/README.md) writes
-the URL and placeholder to `/workspace/.env` alongside readable plain secrets.
+The [project module](../project/README.md) writes the placeholders and URLs to
+the container's environment and to `/workspace/.env`, alongside the readable
+plain secrets. An agent run gets the current ones when it starts. A running
+service needs a restart after a secret is added.
 
 ## Where the vault lives
 
@@ -114,30 +118,30 @@ host, including an agent in a chat outside a project, can read the key and data.
 ## Moving existing tokens
 
 Remote automatically moves eligible Hetzner Cloud and Cloudflare tokens once.
-It keeps terminal and service access enabled so existing tools keep working.
+Existing tools keep working.
 [Replace moved tokens](../../../../docs/02-user-guide/01-projects.md#replace-moved-keys)
 because agents could have read them before the move.
 
 ## Maintainer reference
 
 <details>
-<summary>Gateway URLs, grants and Git</summary>
+<summary>Gateway URLs, agent logins and Git</summary>
 
-[GrantRun](service/service.go) creates a random grant in memory. Each secret's
-URL is `<BASE_URL>/vault-gateway/<grant>/<NAME>`. Remote uses a
+[Environment](service/service.go) returns the variables. Each secret's URL is
+`<BASE_URL>/vault-gateway/<token>/<NAME>`. Remote uses a
 [tool's own URL variable](service/known_service.go) when available and
 `<NAME>_URL` otherwise.
 
-- **Run.** The gateway checks that the user is still registered and has project
-  access. Remote cancels active requests when the run ends or someone changes
-  or deletes the secret. The [run service](../run/service/service.go) skips
-  the grant when a program in the project starts an agent via the CLI API
-  or an installed app replaces the agent's tools.
-- **Setup and lasting URLs.** `GrantSetup` and `Environment` use [signed grants](service/token.go).
-  Remote [checks the source IP](service/container.go) against the project's
-  container addresses. If Remote restarts or a separate update process runs
-  setup via `OpenBeside`, the temporary grant can outlive the script. It
-  still expires after 20 minutes.
+- **Token.** Each project has one, which the server [signs](service/token.go)
+  instead of storing. It stays the same after a restart, and a separate update
+  process makes the same one via `OpenBeside`.
+- **Container.** Remote [checks the source IP](service/container.go) against
+  the project's container addresses, so a copied URL is useless elsewhere.
+- **Active requests.** Remote cancels them when someone changes or deletes the
+  secret, and after 4 hours.
+- **Agent logins.** A protected `ANTHROPIC_API_KEY` must not replace the account
+  a Claude chat uses. The [harness](../harness/integration/runtime/container_command.go)
+  removes such a placeholder from the agent's own process. Services still get it.
 - **Git.** Remote uses [`insteadOf`](secret.go) to route matching HTTPS and
   SSH remotes through the gateway over HTTPS. It skips hosts starting with
   `api.`.
@@ -149,7 +153,7 @@ URL is `<BASE_URL>/vault-gateway/<grant>/<NAME>`. Remote uses a
 
 The gateway refuses browsers and public source IPs, even for containers
 that reach the host over a public network. [Service.Forward](service/service.go)
-checks the grant, caller and path. Requests must stay under the saved HTTPS
+checks the token, container and path. Requests must stay under the saved HTTPS
 base URL. Changing it requires entering the key again. The
 [HTTPS client](integration/upstream/client.go) blocks private and host addresses
 when it connects and follows no redirects.
@@ -180,7 +184,9 @@ compressed and partial responses, and discards unchecked bytes if a stream break
 
 Keep buffering and search time independent of partial matches. Otherwise a
 caller could learn how much of a guess was correct. A full match is visible
-because the gateway replaces it.
+because the gateway replaces it, so a short value can be found by guessing.
+Values can have any length, because the site decides that. The gateway replaces
+a short one wherever the same text stands in a response.
 
 </details>
 
@@ -209,23 +215,26 @@ retry interrupted updates.
 <details>
 <summary>HTTP routes and audit limits</summary>
 
-| Route                                                  | Purpose                                                     |
-| ------------------------------------------------------ | ----------------------------------------------------------- |
-| `GET /api/projects/{id}/vault`                         | List settings without values                                |
-| `PUT` or `DELETE` on `/api/projects/{id}/vault/{name}` | Save or remove a secret                                     |
-| `GET` or `DELETE` on `/api/vault/notice`               | Show or dismiss the signed-in user's replacement notice     |
-| `/vault-gateway/{grant}/{name}/...`                    | Forward a request using the grant without a browser session |
+| Route                                                  | Purpose                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------- |
+| `GET /api/projects/{id}/vault`                         | List settings without values                            |
+| `PUT` or `DELETE` on `/api/projects/{id}/vault/{name}` | Save or remove a secret                                 |
+| `GET` or `DELETE` on `/api/vault/notice`               | Show or dismiss the signed-in user's replacement notice |
+| `/vault-gateway/{token}/{name}/...`                    | Forward a request from the container, without a session |
 
 [Project routes](transport/handler.go) require `projects.secrets.manage` and
 never return secret values. Remote audits every settings change.
 
-| Gateway event  | Per run                      | Per lasting URL per 24 hours  |
-| -------------- | ---------------------------- | ----------------------------- |
-| Read           | Log once per secret          | Log once per secret           |
-| Possible write | Log each, allow up to 10,000 | Log each, allow up to 100,000 |
-| Refusal        | Log up to 1,000              | Log up to 1,000               |
+| Gateway event  | Per project in 24 hours       |
+| -------------- | ----------------------------- |
+| Read           | Log once per secret           |
+| Possible write | Log each, allow up to 100,000 |
+| Refusal        | Log up to 1,000               |
+
+These entries name the project, secret and request, but no user. The gateway
+can't tell which process in the container sent a request.
 
 Only `GET` and `HEAD` without a method override such as `_method` count as reads.
-See [limits](constants.go) and [grant counters](service/grant.go).
+See [limits](constants.go) and [counters](service/calls.go).
 
 </details>

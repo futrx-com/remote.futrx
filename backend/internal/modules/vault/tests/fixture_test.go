@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -168,9 +169,14 @@ func (p *permissions) Require(_ context.Context, check coreaccess.Check) error {
 }
 
 // auditLog keeps what was recorded.
-type auditLog struct{ entries []coreaudit.Entry }
+type auditLog struct {
+	mu      sync.Mutex
+	entries []coreaudit.Entry
+}
 
 func (a *auditLog) Record(ctx context.Context, entry coreaudit.Entry) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	if caller, ok := coreaudit.CallerFrom(ctx); ok && entry.Actor.Empty() {
 		entry.Actor = caller.Actor
 	}
@@ -294,19 +300,26 @@ func (f *fixture) save(t *testing.T, key string, input service.Input) vault.Secr
 	return saved
 }
 
-// grant starts a run and returns its variables and the grant in them.
-func (f *fixture) grant(t *testing.T, email string) (variables map[string]string, token string, revoke func()) {
+// variables returns the environment of the project's container.
+func (f *fixture) variables(t *testing.T) map[string]string {
 	t.Helper()
-	variables, revoke, err := f.GrantRun(context.Background(), projectID, email)
+	variables, err := f.Environment(context.Background(), projectID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, value := range variables {
-		if rest, ok := strings.CutPrefix(value, "https://remote.test"+vault.GatewayRoute); ok {
-			token, _, _ = strings.Cut(rest, "/")
+	return variables
+}
+
+// token returns the token in the project's gateway addresses.
+func (f *fixture) token(t *testing.T) string {
+	t.Helper()
+	for _, value := range f.variables(t) {
+		if strings.HasPrefix(value, "https://remote.test"+vault.GatewayRoute) {
+			return tokenIn(t, value)
 		}
 	}
-	return variables, token, revoke
+	t.Fatal("the project has no gateway address")
+	return ""
 }
 
 func (f *fixture) send(token, key, method, path string, change ...func(*service.Request)) (service.Response, error) {

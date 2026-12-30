@@ -49,12 +49,7 @@ export const PROJECT_SETTINGS_TABS: Array<{
     label: "Secrets",
     description:
       "Store keys and passwords for agents in this project to read or use.",
-    features: [
-      "Secrets agents can read",
-      "Protected secrets",
-      "Environment variables",
-      "API keys",
-    ],
+    features: ["Variables", "Secrets", "Environment variables", "API keys"],
     Icon: Key,
   },
   {

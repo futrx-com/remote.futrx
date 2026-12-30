@@ -1,7 +1,7 @@
 import { useProjectSettingsPresentation } from "@/modules/projects/hooks/useProjectSettingsPresentation.ts";
 import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
 import { EmptyState } from "@/core/ui/web/EmptyState.tsx";
-import { Key, Lock } from "@/core/ui/web/icons.tsx";
+import { Key } from "@/core/ui/web/icons.tsx";
 import { ProjectSecretsSection } from "@/modules/projects/ui/web/project-containers/ProjectSecretsSection.tsx";
 import { ProtectedSecretsSection } from "@/modules/projects/ui/web/project-containers/ProtectedSecretsSection.tsx";
 import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.ts";
@@ -9,8 +9,7 @@ import { ProjectSettingsPanel } from "@/modules/projects/ui/web/ProjectSettingsP
 
 /** `/projects/:projectId/settings/secrets` */
 export function ProjectSecretsPage() {
-  const { secretsDescription, protectedSecretsDescription } =
-    useProjectSettingsPresentation();
+  const { secretsDescription } = useProjectSettingsPresentation();
   const { project, controller, secretDraft, setSecretDraft } =
     useProjectSettings();
   const permissions = useEffectivePermissions(project.id);
@@ -24,7 +23,7 @@ export function ProjectSecretsPage() {
   return (
     <div className="space-y-4">
       <ProjectSettingsPanel
-        title="Secrets agents can read"
+        title="Variables"
         description={secretsDescription(secrets.record)}
         Icon={Key}
       >
@@ -36,19 +35,13 @@ export function ProjectSecretsPage() {
           onDelete={secrets.remove}
         />
       </ProjectSettingsPanel>
-      <ProjectSettingsPanel
-        title="Protected secrets"
-        description={protectedSecretsDescription(protectedSecrets.record)}
-        Icon={Lock}
-      >
-        {/* Keyed so that an open form never moves to another project. */}
-        <ProtectedSecretsSection
-          key={project.id}
-          record={protectedSecrets.record}
-          onSave={protectedSecrets.save}
-          onDelete={protectedSecrets.remove}
-        />
-      </ProjectSettingsPanel>
+      {/* Keyed so that an open form never moves to another project. */}
+      <ProtectedSecretsSection
+        key={project.id}
+        record={protectedSecrets.record}
+        onSave={protectedSecrets.save}
+        onDelete={protectedSecrets.remove}
+      />
     </div>
   );
 }

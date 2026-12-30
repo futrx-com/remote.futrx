@@ -76,7 +76,7 @@ func (g *Gateway) handle(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) sendError(w http.ResponseWriter, err error) {
 	status := http.StatusForbidden
 	switch {
-	case errors.Is(err, vault.ErrInvalidGrant):
+	case errors.Is(err, vault.ErrInvalidAddress):
 		status = http.StatusUnauthorized
 	case errors.Is(err, vault.ErrNotFound):
 		status = http.StatusNotFound
@@ -90,10 +90,10 @@ func (g *Gateway) sendError(w http.ResponseWriter, err error) {
 		status = http.StatusBadGateway
 	case errors.Is(err, vault.ErrUnreadable):
 		status = http.StatusConflict
-	case errors.Is(err, vault.ErrAccess), errors.Is(err, vault.ErrOnlyInRuns), errors.Is(err, vault.ErrBlockedAddress):
+	case errors.Is(err, vault.ErrBlockedAddress):
 	default:
 		log.Printf("vault: gateway request failed: %v", err)
-		coretransport.SendErr(w, http.StatusInternalServerError, "protected secret request failed")
+		coretransport.SendErr(w, http.StatusInternalServerError, "secret request failed")
 		return
 	}
 	coretransport.SendErr(w, status, "Remote: "+err.Error())

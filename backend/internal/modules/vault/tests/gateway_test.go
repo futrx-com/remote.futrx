@@ -51,6 +51,8 @@ func newServer(t *testing.T, handler http.HandlerFunc, change ...func(*httptest.
 		}),
 	)
 	f := newFixture(t)
+	// The tests' own requests stand for the container's.
+	f.directory.addresses = append(f.directory.addresses, "127.0.0.1")
 	mux := http.NewServeMux()
 	near := httptest.NewServer(mux)
 	t.Cleanup(near.Close)
@@ -69,15 +71,6 @@ func newServer(t *testing.T, handler http.HandlerFunc, change ...func(*httptest.
 		}
 	})
 	return &server{fixture: f, url: near.URL}
-}
-
-func (s *server) variables(t *testing.T) map[string]string {
-	t.Helper()
-	variables, _, err := s.GrantRun(context.Background(), projectID, member)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return variables
 }
 
 func call(t *testing.T, method, url, body string, header ...string) (*http.Response, string) {
@@ -143,7 +136,7 @@ func TestTheGatewayOverHTTP(t *testing.T) {
 		{"browser", "GET", address + "/echo", []string{"Sec-Fetch-Site", "none", "Sec-Fetch-Mode", "navigate", "Sec-Fetch-Dest", "document"}, 403},
 		{"Node.js", "GET", address + "/echo", []string{"Sec-Fetch-Mode", "cors"}, 200},
 		{"outside", "GET", address + "/echo", []string{"X-Forwarded-For", "10.0.0.1, 203.0.113.7"}, 401},
-		{"no grant", "GET", s.url + vault.GatewayRoute, nil, 401},
+		{"no token", "GET", s.url + vault.GatewayRoute, nil, 401},
 		{"unknown key", "GET", strings.TrimSuffix(address, "API_TOKEN") + "OTHER/x", nil, 404},
 		{"parent folder", "GET", address + "/a%2F..%2F..%2Fx", nil, 400},
 	} {
@@ -154,8 +147,8 @@ func TestTheGatewayOverHTTP(t *testing.T) {
 }
 
 // An agent that never finishes its request must not keep it open on the
-// server after its run.
-func TestAnUnfinishedRequestEndsWithItsRun(t *testing.T) {
+// server after the secret is gone.
+func TestAnUnfinishedRequestEndsWithItsSecret(t *testing.T) {
 	received := make(chan struct{})
 	s := newServer(t, func(_ http.ResponseWriter, r *http.Request) {
 		_, _ = r.Body.Read(make([]byte, 1))
@@ -165,10 +158,7 @@ func TestAnUnfinishedRequestEndsWithItsRun(t *testing.T) {
 	input := newSecret()
 	input.BaseURL = "https://example.com"
 	s.save(t, "API_TOKEN", input)
-	variables, revoke, err := s.GrantRun(context.Background(), projectID, member)
-	if err != nil {
-		t.Fatal(err)
-	}
+	variables := s.variables(t)
 	body, feed := io.Pipe()
 	defer feed.Close()
 	request, err := http.NewRequest("POST", variables["API_TOKEN_URL"]+"/batch", body)
@@ -184,7 +174,9 @@ func TestAnUnfinishedRequestEndsWithItsRun(t *testing.T) {
 	}()
 	_, _ = io.WriteString(feed, "start")
 	<-received
-	revoke()
+	if err := s.Delete(context.Background(), projectID, "API_TOKEN"); err != nil {
+		t.Fatal(err)
+	}
 	select {
 	case <-ended:
 	case <-time.After(5 * time.Second):
@@ -264,7 +256,7 @@ func TestTheGatewayReachesOnlyPublicAddresses(t *testing.T) {
 		input := newSecret()
 		input.BaseURL = "https://" + host
 		f.save(t, "API_TOKEN", input)
-		_, token, _ := f.grant(t, member)
+		token := f.token(t)
 		_, err = f.send(token, "API_TOKEN", "GET", "/")
 		wantError(t, host, err, vault.ErrBlockedAddress)
 	}

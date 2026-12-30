@@ -31,16 +31,12 @@ func planMoves(readable []project.Secret, setup string) []move {
 		// Its tools can use one address, so only one secret moves.
 		index := slices.IndexFunc(known.keys, func(key string) bool {
 			value, exists := values[key]
-			return exists && validValue(value) && (known.length == 0 || len(value) == known.length)
+			return exists && validValue(value) && len(value) >= vault.MinMovedLength && (known.length == 0 || len(value) == known.length)
 		})
 		if index < 0 {
 			continue
 		}
-		secret := vault.Secret{
-			Key: known.keys[index], BaseURL: known.baseURL, AddressVariable: known.addressVariable,
-			// Whatever could use the secret until now still can.
-			OutsideRuns: true,
-		}
+		secret := vault.Secret{Key: known.keys[index], BaseURL: known.baseURL, AddressVariable: known.addressVariable}
 		moves = append(moves, move{secret: secret, value: values[secret.Key]})
 	}
 	return moves

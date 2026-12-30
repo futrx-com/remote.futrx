@@ -171,7 +171,7 @@ func (m *mover) checkReachable(ctx context.Context, id vault.ProjectID) error {
 	if m.containers.hasArrived(id) {
 		return nil
 	}
-	token, err := m.signer.lasting(id)
+	token, err := m.signer.token(id)
 	if err != nil {
 		return err
 	}

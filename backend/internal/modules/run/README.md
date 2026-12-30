@@ -70,8 +70,7 @@ pending answers are kept in memory and end with the process.
 only on the project workspace Unix socket. The listener supplies the project
 ID. `service.Completions` requires one registered member and checks chat scope
 before passing a request to `Service.Start`. These turns do not receive
-application tool credentials, and only those protected secrets that terminals
-and services may use. Optional streaming sends assistant text and
+application tool credentials. Optional streaming sends assistant text and
 app-defined function calls. A replacement configuration uses a fresh CLI
 session with visible history and no built-in tools. See the [CLI guide](../../../../docs/dev/agents/cli-api.md)
 for examples and the trust boundary.

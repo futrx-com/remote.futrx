@@ -2,8 +2,6 @@
 export interface ProtectedSecret {
   key: string;
   baseUrl: string;
-  /** Terminals, services and scripts can use it too, not only agent runs. */
-  outsideRuns: boolean;
   /** Unix seconds. */
   updatedAt: number;
   updatedBy: string;
@@ -13,7 +11,6 @@ export interface ProtectedSecret {
 export interface ProtectedSecretInput {
   value?: string;
   baseUrl: string;
-  outsideRuns: boolean;
 }
 
 /** The secrets of one project to replace, because agents could read them. */
@@ -43,5 +40,4 @@ export interface ProtectedSecretDraft {
   key: string;
   value: string;
   baseUrl: string;
-  outsideRuns: boolean;
 }

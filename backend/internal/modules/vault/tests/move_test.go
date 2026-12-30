@@ -307,7 +307,7 @@ func TestTheMoveUsesWhatIsThereWhenItHappens(t *testing.T) {
 			if test.moved != "HCLOUD_TOKEN" {
 				return
 			}
-			if _, err := f.send(f.lasting(t, "HCLOUD_ENDPOINT"), "HCLOUD_TOKEN", "GET", "/servers"); err != nil {
+			if _, err := f.send(f.token(t), "HCLOUD_TOKEN", "GET", "/servers"); err != nil {
 				t.Fatal(err)
 			}
 			if got := f.site.last(t).Header.Get("Authorization"); name == "somebody saved a new value" && got != "Bearer "+strings.Repeat("n", 64) {
@@ -323,7 +323,7 @@ func TestASettingSomebodySavedIsNeverOverwritten(t *testing.T) {
 	// The same settings the move would use, saved in the last moment.
 	f.directory.beforeMove = func() {
 		_, err := f.Save(context.Background(), projectID, "HCLOUD_TOKEN", service.Input{
-			Value: strings.Repeat("n", 64), BaseURL: "https://api.hetzner.cloud/v1", OutsideRuns: true,
+			Value: strings.Repeat("n", 64), BaseURL: "https://api.hetzner.cloud/v1",
 		}, member)
 		if err != nil {
 			t.Fatal(err)
@@ -351,7 +351,7 @@ func TestTheProbeProvesTheWholeWay(t *testing.T) {
 	if _, err := f.send(token, "", "GET", ""); !errors.Is(err, vault.ErrNotFound) {
 		t.Errorf("from the container = %v", err)
 	}
-	if _, err := f.send(token, "", "GET", "", from("10.10.0.8")); !errors.Is(err, vault.ErrInvalidGrant) {
+	if _, err := f.send(token, "", "GET", "", from("10.10.0.8")); !errors.Is(err, vault.ErrInvalidAddress) {
 		t.Errorf("from elsewhere = %v", err)
 	}
 	if len(f.audit.entries) != recorded || len(f.site.requests) != 0 {
@@ -423,7 +423,7 @@ func TestTheNoticeListsWhatToReplaceUntilItIs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := outside()
+	input := newSecret()
 	input.Value, input.BaseURL = "", secrets[1].BaseURL
 	f.save(t, "HCLOUD_TOKEN", input)
 	if got := keys(member); !strings.Contains(got, "HCLOUD_TOKEN") {

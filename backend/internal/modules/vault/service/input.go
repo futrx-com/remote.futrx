@@ -12,9 +12,8 @@ import (
 // Input is what a project member saves for one protected secret. An empty
 // Value keeps the stored one.
 type Input struct {
-	Value       string `json:"value"`
-	BaseURL     string `json:"baseUrl"`
-	OutsideRuns bool   `json:"outsideRuns"`
+	Value   string `json:"value"`
+	BaseURL string `json:"baseUrl"`
 }
 
 // secret checks the input and returns the secret it describes under key,
@@ -34,7 +33,7 @@ func (in Input) secret(key string) (vault.Secret, error) {
 	if in.Value != "" && !validValue(in.Value) {
 		return vault.Secret{}, vault.ErrInvalidValue
 	}
-	return vault.Secret{Key: key, BaseURL: base, OutsideRuns: in.OutsideRuns}, nil
+	return vault.Secret{Key: key, BaseURL: base}, nil
 }
 
 // site returns the address in its one normal form, so two spellings of the
@@ -61,8 +60,7 @@ func site(text string) (string, error) {
 // validValue reports whether value can be sent in a header and found in a
 // response.
 func validValue(value string) bool {
-	return len(value) >= vault.MinValueLength && len(value) <= vault.MaxValueLength &&
-		strings.TrimSpace(value) == value && printable(value)
+	return value != "" && strings.TrimSpace(value) == value && printable(value)
 }
 
 // printable reports whether text is ASCII without control characters.

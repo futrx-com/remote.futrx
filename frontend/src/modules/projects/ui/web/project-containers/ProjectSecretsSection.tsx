@@ -47,10 +47,10 @@ export function ProjectSecretsSection({
         onDelete={onDelete}
       />
       <p className="text-[11.5px] text-ink-400 leading-relaxed">
-        Every agent and member of this project can read these secrets. Agents
-        get them as environment variables, and Remote also writes them to{" "}
+        Every agent and member of this project can read these. Agents get them
+        as environment variables, and Remote also writes them to{" "}
         <span className="font-mono">/workspace/.env</span>. Edits to that file
-        are not saved here.
+        are not saved here. For an API key or token, add a secret instead.
       </p>
     </>
   );
@@ -116,7 +116,7 @@ function SecretEditor({
               value: (event.target as HTMLTextAreaElement).value,
             })
           }
-          placeholder="value (multi-line OK — paste PEM keys, JSON, etc.)"
+          placeholder="value (can have several lines, such as JSON)"
           rows={1}
           spellCheck={false}
           autoComplete="off"
@@ -152,8 +152,8 @@ function SecretsList({
   onSave: (key: string, value: string) => Promise<void>;
   onDelete: (key: string) => Promise<void>;
 }) {
-  if (loading) return <Loading text="Loading secrets…" />;
-  if (list.length === 0) return <EmptyState text="No secrets yet." compact />;
+  if (loading) return <Loading text="Loading variables…" />;
+  if (list.length === 0) return <EmptyState text="No variables yet." compact />;
   return (
     <div className="space-y-2">
       {list.map((secret) => (
@@ -202,10 +202,10 @@ function SecretRow({
 
   const remove = async () => {
     const confirmed = await confirm({
-      title: "Delete secret",
+      title: "Delete variable",
       description: "This action cannot be undone.",
       message: `${secret.key} will be removed from this project's environment.`,
-      confirmLabel: "Delete secret",
+      confirmLabel: "Delete variable",
     });
     if (!confirmed) return;
     setBusy(true);

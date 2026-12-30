@@ -606,7 +606,7 @@ func (h *Handler) shares(w http.ResponseWriter, r *http.Request, id project.ID, 
 // vault delegates the management of protected secrets.
 func (h *Handler) vault(w http.ResponseWriter, r *http.Request, id project.ID, email string, parts []string) error {
 	if h.config.Vault == nil {
-		coretransport.SendErr(w, http.StatusServiceUnavailable, "protected secrets unavailable")
+		coretransport.SendErr(w, http.StatusServiceUnavailable, "secrets unavailable")
 		return nil
 	}
 	return h.config.Vault.HandleProject(w, r, id, email, parts[2:])

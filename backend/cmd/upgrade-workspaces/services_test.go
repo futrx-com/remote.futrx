@@ -88,12 +88,10 @@ func TestAReplacedContainerKeepsItsProtectedSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, outsideRuns := range map[string]bool{"ALWAYS": true, "RUNS": false} {
-		if _, err := protected.Save(ctx, meta.ID, key, vaultservice.Input{
-			Value: "a-value-nobody-may-read", BaseURL: "https://api.example.com", OutsideRuns: outsideRuns,
-		}, ""); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := protected.Save(ctx, meta.ID, "TOKEN", vaultservice.Input{
+		Value: "a-value-nobody-may-read", BaseURL: "https://api.example.com",
+	}, ""); err != nil {
+		t.Fatal(err)
 	}
 	if err := protected.UpdateContainers(ctx); err != nil {
 		t.Fatal(err)
@@ -121,7 +119,7 @@ func TestAReplacedContainerKeepsItsProtectedSecrets(t *testing.T) {
 	if !maps.Equal(container, want) {
 		t.Errorf("the new container has %v, want %v", container, want)
 	}
-	if setup["ALWAYS_URL"] != want["ALWAYS_URL"] || !strings.HasPrefix(setup["RUNS_URL"], "https://remote.test"+vault.GatewayRoute) || setup["RUNS"] == "" {
+	if !maps.Equal(setup, want) || !strings.HasPrefix(setup["TOKEN_URL"], "https://remote.test"+vault.GatewayRoute) {
 		t.Errorf("setup ran with %v", setup)
 	}
 }

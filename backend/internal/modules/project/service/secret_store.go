@@ -16,8 +16,8 @@ import (
 // secret to the last two is best-effort — a failure there is logged, never
 // returned, so a stored secret is never lost to a container hiccup.
 //
-// The last two also hold the variables of the protected secrets that work
-// outside agent runs, so whatever reads a secret there finds its placeholder.
+// The last two also hold the variables of the protected secrets, so whatever
+// reads a secret there finds its placeholder.
 //
 // Each project's changes happen one at a time, from reading the variables
 // until every copy has them. Otherwise a value that just moved to the vault
@@ -255,21 +255,27 @@ func (s *secretStore) environment(ctx context.Context, id project.ID) (environme
 	return environment, nil, nil
 }
 
-// setupEnvironment returns the variables for the setup script, which can use
-// the protected secrets until the returned function is called. Without the
+// setupEnvironment returns every variable for the setup script. Without the
 // vault it still gets the plain ones.
-func (s *secretStore) setupEnvironment(ctx context.Context, id project.ID) (map[string]string, func(), error) {
-	environment, err := s.plain(ctx, id)
-	if err != nil || s.protected == nil {
-		return environment, func() {}, err
+func (s *secretStore) setupEnvironment(ctx context.Context, id project.ID) (map[string]string, error) {
+	environment, protectedErr, err := s.environment(ctx, id)
+	if protectedErr != nil {
+		log.Printf("projects: setup of %s runs without its protected secrets: %v", id, protectedErr)
 	}
-	protected, release, err := s.protected.GrantSetup(ctx, id)
+	return environment, err
+}
+
+// protectedEnvironment returns the variables of the protected secrets, or
+// none when they cannot be read.
+func (s *secretStore) protectedEnvironment(ctx context.Context, id project.ID) map[string]string {
+	if s.protected == nil {
+		return nil
+	}
+	protected, err := s.protected.Environment(ctx, id)
 	if err != nil {
-		log.Printf("projects: setup of %s runs without its protected secrets: %v", id, err)
-		return environment, func() {}, nil
+		log.Printf("projects: an agent of %s runs without its protected secrets: %v", id, err)
 	}
-	maps.Copy(environment, protected)
-	return environment, release, nil
+	return protected
 }
 
 // plain returns the stored secrets as variables.
