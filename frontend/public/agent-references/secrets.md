@@ -1,37 +1,40 @@
 # Project secrets
 
-- Read only secret names. In Bash, use `compgen -e` to list exported variable names. To check a specific key, use `[[ -v KEY_NAME ]]`. Never inspect secret values or dump the environment or `/workspace/.env`.
-- If a required key is missing, ask the user for a **protected secret**, which you can use but not read. See [Ask for a key](#ask-for-a-key).
-- Let the tool read its configured variable from the environment, or let the application load `/workspace/.env` with its dotenv loader. Keep values out of commands, logs, and chat.
-- New agent runs receive updated values. A subshell inherits its parent’s environment, so opening one inside the current run does not refresh secrets.
-- For a systemd service, pass each required key by name with `systemd-run --setenv=KEY_NAME`. Relaunch the service with the updated environment after rotation.
+Check names only with `[[ -v API_KEY ]]` or list them with `compgen -e`. Never inspect values, dump the environment or print `/workspace/.env`. Keep keys and gateway URLs out of logs and chat.
 
-## Ask for a key
-
-The user should only have to paste the key. Find out the rest yourself, and tell them exactly what to enter. For example:
-
-> Open the project's settings, select **Secrets**, then **Add protected secret**, and enter:
->
-> - **Name:** `HCLOUD_TOKEN`
-> - **Value:** a new token from Hetzner Console → Security → API tokens
-> - **Site:** `api.hetzner.cloud/v1`
-
-- **Name:** the variable your tool reads the key from.
-- **Site:** the base URL of the API, as your tool or its documentation has it, with a fixed part such as `/v1`. It is not the company's website. For Git, it is the host, such as `github.com`. GitHub's API is a different site, `api.github.com`, and needs a secret of its own.
-- **Value:** say where to create the key, and the fewest permissions that are enough. You can do everything the key allows, so they are the only limit. Never ask for the key in the chat.
-- The form has one more setting, **Also let terminals and services use it**. Mention it only for a service or a script that runs without you.
-- Ask for a secret agents can read only when a protected one can't work: for SSH keys, database logins, and programs that need the value itself.
+- **Missing key** — [ask the user to add it](#ask-for-a-key).
+- **Plain secret** — let the tool read its environment variable.
+- **Protected secret** — use Remote's gateway as shown below.
 
 ## Protected secrets
 
-A value that starts with `protected-by-remote-send-requests-to-` is a placeholder. The real value stays on the server, and you can't read it.
+For a protected `API_KEY`, use both variables.
 
-- The placeholder ends with the name of a variable, such as `API_KEY_URL`. Send requests to the address in that variable instead of the site's own, with the same path after it.
-- Use the placeholder like the real key. Remote replaces it on the way: `curl -H "X-Api-Key: $API_KEY" "$API_KEY_URL/servers"`. That works in login headers and in the username or password of `curl -u`. In URL parameters such as `api_key` it works only for requests that read. A request without a login gets the key as a bearer token.
-- Send the placeholder once per request, with no other login beside it. A `400` that starts with `Remote:` means it is somewhere Remote doesn't replace it, such as the path, the query of a `POST` or an unusual header. Use a login header if the site takes one. A site that takes the key only elsewhere doesn't work with a protected secret. Remote doesn't look into the request's body.
-- `hcloud`, `wrangler` and Git with the repository's usual remote work without changes. If another tool reads its address from a variable of its own, set that one for the command, for example `OPENAI_BASE_URL="$OPENAI_API_KEY_URL"`.
-- The address in your environment works only during this run. Never write it to a file, log or chat.
-- `/workspace/setup.sh` gets the same variables, for every protected secret. Use the address variable there too. A script that sends the placeholder to the site itself gets a login error.
-- A service, or a script that runs without you, needs the lasting address in `/workspace/.env`, under the same name. It works only from this project's container. Let the program load that file, for example with `EnvironmentFile=/workspace/.env` in a systemd unit. If the name isn't there, ask the user to turn on **Also let terminals and services use it** for the secret.
-- A key that worked before may be a placeholder now, because Remote moved it once. If a script then gets a login error, change the site's address in it to the variable the placeholder names.
-- If a program needs the real value itself, ask the user for a test value as a secret agents can read.
+- `$API_KEY_URL` is the gateway address. Append the endpoint path.
+- `$API_KEY` is a placeholder. Put it where the API expects the key.
+
+```bash
+curl -H "X-Api-Key: $API_KEY" "$API_KEY_URL/servers"
+```
+
+Remote replaces the placeholder in headers, paths, queries and bodies. **Use it only for authentication.** A message, issue or file containing it could publish the real key. Redaction only covers the reply.
+
+Git, `hcloud` and `wrangler` usually work unchanged. If login fails, check the base URL. Direct calls bypass Remote. The placeholder `protected-by-remote-send-requests-to-API_KEY_URL` means use `$API_KEY_URL`.
+
+## Ask for a key
+
+Direct the user to **Project settings → Secrets → Add protected secret**. Never ask for the key in chat.
+
+- **Name** — give the exact variable, e.g. `HCLOUD_TOKEN`.
+- **Value** — link to key creation and specify the minimum permissions.
+- **Site** — give the API base URL including any fixed path, e.g. `api.hetzner.cloud/v1`. For GitHub, use `github.com` for Git and `api.github.com` for API calls.
+
+For SSH, database logins or local signing, request a test credential as a plain secret.
+
+## Setup and services
+
+Key changes take effect on the next agent run. A subshell won't refresh them.
+
+`setup.sh` uses the same variables. Never save a run's temporary URL.
+
+For services, ask the user to enable **Also let terminals and services use it**. Load `/workspace/.env` in the service (`EnvironmentFile=/workspace/.env` for systemd). Restart it after key changes.
