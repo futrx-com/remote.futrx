@@ -58,7 +58,11 @@ func listChoices(s *Service, ctx context.Context, m chat.Meta, a Actor) ([]api.A
 			}
 			h.Models = append(h.Models, item)
 		}
-		out = append(out, h)
+		if p.Default {
+			out = slices.Insert(out, 0, h)
+		} else {
+			out = append(out, h)
+		}
 	}
 	return out, nil
 }
@@ -85,6 +89,11 @@ func selectCLI(s *Service, ctx context.Context, in *StartInput) error {
 		return err
 	}
 	in.applyCLI(&m)
+	return validateSelection(catalog, m)
+}
+
+// validateSelection checks a new chat or an existing chat with overrides.
+func validateSelection(catalog []api.AgentHarness, m chat.Meta) error {
 	for _, h := range catalog {
 		if h.Harness != string(m.Provider) {
 			continue

@@ -7,13 +7,13 @@
 >
 > [OpenAI’s account sharing policy](https://help.openai.com/en/articles/10471989-openai-account-sharing-policy) limits an individual account to its owner. [Anthropic’s Claude Code rules](https://code.claude.com/docs/en/legal-and-compliance) prohibit routing other users’ requests through personal Claude plans. Confirm which credentials and plan your provider allows for your use case.
 
-## Set up a chat
+## What a request can do
 
-Create a dedicated project chat in Remote. Select a project-compatible harness, a signed-in subscription account and a model. Those choices are defaults. Each request can override them for one turn. Each call continues the chat, consumes the selected account's quota and saves the prompt and response in its history.
-
-**Only accept trusted prompts.** A turn can use the chat's tools, read project data and change files. Anyone with the project credential can initiate those actions as its owner, discover permitted account labels and choose any harness and account available to that owner in this project. Switching harnesses can send the chat history to a different provider. Keep credentials out of browser bundles, logs and source control. Authenticate callers and restrict what they can ask for, especially on public previews. Use separate chats for users who must not share history.
+**Only accept trusted prompts.** Each request runs a full agent turn. It can use tools, read project data, change files and consume subscription quota. Remote keeps the prompt and reply in chat history. Switching harnesses can send earlier messages to a different provider. Authenticate callers to your backend, restrict what they can ask for and keep conversations separate when callers should not share history. A public preview that forwards arbitrary prompts can give visitors these same powers.
 
 ## Installed Remote applications
+
+Select an existing project chat with a connected account. Its saved harness, model, reasoning effort and account are defaults for subsequent turns.
 
 Enable `backend.agentTurns` and use [Runtime.AgentTurns](../installable-applications/05-agents-and-events.md#agent-turns) with the selected chat ID and the initiating caller's email. Start the turn in your job, poll its receipt and store `turn.Output`. This path supports idempotent request IDs and needs no additional credential.
 
@@ -39,66 +39,84 @@ turn, err := rt.AgentTurns.Start(applications.AgentTurnRequest{
 
 ## Project dev servers
 
-Enable access once per dedicated project chat. Use the main Remote installation URL over HTTPS with your signed-in browser session. You need project access and permission to manage project secrets.
+Run these commands **inside the project container** as its usual root user. Remote publishes a private Unix socket at `/workspace/.remote-cli.sock` when the container is ready. The host binds that socket to the project. You can call it directly without an activation step, browser session, project ID or environment key. The main Remote website does not serve these routes.
 
-```http
-POST /api/cli/access
-Content-Type: application/json
+### Discover available choices
 
-{"chatId":"c0ffee02"}
+```sh
+curl --unix-socket /workspace/.remote-cli.sock http://localhost/api/cli/catalog
 ```
 
-Remote generates the credential, stores it in the project's managed secrets and supplies it to the container. The 201 response gives only the environment variable name, for example `{"environmentKey":"REMOTE_CLI_TOKEN_c0ffee02"}`. Read that variable from the server environment or use your project's dotenv loader. Pass it by name to a systemd service. Restart an existing service to pick up a new value.
+Here `localhost` supplies the HTTP host header. The connection goes through the socket. The response has a `harnesses` array with the allowed CLIs. Each entry contains `harness`, `label`, `accounts` (ID and label), and `models` (ID, label, `reasoningEfforts` and an optional `defaultReasoningEffort`). Discovery does not consume a chat turn or verify remaining quota.
 
-**This grant is shared across the project.** Processes and people who can read project secrets or the workspace `.env` can act as the granting user for that chat. Enable it only in a trusted project. Never forward a browser session to the server.
+### Start or continue a conversation
 
-There is no scheduled expiry. The grant survives sign-out, backend restarts and container replacement. Repeating the POST rotates the credential and binds it to the new caller. To revoke future calls, send `DELETE /api/cli/access` with the same JSON and browser session (204), or remove the managed secret. Editing its value also invalidates the grant. Stop any active turn separately in Remote.
-
-Send `GET /api/cli/catalog` with the managed credential in the Authorization header using the Bearer scheme. The response contains a `harnesses` array. Each entry contains `harness`, `label`, `accounts` (ID and label), and `models` (ID, label, `reasoningEfforts` and an optional `defaultReasoningEffort`). Model availability depends on the CLI catalog and the selected subscription. The catalog does not verify quota.
-
-Send IDs from that response to `POST /api/cli/complete`. For example, if the catalog offers these values, use this JSON body.
-
-```json
-{
-  "harness": "codex",
-  "model": "gpt-5.4",
-  "reasoningEffort": "high",
-  "accountId": "default",
-  "prompt": "Summarize the test failures."
-}
+```sh
+curl --unix-socket /workspace/.remote-cli.sock http://localhost/api/cli/complete \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Summarize the test failures."}'
 ```
 
-Only `prompt` is required. Omitted or empty choices inherit chat settings. A different harness starts with its own default account and model. A different model or harness clears inherited effort and service tier. Use `default` for the caller's default account when listed. Unsupported combinations return 400. Overrides leave the saved settings and token intact.
+Only `prompt` is required. With no `chatId`, Remote creates a project chat and uses the first available harness in the catalog, preferring the configured default. You can specify `harness`, `model`, `reasoningEffort` and `accountId` to set the initial chat defaults. Use IDs returned by the catalog. A successful response contains `chatId`, `turnId` and `output`.
 
-For example, set `REMOTE_ORIGIN` to your installation's origin and use the returned environment key in your Node server. Call this function inside the job that needs the result.
+Pass the returned `chatId` to continue the exchange. This example assumes the catalog offers these choices. Replace the sample chat ID with yours.
+
+```sh
+curl --unix-socket /workspace/.remote-cli.sock http://localhost/api/cli/complete \
+  -H 'Content-Type: application/json' \
+  -d '{"chatId":"c0ffee02","prompt":"Which file should I check first?","harness":"codex","model":"gpt-5.4","reasoningEffort":"high","accountId":"default"}'
+```
+
+On an existing chat, omitted choices inherit the saved settings. Overrides last for one turn. A different harness starts with its own default account and model. A different model or harness clears inherited effort and service tier. Use `default` for the caller's default account when listed.
+
+A Node backend can make the same calls with the built-in HTTP client.
 
 ```js
-async function askCLI(prompt, { harness, model, reasoningEffort, accountId } = {}, signal) {
-  const response = await fetch(new URL("/api/cli/complete", process.env.REMOTE_ORIGIN), {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.REMOTE_CLI_TOKEN_c0ffee02}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ prompt, harness, model, reasoningEffort, accountId }),
-    signal,
+import http from "node:http"
+
+function cli(route, body, signal) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      socketPath: "/workspace/.remote-cli.sock",
+      path: "/api/cli/" + route,
+      method: body ? "POST" : "GET",
+      headers: { "Content-Type": "application/json" },
+      signal,
+    }, async res => {
+      try {
+        res.setEncoding("utf8")
+        let data = ""
+        for await (const chunk of res) data += chunk
+        if (res.statusCode !== 200) throw new Error("CLI request failed (" + res.statusCode + ")")
+        resolve(JSON.parse(data))
+      } catch (error) {
+        reject(error)
+      }
+    })
+    req.on("error", reject)
+    req.end(JSON.stringify(body))
   })
-  if (!response.ok) throw new Error(`CLI request failed (${response.status})`)
-  const { turnId, output } = await response.json()
-  return { turnId, output }
 }
+
+const { harnesses } = await cli("catalog")
+const first = await cli("complete", { prompt: "Summarize the test failures." })
+const next = await cli("complete", { chatId: first.chatId, prompt: "Which file should I check first?" })
 ```
 
-Each request accepts one nonblank prompt up to 32 KiB. Remote rechecks the owner's registration, project access and account permissions. Calls follow the chat's current settings without reauthorization. Host and setup repair chats are excluded.
+### How Remote limits access
 
-The request waits up to five minutes. Disconnecting requests cancellation. A turn may already have taken actions, so check the chat before retrying. Interactive questions may require an answer in Remote.
+- Remote checks the running project and its membership on each request. The project must have exactly one member and that person must still be registered. A shared container cannot prove which member started a process. For shared projects use the installed app SDK with an authenticated caller.
+- **Every process with access to the socket can use that member's permitted project CLI accounts.** Only run trusted code in the workspace. Remote applies the usual account checks and does not issue application tool credentials for socket turns. An account must still be connected and allowed by its provider.
+- You can continue an ordinary chat in this project. Host chats, setup repair chats and other projects are excluded, even when the member has access to those projects. Request fields cannot select a user or project.
+- Remote closes the listener on container stop or removal and restores it after startup. Reconnect after a restart. No daily renewal is required.
+
+Each request accepts one nonblank prompt up to 32 KiB and waits up to five minutes. Disconnecting requests cancellation. A turn may already have taken actions, so check the chat before retrying. Interactive questions may require an answer in Remote.
 
 | HTTP status | Meaning |
 | --- | --- |
-| 400 | Invalid input |
-| 401 | Missing or invalid credentials |
+| 400 | Invalid input or unsupported selection |
 | 403 | Access denied or chat unavailable |
 | 409 | Chat or project busy |
 | 502 | Turn failed, including provider authorization failures |
-| 503 | Remote maintenance |
+| 503 | Remote maintenance or catalog unavailable |
 | 504 | Turn timed out |

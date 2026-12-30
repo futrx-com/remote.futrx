@@ -245,26 +245,16 @@ func (s *Service) setSecret(ctx context.Context, id project.ID, key, value strin
 
 // DeleteSecret authorizes and audits deletion of a project environment variable.
 func (s *Service) DeleteSecret(ctx context.Context, id project.ID, key string) error {
-	return s.removeSecret(ctx, id, key, false)
-}
-
-// DeleteDelegatedSecret revokes a managed credential without deleting user variables.
-func (s *Service) DeleteDelegatedSecret(ctx context.Context, id project.ID, key string) error {
-	return s.removeSecret(ctx, id, key, true)
-}
-
-// removeSecret checks management permission and records the removal.
-func (s *Service) removeSecret(ctx context.Context, id project.ID, key string, delegated bool) error {
 	if err := bind(s.authorizer, project.PermissionSecretsManage)(ctx, id); err != nil {
 		return err
 	}
-	err := s.deleteSecret(ctx, id, key, delegated)
+	err := s.deleteSecret(ctx, id, key)
 	s.record(ctx, coreaudit.ActionProjectSecretDelete, auditTargetID(id), coreaudit.Meta{"key": key}, err)
 	return err
 }
 
 // deleteSecret validates the key and removes it from the project's environment.
-func (s *Service) deleteSecret(ctx context.Context, id project.ID, key string, delegated bool) error {
+func (s *Service) deleteSecret(ctx context.Context, id project.ID, key string) error {
 	if !project.ValidID(id) {
 		return project.ErrInvalidID
 	}
@@ -275,7 +265,7 @@ func (s *Service) deleteSecret(ctx context.Context, id project.ID, key string, d
 	if err != nil {
 		return err
 	}
-	return s.secrets.delete(ctx, m, key, delegated)
+	return s.secrets.delete(ctx, m, key)
 }
 
 // List returns every project. Use ListVisible to apply per-caller filtering.
@@ -635,6 +625,27 @@ func (s *Service) HasAccess(ctx context.Context, id project.ID, email string) (b
 	return s.access.has(ctx, id, email)
 }
 
+// WorkspaceMember identifies the only possible account owner for a local
+// process. A workspace proves project membership, never which of several
+// people started a process. Do not select a user in a shared project.
+func (s *Service) WorkspaceMember(ctx context.Context, id project.ID) (string, error) {
+	meta, err := s.Get(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if meta.Status != project.StatusRunning || meta.SetupFailed {
+		return "", coreaccess.ErrDenied
+	}
+	members, err := s.access.list(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if len(members) != 1 || members[0] == "" {
+		return "", coreaccess.ErrDenied
+	}
+	return members[0], nil
+}
+
 // ListAccess returns the sorted, normalized membership list for a project.
 func (s *Service) ListAccess(ctx context.Context, id project.ID) ([]string, error) {
 	if err := s.requireAccess(ctx, id); err != nil {
@@ -737,29 +748,4 @@ func (s *Service) RemoveMember(ctx context.Context, id project.ID, email string,
 		}
 	}
 	return s.RemoveAccess(ctx, id, email)
-}
-
-// SetDelegatedSecret provisions a server-generated project credential.
-func (s *Service) SetDelegatedSecret(ctx context.Context, id project.ID, key, value, owner string) error {
-	if err := bind(s.authorizer, project.PermissionSecretsManage)(ctx, id); err != nil {
-		return err
-	}
-	if owner == "" || !ValidSecretKey(key) {
-		return project.ErrInvalidSecretKey
-	}
-	m, err := s.repo.Get(ctx, id)
-	if err == nil {
-		_, err = s.secrets.setDelegated(ctx, m, key, value, owner)
-	}
-	s.record(ctx, coreaudit.ActionProjectSecretSet, auditTargetID(id), coreaudit.Meta{"key": key}, err)
-	return err
-}
-
-// DelegatedOwner authenticates a project credential without exposing secrets.
-func (s *Service) DelegatedOwner(id project.ID, key, value string) string {
-	repo, ok := s.secrets.repo.(delegatedSecrets)
-	if !ok {
-		return ""
-	}
-	return repo.DelegatedOwner(id, key, value)
 }

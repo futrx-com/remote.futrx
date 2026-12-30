@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,9 +19,8 @@ import (
 
 // entry is a stored secret value and the time it was last set.
 type entry struct {
-	DelegatedBy string `json:"delegatedBy,omitempty"`
-	Value       string `json:"value"`
-	UpdatedAt   int64  `json:"updatedAt"`
+	Value     string `json:"value"`
+	UpdatedAt int64  `json:"updatedAt"`
 }
 
 // SecretStore persists project environment variables and their update times.
@@ -61,8 +59,8 @@ func (s *SecretStore) lock(id project.ID) *sync.Mutex {
 	return m
 }
 
-// loadSnapshot reads a complete version of the atomically replaced file.
-func (s *SecretStore) loadSnapshot(id project.ID) (map[string]entry, error) {
+// loadLocked reads a project's records while its lock is held.
+func (s *SecretStore) loadLocked(id project.ID) (map[string]entry, error) {
 	raw, err := os.ReadFile(s.path(id))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -95,7 +93,7 @@ func (s *SecretStore) List(_ context.Context, projectID project.ID) ([]project.S
 	mu.Lock()
 	defer mu.Unlock()
 
-	m, err := s.loadSnapshot(projectID)
+	m, err := s.loadLocked(projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -108,26 +106,17 @@ func (s *SecretStore) List(_ context.Context, projectID project.ID) ([]project.S
 }
 
 // Set writes a value and its update timestamp.
-func (s *SecretStore) Set(ctx context.Context, projectID project.ID, key, value string) (project.Secret, error) {
-	return s.SetDelegated(ctx, projectID, key, value, "")
-}
-
-// SetDelegated records the granting user in host-only metadata. Ordinary
-// edits clear that identity, even when the value is copied back verbatim.
-func (s *SecretStore) SetDelegated(_ context.Context, projectID project.ID, key, value, owner string) (project.Secret, error) {
+func (s *SecretStore) Set(_ context.Context, projectID project.ID, key, value string) (project.Secret, error) {
 	mu := s.lock(projectID)
 	mu.Lock()
 	defer mu.Unlock()
 
-	m, err := s.loadSnapshot(projectID)
+	m, err := s.loadLocked(projectID)
 	if err != nil {
 		return project.Secret{}, err
 	}
 	now := time.Now().Unix()
-	if old, exists := m[key]; owner != "" && exists && old.DelegatedBy == "" {
-		return project.Secret{}, project.ErrInvalidSecretKey
-	}
-	m[key] = entry{Value: value, UpdatedAt: now, DelegatedBy: owner}
+	m[key] = entry{Value: value, UpdatedAt: now}
 	if err := s.saveLocked(projectID, m); err != nil {
 		return project.Secret{}, err
 	}
@@ -135,30 +124,17 @@ func (s *SecretStore) SetDelegated(_ context.Context, projectID project.ID, key,
 }
 
 // Delete removes one environment variable from persistent storage.
-func (s *SecretStore) Delete(ctx context.Context, projectID project.ID, key string) error {
-	return s.remove(projectID, key, false)
-}
-
-// DeleteDelegated leaves unrelated user-defined secrets intact.
-func (s *SecretStore) DeleteDelegated(projectID project.ID, key string) error {
-	return s.remove(projectID, key, true)
-}
-
-// remove verifies ownership and deletes under the same project lock.
-func (s *SecretStore) remove(projectID project.ID, key string, delegated bool) error {
+func (s *SecretStore) Delete(_ context.Context, projectID project.ID, key string) error {
 	mu := s.lock(projectID)
 	mu.Lock()
 	defer mu.Unlock()
 
-	m, err := s.loadSnapshot(projectID)
+	m, err := s.loadLocked(projectID)
 	if err != nil {
 		return err
 	}
 	if _, ok := m[key]; !ok {
 		return nil
-	}
-	if delegated && m[key].DelegatedBy == "" {
-		return project.ErrInvalidSecretKey
 	}
 	delete(m, key)
 	if len(m) == 0 {
@@ -253,21 +229,4 @@ func escapeEnvValue(v string) string {
 	}
 	b.WriteByte('"')
 	return b.String()
-}
-
-// DelegatedOwner checks a credential against an atomic file snapshot. Avoid
-// allocating per-project locks for unauthenticated, caller-supplied IDs.
-func (s *SecretStore) DelegatedOwner(id project.ID, key, value string) string {
-	if !project.ValidID(id) || value == "" {
-		return ""
-	}
-	entries, err := s.loadSnapshot(id)
-	if err != nil {
-		return ""
-	}
-	e := entries[key]
-	if subtle.ConstantTimeCompare([]byte(e.Value), []byte(value)) != 1 {
-		return ""
-	}
-	return e.DelegatedBy
 }

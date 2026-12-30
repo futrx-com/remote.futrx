@@ -237,6 +237,8 @@ func main() {
 	// Issuing on every gated start also rotates it, so a token that leaked
 	// before a restart is already dead.
 	announceSetupToken(ctx, serviceSet.Auth, cfg.BaseURL, log.Writer())
+	sockets := openCLISockets(serviceSet)
+	defer sockets.Close()
 	if err := serviceSet.Reconcile(ctx); err != nil {
 		log.Printf("services: reconcile warning: %v", err)
 	}

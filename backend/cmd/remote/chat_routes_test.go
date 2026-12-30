@@ -347,11 +347,7 @@ func newChatRouteFixture(t *testing.T) *chatRouteFixture {
 		if err != nil {
 			t.Fatal(err)
 		}
-		secrets, err := projectstorage.NewSecretStore(t.TempDir())
-		if err != nil {
-			t.Fatal(err)
-		}
-		f.projects = projectservice.New(repo, projectservice.ContainerDependencies{}, secrets, access, projectservice.WithAuthorizer(&chatRoutePolicy{}))
+		f.projects = projectservice.New(repo, projectservice.ContainerDependencies{}, nil, access, projectservice.WithAuthorizer(&chatRoutePolicy{}))
 		system := coreaccess.ContextWithSystemActor(ctx)
 		alpha, err := f.projects.Create(system, projectservice.CreateInput{Name: "Alpha"}, "member@example.com")
 		if err != nil {

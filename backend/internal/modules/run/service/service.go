@@ -464,7 +464,7 @@ func (s *Service) runPromptAs(
 		}
 	}
 	runtimeEnv := map[string]string(nil)
-	if descriptor.Features.ApplicationTools && s.applicationTools != nil {
+	if !input.fromWorkspace && descriptor.Features.ApplicationTools && s.applicationTools != nil {
 		access, err := s.applicationTools.IssueApplicationTools(ctx, ApplicationToolRequest{
 			Actor: input.Actor, ChatID: id, ProjectID: project.ID(meta.ProjectID),
 			ApplicationInstanceID: input.ApplicationInstanceID, ApplicationRequestID: input.ApplicationRequestID,

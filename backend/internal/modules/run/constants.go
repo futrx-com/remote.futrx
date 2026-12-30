@@ -63,11 +63,11 @@ const InlineMediaMinBytes = 1024
 // it takes out of history.
 const HandoffMediaPrefix = "handoff-"
 
-// Project CLI access is scoped to one chat per managed secret.
+// Project CLI endpoints exist only on the workspace Unix socket.
 const (
-	CLIGrantRoute        = "/api/cli/access"
+	CLISocketName        = ".remote-cli.sock"
 	CLICatalogRoute      = "/api/cli/catalog"
 	CLICompletionRoute   = "/api/cli/complete"
-	CLISecretPrefix      = "REMOTE_CLI_TOKEN_"
+	CLIHeaderTimeout     = 10 * time.Second
 	CLICompletionTimeout = 5 * time.Minute
 )

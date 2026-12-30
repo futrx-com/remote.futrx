@@ -21,13 +21,6 @@ type secretStore struct {
 	env  ContainerEnvironment
 }
 
-// delegatedSecrets keeps the grant identity outside the editable value.
-type delegatedSecrets interface {
-	DeleteDelegated(project.ID, string) error
-	SetDelegated(context.Context, project.ID, string, string, string) (project.Secret, error)
-	DelegatedOwner(project.ID, string, string) string
-}
-
 // newSecretStore connects secret persistence to the container environment.
 func newSecretStore(repo SecretsRepository, env ContainerEnvironment) *secretStore {
 	return &secretStore{repo: repo, env: env}
@@ -46,20 +39,7 @@ func (s *secretStore) set(ctx context.Context, m project.Meta, key, value string
 	if s.repo == nil {
 		return project.Secret{}, project.ErrSecretsUnavailable
 	}
-	return s.setDelegated(ctx, m, key, value, "")
-}
-
-// setDelegated publishes the credential through normal project secret sync.
-func (s *secretStore) setDelegated(ctx context.Context, m project.Meta, key, value, owner string) (project.Secret, error) {
-	var saved project.Secret
-	var err error
-	if owner == "" {
-		saved, err = s.repo.Set(ctx, m.ID, key, value)
-	} else if repo, ok := s.repo.(delegatedSecrets); ok {
-		saved, err = repo.SetDelegated(ctx, m.ID, key, value, owner)
-	} else {
-		return project.Secret{}, project.ErrSecretsUnavailable
-	}
+	saved, err := s.repo.Set(ctx, m.ID, key, value)
 	if err != nil {
 		return project.Secret{}, err
 	}
@@ -78,21 +58,11 @@ func (s *secretStore) setDelegated(ctx context.Context, m project.Meta, key, val
 }
 
 // delete removes the stored entry and propagates the removal where applicable.
-func (s *secretStore) delete(ctx context.Context, m project.Meta, key string, delegated bool) error {
+func (s *secretStore) delete(ctx context.Context, m project.Meta, key string) error {
 	if s.repo == nil {
 		return project.ErrSecretsUnavailable
 	}
-	var err error
-	if delegated {
-		repo, ok := s.repo.(delegatedSecrets)
-		if !ok {
-			return project.ErrSecretsUnavailable
-		}
-		err = repo.DeleteDelegated(m.ID, key)
-	} else {
-		err = s.repo.Delete(ctx, m.ID, key)
-	}
-	if err != nil {
+	if err := s.repo.Delete(ctx, m.ID, key); err != nil {
 		return err
 	}
 	if syncErr := s.syncEnvFile(ctx, m.ID, m.Cwd); syncErr != nil {

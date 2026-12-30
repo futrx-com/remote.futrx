@@ -21,6 +21,7 @@ type Actor struct {
 type StartInput struct {
 	Selection             api.AgentSelection
 	cliScope              *cliScope
+	fromWorkspace         bool
 	ChatID                chat.ID
 	Prompt                string
 	Actor                 Actor

@@ -174,27 +174,3 @@ func TestConcurrentSetsKeepEveryKey(t *testing.T) {
 		t.Fatalf("List() has %d keys, want 20", len(got))
 	}
 }
-
-func TestDelegatedCredentialSurvivesReopenAndCannotBeForged(t *testing.T) {
-	dir := t.TempDir()
-	ctx := t.Context()
-	s := newSecretStore(t, dir)
-	const key = "REMOTE_CLI_TOKEN_abcd"
-	const owner = "member@example.com"
-	if _, err := s.SetDelegated(ctx, secretProjectID, key, "test-value", owner); err != nil {
-		t.Fatal(err)
-	}
-	s = newSecretStore(t, dir)
-	if s.DelegatedOwner(secretProjectID, key, "test-value") != owner || s.DelegatedOwner(secretProjectID, key, "other") != "" {
-		t.Fatal("unexpected credential lookup after reopen")
-	}
-	if _, err := s.Set(ctx, secretProjectID, key, "test-value"); err != nil {
-		t.Fatal(err)
-	}
-	if s.DelegatedOwner(secretProjectID, key, "test-value") != "" {
-		t.Fatal("ordinary edit restored a grant")
-	}
-	if err := s.DeleteDelegated(secretProjectID, key); !errors.Is(err, project.ErrInvalidSecretKey) {
-		t.Fatal("expected protection for user variable")
-	}
-}
