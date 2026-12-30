@@ -142,6 +142,8 @@ func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 			},
 			Skills:                skillStrategy(manifest.Skills.Invocation),
 			ApplicationTools:      manifest.Features.Platform.ApplicationTools,
+			AppOverrides:          manifest.Features.Platform.AppOverrides,
+			CustomTools:           manifest.Features.Platform.CustomTools,
 			ExecutionPolicies:     manifest.Features.Turns.ExecutionPolicies,
 			StreamingPresentation: module.StreamingPresentation(manifest.Features.Platform.Streaming),
 		},

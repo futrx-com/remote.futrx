@@ -38,7 +38,7 @@ func manifest(vendor vendor) adapter.Manifest {
 			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
 			Turns:    adapter.TurnFeatures{BackgroundJobs: true, PlanMode: true, ExecutionPolicies: true, Interactions: true},
 			Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
-			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: vendor.Quota != nil},
+			Platform: adapter.PlatformFeatures{AppOverrides: true, CustomTools: true, ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: vendor.Quota != nil},
 		},
 		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
 			ID:           signInMethod,

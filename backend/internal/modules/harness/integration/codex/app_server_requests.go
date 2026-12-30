@@ -97,6 +97,16 @@ func (handler *appServerRequestHandler) Respond(response service.InteractionResp
 	}
 
 	request := pending.envelope
+	if handler.req.Overrides != nil {
+		var tool struct {
+			Output  string
+			IsError bool
+		}
+		if request.Method != "item/tool/call" || json.Unmarshal(response.Result, &tool) != nil {
+			return errors.New("invalid app tool reply")
+		}
+		response.Result, _ = json.Marshal(map[string]any{"success": !tool.IsError, "contentItems": []any{map[string]string{"type": "inputText", "text": tool.Output}}})
+	}
 	wire := map[string]any{"id": request.ID}
 	switch {
 	case len(response.Error) > 0:

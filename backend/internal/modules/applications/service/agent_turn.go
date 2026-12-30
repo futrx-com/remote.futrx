@@ -32,6 +32,15 @@ type AgentChats interface {
 	EventPage(context.Context, chat.ID, chat.EventPageQuery) (chat.EventPage, error)
 }
 
+// AgentConversations is bound to the installed-app database. Ordinary chats
+// can supply a settings template but never receive app messages.
+type AgentConversations interface {
+	AgentChats
+	Create(context.Context, runservice.Actor, string, chat.Meta, api.AgentSelection) (chat.Meta, error)
+	CatalogForScope(context.Context, chat.ProjectID, runservice.Actor) ([]api.AgentHarness, error)
+	RemoveInstance(context.Context, string) error
+}
+
 // AgentProjects reports whether a user is a member of a project.
 type AgentProjects interface {
 	HasAccess(context.Context, project.ID, string) (bool, error)
@@ -52,6 +61,7 @@ type AgentPrompts interface {
 // turns through.
 type AgentDependencies struct {
 	Chats      AgentChats
+	Private    AgentConversations
 	Projects   AgentProjects
 	Identities AgentIdentities
 	Prompts    AgentPrompts
@@ -96,6 +106,13 @@ type instanceAgentTurns struct {
 	instanceID string
 }
 
+// liveTurn joins an admitted run to the original streaming caller.
+type liveTurn struct {
+	ctx      context.Context
+	handle   runservice.RunHandle
+	finished chan api.AgentTurn
+}
+
 // newAgentRuntime returns a runtime whose turns end with ctx.
 func newAgentRuntime(ctx context.Context, deps AgentDependencies, inv *inventory) *agentRuntime {
 	ctx, cancel := context.WithCancel(ctx)
@@ -111,71 +128,119 @@ func (t *agentTurns) installation(ctx context.Context, id string) (applications.
 	return i, nil
 }
 
-// authorize returns the actor a turn runs as: email, when it is a registered
-// user who may use the chat in i's project.
-func (r *agentRuntime) authorize(ctx context.Context, i applications.Instance, chatID, email string) (runservice.Actor, error) {
+// authorizedChat checks membership and the installation and owner of private
+// chats. A project installation can discover and start without a template.
+// A global installation needs an authorized chat or a selected project.
+func (r *agentRuntime) authorizedChat(ctx context.Context, i applications.Instance, id, email string) (chat.Meta, runservice.Actor, error) {
+	var meta chat.Meta
+	var err error
 	if r.Chats == nil || r.Identities == nil || email == "" {
-		return runservice.Actor{}, api.ErrAgentAccess
+		return chat.Meta{}, runservice.Actor{}, api.ErrAgentAccess
 	}
-	meta, err := r.Chats.Get(ctx, chat.ID(chatID))
-	if err != nil {
-		return runservice.Actor{}, fmt.Errorf("%w: chat unavailable", api.ErrAgentAccess)
+	switch {
+	case id == "":
+		if i.Scope != applications.ScopeProject || i.ProjectID == "" || i.ID == "" {
+			return chat.Meta{}, runservice.Actor{}, api.ErrAgentAccess
+		}
+		meta.ProjectID = chat.ProjectID(i.ProjectID)
+	default:
+		// IDs are opaque. Resolve in the installation store first and never
+		// fall back on an ownership mismatch or a storage error.
+		err = chat.ErrNotFound
+		if r.Private != nil && chat.ValidID(chat.ID(id)) {
+			meta, err = r.Private.Get(ctx, chat.ID(id))
+		}
+		if errors.Is(err, chat.ErrNotFound) {
+			meta, err = r.Chats.Get(ctx, chat.ID(id))
+			if err != nil || meta.PrivateOwner != "" {
+				return chat.Meta{}, runservice.Actor{}, fmt.Errorf("%w: chat unavailable", api.ErrAgentAccess)
+			}
+		} else if err != nil || meta.PrivateOwner != email || i.ID == "" || meta.ApplicationInstanceID != i.ID {
+			return chat.Meta{}, runservice.Actor{}, api.ErrAgentAccess
+		}
 	}
-	if i.Scope == applications.ScopeProject && string(meta.ProjectID) != i.ProjectID {
-		return runservice.Actor{}, api.ErrAgentAccess
+	if meta.SetupRepair || (i.Scope == applications.ScopeProject && string(meta.ProjectID) != i.ProjectID) {
+		return chat.Meta{}, runservice.Actor{}, api.ErrAgentAccess
 	}
 	registered, err := r.Identities.IsRegistered(ctx, email)
 	if err != nil {
-		return runservice.Actor{}, err
+		return chat.Meta{}, runservice.Actor{}, err
 	}
 	if !registered {
-		return runservice.Actor{}, api.ErrAgentAccess
+		return chat.Meta{}, runservice.Actor{}, api.ErrAgentAccess
 	}
 	admin, err := r.Identities.IsAdmin(ctx, email)
 	if err != nil {
-		return runservice.Actor{}, err
+		return chat.Meta{}, runservice.Actor{}, err
 	}
 	if !admin && meta.ProjectID != "" {
 		if r.Projects == nil {
-			return runservice.Actor{}, api.ErrAgentAccess
+			return chat.Meta{}, runservice.Actor{}, api.ErrAgentAccess
 		}
 		allowed, err := r.Projects.HasAccess(ctx, project.ID(meta.ProjectID), email)
 		if err != nil {
-			return runservice.Actor{}, err
+			return chat.Meta{}, runservice.Actor{}, err
 		}
 		if !allowed {
-			return runservice.Actor{}, api.ErrAgentAccess
+			return chat.Meta{}, runservice.Actor{}, api.ErrAgentAccess
 		}
 	}
-	return runservice.Actor{Email: email, IsAdmin: admin}, nil
+	return meta, runservice.Actor{Email: email, IsAdmin: admin}, nil
+}
+
+// authorize rechecks the grant against the currently installed app and actor.
+func (r *agentRuntime) authorize(ctx context.Context, i applications.Instance, id, email string) (runservice.Actor, error) {
+	if id == "" {
+		return runservice.Actor{}, api.ErrAgentAccess
+	}
+	_, a, err := r.authorizedChat(ctx, i, id, email)
+	return a, err
 }
 
 // start starts the turn in, or returns its receipt when it already ran.
-func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, error) {
+func (t *agentTurns) start(id string, in api.AgentTurnRequest, live *liveTurn) (api.AgentTurn, error) {
 	unlock, ok := t.inventory.locks.tryRLock(id)
 	if !ok {
 		return api.AgentTurn{}, api.ErrAgentBusy
 	}
 	defer unlock()
 	r := t.runtime
-	if r == nil || r.Turns == nil || r.Prompts == nil {
+	if r == nil || r.Turns == nil || r.Prompts == nil || r.Private == nil {
 		return api.AgentTurn{}, api.ErrAgentUnavailable
 	}
 	if err := r.ctx.Err(); err != nil {
 		return api.AgentTurn{}, err
 	}
-	if strings.TrimSpace(in.ChatID) == "" || len(in.ChatID) > 256 || strings.TrimSpace(in.RequestID) == "" || len(in.RequestID) > 256 || strings.TrimSpace(in.Prompt) == "" || len(in.Prompt) > 32<<10 || len(in.Context) > 64<<10 || (len(in.Context) > 0 && !json.Valid(in.Context)) {
-		return api.AgentTurn{}, errors.New("requestId, chatId and prompt required; prompt/context exceed limits or context is invalid JSON")
+	if len(in.ChatID) > 256 || strings.TrimSpace(in.RequestID) == "" || len(in.RequestID) > 256 || strings.TrimSpace(in.Prompt) == "" || len(in.Prompt) > 32<<10 || len(in.Context) > 64<<10 || (len(in.Context) > 0 && !json.Valid(in.Context)) {
+		return api.AgentTurn{}, errors.New("requestId and prompt required, or invalid input size or context")
 	}
 	in.OwnerEmail = strings.ToLower(strings.TrimSpace(in.OwnerEmail))
 	in.Context = bytes.Clone(in.Context)
+	if in.Overrides != nil {
+		data, err := json.Marshal(in.Overrides)
+		if err != nil || len(data) > 256<<10 {
+			return api.AgentTurn{}, run.ErrCLIOverrides
+		}
+		in.Overrides = new(api.AgentOverrides)
+		if err := json.Unmarshal(data, in.Overrides); err != nil {
+			return api.AgentTurn{}, err
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.ctx, 30*time.Second)
 	defer cancel()
 	i, err := t.installation(ctx, id)
 	if err != nil {
 		return api.AgentTurn{}, err
 	}
-	actor, err := r.authorize(ctx, i, in.ChatID, in.OwnerEmail)
+	// Global installations may explicitly select a project on creation.
+	// The usual membership and create checks still apply to that project.
+	if in.ProjectID != "" {
+		if in.ChatID != "" || !project.ValidID(project.ID(in.ProjectID)) || (i.Scope == applications.ScopeProject && i.ProjectID != in.ProjectID) {
+			return api.AgentTurn{}, api.ErrAgentAccess
+		}
+		i.Scope, i.ProjectID = applications.ScopeProject, in.ProjectID
+	}
+	source, actor, err := r.authorizedChat(ctx, i, in.ChatID, in.OwnerEmail)
 	if err != nil {
 		return api.AgentTurn{}, err
 	}
@@ -199,18 +264,40 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 	if !sameAgentRequest(record.Request, in) {
 		return api.AgentTurn{}, api.ErrAgentRequestChanged
 	}
+	// Restart recovery reuses the saved private ID, including for a request
+	// whose original input omitted chatId. Never attach a new turn to a
+	// legacy receipt's public chat.
+	if record.Turn.ChatID != "" && record.Turn.ChatID != in.ChatID {
+		source, actor, err = r.authorizedChat(ctx, i, record.Turn.ChatID, in.OwnerEmail)
+		if err != nil || source.PrivateOwner == "" {
+			return api.AgentTurn{}, api.ErrAgentAccess
+		}
+	}
 	if active || record.Turn.Status == "succeeded" || record.Turn.Status == "failed" {
 		return record.Turn, nil
 	}
 	if len(r.active) >= 2 {
 		return api.AgentTurn{}, api.ErrAgentBusy
 	}
-	record.Turn = api.AgentTurn{RequestID: in.RequestID, ChatID: in.ChatID, Status: "running"}
+	conversation := source
+	if source.PrivateOwner == "" {
+		conversation, err = r.Private.Create(ctx, actor, id, source, in.AgentSelection)
+		if err != nil {
+			return api.AgentTurn{}, err
+		}
+	}
+	record.Turn = api.AgentTurn{RequestID: in.RequestID, ChatID: string(conversation.ID), Status: "running"}
 	if err := r.Turns.Put(ctx, id, record); err != nil {
 		return api.AgentTurn{}, err
 	}
+	parent := r.ctx
+	if live != nil {
+		parent = live.ctx
+	}
 	handle, err := r.Prompts.Start(runservice.StartInput{
-		ChatID: chat.ID(in.ChatID), Prompt: in.Prompt, Actor: actor, ParentContext: r.ctx,
+		Overrides: in.Overrides, Stream: live != nil,
+		Selection: in.AgentSelection,
+		ChatID:    conversation.ID, Prompt: in.Prompt, Actor: actor, ParentContext: parent,
 		ApplicationInstanceID: id, ApplicationID: i.ApplicationID, ApplicationRequestID: in.RequestID, ApplicationContext: in.Context,
 	}, nil)
 	if err != nil {
@@ -225,7 +312,10 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 	record.Turn.TurnID = handle.TurnID
 	r.active[key] = record
 	r.wait.Add(1)
-	go r.await(id, key, record, handle)
+	if live != nil {
+		live.handle = handle
+	}
+	go r.await(id, key, record, handle, live)
 	// The pending receipt already fences restart recovery; retain admission if
 	// recording the provider's transcript identity fails after the turn started.
 	if err := r.Turns.Put(ctx, id, record); err != nil {
@@ -236,13 +326,18 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 
 // sameAgentRequest reports whether two requests are the same request.
 func sameAgentRequest(a, b api.AgentTurnRequest) bool {
-	return a.RequestID == b.RequestID && a.ChatID == b.ChatID && a.OwnerEmail == b.OwnerEmail && a.Prompt == b.Prompt && bytes.Equal(a.Context, b.Context)
+	left, _ := json.Marshal(a.Overrides)
+	right, _ := json.Marshal(b.Overrides)
+	return bytes.Equal(left, right) && a.ProjectID == b.ProjectID && a.AgentSelection == b.AgentSelection && a.RequestID == b.RequestID && a.ChatID == b.ChatID && a.OwnerEmail == b.OwnerEmail && a.Prompt == b.Prompt && bytes.Equal(a.Context, b.Context)
 }
 
 // await records how a started turn ended, retrying until the receipt is
 // written, the copy is uninstalled, or the runtime stops.
-func (r *agentRuntime) await(id string, key agentRequestKey, record applications.AgentTurnRecord, handle runservice.RunHandle) {
+func (r *agentRuntime) await(id string, key agentRequestKey, record applications.AgentTurnRecord, handle runservice.RunHandle, live *liveTurn) {
 	defer r.wait.Done()
+	if live != nil {
+		defer close(live.finished)
+	}
 	defer func() { r.mu.Lock(); delete(r.active, key); r.mu.Unlock() }()
 	select {
 	case <-r.ctx.Done():
@@ -265,8 +360,14 @@ func (r *agentRuntime) await(id string, key agentRequestKey, record applications
 				return
 			}
 			err := r.Turns.Put(r.ctx, id, record)
+			if err == nil {
+				r.active[key] = record
+			}
 			r.mu.Unlock()
 			if err == nil {
+				if live != nil {
+					live.finished <- record.Turn
+				}
 				return
 			}
 			select {
@@ -308,7 +409,8 @@ func (t *agentTurns) read(id string, query api.AgentTurnQuery) (api.AgentTurn, e
 	if err != nil {
 		return api.AgentTurn{}, err
 	}
-	if _, err := r.authorize(ctx, i, record.Request.ChatID, record.Request.OwnerEmail); err != nil {
+	meta, _, err := r.authorizedChat(ctx, i, record.Turn.ChatID, record.Request.OwnerEmail)
+	if err != nil {
 		return api.AgentTurn{}, err
 	}
 	turn := record.Turn
@@ -318,13 +420,19 @@ func (t *agentTurns) read(id string, query api.AgentTurnQuery) (api.AgentTurn, e
 	if turn.TurnID == "" {
 		return turn, nil
 	}
+	// Only receipts from before the database split can read an original
+	// public turn, still restricted to its own recorded turn ID.
+	reader := r.Chats
+	if meta.PrivateOwner != "" {
+		reader = r.Private
+	}
 	limit := query.Limit
 	if limit <= 0 || limit > 200 {
 		limit = 200
 	}
 	before := query.BeforeSeq
 	for {
-		page, err := r.Chats.EventPage(ctx, chat.ID(turn.ChatID), chat.EventPageQuery{Limit: 200, BeforeSeq: before})
+		page, err := reader.EventPage(ctx, chat.ID(turn.ChatID), chat.EventPageQuery{Limit: 200, BeforeSeq: before})
 		if err != nil {
 			return api.AgentTurn{}, err
 		}
@@ -388,7 +496,7 @@ func (r *agentRuntime) close() {
 
 // Start starts an agent turn for the backend.
 func (a *instanceAgentTurns) Start(in api.AgentTurnRequest) (api.AgentTurn, error) {
-	return a.turns.start(a.instanceID, in)
+	return a.turns.start(a.instanceID, in, nil)
 }
 
 // Read returns one of the backend's turns.
@@ -399,4 +507,65 @@ func (a *instanceAgentTurns) Read(in api.AgentTurnQuery) (api.AgentTurn, error) 
 // Forget deletes one of the backend's finished turns.
 func (a *instanceAgentTurns) Forget(id string) error {
 	return a.turns.forget(a.instanceID, id)
+}
+
+// Catalog applies the same installation, project and user checks as Start.
+func (a *instanceAgentTurns) Catalog(id, email string) ([]api.AgentHarness, error) {
+	t := a.turns
+	r := t.runtime
+	if r == nil {
+		return nil, api.ErrAgentUnavailable
+	}
+	unlock, ok := t.inventory.locks.tryRLock(a.instanceID)
+	if !ok {
+		return nil, api.ErrAgentBusy
+	}
+	defer unlock()
+	ctx, cancel := context.WithTimeout(r.ctx, 30*time.Second)
+	defer cancel()
+	i, err := t.installation(ctx, a.instanceID)
+	if err != nil {
+		return nil, err
+	}
+	if r.Private == nil {
+		return nil, api.ErrAgentUnavailable
+	}
+	meta, actor, err := r.authorizedChat(ctx, i, id, strings.ToLower(strings.TrimSpace(email)))
+	if err != nil {
+		return nil, err
+	}
+	return r.Private.CatalogForScope(ctx, meta.ProjectID, actor)
+}
+
+// Stream delivers events after admission releases the installation locks.
+// Closing the client or the host cancels the provider and all pending calls.
+func (a *instanceAgentTurns) Stream(ctx context.Context, in api.AgentTurnRequest, handler api.AgentStreamHandler) (api.AgentTurn, error) {
+	r := a.turns.runtime
+	if r == nil || handler == nil {
+		return api.AgentTurn{}, api.ErrAgentUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, run.CLICompletionTimeout)
+	defer cancel()
+	stop := context.AfterFunc(r.ctx, cancel)
+	defer stop()
+	if err := ctx.Err(); err != nil {
+		return api.AgentTurn{}, err
+	}
+	live := &liveTurn{ctx: ctx, finished: make(chan api.AgentTurn, 1)}
+	turn, err := a.turns.start(a.instanceID, in, live)
+	if err != nil || live.handle.Done == nil {
+		return turn, err
+	}
+	if err = live.handle.Pump(ctx, handler); err != nil {
+		return turn, err
+	}
+	select {
+	case <-ctx.Done():
+		return turn, ctx.Err()
+	case result, ok := <-live.finished:
+		if !ok {
+			return turn, api.ErrAgentUnavailable
+		}
+		return result, nil
+	}
 }

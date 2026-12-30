@@ -14,7 +14,27 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/containerinstall"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
+
+// missingProjectContainers models a project directory after its project was
+// deleted while an application instance record remained.
+type missingProjectContainers struct{}
+
+// ContainerName reports that the deleted project has no container name.
+func (missingProjectContainers) ContainerName(context.Context, string) (string, error) {
+	return "", project.ErrNotFound
+}
+
+// EnsureRunning reports that the deleted project cannot be started.
+func (missingProjectContainers) EnsureRunning(context.Context, string) error {
+	return project.ErrNotFound
+}
+
+// ListProjectIDs returns no projects after deletion.
+func (missingProjectContainers) ListProjectIDs(context.Context) ([]string, error) {
+	return nil, nil
+}
 
 // Run the actual installer and reconciliation scripts against a private
 // filesystem tree. The fixtures have no service, proxy or external dependencies.
@@ -219,6 +239,22 @@ func TestStoppedProjectRetiresLastManagedFilesOnStart(t *testing.T) {
 		if err != nil || !ok || len(installer.installed) != 1 || saved.ApplicationVersion != "3" || saved.ManagedSkills || saved.ContainerBuildVersion != "" {
 			t.Fatalf("failed to retire old inventory: %+v %v", saved, err)
 		}
+	}
+}
+
+// TestUpgradePrunesOrphanedProjectApplication verifies an upgrade pass drops
+// an instance whose owning project no longer exists.
+func TestUpgradePrunesOrphanedProjectApplication(t *testing.T) {
+	inst := svcInstalledAt("orphan", "deleted-project", "1", applications.StatusRunning)
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"deleted-project": {inst}}}
+	catalog, _, _ := newTestRegistry(t)
+	svc := service.New(catalog, store, &svcRecordingInstaller{}, missingProjectContainers{}, nil)
+
+	if got := svc.UpgradeProject(t.Context(), "deleted-project"); len(got) != 0 {
+		t.Fatalf("orphan upgrade outcomes = %+v, want none", got)
+	}
+	if _, found, err := store.Get(t.Context(), inst.ID); err != nil || found {
+		t.Fatalf("orphan still stored: found %v, error %v", found, err)
 	}
 }
 

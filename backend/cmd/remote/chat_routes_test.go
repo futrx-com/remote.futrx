@@ -26,6 +26,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/modules/chat/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
@@ -257,6 +258,7 @@ func (s *chatRouteAuditStore) snapshot() []coreaudit.Entry {
 // containing "wait" runs until it is cancelled and records the interaction
 // answers it receives; any other prompt answers "pong" and completes.
 type chatRouteAgent struct {
+	last    harnessservice.RunRequest
 	mu      sync.Mutex
 	callers []coreaudit.Caller
 	answers []harnessservice.InteractionResponse
@@ -270,12 +272,36 @@ func (*chatRouteAgent) Capabilities(context.Context, harnessservice.CapabilityRe
 	return harnessservice.Capabilities{}, nil
 }
 
+// HistoryInput lets the same fake exercise the durable conversation runtime.
+func (*chatRouteAgent) HistoryInput(history harness.History, prompt string) (string, string, error) {
+	return harnessservice.PromptWithHistory(history, prompt)
+}
+
 // Run records the audit caller on ctx and answers the prompt.
 func (a *chatRouteAgent) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	caller, _ := coreaudit.CallerFrom(ctx)
 	a.mu.Lock()
+	a.last = req
 	a.callers = append(a.callers, caller)
 	a.mu.Unlock()
+	if req.TrackInputAcceptance {
+		emit(harnessservice.Event{Type: harnessservice.EventInputAccepted, Status: "ack"})
+	}
+	if req.Overrides != nil && len(req.Overrides.Tools) > 0 {
+		emit(harnessservice.Event{Type: harnessservice.EventAssistantTextDelta, Text: "before<notification_summary>private</notification_summary>"})
+		emit(harnessservice.Event{Type: harnessservice.EventInteractionRequest, ToolName: "app/tool", InteractionID: "native", Input: json.RawMessage(`{"name":"lookup","arguments":{"id":7}}`)})
+		select {
+		case answer := <-req.InteractionResponses:
+			if answer.ID != "native" || string(answer.Result) != `{"output":"ok"}` {
+				return errors.New("bad result")
+			}
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		emit(harnessservice.Event{Type: harnessservice.EventAssistantTextDelta, Text: "after"})
+		emit(harnessservice.Event{Type: harnessservice.EventRunCompleted})
+		return nil
+	}
 	if strings.Contains(req.Prompt, "wait") {
 		for {
 			select {
@@ -345,7 +371,7 @@ func newChatRouteFixture(t *testing.T) *chatRouteFixture {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.projects = projectservice.New(repo, projectservice.ContainerDependencies{}, nil, access)
+		f.projects = projectservice.New(repo, projectservice.ContainerDependencies{}, nil, access, projectservice.WithAuthorizer(&chatRoutePolicy{}))
 		system := coreaccess.ContextWithSystemActor(ctx)
 		alpha, err := f.projects.Create(system, projectservice.CreateInput{Name: "Alpha"}, "member@example.com")
 		if err != nil {

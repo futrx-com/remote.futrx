@@ -41,7 +41,7 @@ func (Adapter) Manifest() adapter.Manifest {
 		},
 		Features: adapter.Features{
 			Sessions: adapter.SessionFeatures{Resume: true},
-			Platform: adapter.PlatformFeatures{Streaming: adapter.StreamBlocks},
+			Platform: adapter.PlatformFeatures{AppOverrides: true, Streaming: adapter.StreamBlocks},
 		},
 		Auth: adapter.Auth{Methods: []adapter.SignInMethod{
 			nativeauth.Method("pi", "https://pi.dev/docs/providers",
@@ -70,6 +70,17 @@ func rpcArgs() []string {
 // files and partial matches on --session, which Remote never requests.
 func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	args := rpcArgs()
+	var files []adapter.TempFile
+	if o := run.Request.Overrides; o != nil {
+		if len(o.Tools) > 0 || run.Request.ResumeID != "" {
+			return adapter.LaunchSpec{}, adapter.ErrInvalidInput
+		}
+		args = append(args, "--no-tools", "--no-skills", "--no-context-files", "--no-prompt-templates", "--no-session")
+		// Pi interprets an existing path as a prompt file. Keep app text
+		// out of argv and suppress automatic APPEND_SYSTEM.md discovery.
+		files = []adapter.TempFile{{Name: "prompt.md", Content: []byte(o.SystemPrompt)}, {Name: "empty.md", Content: []byte{}}}
+		args = append(args, "--system-prompt", at.TempDir+"/prompt.md", "--append-system-prompt", at.TempDir+"/empty.md")
+	}
 	if run.ModelProvider != "" {
 		// Pi requires --model with --provider. A scoped list supports Auto too.
 		args = append(args, "--models", run.ModelProvider+"/*")
@@ -81,14 +92,14 @@ func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Launch
 		}
 		args = append(args, "--session", id)
 	}
-	if at.Scope == adapter.ScopeProject {
+	if at.Scope == adapter.ScopeProject && run.Request.Overrides == nil {
 		// Remote supplies the workspace guidance and the selected skills.
 		args = append(args, "--no-context-files")
 		if len(run.Message.Skills()) > 0 {
 			args = append(args, "--skill", adapter.ProjectSkillsFolder)
 		}
 	}
-	return adapter.LaunchSpec{Args: args}, nil
+	return adapter.LaunchSpec{Args: args, TempFiles: files}, nil
 }
 
 // NewProtocol starts a fresh client for each user turn.

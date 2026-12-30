@@ -60,7 +60,9 @@ the end-to-end design is in the
   (`StartBackground`), and subscribed events are routed to running backends
   through a bounded queue.
 - Agent turns and tools: a backend may start and read agent turns
-  (`AgentTurnsForInstance`), authorized against the chat and its owner; a turn
+  (`AgentTurnsForInstance`) in a private database scoped to its installation
+  and owner. A regular chat ID seeds settings only. The app supplies its own
+  UI. A turn
   may call opted-in backends with a capability (`IssueApplicationTools`,
   `CallAgentApplication`) that expires after four hours.
 - Web origins and sockets: a running project application that declares

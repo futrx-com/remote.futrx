@@ -72,7 +72,7 @@ func (t *applicationTools) issue(ctx context.Context, request runservice.Applica
 	if len(candidates) == 0 {
 		return runservice.ApplicationToolAccess{}, nil
 	}
-	actor, err := t.runtime.authorize(ctx, applications.Instance{Scope: applications.ScopeProject, ProjectID: string(request.ProjectID)}, string(request.ChatID), strings.ToLower(strings.TrimSpace(request.Actor.Email)))
+	actor, err := t.runtime.authorize(ctx, applications.Instance{ID: request.ApplicationInstanceID, Scope: applications.ScopeProject, ProjectID: string(request.ProjectID)}, string(request.ChatID), strings.ToLower(strings.TrimSpace(request.Actor.Email)))
 	if err != nil {
 		return runservice.ApplicationToolAccess{}, err
 	}

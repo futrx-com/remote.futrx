@@ -270,3 +270,10 @@ const (
 	DefaultTranscriptContentPageBytes = 256 * 1024
 	MaxTranscriptContentPageBytes     = 1024 * 1024
 )
+
+// Each application channel has its own SQLite database and process lock.
+// Only the ordinary conversation root is visible to Remote's chat UI.
+const (
+	InstalledAppDir = "app-chats"
+	FutrxAppDir     = "futrx-app-chats"
+)

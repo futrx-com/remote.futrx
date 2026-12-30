@@ -21,6 +21,7 @@ import (
 type Service struct {
 	containerRuntime
 	chats            ChatCleanup
+	applications     ApplicationCleanup
 	audit            coreaudit.Recorder
 	authorizer       Authorizer
 	requireLifecycle projectAuthorizer
@@ -179,6 +180,11 @@ func (s *Service) record(ctx context.Context, action string, target coreaudit.Ta
 // destroying the container or project record.
 func WithChatCleanup(chats ChatCleanup) Option {
 	return func(service *Service) { service.chats = chats }
+}
+
+// WithApplicationCleanup removes project application instances during deletion.
+func WithApplicationCleanup(applications ApplicationCleanup) Option {
+	return func(service *Service) { service.applications = applications }
 }
 
 // WithBuildVersion sets the release the server was built as. New projects
@@ -487,6 +493,11 @@ func (s *Service) delete(ctx context.Context, id project.ID) (project.Meta, erro
 			return m, fmt.Errorf("delete project chats: %w", err)
 		}
 	}
+	if s.applications != nil {
+		if err := s.applications.DeleteProjectApplications(ctx, id); err != nil {
+			log.Printf("projects: delete applications %s: %v", id, err)
+		}
+	}
 	if s.containerLifecycle != nil && m.ContainerName != "" {
 		if err := s.containerLifecycle.Delete(ctx, m.ContainerName); err != nil {
 			log.Printf("projects: delete container %s: %v", m.ContainerName, err)
@@ -623,6 +634,27 @@ func (s *Service) HasAccess(ctx context.Context, id project.ID, email string) (b
 		return false, project.ErrInvalidID
 	}
 	return s.access.has(ctx, id, email)
+}
+
+// WorkspaceMember identifies the only possible account owner for a local
+// process. A workspace proves project membership, never which of several
+// people started a process. Do not select a user in a shared project.
+func (s *Service) WorkspaceMember(ctx context.Context, id project.ID) (string, error) {
+	meta, err := s.Get(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if meta.Status != project.StatusRunning || meta.SetupFailed {
+		return "", coreaccess.ErrDenied
+	}
+	members, err := s.access.list(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if len(members) != 1 || members[0] == "" {
+		return "", coreaccess.ErrDenied
+	}
+	return members[0], nil
 }
 
 // ListAccess returns the sorted, normalized membership list for a project.

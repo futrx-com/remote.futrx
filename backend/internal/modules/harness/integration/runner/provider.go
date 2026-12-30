@@ -884,7 +884,7 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 	var options []StartOption
 	// A backend-issued application grant is scoped to one turn. Never
 	// retain it in a server shared with a different run.
-	if mux, ok := p.harness.(adapter.Multiplexer); ok && t.shared != nil && t.target.Container != nil && len(t.req.RuntimeEnv) == 0 {
+	if mux, ok := p.harness.(adapter.Multiplexer); ok && t.shared != nil && t.target.Container != nil && len(t.req.RuntimeEnv) == 0 && t.req.Overrides == nil {
 		client, err := t.shared.servers.connect(command, mux)
 		if err != nil {
 			return err

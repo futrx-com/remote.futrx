@@ -10,6 +10,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
 )
 
 // appServerRequestID is the JSON-RPC ID of a request Remote sends to the app
@@ -86,6 +87,12 @@ func LaunchArgs(providerConfig []string, run adapter.Run) ([]string, error) {
 		return nil, fmt.Errorf("%w: native checkpoint requires a source session and fork", service.ErrNativeCheckpointUnavailable)
 	}
 	args := AppServerArgs(providerConfig, req)
+	if req.Overrides != nil {
+		if req.ResumeID != "" || req.Fork || req.ExportsContext() {
+			return nil, adapter.ErrInvalidInput
+		}
+		return append(args, "-c", "features.hooks=false", "-c", "mcp_servers={}"), nil
+	}
 	// Context maintenance has its own tool policy.
 	if enabled, ok := run.Options.Bool(adapter.StandardWebSearch); ok && !req.ExportsContext() {
 		setting := `web_search="disabled"`
@@ -333,6 +340,16 @@ func (p *protocol) response(envelope appServerEnvelope) {
 	result := envelope.Result
 	switch id {
 	case appServerInitializeRequestID:
+		if p.req.Overrides != nil {
+			// Older versions silently ignore unknown JSON fields. Never launch an
+			// isolated turn without the verified app-server protocol.
+			var init struct{ UserAgent string }
+			version := provisioning.MustCLIVersion(CodexHarnessVersionPin)
+			if json.Unmarshal(result, &init) != nil || !strings.Contains(init.UserAgent, "/"+version+" ") {
+				p.fail(nil, "tool isolation requires the pinned Codex CLI")
+				return
+			}
+		}
 		p.notify("initialized", map[string]any{})
 		if p.req.RestoreCompactedSession {
 			p.request("thread/unarchive", appServerUnarchiveRequestID, map[string]string{"threadId": p.req.ResumeID})
@@ -365,6 +382,10 @@ func (p *protocol) threadOpened(raw json.RawMessage) {
 	var result appServerThreadResult
 	if err := json.Unmarshal(raw, &result); err != nil {
 		p.fail(nil, fmt.Sprintf("decode %s thread response: %v", p.label, err))
+		return
+	}
+	if p.req.Overrides != nil && !result.Thread.Ephemeral {
+		p.fail(nil, "Codex refused an isolated thread")
 		return
 	}
 	if result.Thread.ID == "" || result.Model == "" {
@@ -473,6 +494,20 @@ func (p *protocol) turnStarted(raw json.RawMessage) {
 
 // requestThread sends thread/start, thread/resume, or thread/fork.
 func (p *protocol) requestThread() {
+	if o := p.req.Overrides; o != nil {
+		tools := make([]map[string]any, 0, len(o.Tools))
+		for _, t := range o.Tools {
+			tools = append(tools, map[string]any{"type": "function", "name": t.Name, "description": t.Description, "inputSchema": t.Parameters})
+		}
+		// Isolation requires an empty environment list and explicit instructions.
+		// Cwd, inherited settings and permission profiles are forbidden.
+		params := map[string]any{"ephemeral": true, "isolatedDynamicTools": true, "dynamicTools": tools, "environments": []string{}, "baseInstructions": o.SystemPrompt, "developerInstructions": ""}
+		if model := sanitizeModel(p.req.Model); model != "" {
+			params["model"] = model
+		}
+		p.request("thread/start", appServerThreadRequestID, params)
+		return
+	}
 	request := buildAppServerThreadRequest(p.req)
 	p.request(request.Method, appServerThreadRequestID, request.Params)
 }
@@ -562,6 +597,17 @@ func (p *protocol) interaction(event service.Event) {
 	interaction := &adapter.Interaction{ID: event.InteractionID, Method: event.ToolName}
 	if event.Type == service.EventInteractionRequest {
 		interaction.Payload, interaction.Kind = event.Input, adapter.InteractionKind(event.Status)
+		if p.req.Overrides != nil && event.ToolName == "item/tool/call" {
+			var call struct {
+				Tool      string
+				Arguments json.RawMessage
+				Namespace *string
+			}
+			if json.Unmarshal(event.Input, &call) == nil && call.Namespace == nil {
+				interaction.Method = "app/tool"
+				interaction.Payload, _ = json.Marshal(map[string]any{"name": call.Tool, "arguments": call.Arguments})
+			}
+		}
 		p.emit(adapter.Event{Kind: adapter.EventInteractionRequested, Interaction: interaction})
 		return
 	}

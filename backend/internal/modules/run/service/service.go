@@ -13,7 +13,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	"slices"
 	"strings"
 	"time"
@@ -21,17 +20,21 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/run"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/modules/usage/service"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 // Service runs agent turns: one at a time per chat, admitted against the
 // maintenance window, the caller's provider account, and the project's
 // setup repair.
 type Service struct {
+	models       CLIModels
+	accounts     CLIAccounts
 	instructions instructions
 	homeDir      string
 
@@ -47,7 +50,7 @@ type Service struct {
 	meter               meter
 	startGate           StartGate
 	interactions        interactionResponseRouter
-	projectRuns         projectAdmissions
+	projectRuns         *projectAdmissions
 	audit               runAudit
 }
 
@@ -145,6 +148,7 @@ func New(
 	}
 	service := &Service{
 		store:        store,
+		projectRuns:  &projectAdmissions{},
 		projects:     projects,
 		hub:          hub,
 		harnesses:    harnesses,
@@ -161,6 +165,12 @@ func New(
 		service.compactions = NewCompaction(CompactionDependencies{Providers: harnesses, Accounts: service.accountAccess, Progress: hub, Projects: projects})
 	}
 	return service
+}
+
+// WithSharedAdmissions shares project exclusivity across independent databases.
+// A setup repair must also wait for installed app and Futrx app turns.
+func WithSharedAdmissions(other *Service) Option {
+	return func(s *Service) { s.projectRuns = other.projectRuns }
 }
 
 // WithStartGate refuses new runs while gate is blocked.
@@ -260,9 +270,13 @@ func (s *Service) Start(input StartInput, emitTransient func(ChatEvent)) (RunHan
 	if parentCtx == nil {
 		parentCtx = context.Background()
 	}
+	if err := selectCLI(s, parentCtx, &input); err != nil {
+		return RunHandle{}, err
+	}
 	if s.accountAccess != nil {
 		parentCtx = accountActorContext(parentCtx, input)
 		meta, err := s.store.Get(parentCtx, input.ChatID)
+		input.applyCLI(&meta)
 		if err == nil {
 			_, err = s.accountAccess.Resolve(parentCtx, harnessservice.ProviderID(meta.Provider), meta.AccountID)
 		}
@@ -294,13 +308,22 @@ func (s *Service) Start(input StartInput, emitTransient func(ChatEvent)) (RunHan
 
 	done := make(chan RunResult, 1)
 	ledgerRunID := newLedgerRunID()
+	var events chan api.AgentStreamEvent
+	if input.Stream {
+		events = make(chan api.AgentStreamEvent, 64)
+		events <- api.AgentStreamEvent{Type: "start", ChatID: string(input.ChatID), TurnID: ledgerRunID}
+	}
 	go func() {
 		defer cancel()
 		defer release()
 		defer close(done)
+		if events != nil {
+			defer close(events)
+		}
 		defer s.hub.FinishRun(input.ChatID, runID)
 		defer s.interactions.remove(input.ChatID, runID)
 		var output strings.Builder
+		var streamErr error
 		err := s.runPromptAs(
 			ctx,
 			input,
@@ -311,15 +334,26 @@ func (s *Service) Start(input StartInput, emitTransient func(ChatEvent)) (RunHan
 				ev.ApplicationID = input.ApplicationID
 				ev.ApplicationRequestID = input.ApplicationRequestID
 				s.hub.Emit(input.ChatID, ev)
+				if events != nil && streamErr == nil {
+					if streamErr = publishStream(ctx, events, input.Overrides, ev); streamErr != nil {
+						cancel()
+					}
+				}
 				if ev.Type == "assistant_text" {
 					output.WriteString(ev.Text)
 				}
 			},
 			emitTransient,
 		)
+		if streamErr != nil {
+			err = streamErr
+		}
+		if err == nil && input.Stream {
+			err = ctx.Err()
+		}
 		done <- RunResult{Output: output.String(), Err: err}
 	}()
-	return RunHandle{ID: runID, TurnID: ledgerRunID, Done: done}, nil
+	return RunHandle{ID: runID, TurnID: ledgerRunID, Done: done, events: events, answers: responses}, nil
 }
 
 // CancelPrompt requests cancellation of the chat's active run, records the
@@ -393,6 +427,10 @@ func (s *Service) runPromptAs(
 		emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
 		return err
 	}
+	if input.cliScope != nil && (meta.SetupRepair || scopeFor(meta) != *input.cliScope) {
+		return run.ErrCLIGrant
+	}
+	input.applyCLI(&meta)
 
 	if s.accountAccess != nil {
 		ctx = accountActorContext(ctx, input)
@@ -426,7 +464,9 @@ func (s *Service) runPromptAs(
 	var rules harnessservice.ProjectInstructions
 	if meta.ProjectID != "" {
 		cwd = harnessservice.ProjectWorkspacePath
-		rules, err = s.instructions.forProject(ctx, s.projects, project.ID(meta.ProjectID))
+		if input.Overrides == nil {
+			rules, err = s.instructions.forProject(ctx, s.projects, project.ID(meta.ProjectID))
+		}
 		if err != nil {
 			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
 			return err
@@ -453,7 +493,7 @@ func (s *Service) runPromptAs(
 		}
 	}
 	runtimeEnv := map[string]string(nil)
-	if descriptor.Features.ApplicationTools && s.applicationTools != nil {
+	if input.Overrides == nil && !input.fromWorkspace && descriptor.Features.ApplicationTools && s.applicationTools != nil {
 		access, err := s.applicationTools.IssueApplicationTools(ctx, ApplicationToolRequest{
 			Actor: input.Actor, ChatID: id, ProjectID: project.ID(meta.ProjectID),
 			ApplicationInstanceID: input.ApplicationInstanceID, ApplicationRequestID: input.ApplicationRequestID,
@@ -476,6 +516,11 @@ func (s *Service) runPromptAs(
 		forkSession = false
 	}
 	effectivePrompt := prompt
+	if input.Overrides != nil {
+		descriptor.Features.Skills = harnessmodule.SkillsNone
+		resumeID, forkSession = "", false
+		meta.Mode = ""
+	}
 	// The skills picked for this message become the chat's loaded skills,
 	// cleared from the composer; a run that fails gives them back.
 	picked, loaded := s.takeSelectedSkills(ctx, id, &meta, providerID, descriptor.Features.Skills)
@@ -498,8 +543,8 @@ func (s *Service) runPromptAs(
 	if s.conversationRuntime != nil {
 		prepared, err = s.conversationRuntime.PrepareRun(ctx, chat.RunPreparation{
 			ChatID: id, RunID: ledgerRunID, Provider: providerID, BoundInstructionsKey: instructionsKey,
-			AccountID: meta.AccountID, ForceFresh: s.harnessPolicy != nil && !descriptor.Features.Sessions.Resume,
-			AllowNativeFork: s.harnessPolicy == nil || descriptor.Features.Sessions.Fork,
+			AccountID: meta.AccountID, ForceFresh: input.Overrides != nil || s.harnessPolicy != nil && !descriptor.Features.Sessions.Resume,
+			AllowNativeFork: input.Overrides == nil && (s.harnessPolicy == nil || descriptor.Features.Sessions.Fork),
 		})
 		if err != nil {
 			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
@@ -552,6 +597,7 @@ func (s *Service) runPromptAs(
 		meta:     meta,
 		ledger:   ledger,
 		request: harnessservice.RunRequest{
+			Overrides:            input.Overrides,
 			Provider:             providerID,
 			AccountID:            meta.AccountID,
 			ConversationID:       string(id),
@@ -579,7 +625,7 @@ func (s *Service) runPromptAs(
 
 	err = attempt.execute(ctx, prepared, emit)
 	var useFreshReceiver bool
-	for {
+	for input.Overrides == nil {
 		missing := errors.Is(err, harnessservice.ErrSessionNotFound) || errors.Is(err, harnessservice.ErrNativeCheckpointUnavailable)
 		if missing && prepared.ImportedTurn != nil {
 			err = harness.ErrUnverifiedSession
@@ -657,7 +703,7 @@ func (s *Service) takeSelectedSkills(ctx context.Context, id chat.ID, meta *Chat
 		m.LoadedSkills = chat.NormalizeSelectedSkills(append(slices.Clone(m.LoadedSkills), picked...), chat.Provider(provider))
 	})
 	if err == nil {
-		*meta = updated
+		meta.SelectedSkills, meta.LoadedSkills = updated.SelectedSkills, updated.LoadedSkills
 	}
 	return picked, loaded
 }

@@ -123,6 +123,11 @@ func main() {
 		log.Fatalf("init stores: %v", err)
 	}
 	defer chats.Close()
+	appChats, err := chatservice.OpenAppDatabases(ctx, cfg.DataDir)
+	if err != nil {
+		log.Fatalf("init app chat stores: %v", err)
+	}
+	defer appChats.Close()
 
 	////////////////////////////////////////
 	// Application services
@@ -179,6 +184,7 @@ func main() {
 		ReadWorkspaceInstructions: hostfs.ReadWorkspaceInstructions,
 
 		Chats:             chats,
+		AppChats:          appChats,
 		Projects:          projects,
 		Permissions:       permissionService,
 		Auth:              authService,
@@ -237,6 +243,8 @@ func main() {
 	// Issuing on every gated start also rotates it, so a token that leaked
 	// before a restart is already dead.
 	announceSetupToken(ctx, serviceSet.Auth, cfg.BaseURL, log.Writer())
+	sockets := openCLISockets(serviceSet)
+	defer sockets.Close()
 	if err := serviceSet.Reconcile(ctx); err != nil {
 		log.Printf("services: reconcile warning: %v", err)
 	}

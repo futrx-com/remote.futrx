@@ -21,6 +21,18 @@ type ChatDeletion struct {
 	Cancel func(context.Context, chat.ID) error
 }
 
+// ChatStores applies project deletion to every independent conversation store.
+type ChatStores []ChatDeletion
+
+// DeleteProjectChats attempts every store even when one reports an error.
+func (stores ChatStores) DeleteProjectChats(ctx context.Context, id project.ID) error {
+	var failures []error
+	for _, store := range stores {
+		failures = append(failures, store.DeleteProjectChats(ctx, id))
+	}
+	return errors.Join(failures...)
+}
+
 // DeleteProjectChats cancels the run of and deletes every chat in the
 // project. It carries on past a chat that fails and reports every failure.
 func (cleanup ChatDeletion) DeleteProjectChats(

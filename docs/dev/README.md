@@ -4,6 +4,10 @@ This page maps the repository and shows where to start when you work on Remote's
 
 Remote is one Go server with an embedded web app. It runs AI agent CLIs on the server and in LXD containers, one container per project. For the user's view of the same system, read [How it works](../01-overview/04-how-it-works.md).
 
+## CLI access for installed Remote apps and Futrx apps
+
+Using one individual subscription for multiple people can violate the provider’s terms. Before enabling access, [check the provider’s rules for account sharing and automation](agents/cli-api.md#account-sharing-and-provider-terms).
+
 ## What is in the repository
 
 | Path | What it holds |
