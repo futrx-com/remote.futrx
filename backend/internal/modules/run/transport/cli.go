@@ -64,7 +64,7 @@ func (h *CLI) delegate(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(204)
 		return
 	}
-	coretransport.SendJSON(w, 201, map[string]string{"environmentKey": key})
+	coretransport.SendJSON(w, 201, map[string]string{"environmentKey": key, "providerNotice": run.CLIProviderNotice})
 }
 
 // complete returns assistant text only. Provider diagnostics stay in Remote.
@@ -127,5 +127,5 @@ func (h *CLI) catalog(w http.ResponseWriter, r *http.Request) {
 		coretransport.SendErr(w, 503, "catalog unavailable")
 		return
 	}
-	coretransport.SendJSON(w, 200, map[string]any{"harnesses": items})
+	coretransport.SendJSON(w, 200, map[string]any{"harnesses": items, "providerNotice": run.CLIProviderNotice})
 }

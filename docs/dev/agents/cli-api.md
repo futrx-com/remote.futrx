@@ -1,5 +1,10 @@
 # Use a CLI subscription from a backend
 
+> [!WARNING]
+> **Check your provider’s terms before enabling access.** Using one personal subscription for multiple people can violate the provider’s terms, even through an app. Check with the provider before sharing access or automating requests. A separate Remote login for each person does not give each person a separate provider account.
+>
+> [OpenAI’s account sharing policy](https://help.openai.com/en/articles/10471989-openai-account-sharing-policy) limits an individual account to its owner. [Anthropic’s Claude Code rules](https://code.claude.com/docs/en/legal-and-compliance) prohibit routing other users’ requests through personal Claude plans. Confirm which credentials and plan your provider allows for your use case.
+
 Create a dedicated project chat in Remote. Select a project-compatible harness, a signed-in subscription account and a model. Those choices are defaults. Each request can override them for one turn. Each call continues the chat, consumes the selected account's quota and saves the prompt and response in its history.
 
 **Only accept trusted prompts.** A turn can use the chat's tools, read project data and change files. Anyone with the project credential can initiate those actions as its owner, discover permitted account labels and choose any harness and account available to that owner in this project. Switching harnesses can send the chat history to a different provider. Keep credentials out of browser bundles, logs and source control. Authenticate callers and restrict what they can ask for, especially on public previews. Use separate chats for users who must not share history.
@@ -39,13 +44,13 @@ Content-Type: application/json
 {"chatId":"c0ffee02"}
 ```
 
-Remote generates the credential, stores it in the project's managed secrets and supplies it to the container. The 201 response gives only the environment variable name, for example `{"environmentKey":"REMOTE_CLI_TOKEN_c0ffee02"}`. Read that variable from the server environment or use your project's dotenv loader. Pass it by name to a systemd service. Restart an existing service to pick up a new value.
+Remote generates the credential, stores it in the project's managed secrets and supplies it to the container. The 201 response includes a `providerNotice` and the environment variable name in `environmentKey`, for example `REMOTE_CLI_TOKEN_c0ffee02`. Display the notice when configuring access. Read that variable from the server environment or use your project's dotenv loader. Pass it by name to a systemd service. Restart an existing service to pick up a new value.
 
 **This grant is shared across the project.** Processes and people who can read project secrets or the workspace `.env` can act as the granting user for that chat. Enable it only in a trusted project. Never forward a browser session to the server.
 
 There is no scheduled expiry. The grant survives sign-out, backend restarts and container replacement. Repeating the POST rotates the credential and binds it to the new caller. To revoke future calls, send `DELETE /api/cli/access` with the same JSON and browser session (204), or remove the managed secret. Editing its value also invalidates the grant. Stop any active turn separately in Remote.
 
-Send `GET /api/cli/catalog` with the managed credential in the Authorization header using the Bearer scheme. The response contains a `harnesses` array. Each entry contains `harness`, `label`, `accounts` (ID and label), and `models` (ID, label, `reasoningEfforts` and an optional `defaultReasoningEffort`). Model availability depends on the CLI catalog and the selected subscription. The catalog does not verify quota.
+Send `GET /api/cli/catalog` with the managed credential in the Authorization header using the Bearer scheme. The response contains a `harnesses` array and a `providerNotice` to display beside the account selector. Each entry contains `harness`, `label`, `accounts` (ID and label), and `models` (ID, label, `reasoningEfforts` and an optional `defaultReasoningEffort`). Model availability depends on the CLI catalog and the selected subscription. The catalog does not verify quota.
 
 Send IDs from that response to `POST /api/cli/complete`. For example, if the catalog offers these values, use this JSON body.
 

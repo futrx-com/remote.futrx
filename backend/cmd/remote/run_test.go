@@ -48,6 +48,9 @@ func TestDelegatedCLI(t *testing.T) {
 		if w.Code != want {
 			t.Fatalf("%s %s: got %d want %d", method, path, w.Code, want)
 		}
+		if (want == 201 || path == "/api/cli/catalog" && want == 200) && !strings.Contains(w.Body.String(), "personal subscription") {
+			t.Fatal("missing provider terms notice")
+		}
 		if path == "/api/cli/catalog" && want == 200 {
 			if !strings.Contains(w.Body.String(), `"reasoningEfforts":["high"]`) || !strings.Contains(w.Body.String(), `"id":"work"`) || strings.Contains(w.Body.String(), "private") {
 				t.Fatal(w.Body.String())
@@ -61,7 +64,7 @@ func TestDelegatedCLI(t *testing.T) {
 			}
 			if want == 201 {
 				if result.Token != "" || result.EnvironmentKey == "" {
-					t.Fatal("expected only environment key")
+					t.Fatal("expected environment key without credential")
 				}
 				secrets, err := f.projects.ListSecrets(coreaccess.ContextWithSystemActor(t.Context()), project.ID(f.alpha))
 				if err != nil {

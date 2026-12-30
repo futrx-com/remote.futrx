@@ -65,6 +65,7 @@ const HandoffMediaPrefix = "handoff-"
 
 // Project CLI access is scoped to one chat per managed secret.
 const (
+	CLIProviderNotice    = "Using one personal subscription for multiple people can violate the provider’s terms, even through an app. Check with the provider before sharing access or automating requests."
 	CLIGrantRoute        = "/api/cli/access"
 	CLICatalogRoute      = "/api/cli/catalog"
 	CLICompletionRoute   = "/api/cli/complete"
