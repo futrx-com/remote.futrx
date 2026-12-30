@@ -2,9 +2,11 @@ package service
 
 import (
 	"context"
+	"errors"
 	"log"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
 // upgrader re-provisions installed copies whose container side is older than
@@ -29,9 +31,6 @@ type upgrader struct {
 // per-instance results. A failed install does not undo package publication.
 // Stopped instances wait for their next start.
 func (u *upgrader) instances(ctx context.Context, applicationID string, instances []applications.Instance) []UpgradeOutcome {
-	if _, ok := u.inventory.registry.Get(applicationID); !ok {
-		return nil
-	}
 	var outcomes []UpgradeOutcome
 	for _, snapshot := range instances {
 		if snapshot.ApplicationID != applicationID {
@@ -57,6 +56,18 @@ func (u *upgrader) instance(
 
 	if ctx.Err() != nil {
 		return UpgradeOutcome{}, false
+	}
+	snapshot, found, err := u.inventory.store.Get(ctx, instanceID)
+	if err != nil || !found {
+		return UpgradeOutcome{}, false
+	}
+	if snapshot.Scope == applications.ScopeProject && u.projects != nil {
+		if _, err := u.projects.ContainerName(ctx, snapshot.ProjectID); errors.Is(err, project.ErrNotFound) {
+			if deleteErr := u.inventory.store.Delete(ctx, snapshot.ID); deleteErr != nil {
+				log.Printf("applications: delete orphan instance %s: %v", snapshot.ID, deleteErr)
+			}
+			return UpgradeOutcome{}, false
+		}
 	}
 	inst, application, err := u.inventory.load(ctx, instanceID)
 	if err != nil || inst.ApplicationID != applicationID || inst.Status == applications.StatusStopped {

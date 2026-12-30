@@ -21,6 +21,7 @@ import (
 type Service struct {
 	containerRuntime
 	chats            ChatCleanup
+	applications     ApplicationCleanup
 	audit            coreaudit.Recorder
 	authorizer       Authorizer
 	requireLifecycle projectAuthorizer
@@ -179,6 +180,11 @@ func (s *Service) record(ctx context.Context, action string, target coreaudit.Ta
 // destroying the container or project record.
 func WithChatCleanup(chats ChatCleanup) Option {
 	return func(service *Service) { service.chats = chats }
+}
+
+// WithApplicationCleanup removes project application instances during deletion.
+func WithApplicationCleanup(applications ApplicationCleanup) Option {
+	return func(service *Service) { service.applications = applications }
 }
 
 // WithBuildVersion sets the release the server was built as. New projects
@@ -485,6 +491,11 @@ func (s *Service) delete(ctx context.Context, id project.ID) (project.Meta, erro
 	if s.chats != nil {
 		if err := s.chats.DeleteProjectChats(ctx, id); err != nil {
 			return m, fmt.Errorf("delete project chats: %w", err)
+		}
+	}
+	if s.applications != nil {
+		if err := s.applications.DeleteProjectApplications(ctx, id); err != nil {
+			log.Printf("projects: delete applications %s: %v", id, err)
 		}
 	}
 	if s.containerLifecycle != nil && m.ContainerName != "" {

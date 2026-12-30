@@ -183,6 +183,21 @@ type chatProjectResolver struct {
 	projects *projectservice.Service
 }
 
+// applicationCleanupAdapter connects project deletion to the application
+// service, which is constructed after the project service.
+type applicationCleanupAdapter struct {
+	applications **applicationsservice.Service
+}
+
+// DeleteProjectApplications removes a project's application records when the
+// application service is enabled.
+func (adapter applicationCleanupAdapter) DeleteProjectApplications(ctx context.Context, id project.ID) error {
+	if adapter.applications == nil || *adapter.applications == nil {
+		return nil
+	}
+	return applicationsservice.NewProjectCleanup(*adapter.applications).DeleteProjectApplications(ctx, id)
+}
+
 // newServices builds every module's service over deps and connects them:
 // each service gets the narrow interfaces it needs from the others, through
 // the adapters in this package. Background work it starts, such as the audit
@@ -243,6 +258,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	authservice.WithAudit(auditLog)(authService)
 	permissionService := deps.Permissions
 	workspaceAccess := workspaceaccessservice.New(permissionService)
+	var applicationsService *applicationsservice.Service
 	openProjects := deps.Projects
 	if openProjects == nil {
 		openProjects, err = projectservice.Open(deps.DataDir, project.WorkspaceRoot, projectservice.ContainerDependencies{})
@@ -270,6 +286,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 					return runs.Cancel(ctx, id)
 				}},
 		}),
+		projectservice.WithApplicationCleanup(applicationCleanupAdapter{applications: &applicationsService}),
 	)
 	harnessCredentials, err := harnessauth.OpenOwnership(deps.DataDir, permissionService, deps.Users, auditLog)
 	if err != nil {
@@ -458,7 +475,6 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		}
 		previewAccess = previewaccessservice.New(authService, projectService, previewOptions...)
 	}
-	var applicationsService *applicationsservice.Service
 	if deps.AppRegistry != nil {
 		applicationOptions := []applicationsservice.Option{
 			applicationsservice.WithBackendHost(deps.AppBackends),
