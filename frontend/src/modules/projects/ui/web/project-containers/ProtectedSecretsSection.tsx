@@ -96,8 +96,8 @@ function SecretUsage() {
       <ul className="list-disc space-y-1 pl-4">
         <li>
           <span className="text-ink-300">With an agent:</span> ask for what you
-          need and give the secret&apos;s name. Never paste the key into the
-          chat.
+          need. The agent knows the name and site of each secret. Never paste
+          the key into the chat.
         </li>
         <li>
           <span className="text-ink-300">In a script or service:</span> send the

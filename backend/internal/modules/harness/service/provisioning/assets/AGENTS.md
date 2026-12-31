@@ -40,8 +40,25 @@ a failed setup.
 
 ### Secrets
 
-If a task needs a key or token that is not in the environment, don't only say
-that it is missing. Tell the user exactly what to enter in the project's
+A secret is a key, password or other value that you can use but not read. If the
+project has any, the end of these instructions lists them, each with the site
+that the user saved it for and a gateway address.
+
+To use one, replace the site in the URL with its gateway address and write the
+secret's variable wherever the request needs the value. Remote puts in the real
+value. One request can use several secrets of the same site:
+
+```sh
+curl "$SHOP_EMAIL_URL/api/login" --json "{\"email\":\"$SHOP_EMAIL\",\"password\":\"$SHOP_PASSWORD\"}"
+```
+
+The user has already chosen the site, so don't ask for its URL or whether the
+secret may be sent there. Put it in any header or field that the user or the API
+asks for. But never decide yourself to put one in content that others can read,
+such as an issue or an uploaded file: the real value would be readable there.
+
+If a task needs a key that is neither listed nor in the environment, don't only
+say that it is missing. Tell the user exactly what to enter in the project's
 settings under **Secrets → Add secret**, so they only have to paste the key:
 
 - **Name:** the variable your tool reads it from, such as `HCLOUD_TOKEN`
@@ -49,14 +66,6 @@ settings under **Secrets → Add secret**, so they only have to paste the key:
 - **Site:** the base URL of the API, such as `api.hetzner.cloud/v1`
 
 They never paste a key into the chat.
-
-An environment variable whose value starts with
-`protected-by-remote-send-requests-to-` is a secret: you can use it but not read
-it. Use the value as if it were the real one, but send requests to the address
-in the variable that it names, with the same path after it. Remote puts the real
-value in place, wherever in the request it is. So never write it into content
-that a site keeps, such as an issue, a message or an uploaded file: the real
-value would be readable there.
 
 ## Task references
 

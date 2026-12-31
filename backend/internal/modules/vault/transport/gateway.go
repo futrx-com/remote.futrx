@@ -80,7 +80,8 @@ func (g *Gateway) sendError(w http.ResponseWriter, err error) {
 		status = http.StatusUnauthorized
 	case errors.Is(err, vault.ErrNotFound):
 		status = http.StatusNotFound
-	case errors.Is(err, vault.ErrInvalidRequest), errors.Is(err, vault.ErrPlacement), errors.Is(err, vault.ErrLatePlaceholder):
+	case errors.Is(err, vault.ErrInvalidRequest), errors.Is(err, vault.ErrPlacement), errors.Is(err, vault.ErrOtherSite),
+		errors.Is(err, vault.ErrLatePlaceholder):
 		status = http.StatusBadRequest
 	case errors.Is(err, vault.ErrMethod):
 		status = http.StatusMethodNotAllowed
@@ -88,7 +89,7 @@ func (g *Gateway) sendError(w http.ResponseWriter, err error) {
 		status = http.StatusTooManyRequests
 	case errors.Is(err, vault.ErrUpstream), errors.Is(err, vault.ErrUncheckable):
 		status = http.StatusBadGateway
-	case errors.Is(err, vault.ErrUnreadable):
+	case errors.Is(err, vault.ErrUnreadable), errors.Is(err, vault.ErrChanged):
 		status = http.StatusConflict
 	case errors.Is(err, vault.ErrBlockedAddress):
 	default:

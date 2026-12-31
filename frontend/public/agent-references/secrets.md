@@ -8,16 +8,22 @@ Check names only with `[[ -v API_KEY ]]` or list them with `compgen -e`. Never i
 
 ## Use a secret
 
-A secret named `API_KEY` gives you two environment variables. Use both.
+Your instructions end with a list of the project's secrets. Each line has the site the user saved the secret for and the variable with its gateway address:
 
-- `$API_KEY_URL` is the gateway address. Append the endpoint path.
-- `$API_KEY` is a placeholder. Put it where the API expects the key.
+- `$SHOP_EMAIL`, `$SHOP_PASSWORD` for `https://shop.example.com`: send requests to `$SHOP_EMAIL_URL`
+
+To call `https://shop.example.com/api/login`, replace the site with the gateway address and keep the path. Put each placeholder where the API expects the value.
 
 ```bash
-curl -H "X-Api-Key: $API_KEY" "$API_KEY_URL/servers"
+curl "$SHOP_EMAIL_URL/api/login" --json "{\"email\":\"$SHOP_EMAIL\",\"password\":\"$SHOP_PASSWORD\"}"
 ```
 
-Remote replaces the placeholder in headers, paths, queries and bodies. **Use it only for authentication.** A message, issue or file containing it could publish the real key. Redaction only covers the reply.
+- **Don't ask for the URL.** The user saved the site with the secret. Ask only for a path or field you can't find out.
+- **Any place works.** Remote replaces placeholders in headers, paths, queries and bodies. Use the field the user or the API names.
+- **Several secrets** of the same site work in one request, through any of their gateway addresses. For a secret of another site, Remote refuses the request and names the right address.
+- **Don't publish a secret.** Unless the user asks, never put one in a message, issue or file that others can read. They would see the real value. Redaction only covers the reply.
+
+No list, as in a script? The gateway address of `API_KEY` is usually in `$API_KEY_URL`.
 
 Git, `hcloud` and `wrangler` usually work unchanged. If login fails, check the base URL. Direct calls bypass Remote. The placeholder `protected-by-remote-send-requests-to-API_KEY_URL` means use `$API_KEY_URL`.
 

@@ -368,6 +368,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		runservice.WithAudit(auditLog),
 		runservice.WithHarnessPolicy(harnessRuntime),
 		runservice.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
+		runservice.WithSecretGuide(projectService.SecretGuide),
 		runservice.WithHomeDir(deps.Home),
 	}
 	if runtime, ok := deps.Chats.(chatservice.ConversationRuntime); ok {
@@ -442,6 +443,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			runservice.WithHarnessPolicy(harnessRuntime), runservice.WithCLICatalog(harnessCapabilities, accountAccess),
 			runservice.WithAccountAccess(accountAccess), runservice.WithQuotaRecorder(harnessQuotaService),
 			runservice.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
+			runservice.WithSecretGuide(projectService.SecretGuide),
 			runservice.WithHomeDir(deps.Home), runservice.WithCompaction(compaction),
 			runservice.WithAudit(telemetry), runservice.WithUsageRecorder(telemetry))
 		return runservice.NewPrivateChats(service, engine), engine, nil

@@ -38,7 +38,7 @@ type Response struct {
 	Body   io.ReadCloser
 }
 
-// UpstreamRequest is the request sent to the site, with the value in place.
+// UpstreamRequest is the request sent to the site, with the values in place.
 type UpstreamRequest struct {
 	Method        string
 	URL           *url.URL
@@ -50,9 +50,9 @@ type UpstreamRequest struct {
 // reads reports whether the request only reads.
 func (r Request) reads() bool { return onlyReads(r.Method, r.RawQuery) }
 
-// newUpstreamRequest builds the request to the site of secret, without the
-// value.
-func newUpstreamRequest(secret vault.Secret, request Request) (UpstreamRequest, error) {
+// newUpstreamRequest builds the request to the site of secret, still with the
+// placeholders that fill replaces.
+func newUpstreamRequest(secret vault.Secret, fill substitution, request Request) (UpstreamRequest, error) {
 	if request.Path != "" && !strings.HasPrefix(request.Path, "/") || strings.Contains(request.RawQuery, "#") {
 		return UpstreamRequest{}, vault.ErrInvalidRequest
 	}
@@ -69,11 +69,10 @@ func newUpstreamRequest(secret vault.Secret, request Request) (UpstreamRequest, 
 		return UpstreamRequest{}, vault.ErrInvalidRequest
 	}
 	target.RawQuery = request.RawQuery
-	fill := substitution{placeholder: secret.Placeholder()}
 	header := passedOn(request.Header)
 	maps.DeleteFunc(header, func(name string, values []string) bool {
-		// A cookie could be Remote's own. One with the placeholder is a login
-		// for the site.
+		// A cookie could be Remote's own. One with a placeholder is a login for
+		// the site.
 		return refusedHeader(name) && (name != "Cookie" || !fill.inHeaders(values))
 	})
 	for name, values := range request.Header {
@@ -140,14 +139,13 @@ func connectionHeaders() []string {
 	}
 }
 
-// authenticate puts value wherever the agent's tool put the placeholder, as if
-// the tool had known it: in the path, the query, a header or the body. The
-// rest stays as it was written. A request without the placeholder and without
-// a login of its own gets the usual one. One with its own keeps it: some sites
-// hand out short-lived tokens for follow-up requests, and those must arrive
-// unchanged.
-func (r *UpstreamRequest) authenticate(secret vault.Secret, value string) error {
-	fill := substitution{placeholder: secret.Placeholder(), value: value}
+// authenticate puts the values wherever the agent's tool put their
+// placeholders, as if the tool had known them: in the path, the query, a header
+// or the body. The rest stays as it was written. A request without any
+// placeholder and without a login of its own gets the usual one, with value.
+// One with its own keeps it: some sites hand out short-lived tokens for
+// follow-up requests, and those must arrive unchanged.
+func (r *UpstreamRequest) authenticate(fill substitution, value string) error {
 	usual := ""
 	if !r.hasLogin() {
 		usual = r.usualLogin(value)
@@ -160,18 +158,22 @@ func (r *UpstreamRequest) authenticate(secret vault.Secret, value string) error 
 	if err != nil {
 		return err
 	}
-	if inHeader := r.fillHeader(fill); !inBody && !unknown && !inURL && !inHeader && usual != "" {
+	inHeader := r.fillHeader(fill)
+	if err := fill.used.refusal(); err != nil {
+		return err
+	}
+	if !inBody && !unknown && !inURL && !inHeader && usual != "" {
 		r.Header.Set("Authorization", usual)
 	}
 	return nil
 }
 
-// fillURL puts the value in the path and the query, and reports whether the
+// fillURL puts the values in the path and the query, and reports whether a
 // placeholder was there.
 func (r *UpstreamRequest) fillURL(fill substitution) (bool, error) {
 	path, inPath := fill.escaped(url.PathEscape).text(r.URL.EscapedPath())
 	if inPath {
-		// The value must not make a parent folder of what is around it either.
+		// A value must not make a parent folder of what is around it either.
 		plain, err := url.PathUnescape(path)
 		if err != nil || vault.CheckPath(path) != nil {
 			return false, vault.ErrInvalidRequest
@@ -183,8 +185,8 @@ func (r *UpstreamRequest) fillURL(fill substitution) (bool, error) {
 	return inPath || inQuery, nil
 }
 
-// fillHeader puts the value in the headers, and reports whether the
-// placeholder was there.
+// fillHeader puts the values in the headers, and reports whether a placeholder
+// was there.
 func (r *UpstreamRequest) fillHeader(fill substitution) bool {
 	inHeader := false
 	for _, values := range r.Header {
@@ -196,13 +198,13 @@ func (r *UpstreamRequest) fillHeader(fill substitution) bool {
 	return inHeader
 }
 
-// fillBody puts the value in the body, and reports whether the placeholder was
+// fillBody puts the values in the body, and reports whether a placeholder was
 // there. That is unknown for a body of unknown length: it is sent as it
 // arrives, so its end comes after the headers.
 //
-// The site is told the length before it gets the body, and the value has
-// another length than the placeholder. So a short body is read first. A longer
-// one with the placeholder near its start is sent without its length. Without
+// The site is told the length before it gets the body, and a value has another
+// length than its placeholder. So a short body is read first. A longer one with
+// a placeholder near its start is sent without its length. Without
 // one there it keeps its length, which some sites insist on for uploads, and a
 // placeholder further on ends the request.
 func (r *UpstreamRequest) fillBody(fill substitution) (found, unknown bool, err error) {
@@ -303,7 +305,7 @@ func basicLogin(username, password string) string {
 }
 
 // forAgent prepares a site's answer for the agent. It leaves out headers
-// that would act on Remote's own address in a browser, removes the value
+// that would act on Remote's own address in a browser, removes the values
 // from the rest, and points links back to the same site at the gateway.
 func (r Response) forAgent(redactor *redactor, secret vault.Secret, requested *url.URL, address string) (Response, error) {
 	// 206 is a part of an answer, and 1xx is not a final one.

@@ -575,6 +575,27 @@ func TestProjectRunsGetPlatformAndWorkspaceInstructions(t *testing.T) {
 	if key := chats.preparations[0].BoundInstructionsKey; len(key) != 64 {
 		t.Fatalf("bound instructions key = %q", key)
 	}
+	for guide, want := range map[string]string{
+		"":                 "platform\nProject slug: my-project",
+		"Secrets of p1: A": "platform\nProject slug: my-project\n\nSecrets of p1: A",
+	} {
+		// The order of the options does not matter.
+		handle, err := service.New(chats, projects, nil, registry, service.WithSecretGuide(func(_ context.Context, id project.ID) string {
+			if id != "p1" {
+				t.Errorf("asked for the secrets of %q", id)
+			}
+			return guide
+		}), service.WithHarnessPolicy(policy), service.WithProjectInstructions("platform", readRules)).Start(service.StartInput{ChatID: meta.ID, Prompt: "go"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result := awaitIdle(t, handle); result.Err != nil {
+			t.Fatal(result.Err)
+		}
+		if got := agent.requests[len(agent.requests)-1].Instructions.Platform; got != want {
+			t.Fatalf("instructions = %q, want %q", got, want)
+		}
+	}
 
 	for name, projects := range map[string]rulesProjects{
 		"resolve project instructions": {err: project.ErrNotFound},

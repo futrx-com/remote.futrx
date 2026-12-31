@@ -239,8 +239,15 @@ func WithAudit(recorder audit.Recorder) Option {
 // workspace's AGENTS.md, which readWorkspace reads from a workspace path.
 func WithProjectInstructions(platform string, readWorkspace func(string) (string, error)) Option {
 	return func(service *Service) {
-		service.instructions = instructions{platform: platform, readWorkspace: readWorkspace}
+		service.instructions.platform, service.instructions.readWorkspace = platform, readWorkspace
 	}
+}
+
+// WithSecretGuide adds what guide returns for a project to the platform rules
+// of its runs: which site each of its secrets is for. It is empty for a
+// project without secrets.
+func WithSecretGuide(guide func(context.Context, project.ID) string) Option {
+	return func(service *Service) { service.instructions.secretGuide = guide }
 }
 
 // WithHomeDir sets the folder a host chat without its own folder runs in.

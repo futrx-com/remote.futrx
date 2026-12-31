@@ -17,6 +17,10 @@ var (
 	// is gone or replaced, or the record was changed outside Remote.
 	ErrUnreadable = errors.New("the stored value cannot be read on this server; enter it again")
 
+	// ErrChanged means a secret was saved or deleted while a request with its
+	// placeholder was on its way.
+	ErrChanged = errors.New("this secret has just changed; send the request again")
+
 	// ErrOtherKey means that values were encrypted with a key that is no
 	// longer in the key file.
 	ErrOtherKey = errors.New("the vault key was replaced; put the right one back, or enter the values stored under it again")
@@ -30,6 +34,10 @@ var (
 	// ErrPlacement means the placeholder is in a header that stays behind.
 	ErrPlacement = errors.New("the placeholder is in a header that is not passed on to the site, such as Referer or Proxy-Authorization; " +
 		"put it in another header, the address or the body")
+	// ErrOtherSite means the request has the placeholder of a secret that is
+	// not for the site it goes to. Its value must not go there, and the site
+	// would take the placeholder itself for the value.
+	ErrOtherSite = errors.New("this secret is saved for another site")
 	// ErrLatePlaceholder means the site was already told the length of the
 	// body when the placeholder came. It got only the part before it.
 	ErrLatePlaceholder = errors.New("the placeholder comes too late in this large body; put it in the first 256 KB, such as before a file, or send the body in chunks without its length")

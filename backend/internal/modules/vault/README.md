@@ -18,6 +18,11 @@ variables.
 | `WEBHOOK_KEY`     | A placeholder that marks where the key goes       |
 | `WEBHOOK_KEY_URL` | A private gateway URL for this project and secret |
 
+Each agent run also gets a [list](service/service.go) of the project's secrets,
+with the site and URL variable of each, at the end of its
+[instructions](../run/service/instructions.go). So the agent doesn't have to ask
+which site a secret is for.
+
 The agent asks the shell to run `curl`. The shell expands the variables, then
 `curl` connects to the URL it was given. Remote doesn't intercept the tool
 call or redirect other network traffic.
@@ -52,6 +57,11 @@ curl "$WEBHOOK_KEY_URL" \
 The webhook gets `data: KEY` in the body and no added header. A request with
 neither the placeholder nor a login of its own gets the key as a bearer token,
 or as a password for Git.
+
+**One request can use every secret saved for its site,** through the URL of any
+of them. So a login can send an email and a password together. The gateway
+refuses the placeholder of a secret for another site and names the right URL.
+Otherwise the site would take the placeholder for the value.
 
 **A placeholder in content that the site keeps becomes the real key there.** In
 the text of an issue or an uploaded file, for example, others can read it.
@@ -154,10 +164,11 @@ because agents could have read them before the move.
 The gateway refuses browsers and public source IPs, even for containers
 that reach the host over a public network. [Service.Forward](service/service.go)
 checks the token, container and path. Requests must stay under the saved
-base URL. Changing it requires entering the key again, also from `https://` to
-`http://`, which sends the key unencrypted. The
-[client](integration/upstream/client.go) blocks private and host addresses when
-it connects and follows no redirects.
+base URL. A [secret of the same host](service/reveal.go) is filled in only if
+the request stays under its base URL too. Changing a base URL requires entering
+the key again, also from `https://` to `http://`, which sends the key
+unencrypted. The [client](integration/upstream/client.go) blocks private and
+host addresses when it connects and follows no redirects.
 
 [Substitution](service/placeholder.go) writes the key as the place needs it:
 escaped in URLs, forms, JSON and XML, and inside HTTP Basic credentials. It
@@ -178,7 +189,8 @@ The gateway refuses a placeholder in a header it doesn't pass on, such as
 `Referer`. It passes on a `Cookie` header only when the placeholder is in it.
 
 [Redaction](service/redaction.go) checks headers and streaming bodies for
-plain text, Base64 and up to two layers of JSON, URL or HTML escaping.
+plain text, Base64 and up to two layers of JSON, URL or HTML escaping. It covers
+all secrets of the host, because a later request can return what an earlier one sent.
 The [gateway](transport/gateway.go) returns the status, filtered headers and
 redacted body. It drops headers that could affect Remote's origin, rejects
 compressed and partial responses, and discards unchecked bytes if a stream breaks.
@@ -228,12 +240,12 @@ never return secret values. Remote audits every settings change.
 
 | Gateway event  | Per project in 24 hours       |
 | -------------- | ----------------------------- |
-| Read           | Log once per secret           |
+| Read           | Log the first of each secret  |
 | Possible write | Log each, allow up to 100,000 |
 | Refusal        | Log up to 1,000               |
 
-These entries name the project, secret and request, but no user. The gateway
-can't tell which process in the container sent a request.
+These entries name the project, every secret used and the request, but no user.
+The gateway can't tell which process in the container sent a request.
 
 Only `GET` and `HEAD` without a method override such as `_method` count as reads.
 See [limits](constants.go) and [counters](service/calls.go).

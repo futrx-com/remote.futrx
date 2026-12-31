@@ -278,6 +278,19 @@ func (s *secretStore) protectedEnvironment(ctx context.Context, id project.ID) m
 	return protected
 }
 
+// guide returns what agents are told about the protected secrets, or nothing
+// when they cannot be read.
+func (s *secretStore) guide(ctx context.Context, id project.ID) string {
+	if s.protected == nil {
+		return ""
+	}
+	guide, err := s.protected.Guide(ctx, id)
+	if err != nil {
+		log.Printf("projects: an agent of %s is not told about its protected secrets: %v", id, err)
+	}
+	return guide
+}
+
 // plain returns the stored secrets as variables.
 func (s *secretStore) plain(ctx context.Context, id project.ID) (map[string]string, error) {
 	secrets, err := s.list(ctx, id)

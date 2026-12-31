@@ -19,13 +19,17 @@ type calls struct {
 	days   map[vault.ProjectID]*day
 }
 
-// call is one request in progress. It ends with its answer, or as soon as
-// the secret it uses does.
+// call is one request in progress. It ends with its answer, or as soon as a
+// secret it uses does.
 type call struct {
 	token     string
 	projectID vault.ProjectID
-	key       string
+	key       string // of the secret whose address was called
 	cancel    context.CancelFunc
+	// used are the secrets whose placeholders the request has.
+	used usedSecrets
+	// sent means the site may have got the request.
+	sent bool
 }
 
 // day counts what a project did until its counters start over.
@@ -61,17 +65,17 @@ func (c *calls) end(ended *call) {
 	ended.cancel()
 }
 
-// firstRead reports whether the project had not read with key today, and
-// remembers that it now has.
-func (c *calls) firstRead(id vault.ProjectID, key string) bool {
+// firstRead reports whether the project had not read with one of keys today,
+// and remembers that it now has.
+func (c *calls) firstRead(id vault.ProjectID, keys []string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	today := c.today(id)
-	if today.read[key] {
-		return false
+	today, first := c.today(id), false
+	for _, key := range keys {
+		first = first || !today.read[key]
+		today.read[key] = true
 	}
-	today.read[key] = true
-	return true
+	return first
 }
 
 // countChange counts a request that may change something and reports whether
@@ -99,12 +103,13 @@ func (c *calls) countRefusal(id vault.ProjectID) bool {
 	return true
 }
 
-// interrupt ends the requests that use a project's secret.
+// interrupt ends the requests that use a project's secret, and has those that
+// have not got to its placeholder yet refuse it.
 func (c *calls) interrupt(id vault.ProjectID, key string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for started := range c.active {
-		if started.projectID == id && started.key == key {
+		if started.projectID == id && (started.used.revoke(key) || started.key == key) {
 			started.cancel()
 		}
 	}

@@ -151,6 +151,9 @@ func TestARunGetsTheProjectsProtectedSecrets(t *testing.T) {
 	if got := list(); !slices.Equal(got, want) {
 		t.Fatalf("a run gets %+v, want %+v", got, want)
 	}
+	if guide := projects.SecretGuide(ctx, meta.ID); !strings.Contains(guide, "`$TOKEN` for `https://api.example.com`: send requests to `$TOKEN_URL`") {
+		t.Fatalf("a run is told %q", guide)
+	}
 	// A vault that cannot be read does not take the plain ones with it.
 	if err := os.Remove(filepath.Join(dir, "vault.key")); err != nil {
 		t.Fatal(err)

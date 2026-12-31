@@ -2,6 +2,7 @@ package service
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/base64"
 	"io"
 	"math/rand/v2"
@@ -12,24 +13,24 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 )
 
-// redactor replaces a value with its placeholder wherever a site repeats it:
-// as it is or in Base64, plain or escaped as JSON, URLs and HTML do. It is a
-// safety net: a site that changes the value in another way can still reveal it.
+// redactor replaces values with their placeholders wherever a site repeats
+// them: as they are or in Base64, plain or escaped as JSON, URLs and HTML do.
+// It is a safety net: a site that changes a value in another way can still
+// reveal it.
 //
 // An agent can often make a site repeat a text of its choice. So neither what
 // is held back nor how long the search takes may depend on how much of the
 // value such a text gets right; only a complete match may show.
 type redactor struct {
-	forms       []redactedForms
-	escapes     []escape
-	base        uint64
-	placeholder string
+	forms   []redactedForms
+	escapes []escape
+	base    uint64
 	// window is how much of an unfinished answer is held back: enough for any
 	// form, rounded up.
 	window int
 }
 
-// redactedForms are the ways to write the value that have the same length.
+// redactedForms are the ways to write the values that have the same length.
 // Hashes find them in the same number of steps whatever the searched text is.
 type redactedForms struct {
 	size int
@@ -38,9 +39,10 @@ type redactedForms struct {
 	forms []redactedForm
 }
 
-// redactedForm is one way to write the value and its hash. before and after
-// are how many characters next to it encode a part of the value as well.
+// redactedForm is one way to write a value and its hash. before and after are
+// how many characters next to it encode a part of the value as well.
 type redactedForm struct {
+	placeholder   string
 	text          string
 	hash          uint64
 	before, after int
@@ -53,10 +55,13 @@ type escape struct {
 	read   func(data []byte) (c byte, length int)
 }
 
-// span is a part of a text.
-type span struct{ start, end int }
+// span is a part of a text that a placeholder replaces.
+type span struct {
+	start, end  int
+	placeholder string
+}
 
-// redactedBody removes the value from a body while it streams.
+// redactedBody removes the values from a body while it streams.
 type redactedBody struct {
 	redactor *redactor
 	source   io.ReadCloser
@@ -65,16 +70,25 @@ type redactedBody struct {
 	err      error
 }
 
-// newRedactor returns the redactor for one secret's value.
-func newRedactor(secret vault.Secret, value string) *redactor {
+// newRedactor returns the redactor for the values of secrets.
+func newRedactor(secrets []revealedSecret) *redactor {
 	r := &redactor{
-		base: rand.Uint64() | 1, placeholder: secret.Placeholder(),
+		base:    rand.Uint64() | 1,
 		escapes: []escape{{'\\', readBackslash}, {'%', readPercent}, {'&', readReference}},
 	}
-	if strings.Contains(value, " ") {
+	if slices.ContainsFunc(secrets, func(secret revealedSecret) bool { return strings.Contains(secret.value, " ") }) {
 		r.escapes = append(r.escapes, escape{'+', readQuery})
 	}
-	for _, form := range append(base64Forms(value), redactedForm{text: value}) {
+	for _, secret := range secrets {
+		r.add(secret)
+	}
+	return r
+}
+
+// add has the redactor replace the value of one more secret.
+func (r *redactor) add(secret revealedSecret) {
+	for _, form := range append(base64Forms(secret.value), redactedForm{text: secret.value}) {
+		form.placeholder = secret.Placeholder()
 		// A broken escape just before the value, as in %5 before "e...", takes
 		// its first characters for its own. So they are not needed for a match,
 		// as long as enough others are left to tell it from other text.
@@ -93,7 +107,6 @@ func newRedactor(secret vault.Secret, value string) *redactor {
 		r.forms[at].forms = append(r.forms[at].forms, form)
 		r.window = max(r.window, ((form.before+len(form.text)+form.after)*vault.MaxEscapeLength/1024+1)*1024)
 	}
-	return r
 }
 
 // base64Forms returns what the value looks like inside any text in Base64,
@@ -115,13 +128,13 @@ func base64Forms(value string) []redactedForm {
 	return forms
 }
 
-// text returns text without the value.
+// text returns text without the values.
 func (r *redactor) text(text string) string {
 	clean, rest := r.clean([]byte(text))
 	return string(append(clean, rest...))
 }
 
-// reader returns body without the value.
+// reader returns body without the values.
 func (r *redactor) reader(body io.ReadCloser) io.ReadCloser {
 	return &redactedBody{redactor: r, source: body}
 }
@@ -140,12 +153,12 @@ func (r *redactor) clean(data []byte) (clean, rest []byte) {
 			found = r.find(found, text, origins)
 		}
 	}
-	slices.SortFunc(found, func(a, b span) int { return a.start - b.start })
+	slices.SortFunc(found, func(a, b span) int { return cmp.Or(a.start-b.start, b.end-a.end) })
 	from := 0
 	for _, match := range found {
 		// Matches that overlap share one placeholder.
 		if match.start >= from {
-			clean = append(append(clean, data[from:match.start]...), r.placeholder...)
+			clean = append(append(clean, data[from:match.start]...), match.placeholder...)
 		}
 		from = max(from, match.end)
 	}
@@ -171,9 +184,9 @@ func (r *redactor) find(found []span, text []byte, origins []int) []span {
 				if hash != form.hash || string(text[start:i+1]) != form.text {
 					continue
 				}
-				match := span{max(0, start-form.before), min(len(text), i+1+form.after)}
+				match := span{max(0, start-form.before), min(len(text), i+1+form.after), form.placeholder}
 				if origins != nil {
-					match = span{origins[match.start], origins[match.end]}
+					match.start, match.end = origins[match.start], origins[match.end]
 				}
 				found = append(found, match)
 				break
@@ -222,7 +235,7 @@ func (b *redactedBody) Read(p []byte) (int, error) {
 // Close closes the site's body.
 func (b *redactedBody) Close() error { return b.source.Close() }
 
-// release moves the decided part of the buffer to ready, without the value.
+// release moves the decided part of the buffer to ready, without the values.
 // An answer that breaks off ends before the undecided part: it may be cut in
 // the middle of the value, which the search would not have found.
 func (b *redactedBody) release() {

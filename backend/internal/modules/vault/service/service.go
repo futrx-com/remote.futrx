@@ -277,6 +277,30 @@ func (s *Service) Environment(ctx context.Context, id vault.ProjectID) (map[stri
 	return s.variables(secrets, token), nil
 }
 
+// Guide tells the project's agents which site each secret is for, and where to
+// send the requests that use it. It is empty when there are no secrets.
+func (s *Service) Guide(ctx context.Context, id vault.ProjectID) (string, error) {
+	secrets, err := s.repo.List(ctx, id)
+	if err != nil || len(secrets) == 0 {
+		return "", err
+	}
+	var sites []string
+	names, addresses := map[string][]string{}, map[string]string{}
+	for _, secret := range secrets {
+		if names[secret.BaseURL] == nil {
+			sites = append(sites, secret.BaseURL)
+			addresses[secret.BaseURL] = secret.AddressVariable
+		}
+		names[secret.BaseURL] = append(names[secret.BaseURL], "`$"+secret.Key+"`")
+	}
+	var guide strings.Builder
+	guide.WriteString("Secrets of this project:\n")
+	for _, site := range sites {
+		fmt.Fprintf(&guide, "\n- %s for `%s`: send requests to `$%s`", strings.Join(names[site], ", "), site, addresses[site])
+	}
+	return guide.String(), nil
+}
+
 // Postpone has the project's container brought up to date later.
 func (s *Service) Postpone(id vault.ProjectID) {
 	s.postpone(id, nil)
@@ -405,8 +429,9 @@ func (s *Service) MoveReadable(ctx context.Context) error {
 }
 
 // Forward makes one request with a protected secret for the project that token
-// belongs to: it checks that its container asks, adds the value, and returns
-// the site's answer without it.
+// belongs to: it checks that its container asks, adds the value, and those of
+// the project's other secrets for that site where the request has their
+// placeholders, and returns the site's answer without them.
 func (s *Service) Forward(ctx context.Context, token, key string, request Request) (Response, error) {
 	if !fromThisServer(request.ClientIP) {
 		return Response{}, vault.ErrInvalidAddress
@@ -446,8 +471,8 @@ func (s *Service) forwardFor(ctx context.Context, call *call, request Request) (
 		return Response{}, vault.ErrNotFound
 	}
 	response, err := s.send(ctx, call, request)
-	// Any other error means the site never got the request.
-	refused := err != nil && !errors.Is(err, vault.ErrUpstream) && !errors.Is(err, vault.ErrUncheckable) && !errors.Is(err, vault.ErrLatePlaceholder)
+	refused := err != nil && !call.sent
+	keys := call.used.with(call.key)
 	// Reads are recorded once per secret and day; a clone or a listing would
 	// otherwise fill the log. Everything that may change something always is,
 	// also when no answer came back.
@@ -456,10 +481,13 @@ func (s *Service) forwardFor(ctx context.Context, call *call, request Request) (
 	case refused:
 		record, action = s.calls.countRefusal(call.projectID), coreaudit.ActionProjectProtectedSecretRefuse
 	case request.reads():
-		record = err == nil && s.calls.firstRead(call.projectID, call.key)
+		record = err == nil && s.calls.firstRead(call.projectID, keys)
 	}
 	if record {
 		meta := coreaudit.Meta{"key": call.key, "method": request.Method, "path": request.Path}
+		if len(keys) > 1 {
+			meta["others"] = strings.Join(keys[1:], ", ")
+		}
 		if names := parameterNames(request.RawQuery); names != "" {
 			meta["parameters"] = names
 		}
@@ -521,40 +549,45 @@ func (s *Service) save(
 	})
 }
 
-// send adds the value of the secret to request and sends it to the site.
+// send adds the values to request and sends it to the site.
 func (s *Service) send(ctx context.Context, call *call, request Request) (Response, error) {
-	secret, value, err := s.repo.Reveal(ctx, call.projectID, call.key)
+	secrets, fill, err := reveal(ctx, s.repo, call, request.Path)
 	if err != nil {
 		return Response{}, err
 	}
+	secret := secrets[0]
 	// TRACE answers with the request it received, login included.
 	if request.Method == "TRACE" || request.Method == "CONNECT" || strings.Trim(request.Method, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "" ||
 		request.Header.Get("Upgrade") != "" {
 		return Response{}, vault.ErrMethod
 	}
-	outgoing, err := newUpstreamRequest(secret, request)
+	outgoing, err := newUpstreamRequest(secret.Secret, fill, request)
 	if err != nil {
 		return Response{}, err
 	}
 	requested := *outgoing.URL
-	if err := outgoing.authenticate(secret, value); err != nil {
+	if err := outgoing.authenticate(fill, secret.value); err != nil {
 		return Response{}, err
 	}
 	if !request.reads() && !s.calls.countChange(call.projectID) {
 		return Response{}, vault.ErrTooManyChanges
 	}
-	redactor := newRedactor(secret, value)
+	redactor := newRedactor(secrets)
 	response, err := s.deps.Upstream.Do(ctx, outgoing)
 	if errors.Is(err, vault.ErrBlockedAddress) {
 		return Response{}, vault.ErrBlockedAddress
 	}
+	call.sent = true
 	if errors.Is(err, vault.ErrLatePlaceholder) {
 		return Response{}, vault.ErrLatePlaceholder
+	}
+	if refused := fill.used.refusal(); err != nil && refused != nil {
+		return Response{}, refused
 	}
 	if err != nil {
 		return Response{}, fmt.Errorf("%w: %s", vault.ErrUpstream, redactor.text(err.Error()))
 	}
-	answer, err := response.forAgent(redactor, secret, &requested, s.address(call.token, call.key))
+	answer, err := response.forAgent(redactor, secret.Secret, &requested, s.address(call.token, call.key))
 	if err != nil {
 		_ = response.Body.Close()
 	}
@@ -706,7 +739,11 @@ func (s *Service) record(ctx context.Context, action string, id vault.ProjectID,
 	// The log page shows the target, so it names the secret and the request.
 	entry.Target.ID, _ = meta["key"].(string)
 	if method, ok := meta["method"].(string); ok {
-		entry.Target.Name = fmt.Sprintf("%s · %s %v", entry.Target.ID, method, meta["path"])
+		names := entry.Target.ID
+		if others, ok := meta["others"].(string); ok {
+			names += ", " + others
+		}
+		entry.Target.Name = fmt.Sprintf("%s · %s %v", names, method, meta["path"])
 	}
 	if err != nil {
 		entry.Error = err.Error()

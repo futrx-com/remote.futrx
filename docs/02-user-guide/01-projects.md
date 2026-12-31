@@ -84,6 +84,8 @@ Agents, terminals and services in the project can use the key at any time until 
 
 ### How the agent uses the key
 
+At the start of each run, Remote tells the agent the name and site of every secret in the project. So you can ask for what you need, such as "log in to the shop API", without giving the URL again.
+
 When the agent runs `hcloud server list`, `hcloud` reads the placeholder from `HCLOUD_TOKEN` and the gateway URL from `HCLOUD_ENDPOINT`.
 
 ```mermaid
@@ -102,7 +104,9 @@ sequenceDiagram
 
 The gateway replaces any copies of the key it recognizes in the response headers and body. With a very short key, such as `1234`, it also replaces other text that happens to be the same. The site still receives the real key and can store or share it. [Choose a site you trust](../03-self-hosting/04-security.md#what-remote-doesnt-protect).
 
-The gateway puts the key wherever the agent's tool put the placeholder: in the address, a header or the body. In content that the site keeps, such as an issue or an uploaded file, the placeholder becomes the real key too, and others can read it there.
+The gateway puts the key wherever the agent's tool put the placeholder: in the address, a header or the body. One request can use several secrets if they have the same site, such as an email and a password. If a request has the placeholder of a secret for another site, Remote refuses it and tells the agent why.
+
+Be careful with content that others can read. In an issue or an uploaded file, for example, the placeholder becomes the real key too.
 
 ### Use it in setup.sh, terminals and services
 

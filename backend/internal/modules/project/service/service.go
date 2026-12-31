@@ -54,6 +54,9 @@ type ProtectedSecrets interface {
 	// Environment returns the variables that let everything in the project's
 	// container use the protected secrets. No value is in them.
 	Environment(ctx context.Context, id project.ID) (map[string]string, error)
+	// Guide tells agents which site each protected secret is for. It is empty
+	// without any.
+	Guide(ctx context.Context, id project.ID) (string, error)
 	// Postpone has RefreshEnvironment called later for a project whose
 	// container is without its current variables.
 	Postpone(id project.ID)
@@ -252,6 +255,12 @@ func (s *Service) listSecrets(ctx context.Context, id project.ID) ([]project.Sec
 // be read.
 func (s *Service) ProtectedEnvironment(ctx context.Context, id project.ID) map[string]string {
 	return s.secrets.protectedEnvironment(ctx, id)
+}
+
+// SecretGuide tells the project's agents which site each protected secret is
+// for. The run goes on without it when the vault cannot be read.
+func (s *Service) SecretGuide(ctx context.Context, id project.ID) string {
+	return s.secrets.guide(ctx, id)
 }
 
 // HasSecret reports whether the project has an environment variable named

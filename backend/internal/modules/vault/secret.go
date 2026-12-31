@@ -29,6 +29,23 @@ type ProjectID = project.ID
 // a secret could redirect it to a site of their own.
 func (s Secret) SameDestination(other Secret) bool { return s.BaseURL == other.BaseURL }
 
+// Covers reports whether a request to address, without its query, may carry
+// the value: it goes to the site or below it.
+func (s Secret) Covers(address string) bool {
+	return address == s.BaseURL || strings.HasPrefix(address, s.BaseURL+"/")
+}
+
+// SharesHost reports whether both sites are on one host. What one of them was
+// sent may then come back from the other.
+func (s Secret) SharesHost(other Secret) bool {
+	own, err := url.Parse(s.BaseURL)
+	if err != nil {
+		return false
+	}
+	others, err := url.Parse(other.BaseURL)
+	return err == nil && own.Hostname() == others.Hostname()
+}
+
 // SharesVariable reports whether two secrets of one project would need the
 // same environment variable for different things.
 func (s Secret) SharesVariable(other Secret) bool {

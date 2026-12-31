@@ -37,6 +37,8 @@ func (p *protectedNames) Environment(context.Context, project.ID) (map[string]st
 	return p.environment, p.err
 }
 
+func (p *protectedNames) Guide(context.Context, project.ID) (string, error) { return "", p.err }
+
 func (p *protectedNames) DeleteProject(_ context.Context, id project.ID) error {
 	p.deleted = id
 	return errors.New("logged, and the project is still deleted")

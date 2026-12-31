@@ -110,8 +110,8 @@ function SecretUsage() {
       </Span>
       <Span className={USAGE_TEXT}>
         <Span className="text-[11.5px] text-ink-300">With an agent:</Span> ask
-        for what you need and give the secret&apos;s name. Never paste the key
-        into the chat.
+        for what you need. The agent knows the name and site of each secret.
+        Never paste the key into the chat.
       </Span>
       <Span className={USAGE_TEXT}>
         <Span className="text-[11.5px] text-ink-300">
