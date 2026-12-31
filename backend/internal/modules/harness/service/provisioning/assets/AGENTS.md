@@ -72,4 +72,4 @@ They never paste a key into the chat.
 Read only the references that match the task.
 
 - When a task needs a key or token, or involves a project/workspace/container secret, read [Secrets](https://{{PUBLIC_HOSTNAME}}/agent-references/secrets.md).
-- When a task invovles the creation of a site, webpage, a dev server, or a preview URL, read [Dev servers](https://{{PUBLIC_HOSTNAME}}/agent-references/dev-servers.md). Serve from `/workspace` and use a Remote preview by default.
+- When a task involves creating an app, a site, a web page, a server, or a preview URL, read [FutrX apps](https://{{PUBLIC_HOSTNAME}}/agent-references/futrx-apps.md). Write new servers in Go. Serve from `/workspace` and use a Remote preview by default.

@@ -1,0 +1,15 @@
+{
+  "name": "Starter",
+  "slug": "starter",
+  "description": "A FutrX app.",
+  "language": "en",
+  "categories": ["productivity"],
+  "color": "#2453ea",
+  "icon": "sparkles",
+  "port": 3100,
+  "host": "remote.example.com",
+  "timeZone": "UTC",
+  "shortcuts": [],
+  "secrets": [],
+  "frameAncestors": ["https://remote.example.com", "https://*.remote.example.com"]
+}
