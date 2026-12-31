@@ -1,13 +1,16 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { FRONTEND_BUILD } from "../../src/core/constants/build.ts";
 
 // Vite writes the built bundle into backend/public/ at build time.
 // Go's //go:embed public (inside backend/) picks it up at the next `go build`.
+const outDir = resolve(__dirname, "../../../backend/public");
+
 export default defineConfig({
-  plugins: [react(), frontendBuildStamp()],
+  plugins: [react(), frontendBuildStamp(), futrxAppArchive()],
   resolve: {
     extensions: [
       ".web.tsx",
@@ -23,7 +26,7 @@ export default defineConfig({
     alias: [{ find: "@", replacement: resolve(__dirname, "../../src") }],
   },
   build: {
-    outDir: resolve(__dirname, "../../../backend/public"),
+    outDir,
     emptyOutDir: true,
     sourcemap: false,
     target: "es2020",
@@ -69,6 +72,27 @@ function frontendBuildStamp(): Plugin {
         fileName: FRONTEND_BUILD.manifestFile,
         source: `${JSON.stringify({ build })}\n`,
       });
+    },
+  };
+}
+
+// Packs the FutrX app template next to the other agent references. Agents
+// download it only when they create an app, so projects don't each hold a copy
+// that Remote would have to check before every turn.
+function futrxAppArchive(): Plugin {
+  return {
+    name: "remote-futrx-app-archive",
+    apply: "build",
+    closeBundle() {
+      execFileSync("tar", [
+        "--exclude=node_modules",
+        "-czf",
+        resolve(outDir, "agent-references/futrx-app.tar.gz"),
+        "-C",
+        resolve(__dirname, "../../../templates/futrx-app"),
+        "new-app.mjs",
+        "template",
+      ]);
     },
   };
 }

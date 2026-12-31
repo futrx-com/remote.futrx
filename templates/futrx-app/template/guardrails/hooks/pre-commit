@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Runs before every commit. Set up by: git config core.hooksPath guardrails/hooks
+exec "$(git rev-parse --show-toplevel)/app" check
