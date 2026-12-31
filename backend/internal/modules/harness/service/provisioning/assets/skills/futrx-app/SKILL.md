@@ -24,7 +24,7 @@ node "$kit/new-app.mjs" "Recipes" --host "$host" \
   --modules recipes:chef-hat,shopping-lists:shopping-cart
 ```
 
-This builds, tests and starts the app in `/workspace/recipes` as a permanent service and prints its address. Add `--color "#e4572e"` for another palette. `--folder`, `--port` and `--no-start` also exist.
+This builds, tests and starts the app in `/workspace/recipes` as a permanent service and prints its address. The first app in a project can take five minutes on a small server, so allow ten minutes and don't edit the app until it finishes. Add `--color "#e4572e"` for another palette. `--folder`, `--port` and `--no-start` also exist.
 
 Every app already has installing, offline use, live updates, notifications, reminders, scheduled jobs, settings, nightly backups, light and dark, tests and guardrails.
 
@@ -42,7 +42,7 @@ Never add a second server, a dev server or a cron job. Never delete an app's dat
 ## 4. Prove it
 
 1. `./app ship` until it passes. Fix the code, not the guardrail.
-2. `./app browser`, then look at the pictures in `.cache/browser`. This needs Remote's Browser app in the project. Without it, say that you could not check the screens.
+2. `./app browser`, then look at the pictures in `.cache/browser`. This needs Remote's Browser app. If the project doesn't have it, finish the build, then ask the user to install it in the project's settings under **Applications → Available**, so you can test the app. Don't install another browser.
 3. Use the main flow once in the browser and do the navigation checks in `guides/design.md`. Remove what you typed.
 4. `./app screenshots`, then commit.
 
