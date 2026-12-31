@@ -61,10 +61,10 @@ export async function checkPwa(root, dist = path.join(root, "frontend", "dist"))
   }
   shapes.forEach((ratios, form) => ratios.size > 1 && report("manifest.webmanifest", `All ${form} pictures need the same shape`));
 
-  const apple = page.match(/rel="apple-touch-icon"[^>]*href="([^"]+)"/)?.[1];
-  const appleIcon = apple && (await picture(apple, "180x180"));
-  if (!apple || appleIcon?.hasAlpha) {
-    report("index.html", "iPhones need an icon of 180x180 that is not see-through. Run ./app brand");
+  const apple = page.match(/rel="apple-touch-icon"[^>]*href="data:image\/png;base64,([^"]+)"/)?.[1];
+  const appleIcon = apple && (await sharp(Buffer.from(apple, "base64")).metadata());
+  if (appleIcon?.width !== 180 || appleIcon.height !== 180 || appleIcon.hasAlpha) {
+    report("index.html", "iPhones need an icon of 180x180 inside the page (a data: address) that is not see-through. Run ./app brand");
   }
   for (const [, sizes, src] of page.matchAll(/rel="apple-touch-startup-image"[^>]*?(?:device-width: (?:\d+)px[^>]*?)?()href="([^"]+)"/g)) {
     await picture(src, sizes || undefined);

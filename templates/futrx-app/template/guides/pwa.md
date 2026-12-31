@@ -4,6 +4,7 @@
 - Ask for camera, microphone, location or notifications only right after a tap.
 - Never change the port, `id` or `start_url` of an app people installed.
 - After changing name, color or icon in `app.json`, run `./app brand`. iPhones keep the old icon until the app is added again.
+- Keep the iPhone icon (`apple-touch-icon`) inside the page as a `data:` address, as `build/pwa.ts` does. iPhones fetch a linked icon without Remote's sign-in, so it would not appear.
 - Leave the service worker alone. A mistake there stays on people's phones.
 
 **Ready** means it is in `core/platform` or works by itself. Support changes, so look on [caniuse.com](https://caniuse.com) before promising something.

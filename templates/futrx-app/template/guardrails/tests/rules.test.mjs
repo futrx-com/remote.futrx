@@ -100,7 +100,7 @@ test("a build that can't be installed is noticed", { skip: !existsSync(path.join
   manifest.icons = manifest.icons.filter(({ purpose }) => purpose === "any").map((icon) => ({ ...icon, src: icon.src.replace("512", "513") }));
   await writeFile(path.join(dist, "manifest.webmanifest"), JSON.stringify(manifest));
   const page = await readFile(path.join(dist, "index.html"), "utf8");
-  await writeFile(path.join(dist, "index.html"), page.replace("viewport-fit=cover", "user-scalable=no").replace('rel="apple-touch-icon"', 'rel="other"'));
+  await writeFile(path.join(dist, "index.html"), page.replace("viewport-fit=cover", "user-scalable=no").replace(/data:image\/png;base64,[^"]+/, "/icons/linked.png"));
   await writeFile(path.join(dist, "assets", "extra.js"), "x");
   const messages = (await check(copy, { built: true })).map(({ message }) => message).join("\n");
   for (const part of ["id is missing", 'for "maskable"', "picture is missing", "notch", "zoom", "iPhones need an icon", "not kept for offline"]) {

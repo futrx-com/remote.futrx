@@ -27,7 +27,7 @@ interface Brand {
 const frontend = path.resolve(import.meta.dirname, "..");
 const json = async <T>(file: string): Promise<T> => JSON.parse(await readFile(path.join(frontend, file), "utf8"));
 
-function head(app: AppInfo, brand: Brand): HtmlTagDescriptor[] {
+function head(app: AppInfo, brand: Brand, appleIcon: string): HtmlTagDescriptor[] {
   const meta = (name: string, content: string, more = {}): HtmlTagDescriptor => ({ tag: "meta", attrs: { name, content, ...more }, injectTo: "head" });
   const link = (rel: string, href: string, more = {}): HtmlTagDescriptor => ({ tag: "link", attrs: { rel, href, ...more }, injectTo: "head" });
   const icon = (name: string, ending = "png") => `/icons/${name}.${brand.version}.${ending}`;
@@ -44,7 +44,8 @@ function head(app: AppInfo, brand: Brand): HtmlTagDescriptor[] {
     link("manifest", "/manifest.webmanifest", { crossorigin: "use-credentials" }),
     link("icon", icon("icon", "svg"), { type: "image/svg+xml" }),
     link("icon", icon("icon-48"), { type: "image/png", sizes: "48x48" }),
-    link("apple-touch-icon", icon("apple-touch-icon")),
+    // Inside the page, because iPhones fetch a linked icon without Remote's sign-in cookie.
+    link("apple-touch-icon", `data:image/png;base64,${appleIcon}`),
     ...brand.launch.map(({ width, height, ratio }) =>
       link("apple-touch-startup-image", `/launch/${width}x${height}@${ratio}.${brand.version}.png`, {
         media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)`
@@ -116,7 +117,8 @@ export function pwa(): Plugin {
     },
     async transformIndexHtml(html) {
       const [app, brand] = await Promise.all([json<AppInfo>("../app.json"), json<Brand>("brand.json")]);
-      return { html: html.replace("%ICON%", `/icons/icon-192.${brand.version}.png`).replace('lang="en"', `lang="${app.language}"`), tags: head(app, brand) };
+      const appleIcon = await readFile(path.join(frontend, "public", "icons", `apple-touch-icon.${brand.version}.png`), "base64");
+      return { html: html.replace("%ICON%", `/icons/icon-192.${brand.version}.png`).replace('lang="en"', `lang="${app.language}"`), tags: head(app, brand, appleIcon) };
     },
     async closeBundle() {
       const [app, brand] = await Promise.all([json<AppInfo>("../app.json"), json<Brand>("brand.json")]);
