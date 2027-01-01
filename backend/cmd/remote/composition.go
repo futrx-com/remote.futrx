@@ -592,6 +592,11 @@ func (a projectContainersAdapter) EnsureRunning(ctx context.Context, projectID s
 	return err
 }
 
+// ReadyForUpgrade checks a workspace without invoking project startup.
+func (a projectContainersAdapter) ReadyForUpgrade(ctx context.Context, projectID string) (bool, error) {
+	return a.projects.ReadyForApplicationUpgrade(ctx, project.ID(projectID))
+}
+
 // Running reports whether the project's container is up, so that upgrading
 // application copies at startup never wakes an idle project.
 func (a projectContainersAdapter) Running(ctx context.Context, projectID string) (bool, error) {

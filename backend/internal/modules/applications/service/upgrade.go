@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
@@ -84,7 +85,27 @@ func (u *upgrader) instance(
 		From:       inst.ApplicationVersion,
 		To:         application.Version,
 	}
-	if err := u.reinstall(ctx, application, &inst); err != nil {
+	// Package updates never start projects. ProjectReady reconciles a deferred
+	// copy on the next successful start, using its previous status and version.
+	if inst.Scope == applications.ScopeProject && u.projects != nil {
+		ready, checkErr := u.projects.ReadyForUpgrade(ctx, inst.ProjectID)
+		if errors.Is(checkErr, project.ErrSetupFailed) {
+			name := inst.ContainerName
+			if name == "" {
+				name = inst.ProjectID
+			}
+			outcome.Error = fmt.Sprintf("Update pending for project %s. Fix /workspace/setup.sh and start the project to finish the update.", name)
+			return outcome, true
+		}
+		if checkErr == nil && !ready {
+			return UpgradeOutcome{}, false
+		}
+		err = checkErr
+	}
+	if err == nil {
+		err = u.reinstall(ctx, application, &inst)
+	}
+	if err != nil {
 		outcome.Error = err.Error()
 		// A canceled upgrade retains its previous version for the next pass.
 		if ctx.Err() == nil {
@@ -129,10 +150,7 @@ func prepareUpgradeTarget(ctx context.Context, inst *applications.Instance, proj
 		}
 		return nil
 	}
-	if err := resolveProjectTarget(ctx, inst, projects); err != nil || projects == nil {
-		return err
-	}
-	return projects.EnsureRunning(ctx, inst.ProjectID)
+	return resolveProjectTarget(ctx, inst, projects)
 }
 
 // resolveProjectTarget also works during restore, when the project is

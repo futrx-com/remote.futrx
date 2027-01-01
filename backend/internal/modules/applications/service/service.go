@@ -142,6 +142,8 @@ type ProjectContainers interface {
 	ContainerName(ctx context.Context, projectID string) (string, error)
 	// EnsureRunning converges the project container to a running state.
 	EnsureRunning(ctx context.Context, projectID string) error
+	// ReadyForUpgrade checks the existing container without running project setup.
+	ReadyForUpgrade(ctx context.Context, projectID string) (bool, error)
 	// ListProjectIDs returns every project, for global installs into projects.
 	ListProjectIDs(ctx context.Context) ([]string, error)
 }

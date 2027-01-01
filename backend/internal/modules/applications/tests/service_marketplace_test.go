@@ -3,11 +3,14 @@ package tests
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
 // svcMarketplaceService builds a service whose catalog is registry, whose
@@ -197,5 +200,67 @@ func TestSvcApplyMarketplaceRetriesCopiesOfTheCurrentRelease(t *testing.T) {
 	store.listAllErr = svcErr
 	if _, err := svcApply(t, s, "db", "2.0.0"); !errors.Is(err, svcErr) {
 		t.Fatalf("retry with unreadable installs: %v", err)
+	}
+}
+
+func TestMarketplaceDefersProjectCopiesWithoutStartingWorkspaces(t *testing.T) {
+	registry := &svcSingleRegistry{application: svcDatabaseApplication("1.0.0")}
+	next := svcDatabaseApplication("2.0.0")
+	catalog := &svcRecordingCatalog{
+		pkg:      applications.Package{ID: "db", Version: "2.0.0"},
+		stored:   []service.PackageView{{Package: applications.Package{ID: "db", Version: "1.0.0"}}},
+		registry: registry, swapTo: &next,
+	}
+	marketplace := &svcMarketplace{entries: map[string]service.MarketplaceEntry{"db": svcRelease("db", "1.0.0", "2.0.0")}}
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{
+		"broken": {svcInstalledAt("a", "broken", "1.0.0", applications.StatusRunning)},
+		"idle":   {svcInstalledAt("b", "idle", "1.0.0", applications.StatusRunning)},
+		"ready":  {svcInstalledAt("c", "ready", "1.0.0", applications.StatusRunning)},
+	}}
+	projects := &svcRunningProjects{
+		up:       map[string]bool{"ready": true},
+		readyErr: map[string]error{"broken": fmt.Errorf("%w: private setup output", project.ErrSetupFailed)},
+	}
+	installer := &svcFailingInstaller{}
+	s := service.New(registry, store, installer, projects, &svcCountingAllocator{}, service.WithPackageCatalog(catalog), service.WithMarketplace(marketplace))
+	for attempt := 0; attempt < 2; attempt++ {
+		pkg, err := svcApply(t, s, "db", "2.0.0")
+		if err != nil || len(pkg.Upgraded) != 2-attempt {
+			t.Fatalf("attempt %d: %+v, %v", attempt, pkg, err)
+		}
+		var message string
+		for _, outcome := range pkg.Upgraded {
+			if outcome.ProjectID == "broken" {
+				message = outcome.Error
+			}
+		}
+		if !strings.Contains(message, "project-broken") || !strings.Contains(message, "setup.sh") || strings.Contains(message, "private setup output") {
+			t.Fatalf("setup message = %q", message)
+		}
+		if got := svcInstalledIDs(installer); !slices.Equal(got, []string{"c"}) || len(projects.ensured) != 0 {
+			t.Fatalf("installs = %v, starts = %v", got, projects.ensured)
+		}
+	}
+	for _, id := range []string{"a", "b"} {
+		if inst, _, _ := store.Get(t.Context(), id); inst.Status != applications.StatusRunning || inst.ApplicationVersion != "1.0.0" || inst.Error != "" {
+			t.Fatalf("deferred copy changed: %+v", inst)
+		}
+	}
+	if list, err := s.Marketplace(t.Context()); err != nil || len(list) != 1 || list[0].Update {
+		t.Fatalf("offered a retry for an unavailable project: %+v, %v", list, err)
+	}
+	delete(projects.readyErr, "broken")
+	projects.up["broken"] = true
+	if list, err := s.Marketplace(t.Context()); err != nil || len(list) != 1 || !list[0].Update {
+		t.Fatalf("missing retry for a ready project: %+v, %v", list, err)
+	}
+	s.ProjectReady(t.Context(), "broken", false)
+	defer s.ProjectStopping("broken")
+	svcEventually(t, func() bool {
+		inst, _, _ := store.Get(t.Context(), "a")
+		return inst.ApplicationVersion == "2.0.0" && inst.Status == applications.StatusRunning
+	})
+	if len(catalog.uploads) != 1 || !slices.Equal(svcInstalledIDs(installer), []string{"c", "a"}) {
+		t.Fatalf("uploads = %d, installs = %v", len(catalog.uploads), svcInstalledIDs(installer))
 	}
 }
