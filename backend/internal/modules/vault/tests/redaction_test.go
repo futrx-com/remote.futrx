@@ -332,7 +332,7 @@ func TestAStreamedAnswerKeepsStreaming(t *testing.T) {
 func TestAnswersCannotActOnRemotesAddress(t *testing.T) {
 	response, err := answered(t, respond(302, "",
 		"Location", "https://api.example.com/v1/new?x=1", "Link", `<https://api.example.com/v1/list?page=2>; rel="next"`,
-		"Set-Cookie", "a=b", "Clear-Site-Data", `"*"`, "Strict-Transport-Security", "max-age=1", "Access-Control-Allow-Origin", "*",
+		"Clear-Site-Data", `"*"`, "Strict-Transport-Security", "max-age=1", "Access-Control-Allow-Origin", "*",
 		"Content-Security-Policy", "x", "X-Kept", "1", "Connection", "X-Hop", "X-Hop", "1"))
 	if err != nil {
 		t.Fatal(err)

@@ -54,4 +54,10 @@ const (
 	// name of the address variable follows it, so the placeholder explains
 	// itself to whoever prints it.
 	PlaceholderPrefix = "protected-by-remote-send-requests-to-"
+
+	// HostCookie starts the name of a cookie that clients only accept for a
+	// whole host, which a gateway address is not. So agents get it with
+	// RenamedHostCookie instead, and the site gets its own name back.
+	HostCookie        = "__Host-"
+	RenamedHostCookie = "Gateway-Host-"
 )

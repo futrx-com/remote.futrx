@@ -182,7 +182,19 @@ and the placeholder differ in length, which the site is told first:
 | Sent in chunks                   | Replaces it anywhere. Adds no login of its own, because the placeholder may still come.                                                      |
 
 The gateway refuses a placeholder in a header it doesn't pass on, such as
-`Referer`. It passes on a `Cookie` header only when the placeholder is in it.
+`Referer`.
+
+[Cookies](service/cookies.go) pass in both directions, so a login that sets a
+session cookie works. All secrets share Remote's host, so the gateway:
+
+- Ties each cookie to the gateway address of its secret and removes its domain.
+  A cookie for a path outside the base URL is dropped.
+- Never passes Remote's own login cookies on to a site.
+- Renames a `__Host-` cookie for the agent and back for the site, because such a
+  cookie can't have a path.
+
+A request with a cookie has its own login, so the gateway adds none. Cookies that
+only a load balancer or bot check sets don't count.
 
 [Redaction](service/redaction.go) checks headers and streaming bodies for
 plain text, Base64 and up to two layers of JSON, URL or HTML escaping. It covers

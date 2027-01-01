@@ -106,6 +106,8 @@ The gateway replaces any copies of the key it recognizes in the response headers
 
 The gateway puts the key wherever the agent's tool put the placeholder: in the address, a header or the body. One request can use several secrets if they have the same site, such as an email and a password. If a request has the placeholder of a secret for another site, Remote refuses it and tells the agent why.
 
+Logins that use a session cookie work too. The agent gets the cookie, like any token that a login returns. Deleting the secret doesn't end that session, so sign out at the site as well.
+
 Be careful with content that others can read. In an issue or an uploaded file, for example, the placeholder becomes the real key too.
 
 ### Use it in setup.sh, terminals and services

@@ -69,11 +69,10 @@ func newUpstreamRequest(secret vault.Secret, fill substitution, request Request)
 	}
 	target.RawQuery = request.RawQuery
 	header := passedOn(request.Header)
-	maps.DeleteFunc(header, func(name string, values []string) bool {
-		// A cookie could be Remote's own. One with a placeholder is a login for
-		// the site.
-		return refusedHeader(name) && (name != "Cookie" || !fill.inHeaders(values))
-	})
+	maps.DeleteFunc(header, func(name string, _ []string) bool { return refusedHeader(name) })
+	if header["Cookie"] = cookiesForSite(header["Cookie"], fill); header["Cookie"] == nil {
+		delete(header, "Cookie")
+	}
 	for name, values := range request.Header {
 		if _, kept := header[textproto.CanonicalMIMEHeaderKey(name)]; !kept && fill.inHeaders(values) {
 			return UpstreamRequest{}, vault.ErrPlacement
@@ -99,7 +98,7 @@ func onlyReads(method, rawQuery string) bool {
 func refusedHeader(name string) bool {
 	name = textproto.CanonicalMIMEHeaderKey(strings.ReplaceAll(name, "_", "-"))
 	switch name {
-	case "Accept-Encoding", "Content-Length", "Cookie", "Expect", "Forwarded", "Host", "If-Range", "Origin", "Range", "Referer", "Via",
+	case "Accept-Encoding", "Content-Length", "Expect", "Forwarded", "Host", "If-Range", "Origin", "Range", "Referer", "Via",
 		"X-Method-Override", "X-Real-Ip":
 		return true
 	}
@@ -232,7 +231,7 @@ func (r *UpstreamRequest) fillBody(fill substitution) (found, unknown bool, err 
 // hasLogin reports whether the agent's tool gave the request a login.
 func (r *UpstreamRequest) hasLogin() bool {
 	for name, values := range r.Header {
-		if loginHeader(name) && strings.TrimSpace(strings.Join(values, "")) != "" {
+		if loginHeader(name) && strings.TrimSpace(strings.Join(values, "")) != "" || name == "Cookie" && hasLoginCookie(values) {
 			return true
 		}
 	}
@@ -285,7 +284,7 @@ func loginParameter(raw string) bool {
 
 // forAgent prepares a site's answer for the agent. It leaves out headers
 // that would act on Remote's own address in a browser, removes the values
-// from the rest, and points links back to the same site at the gateway.
+// from the rest, and points links and cookies of the same site at the gateway.
 func (r Response) forAgent(redactor *redactor, secret vault.Secret, requested *url.URL, address string) (Response, error) {
 	// 206 is a part of an answer, and 1xx is not a final one.
 	if encoding := r.Header.Get("Content-Encoding"); r.Status == 206 || encoding != "" && !strings.EqualFold(encoding, "identity") {
@@ -303,7 +302,7 @@ func (r Response) forAgent(redactor *redactor, secret vault.Secret, requested *u
 	}
 	for _, name := range [...]string{
 		"Alt-Svc", "Clear-Site-Data", "Content-Length", "Nel", "Origin-Agent-Cluster", "Refresh", "Report-To",
-		"Reporting-Endpoints", "Service-Worker-Allowed", "Set-Cookie", "Strict-Transport-Security", "X-Frame-Options",
+		"Reporting-Endpoints", "Service-Worker-Allowed", "Strict-Transport-Security", "X-Frame-Options",
 	} {
 		delete(header, name)
 	}
@@ -324,6 +323,13 @@ func (r Response) forAgent(redactor *redactor, secret vault.Secret, requested *u
 	}
 	for i, link := range header["Link"] {
 		header["Link"][i] = strings.ReplaceAll(link, "<"+base, "<"+address+"/")
+	}
+	set := header["Set-Cookie"]
+	delete(header, "Set-Cookie")
+	for _, cookie := range set {
+		if tied, ok := cookieForAgent(cookie, secret, requested, address); ok {
+			header["Set-Cookie"] = append(header["Set-Cookie"], tied)
+		}
 	}
 	return Response{Status: r.Status, Header: header, Body: redactor.reader(r.Body)}, nil
 }

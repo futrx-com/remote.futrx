@@ -20,6 +20,7 @@ curl "$SHOP_EMAIL_URL/api/login" --json "{\"email\":\"$SHOP_EMAIL\",\"password\"
 
 - **Don't ask for the URL.** The user saved the site with the secret. Ask only for a path or field you can't find out.
 - **Any place works.** Remote replaces placeholders in headers, paths, queries and bodies. Use the field the user or the API names.
+- **Session cookies** work. Keep them in a cookie jar, such as `curl -b jar -c jar`, and use the same gateway address for the whole session. Each cookie belongs to one address.
 - **Several secrets** of the same site work in one request, through any of their gateway addresses. For a secret of another site, Remote refuses the request and names the right address.
 - **Don't publish a secret.** Unless the user asks, never put one in a message, issue or file that others can read. They would see the real value. Redaction only covers the reply.
 

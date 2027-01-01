@@ -236,7 +236,7 @@ func TestAgentHeadersThatCouldChangeTheRequestAreDropped(t *testing.T) {
 	token := f.token(t)
 	if _, err := f.send(token, "API_TOKEN", "GET", "/", func(r *service.Request) {
 		for name, value := range map[string]string{
-			"Connection": "Authorization, X-Custom", "X-Custom": "1", "Accept-Encoding": "br", "Cookie": "session=1",
+			"Connection": "Authorization, X-Custom", "X-Custom": "1", "Accept-Encoding": "br",
 			"X-Http-Method-Override": "DELETE", "X-Forwarded-Host": "evil", "Sec-Ch-Ua": "x", "Accept": "text/plain",
 			"Range": "bytes=0-9", "If-Range": "x", "X-Original-Url": "/admin", "X-Rewrite-Url": "/admin", "X_http_method_override": "DELETE",
 		} {
