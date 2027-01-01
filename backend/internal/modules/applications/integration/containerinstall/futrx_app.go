@@ -80,7 +80,7 @@ func (r futrxAppRunner) deploy(ctx context.Context, spec service.InstallSpec) er
 		return err
 	}
 	out, err := r.run(ctx, spec.Instance.ContainerName, app.ID, bytes.NewReader(archive), "deploy",
-		strconv.Itoa(address.Port), app.FutrxApp.Build, secrets, strings.ReplaceAll(oneLine(app.Name), "%", "%%"), strconv.Itoa(applications.FutrxAppRestoredExit))
+		strconv.Itoa(address.Port), app.FutrxApp.Build, secrets, strings.ReplaceAll(oneLine(app.Name), "%", "%%"), strconv.Itoa(applications.FutrxAppRestoredExit), app.ServiceName(), applications.ServiceConfigRoot)
 	if err == nil {
 		return nil
 	}
@@ -110,7 +110,7 @@ func (r futrxAppRunner) hold(ctx context.Context, spec service.InstallSpec) erro
 	if spec.Application.FutrxApp == nil || spec.Instance.FutrxAppBuild() == "" {
 		return nil
 	}
-	if out, err := r.run(ctx, spec.Instance.ContainerName, spec.Application.ID, nil, "hold", spec.Instance.ServiceName, applications.ServiceConfigRoot); err != nil {
+	if out, err := r.run(ctx, spec.Instance.ContainerName, spec.Application.ID, nil, "hold", spec.Instance.ServiceName, applications.ServiceConfigRoot, spec.Application.ServiceName()); err != nil {
 		return fmt.Errorf("keep the previous service of %s: %w; output: %s", spec.Application.ID, err, tail(out))
 	}
 	return nil
@@ -120,7 +120,7 @@ func (r futrxAppRunner) hold(ctx context.Context, spec service.InstallSpec) erro
 // a failed update to spec.Application. It reports false without that release.
 func (r futrxAppRunner) restore(ctx context.Context, spec service.InstallSpec) (bool, error) {
 	out, err := r.run(ctx, spec.Instance.ContainerName, spec.Application.ID, nil, "restore",
-		spec.Instance.FutrxAppBuild(), spec.Instance.ServiceName, spec.Application.ServiceName(), applications.ServiceConfigRoot)
+		spec.Instance.FutrxAppBuild(), spec.Instance.ServiceName, applications.ServiceConfigRoot)
 	if err != nil {
 		return false, fmt.Errorf("restore the previous version of %s: %w; output: %s", spec.Application.ID, err, tail(out))
 	}
@@ -148,7 +148,7 @@ func (r futrxAppRunner) remove(ctx context.Context, spec service.InstallSpec) er
 	if spec.Instance.FutrxAppBuild() == "" {
 		return nil
 	}
-	if out, err := r.run(ctx, spec.Instance.ContainerName, spec.Instance.ApplicationID, nil, "remove"); err != nil {
+	if out, err := r.run(ctx, spec.Instance.ContainerName, spec.Instance.ApplicationID, nil, "remove", applications.ServiceConfigRoot); err != nil {
 		return fmt.Errorf("remove the FutrX app of %s: %w; output: %s", spec.Instance.ApplicationID, err, tail(out))
 	}
 	return nil

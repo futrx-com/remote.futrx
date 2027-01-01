@@ -121,6 +121,10 @@ func (f *futrxApps) keepPrevious(ctx context.Context, application Application, i
 	case err != nil:
 		// Not wrapped: failure may claim that the previous version runs.
 		return fmt.Errorf("%v; %w", failure, err)
+	case !restored && errors.Is(failure, applications.ErrFutrxAppRestored):
+		// What runs again is a version this record does not know, left by an
+		// interrupted update. Do not claim it is the recorded one.
+		return fmt.Errorf("the installed version is not the recorded one: %v", failure)
 	case !restored:
 		return failure
 	}

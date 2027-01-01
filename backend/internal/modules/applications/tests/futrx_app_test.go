@@ -27,6 +27,7 @@ type futrxInstaller struct {
 	onStop     func()
 	onInstall  func()
 	previous   bool
+	healthy    bool
 	restoreErr error
 	restored   []service.InstallSpec
 }
@@ -36,6 +37,10 @@ func (i *futrxInstaller) Install(ctx context.Context, spec service.InstallSpec) 
 		i.onInstall()
 	}
 	return i.svcFailingInstaller.Install(ctx, spec)
+}
+
+func (i *futrxInstaller) InspectProjectApp(context.Context, service.InstallSpec) (service.ProjectAppState, error) {
+	return service.ProjectAppState{Installed: i.healthy, Healthy: i.healthy}, nil
 }
 
 func (i *futrxInstaller) RestoreFutrxApp(_ context.Context, spec service.InstallSpec) (bool, error) {
@@ -219,6 +224,7 @@ func TestFailedFutrxAppUpdateKeepsThePreviousVersionOpen(t *testing.T) {
 	next.Version, next.FutrxApp.Port = "2.0.0", 9100
 	registry.set(next)
 	installer.installErr = fmt.Errorf("%w; output: exit 3", applications.ErrFutrxAppRestored)
+	installer.previous = true
 	check := func(step string) {
 		t.Helper()
 		view := futrxView(t, svc, id)
@@ -240,7 +246,7 @@ func TestFailedFutrxAppUpdateKeepsThePreviousVersionOpen(t *testing.T) {
 	check("start")
 
 	// Any other failure closes the address.
-	installer.installErr = errors.New("no previous version")
+	installer.installErr, installer.previous = errors.New("no previous version"), false
 	svc.UpgradeProject(t.Context(), "p1")
 	if view := futrxView(t, svc, id); view.Status != applications.StatusError || view.LaunchURL != "" {
 		t.Fatalf("failed update: %+v", view)
@@ -361,6 +367,7 @@ unit=${unit%.service}
 release() { sed -n 's/^WorkingDirectory=//p' "$ROOT"/units/futrx-app-notes.service; }
 case "$1 $*" in
   restart*|start*) if [ "$unit" = futrx-app-notes ] && grep -q broken "$(release)/app"; then rm -f "$ROOT/active.$unit"; exit 1; fi; touch "$ROOT/active.$unit" ;;
+  enable*--now*) touch "$ROOT/active.$unit" ;;
   stop*|disable*--now*) [ -e "$ROOT/stuck" ] || rm -f "$ROOT/active.$unit" ;;
   is-active*) [ -e "$ROOT/active.$unit" ] ;;
   is-enabled*) exit 1 ;;

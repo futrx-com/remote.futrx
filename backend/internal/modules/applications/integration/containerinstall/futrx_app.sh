@@ -89,6 +89,21 @@ forget_service() { # name, config root
   rm -f -- "$units/$1.service" "$idle_root/$1" "$2/$1"/{environment,.environment.sha256,.unit.sha256,.idle.sha256}
   if [[ -d $2/$1 ]]; then rmdir --ignore-fail-on-non-empty -- "$2/$1"; fi
 }
+drop_service() { # name, config root
+  if [[ ! -e $units/$1.service ]]; then return 0; fi
+  systemctl disable --now --quiet "$1"
+  forget_service "$1" "$2"
+  systemctl daemon-reload
+}
+# Services of updates that did not finish, one name per line. Only the
+# container knows the name when Remote itself was interrupted.
+drop_attempted() { # service to keep or empty, config root
+  local name
+  [[ -f $held/attempted ]] || return 0
+  while read -r name; do
+    if [[ $name != "$1" ]]; then drop_service "$name" "$2"; fi
+  done < "$held/attempted"
+}
 write_unit() { # release, port, secrets file or empty, description
   cat > "$1/unit.service" <<UNIT
 $mark
@@ -132,8 +147,8 @@ rollback() {
 }
 
 case "$mode" in
-deploy) # port, build, secrets file or empty, description, exit status after a rollback
-  port=$1 build=$2 secrets=$3 description=$4 restored=$5
+deploy) # port, build, secrets file or empty, description, exit status after a rollback, service or empty, config root
+  port=$1 build=$2 secrets=$3 description=$4 restored=$5 service=$6 config=$7
   owned
   port_is_free "$port"
   mkdir -p -m 755 -- "$releases" "$root" "$idle_root"
@@ -154,15 +169,21 @@ deploy) # port, build, secrets file or empty, description, exit status after a r
   activate "$stage" restart
   mv -T -- "$stage/pending" "$live"
   trap - EXIT
+  # From here on a failure is a later step's, and the new version stays.
+  drop_attempted "$service" "$config" || echo "Could not remove the service of an interrupted update" >&2
   rm -rf -- "$held" "$root"/hold.?????? || echo "Could not remove $held" >&2
   for old in "$root"/release.??????; do
     [[ $old -ef $live ]] || rm -rf -- "$old" || echo "Could not remove old release $old" >&2
   done
   ;;
-hold) # installed service or empty, config root. Runs before an update changes the service.
+hold) # installed service or empty, config root, next service or empty. Runs before an update changes the service.
   owned
+  if [[ ! -f $live/unit.service ]]; then exit 0; fi
   # An interrupted update left the original here. Keep it.
-  if [[ ! -f $live/unit.service || -d $held ]]; then exit 0; fi
+  if [[ -d $held ]]; then
+    if [[ -n $3 ]]; then printf '%s\n' "$3" >> "$held/attempted"; fi
+    exit 0
+  fi
   copy=$(mktemp -d -- "$root/hold.XXXXXX")
   trap 'rm -rf -- "$copy"' EXIT
   if [[ -n $1 && -f $units/$1.service ]]; then
@@ -170,31 +191,29 @@ hold) # installed service or empty, config root. Runs before an update changes t
     if [[ -d $2/$1 ]]; then cp -a -- "$2/$1" "$copy/config"; fi
     if [[ -f $idle_root/$1 ]]; then cp -p -- "$idle_root/$1" "$copy/idle"; fi
   fi
+  if [[ -n $3 ]]; then printf '%s\n' "$3" > "$copy/attempted"; fi
   mv -T -- "$copy" "$held"
   trap - EXIT
   ;;
-restore) # build, its service or empty, the failed version's service or empty, config root
+restore) # build, its service or empty, config root
   owned
   if [[ ! -f $live/unit.service || $(cat -- "$live/build") != "$1" ]]; then echo missing; exit 0; fi
-  # Without this folder the update never reached the services.
+  # Without this folder the update did not write any service.
   if [[ -d $held ]]; then
-    if [[ -n $3 && $3 != "$2" && -e $units/$3.service ]]; then
-      systemctl disable --now --quiet "$3"
-      forget_service "$3" "$4"
-      systemctl daemon-reload
-    fi
+    drop_attempted "$2" "$3"
     if [[ -n $2 && -f $held/unit ]]; then
       cp -p -- "$held/unit" "$units/$2.service"
       if [[ -d $held/config ]]; then
-        mkdir -p -m 755 -- "$4/$2"
-        cp -a -- "$held/config/." "$4/$2/"
+        mkdir -p -m 755 -- "$3/$2"
+        cp -a -- "$held/config/." "$3/$2/"
       fi
       if [[ -f $held/idle ]]; then cp -p -- "$held/idle" "$idle_root/$2"; fi
       systemctl daemon-reload
-      systemctl enable --quiet "$2"
       systemctl restart "$2"
     fi
   fi
+  # Stopping the app, or the install script, may have turned the service off.
+  if [[ -n $2 && -f $units/$2.service ]]; then systemctl enable --now --quiet "$2"; fi
   release=$(readlink -f -- "$live")
   port_is_free "$(cat -- "$release/port")"
   if ! activate "$release" start; then
@@ -221,10 +240,16 @@ start) # build
   ;;
 stop)
   owned
+  if [[ -f $held/attempted ]]; then
+    while read -r name; do
+      if [[ -e $units/$name.service ]]; then systemctl disable --now --quiet "$name"; fi
+    done < "$held/attempted"
+  fi
   halt
   ;;
-remove) # What the app saved stays in the workspace.
+remove) # config root. What the app saved stays in the workspace.
   owned
+  drop_attempted "" "$1"
   halt
   forget_unit
   rm -rf -- "$root"

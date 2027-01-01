@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/containerinstall"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/transport"
 )
 
 // An update can fail before it reaches the FutrX app, for example in the
@@ -68,6 +70,32 @@ func TestAnyFailedUpdateKeepsAWorkingFutrxAppOpen(t *testing.T) {
 			}
 			check("start")
 
+			// An update that is withdrawn takes its message with it.
+			registry.set(futrxApplication("notes", "one"))
+			installer.healthy = true
+			svc.ProjectReady(t.Context(), "p1", false)
+			for range 200 {
+				if futrxView(t, svc, id).Error == "" {
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			if view := futrxView(t, svc, id); view.Error != "" || view.Status != applications.StatusRunning {
+				t.Fatalf("withdrawn update: %+v", view)
+			}
+			registry.set(next)
+
+			// A version that the record does not know is not called the previous one.
+			if name == "install script" {
+				failure := installer.installErr
+				installer.previous, installer.installErr = false, applications.ErrFutrxAppRestored
+				svc.UpgradeProject(t.Context(), "p1")
+				if view := futrxView(t, svc, id); view.Status != applications.StatusError || view.LaunchURL != "" {
+					t.Fatalf("unknown version: %+v", view)
+				}
+				installer.installErr = failure
+			}
+
 			// Without the earlier version there is nothing to keep open.
 			installer.previous, installer.restoreErr = false, errors.New("port is busy")
 			svc.UpgradeProject(t.Context(), "p1")
@@ -75,6 +103,37 @@ func TestAnyFailedUpdateKeepsAWorkingFutrxAppOpen(t *testing.T) {
 				t.Fatalf("nothing restored: %+v", view)
 			}
 		})
+	}
+}
+
+// leavingInstaller is asked to install after the caller left.
+type leavingInstaller struct {
+	*futrxInstaller
+	leave     func()
+	cancelled error
+}
+
+func (i *leavingInstaller) Install(ctx context.Context, spec service.InstallSpec) error {
+	i.leave()
+	i.cancelled = ctx.Err()
+	return i.futrxInstaller.Install(ctx, spec)
+}
+
+func TestAnUpdateFinishesWhenTheCallerLeaves(t *testing.T) {
+	registry := &svcSingleRegistry{application: futrxApplication("notes", "two")}
+	copied := applications.Instance{ID: "copy", ApplicationID: "notes", ApplicationVersion: "0.9.0", Scope: applications.ScopeProject, ProjectID: "p1",
+		ContainerName: "garden", Status: applications.StatusStopped, FutrxApp: &applications.FutrxAppInstance{Subdomain: "notes", Port: 18100, Build: "one"}}
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {copied}}}
+	ctx, leave := context.WithCancel(t.Context())
+	installer := &leavingInstaller{futrxInstaller: &futrxInstaller{}, leave: leave}
+	handler := transport.New(service.New(registry, store, installer, &svcStaticProjects{container: "garden"}, &svcCountingAllocator{}))
+	request := httpRequest(http.MethodPost, "/api/projects/p1/applications/copy/start", "", httpAdmin)
+	response := httpServeProject(handler, httpAs(request.WithContext(ctx), httpAdmin, true))
+	if response.Code != http.StatusOK || installer.cancelled != nil {
+		t.Fatalf("%d %s, cancelled: %v", response.Code, response.Body, installer.cancelled)
+	}
+	if saved, _, _ := store.Get(t.Context(), "copy"); saved.Status != applications.StatusRunning || saved.FutrxAppBuild() != "two" {
+		t.Fatalf("recorded %+v", saved)
 	}
 }
 
@@ -296,6 +355,15 @@ func TestAFailedUpdateRestoresTheAccompanyingService(t *testing.T) {
 				t.Fatal("the wrong services run")
 			}
 
+			// The install script stopped the service and failed before the
+			// update wrote anything.
+			if err := os.Remove(filepath.Join(runner.root, "active.helper")); err != nil {
+				t.Fatal(err)
+			}
+			if restored, err := installer.RestoreFutrxApp(t.Context(), spec); err != nil || !restored || !active("helper") {
+				t.Fatalf("restore after the install script: %v %v", restored, err)
+			}
+
 			// Stopping keeps what the next attempt may have to bring back.
 			if err := installer.Stop(t.Context(), spec); err != nil {
 				t.Fatal(err)
@@ -310,11 +378,23 @@ func TestAFailedUpdateRestoresTheAccompanyingService(t *testing.T) {
 				t.Fatalf("second restore: %v %v", restored, err)
 			}
 
+			// Remote was interrupted while it installed yet another service.
+			interrupted := spec
+			interrupted.Application = futrxApplication("notes", "lost")
+			interrupted.Application.Service = &service.ApplicationService{Name: "orphan", Command: []string{"/bin/orphan"}}
+			source.files = map[string][]byte{"app": []byte("broken"), "app.json": []byte(`{}`), "frontend/dist/build.txt": []byte("lost")}
+			if err := installer.Install(t.Context(), interrupted); err == nil || !active("orphan") {
+				t.Fatalf("interrupted update: %v", err)
+			}
+
 			if err := release("three", "works", next, "/bin/new"); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := os.Stat(filepath.Join(runner.root, "releases/notes/service")); !os.IsNotExist(err) {
 				t.Fatal("the finished update left its copy of the old service")
+			}
+			if active("orphan") || read("units/orphan.service") != "" {
+				t.Fatal("the service of the interrupted update is still there")
 			}
 			if active("helper") != (next == "helper") || (next != "" && !strings.Contains(read("units/"+next+".service"), "/bin/new")) {
 				t.Fatal("the new service does not run")

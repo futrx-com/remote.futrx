@@ -169,7 +169,7 @@ It can be your whole app or work beside a host backend. Each has its own job:
 - **Address.** Remote picks the subdomain and an internal port. They stay the same across updates, stops and container replacements. In Go, read the address from `app.json`, which Remote fills in.
 - **Access.** Remote checks sign-in and project access on every request. Don't add your own sign-in.
 - **Start and stop.** systemd restarts a crashed or hanging server. **Stop** closes the address, then stops the server. It stays stopped after a restart or update until someone selects **Start**.
-- **Updates.** Remote opens a new version only after it answers `/healthz` and `/build.txt`. If anything in the update fails before that, the previous version keeps running, together with the `service` it came with. Database migrations and what your install script changed aren't undone, so keep them compatible with the previous version.
+- **Updates.** Remote opens a new version only after it answers `/healthz` and `/build.txt`. If anything in the update fails before that, the previous version keeps running, together with the `service` it came with. Database migrations and what your install script changed aren't undone, so keep them compatible with the previous version. An update that removes `futrxApp` can't go back to it.
 - **Logs.** Open **App log** under **Applications → Installed** in the project's settings.
 - **Uninstall.** Removes the server, its address and its files. The data folder stays in the project. Say so in your README.
 

@@ -136,7 +136,8 @@ func (r *restorer) instance(ctx context.Context, instanceID string, replaced boo
 				return nil
 			}
 			if state.Healthy && !reinstall {
-				if previous == applications.StatusRunning {
+				// A message is left from an update that is no longer offered.
+				if previous == applications.StatusRunning && inst.Error == "" {
 					return nil
 				}
 				return r.recovered(ctx, &inst, app)
