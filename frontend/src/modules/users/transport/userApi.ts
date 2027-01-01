@@ -15,6 +15,10 @@ export const userApi = {
       revision,
       keys,
     }),
+  names: (emails: string[]) =>
+    requestJson<Record<string, string>>("GET", API_ROUTES.users.names(emails)),
+  setOwnName: (name: string) =>
+    requestJson<{ name: string }>("PUT", API_ROUTES.users.ownName, { name }),
   list: () => requestJson<User[]>("GET", API_ROUTES.users.collection),
   add: (input: { email: string; role: UserRole }) =>
     requestJson<User>("POST", API_ROUTES.users.collection, input),

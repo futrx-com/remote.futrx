@@ -38,23 +38,47 @@
     }
   },
   "settings": {
-    "appearance": { "imports": ["AppearanceSettings"] },
-    "applications": { "imports": ["ApplicationsSection", "SettingsNotice"] },
-    "audit": { "imports": ["AuditLogSettings", "SettingsNotice"] },
-    "email": { "imports": ["EmailSettings", "SettingsNotice"] },
-    "harnesses": { "imports": ["HarnessAuthSettings", "SettingsNotice"] },
-    "info": { "imports": ["ServerInfoSettings"] },
-    "notifications": { "imports": ["NotificationSettings"] },
-    "permissions": { "imports": ["PermissionsSettings", "SettingsNotice"] },
-    "security": { "imports": ["SecuritySettings"] },
+    "appearance": {
+      "imports": ["AppearanceSettings"]
+    },
+    "applications": {
+      "imports": ["ApplicationsSection", "SettingsNotice"]
+    },
+    "audit": {
+      "imports": ["AuditLogSettings", "SettingsNotice"]
+    },
+    "email": {
+      "imports": ["EmailSettings", "SettingsNotice"]
+    },
+    "harnesses": {
+      "imports": ["HarnessAuthSettings", "SettingsNotice"]
+    },
+    "info": {
+      "imports": ["ServerInfoSettings"]
+    },
+    "notifications": {
+      "imports": ["NotificationSettings"]
+    },
+    "permissions": {
+      "imports": ["PermissionsSettings", "SettingsNotice"]
+    },
+    "security": {
+      "imports": ["SecuritySettings"]
+    },
     "updates": {
       "imports": ["UpdatesSettings", "SettingsNotice", "AppUpdates"]
     },
-    "usage": { "imports": ["UsageSettings"] },
-    "users": { "imports": ["UsersPanel", "GoogleOAuthSettings"] }
+    "usage": {
+      "imports": ["UsageSettings"]
+    },
+    "users": {
+      "imports": ["DisplayNameSettings", "UsersPanel", "GoogleOAuthSettings"]
+    }
   },
   "auth": {
-    "Welcome": { "platforms": ["mobile"] },
+    "Welcome": {
+      "platforms": ["mobile"]
+    },
     "screen": {
       "platforms": ["mobile"],
       "imports": ["Workspace", "ChatSkeleton"]

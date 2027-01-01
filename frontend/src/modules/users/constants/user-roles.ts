@@ -17,3 +17,9 @@ export const DEFAULT_USER_ROLE: UserRole = "";
 
 // Scope at which custom roles are bound from the user directory.
 export const PLATFORM_SCOPE: RbacScope = { kind: "platform" };
+
+/** The longest name the server accepts. */
+export const MAX_DISPLAY_NAME_LENGTH = 80;
+
+/** The most addresses the server answers in one request. */
+export const NAMES_PER_REQUEST = 100;

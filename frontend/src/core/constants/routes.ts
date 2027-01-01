@@ -225,6 +225,9 @@ export const API_ROUTES = {
   uploads: "/api/uploads",
   users: {
     accounts: "/api/admin/harness-accounts",
+    names: (emails: string[]) =>
+      `/api/user-names?${new URLSearchParams(emails.map((email) => ["email", email]))}`,
+    ownName: "/api/me/name",
     collection: "/api/admin/users",
     item: (email: string) => `/api/admin/users/${encodeURIComponent(email)}`,
     role: (email: string) =>

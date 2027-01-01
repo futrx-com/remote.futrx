@@ -4,12 +4,13 @@
  * These hold browser-scoped preferences and consent state. Shared application
  * records remain authoritative on the server; values whose meaning is local to
  * this browser intentionally live here. Listing them together is what makes the
- * namespace auditable, and `themeChoice` in particular is also read by the
- * bootstrap script in `index.html`, which cannot import from here: that literal
- * and this constant have to stay in step.
+ * namespace auditable, and `themeChoice` and `textSize` in particular are also
+ * read by the bootstrap script in `index.html`, which cannot import from here:
+ * those literals and these constants have to stay in step.
  */
 export const STORAGE_KEYS = {
   themeChoice: "remote.futrx.theme",
+  textSize: "remote.futrx.textSize",
   sidebarCollapsed: "remote.futrx.sidebarCollapsed",
   dismissedCoreUpdate: "remote.futrx.dismissedCoreUpdate",
   dismissedAppUpdates: "remote.futrx.dismissedAppUpdates",

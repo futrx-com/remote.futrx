@@ -11,8 +11,9 @@ export interface UserSettingsContextValue {
   error: string | null;
   refresh: () => Promise<void>;
   setTheme: (theme: AppearanceTheme) => Promise<void>;
+  /** Saves preferences for one project, or for host chats without one. */
   setChatSettings: (
-    scope: "host" | "project",
+    projectId: string | undefined,
     chat: Partial<ChatSettings>,
   ) => Promise<void>;
 }

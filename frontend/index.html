@@ -41,6 +41,12 @@
               .querySelector('meta[name="theme-color"]')
               .setAttribute("content", "#e9ebed");
           }
+          // The same scales as TEXT_SCALES, so text doesn't change size after
+          // the first paint.
+          var scale = { small: 0.9, large: 1.2 }[
+            localStorage.getItem("remote.futrx.textSize")
+          ];
+          if (scale) root.style.setProperty("--text-scale", scale);
         } catch (error) {
           document.documentElement.dataset.theme = "dark";
         }

@@ -69,10 +69,32 @@ const remoteTheme = {
   },
 };
 
+const LENGTH = /^-?[\d.]+(px|rem)$/;
+
+// Text size (Settings → Appearance) sets --text-scale on the page. Scaling every
+// font size here covers the classes Tailwind generates and our own stylesheets
+// alike. Relative sizes (em, unitless line heights) already follow.
+const textScale = {
+  postcssPlugin: "remote-text-scale",
+  OnceExit(root) {
+    root.walkDecls(/^(font-size|line-height)$/, (declaration) => {
+      const { prop, value } = declaration;
+      if (!LENGTH.test(value) && !value.startsWith("clamp(")) return;
+      const scaled = `calc(${value} * var(--text-scale, 1))`;
+      const pixels = parseFloat(value) * (value.endsWith("rem") ? 16 : 1);
+      // iPhones zoom the page into a field with text under 16px, so text that
+      // is at least that large never shrinks below it.
+      declaration.value =
+        prop === "font-size" && pixels >= 16 ? `max(16px, ${scaled})` : scaled;
+    });
+  },
+};
+
 module.exports = {
   plugins: [
     remoteTheme,
     tailwindcss(join(__dirname, "tailwind.config.ts")),
     autoprefixer(),
+    textScale,
   ],
 };

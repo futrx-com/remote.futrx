@@ -1,4 +1,5 @@
 import { useChatAttachment } from "@/modules/chat/hooks/useChatAttachment.ts";
+import { useDisplayName } from "@/modules/users/hooks/useDisplayName.ts";
 import { useBidi } from "@/modules/chat/hooks/useBidi.ts";
 import { useMemo } from "react";
 import { Code, RotateCcw } from "@/core/ui/web/icons.tsx";
@@ -50,6 +51,7 @@ export function UserMessage({
   cwd?: string;
   onRewind?: (t: number, text: string) => void;
 }) {
+  const displayName = useDisplayName(userEmail);
   const { chatAttachmentService } = useChatAttachment();
   const { getTextDirection, getTextAlignClass } = useBidi();
 
@@ -88,8 +90,11 @@ export function UserMessage({
           data-find-skip
           className="flex max-w-full items-center gap-1 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100"
         >
-          <span className="min-w-0 break-all pr-1 text-xs text-ink-400">
-            {userEmail || "Unknown user"}
+          <span
+            className="min-w-0 break-words pr-1 text-xs text-ink-400 [overflow-wrap:anywhere]"
+            title={userEmail}
+          >
+            {displayName || userEmail || "Unknown user"}
           </span>
           {displayText && (
             <CopyButton text={() => displayText} label="Copy message" />

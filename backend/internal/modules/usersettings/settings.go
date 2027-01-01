@@ -1,14 +1,21 @@
 package usersettings
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
+)
 
 // Settings are one user's preferences: how the app looks, and what new chats
-// start with on the host (Chat) and inside a project (ProjectChat).
+// start with on the host (Chat) and inside a project. ProjectChats holds the
+// last choice made in each project, and ProjectChat the last one made in any,
+// which projects without their own start with.
 type Settings struct {
-	Appearance  Appearance `json:"appearance"`
-	Chat        Chat       `json:"chat"`
-	ProjectChat Chat       `json:"projectChat"`
-	UpdatedAt   int64      `json:"updatedAt,omitempty"`
+	Appearance   Appearance          `json:"appearance"`
+	Chat         Chat                `json:"chat"`
+	ProjectChat  Chat                `json:"projectChat"`
+	ProjectChats map[project.ID]Chat `json:"projectChats,omitempty"`
+	UpdatedAt    int64               `json:"updatedAt,omitempty"`
 }
 
 // Appearance is how the app looks for the user.

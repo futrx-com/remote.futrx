@@ -1,3 +1,4 @@
+import { useDisplayName } from "@/modules/users/hooks/useDisplayName.ts";
 import { View } from "react-native";
 import { useState } from "react";
 import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
@@ -300,6 +301,7 @@ function UserRow({
     }
   };
 
+  const displayName = useDisplayName(user.email);
   const isMember = appliesMemberRole(user, boundRoles, customRoles);
 
   const changeRole = (next: RoleChoice) => {
@@ -325,7 +327,16 @@ function UserRow({
   return (
     <Div className="space-y-1">
       <Div className="flex min-w-0 flex-wrap items-center gap-2">
-        <Span className="truncate text-[12.5px] text-ink-50">{user.email}</Span>
+        {!!displayName && (
+          <Span className="truncate text-[12.5px] font-medium text-ink-50">
+            {displayName}
+          </Span>
+        )}
+        <Span
+          className={`truncate text-[12.5px] ${displayName ? "text-ink-300" : "text-ink-50"}`}
+        >
+          {user.email}
+        </Span>
         {user.role === "admin" && (
           <Span className="h-5 items-center rounded bg-accent-blue/[0.14] px-1.5 text-[11px] font-medium text-accent-blue">
             admin

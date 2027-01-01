@@ -25,7 +25,7 @@ export const GLOBAL_SETTINGS_TABS: Array<{
     id: "appearance",
     label: "Appearance",
     description: "Choose how Remote looks on this device.",
-    features: ["Theme", "System theme", "Dark mode", "Light mode"],
+    features: ["Theme", "System theme", "Dark mode", "Light mode", "Text size"],
     icon: "Monitor",
   },
   {
@@ -73,6 +73,7 @@ export const GLOBAL_SETTINGS_TABS: Array<{
     label: "Users",
     description: "Control who can access this server.",
     features: [
+      "Your name",
       "Google sign-in for users",
       "Add and remove users",
       "Change role",

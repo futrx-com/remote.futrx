@@ -10,6 +10,21 @@ const (
 	RoleSegment = "role"
 )
 
+// Routes every signed-in user may call: NamesRoute answers the display names
+// of the addresses in its EmailParam parameters, and OwnNameRoute changes the
+// caller's.
+const (
+	NamesRoute   = "/api/user-names"
+	OwnNameRoute = "/api/me/name"
+	EmailParam   = "email"
+)
+
+// MaxNameLength is the most characters a display name may have.
+const MaxNameLength = 80
+
+// MaxNamesPerRequest is the most addresses one NamesRoute request may ask for.
+const MaxNamesPerRequest = 100
+
 // MaxRequestBytes is the largest request body the API reads.
 const MaxRequestBytes = 1 << 16
 

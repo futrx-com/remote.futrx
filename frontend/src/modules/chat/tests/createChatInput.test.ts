@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AgentAuthProvider } from "@/core/models/auth.ts";
-import type { UserSettings } from "@/modules/settings/models/settings.ts";
+import type { SavedChatPreferences } from "@/modules/chat/services/chatPreferenceState.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { createChatInput } from "@/modules/chat/services/createChatInput.ts";
 
-const settings: Pick<UserSettings, "chat" | "projectChat"> = {
+const settings: SavedChatPreferences = {
   chat: {
     provider: "kimi",
     accountId: "kimi-personal",
@@ -26,6 +26,7 @@ const settings: Pick<UserSettings, "chat" | "projectChat"> = {
     approvalPolicy: "never",
     sandboxPolicy: "readOnly",
   },
+  projectChats: {},
 };
 
 test("uses project chat preferences for a project chat", () => {
@@ -112,7 +113,7 @@ function chat(overrides: Partial<ChatMeta> & Pick<ChatMeta, "id">): ChatMeta {
   return { title: "", createdAt: 1, lastMessageAt: 1, ...overrides };
 }
 
-const unassignedSaved: Pick<UserSettings, "chat" | "projectChat"> = {
+const unassignedSaved: SavedChatPreferences = {
   chat: { ...settings.chat, provider: "codex", accountId: "", model: "gpt-x" },
   projectChat: {
     ...settings.projectChat,
@@ -121,6 +122,7 @@ const unassignedSaved: Pick<UserSettings, "chat" | "projectChat"> = {
     model: "gpt-x",
     reasoningEffort: "high",
   },
+  projectChats: {},
 };
 
 test("keeps the saved provider while it has a usable account", () => {
@@ -251,4 +253,20 @@ test("keeps the saved provider when no provider is usable", () => {
     createChatInput(unassignedSaved, "project-1", providers).provider,
     "codex",
   );
+});
+
+test("a project starts with its own last agent, and others with the latest", () => {
+  const saved: SavedChatPreferences = {
+    ...settings,
+    projectChats: {
+      "project-1": {
+        ...settings.projectChat,
+        provider: "claude",
+        model: "opus",
+      },
+    },
+  };
+  assert.equal(createChatInput(saved, "project-1").provider, "claude");
+  assert.equal(createChatInput(saved, "project-2").provider, "minimax");
+  assert.equal(createChatInput(saved).provider, "kimi");
 });

@@ -456,7 +456,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	if err != nil {
 		return serverServices{}, fmt.Errorf("Futrx app conversations: %w", err)
 	}
-	userSettingsService, err := usersettingsservice.Open(deps.DataDir, harnessRuntime)
+	userSettingsService, err := usersettingsservice.Open(deps.DataDir, harnessRuntime, usersettingsservice.WithProjects(projectService))
 	if err != nil {
 		return serverServices{}, fmt.Errorf("init user settings: %w", err)
 	}

@@ -14,6 +14,12 @@ export function normalizeUserSettings(settings: UserSettings): UserSettings {
   // Older servers and stored settings only expose `chat`. Treat it as the
   // project preference too until the user chooses a project-specific agent.
   const projectChat = normalizeChatSettings(settings?.projectChat, chat);
+  const projectChats = Object.fromEntries(
+    Object.entries(settings?.projectChats ?? {}).map(([projectId, saved]) => [
+      projectId,
+      normalizeChatSettings(saved, projectChat),
+    ]),
+  );
   return {
     ...DEFAULT_USER_SETTINGS,
     ...settings,
@@ -26,6 +32,7 @@ export function normalizeUserSettings(settings: UserSettings): UserSettings {
     },
     chat,
     projectChat,
+    projectChats,
   };
 }
 
