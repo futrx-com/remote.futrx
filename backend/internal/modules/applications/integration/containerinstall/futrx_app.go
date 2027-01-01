@@ -80,7 +80,7 @@ func (r futrxAppRunner) deploy(ctx context.Context, spec service.InstallSpec) er
 		return err
 	}
 	out, err := r.run(ctx, spec.Instance.ContainerName, app.ID, bytes.NewReader(archive), "deploy",
-		strconv.Itoa(address.Port), app.FutrxApp.Build, secrets, strings.ReplaceAll(oneLine(app.Name), "%", "%%"), strconv.Itoa(applications.FutrxAppRestoredExit), app.ServiceName(), applications.ServiceConfigRoot)
+		strconv.Itoa(address.Port), app.FutrxApp.Build, secrets, strings.ReplaceAll(oneLine(app.Name), "%", "%%"), strconv.Itoa(applications.FutrxAppRestoredExit), app.ServiceName(), applications.ServiceConfigRoot, app.Version)
 	if err == nil {
 		return nil
 	}
@@ -120,7 +120,7 @@ func (r futrxAppRunner) hold(ctx context.Context, spec service.InstallSpec) erro
 // a failed update to spec.Application. It reports false without that release.
 func (r futrxAppRunner) restore(ctx context.Context, spec service.InstallSpec) (bool, error) {
 	out, err := r.run(ctx, spec.Instance.ContainerName, spec.Application.ID, nil, "restore",
-		spec.Instance.FutrxAppBuild(), spec.Instance.ServiceName, applications.ServiceConfigRoot)
+		spec.Instance.FutrxAppBuild(), spec.Instance.ServiceName, applications.ServiceConfigRoot, spec.Instance.ApplicationVersion)
 	if err != nil {
 		return false, fmt.Errorf("restore the previous version of %s: %w; output: %s", spec.Application.ID, err, tail(out))
 	}

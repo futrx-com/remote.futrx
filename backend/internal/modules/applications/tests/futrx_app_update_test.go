@@ -443,3 +443,103 @@ func TestAFutrxAppPortBelongsToWhoeverListens(t *testing.T) {
 		}
 	}
 }
+
+// The services next to a FutrX app are told apart by what the container holds,
+// also when Remote was interrupted or another program uses the same name.
+func TestUpdatesOnlyRemoveTheirOwnServices(t *testing.T) {
+	type app struct {
+		containerRunner
+		install func(version, build, server, unit string) error
+		restore func() (bool, error)
+		stop    func() error
+		remove  func() error
+		active  func(unit string) bool
+		unit    func(name string) string
+	}
+	setup := func(t *testing.T) app {
+		runner := containerRunner{futrxRunner(t)}
+		catalog, _, _ := newTestRegistry(t)
+		source := &futrxCatalog{catalog, nil}
+		installer := containerinstall.New(runner, source, nil).WithPublicHost("remote.test")
+		spec := service.InstallSpec{Instance: applications.Instance{
+			ApplicationID: "notes", ApplicationVersion: "1.0.0", Scope: applications.ScopeProject, ContainerName: "project",
+			FutrxApp: &applications.FutrxAppInstance{Subdomain: "notes", Port: 18100, Build: "one"}, ServiceName: "helper",
+		}}
+		a := app{containerRunner: runner}
+		a.install = func(version, build, server, unit string) error {
+			source.files = map[string][]byte{"app": []byte(server), "app.json": []byte(`{}`), "frontend/dist/build.txt": []byte(build)}
+			spec.Application = futrxApplication("notes", build)
+			spec.Application.Version = version
+			spec.Application.Service = &service.ApplicationService{Name: unit, Command: []string{"/bin/" + unit}}
+			return installer.Install(t.Context(), spec)
+		}
+		a.restore = func() (bool, error) { return installer.RestoreFutrxApp(t.Context(), spec) }
+		a.stop = func() error { return installer.Stop(t.Context(), spec) }
+		a.remove = func() error { return installer.Uninstall(t.Context(), spec) }
+		a.active = func(unit string) bool {
+			_, err := os.Stat(filepath.Join(runner.root, "active."+unit))
+			return err == nil
+		}
+		a.unit = func(name string) string {
+			content, _ := os.ReadFile(filepath.Join(runner.root, "units", name+".service"))
+			return string(content)
+		}
+		if err := a.install("1.0.0", "one", "works", "helper"); err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+
+	// The record still says 1.0.0 after each of these finished updates.
+	for name, act := range map[string]func(app) error{
+		"next version": func(a app) error { return a.install("3.0.0", "three", "works", "third") },
+		"stop":         func(a app) error { _ = a.install("3.0.0", "three", "broken", "third"); return a.stop() },
+		"uninstall":    func(a app) error { return a.remove() },
+	} {
+		t.Run("unrecorded update, then "+name, func(t *testing.T) {
+			a := setup(t)
+			if err := a.install("2.0.0", "two", "works", "assist"); err != nil || !a.active("assist") {
+				t.Fatalf("update: %v", err)
+			}
+			if err := act(a); err != nil {
+				t.Fatal(err)
+			}
+			if a.active("assist") || a.active("helper") || (name != "stop" && a.unit("assist") != "") {
+				t.Fatal("a service nobody knows still runs")
+			}
+			if a.active("third") != (name == "next version") {
+				t.Fatal("the wrong version runs")
+			}
+		})
+	}
+	t.Run("the same update again", func(t *testing.T) {
+		a := setup(t)
+		for range 2 {
+			if err := a.install("2.0.0", "two", "works", "assist"); err != nil || !a.active("assist") {
+				t.Fatalf("update: %v", err)
+			}
+		}
+	})
+	t.Run("a service of something else", func(t *testing.T) {
+		a := setup(t)
+		mine := filepath.Join(a.root, "units", "mine.service")
+		if err := errors.Join(os.WriteFile(mine, []byte("mine"), 0o600), os.WriteFile(filepath.Join(a.root, "active.mine"), nil, 0o600)); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.install("2.0.0", "two", "broken", "mine"); err == nil || !strings.Contains(err.Error(), "belongs to something else") {
+			t.Fatalf("update: %v", err)
+		}
+		if restored, err := a.restore(); err != nil || !restored || a.unit("mine") != "mine" || !a.active("mine") || !a.active("helper") {
+			t.Fatalf("restore: %v %v, unit %q", restored, err, a.unit("mine"))
+		}
+	})
+	t.Run("two versions with one build", func(t *testing.T) {
+		a := setup(t)
+		if err := a.install("2.0.0", "one", "works", "assist"); err != nil {
+			t.Fatal(err)
+		}
+		if restored, err := a.restore(); err != nil || restored || !a.active("assist") {
+			t.Fatalf("version 2.0.0 passed for 1.0.0: %v %v", restored, err)
+		}
+	})
+}
