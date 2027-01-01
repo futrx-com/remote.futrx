@@ -27,7 +27,9 @@ type AgentTurns interface {
 // with the same RequestID returns the accepted turn. Context is application-
 // owned data made available to that turn's scoped application tools.
 // Project apps may omit ChatID to start a private conversation. Reuse the
-// returned ChatID for follow-ups. A Remote chat ID seeds settings only.
+// returned ChatID for follow-ups. A Remote chat ID seeds settings for private
+// conversations. Marketplace Scheduled Tasks background turns use the supplied
+// project chat as their destination.
 type AgentTurnRequest struct {
 	Overrides *AgentOverrides `json:"overrides,omitempty"`
 	AgentSelection

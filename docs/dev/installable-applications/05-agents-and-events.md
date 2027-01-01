@@ -32,6 +32,8 @@ Use `applications.AgentCatalog` to discover choices and `AgentTurnRequest.AgentS
 
 Project apps can omit `ChatID` to create a private conversation. Pass the returned `turn.ChatID` on subsequent calls. The installation and user own the conversation, and your application displays it. Remote keeps it out of its chat UI, search and chat notifications. An existing Remote chat ID supplies initial settings only. Use `Request.Caller.Email` for the initiating user.
 
+Marketplace Scheduled Tasks delivers its background runs in the project chat where the schedule was created.
+
 ```go
 data, _ := json.Marshal(map[string]string{"jobId": jobID})
 turn, err := a.turns.Start(applications.AgentTurnRequest{

@@ -447,6 +447,33 @@ func TestPrivateAgentTurns(t *testing.T) {
 	f.prompts.finish(1, runservice.RunResult{Output: "done"})
 }
 
+func TestPrivateScheduledTasksPackageCannotUseProjectChat(t *testing.T) {
+	f := svcNewRuntimeFixture(t)
+	id := applications.ScheduledTasksID
+	app := f.registry["reminders"]
+	app.ID, app.Source, app.Private = id, applications.SourceUploaded, true
+	f.registry[id] = app
+	err := f.store.Put(t.Context(), applications.Instance{
+		ID: "scheduler", ApplicationID: id, Scope: applications.ScopeProject,
+		ProjectID: "project", Status: applications.StatusRunning,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps := f.dependencies()
+	projectPrompts := &svcRuntimePrompts{}
+	deps.ProjectPrompts = projectPrompts
+	s := service.New(f.registry, f.store, nil, nil, nil, service.WithAgentRuntime(t.Context(), deps))
+	defer s.Close()
+
+	in := svcAgentInput("private-job")
+	turn, err := s.AgentTurnsForInstance("scheduler").Start(in)
+	if err != nil || turn.ChatID == in.ChatID || f.prompts.count() != 1 || projectPrompts.count() != 0 {
+		t.Fatalf("private package routing: %+v %v", turn, err)
+	}
+	f.prompts.finish(0, runservice.RunResult{Output: "done"})
+}
+
 func TestAgentOverrideRetry(t *testing.T) {
 	f := svcNewRuntimeFixture(t)
 	app := f.service(t).AgentTurnsForInstance("reminders")

@@ -231,12 +231,12 @@ func(b *backend) Handle(r applications.Request)(applications.Response,error){
 func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	const id = "reminders"
-	// The same application the container-image catalog would load from
-	// applications/reminders: application.json and backend/main.go.
+	const id = applications.ScheduledTasksID
+	// Match the Marketplace entry and exercise dispatch from a child process.
 	catalog := svcSourceCatalog{
 		application: service.Application{
-			ID: id, Name: "Reminders", Description: "Runtime fixture", Version: "1",
+			ID: id, Name: "Scheduled Tasks", Description: "Runtime fixture", Version: "1",
+			Source: applications.SourceUploaded,
 			Scopes: []applications.Scope{applications.ScopeProject},
 			Backend: &service.ApplicationBackend{
 				Access: applications.BackendAccessRegistered, Background: true, AgentTurns: true, AgentTools: true,
@@ -249,7 +249,10 @@ func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	events := coreevents.NewApplicationBus(ctx)
 	defer events.Close()
 	host := svcNewBackendHost(t, catalog, backendhost.Options{Events: events})
-	s := service.New(catalog, f.store, nil, nil, nil, service.WithBackendHost(host), service.WithAgentRuntime(ctx, f.dependencies()), service.WithAgentToolURL("https://remote.test"))
+	deps := f.dependencies()
+	deps.Prompts = &svcRuntimePrompts{}
+	deps.ProjectPrompts = f.prompts
+	s := service.New(catalog, f.store, nil, nil, nil, service.WithBackendHost(host), service.WithAgentRuntime(ctx, deps), service.WithAgentToolURL("https://remote.test"))
 	defer s.Close()
 	host.SetAgentTurns(s)
 	s.RestoreBackground(ctx)
@@ -277,7 +280,7 @@ func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	f.prompts.mu.Lock()
 	input := f.prompts.inputs[0]
 	f.prompts.mu.Unlock()
-	if input.ApplicationID != id || input.ApplicationRequestID == "" || input.ChatID != "cccccccccccccccccccccccccccccccc" || input.Actor.Email != "owner@example.com" {
+	if input.ApplicationID != id || input.ApplicationRequestID == "" || input.ChatID != "chat" || input.Actor.Email != "owner@example.com" {
 		t.Fatalf("origin: %+v", input)
 	}
 	// A child crash while Remote executes the turn must reconnect to its receipt.
