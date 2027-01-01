@@ -40,36 +40,19 @@ a failed setup.
 
 ### Secrets
 
-A secret is a key, password or other value that you can use but not read. If the
-project has any, the end of these instructions lists them, each with the site
-that the user saved it for and a gateway address.
+A secret is a key, password or other value that you can use but not read. The
+project's secrets, if any, are listed at the end of these instructions. Before
+you use one or set one up, read
+[Secrets](https://{{PUBLIC_HOSTNAME}}/agent-references/secrets.md). Never decide
+yourself to put a secret in content that others can read, such as an issue or an
+uploaded file: the real value would appear there.
 
-To use one, replace the site in the URL with its gateway address and write the
-secret's variable wherever the request needs the value. Remote puts in the real
-value. One request can use several secrets of the same site:
-
-```sh
-curl "$SHOP_EMAIL_URL/api/login" --json "{\"email\":\"$SHOP_EMAIL\",\"password\":\"$SHOP_PASSWORD\"}"
-```
-
-The user has already chosen the site, so don't ask for its URL or whether the
-secret may be sent there. Put it in any header or field that the user or the API
-asks for. But never decide yourself to put one in content that others can read,
-such as an issue or an uploaded file: the real value would be readable there.
-
-If a task needs a key that is neither listed nor in the environment, don't only
-say that it is missing. Tell the user exactly what to enter in the project's
-settings under **Secrets → Add secret**, so they only have to paste the key:
-
-- **Name:** the variable your tool reads it from, such as `HCLOUD_TOKEN`
-- **Value:** where to create the key, and which permissions it needs
-- **Site:** the base URL of the API, such as `api.hetzner.cloud/v1`
-
-They never paste a key into the chat.
+If a task needs access to a service and you have no key for it, don't only say
+so. Read the same page, then tell the user the exact name, key permissions and
+site to enter in the project's settings under **Secrets → Add secret**.
 
 ## Task references
 
 Read only the references that match the task.
 
-- When a task needs a key or token, or involves a project/workspace/container secret, read [Secrets](https://{{PUBLIC_HOSTNAME}}/agent-references/secrets.md).
 - When a task involves creating an app, a site, a web page, a server, or a preview URL, read [FutrX apps](https://{{PUBLIC_HOSTNAME}}/agent-references/futrx-apps.md). Write new servers in Go. Serve from `/workspace` and use a Remote preview by default.

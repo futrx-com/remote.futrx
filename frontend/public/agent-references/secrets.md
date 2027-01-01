@@ -18,7 +18,7 @@ To call `https://shop.example.com/api/login`, replace the site with the gateway 
 curl "$SHOP_EMAIL_URL/api/login" --json "{\"email\":\"$SHOP_EMAIL\",\"password\":\"$SHOP_PASSWORD\"}"
 ```
 
-- **Don't ask for the URL.** The user saved the site with the secret. Ask only for a path or field you can't find out.
+- **Don't ask for the URL**, or whether the secret may be sent there. The user chose the site when saving the secret. Ask only for a path or field you can't find out.
 - **Any place works.** Remote replaces placeholders in headers, paths, queries and bodies. Use the field the user or the API names.
 - **Session cookies** work. Keep them in a cookie jar, such as `curl -b jar -c jar`, and use the same gateway address for the whole session. Each cookie belongs to one address.
 - **Several secrets** of the same site work in one request, through any of their gateway addresses. For a secret of another site, Remote refuses the request and names the right address.
@@ -31,7 +31,7 @@ No list, as in a script? The gateway address of `API_KEY` is usually in `$API_KE
 
 ## Ask for a key
 
-Direct the user to **Project settings → Secrets → Add secret**. Never ask for the key in chat.
+Don't only say that a key is missing. Tell the user exactly what to enter in **Project settings → Secrets → Add secret**, so they only have to paste the key. Never ask for the key in chat.
 
 - **Name** — give the exact variable, e.g. `HCLOUD_TOKEN`.
 - **Value** — link to key creation and specify the minimum permissions.
