@@ -33,6 +33,7 @@ export function ProtectedSecretsSection({
   return (
     <ProjectSettingsPanel
       title="Secrets"
+      allowOverflow
       description={protectedSecretsDescription(record)}
       Icon={Lock}
       actions={

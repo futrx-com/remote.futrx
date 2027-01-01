@@ -5,16 +5,27 @@ const https = require("node:https");
 const net = require("node:net");
 
 const [, , variable, port] = process.argv;
-if (!/^[a-zA-Z_]\w*_URL$/.test(variable || "") ||
-    !/^[0-9]+$/.test(port || "") || Number(port) < 1 || Number(port) > 65535) {
+if (
+  !/^[a-zA-Z_]\w*_URL$/.test(variable || "") ||
+  !/^[0-9]+$/.test(port || "") ||
+  Number(port) < 1 ||
+  Number(port) > 65535
+) {
   console.error("Usage: node vault-bridge.cjs LOGIN_URL 15432");
   process.exit(1);
 }
 let target;
 try {
   target = new URL(process.env[variable]);
-  if (target.protocol !== "https:" || !target.pathname.startsWith("/vault-gateway/") ||
-      target.username || target.password || target.search || target.hash) throw Error();
+  if (
+    target.protocol !== "https:" ||
+    !target.pathname.startsWith("/vault-gateway/") ||
+    target.username ||
+    target.password ||
+    target.search ||
+    target.hash
+  )
+    throw Error();
 } catch {
   console.error("Expected an HTTPS gateway address in the selected variable.");
   process.exit(1);
@@ -39,7 +50,10 @@ const server = net.createServer({ pauseOnConnect: true }, (local) => {
   });
   request.on("upgrade", (response, remote, first) => {
     remote.setTimeout(0);
-    if (response.statusCode !== 101 || response.headers.upgrade !== "remote-vault") {
+    if (
+      response.statusCode !== 101 ||
+      response.headers.upgrade !== "remote-vault"
+    ) {
       remote.destroy();
       fail();
       return;

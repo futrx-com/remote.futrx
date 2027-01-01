@@ -17,6 +17,7 @@ export function ProjectSettingsPanel({
   description,
   Icon,
   actions,
+  allowOverflow = false,
   children,
 }: {
   title: string;
@@ -24,10 +25,14 @@ export function ProjectSettingsPanel({
   Icon: ComponentType<{ className?: string }>;
   /** Buttons on the title's row. */
   actions?: ReactNode;
+  /** Keep menus visible when they open outside the panel. */
+  allowOverflow?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-card border border-line bg-surface overflow-hidden">
+    <section
+      className={`rounded-card border border-line bg-surface ${allowOverflow ? "" : "overflow-hidden"}`}
+    >
       <header className="px-4 py-3 flex items-start gap-3 border-b border-line">
         <div className="mt-0.5 grid h-8 w-8 flex-none place-items-center rounded-control bg-tint">
           <Icon className="w-4 h-4 text-ink-200" />
