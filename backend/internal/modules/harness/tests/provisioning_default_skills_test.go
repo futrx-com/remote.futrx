@@ -39,6 +39,26 @@ func TestProvisioningDefaultSkillsIncludesRemoteApplicationPackage(t *testing.T)
 	}
 }
 
+// Remote checks every file of a default skill in the project before each agent
+// turn, so the futrx-app skill keeps its template out of the skill folder.
+func TestProvisioningDefaultSkillsKeepsFutrxAppToOneFile(t *testing.T) {
+	for _, skill := range provisioning.DefaultSkills() {
+		if skill.Command != "futrx-app" {
+			continue
+		}
+		if len(skill.Assets) != 1 || skill.Assets[0].Path != "SKILL.md" {
+			t.Fatalf("futrx-app assets = %#v, want only SKILL.md", skill.Assets)
+		}
+		for _, want := range []string{"name: futrx-app", "/agent-references/futrx-app.tar.gz"} {
+			if !bytes.Contains(skill.Assets[0].Content, []byte(want)) {
+				t.Fatalf("futrx-app SKILL.md does not contain %q", want)
+			}
+		}
+		return
+	}
+	t.Fatal("futrx-app missing from default skills")
+}
+
 func TestProvisioningDefaultSkillsReturnsIsolatedContent(t *testing.T) {
 	first := provisioning.DefaultSkills()
 	if len(first) == 0 || len(first[0].Assets) == 0 || len(first[0].Assets[0].Content) == 0 {

@@ -13,7 +13,7 @@ An agent is the AI coding tool that does the work in a chat, such as Claude Code
 | Claude | Claude subscription: open a link, then paste a code | Projects and loose chats |
 | Codex | ChatGPT account: open a link, then enter a code | Projects and loose chats |
 | Kimi | Kimi Code subscription: open a link, then enter a code | Projects and loose chats |
-| Antigravity | Google account: open a link, then paste a code | Projects and loose chats |
+| Antigravity | Google account: open a link, paste a code and choose a plan if prompted | Projects and loose chats |
 | OpenCode | A provider key or ChatGPT login | Projects and loose chats |
 | Pi | A provider key or ChatGPT login | Projects and loose chats |
 | DeepSeek Harness | DeepSeek API key | Projects only |
@@ -36,7 +36,8 @@ Each account belongs to one person at a time. You can save several accounts for 
 3. Enter an **Account label**, such as `Personal Pro`, and select **Authenticate new account**.
 4. Open the link and sign in, with your Claude subscription or your Google account. Copy the code you get.
 5. Paste the code and select **Submit code**.
-6. Assign the account in **Settings → Users**.
+6. If Antigravity lists plans, select the one you want to use, even if only one appears.
+7. Once Remote lists the account, assign it in **Settings → Users**.
 
 ## Connect Codex
 

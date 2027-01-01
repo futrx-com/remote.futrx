@@ -43,6 +43,7 @@ and a folder, and a key form other than one secret field
 | `ContextExporter` | `Handoff.NativeCompaction` is set (required) | Reading or compacting the CLI's own session for a handoff: the native items, and the compaction's usage and plan-limit readings, which the platform records like a run's. With `Handoff.ProbeIncoming`, it also compacts incoming history on an isolated receiver session and names that session, which a later run restores (`RestoreCompactedSession`) |
 | `QuotaReader` | `Platform.Quota` is set (required) | One login's plan limits; the platform picks which logins and when |
 | `FailureReader` | The CLI may keep why a run failed only in its own files | After a failed run, reading the reason through the `Machine` the run ran on; a non-nil error replaces `ClassifyFailure`'s |
+| `LoginPlanReader` | A pasted-code sign-in can ask for a plan | Read the numbered options after the code so the user can choose a plan before the CLI exits |
 | `CredentialChecker` | A file-based login needs more than "the files exist" | Sign-in status, the end of a login, and before and after copying a login into a container |
 | `ConcurrentLogin` | A managed login supports concurrent chats | Describe a private host renewal and produce access-only credentials for runs. |
 | `Multiplexer` | One CLI process can serve multiple threads | Route responses, events and approvals to the owning run. The runner owns process lifetime. |

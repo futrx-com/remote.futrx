@@ -73,6 +73,8 @@ export const API_ROUTES = {
       `/api/${encodeURIComponent(provider)}/login/start`,
     submitCode: (provider: string) =>
       `/api/${encodeURIComponent(provider)}/login/code`,
+    submitPlan: (provider: string) =>
+      `/api/${encodeURIComponent(provider)}/login/plan`,
     cancelCodeLogin: (provider: string) =>
       `/api/${encodeURIComponent(provider)}/login/cancel`,
     startDeviceLogin: (provider: string) =>

@@ -87,10 +87,13 @@ export function useHarnessAuthRegistry(
   const submitCode = useCallback(
     async (provider: string, code: string) => {
       await runAction(provider, async () => {
-        await harnessAuthService.submitCode(provider, code);
+        const { login } = await harnessAuthService.submitCode(provider, code);
+        // The next prompt also arrives over the status socket. Use the
+        // response so a reconnect cannot leave the user waiting for it.
+        if (login) updateLogin(provider, login, true);
       });
     },
-    [runAction],
+    [runAction, updateLogin],
   );
 
   const cancelCodeLogin = useCallback(
@@ -155,6 +158,18 @@ export function useHarnessAuthRegistry(
       );
     },
     [],
+  );
+
+  const submitPlan = useCallback(
+    async (provider: string, promptId: string, number: number) => {
+      await runAction(provider, async () => {
+        applyStatus(
+          provider,
+          await harnessAuthService.submitPlan(provider, promptId, number),
+        );
+      });
+    },
+    [applyStatus, runAction],
   );
 
   const importAccount = useCallback(
@@ -308,6 +323,7 @@ export function useHarnessAuthRegistry(
       actionErrors,
       startCodeLogin,
       submitCode,
+      submitPlan,
       cancelCodeLogin,
       startDeviceLogin,
       saveAPIKey,
@@ -326,6 +342,7 @@ export function useHarnessAuthRegistry(
       actionErrors,
       startCodeLogin,
       submitCode,
+      submitPlan,
       cancelCodeLogin,
       startDeviceLogin,
       saveAPIKey,

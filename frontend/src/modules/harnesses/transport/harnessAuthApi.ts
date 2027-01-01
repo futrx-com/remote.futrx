@@ -34,10 +34,17 @@ export const harnessAuthApi = {
     ),
 
   submitCode: (provider: string, code: string) =>
-    requestJson<{ success: boolean }>(
+    requestJson<{ success: boolean; login?: AgentAuthLoginSnapshot }>(
       "POST",
       API_ROUTES.agentAuth.submitCode(provider),
       { code },
+    ),
+
+  submitPlan: (provider: string, promptId: string, number: number) =>
+    requestJson<AgentAuthSnapshot>(
+      "POST",
+      API_ROUTES.agentAuth.submitPlan(provider),
+      { promptId, number },
     ),
 
   cancelCodeLogin: (provider: string) =>

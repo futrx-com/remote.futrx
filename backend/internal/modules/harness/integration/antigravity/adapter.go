@@ -22,6 +22,7 @@ type Adapter struct{}
 var (
 	_ adapter.RemoteHarnessAdapter = Adapter{}
 	_ adapter.ExtensionManager     = Adapter{}
+	_ adapter.LoginPlanReader      = Adapter{}
 	_ adapter.CredentialChecker    = Adapter{}
 	_ adapter.AccountKeeper        = Adapter{}
 )
@@ -183,6 +184,12 @@ func (Adapter) SetExtensionEnabled(ctx context.Context, login adapter.Login, kin
 	}
 	_, err := login.Machine.Output(ctx, "plugin", command, id)
 	return err
+}
+
+// LoginPlans reads the numbered menu printed by agy login --no-browser.
+// Even a single plan needs an answer.
+func (Adapter) LoginPlans(output string) []string {
+	return loginPlans(output)
 }
 
 // CheckLogin accepts a legacy login or a unified login with its empty marker.

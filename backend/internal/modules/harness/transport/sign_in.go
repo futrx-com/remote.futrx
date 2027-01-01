@@ -94,6 +94,9 @@ func (s *signInRoutes) registerRoutes(mux *http.ServeMux) {
 			mux.HandleFunc(prefix+"/login/code", func(w http.ResponseWriter, r *http.Request) {
 				s.handleCodeSubmit(binding, w, r)
 			})
+			mux.HandleFunc(prefix+"/login/plan", func(w http.ResponseWriter, r *http.Request) {
+				s.handlePlanSubmit(binding, w, r)
+			})
 			mux.HandleFunc(prefix+"/login/cancel", func(w http.ResponseWriter, r *http.Request) {
 				s.handleCodeCancel(binding, w, r)
 			})
@@ -221,8 +224,8 @@ func (s *signInRoutes) handleCodeStart(binding auth.Binding, w http.ResponseWrit
 	coretransport.SendJSON(w, http.StatusOK, out)
 }
 
-// handleCodeSubmit passes the code the user pasted to the running code login:
-// 400 when the code or the login is missing, 500 when the login fails.
+// handleCodeSubmit passes a pasted code to the running login. A 202
+// response carries a plan prompt while the same command waits for input.
 func (s *signInRoutes) handleCodeSubmit(binding auth.Binding, w http.ResponseWriter, r *http.Request) {
 	if !s.requireMutationAccess(w, r) {
 		return
@@ -236,14 +239,40 @@ func (s *signInRoutes) handleCodeSubmit(binding auth.Binding, w http.ResponseWri
 		return
 	}
 	if err := binding.SubmitCode(r.Context(), body.Code); err != nil {
-		status := http.StatusInternalServerError
-		if binding.IsCodeInputError(err) {
-			status = http.StatusBadRequest
-		}
-		coretransport.SendErr(w, status, err.Error())
+		sendCodeLoginError(w, binding, err)
+		return
+	}
+	if login := binding.Snapshot().Login; login.PlanPrompt != nil {
+		coretransport.SendJSON(w, http.StatusAccepted, map[string]any{"success": false, "login": login})
 		return
 	}
 	coretransport.SendJSON(w, http.StatusOK, map[string]bool{"success": true})
+}
+
+// handlePlanSubmit finishes a pending code login with the selected plan.
+func (s *signInRoutes) handlePlanSubmit(binding auth.Binding, w http.ResponseWriter, r *http.Request) {
+	if !s.requireMutationAccess(w, r) {
+		return
+	}
+	var plan auth.LoginPlanSelection
+	if err := readJSONBody(r, &plan); err != nil {
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := binding.SubmitPlan(r.Context(), plan); err != nil {
+		sendCodeLoginError(w, binding, err)
+		return
+	}
+	s.sendSnapshot(w, r, binding)
+}
+
+// sendCodeLoginError distinguishes invalid input from a failed login.
+func sendCodeLoginError(w http.ResponseWriter, binding auth.Binding, err error) {
+	status := http.StatusInternalServerError
+	if binding.IsCodeInputError(err) {
+		status = http.StatusBadRequest
+	}
+	coretransport.SendErr(w, status, err.Error())
 }
 
 // handleCodeCancel stops the running code login, if any.

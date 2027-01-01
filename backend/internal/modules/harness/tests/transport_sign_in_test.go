@@ -159,6 +159,7 @@ func TestTransportSignInMutationRoutesRemainPostOnly(t *testing.T) {
 	paths := []string{
 		"/api/claude/login/start",
 		"/api/claude/login/code",
+		"/api/claude/login/plan",
 		"/api/claude/login/cancel",
 		"/api/codex/login/device",
 		"/api/kimi/login/device",
