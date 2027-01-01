@@ -78,6 +78,9 @@ func newUpstreamRequest(secret vault.Secret, fill substitution, request Request)
 			return UpstreamRequest{}, vault.ErrPlacement
 		}
 	}
+	// Sites such as Django's refuse a login form that does not say it comes from
+	// them. The agent's own Referer could hold the gateway's address.
+	header.Set("Referer", secret.BaseURL+"/")
 	return UpstreamRequest{
 		Method: request.Method, URL: target, Header: header,
 		Body: request.Body, ContentLength: request.ContentLength,

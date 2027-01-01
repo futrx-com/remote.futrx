@@ -183,7 +183,8 @@ and the placeholder differ in length, which the site is told first:
 | Sent in chunks                   | Replaces it anywhere. Adds no login of its own, because the placeholder may still come.                                                      |
 
 The gateway refuses a placeholder in a header it doesn't pass on, such as
-`Referer`.
+`Referer`. It always sends the base URL as the `Referer`, because some sites
+refuse a login form without one.
 
 [Cookies](service/cookies.go) pass in both directions, so a login that sets a
 session cookie works. All secrets share Remote's host, so the gateway:
