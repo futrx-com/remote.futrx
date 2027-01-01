@@ -22,6 +22,7 @@ curl "$SHOP_EMAIL_URL/api/login" --json "{\"email\":\"$SHOP_EMAIL\",\"password\"
 - **Any place works.** Remote replaces placeholders in headers, paths, queries and bodies. Use the field the user or the API names.
 - **Session cookies** work. Keep them in a cookie jar, such as `curl -b jar -c jar`, and use the same gateway address for the whole session. Each cookie belongs to one address.
 - **Several secrets** of the same site work in one request, through any of their gateway addresses. For a secret of another site, Remote refuses the request and names the right address.
+- **A listed secret isn't set?** It has the name of a login your own CLI uses, such as `ANTHROPIC_API_KEY`, so Remote keeps it from you. Don't ask for it again. Load it only for the command that needs it: `(set -a; . /workspace/.env; set +a; npm test)`.
 - **Don't publish a secret.** Unless the user asks, never put one in a message, issue or file that others can read. They would see the real value. Redaction only covers the reply.
 
 No list, as in a script? The gateway address of `API_KEY` is usually in `$API_KEY_URL`.

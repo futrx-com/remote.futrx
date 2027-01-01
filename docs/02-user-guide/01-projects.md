@@ -125,6 +125,7 @@ The Terminal app doesn't load your variables and secrets by itself. Run `set -a;
 - The site must be on the public internet.
 - A program that needs the real value itself, for example to sign something, can't use one. Give it a test value as a variable.
 - SSH keys, database logins, WebSockets and downloads in parts aren't supported.
+- An agent doesn't see a secret that has the name of its own login, such as `ANTHROPIC_API_KEY` for Claude or `OPENAI_API_KEY` for Codex. Otherwise it would sign in with the placeholder instead of your account. Your services still see the secret. If the agent needs it too, for example to test your app, use another name, such as `MY_APP_ANTHROPIC_KEY`.
 
 ### Review existing variables
 

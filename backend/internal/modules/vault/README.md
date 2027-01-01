@@ -151,7 +151,8 @@ and dismiss the notice for their own account.
   secret, and after 4 hours.
 - **Agent logins.** A protected `ANTHROPIC_API_KEY` must not replace the account
   a Claude chat uses. The [harness](../harness/integration/runtime/container_command.go)
-  removes such a placeholder from the agent's own process. Services still get it.
+  removes such a placeholder from the agent's own process, so commands the agent
+  runs don't see it either. Services and `/workspace/.env` still have it.
 
 </details>
 
