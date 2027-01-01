@@ -555,7 +555,7 @@ func (s *Service) Start(ctx context.Context, id string) (View, error) {
 }
 
 // FutrxAppLogs returns the newest journal lines of an instance's FutrX app.
-// The transport layer authorizes the caller.
+// The caller carried by ctx must be allowed to open the app.
 func (s *Service) FutrxAppLogs(ctx context.Context, id string) (string, error) {
 	return s.futrxApps.logs(ctx, id)
 }
@@ -564,6 +564,13 @@ func (s *Service) FutrxAppLogs(ctx context.Context, id string) (string, error) {
 // never opened to people outside the project.
 func (s *Service) UsesFutrxAppPort(ctx context.Context, port int) bool {
 	return s.futrxApps.usesPort(ctx, port)
+}
+
+// AuthorizePort checks the caller carried by ctx against the applications that
+// answer on port in a project, so a preview address is no way around the
+// permissions of an application. Refusals are marked as in AuthorizeWeb.
+func (s *Service) AuthorizePort(ctx context.Context, projectID string, port int) error {
+	return classifyAccessError(s.futrxApps.authorizePort(ctx, projectID, port))
 }
 
 // Stop stops a running instance and releases its host port.

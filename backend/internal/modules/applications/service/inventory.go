@@ -175,23 +175,26 @@ func boundedInstanceError(message string) string {
 	return string(runes[:prefixRunes]) + string(marker) + string(runes[len(runes)-tailRunes:])
 }
 
-// unrecordedServices names the service of each running or stopped copy that
-// was installed before copies recorded it. Only the manifest it was installed
+// unrecordedServices names, by application and copy, the service of each copy
+// that was installed before copies recorded it. Only the manifest it was installed
 // from knows the name, so read it before a package replaces that manifest.
-func (v *inventory) unrecordedServices(ctx context.Context) map[string]string {
+func (v *inventory) unrecordedServices(ctx context.Context) map[string]map[string]string {
 	instances, err := v.store.ListAll(ctx)
 	if err != nil {
 		log.Printf("applications: list installed services: %v", err)
 		return nil
 	}
-	services := map[string]string{}
+	services := map[string]map[string]string{}
 	for _, inst := range instances {
 		if inst.ServiceName != "" {
 			continue
 		}
 		application, ok := v.registry.Get(inst.ApplicationID)
 		if ok && application.Version == inst.ApplicationVersion && application.ServiceName() != "" {
-			services[inst.ID] = application.ServiceName()
+			if services[application.ID] == nil {
+				services[application.ID] = map[string]string{}
+			}
+			services[application.ID][inst.ID] = application.ServiceName()
 		}
 	}
 	return services

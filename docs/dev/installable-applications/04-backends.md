@@ -169,11 +169,11 @@ It can be your whole app or work beside a host backend. Each has its own job:
 - **Address.** Remote picks the subdomain and an internal port. They stay the same across updates, stops and container replacements. In Go, read the address from `app.json`, which Remote fills in.
 - **Access.** Remote checks sign-in and project access on every request. Don't add your own sign-in.
 - **Start and stop.** systemd restarts a crashed or hanging server. **Stop** closes the address, then stops the server. It stays stopped after a restart or update until someone selects **Start**.
-- **Updates.** Remote opens a new version only after it answers `/healthz` and `/build.txt`. If it doesn't, the previous version runs again. Database migrations aren't undone, so keep them compatible with the previous version.
+- **Updates.** Remote opens a new version only after it answers `/healthz` and `/build.txt`. If anything in the update fails before that, the previous version keeps running, together with the `service` it came with. Database migrations and what your install script changed aren't undone, so keep them compatible with the previous version.
 - **Logs.** Open **App log** under **Applications → Installed** in the project's settings.
 - **Uninstall.** Removes the server, its address and its files. The data folder stays in the project. Say so in your README.
 
-Don't use `./app ship` or `./app install` here. Those are for FutrX apps made without the SDK.
+Inside `futrx-app/`, `./app ship` checks, tests and builds the app without starting it. Don't use `./app install` there. It is for FutrX apps made without the SDK.
 
 If your app had a `service` and a `web` block before, replace `web` with `futrxApp` and keep its `subdomain` and `port`. Remove the `service` if the new server replaces it, and Remote stops and deletes the old one during the update. If you keep the service, move it to another port or a Unix socket.
 

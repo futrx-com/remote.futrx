@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -11,9 +12,12 @@ import (
 )
 
 // FutrxAppHost is the optional installer capability behind packaged FutrX
-// apps: what already uses a port in the container, and the app's own journal.
+// apps: what already uses a port in the container, putting back the version an
+// instance records after a failed update, and the app's own journal.
 type FutrxAppHost interface {
 	FutrxAppPorts(ctx context.Context, container string) (map[int]bool, error)
+	// RestoreFutrxApp reports false when that version is not in the container.
+	RestoreFutrxApp(ctx context.Context, spec InstallSpec) (bool, error)
 	FutrxAppLogs(ctx context.Context, spec InstallSpec) (string, error)
 }
 
@@ -32,11 +36,14 @@ type futrxApps struct {
 	launchURL LaunchURL
 	// addresses serializes choosing an address and recording it.
 	addresses sync.Mutex
+	// updating holds the new address of each installed copy whose update is
+	// under way. The record keeps the address that works until it succeeds.
+	updating map[string]applications.FutrxAppInstance
 }
 
-// assign gives the copy an address and records it before anything uses it. A
+// assign gives the copy an address and claims it before anything uses it. A
 // declared address is used as is. Otherwise the copy keeps the one it has, or
-// gets a free one.
+// gets a free one. The caller calls release once the outcome is recorded.
 func (f *futrxApps) assign(ctx context.Context, inst *applications.Instance, application Application) error {
 	declared := application.FutrxApp
 	if declared == nil {
@@ -80,8 +87,48 @@ func (f *futrxApps) assign(ctx context.Context, inst *applications.Instance, app
 	if inst.FutrxApp != nil && *inst.FutrxApp == address {
 		return nil
 	}
+	if inst.FutrxAppBuild() != "" {
+		if f.updating == nil {
+			f.updating = map[string]applications.FutrxAppInstance{}
+		}
+		f.updating[inst.ID] = address
+		inst.FutrxApp = &address
+		return nil
+	}
 	inst.FutrxApp = &address
 	return f.inventory.store.Put(ctx, *inst)
+}
+
+// release gives up an address that assign claimed for an update.
+func (f *futrxApps) release(instanceID string) {
+	f.addresses.Lock()
+	defer f.addresses.Unlock()
+	delete(f.updating, instanceID)
+}
+
+// keepPrevious answers a failed update of inst to application. It gives the
+// copy the address it had before again and has the container run the installed
+// version. When that version runs, the copy also gets its inputs back and the
+// returned error is an ErrFutrxAppRestored.
+func (f *futrxApps) keepPrevious(ctx context.Context, application Application, inst *applications.Instance, before applications.Instance, failure error) error {
+	inst.FutrxApp = before.FutrxApp
+	host, ok := f.installer.(FutrxAppHost)
+	if !ok || ctx.Err() != nil || inst.FutrxAppBuild() == "" || inst.ContainerName == "" {
+		return failure
+	}
+	restored, err := host.RestoreFutrxApp(ctx, InstallSpec{Application: application, Instance: *inst})
+	switch {
+	case err != nil:
+		// Not wrapped: failure may claim that the previous version runs.
+		return fmt.Errorf("%v; %w", failure, err)
+	case !restored:
+		return failure
+	}
+	inst.Env = before.Env
+	if errors.Is(failure, applications.ErrFutrxAppRestored) {
+		return failure
+	}
+	return fmt.Errorf("%w: %w", applications.ErrFutrxAppRestored, failure)
 }
 
 // taken collects the subdomains and ports the project's other copies hold,
@@ -106,6 +153,9 @@ func (f *futrxApps) taken(ctx context.Context, inst applications.Instance, appli
 		ports[other.InternalPort] = true
 		if other.FutrxApp != nil {
 			labels[other.FutrxApp.Subdomain], ports[other.FutrxApp.Port] = true, true
+		}
+		if next, ok := f.updating[other.ID]; ok {
+			labels[next.Subdomain], ports[next.Port] = true, true
 		}
 		if app, ok := f.inventory.registry.Get(other.ApplicationID); ok {
 			service(app)
@@ -171,7 +221,26 @@ func (f *futrxApps) usesPort(ctx context.Context, port int) bool {
 	return false
 }
 
-// logs returns the newest journal lines of the copy's FutrX app.
+// authorizePort checks the caller against the applications that answer on port
+// in a project. A port without one is open to everyone in the project.
+func (f *futrxApps) authorizePort(ctx context.Context, projectID string, port int) error {
+	instances, err := f.inventory.store.ListProject(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	for _, inst := range instances {
+		target, open := f.targets.of(inst)
+		if (open && target.Port == port) || (inst.FutrxApp != nil && inst.FutrxApp.Port == port) {
+			if err := f.access.check(ctx, inst); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// logs returns the newest journal lines of the copy's FutrX app to a caller
+// who may open it.
 func (f *futrxApps) logs(ctx context.Context, id string) (string, error) {
 	inst, application, err := f.inventory.load(ctx, id)
 	if err != nil {
@@ -180,6 +249,9 @@ func (f *futrxApps) logs(ctx context.Context, id string) (string, error) {
 	host, ok := f.installer.(FutrxAppHost)
 	if !ok || inst.FutrxApp == nil || inst.ContainerName == "" {
 		return "", fmt.Errorf("%w: %s has no FutrX app", applications.ErrNotSupported, application.ID)
+	}
+	if err := f.access.check(ctx, inst); err != nil {
+		return "", classifyAccessError(err)
 	}
 	return host.FutrxAppLogs(ctx, InstallSpec{Application: application, Instance: inst})
 }

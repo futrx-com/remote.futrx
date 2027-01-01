@@ -317,11 +317,18 @@ function useApplicationsCore({
   const uninstall = useCallback(
     async (appId: string) => {
       if (!bindings) return;
-      await bindings.uninstall(appId);
-      setInstances((current) => current.filter((x) => x.id !== appId));
-      notifySettled();
+      try {
+        await bindings.uninstall(appId);
+        setInstances((current) => current.filter((x) => x.id !== appId));
+      } catch (error) {
+        // A FutrX app is closed even when it could not be removed.
+        await reload();
+        throw error;
+      } finally {
+        notifySettled();
+      }
     },
-    [bindings, notifySettled],
+    [bindings, notifySettled, reload],
   );
 
   const credentials = useCallback(

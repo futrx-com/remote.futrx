@@ -102,6 +102,7 @@ func (r *restorer) instance(ctx context.Context, instanceID string, replaced boo
 		return nil
 	}
 	defer unlock()
+	defer r.futrxApps.release(instanceID)
 	inst, app, err := r.inventory.load(ctx, instanceID)
 	if err != nil {
 		return err
@@ -148,9 +149,17 @@ func (r *restorer) instance(ctx context.Context, instanceID string, replaced boo
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	before := inst
 	if err := r.repair(ctx, &inst, app, reinstall); err != nil {
+		if upgrade {
+			err = r.futrxApps.keepPrevious(ctx, app, &inst, before, err)
+		}
 		if errors.Is(err, applications.ErrFutrxAppRestored) {
-			return errors.Join(err, r.inventory.saveStatus(ctx, &inst, applications.StatusRunning, err.Error()))
+			if saveErr := r.inventory.saveStatus(ctx, &inst, applications.StatusRunning, err.Error()); saveErr != nil {
+				return errors.Join(err, saveErr)
+			}
+			r.events.transition(ctx, inst, previous, applications.StatusRunning)
+			return err
 		}
 		return r.failed(ctx, &inst, err)
 	}
@@ -189,15 +198,10 @@ func (r *restorer) repair(ctx context.Context, inst *applications.Instance, app 
 	if err := r.backends.stop(ctx, app, *inst); err != nil {
 		return err
 	}
-	installed := inst.FutrxApp
 	if err := r.futrxApps.assign(ctx, inst, app); err != nil {
 		return err
 	}
-	err := r.installer.Install(ctx, InstallSpec{Application: app, Instance: *inst})
-	if err != nil {
-		inst.FutrxApp = installed
-	}
-	return err
+	return r.installer.Install(ctx, InstallSpec{Application: app, Instance: *inst})
 }
 
 // recovered keeps the original instance identity, ports, settings and data.

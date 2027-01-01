@@ -50,14 +50,19 @@ func (r *managedRunner) Run(ctx context.Context, args ...string) (string, error)
 	return r.RunStdin(ctx, nil, args...)
 }
 
+// paths maps the container's folders to folders under root.
+func (r *managedRunner) paths() *strings.Replacer {
+	return strings.NewReplacer("/usr/local/lib/remote", r.root+"/receipts", "/usr/local/bin", r.root+"/bin", "/workspace/.agents", r.root+"/.agents",
+		applications.FutrxAppReleaseRoot, r.root+"/releases", applications.FutrxAppDataRoot, r.root+"/data", applications.FutrxAppSecretsFile, r.root+"/workspace/.env",
+		applications.ServiceUnitRoot, r.root+"/units", applications.WorkspaceIdleRoot, r.root+"/idle", applications.ServiceConfigRoot, r.root+"/config", "/proc/", r.root+"/proc/")
+}
+
 func (r *managedRunner) RunStdin(ctx context.Context, input io.Reader, args ...string) (string, error) {
 	i := slices.Index(args, "--")
 	if i < 0 || len(args) < i+3 || args[i+1] != "bash" {
 		return "", fmt.Errorf("unexpected command %v", args)
 	}
-	paths := strings.NewReplacer("/usr/local/lib/remote", r.root+"/receipts", "/usr/local/bin", r.root+"/bin", "/workspace/.agents", r.root+"/.agents",
-		applications.FutrxAppReleaseRoot, r.root+"/releases", applications.FutrxAppDataRoot, r.root+"/data", applications.FutrxAppSecretsFile, r.root+"/workspace/.env",
-		applications.ServiceUnitRoot, r.root+"/units", applications.WorkspaceIdleRoot, r.root+"/idle")
+	paths := r.paths()
 	argv := slices.Clone(args[i+2:])
 	for j, arg := range argv {
 		argv[j] = paths.Replace(arg)

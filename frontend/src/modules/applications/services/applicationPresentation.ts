@@ -106,7 +106,7 @@ export function instanceProblem(
       }
     : {
         message:
-          "The last update did not start, so the previous version is still running.",
+          "The last update failed, so the previous version is still running.",
         retryStop: false,
       };
 }

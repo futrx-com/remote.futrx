@@ -56,6 +56,7 @@ func (u *upgrader) instance(
 ) (UpgradeOutcome, bool) {
 	unlock := u.inventory.locks.lock(instanceID)
 	defer unlock()
+	defer u.futrxApps.release(instanceID)
 
 	if ctx.Err() != nil {
 		return UpgradeOutcome{}, false
@@ -193,11 +194,22 @@ func resolveProjectTarget(ctx context.Context, inst *applications.Instance, proj
 // reinstall re-runs an instance's install script against the current application and
 // records the version it now holds. It reuses the instance's existing
 // container, port and resolved env, so an upgrade changes the software without
-// changing where the app lives or what clients already connect to.
+// changing where the app lives or what clients already connect to. After a
+// failure the previous version of a FutrX app keeps running.
 func (u *upgrader) reinstall(ctx context.Context, application Application, inst *applications.Instance) error {
 	if u.installer == nil {
 		return applications.ErrUnavailable
 	}
+	before := *inst
+	if err := u.provision(ctx, application, inst); err != nil {
+		return u.futrxApps.keepPrevious(ctx, application, inst, before, err)
+	}
+	recordProvisioning(inst, application)
+	return u.inventory.saveStatus(ctx, inst, applications.StatusRunning, "")
+}
+
+// provision replaces the software of inst with that of application.
+func (u *upgrader) provision(ctx context.Context, application Application, inst *applications.Instance) error {
 	if err := reconcileInstanceEnv(application, inst); err != nil {
 		return err
 	}
@@ -209,17 +221,10 @@ func (u *upgrader) reinstall(ctx context.Context, application Application, inst 
 	if err := u.backends.stop(ctx, application, *inst); err != nil {
 		return err
 	}
-	installed := inst.FutrxApp
 	if err := u.futrxApps.assign(ctx, inst, application); err != nil {
 		return err
 	}
-	if err := u.installer.Install(ctx, InstallSpec{Application: application, Instance: *inst}); err != nil {
-		// The previous release, when it still runs, runs at its own address.
-		inst.FutrxApp = installed
-		return err
-	}
-	recordProvisioning(inst, application)
-	return u.inventory.saveStatus(ctx, inst, applications.StatusRunning, "")
+	return u.installer.Install(ctx, InstallSpec{Application: application, Instance: *inst})
 }
 
 // outdated reinstalls running copies whose container side is older than

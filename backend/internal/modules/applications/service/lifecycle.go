@@ -79,13 +79,29 @@ func (l *lifecycle) uninstallLocked(ctx context.Context, id string) (application
 	if err != nil {
 		return applications.Instance{}, err
 	}
-	if inst.FutrxAppBuild() != "" && inst.Status == applications.StatusRunning {
+	previousStatus := inst.Status
+	if inst.FutrxAppBuild() != "" && inst.Status == applications.StatusRunning && l.reachable(ctx, inst) {
 		// Withdraw the address first. A failed removal leaves the copy stopped.
 		if err := l.inventory.saveStatus(ctx, &inst, applications.StatusStopped, ""); err != nil {
 			return applications.Instance{}, err
 		}
 	}
-	return inst, l.removeInstalled(ctx, application, inst)
+	if err := l.removeInstalled(ctx, application, inst); err != nil {
+		l.events.transition(ctx, inst, previousStatus, inst.Status)
+		return applications.Instance{}, err
+	}
+	return inst, nil
+}
+
+// reachable reports whether the copy's project runs, and so its app may. A
+// copy in a project that is off has nothing to withdraw.
+func (l *lifecycle) reachable(ctx context.Context, inst applications.Instance) bool {
+	projects, ok := l.projects.(RunningProjects)
+	if !ok {
+		return true
+	}
+	running, err := projects.Running(ctx, inst.ProjectID)
+	return running || err != nil
 }
 
 // removeInstalled also handles a broken package during server removal.
@@ -130,6 +146,7 @@ func (l *lifecycle) teardown(ctx context.Context, spec InstallSpec) error {
 func (l *lifecycle) transition(ctx context.Context, id string, target applications.InstanceStatus) (View, error) {
 	unlock := l.inventory.locks.lock(id)
 	defer unlock()
+	defer l.futrxApps.release(id)
 	view, inst, previousStatus, err := l.transitionLocked(ctx, id, target)
 	if err != nil {
 		// A FutrX app is recorded as stopped before its server is.
@@ -194,26 +211,32 @@ func (l *lifecycle) transitionLocked(
 		}
 	}
 	upgrading := target == applications.StatusRunning && needsUpgrade(inst, application)
-	installed := inst.FutrxApp
+	before := inst
+	refused := false
 	if upgrading {
-		if err := l.futrxApps.assign(ctx, &inst, application); err != nil {
-			return View{}, applications.Instance{}, "", err
-		}
-		if err := reconcileInstanceEnv(application, &inst); err != nil {
-			_ = l.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
-			return View{}, applications.Instance{}, "", err
+		if err = l.futrxApps.assign(ctx, &inst, application); err != nil {
+			refused = true
+		} else {
+			err = reconcileInstanceEnv(application, &inst)
 		}
 	}
+	if err == nil {
+		err = l.moveContainer(ctx, InstallSpec{Application: application, Instance: inst}, target)
+	}
+	if err != nil && upgrading {
+		err = l.futrxApps.keepPrevious(ctx, application, &inst, before, err)
+	}
 	message := ""
-	err = l.moveContainer(ctx, InstallSpec{Application: application, Instance: inst}, target)
 	if errors.Is(err, applications.ErrFutrxAppRestored) {
 		// The previous version runs, so the copy has started and still asks
 		// for the upgrade.
-		inst.FutrxApp, upgrading, message, err = installed, false, err.Error(), nil
+		upgrading, message, err = false, err.Error(), nil
 	}
 	if err != nil {
-		inst.FutrxApp = installed
-		_ = l.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
+		// Without an address nothing was changed, and starting can be retried.
+		if !refused {
+			_ = l.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
+		}
 		return View{}, applications.Instance{}, "", err
 	}
 	// Only record the new version once the install that delivered it has

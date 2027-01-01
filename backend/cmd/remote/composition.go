@@ -486,6 +486,9 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		if shareService != nil {
 			previewOptions = append(previewOptions, previewaccessservice.WithShares(shareService))
 		}
+		if deps.AppRegistry != nil {
+			previewOptions = append(previewOptions, previewaccessservice.WithApplications(previewApplications{&applicationsService}))
+		}
 		previewAccess = previewaccessservice.New(authService, projectService, previewOptions...)
 	}
 	if deps.AppRegistry != nil {

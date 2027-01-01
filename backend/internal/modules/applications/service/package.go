@@ -137,7 +137,7 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 	} else {
 		p.events.added(ctx, stored.ID)
 	}
-	p.inventory.recordServices(ctx, stored.ID, installed)
+	p.inventory.recordServices(ctx, stored.ID, installed[stored.ID])
 	pkg := PackageView{Package: stored.Package}
 	// Re-provision the container side of every instance the new version made
 	// stale. A replacement already invalidated all of its backend processes, so

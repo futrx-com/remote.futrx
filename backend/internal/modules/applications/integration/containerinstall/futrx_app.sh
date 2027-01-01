@@ -14,6 +14,7 @@ file=$units/$unit.service
 idle=$idle_root/$unit
 root=$releases/$id
 live=$root/live
+held=$root/service
 data=$data_root/$id
 mark="# Managed by Remote for the application $id"
 
@@ -66,14 +67,27 @@ forget_unit() {
   rm -f -- "$file" "$idle"
   systemctl daemon-reload
 }
+# A server that is still starting or stopping can hold its port too, so this
+# asks who listens instead of whether the unit is active.
 port_is_free() {
-  local other
+  local other listeners pid pids
   for other in "$units"/*-app-"$1".service; do
     [[ -e $other && $other != "$file" ]] || continue
     fail "Port $1 belongs to ${other##*/}."
   done
-  if active && [[ -f $live/port && $(cat -- "$live/port") == "$1" ]]; then return 0; fi
-  [[ -z $(ss -Hltn "sport = :$1") ]] || fail "Port $1 is used by something else in this project."
+  listeners=$(ss -Hltnp "sport = :$1")
+  [[ -n $listeners ]] || return 0
+  pids=$(grep -o 'pid=[0-9]*' <<< "$listeners") || fail "Port $1 is used by something else in this project."
+  for pid in $pids; do
+    pid=${pid#pid=}
+    [[ -e /proc/$pid ]] || continue
+    grep -Eq "/$unit\.service(/|\$)" "/proc/$pid/cgroup" || fail "Port $1 is used by something else in this project."
+  done
+}
+# The files Remote wrote for an accompanying service.
+forget_service() { # name, config root
+  rm -f -- "$units/$1.service" "$idle_root/$1" "$2/$1"/{environment,.environment.sha256,.unit.sha256,.idle.sha256}
+  if [[ -d $2/$1 ]]; then rmdir --ignore-fail-on-non-empty -- "$2/$1"; fi
 }
 write_unit() { # release, port, secrets file or empty, description
   cat > "$1/unit.service" <<UNIT
@@ -140,9 +154,56 @@ deploy) # port, build, secrets file or empty, description, exit status after a r
   activate "$stage" restart
   mv -T -- "$stage/pending" "$live"
   trap - EXIT
+  rm -rf -- "$held" "$root"/hold.?????? || echo "Could not remove $held" >&2
   for old in "$root"/release.??????; do
     [[ $old -ef $live ]] || rm -rf -- "$old" || echo "Could not remove old release $old" >&2
   done
+  ;;
+hold) # installed service or empty, config root. Runs before an update changes the service.
+  owned
+  # An interrupted update left the original here. Keep it.
+  if [[ ! -f $live/unit.service || -d $held ]]; then exit 0; fi
+  copy=$(mktemp -d -- "$root/hold.XXXXXX")
+  trap 'rm -rf -- "$copy"' EXIT
+  if [[ -n $1 && -f $units/$1.service ]]; then
+    cp -p -- "$units/$1.service" "$copy/unit"
+    if [[ -d $2/$1 ]]; then cp -a -- "$2/$1" "$copy/config"; fi
+    if [[ -f $idle_root/$1 ]]; then cp -p -- "$idle_root/$1" "$copy/idle"; fi
+  fi
+  mv -T -- "$copy" "$held"
+  trap - EXIT
+  ;;
+restore) # build, its service or empty, the failed version's service or empty, config root
+  owned
+  if [[ ! -f $live/unit.service || $(cat -- "$live/build") != "$1" ]]; then echo missing; exit 0; fi
+  # Without this folder the update never reached the services.
+  if [[ -d $held ]]; then
+    if [[ -n $3 && $3 != "$2" && -e $units/$3.service ]]; then
+      systemctl disable --now --quiet "$3"
+      forget_service "$3" "$4"
+      systemctl daemon-reload
+    fi
+    if [[ -n $2 && -f $held/unit ]]; then
+      cp -p -- "$held/unit" "$units/$2.service"
+      if [[ -d $held/config ]]; then
+        mkdir -p -m 755 -- "$4/$2"
+        cp -a -- "$held/config/." "$4/$2/"
+      fi
+      if [[ -f $held/idle ]]; then cp -p -- "$held/idle" "$idle_root/$2"; fi
+      systemctl daemon-reload
+      systemctl enable --quiet "$2"
+      systemctl restart "$2"
+    fi
+  fi
+  release=$(readlink -f -- "$live")
+  port_is_free "$(cat -- "$release/port")"
+  if ! activate "$release" start; then
+    why
+    halt || true
+    exit 1
+  fi
+  rm -rf -- "$held"
+  echo restored
   ;;
 start) # build
   owned

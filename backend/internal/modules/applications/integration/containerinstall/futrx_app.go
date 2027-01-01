@@ -45,7 +45,7 @@ var _ service.FutrxAppHost = (*Installer)(nil)
 // run passes every value as an argument, never as shell source.
 func (r futrxAppRunner) run(ctx context.Context, container, applicationID string, input io.Reader, mode string, arguments ...string) (string, error) {
 	timeout := applications.ContainerControlTimeout
-	if mode == "deploy" || mode == "start" {
+	if mode == "deploy" || mode == "start" || mode == "restore" {
 		timeout = applications.FutrxAppDeployTimeout
 	}
 	args := []string{"bash", "-c", futrxAppScript, "futrx-app", mode, applicationID,
@@ -102,6 +102,29 @@ func (r futrxAppRunner) start(ctx context.Context, spec service.InstallSpec) (bo
 		return false, fmt.Errorf("start the FutrX app of %s: %w; output: %s", spec.Application.ID, err, tail(out))
 	}
 	return strings.TrimSpace(out) != "missing", nil
+}
+
+// hold keeps a copy of the service that accompanies the installed release, so
+// that a failed update can put both back. The deployment drops the copy.
+func (r futrxAppRunner) hold(ctx context.Context, spec service.InstallSpec) error {
+	if spec.Application.FutrxApp == nil || spec.Instance.FutrxAppBuild() == "" {
+		return nil
+	}
+	if out, err := r.run(ctx, spec.Instance.ContainerName, spec.Application.ID, nil, "hold", spec.Instance.ServiceName, applications.ServiceConfigRoot); err != nil {
+		return fmt.Errorf("keep the previous service of %s: %w; output: %s", spec.Application.ID, err, tail(out))
+	}
+	return nil
+}
+
+// restore puts the release the instance records, and its service, back after
+// a failed update to spec.Application. It reports false without that release.
+func (r futrxAppRunner) restore(ctx context.Context, spec service.InstallSpec) (bool, error) {
+	out, err := r.run(ctx, spec.Instance.ContainerName, spec.Application.ID, nil, "restore",
+		spec.Instance.FutrxAppBuild(), spec.Instance.ServiceName, spec.Application.ServiceName(), applications.ServiceConfigRoot)
+	if err != nil {
+		return false, fmt.Errorf("restore the previous version of %s: %w; output: %s", spec.Application.ID, err, tail(out))
+	}
+	return strings.HasSuffix(strings.TrimSpace(out), "restored"), nil
 }
 
 // stop turns the server off for good and confirms it. Nothing runs in a

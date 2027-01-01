@@ -15,4 +15,7 @@ var (
 	// ErrWorkspaceDenied marks a refusal by the workspace access policy. The
 	// error it marks keeps the policy's own message.
 	ErrWorkspaceDenied = errors.New("workspace access denied")
+	// ErrApplicationDenied means an installed application answers on the port
+	// and its permissions refuse the caller.
+	ErrApplicationDenied = errors.New("forbidden - no permission to use this application")
 )

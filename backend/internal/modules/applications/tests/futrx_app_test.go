@@ -18,12 +18,29 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 )
 
-// futrxInstaller is a container runtime with FutrX apps. onStop runs while the
-// server is being stopped.
+// futrxInstaller is a container runtime with FutrX apps. onStop and onInstall
+// run while the server is being stopped or installed. previous says whether a
+// failed update finds the earlier version in the container.
 type futrxInstaller struct {
 	svcFailingInstaller
-	used   map[int]bool
-	onStop func()
+	used       map[int]bool
+	onStop     func()
+	onInstall  func()
+	previous   bool
+	restoreErr error
+	restored   []service.InstallSpec
+}
+
+func (i *futrxInstaller) Install(ctx context.Context, spec service.InstallSpec) error {
+	if i.onInstall != nil {
+		i.onInstall()
+	}
+	return i.svcFailingInstaller.Install(ctx, spec)
+}
+
+func (i *futrxInstaller) RestoreFutrxApp(_ context.Context, spec service.InstallSpec) (bool, error) {
+	i.restored = append(i.restored, spec)
+	return i.previous, i.restoreErr
 }
 
 func (i *futrxInstaller) FutrxAppPorts(context.Context, string) (map[int]bool, error) {
@@ -339,13 +356,15 @@ func futrxRunner(t *testing.T) *managedRunner {
 	}
 	for name, body := range map[string]string{
 		"systemctl": `echo "$*" >> "$ROOT/calls"
+for unit; do :; done
+unit=${unit%.service}
 release() { sed -n 's/^WorkingDirectory=//p' "$ROOT"/units/futrx-app-notes.service; }
 case "$1 $*" in
-  restart*|start*) if grep -q broken "$(release)/app"; then rm -f "$ROOT/active"; exit 1; fi; touch "$ROOT/active" ;;
-  stop*|disable*--now*) [ -e "$ROOT/stuck" ] || rm -f "$ROOT/active" ;;
-  is-active*) [ -e "$ROOT/active" ] ;;
+  restart*|start*) if [ "$unit" = futrx-app-notes ] && grep -q broken "$(release)/app"; then rm -f "$ROOT/active.$unit"; exit 1; fi; touch "$ROOT/active.$unit" ;;
+  stop*|disable*--now*) [ -e "$ROOT/stuck" ] || rm -f "$ROOT/active.$unit" ;;
+  is-active*) [ -e "$ROOT/active.$unit" ] ;;
   is-enabled*) exit 1 ;;
-  show*) if [ -e "$ROOT/active" ]; then echo active; else echo inactive; fi ;;
+  show*) if [ -e "$ROOT/active.$unit" ]; then echo active; else echo inactive; fi ;;
 esac`,
 		"curl":       `case "$*" in *build.txt) cat "$(sed -n 's/^WorkingDirectory=//p' "$ROOT"/units/futrx-app-notes.service)/frontend/dist/build.txt" ;; esac`,
 		"ss":         `cat "$ROOT/listening" 2>/dev/null || true`,

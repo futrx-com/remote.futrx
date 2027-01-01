@@ -22,9 +22,9 @@ var (
 	// ErrFutrxAppAddress means a FutrX app's subdomain or port is taken in
 	// the project.
 	ErrFutrxAppAddress = errors.New("applications: FutrX app address unavailable")
-	// ErrFutrxAppRestored means a new FutrX app version failed its checks and
-	// the previous one is running again.
-	ErrFutrxAppRestored = errors.New("applications: the new version did not start, so the previous one is running again")
+	// ErrFutrxAppRestored means an update of a FutrX app failed and the
+	// previous version is running.
+	ErrFutrxAppRestored = errors.New("applications: the update failed, so the previous version is running")
 )
 
 // Package store errors.

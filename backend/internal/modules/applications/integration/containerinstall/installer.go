@@ -117,6 +117,9 @@ func (in *Installer) Install(ctx context.Context, spec service.InstallSpec) erro
 			return err
 		}
 	}
+	if err := in.futrxApps.hold(ctx, spec); err != nil {
+		return err
+	}
 	if err := in.units.retire(ctx, spec); err != nil {
 		return err
 	}
@@ -261,12 +264,14 @@ func (in *Installer) Stop(ctx context.Context, spec service.InstallSpec) error {
 		_, _ = in.cli.run(ctx, applications.ContainerControlTimeout, "stop", "--force", inst.ContainerName)
 		return nil
 	}
+	if inst.FutrxAppBuild() != "" {
+		// Keep the files of a service the pending update drops. The next
+		// attempt may have to bring it back.
+		return errors.Join(in.futrxApps.stop(ctx, spec), in.units.disableUnit(ctx, inst.ContainerName, inst.ServiceName), in.units.disable(ctx, spec))
+	}
 	// A failed update can leave the service its new version dropped.
 	if err := in.units.retire(ctx, spec); err != nil {
 		return err
-	}
-	if inst.FutrxAppBuild() != "" {
-		return errors.Join(in.futrxApps.stop(ctx, spec), in.units.disable(ctx, spec))
 	}
 	if svcName := spec.Application.ServiceName(); svcName != "" {
 		_, _ = in.cli.exec(ctx, inst.ContainerName, nil, applications.ContainerControlTimeout, "systemctl", "stop", svcName)
@@ -502,6 +507,12 @@ func (in *Installer) FutrxAppPorts(ctx context.Context, container string) (map[i
 		}
 	}
 	return used, nil
+}
+
+// RestoreFutrxApp brings back the version the instance records, with the
+// service that accompanies it, after a failed update to spec.Application.
+func (in *Installer) RestoreFutrxApp(ctx context.Context, spec service.InstallSpec) (bool, error) {
+	return in.futrxApps.restore(ctx, spec)
 }
 
 // FutrxAppLogs returns the newest journal lines of the app's server.
