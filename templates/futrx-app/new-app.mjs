@@ -128,7 +128,18 @@ try {
     run("./app", ["new-module", module, ...(icon ? ["--icon", icon] : [])]);
   }
   step("Making icons and colors");
-  run("./app", ["brand"]);
+  try {
+    run("./app", ["brand"]);
+  } catch (error) {
+    // Remote shows a default icon for a name it does not know. So does the app.
+    if (!values.package || app.icon === "sparkles") {
+      throw error;
+    }
+    console.log(`Using the icon sparkles, because ${app.icon} is not a name from lucide.dev/icons. Change it in app.json and run ./app brand.`);
+    app.icon = "sparkles";
+    await writeFile(appFile, `${JSON.stringify(app, null, 2)}\n`);
+    run("./app", ["brand"]);
+  }
   if (!values.package) {
     run("git", ["init", "--quiet", "--initial-branch=main"]);
     run("git", ["config", "core.hooksPath", "guardrails/hooks"]);
@@ -145,6 +156,9 @@ try {
     run("git", ["-c", "user.name=FutrX", "-c", "user.email=app@localhost", "commit", "--quiet", "--no-verify", "-m", `Start ${name}`]);
   }
 } catch (error) {
+  if (values.package) {
+    stop(`\nThis stopped before it was finished: ${error.message}\nFix the problem and run the same command again.`);
+  }
   stop(`\nThis stopped before it was finished: ${error.message}\nThe files are in ${folder}. Fix the problem there and run ./app ship, or remove the folder and start again.`);
 }
-step(`${name} is ready. Next: read ${path.join(folder, "AGENTS.md")}`);
+step(values.package ? `${name} is ready.` : `${name} is ready. Next: read ${path.join(folder, "AGENTS.md")}`);

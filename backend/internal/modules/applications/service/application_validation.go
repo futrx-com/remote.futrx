@@ -101,7 +101,7 @@ func validateApplication(application Application) error {
 		return fmt.Errorf("port.defaultExternal and healthcheck require port.internal")
 	}
 	if application.UI == nil && application.Backend == nil && !application.NeedsContainer() && len(application.Skills) == 0 {
-		return fmt.Errorf("application has no infra, backend, ui, or skills")
+		return fmt.Errorf("application has no infra, backend, futrxApp, ui, or skills")
 	}
 	return nil
 }
