@@ -409,3 +409,46 @@ test("prepends an older event page before current blocks and adopts hasMore", ()
   ]);
   assert.equal(state.hasOlder, false);
 });
+
+test("closes a question the agent can no longer hear the answer to", () => {
+  const ask: ChatEvent[] = [
+    { type: "user", text: "deploy", t: 1 },
+    {
+      type: "interaction_request",
+      id: "7",
+      name: "item/tool/requestUserInput",
+      input: { questions: [{ id: "env", question: "Which environment?" }] },
+      status: "user_input",
+      t: 2,
+    },
+  ];
+  const status = (events: ChatEvent[]) => {
+    const { blocks } = chatEventStateProjector.fromEvents(events, {
+      hasMore: false,
+    });
+    const assistant = blocks[1];
+    assert.equal(assistant.type, "assistant");
+    if (assistant.type !== "assistant") return;
+    const part = assistant.parts[0];
+    return part.kind === "interaction" ? part.status : undefined;
+  };
+
+  assert.equal(status(ask), "pending");
+  assert.equal(
+    status([
+      ...ask,
+      { type: "error", message: "codex exit: exit status 137", t: 3 },
+    ]),
+    "unanswered",
+  );
+  assert.equal(status([...ask, { type: "complete", t: 3 }]), "unanswered");
+  // An outcome recorded late still wins.
+  assert.equal(
+    status([
+      ...ask,
+      { type: "complete", t: 3 },
+      { type: "interaction_resolved", id: "7", status: "answered", t: 4 },
+    ]),
+    "answered",
+  );
+});
