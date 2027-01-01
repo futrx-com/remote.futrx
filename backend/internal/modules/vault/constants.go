@@ -36,10 +36,6 @@ const (
 	// of a shorter one. Otherwise any word that ends in "word" would count as
 	// the value "password".
 	MinSearched = 8
-	// MinBase64Searched is how many characters a value must have in Base64 to
-	// be searched for there. Fewer, from a value of one or two characters,
-	// would match any text.
-	MinBase64Searched = 3
 	// MaxKeyLength is the longest key a project secret may have too.
 	MaxKeyLength = 128
 	// MaxChangesPerDay bounds a project's requests that may change something.

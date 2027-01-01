@@ -197,8 +197,10 @@ A request with a cookie has its own login, so the gateway adds none. Cookies tha
 only a load balancer or bot check sets don't count.
 
 [Redaction](service/redaction.go) checks headers and streaming bodies for
-plain text, Base64 and up to two layers of JSON, URL or HTML escaping. It covers
-all secrets of the host, because a later request can return what an earlier one sent.
+plain text and up to two layers of JSON, URL or HTML escaping. It covers all
+secrets of the host, because a later request can return what an earlier one sent.
+It is a safety net, not a boundary: it doesn't look for other forms, such as
+Base64.
 The [gateway](transport/gateway.go) returns the status, filtered headers and
 redacted body. It drops headers that could affect Remote's origin, rejects
 compressed and partial responses, and discards unchecked bytes if a stream breaks.

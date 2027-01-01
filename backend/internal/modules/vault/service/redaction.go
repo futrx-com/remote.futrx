@@ -3,7 +3,6 @@ package service
 import (
 	"bytes"
 	"cmp"
-	"encoding/base64"
 	"io"
 	"math/rand/v2"
 	"slices"
@@ -14,38 +13,37 @@ import (
 )
 
 // redactor replaces values with their placeholders wherever a site repeats
-// them: as they are or in Base64, plain or escaped as JSON, URLs and HTML do.
-// It is a safety net: a site that changes a value in another way can still
-// reveal it.
+// them, plain or escaped as JSON, URLs and HTML do. It is a safety net: a site
+// that changes a value in another way, such as Base64, can still reveal it.
 //
 // An agent can often make a site repeat a text of its choice. So neither what
 // is held back nor how long the search takes may depend on how much of the
 // value such a text gets right; only a complete match may show.
 type redactor struct {
-	forms   []redactedForms
+	values  []redactedValues
 	escapes []escape
 	base    uint64
 	// window is how much of an unfinished answer is held back: enough for any
-	// form, rounded up.
+	// value, rounded up.
 	window int
 }
 
-// redactedForms are the ways to write the values that have the same length.
+// redactedValues are the values with the same number of searched characters.
 // Hashes find them in the same number of steps whatever the searched text is.
-type redactedForms struct {
+type redactedValues struct {
 	size int
 	// drop removes the oldest character from a rolling hash of this length.
-	drop  uint64
-	forms []redactedForm
+	drop uint64
+	same []redactedValue
 }
 
-// redactedForm is one way to write a value and its hash. before and after are
-// how many characters next to it encode a part of the value as well.
-type redactedForm struct {
-	placeholder   string
-	text          string
-	hash          uint64
-	before, after int
+// redactedValue is the searched text of a value and its hash. The value starts
+// with ignored more characters, which a match does not need.
+type redactedValue struct {
+	placeholder string
+	text        string
+	hash        uint64
+	ignored     int
 }
 
 // escape reads one escaped character at the start of data and returns it with
@@ -87,45 +85,23 @@ func newRedactor(secrets []revealedSecret) *redactor {
 
 // add has the redactor replace the value of one more secret.
 func (r *redactor) add(secret revealedSecret) {
-	for _, form := range append(base64Forms(secret.value), redactedForm{text: secret.value}) {
-		form.placeholder = secret.Placeholder()
-		// A broken escape just before the value, as in %5 before "e...", takes
-		// its first characters for its own. So they are not needed for a match,
-		// as long as enough others are left to tell it from other text.
-		ignored := min(vault.IgnoredPrefix, max(0, len(form.text)-vault.MinSearched))
-		form.text, form.before = form.text[ignored:], form.before+ignored
-		drop := uint64(1)
-		for i := range len(form.text) {
-			form.hash = form.hash*r.base + uint64(form.text[i])
-			drop *= r.base
-		}
-		at := slices.IndexFunc(r.forms, func(f redactedForms) bool { return f.size == len(form.text) })
-		if at < 0 {
-			at = len(r.forms)
-			r.forms = append(r.forms, redactedForms{size: len(form.text), drop: drop})
-		}
-		r.forms[at].forms = append(r.forms[at].forms, form)
-		r.window = max(r.window, ((form.before+len(form.text)+form.after)*vault.MaxEscapeLength/1024+1)*1024)
+	// A broken escape just before the value, as in %5 before "e...", takes its
+	// first characters for its own. So they are not needed for a match, as long
+	// as enough others are left to tell it from other text.
+	ignored := min(vault.IgnoredPrefix, max(0, len(secret.value)-vault.MinSearched))
+	value := redactedValue{placeholder: secret.Placeholder(), text: secret.value[ignored:], ignored: ignored}
+	drop := uint64(1)
+	for i := range len(value.text) {
+		value.hash = value.hash*r.base + uint64(value.text[i])
+		drop *= r.base
 	}
-}
-
-// base64Forms returns what the value looks like inside any text in Base64,
-// such as a whole login header. It depends on where in a group of three the
-// value starts. The characters that also encode what is around the value
-// differ, so they are only counted.
-func base64Forms(value string) []redactedForm {
-	var forms []redactedForm
-	for _, encoding := range []*base64.Encoding{base64.RawStdEncoding, base64.RawURLEncoding} {
-		for before := range 3 {
-			encoded := encoding.EncodeToString([]byte(strings.Repeat(" ", before) + value))
-			start, end := (before*8+5)/6, (before+len(value))*8/6
-			if end-start < vault.MinBase64Searched {
-				continue
-			}
-			forms = append(forms, redactedForm{text: encoded[start:end], before: min(before, 1), after: len(encoded) - end})
-		}
+	at := slices.IndexFunc(r.values, func(v redactedValues) bool { return v.size == len(value.text) })
+	if at < 0 {
+		at = len(r.values)
+		r.values = append(r.values, redactedValues{size: len(value.text), drop: drop})
 	}
-	return forms
+	r.values[at].same = append(r.values[at].same, value)
+	r.window = max(r.window, (len(secret.value)*vault.MaxEscapeLength/1024+1)*1024)
 }
 
 // text returns text without the values.
@@ -139,7 +115,7 @@ func (r *redactor) reader(body io.ReadCloser) io.ReadCloser {
 	return &redactedBody{redactor: r, source: body}
 }
 
-// clean returns data up to the end of the last form in it, with each form
+// clean returns data up to the end of the last value in it, with each value
 // replaced, and the rest of data, which holds none.
 func (r *redactor) clean(data []byte) (clean, rest []byte) {
 	found := r.find(nil, data, nil)
@@ -165,26 +141,26 @@ func (r *redactor) clean(data []byte) (clean, rest []byte) {
 	return clean, data[from:]
 }
 
-// find appends to found where the forms are in text. origins gives the place
+// find appends to found where the values are in text. origins gives the place
 // of each character, and of the end, in the data that text was read from; nil
 // means text is that data.
 func (r *redactor) find(found []span, text []byte, origins []int) []span {
-	for _, same := range r.forms {
+	for _, values := range r.values {
 		hash := uint64(0)
 		for i, c := range text {
 			hash = hash*r.base + uint64(c)
-			start := i + 1 - same.size
+			start := i + 1 - values.size
 			if start < 0 {
 				continue
 			}
 			if start > 0 {
-				hash -= uint64(text[start-1]) * same.drop
+				hash -= uint64(text[start-1]) * values.drop
 			}
-			for _, form := range same.forms {
-				if hash != form.hash || string(text[start:i+1]) != form.text {
+			for _, value := range values.same {
+				if hash != value.hash || string(text[start:i+1]) != value.text {
 					continue
 				}
-				match := span{max(0, start-form.before), min(len(text), i+1+form.after), form.placeholder}
+				match := span{max(0, start-value.ignored), i + 1, value.placeholder}
 				if origins != nil {
 					match.start, match.end = origins[match.start], origins[match.end]
 				}
@@ -197,7 +173,7 @@ func (r *redactor) find(found []span, text []byte, origins []int) []span {
 }
 
 // undecided returns how many bytes at the end of data to hold back because a
-// form could still be arriving. It does not look at whether those bytes start
+// value could still be arriving. It does not look at whether those bytes start
 // one: a right guess would be held back and a wrong one arrive, and the value
 // could be found one character at a time. A control character ends the wait,
 // since no value contains one, so events and lines are passed on at once.

@@ -2,7 +2,6 @@ package tests
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -44,9 +43,6 @@ func TestTheValueIsRemovedFromAnswers(t *testing.T) {
 		"ASP.NET JSON":          strings.NewReplacer("+", `\u002B`, "/", `\u002f`).Replace(secret),
 		"JavaScript":            strings.ReplaceAll(secret, "/", `\x2f`),
 		"HTML":                  strings.NewReplacer("+", "&#43;", "/", "&#x2F;", "=", "&#0061;").Replace(secret),
-		"base64":                base64.RawStdEncoding.EncodeToString([]byte(secret)),
-		"base64 for URLs":       base64.RawURLEncoding.EncodeToString([]byte(secret)),
-		"base64 in PHP JSON":    strings.ReplaceAll(base64.RawStdEncoding.EncodeToString([]byte(secret)), "/", `\/`),
 		"JSON inside JSON":      strings.NewReplacer("/", `\\\/`, "+", `\\u002B`).Replace(secret),
 		"HTML inside HTML":      strings.ReplaceAll(secret, "+", "&amp;#43;"),
 		"every character in %x": fmt.Sprintf("%%%s", strings.Join(hexBytes(secret), "%")),
@@ -132,49 +128,13 @@ func TestHoldingBackDoesNotRevealPartsOfTheValue(t *testing.T) {
 		}
 		return n
 	}
-	// Without the last character, which the rest of the value decides.
-	encoded := base64.RawStdEncoding.EncodeToString([]byte(secret))
-	encodings := []string{secret, url.QueryEscape(secret), encoded[:len(encoded)-1]}
-	for _, form := range encodings {
+	for _, form := range []string{secret, url.QueryEscape(secret)} {
 		for size := 1; size < len(form); size++ {
 			wrong := form[:size-1] + "~"
 			for _, before := range []string{"line\n", strings.Repeat("x", 20_000)} {
 				if right, wrong := firstPiece(before+form[:size]), firstPiece(before+wrong); right != wrong {
 					t.Fatalf("%d right characters arrive as %d bytes, a wrong one as %d", size, right, wrong)
 				}
-			}
-		}
-	}
-}
-
-func TestBasicCredentialsAreRemovedFromAnswers(t *testing.T) {
-	f := newFixture(t)
-	f.save(t, "API_TOKEN", newSecret())
-	f.site.answer = func(r service.UpstreamRequest) (service.Response, error) {
-		return respond(200, "you sent "+r.Header.Get("Authorization")), nil
-	}
-	token := f.token(t)
-	response, err := f.send(token, "API_TOKEN", "GET", "/", func(r *service.Request) {
-		r.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("me:"+placeholder)))
-	})
-	// "me:" fills the first group of Base64 characters.
-	if got := read(t, response); err != nil || strings.TrimRight(got, "=") != "you sent Basic bWU6"+placeholder {
-		t.Fatalf("answer = %q, %v", got, err)
-	}
-}
-
-// Base64 looks different depending on what precedes the value.
-func TestTheValueIsFoundInsideOtherBase64(t *testing.T) {
-	for _, before := range []string{"", "a", "ab", "abc", "Bearer ", "Authorization: Bearer "} {
-		for _, encoding := range []*base64.Encoding{base64.StdEncoding, base64.URLEncoding} {
-			encoded := encoding.EncodeToString([]byte(before + secret + " and more"))
-			response, err := answered(t, respond(200, encoded))
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := read(t, response)
-			if !strings.Contains(got, placeholder) || len(got) > len(encoded)-len(secret)*8/6+3+len(placeholder) {
-				t.Errorf("after %q: %q became %q", before, encoded, got)
 			}
 		}
 	}
@@ -206,7 +166,7 @@ func TestTextBeforeTheValueCannotHideIt(t *testing.T) {
 		token := f.token(t)
 		for _, before := range []string{"%", "%5", "%2", "%25", "%25%5", "%252", "%255", `\\`, `\\\\`, `\u00`, `\u002`, `\x`, `\x2`, "&", "&#", "&amp;#", "+"} {
 			for _, form := range []string{value, url.QueryEscape(value), url.PathEscape(url.PathEscape(value)), strings.ReplaceAll(value, "/", `\/`),
-				strings.ReplaceAll(value, "/", `\u002f`), strings.ReplaceAll(value, "+", "&#43;"), base64.StdEncoding.EncodeToString([]byte(value))} {
+				strings.ReplaceAll(value, "/", `\u002f`), strings.ReplaceAll(value, "+", "&#43;")} {
 				f.site.answer = func(service.UpstreamRequest) (service.Response, error) { return respond(200, before+form), nil }
 				response, err := f.send(token, "API_TOKEN", "GET", "/")
 				if err != nil {
@@ -227,7 +187,7 @@ func TestAShortValueIsNotTakenForOtherText(t *testing.T) {
 		{"password1", "my sword1 and password1", "my sword1 and " + placeholder},
 		{"1234", "0123 2345 1234", "0123 2345 " + placeholder},
 		{"a/b", `a%2Fb a\/b a&#x2F;b a-b`, placeholder + " " + placeholder + " " + placeholder + " a-b"},
-		{"hunter2", "aHVudGVyMg hunter3", placeholder + " hunter3"},
+		{"hunter2", "hunter2 hunter3", placeholder + " hunter3"},
 	} {
 		f := newFixture(t)
 		input := newSecret()
