@@ -14,5 +14,6 @@ export const harnessAuthService = {
   startCodeLogin: harnessAuthApi.startCodeLogin.bind(harnessAuthApi),
   startDeviceLogin: harnessAuthApi.startDeviceLogin.bind(harnessAuthApi),
   submitCode: harnessAuthApi.submitCode.bind(harnessAuthApi),
+  submitPlan: harnessAuthApi.submitPlan.bind(harnessAuthApi),
   subscribe: harnessAuthApi.subscribe.bind(harnessAuthApi),
 };

@@ -9,6 +9,7 @@ export interface AgentAuthLoginSnapshot {
   active: boolean;
   url?: string;
   awaitingCode?: boolean;
+  planPrompt?: { id: string; plans: string[] };
   userCode?: string;
   startedAt?: number;
   expiresAt?: number;
@@ -92,6 +93,11 @@ export interface HarnessAuthRegistryState {
   actionErrors: Readonly<Record<string, string>>;
   startCodeLogin: (provider: string) => Promise<void>;
   submitCode: (provider: string, code: string) => Promise<void>;
+  submitPlan: (
+    provider: string,
+    promptId: string,
+    number: number,
+  ) => Promise<void>;
   cancelCodeLogin: (provider: string) => Promise<void>;
   startDeviceLogin: (provider: string) => Promise<void>;
   saveAPIKey: (

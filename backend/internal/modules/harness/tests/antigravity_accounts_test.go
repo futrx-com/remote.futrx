@@ -4,9 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/antigravity"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/process"
@@ -14,6 +20,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/transport"
 )
 
 // Credential paths relative to .gemini.
@@ -136,7 +143,14 @@ if [ "$1" = login ]; then
   echo 'https://accounts.google.com/o/oauth2/auth?test'
   read -r code
   mkdir -p "$dir"
-  if [ "$code" = unified ]; then
+  if [ "$code" = choose ]; then
+    printf '\nSelect a plan for user@example.test:\n  1. g1-pro-tier\n  2. Team plan\nEnter plan '
+    sleep 0.02
+    printf 'number (1-2, or q to cancel): '
+    read -r plan
+    [ "$plan" = 2 ]
+  fi
+  if [ "$code" != legacy ]; then
     token="$token-unified"
     touch "$token-session"
   fi
@@ -150,7 +164,7 @@ else
   echo 'Example model'
 fi
 `
-	for _, mode := range []string{"legacy", "unified"} {
+	for _, mode := range []string{"legacy", "unified", "choose"} {
 		t.Run(mode, func(t *testing.T) {
 			bin, home := t.TempDir(), t.TempDir()
 			if err := os.WriteFile(filepath.Join(bin, "agy"), []byte(cli), 0o755); err != nil {
@@ -179,11 +193,15 @@ fi
 			if !ok {
 				t.Fatal("missing auth binding")
 			}
-			ctx := t.Context()
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			defer binding.CancelCode(context.Background())
 			if _, err := binding.StartAccountLogin(ctx, "work", ""); err != nil {
 				t.Fatal(err)
 			}
-			if err := binding.SubmitCode(ctx, mode); err != nil {
+			if mode == "choose" {
+				antigravityChoosePlan(t, ctx, binding)
+			} else if err := binding.SubmitCode(ctx, mode); err != nil {
 				t.Fatal(err)
 			}
 			accounts, err := store.HarnessAccounts(ctx, service.ProviderAntigravity)
@@ -201,5 +219,121 @@ fi
 				t.Fatalf("project discovery after login: source=%s, err=%v", caps.Source, err)
 			}
 		})
+	}
+}
+
+// antigravityChoosePlan exercises the HTTP and snapshot contract against
+// the same pseudo-terminal as a saved-account sign-in.
+func antigravityChoosePlan(t *testing.T, ctx context.Context, binding auth.Binding) {
+	t.Helper()
+	mux := transportSignInMux([]auth.Binding{binding}, nil, transport.Config{AuthenticationDisabled: true})
+	submit := func(step, input string, want int) string {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/antigravity/login/"+step, strings.NewReader(input))
+		mux.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Fatalf("submit: status %d, want %d, body %s", rec.Code, want, rec.Body)
+		}
+		return rec.Body.String()
+	}
+	submit("code", `{"code":"choose\n1"}`, http.StatusBadRequest)
+	submit("plan", `{"promptId":"stale","number":1}`, http.StatusBadRequest)
+	body := submit("code", `{"code":"choose"}`, http.StatusAccepted)
+	var result struct {
+		Login   auth.LoginSnapshot `json:"login"`
+		Success bool               `json:"success"`
+	}
+	if err := json.Unmarshal([]byte(body), &result); err != nil {
+		t.Fatal(err)
+	}
+	prompt := result.Login.PlanPrompt
+	if result.Success || !result.Login.Active || result.Login.AwaitingCode || result.Login.Completed ||
+		prompt == nil || prompt.ID == "" || !slices.Equal(prompt.Plans, []string{"g1-pro-tier", "Team plan"}) {
+		t.Fatalf("expected a pending plan choice, got %s", body)
+	}
+	if strings.Contains(body, `"choose"`) || strings.Contains(body, "user@example.test") || strings.Contains(body, "accounts.google.com") {
+		t.Fatal("terminal output exposed in plan response")
+	}
+	state := binding.Snapshot()
+	if state.Login.PlanPrompt == nil || state.Login.PlanPrompt.ID != prompt.ID || state.Authenticated || state.Accounts == nil || len(state.Accounts.Items) != 0 {
+		t.Fatalf("account should still be pending: %+v", state)
+	}
+	submit("code", `{"code":"1"}`, http.StatusBadRequest)
+	submit("plan", `{"promptId":"stale","number":1}`, http.StatusBadRequest)
+	submit("plan", `{"promptId":"`+prompt.ID+`","number":0}`, http.StatusBadRequest)
+	submit("plan", `{"promptId":"`+prompt.ID+`","number":3}`, http.StatusBadRequest)
+	answer := `{"promptId":"` + prompt.ID + `","number":2}`
+	var saved auth.Snapshot
+	body = submit("plan", answer, http.StatusOK)
+	if err := json.Unmarshal([]byte(body), &saved); err != nil || !saved.Authenticated || !saved.Login.Completed ||
+		saved.Accounts == nil || len(saved.Accounts.Items) != 1 {
+		t.Fatalf("plan selection: %s (%v)", body, err)
+	}
+	submit("plan", answer, http.StatusBadRequest)
+	if login := binding.Snapshot().Login; !login.Completed || login.PlanPrompt != nil {
+		t.Fatalf("unexpected login after plan selection: %+v", login)
+	}
+}
+
+func TestAntigravityLoginPlans(t *testing.T) {
+	a := antigravity.Adapter{}
+	const menu = "Select a plan for user@example.test:\r\n  1. g1-pro-tier\r\nEnter plan number (1-1, or q to cancel):"
+	if got := a.LoginPlans("pasted\r\n\r\n" + menu + " "); !slices.Equal(got, []string{"g1-pro-tier"}) {
+		t.Fatalf("single plan: %q", got)
+	}
+	for _, partial := range []string{
+		"", menu[:len(menu)-1], strings.Replace(menu, "1-1", "1-2", 1),
+		strings.Replace(menu, "1. ", "2. ", 1), menu + " 1\r\nSigned in.",
+		"1. Echoed text\nEnter plan number (1-1, or q to cancel):",
+	} {
+		if got := a.LoginPlans(partial); got != nil {
+			t.Fatalf("offered %q for incomplete or invalid menu %q", got, partial)
+		}
+	}
+}
+
+func TestAntigravityLoginCancelAndRetry(t *testing.T) {
+	script := authWriteScript(t, `
+printf 'https://code.test/authorize?private\n'
+read -r code
+printf '\nSelect a plan:\n  1. \033[32mPersonal\033[0m\nEnter plan number (1-1, or q to cancel): '
+read -r plan
+echo "Plan is unavailable"
+exit 1
+`)
+	svc := auth.NewCodeService(auth.CodeConfig{
+		Command: script, Launcher: authTestLauncher(),
+		URLPattern:   regexp.MustCompile(`https://code\.test/\S+`),
+		ReadPlans:    antigravity.Adapter{}.LoginPlans,
+		LoginTimeout: 10 * time.Second, URLReadTimeout: 3 * time.Second, ExitTimeout: 3 * time.Second,
+	})
+	ctx := t.Context()
+	defer svc.Cancel(context.Background())
+	start := func() auth.LoginPlanSelection {
+		t.Helper()
+		if _, err := svc.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.SubmitCode(ctx, "private-code"); err != nil {
+			t.Fatal(err)
+		}
+		prompt := svc.Status().Login.PlanPrompt
+		if prompt == nil || !slices.Equal(prompt.Plans, []string{"Personal"}) {
+			t.Fatalf("unexpected prompt: %+v", prompt)
+		}
+		return auth.LoginPlanSelection{PromptID: prompt.ID, Number: 1}
+	}
+	old := start()
+	if err := svc.Cancel(ctx); err != nil || svc.Status().Login != (auth.CodeLoginState{}) {
+		t.Fatalf("cancel plan prompt: %v", err)
+	}
+	current := start()
+	if err := svc.SubmitPlan(ctx, old); !errors.Is(err, auth.ErrLoginPlan) {
+		t.Fatalf("old prompt answered new login: %v", err)
+	}
+	err := svc.SubmitPlan(ctx, current)
+	if err == nil || !strings.Contains(err.Error(), "Plan is unavailable") || strings.Contains(err.Error(), "private") {
+		t.Fatal("expected a plan error without the echoed code or login link")
 	}
 }

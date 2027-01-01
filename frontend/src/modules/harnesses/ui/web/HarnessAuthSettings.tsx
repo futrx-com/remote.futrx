@@ -243,6 +243,7 @@ function AgentAuthSettings({
   const [apiKeyFormOpen, setAPIKeyFormOpen] = useState(false);
   const codeRef = useRef<HTMLTextAreaElement>(null);
   const loginActive = entry.status.login.active;
+  const { awaitingCode, planPrompt } = entry.status.login;
   const busy = !!agentAuth.starting[entry.provider];
   const managedCode = entry.authentication.mode === "managed-code";
   const managedDevice = entry.authentication.mode === "managed-device";
@@ -278,10 +279,10 @@ function AgentAuthSettings({
     : "";
 
   useEffect(() => {
-    if (managedCode && loginActive && entry.status.login.awaitingCode) {
+    if (managedCode && loginActive && awaitingCode) {
       setTimeout(() => codeRef.current?.focus(), 50);
     }
-  }, [managedCode, loginActive, entry.status.login.awaitingCode]);
+  }, [managedCode, loginActive, awaitingCode]);
 
   function startLogin() {
     if (managedCode) {
@@ -300,7 +301,8 @@ function AgentAuthSettings({
 
   function submitCode() {
     const value = code.trim();
-    if (!value) return;
+    if (!value || busy) return;
+    setCode("");
     void agentAuth.submitCode(entry.provider, value);
   }
 
@@ -536,7 +538,41 @@ function AgentAuthSettings({
         </div>
       )}
 
-      {managedCode && loginActive && (
+      {managedCode && loginActive && !awaitingCode && (
+        <div className="space-y-2 rounded border border-accent-blue/25 bg-accent-blue/[0.08] p-3">
+          <div role="status" className="text-[13px] font-medium text-ink-100">
+            {planPrompt
+              ? "Choose a plan to finish signing in"
+              : "Waiting for " + entry.label + "..."}
+          </div>
+          {planPrompt?.plans.map((label, index) => (
+            <button
+              key={index}
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void agentAuth.submitPlan(
+                  entry.provider,
+                  planPrompt.id,
+                  index + 1,
+                )
+              }
+              className="block min-h-10 w-full break-words rounded border border-line bg-inset px-3 py-2 text-left text-[13px] font-medium text-accent-blue hover:bg-tint-strong disabled:opacity-50"
+            >
+              {label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={cancelCode}
+            className="h-10 rounded px-3 text-[13px] text-ink-200 hover:bg-tint-strong hover:text-ink-100"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {managedCode && loginActive && awaitingCode && (
         <div className="space-y-2 rounded border border-accent-blue/25 bg-accent-blue/[0.08] p-3">
           <div className="text-[12px] text-ink-200">
             Open the link, sign in, then paste the authorization code here:
