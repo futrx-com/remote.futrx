@@ -225,6 +225,7 @@ function AgentAuthSettings({
   const [apiKey, setAPIKey] = useState("");
   const [apiKeyFormOpen, setAPIKeyFormOpen] = useState(false);
   const loginActive = entry.status.login.active;
+  const { awaitingCode, planPrompt } = entry.status.login;
   const busy = !!agentAuth.starting[entry.provider];
   const managedCode = entry.authentication.mode === "managed-code";
   const managedDevice = entry.authentication.mode === "managed-device";
@@ -277,7 +278,8 @@ function AgentAuthSettings({
 
   function submitCode() {
     const value = code.trim();
-    if (!value) return;
+    if (!value || busy) return;
+    setCode("");
     void agentAuth.submitCode(entry.provider, value);
   }
 
@@ -506,7 +508,42 @@ function AgentAuthSettings({
         </Div>
       )}
 
-      {managedCode && loginActive && (
+      {managedCode && loginActive && !awaitingCode && (
+        <Div className="space-y-2 rounded border border-accent-blue/25 bg-accent-blue/[0.08] p-3">
+          <Span
+            accessibilityLiveRegion="polite"
+            className="text-[13px] font-medium text-ink-100"
+          >
+            {planPrompt
+              ? "Choose a plan to finish signing in"
+              : "Waiting for " + entry.label + "..."}
+          </Span>
+          {planPrompt?.plans.map((label, index) => (
+            <Button
+              key={index}
+              disabled={busy}
+              onClick={() =>
+                void agentAuth.submitPlan(
+                  entry.provider,
+                  planPrompt.id,
+                  index + 1,
+                )
+              }
+              className="min-h-10 w-full justify-center rounded border border-line bg-inset px-3 py-2 text-left text-[13px] font-medium text-accent-blue"
+            >
+              {label}
+            </Button>
+          ))}
+          <Button
+            onClick={cancelCode}
+            className="h-10 items-center justify-center rounded px-3 text-[13px] text-ink-200"
+          >
+            Cancel
+          </Button>
+        </Div>
+      )}
+
+      {managedCode && loginActive && awaitingCode && (
         <Div className="space-y-2 rounded border border-accent-blue/25 bg-accent-blue/[0.08] p-3">
           <Span className="text-[12px] text-ink-200">
             Open the link, sign in, then paste the authorization code here:

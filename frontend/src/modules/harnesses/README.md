@@ -4,7 +4,7 @@ The agent harnesses Remote runs (Claude Code, Codex, and others): signing in to 
 
 ## State
 
-[`useHarnessAuthRegistry`](hooks/useHarnessAuthRegistry.web.ts) maintains provider snapshots and login action state. The auth provider mounts it and shares its result through the auth context. The shared capability catalog is consumed by the workspace and chat modules.
+[`useHarnessAuthRegistry`](hooks/useHarnessAuthRegistry.ts) maintains provider snapshots and login action state. After a code submission, a login with a `planPrompt` stays active. The web and mobile settings show the plans in order and submit the prompt ID and one-based plan number. The auth provider mounts the registry and shares its result through the auth context. The shared capability catalog is consumed by the workspace and chat modules.
 
 ## Paired harnesses
 
@@ -21,7 +21,7 @@ be edited globally. Empty overrides restore harness defaults.
 
 ## Interfaces
 
-The registry exposes managed login and account commands. [`harnessAuthApi.ts`](transport/harnessAuthApi.web.ts) implements server requests. Consumers read the mounted registry through the auth context.
+The registry exposes managed login and account commands. [`harnessAuthApi.ts`](transport/harnessAuthApi.ts) implements server requests. Consumers read the mounted registry through the auth context.
 
 [User documentation](../../../../docs/02-user-guide/03-agents-and-accounts.md).
 

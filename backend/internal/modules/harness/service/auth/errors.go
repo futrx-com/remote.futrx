@@ -31,6 +31,11 @@ var (
 	ErrAPIKeyStoreUnavailable = errors.New("API key store is unavailable")
 )
 
+var (
+	ErrLoginInput = errors.New("expected a single authorization code for the current sign-in")
+	ErrLoginPlan  = errors.New("select an available plan for the current sign-in")
+)
+
 var ErrUnsupportedFlow = errors.New("operation is not supported by this agent auth flow")
 
 var ErrInvalidBinding = errors.New("invalid agent auth binding")

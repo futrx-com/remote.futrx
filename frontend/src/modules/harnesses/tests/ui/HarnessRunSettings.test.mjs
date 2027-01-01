@@ -20,13 +20,13 @@ const { HarnessAuthSettingsList } = await server.ssrLoadModule(
   "/src/modules/harnesses/ui/web/HarnessAuthSettings.tsx",
 );
 
-function settings(managedAccounts) {
+function settings(managedAccounts, login = { active: false }) {
   const entry = {
     provider: "claude",
     label: "Claude",
     authentication: { mode: "managed-code" },
     status: {
-      login: { active: false },
+      login,
       authenticated: false,
       accounts: { items: [], defaultAllowed: false },
       managedAuthenticated: true,
@@ -65,4 +65,22 @@ test("run settings show the harness once per selector independently of the admin
   assert.match(panel, /<option [^>]*value="claude"[^>]*>Claude<\/option>/);
   assert.equal(panel.match(/aria-pressed=/g)?.length, 1);
   assert.doesNotMatch(panel, /First login|Second login|\d+ accounts?/);
+});
+
+test("a plan prompt replaces the code field, even with one plan", () => {
+  const code = settings([], { active: true, awaitingCode: true });
+  assert.match(code, /Paste your code here/);
+  assert.doesNotMatch(code, /Choose a plan/);
+
+  for (const plans of [["g1-pro-tier"], ["Personal", "Team"]]) {
+    const html = settings([], {
+      active: true,
+      planPrompt: { id: "prompt", plans },
+    });
+    assert.match(html, /Choose a plan to finish signing in/);
+    assert.doesNotMatch(html, /Paste your code here|Submit code/);
+    for (const plan of plans)
+      assert.ok(html.includes(">" + plan + "</button>"));
+    assert.match(html, /Cancel/);
+  }
 });

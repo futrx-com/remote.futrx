@@ -87,6 +87,13 @@ type FailureReader interface {
 	ReadFailure(ctx context.Context, failure Failure, login Login) error
 }
 
+// LoginPlanReader recognizes a plan menu after a pasted authorization code.
+// LoginPlans returns the display labels in terminal order (numbered from 1)
+// once the whole prompt has arrived, or nil while the CLI is still working.
+type LoginPlanReader interface {
+	LoginPlans(output string) []string
+}
+
 // CredentialChecker is implemented by an adapter with a file-based login
 // that can tell whether a login is usable beyond its credential files
 // existing, such as a refresh token being present or the login being a

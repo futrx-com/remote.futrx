@@ -35,7 +35,7 @@ const releaseBaseURL = "https://github.com/google-antigravity/antigravity-cli/re
 const signInMethod = "google"
 
 // signInInstructions tell the user how to sign agy in.
-const signInInstructions = "Sign in with your Google account in Remote's harness settings: open the sign-in link, sign in, then paste the code Google shows."
+const signInInstructions = "Sign in with Google, paste the authorization code, then choose a plan if prompted."
 
 // loginURLPattern matches the Google sign-in link `agy login --no-browser`
 // prints.

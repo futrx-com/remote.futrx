@@ -16,16 +16,18 @@ type Flow string
 
 // LoginSnapshot is the provider-neutral state shared by managed code and
 // device flows. URL is the page the user opens; code flows additionally set
-// AwaitingCode, while device flows may supply UserCode and ExpiresAt.
+// AwaitingCode and can request a PlanPrompt after the code. Device flows
+// may supply UserCode and ExpiresAt.
 type LoginSnapshot struct {
-	Active       bool   `json:"active"`
-	URL          string `json:"url,omitempty"`
-	AwaitingCode bool   `json:"awaitingCode,omitempty"`
-	UserCode     string `json:"userCode,omitempty"`
-	StartedAt    int64  `json:"startedAt,omitempty"`
-	ExpiresAt    int64  `json:"expiresAt,omitempty"`
-	Completed    bool   `json:"completed,omitempty"`
-	Error        string `json:"error,omitempty"`
+	Active       bool             `json:"active"`
+	URL          string           `json:"url,omitempty"`
+	PlanPrompt   *LoginPlanPrompt `json:"planPrompt,omitempty"`
+	AwaitingCode bool             `json:"awaitingCode,omitempty"`
+	UserCode     string           `json:"userCode,omitempty"`
+	StartedAt    int64            `json:"startedAt,omitempty"`
+	ExpiresAt    int64            `json:"expiresAt,omitempty"`
+	Completed    bool             `json:"completed,omitempty"`
+	Error        string           `json:"error,omitempty"`
 }
 
 // Snapshot is the stable auth shape consumed by provider-neutral clients.
@@ -56,6 +58,7 @@ type Binding struct {
 
 	startCode        func(context.Context) (CodeStartResult, error)
 	submitCode       func(context.Context, string) error
+	submitPlan       func(context.Context, LoginPlanSelection) error
 	cancelCode       func(context.Context) error
 	isCodeInputError func(error) bool
 	startDevice      func(context.Context) (DeviceState, error)
@@ -92,6 +95,7 @@ func NewCodeBinding(id service.ProviderID, svc *CodeService) Binding {
 				Active:       status.Login.Active,
 				URL:          status.Login.AuthURL,
 				AwaitingCode: status.Login.AwaitingCode,
+				PlanPrompt:   status.Login.PlanPrompt,
 				StartedAt:    status.Login.StartedAt,
 				Completed:    status.Login.Completed,
 				Error:        status.Login.Error,
@@ -101,6 +105,7 @@ func NewCodeBinding(id service.ProviderID, svc *CodeService) Binding {
 	binding.snapshotSub = binding.subscribe
 	binding.startCode = svc.Start
 	binding.submitCode = svc.SubmitCode
+	binding.submitPlan = svc.SubmitPlan
 	binding.cancelCode = svc.Cancel
 	binding.isCodeInputError = svc.IsInputError
 	return binding
@@ -347,7 +352,7 @@ func (b Binding) StartCode(ctx context.Context) (result CodeStartResult, err err
 }
 
 // SubmitCode passes the authorization code the user pasted to the running code
-// login and waits for the login to finish. It returns ErrUnsupportedFlow for a
+// login and waits for completion or a plan prompt. It returns ErrUnsupportedFlow for a
 // binding without a code login.
 func (b Binding) SubmitCode(ctx context.Context, code string) (err error) {
 	defer func() { b.record(ctx, coreaudit.ActionSettingsAgentConnect, "code", err) }()
@@ -355,6 +360,15 @@ func (b Binding) SubmitCode(ctx context.Context, code string) (err error) {
 		return ErrUnsupportedFlow
 	}
 	return b.submitCode(ctx, code)
+}
+
+// SubmitPlan answers the current plan prompt and waits for sign-in to finish.
+func (b Binding) SubmitPlan(ctx context.Context, plan LoginPlanSelection) (err error) {
+	defer func() { b.record(ctx, coreaudit.ActionSettingsAgentConnect, "plan", err) }()
+	if b.submitPlan == nil {
+		return ErrUnsupportedFlow
+	}
+	return b.submitPlan(ctx, plan)
 }
 
 // CancelCode stops the running code login, if any. It returns

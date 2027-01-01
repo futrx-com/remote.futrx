@@ -206,7 +206,7 @@ func (s *hostSignIn) startLogin(ctx context.Context) (auth.LoginSnapshot, error)
 	}
 	state := s.code.Status().Login
 	return auth.LoginSnapshot{
-		Active: state.Active, URL: state.AuthURL, AwaitingCode: state.AwaitingCode,
+		Active: state.Active, URL: state.AuthURL, AwaitingCode: state.AwaitingCode, PlanPrompt: state.PlanPrompt,
 		StartedAt: state.StartedAt, Completed: state.Completed, Error: state.Error,
 	}, nil
 }
@@ -233,7 +233,12 @@ func codeService(s *hostSignIn, launcher auth.Launcher) *auth.CodeService {
 	}
 	manifest, method := s.manifest, s.method
 	label := manifest.Label
+	var readPlans func(string) []string
+	if reader, ok := s.harness.(adapter.LoginPlanReader); ok {
+		readPlans = reader.LoginPlans
+	}
 	return auth.NewCodeService(auth.CodeConfig{
+		ReadPlans:         readPlans,
 		Command:           manifest.Install.Binary,
 		Args:              slices.Clone(method.Login.Args),
 		Env:               s.environment,
