@@ -116,10 +116,13 @@ func (d *directory) IsAdmin(_ context.Context, email string) (bool, error) {
 }
 
 // permissions allows everything until denied is set.
-type permissions struct{ denied bool }
+type permissions struct {
+	denied    bool
+	appGrants map[coreaccess.Check]bool
+}
 
 func (p *permissions) Require(_ context.Context, check coreaccess.Check) error {
-	if p.denied || check.Permission != project.PermissionSecretsManage {
+	if p.denied || (check.Permission != project.PermissionSecretsManage && !p.appGrants[check]) {
 		return coreaccess.ErrDenied
 	}
 	return nil

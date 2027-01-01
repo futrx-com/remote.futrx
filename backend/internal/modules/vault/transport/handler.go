@@ -49,12 +49,20 @@ func (h *Handler) HandleProject(w http.ResponseWriter, r *http.Request, id vault
 	key := parts[0]
 	switch r.Method {
 	case http.MethodPut:
-		var input service.Input
-		if err := coretransport.DecodeJSON(r, vault.RequestBodyLimit, &input); err != nil {
+		// A stale form that promises app-only access must not create a shared mailbox.
+		var body struct {
+			service.Input
+			LegacyAppID string `json:"appId"`
+		}
+		if err := coretransport.DecodeJSON(r, vault.RequestBodyLimit, &body); err != nil {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return nil
 		}
-		saved, err := h.vault.Save(r.Context(), id, key, input, email)
+		if body.LegacyAppID != "" {
+			coretransport.SendErr(w, http.StatusBadRequest, "Mailboxes are now shared within the project. Refresh before saving.")
+			return nil
+		}
+		saved, err := h.vault.Save(r.Context(), id, key, body.Input, email)
 		if err != nil {
 			return h.sendError(w, err)
 		}

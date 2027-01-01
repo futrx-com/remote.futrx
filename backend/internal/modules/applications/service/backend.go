@@ -11,10 +11,10 @@ import (
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
-// ApplicationMail executes operations on accounts the caller saved for this
-// application. The vault checks ownership and project access on each call.
+// ApplicationMail operates on project mailboxes. The host supplies the
+// installation's project and application ID and the signed-in actor.
 type ApplicationMail interface {
-	ApplicationMail(ctx context.Context, projectID, appID, owner string, in api.MailRequest) (api.MailResult, error)
+	ApplicationMail(ctx context.Context, projectID, appID string, in api.MailRequest) (api.MailResult, error)
 }
 
 // backendRunner decides when an instance's Go backend runs and who may call
@@ -107,7 +107,7 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 			return api.Response{}, applications.ErrBackendAccess
 		}
 		canSend := request.Method == "POST" && caller.Can("send")
-		request = request.WithMail(r.mailFor(ctx, instance, actor.Email, canSend))
+		request = request.WithMail(r.mailFor(ctx, instance, canSend))
 	}
 	request.Project = nil
 	if application.ProjectDirectory {
@@ -128,7 +128,7 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 
 // mailFor binds identity and permissions to the server's request. The
 // application may shorten its deadline but cannot prolong or reuse the grant.
-func (r *backendRunner) mailFor(ctx context.Context, instance api.Instance, owner string, canSend bool) api.Mail {
+func (r *backendRunner) mailFor(ctx context.Context, instance api.Instance, canSend bool) api.Mail {
 	return api.MailFunc(func(call context.Context, in api.MailRequest) (api.MailResult, error) {
 		switch in.Action {
 		case "accounts", "list", "thread":
@@ -146,7 +146,7 @@ func (r *backendRunner) mailFor(ctx context.Context, instance api.Instance, owne
 		defer cancel()
 		stop := context.AfterFunc(call, cancel)
 		defer stop()
-		result, err := r.mail.ApplicationMail(bounded, instance.ProjectID, instance.ApplicationID, owner, in)
+		result, err := r.mail.ApplicationMail(bounded, instance.ProjectID, instance.ApplicationID, in)
 		if err != nil {
 			return api.MailResult{}, api.ErrMailUnavailable
 		}

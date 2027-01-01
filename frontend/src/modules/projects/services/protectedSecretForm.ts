@@ -27,7 +27,6 @@ class ProtectedSecretFormLogic {
       username: existing?.username ?? "",
       database: existing?.database ?? "",
       hostKey: existing?.hostKey ?? "",
-      appId: existing?.appId ?? "",
       smtpPort: existing?.smtpPort ? String(existing.smtpPort) : "",
     };
   }
@@ -83,14 +82,8 @@ class ProtectedSecretFormLogic {
     } else {
       fields.push(user);
     }
-    if (mail) {
-      fields.push({
-        name: "appId",
-        label: "App ID",
-        placeholder: "my-mail",
-        hint: "Enter the ID of the app allowed to use this mailbox.",
-      });
-    } else if (protocol === "ssh") {
+    if (mail) return fields;
+    if (protocol === "ssh") {
       fields.push({
         name: "hostKey",
         label: "Server public key",
@@ -107,15 +100,9 @@ class ProtectedSecretFormLogic {
     return fields;
   }
 
-  /** Changing the endpoint, login or authorized app requires a fresh value. */
-  needsValue(
-    draft: ProtectedSecretDraft,
-    existing?: ProtectedSecret,
-    editor?: string,
-  ): boolean {
+  /** Changing the endpoint or login requires a fresh value. */
+  needsValue(draft: ProtectedSecretDraft, existing?: ProtectedSecret): boolean {
     if (!existing || draft.protocol !== (existing.protocol || "http"))
-      return true;
-    if (existing.appId && editor !== undefined && existing.updatedBy !== editor)
       return true;
     const destination = this.destination(draft);
     return this.fields(draft).some(
@@ -134,7 +121,7 @@ class ProtectedSecretFormLogic {
       case "postgresql":
         return "Agents can run any query this user can run. Grant only the database permissions they need.";
       default:
-        return "Only your account in the named app can use this mail login. Choose a trusted app and use TLS ports.";
+        return "Project apps with mail access can use this account. Choose a mailbox you want to share with the project.";
     }
   }
 
@@ -160,7 +147,6 @@ class ProtectedSecretFormLogic {
     draft: ProtectedSecretDraft,
     takenKeys: string[],
     existing?: ProtectedSecret,
-    editor?: string,
   ): string | null {
     const key = draft.key.trim();
     if (!existing) {
@@ -172,7 +158,7 @@ class ProtectedSecretFormLogic {
         return `${key} is already a secret. Edit it in the list instead.`;
       }
     }
-    if (!draft.value && this.needsValue(draft, existing, editor)) {
+    if (!draft.value && this.needsValue(draft, existing)) {
       return existing
         ? "Enter the value again to save these changes."
         : "Enter the value.";
@@ -206,9 +192,6 @@ class ProtectedSecretFormLogic {
       }
       if (name === "smtpPort" && Number(field) === Number(draft.port)) {
         return "Use different ports for SMTP and IMAP.";
-      }
-      if (name === "appId" && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(field)) {
-        return "Use lowercase letters, numbers and hyphens for the app ID.";
       }
     }
     return null;

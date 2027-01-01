@@ -44,9 +44,9 @@ type mailBroker struct {
 	calls []string
 }
 
-func (b *mailBroker) ApplicationMail(ctx context.Context, project, app, owner string, in api.MailRequest) (api.MailResult, error) {
+func (b *mailBroker) ApplicationMail(ctx context.Context, project, app string, in api.MailRequest) (api.MailResult, error) {
 	actor, ok := coreaccess.ActorFromContext(ctx)
-	if !ok || actor.Email != owner || owner != "member@example.test" || project != "p" || app != "inbox" {
+	if !ok || actor.Email != "member@example.test" || project != "p" || app != "inbox" {
 		return api.MailResult{}, errors.New("wrong scope")
 	}
 	b.calls = append(b.calls, in.Action)

@@ -66,8 +66,7 @@ test("lists the protocol and selected account without displaying public keys", (
       protocol: "email",
       port: 993,
       smtpPort: 465,
-      appId: "my-mail",
     }),
-    "Email (SMTP + IMAP) · server.example.com (SMTP 465, IMAP 993) · admin · my-mail",
+    "Email (SMTP + IMAP) · server.example.com (SMTP 465, IMAP 993) · admin",
   );
 });

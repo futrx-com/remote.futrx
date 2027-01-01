@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import type {
   ProtectedSecret,
   ProtectedSecretDraft,
@@ -23,7 +22,6 @@ export function useProtectedSecretForm({
   onSave: (key: string, input: ProtectedSecretInput) => Promise<void>;
   onClose: () => void;
 }) {
-  const { auth } = useAuthContext();
   const [draft, setDraft] = useState(() => protectedSecretForm.draft(existing));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,12 +58,7 @@ export function useProtectedSecretForm({
 
   const submit = async () => {
     if (submitting) return;
-    const problem = protectedSecretForm.validate(
-      draft,
-      takenKeys,
-      existing,
-      auth.email,
-    );
+    const problem = protectedSecretForm.validate(draft, takenKeys, existing);
     setError(problem);
     if (problem) return;
     setSubmitting(true);
@@ -78,11 +71,7 @@ export function useProtectedSecretForm({
     }
   };
 
-  const needsValue = protectedSecretForm.needsValue(
-    draft,
-    existing,
-    auth.email,
-  );
+  const needsValue = protectedSecretForm.needsValue(draft, existing);
   return {
     draft,
     change,

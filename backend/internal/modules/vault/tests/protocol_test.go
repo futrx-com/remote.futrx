@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
@@ -59,9 +60,33 @@ func protocolFixture(t *testing.T) (*fixture, protocolProvider) {
 	return f, provider
 }
 
-func TestMailIsBoundToOwnerProjectAndApplication(t *testing.T) {
+func TestSaveProjectMailThroughSettings(t *testing.T) {
+	s := newServer(t, func(http.ResponseWriter, *http.Request) { t.Error("unexpected outbound request") })
+	for _, protocol := range []string{"email", "smtp", "imap"} {
+		input := map[string]any{"protocol": protocol, "host": "mail.example.com", "username": "user@example.com", "port": 993, "value": secret}
+		if protocol == "email" {
+			input["smtpPort"] = 465
+		} else if protocol == "smtp" {
+			input["port"] = 465
+		}
+		url := s.url + "/manage/" + strings.ToUpper(protocol)
+		request, _ := json.Marshal(input)
+		response, body := call(t, "PUT", url, string(request))
+		if response.StatusCode != http.StatusOK || strings.Contains(body, "appId") || strings.Contains(body, secret) {
+			t.Fatalf("%s project secret returned an unexpected response", protocol)
+		}
+		input["appId"] = "old-app"
+		request, _ = json.Marshal(input)
+		response, _ = call(t, "PUT", url, string(request))
+		if response.StatusCode != http.StatusBadRequest {
+			t.Fatal("accepted a stale request for app-only access")
+		}
+	}
+}
+
+func TestMailIsSharedByAuthorizedProjectApps(t *testing.T) {
 	f, _ := protocolFixture(t)
-	in := service.Input{Protocol: "email", Host: "mail.example.com", Port: 993, SMTPPort: 465, Username: "user@example.com", Value: secret, AppID: "inbox"}
+	in := service.Input{Protocol: "email", Host: "mail.example.com", Port: 993, SMTPPort: 465, Username: "user@example.com", Value: secret}
 	s := f.save(t, "MAIL", in)
 	if len(f.variables(t)) != 0 {
 		t.Fatal("mail variable")
@@ -72,38 +97,74 @@ func TestMailIsBoundToOwnerProjectAndApplication(t *testing.T) {
 	f.save(t, "HTTP", newSecret())
 	_, err := f.send(f.token(t), "MAIL", "POST", "")
 	wantError(t, "wrong gateway", err, vault.ErrNotFound)
+	scope := coreaccess.ProjectScope(string(projectID))
+	f.permissions.appGrants = map[coreaccess.Check]bool{
+		{Permission: "app.inbox.project-use", Scope: scope}:  true,
+		{Permission: "app.inbox.send", Scope: scope}:         true,
+		{Permission: "app.reader.project-use", Scope: scope}: true,
+	}
+	ctx := coreaccess.ContextWithActor(t.Context(), coreaccess.UserActor("colleague@example.com"))
 	get := api.MailRequest{Action: "accounts"}
-	for _, args := range [][3]string{{string(projectID), "other", member}, {string(projectID), "inbox", "else@example.com"}, {string(otherProject), "inbox", member}} {
-		got, err := f.ApplicationMail(t.Context(), args[0], args[1], args[2], get)
-		if err != nil || len(got.Accounts) != 0 {
-			t.Fatalf("mail scope: %v", err)
+	request := api.MailRequest{Account: "MAIL", Action: "list", Revision: s.Revision}
+	for _, req := range []api.MailRequest{get, request} {
+		for _, denied := range []struct {
+			ctx          context.Context
+			project, app string
+		}{
+			{ctx, string(projectID), "ungranted"},
+			{ctx, string(otherProject), "inbox"},
+			{t.Context(), string(projectID), "inbox"},
+		} {
+			_, err := f.ApplicationMail(denied.ctx, denied.project, denied.app, req)
+			wantError(t, "mail scope", err, api.ErrMailUnavailable)
 		}
 	}
+	for _, app := range []string{"inbox", "reader"} {
+		result, err := f.ApplicationMail(ctx, string(projectID), app, get)
+		if err != nil || len(result.Accounts) != 1 || result.Accounts[0].ID != "MAIL" || result.Accounts[0].Revision != s.Revision || s.Revision == "" {
+			t.Fatalf("%s missing project mailbox", app)
+		}
+		opened, err := f.ApplicationMail(ctx, string(projectID), app, request)
+		if err != nil || len(opened.Messages) != 1 {
+			t.Fatalf("%s could not read project mailbox", app)
+		}
+	}
+	// Even an app installed and allowed in both projects cannot reuse this login.
+	f.permissions.appGrants[coreaccess.Check{Permission: "app.inbox.project-use", Scope: coreaccess.ProjectScope(string(otherProject))}] = true
+	empty, err := f.ApplicationMail(ctx, string(otherProject), "inbox", get)
+	if err != nil || len(empty.Accounts) != 0 {
+		t.Fatal("mailbox visible in another project")
+	}
+	_, err = f.ApplicationMail(ctx, string(otherProject), "inbox", request)
+	wantError(t, "cross-project read", err, api.ErrMailUnavailable)
 	run := func(req api.MailRequest) (api.MailResult, error) {
-		return f.ApplicationMail(t.Context(), string(projectID), "inbox", member, req)
-	}
-	result, err := run(get)
-	if err != nil || len(result.Accounts) != 1 || result.Accounts[0].Revision != s.Revision || s.Revision == "" {
-		t.Fatal("missing account")
-	}
-	request := api.MailRequest{Account: "MAIL", Action: "list", Revision: s.Revision}
-	opened, err := run(request)
-	if err != nil || len(opened.Messages) != 1 {
-		t.Fatal("mail failed")
+		return f.ApplicationMail(ctx, string(projectID), "inbox", req)
 	}
 	request.Action = "send"
+	before := len(f.audit.entries)
+	_, err = f.ApplicationMail(ctx, string(projectID), "reader", request)
+	wantError(t, "read-only grant", err, api.ErrMailUnavailable)
+	if len(f.audit.entries) != before {
+		t.Fatal("sent to provider without send permission")
+	}
 	_, err = run(request)
 	wantError(t, "sanitized provider error", err, api.ErrMailUnavailable)
 	audit, _ := json.Marshal(f.audit.entries)
-	if strings.Contains(string(audit), secret) || !strings.Contains(string(audit), coreaudit.ActionProjectProtectedSecretUse) || !strings.Contains(string(audit), "mail.example.com:465") {
+	if strings.Contains(string(audit), secret) || !strings.Contains(string(audit), coreaudit.ActionProjectProtectedSecretUse) || !strings.Contains(string(audit), "mail.example.com:465") ||
+		!strings.Contains(string(audit), "\"appId\":\"reader\"") || !strings.Contains(string(audit), "\"appId\":\"inbox\"") {
 		t.Fatal("bad audit metadata")
 	}
 	request.Action = "list"
 	in.Value = ""
-	_, err = f.Save(t.Context(), projectID, "MAIL", in, "other@example.com")
-	wantError(t, "owner change", err, vault.ErrValueRequired)
+	updated, err := f.Save(t.Context(), projectID, "MAIL", in, "other@example.com")
+	if err != nil || updated.UpdatedBy != "other@example.com" || updated.Revision != s.Revision {
+		t.Fatal("changing the editor changed the login")
+	}
+	if _, err = run(request); err != nil {
+		t.Fatal("project login unreadable after edit")
+	}
 	for _, change := range []func(*service.Input){
-		func(i *service.Input) { i.Host = "else.example.com" }, func(i *service.Input) { i.AppID = "else" }, func(i *service.Input) { i.SMTPPort = 999 }, func(i *service.Input) { i.Username = "else@example.com" },
+		func(i *service.Input) { i.Host = "else.example.com" }, func(i *service.Input) { i.SMTPPort = 999 }, func(i *service.Input) { i.Username = "else@example.com" },
 	} {
 		next := in
 		change(&next)
@@ -196,8 +257,8 @@ func TestInvalidLoginsAreRejected(t *testing.T) {
 	for _, in := range []service.Input{
 		{Protocol: "tcp"}, {Protocol: "http", BaseURL: "https://example.com", Port: 443},
 		{Protocol: "ssh", Host: "example.com", Username: "test", Port: 22, HostKey: "wrong"},
-		{Protocol: "email", Host: "example.com", Port: 993, Username: "a@example.com", AppID: "mail"},
-		{Protocol: "smtp", Host: "https://example.com", Port: 465, Username: "a@example.com", AppID: "mail"},
+		{Protocol: "email", Host: "example.com", Port: 993, Username: "a@example.com"},
+		{Protocol: "smtp", Host: "https://example.com", Port: 465, Username: "a@example.com"},
 		{Protocol: "mysql", Host: "example.com", Port: 3306, Username: "root", Database: "a\nb"},
 	} {
 		in.Value = secret

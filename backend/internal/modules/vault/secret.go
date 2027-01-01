@@ -16,7 +16,6 @@ type Secret struct {
 	Username string `json:"username,omitempty"`
 	Database string `json:"database,omitempty"`
 	HostKey  string `json:"hostKey,omitempty"`
-	AppID    string `json:"appId,omitempty"`
 	SMTPPort int    `json:"smtpPort,omitempty"`
 	Revision string `json:"revision,omitempty"`
 	Key      string `json:"key"`
@@ -39,11 +38,10 @@ type ProjectID = project.ID
 func (s Secret) SameDestination(other Secret) bool {
 	return s.Protocol == other.Protocol && s.BaseURL == other.BaseURL && s.Host == other.Host &&
 		s.Port == other.Port && s.Username == other.Username && s.Database == other.Database &&
-		s.HostKey == other.HostKey && s.AppID == other.AppID && s.SMTPPort == other.SMTPPort &&
-		(!s.Mail() || s.UpdatedBy == other.UpdatedBy)
+		s.HostKey == other.HostKey && s.SMTPPort == other.SMTPPort
 }
 
-// Mail reports whether only an authorized app can use this login.
+// Mail reports whether this login is for a project mailbox.
 func (s Secret) Mail() bool {
 	return s.Protocol == "email" || s.Protocol == "smtp" || s.Protocol == "imap"
 }

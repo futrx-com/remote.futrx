@@ -205,12 +205,10 @@ func settings(records map[string]record) map[string]vault.Secret {
 func destination(id vault.ProjectID, secret vault.Secret) []byte {
 	// Keep the original associated data for existing HTTP records.
 	if secret.Protocol != "" {
-		owner := ""
-		if secret.Mail() {
-			owner = secret.UpdatedBy
-		}
+		// Preserve the two empty slots in the original SSH and database format.
+		// App identity and editor metadata are not part of a project login.
 		bound, _ := json.Marshal([]any{string(id), secret.Key, secret.Protocol, secret.Host, secret.Port,
-			secret.Username, secret.Database, secret.HostKey, secret.AppID, secret.SMTPPort, owner, secret.Revision})
+			secret.Username, secret.Database, secret.HostKey, "", secret.SMTPPort, "", secret.Revision})
 		return bound
 	}
 	bound, _ := json.Marshal([]string{string(id), secret.Key, secret.BaseURL})

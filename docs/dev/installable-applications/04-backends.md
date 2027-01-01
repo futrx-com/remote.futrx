@@ -92,13 +92,15 @@ You can combine the member and chat queries. Remote selects the project from the
 Set `backend.mail` to `true`, use only the `project` scope and declare a
 `project-use` [permission](05-agents-and-events.md#permissions). Leave
 `backend.agentTools` disabled. In **Project settings → Secrets → Add secret**,
-the user selects Email, IMAP or SMTP and enters your app ID.
+a secret manager saves an Email, IMAP or SMTP login once for the project.
 
 During `Handle`, call [`req.Mail()`](../../../backend/pkg/applications/mail.go)
-to ask Remote to operate on those accounts. The host checks
-`projects.secrets.manage` and uses only logins saved by that caller for this app
-in this project. The server handles login and keeps the password. The callback
-expires when the request ends. Check for a nil callback on older hosts.
+to operate on mailboxes in the installation’s project. Remote derives the app
+and project from the installation and rechecks the signed-in user’s app
+permissions on each call. Any app with this capability can use the same
+mailboxes. The `projects.secrets.manage` permission controls editing the
+secrets separately. The server handles login and keeps the password. The
+callback expires when the request ends. Check for a nil callback on older hosts.
 
 ```go
 mailbox := req.Mail()

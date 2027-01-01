@@ -109,7 +109,7 @@ function SecretUsage() {
       </ul>
       <p>
         The example uses HTTP. For SSH and databases, use the project address
-        Remote supplies. Mail secrets work only through the specified app. Chats
+        Remote supplies. Apps with mail access can use project mailboxes. Chats
         outside a project run on the server itself and can still reach stored
         values.
       </p>

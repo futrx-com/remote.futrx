@@ -11,7 +11,6 @@ interface SecretDestination {
   username?: string;
   database?: string;
   hostKey?: string;
-  appId?: string;
   smtpPort?: number;
 }
 
@@ -58,7 +57,6 @@ export interface ProtectedSecretDraft {
   username: string;
   database: string;
   hostKey: string;
-  appId: string;
   smtpPort: string;
 }
 

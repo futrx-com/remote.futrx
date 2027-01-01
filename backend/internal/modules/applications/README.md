@@ -66,7 +66,8 @@ the end-to-end design is in the
   uses a separate RPC callback for each interactive request to an opted-in
   project backend. The backend runner binds the actor and installation and
   restricts sends to POST with the app's `send` grant. The vault checks the
-  account, revision and project permissions before contacting the provider.
+  project account, revision and caller’s app permissions before contacting
+  the provider. Multiple apps can use the same project login.
 - Agent turns and tools: a backend may start and read agent turns
   (`AgentTurnsForInstance`) in a private database scoped to its installation
   and owner. A regular chat ID seeds settings only. The app supplies its own

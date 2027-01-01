@@ -65,8 +65,8 @@ and database. No client password is needed. The local port speaks the
 native protocol on loopback. The bridge connects over HTTPS and Remote
 verifies the database server over TLS.
 
-Mail credentials are available only to the named app for their owner.
-They have no environment variables.
+Project apps with mail access can use the project’s shared mailboxes.
+Mail secrets have no environment variables. Remote keeps the password.
 
 ## Setup and services
 

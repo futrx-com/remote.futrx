@@ -16,6 +16,8 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/storage"
@@ -724,21 +726,30 @@ func (s *Service) Stream(ctx context.Context, token, key, ip string, upgrade fun
 	stop := context.AfterFunc(ctx, func() { client.Close() })
 	defer stop()
 	err = s.deps.Streams.Serve(ctx, client, login, value)
-	s.auditUse(ctx, id, login, "connect", err)
+	s.auditUse(ctx, id, login, "connect", "", err)
 	// HTTP has switched protocols. Never write an HTTP error to this stream.
 	return nil
 }
 
 // ApplicationMail is called only by the host with its authenticated application,
 // project and actor. The application cannot supply a destination or credentials.
-func (s *Service) ApplicationMail(ctx context.Context, projectID, appID, owner string, in api.MailRequest) (api.MailResult, error) {
+func (s *Service) ApplicationMail(ctx context.Context, projectID, appID string, in api.MailRequest) (api.MailResult, error) {
 	id := project.ID(projectID)
 	var result api.MailResult
-	if owner == "" || appID == "" || s.deps.Mail == nil || s.authorize(ctx, id) != nil {
+	actor, ok := coreaccess.ActorFromContext(ctx)
+	if !ok || actor.IsSystem() || actor.Email == "" || !project.ValidID(id) || appID == "" || s.deps.Mail == nil || s.deps.Authorizer == nil {
 		return result, api.ErrMailUnavailable
 	}
-	allowed := func(secret vault.Secret) bool {
-		return secret.Mail() && secret.AppID == appID && secret.UpdatedBy == owner
+	// A member can use a project app without managing the project's secrets.
+	// Recheck its grants on each callback, including after a permission change.
+	allowed := func(action string) bool {
+		return s.deps.Authorizer.Require(ctx, coreaccess.Check{
+			Permission: applicationsservice.PermissionKey(appID, action),
+			Scope:      coreaccess.ProjectScope(projectID),
+		}) == nil
+	}
+	if !allowed(applications.ReservedActionProjectUse) || in.Action == "send" && !allowed("send") {
+		return result, api.ErrMailUnavailable
 	}
 	if in.Action == "accounts" {
 		list, err := s.repo.List(ctx, id)
@@ -746,7 +757,7 @@ func (s *Service) ApplicationMail(ctx context.Context, projectID, appID, owner s
 			return result, api.ErrMailUnavailable
 		}
 		for _, login := range list {
-			if allowed(login) {
+			if login.Mail() {
 				result.Accounts = append(result.Accounts, api.MailAccount{ID: login.Key, Address: login.Username, Protocol: login.Protocol, Revision: login.Revision})
 			}
 		}
@@ -755,7 +766,7 @@ func (s *Service) ApplicationMail(ctx context.Context, projectID, appID, owner s
 	ctx, call := s.calls.begin(ctx, "", id, in.Account)
 	defer s.calls.end(call)
 	login, value, err := s.repo.Reveal(ctx, id, in.Account)
-	if err != nil || !allowed(login) || in.Revision == "" || login.Revision != in.Revision {
+	if err != nil || !login.Mail() || in.Revision == "" || login.Revision != in.Revision {
 		return result, api.ErrMailUnavailable
 	}
 	switch in.Action {
@@ -771,7 +782,7 @@ func (s *Service) ApplicationMail(ctx context.Context, projectID, appID, owner s
 		return result, api.ErrMailUnavailable
 	}
 	result, err = s.deps.Mail.Do(ctx, login, value, in)
-	s.auditUse(ctx, id, login, in.Action, err)
+	s.auditUse(ctx, id, login, in.Action, appID, err)
 	if err != nil {
 		return api.MailResult{}, api.ErrMailUnavailable
 	}
@@ -780,7 +791,7 @@ func (s *Service) ApplicationMail(ctx context.Context, projectID, appID, owner s
 
 // auditUse keeps only destination metadata and a generic outcome. Provider
 // errors may include credentials, message contents or queries.
-func (s *Service) auditUse(ctx context.Context, id project.ID, login vault.Secret, action string, err error) {
+func (s *Service) auditUse(ctx context.Context, id project.ID, login vault.Secret, action, appID string, err error) {
 	if err != nil {
 		err = vault.ErrUpstream
 	}
@@ -788,7 +799,11 @@ func (s *Service) auditUse(ctx context.Context, id project.ID, login vault.Secre
 	if action == "send" && login.Protocol == "email" {
 		port = login.SMTPPort
 	}
-	s.record(ctx, coreaudit.ActionProjectProtectedSecretUse, id, coreaudit.Meta{
+	meta := coreaudit.Meta{
 		"key": login.Key, "site": fmt.Sprintf("%s:%d", login.Host, port), "protocol": login.Protocol, "operation": action,
-	}, err)
+	}
+	if appID != "" {
+		meta["appId"] = appID
+	}
+	s.record(ctx, coreaudit.ActionProjectProtectedSecretUse, id, meta, err)
 }

@@ -11,7 +11,7 @@ and checks the reply for copies of the key.
 
 Existing records omit the protocol field and retain their original HTTP
 associated data. Non-web records bind the protocol, endpoint, username,
-database, host key, app ID, mailbox owner and a random revision to the
+database, host key, SMTP port and a random revision to the
 encrypted value. The HTTP gateway excludes them even when a name or host
 matches. The destination cannot change without a new value.
 
@@ -23,11 +23,12 @@ authenticates using the saved identity. The project gets no signing socket.
 Project deletion, rotation and the session deadline cancel the stream.
 
 Mail logins have no project variables. The [application callback](../../../../docs/dev/installable-applications/04-backends.md)
-uses the host request's project, owner and app. The service checks secret
-management permission, ownership and the revision on each use. SMTP submission
+uses the installation’s project and application ID. The service checks the
+actor’s app permissions on each call and checks the account revision on each
+mail operation. Project secret management is separate from using the app. SMTP submission
 and IMAP access use verified implicit TLS through the public-address dialer.
-The audit event `project.secret.protected.use` records the operation, project
-and endpoint without provider errors, message contents or credentials.
+The audit event `project.secret.protected.use` records the operation, project,
+calling app for mail and endpoint without provider errors, message contents or credentials.
 
 ## How a web request works
 

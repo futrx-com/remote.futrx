@@ -10,7 +10,7 @@ import (
 var ErrMailUnavailable = errors.New("mail operation unavailable")
 
 // Mail asks Remote to act on a mailbox for the duration of a backend request.
-// The signed-in owner, app, project, endpoints and password remain host-owned.
+// The signed-in actor, app, project, endpoints and password remain host-owned.
 type Mail interface {
 	Do(context.Context, MailRequest) (MailResult, error)
 }
@@ -23,7 +23,7 @@ func (f MailFunc) Do(ctx context.Context, in MailRequest) (MailResult, error) {
 	return f(ctx, in)
 }
 
-// Mail returns the caller's mailbox capability, or nil on requests without it.
+// Mail returns the project mailbox capability, or nil on requests without it.
 // Concurrent calls are safe. Do not retain it after Handle returns.
 func (r Request) Mail() Mail { return r.mail }
 
@@ -34,7 +34,7 @@ func (r Request) WithMail(mail Mail) Request {
 	return r
 }
 
-// MailAccount identifies one of the caller's protected mail logins.
+// MailAccount identifies a protected mail login in the installation's project.
 // Revision changes when the saved login changes. Pin it when reviewing mail.
 type MailAccount struct {
 	ID       string

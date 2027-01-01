@@ -238,7 +238,7 @@ type ApplicationBackend struct {
 	Background bool `json:"background,omitempty"`
 	// AgentTurns permits this backend to request and observe normal agent turns.
 	AgentTurns bool `json:"agentTurns,omitempty"`
-	// Mail opts into request-scoped operations for the caller's mailboxes.
+	// Mail opts into request-scoped operations for project mailboxes.
 	Mail bool `json:"mail,omitempty"`
 	// ProjectDirectory opts into caller-scoped chat and member lookups.
 	ProjectDirectory bool `json:"projectDirectory,omitempty"`

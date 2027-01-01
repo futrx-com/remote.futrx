@@ -41,7 +41,6 @@ function secretDestination(secret: ProtectedSecret): string {
     target,
     secret.database,
     secret.username,
-    secret.appId,
   ]
     .filter(Boolean)
     .join(" · ");

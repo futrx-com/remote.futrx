@@ -215,7 +215,6 @@ test("only fields for the selected protocol are sent", () => {
     hostKey: "ssh-ed25519 example",
     port: "4321",
     smtpPort: "465",
-    appId: "my-mail",
   });
   assert.deepEqual(protectedSecretForm.input(draft), {
     protocol: "http",
@@ -233,7 +232,6 @@ test("only fields for the selected protocol are sent", () => {
     assert.deepEqual(protectedSecretForm.input({ ...draft, protocol }), {
       protocol,
       ...shared,
-      appId: draft.appId,
       ...(protocol === "email" ? { smtpPort: 465 } : {}),
     });
   }
@@ -266,7 +264,6 @@ test("changing any part of a login requires a fresh value", () => {
       port: 1234,
       database: "db",
       username: "user@example.com",
-      appId: "my-mail",
       smtpPort: 465,
       hostKey: "ssh-ed25519 example",
     };
@@ -294,7 +291,6 @@ test("requires correct account fields and valid ports", () => {
     smtpPort: "465",
     protocol: "email",
     username: "user@example.com",
-    appId: "my-mail",
   });
   const problem = (patch: Partial<ProtectedSecretDraft>) =>
     protectedSecretForm.validate({ ...draft, ...patch }, []) ?? "";
@@ -303,7 +299,6 @@ test("requires correct account fields and valid ports", () => {
   assert.match(problem({ username: " " }), /email address/);
   assert.match(problem({ username: "user" }), /email address/);
   assert.match(problem({ smtpPort: "993" }), /different ports/);
-  assert.match(problem({ appId: "bad/name" }), /app ID/);
   assert.match(problem({ protocol: "ssh" }), /server public key/);
   assert.match(problem({ protocol: "mysql" }), /database/);
   for (const port of ["0", "65536", "4.5", "1e2", "-1"]) {
@@ -312,23 +307,16 @@ test("requires correct account fields and valid ports", () => {
   }
 });
 
-test("only the user who saved a mail login can leave its value empty", () => {
-  const existing: ProtectedSecret = {
-    ...stored,
-    protocol: "imap",
-    username: "user@example.com",
-    host: "mail.example.com",
-    port: 993,
-    appId: "my-mail",
-  };
-  const draft = protectedSecretForm.draft(existing);
-  assert.equal(
-    protectedSecretForm.validate(draft, [], existing, existing.updatedBy),
-    null,
-  );
-  assert.match(
-    protectedSecretForm.validate(draft, [], existing, "another@example.com") ??
-      "",
-    /^Enter the value again/,
-  );
+test("project mail secrets need only the mailbox and server settings", () => {
+  for (const protocol of ["email", "smtp", "imap"] as const) {
+    const draft = protectedSecretForm.select(newDraft({}), protocol);
+    const fields = protectedSecretForm.fields(draft).map(({ name }) => name);
+    assert.deepEqual(
+      fields,
+      protocol === "email"
+        ? ["host", "username", "port", "smtpPort"]
+        : ["host", "port", "username"],
+    );
+    assert.match(protectedSecretForm.warning(protocol), /Project apps/);
+  }
 });

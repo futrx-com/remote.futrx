@@ -78,8 +78,8 @@ on the server. Changing the destination requires entering the value again.
 | HTTP / HTTPS (default) | Site and key | Project agents, terminals and services |
 | SSH / SFTP | Host, port, user, unencrypted private key and the verified OpenSSH public host key | Project agents, terminals and services |
 | PostgreSQL or MySQL | Public host, port, user, database and password | Project agents, terminals and services |
-| Email (SMTP + IMAP) | Public mail host, both TLS ports, email address, app ID and application password | The named app during your requests in this project |
-| SMTP or IMAP | Public host, TLS port, email address, app ID and application password | The named app for sending or reading respectively |
+| Email (SMTP + IMAP) | Public mail host, both TLS ports, email address and application password | Project apps with mail access |
+| SMTP or IMAP | Public host, TLS port, email address and application password | Project apps with mail access for sending or reading respectively |
 
 ### SSH and databases
 
@@ -98,14 +98,17 @@ ends active connections. The audit log records the project and destination.
 
 ### Email
 
-Use an app you trust. It can read mail or submit messages according to the
-protocol and app permissions you choose. Your account must have permission to
-manage project secrets. Other members with that permission can see the saved
-settings and remove the secret. They cannot use your mailbox through the app.
-Email uses one host with implicit TLS on both ports, usually 993 and 465.
-Choose an app that supports this protocol and enter its exact ID. Removing
-an app leaves the login available to a future installation with the same ID.
-Delete the secret when disconnecting a mailbox.
+Save each mailbox once in the project. Choose **Email (SMTP + IMAP)** for
+reading and sending through one host with implicit TLS, usually on ports 993
+and 465. Use **IMAP** for reading only or **SMTP** for sending only.
+
+Every mail-enabled app in this project can use the saved accounts. Choose a
+mailbox you want to share. Members who can use an app can read mail through
+it. Sending also requires that app’s send permission. Only secret managers
+can add, edit or remove accounts. Remote keeps the password on the server.
+
+Removing an app leaves the mailbox available to other project apps. Delete
+the secret to disconnect it from the project.
 
 ### HTTP and HTTPS
 
