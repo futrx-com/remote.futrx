@@ -54,9 +54,9 @@ curl "$WEBHOOK_KEY_URL" \
   --data-raw "data: ${WEBHOOK_KEY}"
 ```
 
-The webhook gets `data: KEY` in the body and no added header. A request with
-neither the placeholder nor a login of its own gets the key as a bearer token,
-or as a password for Git.
+The webhook gets `data: KEY` in the body and no added header. If a request
+has no placeholder or login of its own, the gateway adds the key as a bearer
+token unless the body length is unknown.
 
 **One request can use every secret saved for its site,** through the URL of any
 of them. So a login can send an email and a password together. The gateway
@@ -135,7 +135,7 @@ because agents could have read them before the move.
 ## Maintainer reference
 
 <details>
-<summary>Gateway URLs, agent logins and Git</summary>
+<summary>Gateway URLs and agent logins</summary>
 
 [Environment](service/service.go) returns the variables. Each secret's URL is
 `<BASE_URL>/vault-gateway/<token>/<NAME>`. Remote uses a
@@ -152,9 +152,6 @@ because agents could have read them before the move.
 - **Agent logins.** A protected `ANTHROPIC_API_KEY` must not replace the account
   a Claude chat uses. The [harness](../harness/integration/runtime/container_command.go)
   removes such a placeholder from the agent's own process. Services still get it.
-- **Git.** Remote uses [`insteadOf`](secret.go) to route matching web and SSH
-  remotes through the gateway, which uses the saved address. It skips hosts
-  starting with `api.`.
 
 </details>
 
@@ -172,8 +169,7 @@ host addresses when it connects and follows no redirects.
 
 [Substitution](service/placeholder.go) writes the key as the place needs it:
 escaped in URLs, forms, JSON and XML, and inside HTTP Basic credentials. It
-can't see a placeholder in a compressed, encrypted or Base64 body. Bodies of Git
-requests stay as they are, because they carry checksums.
+can't see a placeholder in a compressed, encrypted or Base64 body.
 
 [Request bodies](service/request.go) are replaced while they are sent. The key
 and the placeholder differ in length, which the site is told first:

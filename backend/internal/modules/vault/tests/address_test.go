@@ -104,11 +104,15 @@ func TestEverySecretIsInTheContainersEnvironment(t *testing.T) {
 		t.Fatalf("a project without secrets has %v, %v", variables, err)
 	}
 	f.save(t, "TOKEN", newSecret())
-	f.save(t, "GIT_TOKEN", secretFor("https://github.com"))
+	f.save(t, "WEBHOOK_KEY", secretFor("https://hooks.example.com/inbox"))
 	variables := f.variables(t)
-	if variables["TOKEN"] != "protected-by-remote-send-requests-to-TOKEN_URL" || variables["GIT_TOKEN"] == "" || variables["GIT_CONFIG_COUNT"] != "3" ||
-		tokenIn(t, variables["TOKEN_URL"]) != tokenIn(t, variables["GIT_TOKEN_URL"]) {
-		t.Fatalf("environment = %v", variables)
+	if len(variables) != 4 {
+		t.Fatalf("got %d variables, want only a placeholder and an address per secret", len(variables))
+	}
+	if variables["TOKEN"] != "protected-by-remote-send-requests-to-TOKEN_URL" ||
+		variables["WEBHOOK_KEY"] != "protected-by-remote-send-requests-to-WEBHOOK_KEY_URL" ||
+		tokenIn(t, variables["TOKEN_URL"]) != tokenIn(t, variables["WEBHOOK_KEY_URL"]) {
+		t.Fatal("expected both placeholders and addresses for the same project")
 	}
 	for name, value := range variables {
 		if strings.Contains(value, secret) {

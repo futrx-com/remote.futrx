@@ -88,9 +88,8 @@ func failureOutput(text string, environment map[string]string) string {
 		return "setup output exceeded the capture limit"
 	}
 	var secrets []string
-	for key, value := range environment {
-		// Git's count of settings is a small number, found all over the text.
-		if value == "" || key == "GIT_CONFIG_COUNT" {
+	for _, value := range environment {
+		if value == "" {
 			continue
 		}
 		quoted, _ := json.Marshal(value)

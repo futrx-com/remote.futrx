@@ -118,12 +118,6 @@ Remote rewrites `/workspace/.env` whenever you add, change or delete a variable 
 
 The Terminal app doesn't load your variables and secrets by itself. Run `set -a; source /workspace/.env; set +a` in it first. Do that again, and restart your services, after you add or change one.
 
-### Use it for Git
-
-For GitHub, create a fine-grained token limited to the repositories the agent needs, and enter `github.com` as the site. Git then works with the addresses your repositories already have, including `git@github.com:owner/repo.git`. The same goes for `gitlab.com`, `codeberg.org` and other Git servers that accept a token as the password.
-
-A fine-grained token covers one owner. For a second owner, add another secret with the site `github.com/second-owner`. GitHub's API is a different site, `api.github.com`, and needs a secret of its own.
-
 ### What doesn't work
 
 - The site must be on the public internet.

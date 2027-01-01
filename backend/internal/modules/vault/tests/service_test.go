@@ -67,8 +67,6 @@ func TestTheValueGoesWhereTheToolPutThePlaceholder(t *testing.T) {
 		{name: "its own login", header: map[string]string{"Authorization": "Bearer upload-token"}, want: map[string]string{"Authorization": "Bearer upload-token"}},
 		{name: "its own parameter", query: "api_key=mine", want: map[string]string{"Authorization": ""}, wantQuery: "api_key=mine"},
 		{name: "another secret", header: map[string]string{"Authorization": "Bearer " + placeholder + "2"}, want: map[string]string{"Authorization": "Bearer " + placeholder + "2"}},
-		{name: "Git", site: "https://git.example.com", path: "/owner/repo.git/info/refs", query: "service=git-upload-pack", want: map[string]string{"Authorization": encoded("x-access-token:" + secret)}, wantQuery: "service=git-upload-pack"},
-		{name: "Git's large files", site: "https://github.com", path: "/owner/repo.git/info/lfs/objects/batch", want: map[string]string{"Authorization": encoded("x-access-token:" + secret)}},
 		{name: "Steam", query: "key=" + placeholder + "&appid=440", want: map[string]string{"Authorization": ""}, wantQuery: "key=" + escaped + "&appid=440"},
 		{name: "a user at Supabase", site: "https://abc.supabase.co", header: map[string]string{"Apikey": placeholder, "Authorization": "Bearer user"}, want: map[string]string{"Apikey": secret, "Authorization": "Bearer user"}},
 		{name: "only a user at Supabase", site: "https://abc.supabase.co", header: map[string]string{"Authorization": "Bearer user"}, want: map[string]string{"Authorization": "Bearer user"}},
@@ -82,7 +80,7 @@ func TestTheValueGoesWhereTheToolPutThePlaceholder(t *testing.T) {
 			want: map[string]string{"Authorization": "Bearer " + secret, "X-Note": secret + " " + secret}, wantQuery: "token=" + escaped},
 		{name: "beside its own login", query: "api_key=mine", header: map[string]string{"X-Second-Key": placeholder}, want: map[string]string{"X-Second-Key": secret, "Authorization": ""}, wantQuery: "api_key=mine"},
 		{name: "part of a login", header: map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("a-"+placeholder))}, want: map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("a-"+secret))}},
-		{name: "GitLab's API", site: "https://gitlab.com/api/v4", want: map[string]string{"Authorization": "Bearer " + secret}, wantPath: "/api/v4/x"},
+		{name: "site with a path", site: "https://example.com/api/v4", want: map[string]string{"Authorization": "Bearer " + secret}, wantPath: "/api/v4/x"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
@@ -599,25 +597,6 @@ func TestDeletingAProjectRemovesItsSecrets(t *testing.T) {
 	}
 	if err := f.DeleteProject(ctx, projectID); err != nil {
 		t.Fatalf("deleting again: %v", err)
-	}
-}
-
-func TestGitRemotesGoThroughTheGateway(t *testing.T) {
-	f := newFixture(t)
-	f.save(t, "GIT_TOKEN", secretFor("https://github.com/owner"))
-	f.save(t, "API_TOKEN", newSecret())
-	variables := f.variables(t)
-	want := map[string]string{
-		"GIT_CONFIG_COUNT":   "3",
-		"GIT_CONFIG_KEY_0":   "url." + variables["GIT_TOKEN_URL"] + "/.insteadOf",
-		"GIT_CONFIG_VALUE_0": "https://github.com/owner/",
-		"GIT_CONFIG_VALUE_1": "git@github.com:owner/",
-		"GIT_CONFIG_VALUE_2": "ssh://git@github.com/owner/",
-	}
-	for name, value := range want {
-		if variables[name] != value {
-			t.Errorf("%s = %q, want %q", name, variables[name], value)
-		}
 	}
 }
 

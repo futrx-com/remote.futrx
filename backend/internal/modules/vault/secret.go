@@ -57,24 +57,6 @@ func (s Secret) Placeholder() string {
 	return PlaceholderPrefix + s.AddressVariable
 }
 
-// GitRemotes returns the prefixes of the Git remotes at the site, such as
-// https://github.com/ and git@github.com:. An address for an API has none.
-func (s Secret) GitRemotes() []string {
-	base, err := url.Parse(s.BaseURL)
-	if err != nil || strings.HasPrefix(base.Host, "api.") {
-		return nil
-	}
-	path := strings.TrimPrefix(base.Path, "/")
-	if path != "" {
-		path += "/"
-	}
-	return []string{
-		s.BaseURL + "/",
-		"git@" + base.Hostname() + ":" + path,
-		"ssh://git@" + base.Hostname() + "/" + path,
-	}
-}
-
 // ValidVariable reports whether name can name an environment variable.
 func ValidVariable(name string) bool {
 	if name == "" || len(name) > MaxKeyLength {
@@ -89,12 +71,11 @@ func ValidVariable(name string) bool {
 	return true
 }
 
-// ReservedVariable reports whether name belongs to the shell, to Git's
-// configuration variables, or to Remote, so a secret may not replace it.
+// ReservedVariable reports whether the shell or Remote owns the name.
 func ReservedVariable(name string) bool {
 	switch name {
 	case "PATH", "HOME", "USER", "SHELL", "PWD", "TERM", "LANG":
 		return true
 	}
-	return strings.HasPrefix(name, "REMOTE_") || strings.HasPrefix(name, "GIT_CONFIG_") || strings.HasPrefix(name, "LD_")
+	return strings.HasPrefix(name, "REMOTE_") || strings.HasPrefix(name, "LD_")
 }

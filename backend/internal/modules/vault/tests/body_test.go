@@ -193,23 +193,6 @@ func TestABodyThatBreaksOffIsNotSentAsWhole(t *testing.T) {
 	}
 }
 
-// A pack has checksums and lengths of its own.
-func TestWhatGitSendsIsUnchanged(t *testing.T) {
-	f := newFixture(t)
-	f.save(t, "GIT_TOKEN", secretFor("https://git.example.com"))
-	token := f.token(t)
-	body := "PACK " + strings.Replace(placeholder, "API", "GIT", 1)
-	for _, length := range []int{len(body), -1} {
-		if _, err := f.send(token, "GIT_TOKEN", "POST", "/o/r.git/git-receive-pack", withBody("application/x-git-receive-pack-request", strings.NewReader(body), length)); err != nil {
-			t.Fatal(err)
-		}
-		sent := f.site.last(t)
-		if got, _ := io.ReadAll(sent.Body); string(got) != body || !strings.HasPrefix(sent.Header.Get("Authorization"), "Basic ") {
-			t.Errorf("the site got %q with %v", got, sent.Header)
-		}
-	}
-}
-
 // An echoing site gets the value and the agent gets the placeholder back.
 func TestBodiesOverHTTP(t *testing.T) {
 	for _, protocol := range []string{"HTTP/1.1", "HTTP/2.0"} {

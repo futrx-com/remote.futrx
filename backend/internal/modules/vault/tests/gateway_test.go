@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -10,11 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/http/cgi"
 	"net/http/httptest"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -295,77 +290,5 @@ func TestTheGatewayReachesOnlyPublicAddresses(t *testing.T) {
 			_, err = f.send(f.token(t), "API_TOKEN", "GET", "/")
 			wantError(t, scheme+host, err, vault.ErrBlockedAddress)
 		}
-	}
-}
-
-// A real Git clones and pushes through the gateway, using the SSH address a
-// repository already has, and never holds the token.
-func TestGitWorksThroughTheGateway(t *testing.T) {
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Skip("git is not installed")
-	}
-	root := t.TempDir()
-	run := func(dir string, env map[string]string, args ...string) (string, error) {
-		command := exec.Command(git, args...)
-		command.Dir = dir
-		command.Env = append(os.Environ(), "HOME="+root, "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0",
-			"GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com", "GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com")
-		for name, value := range env {
-			command.Env = append(command.Env, name+"="+value)
-		}
-		output, err := command.CombinedOutput()
-		return string(output), err
-	}
-	must := func(output string, err error) {
-		t.Helper()
-		if err != nil {
-			t.Fatalf("%v\n%s", err, output)
-		}
-	}
-	bare := filepath.Join("repos", "owner", "open.git")
-	must(run(root, nil, "init", "--bare", "--initial-branch=main", bare))
-	must(run(root, nil, "-C", bare, "config", "http.receivepack", "true"))
-	backend := &cgi.Handler{Path: git, Args: []string{"http-backend"}, Env: []string{"GIT_PROJECT_ROOT=" + filepath.Join(root, "repos"), "GIT_HTTP_EXPORT_ALL=1"}}
-	chunked := false
-	s := newServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if user, password, _ := r.BasicAuth(); user != "x-access-token" || password != secret {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		// Go's CGI server takes no chunked bodies; Git hosts do.
-		if r.ContentLength < 0 {
-			body, err := io.ReadAll(r.Body)
-			if err != nil {
-				t.Errorf("read push: %v", err)
-			}
-			r.Body, r.ContentLength, r.TransferEncoding = io.NopCloser(bytes.NewReader(body)), int64(len(body)), nil
-			chunked = true
-		}
-		backend.ServeHTTP(w, r)
-	})
-	s.save(t, "GIT_TOKEN", secretFor("https://example.com"))
-	variables := s.variables(t)
-
-	must(run(root, variables, "clone", "git@example.com:owner/open.git", "work"))
-	work := filepath.Join(root, "work")
-	// Larger than Git's post buffer, so the push is sent in chunks.
-	if err := os.WriteFile(filepath.Join(work, "file"), randomBytes(3<<20), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	must(run(work, nil, "add", "file"))
-	must(run(work, nil, "commit", "-m", "first"))
-	must(run(work, variables, "push", "origin", "HEAD:main"))
-	if !chunked {
-		t.Error("the push was not sent in chunks")
-	}
-	must(run(root, variables, "clone", "https://example.com/owner/open", "again"))
-	if _, err := os.Stat(filepath.Join(root, "again", "file")); err != nil {
-		t.Fatalf("the pushed file did not come back: %v", err)
-	}
-	must(run(root, variables, "ls-remote", "ssh://git@example.com/owner/open.git"))
-	config, err := os.ReadFile(filepath.Join(work, ".git", "config"))
-	if err != nil || strings.Contains(string(config), vault.GatewayRoute) || strings.Contains(string(config), secret) {
-		t.Fatalf("the clone kept a gateway address or the token: %v\n%s", err, config)
 	}
 }

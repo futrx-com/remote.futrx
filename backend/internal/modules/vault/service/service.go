@@ -9,7 +9,6 @@ import (
 	"maps"
 	"net/netip"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -473,9 +472,8 @@ func (s *Service) forwardFor(ctx context.Context, call *call, request Request) (
 	response, err := s.send(ctx, call, request)
 	refused := err != nil && !call.sent
 	keys := call.used.with(call.key)
-	// Reads are recorded once per secret and day; a clone or a listing would
-	// otherwise fill the log. Everything that may change something always is,
-	// also when no answer came back.
+	// Record reads once per secret per day to keep repeated requests from
+	// filling the log. Record every possible change, even without a response.
 	record, action := true, coreaudit.ActionProjectProtectedSecretUse
 	switch {
 	case refused:
@@ -594,26 +592,12 @@ func (s *Service) send(ctx context.Context, call *call, request Request) (Respon
 	return answer, err
 }
 
-// variables returns the environment that lets a process use secrets: their
-// placeholders, their addresses with token, and settings for Git.
+// variables gives each secret a placeholder and a gateway address.
 func (s *Service) variables(secrets []vault.Secret, token string) map[string]string {
-	variables := map[string]string{}
-	remotes := 0
+	variables := make(map[string]string, 2*len(secrets))
 	for _, secret := range secrets {
-		address := s.address(token, secret.Key)
 		variables[secret.Key] = secret.Placeholder()
-		variables[secret.AddressVariable] = address
-		// Git reads configuration from numbered variables. These make it use
-		// the gateway for the remotes a repository already has.
-		for _, remote := range secret.GitRemotes() {
-			number := strconv.Itoa(remotes)
-			variables["GIT_CONFIG_KEY_"+number] = "url." + address + "/.insteadOf"
-			variables["GIT_CONFIG_VALUE_"+number] = remote
-			remotes++
-		}
-	}
-	if remotes > 0 {
-		variables["GIT_CONFIG_COUNT"] = strconv.Itoa(remotes)
+		variables[secret.AddressVariable] = s.address(token, secret.Key)
 	}
 	return variables
 }

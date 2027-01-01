@@ -2,7 +2,6 @@ package service
 
 import (
 	"bytes"
-	"encoding/base64"
 	"io"
 	"maps"
 	"net/textproto"
@@ -142,14 +141,10 @@ func connectionHeaders() []string {
 // authenticate puts the values wherever the agent's tool put their
 // placeholders, as if the tool had known them: in the path, the query, a header
 // or the body. The rest stays as it was written. A request without any
-// placeholder and without a login of its own gets the usual one, with value.
+// placeholder or login of its own gets the value as a bearer token.
 // One with its own keeps it: some sites hand out short-lived tokens for
 // follow-up requests, and those must arrive unchanged.
 func (r *UpstreamRequest) authenticate(fill substitution, value string) error {
-	usual := ""
-	if !r.hasLogin() {
-		usual = r.usualLogin(value)
-	}
 	inBody, unknown, err := r.fillBody(fill)
 	if err != nil {
 		return err
@@ -162,8 +157,8 @@ func (r *UpstreamRequest) authenticate(fill substitution, value string) error {
 	if err := fill.used.refusal(); err != nil {
 		return err
 	}
-	if !inBody && !unknown && !inURL && !inHeader && usual != "" {
-		r.Header.Set("Authorization", usual)
+	if !inBody && !unknown && !inURL && !inHeader && !r.hasLogin() {
+		r.Header.Set("Authorization", "Bearer "+value)
 	}
 	return nil
 }
@@ -208,8 +203,7 @@ func (r *UpstreamRequest) fillHeader(fill substitution) bool {
 // one there it keeps its length, which some sites insist on for uploads, and a
 // placeholder further on ends the request.
 func (r *UpstreamRequest) fillBody(fill substitution) (found, unknown bool, err error) {
-	// What Git sends has checksums, and never a login.
-	if r.ContentLength == 0 || vault.IsGitRequest(r.Method, r.URL.Path, r.URL.RawQuery) {
+	if r.ContentLength == 0 {
 		return false, false, nil
 	}
 	contentType := r.Header.Get("Content-Type")
@@ -250,16 +244,6 @@ func (r *UpstreamRequest) hasLogin() bool {
 	return false
 }
 
-// usualLogin is the login for a request that came without one: what Git hosts
-// take for Git, and a bearer token for everything else.
-func (r *UpstreamRequest) usualLogin(value string) string {
-	largeFiles := strings.Contains(r.URL.Path, "/info/lfs/")
-	if largeFiles || vault.IsGitRequest(r.Method, r.URL.Path, r.URL.RawQuery) {
-		return basicLogin(vault.GitUsername, value)
-	}
-	return "Bearer " + value
-}
-
 // loginHeader reports whether a header holds a login: Authorization, or a name
 // such as X-Api-Key or X-Shopify-Access-Token, with at most one word for the
 // company. A name that also has other uses, such as X-Csrf-Token, does not
@@ -297,11 +281,6 @@ func loginParameter(raw string) bool {
 		return true
 	}
 	return false
-}
-
-// basicLogin encodes a username and password as Basic login does.
-func basicLogin(username, password string) string {
-	return "Basic " + base64.StdEncoding.EncodeToString([]byte(username+":"+password))
 }
 
 // forAgent prepares a site's answer for the agent. It leaves out headers

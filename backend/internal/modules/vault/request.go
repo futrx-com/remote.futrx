@@ -28,22 +28,6 @@ func CheckPath(escaped string) error {
 	return nil
 }
 
-// IsGitRequest reports whether a request belongs to cloning, pulling or
-// pushing. Each starts by asking /info/refs for its service and continues with
-// a POST to the endpoint of the same name.
-func IsGitRequest(method, path, rawQuery string) bool {
-	service := ""
-	switch method {
-	case "GET":
-		if query, err := url.ParseQuery(rawQuery); err == nil && strings.HasSuffix(path, "/info/refs") {
-			service = query.Get("service")
-		}
-	case "POST":
-		service = path[strings.LastIndex(path, "/")+1:]
-	}
-	return service == GitUploadPack || service == GitReceivePack
-}
-
 // changesFolder reports whether a site could take part for the current or
 // parent folder: a dot segment, alone, between slashes of either kind, or
 // followed by a parameter as in "..;x". Control characters are refused too.

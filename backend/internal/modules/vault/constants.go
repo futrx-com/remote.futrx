@@ -69,11 +69,3 @@ const (
 	// itself to whoever prints it.
 	PlaceholderPrefix = "protected-by-remote-send-requests-to-"
 )
-
-// Services and endpoints of Git's smart HTTP protocol.
-const (
-	GitUploadPack  = "git-upload-pack"
-	GitReceivePack = "git-receive-pack"
-	// GitUsername is the username Git hosts take beside an access token.
-	GitUsername = "x-access-token"
-)

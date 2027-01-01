@@ -35,36 +35,3 @@ func TestQueriesThatMayChangeTheMethodOrPath(t *testing.T) {
 		}
 	}
 }
-
-func TestGitRequestsAreRecognized(t *testing.T) {
-	for _, tc := range []struct {
-		method, path, query string
-		want                bool
-	}{
-		{"GET", "/o/r.git/info/refs", "service=git-upload-pack", true},
-		{"GET", "/o/r/info/refs", "service=git-receive-pack", true},
-		{"POST", "/o/r.git/git-upload-pack", "", true},
-		{"POST", "/o/r.git/git-receive-pack", "", true},
-		{"GET", "/o/r.git/info/refs", "", false},
-		{"GET", "/o/r", "service=git-upload-pack", false},
-		{"DELETE", "/o/r.git/git-receive-pack", "", false},
-		{"POST", "/api/v4/projects", "", false},
-		{"POST", "", "", false},
-	} {
-		if got := vault.IsGitRequest(tc.method, tc.path, tc.query); got != tc.want {
-			t.Errorf("IsGitRequest(%s %s?%s) = %v, want %v", tc.method, tc.path, tc.query, got, tc.want)
-		}
-	}
-}
-
-func TestOnlySitesThatMayHostGitHaveRemotes(t *testing.T) {
-	for site, want := range map[string]bool{
-		"https://github.com": true, "https://gitlab.com/group": true, "https://git.example.com:8443": true,
-		"http://git.example.com": true,
-		"https://api.github.com": false, "https://api.hetzner.cloud/v1": false,
-	} {
-		if got := len(vault.Secret{BaseURL: site}.GitRemotes()) > 0; got != want {
-			t.Errorf("%s has Git remotes = %v, want %v", site, got, want)
-		}
-	}
-}

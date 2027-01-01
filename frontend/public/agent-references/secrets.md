@@ -25,7 +25,7 @@ curl "$SHOP_EMAIL_URL/api/login" --json "{\"email\":\"$SHOP_EMAIL\",\"password\"
 
 No list, as in a script? The gateway address of `API_KEY` is usually in `$API_KEY_URL`.
 
-Git, `hcloud` and `wrangler` usually work unchanged. If login fails, check the base URL. Direct calls bypass Remote. The placeholder `protected-by-remote-send-requests-to-API_KEY_URL` means use `$API_KEY_URL`.
+`hcloud` and `wrangler` usually work unchanged. If login fails, check the base URL. Direct calls bypass Remote. The placeholder `protected-by-remote-send-requests-to-API_KEY_URL` means use `$API_KEY_URL`.
 
 ## Ask for a key
 
@@ -33,7 +33,7 @@ Direct the user to **Project settings → Secrets → Add secret**. Never ask fo
 
 - **Name** — give the exact variable, e.g. `HCLOUD_TOKEN`.
 - **Value** — link to key creation and specify the minimum permissions.
-- **Site** — give the API base URL including any fixed path, e.g. `api.hetzner.cloud/v1`. For GitHub, use `github.com` for Git and `api.github.com` for API calls.
+- **Site** — give the API base URL including any fixed path, e.g. `api.hetzner.cloud/v1`.
 
 For SSH, database logins or local signing, request a test credential as a variable.
 
