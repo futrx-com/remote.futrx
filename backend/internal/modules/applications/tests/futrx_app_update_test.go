@@ -532,6 +532,15 @@ func TestUpdatesOnlyRemoveTheirOwnServices(t *testing.T) {
 		if restored, err := a.restore(); err != nil || !restored || a.unit("mine") != "mine" || !a.active("mine") || !a.active("helper") {
 			t.Fatalf("restore: %v %v, unit %q", restored, err, a.unit("mine"))
 		}
+		// The refused version is still the one on offer.
+		for name, act := range map[string]func() error{"stop": a.stop, "uninstall": a.remove} {
+			if err := act(); err != nil || a.unit("mine") != "mine" || !a.active("mine") || a.active("helper") || a.active("futrx-app-notes") {
+				t.Fatalf("%s: %v, unit %q", name, err, a.unit("mine"))
+			}
+		}
+		if a.unit("helper") != "" {
+			t.Fatal("uninstalling left the app's own service")
+		}
 	})
 	t.Run("two versions with one build", func(t *testing.T) {
 		a := setup(t)

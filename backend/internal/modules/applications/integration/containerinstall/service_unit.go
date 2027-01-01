@@ -87,12 +87,6 @@ func (u serviceUnits) start(ctx context.Context, spec service.InstallSpec) error
 	return nil
 }
 
-// disable stops the service that accompanies a FutrX app and keeps it from
-// starting with the container. Nothing runs in a container that is not running.
-func (u serviceUnits) disable(ctx context.Context, spec service.InstallSpec) error {
-	return u.disableUnit(ctx, spec.Instance.ContainerName, spec.Application.ServiceName())
-}
-
 // retire stops and removes the service an earlier version installed when the
 // current one has none or another. It may hold a port the new version needs.
 func (u serviceUnits) retire(ctx context.Context, spec service.InstallSpec) error {

@@ -266,8 +266,10 @@ func (in *Installer) Stop(ctx context.Context, spec service.InstallSpec) error {
 	}
 	if inst.FutrxAppBuild() != "" {
 		// Keep the files of a service the pending update drops. The next
-		// attempt may have to bring it back.
-		return errors.Join(in.futrxApps.stop(ctx, spec), in.units.disableUnit(ctx, inst.ContainerName, inst.ServiceName), in.units.disable(ctx, spec))
+		// attempt may have to bring it back. The service that update declares
+		// may belong to something else. If it was installed, the app's own
+		// stop knows it.
+		return errors.Join(in.futrxApps.stop(ctx, spec), in.units.disableUnit(ctx, inst.ContainerName, inst.ServiceName))
 	}
 	// A failed update can leave the service its new version dropped.
 	if err := in.units.retire(ctx, spec); err != nil {
@@ -310,6 +312,10 @@ func (in *Installer) Uninstall(ctx context.Context, spec service.InstallSpec) er
 	}
 	script, cleanup := in.catalog.UninstallScript(spec.Application.ID)
 	name := spec.Application.ServiceName()
+	if inst.FutrxAppBuild() != "" {
+		// As in Stop, a pending update may declare a service of something else.
+		name = inst.ServiceName
+	}
 	if inst.ContainerName == "" || (!cleanup && name == "" && spec.Application.Container == nil && inst.FutrxAppBuild() == "" && inst.ServiceName == "" && len(spec.Application.Skills) == 0 && !inst.ManagedSkills && inst.ContainerBuildVersion == "") {
 		return nil
 	}
