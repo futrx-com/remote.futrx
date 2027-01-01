@@ -51,6 +51,9 @@ the end-to-end design is in the
 - Packages and the marketplace: `Marketplace` lists the signed binary release
   index against what is installed; `ApplyMarketplace` downloads a release and
   stores it as a package, or retries the upgrades of the current version.
+  Package updates only reprovision ready project containers. They never start
+  a project or run its `setup.sh`. A project with failed setup is identified in
+  the update result. Deferred copies catch up after successful project startup.
   `RemovePackage` refuses a package still installed unless asked to uninstall
   its copies.
 - Backends: an application's Go backend runs as one child process per

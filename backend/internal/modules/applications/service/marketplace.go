@@ -84,7 +84,10 @@ func (m *marketplace) listings(ctx context.Context) ([]MarketplaceListing, error
 			}
 			row.Installed = true
 			if local.Version == row.Version && needsMarketplaceRetry(instance, local) {
-				row.Update = true
+				if ready, _ := m.upgrades.ready(ctx, instance); ready {
+					row.Update = true
+					break
+				}
 			}
 		}
 		list = append(list, row)
