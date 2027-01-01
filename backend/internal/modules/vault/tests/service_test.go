@@ -239,6 +239,7 @@ func TestAgentHeadersThatCouldChangeTheRequestAreDropped(t *testing.T) {
 			"Connection": "Authorization, X-Custom", "X-Custom": "1", "Accept-Encoding": "br",
 			"X-Http-Method-Override": "DELETE", "X-Forwarded-Host": "evil", "Sec-Ch-Ua": "x", "Accept": "text/plain",
 			"Range": "bytes=0-9", "If-Range": "x", "X-Original-Url": "/admin", "X-Rewrite-Url": "/admin", "X_http_method_override": "DELETE",
+			"Referer": "https://remote.test/vault-gateway/private", "Origin": "https://remote.test",
 		} {
 			r.Header.Set(name, value)
 		}
@@ -246,7 +247,8 @@ func TestAgentHeadersThatCouldChangeTheRequestAreDropped(t *testing.T) {
 		t.Fatal(err)
 	}
 	header := f.site.last(t).Header
-	if header.Get("Accept") != "text/plain" || header.Get("Authorization") != "Bearer "+secret || len(header) != 2 {
+	if header.Get("Accept") != "text/plain" || header.Get("Authorization") != "Bearer "+secret ||
+		header.Get("Referer") != "https://api.example.com/v1/" || len(header) != 3 {
 		t.Fatalf("site got headers %v", header)
 	}
 }
