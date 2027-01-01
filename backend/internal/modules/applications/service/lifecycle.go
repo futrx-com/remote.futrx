@@ -171,6 +171,11 @@ func (l *lifecycle) transitionLocked(
 		if err := prepareUpgradeTarget(ctx, &inst, l.projects); err != nil {
 			return View{}, applications.Instance{}, "", err
 		}
+		if inst.Scope == applications.ScopeProject && l.projects != nil {
+			if err := l.projects.EnsureRunning(ctx, inst.ProjectID); err != nil {
+				return View{}, applications.Instance{}, "", err
+			}
+		}
 	}
 	upgrading := target == applications.StatusRunning && needsUpgrade(inst, application)
 	if upgrading {

@@ -426,11 +426,11 @@ func (p *svcStaticProjects) ListProjectIDs(context.Context) ([]string, error) {
 type svcRunningProjects struct {
 	svcStaticProjects
 	up         map[string]bool
-	runningErr error
+	runningErr map[string]error
 }
 
 func (p *svcRunningProjects) Running(_ context.Context, projectID string) (bool, error) {
-	return p.up[projectID], p.runningErr
+	return p.up[projectID], p.runningErr[projectID]
 }
 
 // svcRecordingHost stands in for the process supervisor. Most tests here are

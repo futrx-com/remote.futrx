@@ -112,6 +112,31 @@ func (s *containerRuntime) stopping(id project.ID) {
 	}
 }
 
+// ReadyForApplicationUpgrade checks both setup and the actual container
+// without starting a project or executing its workspace setup script.
+func (s *containerRuntime) ReadyForApplicationUpgrade(ctx context.Context, id project.ID) (bool, error) {
+	if !project.ValidID(id) {
+		return false, project.ErrInvalidID
+	}
+	unlock, err := s.runState.lockContext(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	m, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if m.NeedsSetupRepair() {
+		return false, project.ErrSetupFailed
+	}
+	if m.Status != project.StatusRunning || s.containerLifecycle == nil {
+		return false, nil
+	}
+	state, err := s.containerLifecycle.State(ctx, m.ContainerName)
+	return state == project.ContainerStateRunning, err
+}
+
 // ClaimSetupRepair records admission before an agent can run. There is one
 // automatic attempt per failed container setup; explicit Start still retries
 // setup, and a later container replacement starts a new recovery opportunity.

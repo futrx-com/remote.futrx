@@ -3,11 +3,14 @@ package tests
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
 // svcMarketplaceService builds a service whose catalog is registry, whose
@@ -139,9 +142,19 @@ func TestSvcApplyMarketplaceUpdatesAnOlderRelease(t *testing.T) {
 	}
 	other := svcInstance("other-app", "", applications.StatusRunning)
 	store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning), other}}
+	store.byProject = map[string][]applications.Instance{
+		"ready":  {svcInstalledAt("ready", "ready", "1.0.0", applications.StatusRunning)},
+		"idle":   {svcInstalledAt("idle", "idle", "1.0.0", applications.StatusRunning)},
+		"broken": {svcInstalledAt("broken", "broken", "1.0.0", applications.StatusRunning)},
+	}
+	projects := &svcRunningProjects{
+		up:         map[string]bool{"ready": true},
+		runningErr: map[string]error{"broken": fmt.Errorf("%w: private output", project.ErrSetupFailed)},
+	}
 	installer := &svcFailingInstaller{}
 	marketplace := &svcMarketplace{entries: map[string]service.MarketplaceEntry{"db": svcRelease("db", "0.9.0", "1.0.0", "2.0.0")}}
-	s := svcMarketplaceService(registry, store, installer, catalog, marketplace)
+	s := service.New(registry, store, installer, projects, nil, service.WithPackageCatalog(catalog), service.WithMarketplace(marketplace))
+	defer s.Close()
 
 	pkg, err := svcApply(t, s, "db", "2.0.0")
 	if err != nil {
@@ -150,12 +163,29 @@ func TestSvcApplyMarketplaceUpdatesAnOlderRelease(t *testing.T) {
 	if len(catalog.uploads) != 1 || !slices.Equal(catalog.uploads[0].Predecessors, []string{"0.9.0", "1.0.0"}) {
 		t.Fatalf("upload = %+v", catalog.uploads)
 	}
-	if len(pkg.Upgraded) != 1 || pkg.Upgraded[0].InstanceID != "g1" || pkg.Upgraded[0].To != "2.0.0" {
+	if len(pkg.Upgraded) != 3 || pkg.Upgraded[0].InstanceID != "g1" || pkg.Upgraded[0].To != "2.0.0" {
 		t.Fatalf("upgraded = %+v", pkg.Upgraded)
 	}
-	if got := svcInstalledIDs(installer); !slices.Equal(got, []string{"g1"}) {
-		t.Fatalf("reinstalled %v", got)
+	if got := svcInstalledIDs(installer); !slices.Equal(got, []string{"g1", "ready"}) || len(projects.ensured) != 0 {
+		t.Fatalf("reinstalled %v, started projects %v", got, projects.ensured)
 	}
+
+	// A retry must leave both deferred copies intact until the project recovers.
+	retry, err := svcApply(t, s, "db", "2.0.0")
+	if err != nil || len(retry.Upgraded) != 1 || len(store.puts) != 2 || len(catalog.uploads) != 1 {
+		t.Fatalf("retry = %+v, writes = %+v, error = %v", retry, store.puts, err)
+	}
+	if msg := retry.Upgraded[0].Error; !strings.Contains(msg, "project-broken") || strings.Contains(msg, "private output") {
+		t.Fatalf("setup message = %q", msg)
+	}
+	if list, err := s.Marketplace(t.Context()); err != nil || len(list) != 1 || list[0].Update {
+		t.Fatalf("offered a retry for an unavailable project: %+v, %v", list, err)
+	}
+	s.ProjectReady(t.Context(), "broken", false)
+	svcEventually(t, func() bool {
+		inst, _, _ := store.Get(t.Context(), "broken")
+		return inst.ApplicationVersion == "2.0.0" && inst.Status == applications.StatusRunning
+	})
 }
 
 // Applying the release the catalog already serves downloads nothing: it
