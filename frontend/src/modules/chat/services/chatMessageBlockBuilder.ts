@@ -231,6 +231,10 @@ class ChatMessageBlockBuilder {
       if (part.kind === "collaboration" && part.status === "inProgress") {
         return { ...part, status: unfinishedCollaborationStatus };
       }
+      // The run that asked is gone, so nothing is left to receive an answer.
+      if (part.kind === "interaction" && part.status === "pending") {
+        return { ...part, status: "unanswered" };
+      }
       return part;
     });
     next[lastIndex] = { ...last, parts, isComplete: true };

@@ -22,6 +22,8 @@ export type AssistantMessagePart =
       input: Record<string, unknown>;
       interactionKind: string;
       supportsCancellation: boolean;
+      /** "pending", the outcome the provider reported, or "unanswered" when the
+       *  turn ended first. */
       status: string;
       /** What the user answered, per question id; secret answers are never recorded. */
       answers?: Record<string, string[]>;

@@ -2,7 +2,7 @@
 
 This page explains each tab in **Settings** and who can use it.
 
-To open Settings, select your email at the bottom of the sidebar, then select **Settings**. The tabs are grouped under **Preferences**, **Administration** and **Server**. Everyone can use the **Preferences** tabs and **Info**. The other tabs are for admins. Other users see a short note instead, and **Usage** is hidden from them.
+To open Settings, select your email at the bottom of the sidebar, then select **Settings**. The tabs are grouped under **Preferences**, **Administration** and **Server**. Everyone can use the **Preferences** tabs and **Info**. The other tabs are for admins, except **Your name** in **Users**. Other users see a short note instead, and **Usage** is hidden from them.
 
 Project settings, such as secrets and sharing, are separate. See [Projects](01-projects.md#open-project-settings).
 
@@ -10,7 +10,8 @@ Project settings, such as secrets and sharing, are separate. See [Projects](01-p
 
 ### Appearance
 
-Choose **System**, **Dark** or **Light**. **System** follows your device.
+- **Color theme:** choose **System**, **Dark** or **Light**. **System** follows your device.
+- **Text size:** choose **Small**, **Default** or **Large**. Each device keeps its own size.
 
 ### Notifications
 
@@ -43,6 +44,8 @@ See how many tokens and runs your server used. Choose a **Period** and **Group b
 Each project's **Info** tab also shows its usage this month.
 
 ### Users
+
+Under **Your name**, enter what people should see under your messages instead of your email, then select **Save**. Clear it to show your email again. Everyone can set their own name.
 
 People other than the admin sign in with Google. Set that up before you add anyone.
 

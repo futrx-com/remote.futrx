@@ -144,12 +144,13 @@ function useMarkdownRenderer() {
     useBidi();
   const { isMermaidLanguage } = useMermaidSupport();
   const { fileService } = useFile();
-  const { internalPathOpenUrl } = useWorkspaceLink();
+  const { internalPathOpenUrl, isSandboxLink } = useWorkspaceLink();
   const { findImageSyntaxAt } = useExtractImageSyntax();
   const { origin, endpoint } = useMobileRemote();
   const renderInline = createInlineRenderer({
     fileService,
     internalPathOpenUrl,
+    isSandboxLink,
     findImageSyntaxAt,
     hasLtrText,
     isRtlText,

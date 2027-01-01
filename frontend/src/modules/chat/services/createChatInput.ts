@@ -2,6 +2,10 @@ import type { ChatMeta, CreateChatInput } from "@/modules/chat/models/chat.ts";
 import type { AgentAuthProvider } from "@/core/models/auth.ts";
 import type { UserSettings } from "@/modules/settings/models/settings.ts";
 import {
+  chatPreferenceState,
+  type SavedChatPreferences,
+} from "@/modules/chat/services/chatPreferenceState.ts";
+import {
   resolveProviderAccountId,
   resolveRememberedAccountId,
 } from "@/core/services/harnessAccountSelectionService.ts";
@@ -25,12 +29,12 @@ type ChatPreferences = UserSettings["chat"];
  * absent key serialize differently once the payload reaches JSON.
  */
 export function createChatInput(
-  settings: Pick<UserSettings, "chat" | "projectChat">,
+  settings: SavedChatPreferences,
   projectId?: string,
   authProviders: readonly AgentAuthProvider[] = [],
   recentChats: readonly ChatMeta[] = [],
 ): CreateChatInput {
-  const saved = projectId ? settings.projectChat : settings.chat;
+  const saved = chatPreferenceState.defaultsFor(settings, projectId);
   const chat = usablePreferences(
     saved,
     !!projectId,

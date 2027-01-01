@@ -24,6 +24,7 @@ export function createInlineRenderer({
   splitBidiSegments,
   hasLtrText,
   internalPathOpenUrl,
+  isSandboxLink,
   absoluteUrl,
 }: {
   /** Native has no page origin, so server-relative links resolve against the server's. */
@@ -38,6 +39,7 @@ export function createInlineRenderer({
   internalPathOpenUrl: ReturnType<
     typeof useWorkspaceLink
   >["internalPathOpenUrl"];
+  isSandboxLink: ReturnType<typeof useWorkspaceLink>["isSandboxLink"];
 }) {
   function renderInline(
     text: string,
@@ -120,6 +122,11 @@ export function createInlineRenderer({
             index = found.end;
             continue;
           }
+          if (isSandboxLink(found.src)) {
+            plain += found.alt;
+            index = found.end;
+            continue;
+          }
         }
       }
 
@@ -129,7 +136,8 @@ export function createInlineRenderer({
         if (hrefStart >= 0 && text[hrefStart] === "(") {
           const hrefEnd = text.indexOf(")", hrefStart + 1);
           if (hrefEnd > hrefStart + 1) {
-            const href = safeHref(text.slice(hrefStart + 1, hrefEnd), context);
+            const target = text.slice(hrefStart + 1, hrefEnd);
+            const href = safeHref(target, context);
             if (href) {
               flush();
               const key = `${keyPrefix}-${nodes.length}`;
@@ -156,6 +164,11 @@ export function createInlineRenderer({
                   )}
                 </Span>,
               );
+              index = hrefEnd + 1;
+              continue;
+            }
+            if (isSandboxLink(target)) {
+              plain += text.slice(index + 1, labelEnd);
               index = hrefEnd + 1;
               continue;
             }

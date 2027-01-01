@@ -37,6 +37,7 @@ export function ProjectResourceLimits({
   const [memory, setMemory] = useState("");
   const [disk, setDisk] = useState("");
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
@@ -64,14 +65,21 @@ export function ProjectResourceLimits({
 
   const save = async (limits: ContainerLimits) => {
     setSaving(true);
+    setSaved(false);
     setError(undefined);
     try {
       await onSave(limits);
+      setSaved(true);
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
       setSaving(false);
     }
+  };
+
+  const edit = (set: (value: string) => void) => (value: string) => {
+    setSaved(false);
+    set(value);
   };
 
   const submit = (event: SyntheticEvent) => {
@@ -151,21 +159,21 @@ export function ProjectResourceLimits({
                 value={cpu}
                 placeholder={effective?.cpu || "Fleet default"}
                 hint="Whole number from 1–256"
-                onInput={setCPU}
+                onInput={edit(setCPU)}
               />
               <LimitInput
                 label="Memory"
                 value={memory}
                 placeholder={effective?.memory || "Fleet default"}
                 hint="For example 8GiB"
-                onInput={setMemory}
+                onInput={edit(setMemory)}
               />
               <LimitInput
                 label="Disk quota"
                 value={disk}
                 placeholder={effective?.disk || "No quota"}
                 hint="For example 40GiB"
-                onInput={setDisk}
+                onInput={edit(setDisk)}
               />
             </div>
 
@@ -185,7 +193,10 @@ export function ProjectResourceLimits({
               </div>
             )}
 
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+              <span role="status" className="text-[12.5px] text-accent-green">
+                {saved && "Limits saved"}
+              </span>
               <button
                 type="button"
                 onClick={reset}

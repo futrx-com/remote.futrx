@@ -173,6 +173,42 @@ func TestResourcesSetLimitsClearsContainerOverrides(t *testing.T) {
 	}
 }
 
+func TestResourcesSetLimitsAcceptsBlankFieldsWithoutOverrides(t *testing.T) {
+	failed := errors.New("exit status 1")
+	for name, responses := range map[string]map[string]resourcesFakeResponse{
+		"LXD 5.21": {
+			"config unset c1 limits.cpu":       {out: "Error: Can't unset key 'limits.cpu', it's not currently set", err: failed},
+			"config device unset c1 root size": {out: `Error: Device "root" from profile(s) ["default"] cannot be modified for individual instance "c1": Override device or modify profile instead`, err: failed},
+		},
+		"newer LXD": {
+			"config unset c1 limits.cpu":       {out: `Error: Cannot unset key "limits.cpu", it's not currently set`, err: failed},
+			"config device unset c1 root size": {out: "Error: Device doesn't exist", err: failed},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runner := &resourcesFakeRunner{responses: responses}
+			if err := resources.NewManager(runner).SetLimits(context.Background(), "c1", "", "8GiB", ""); err != nil {
+				t.Fatalf("SetLimits: %v", err)
+			}
+			if got := runner.called("config set"); !slices.Equal(got, []string{"config set c1 limits.memory 8GiB"}) {
+				t.Fatalf("a blank CPU must not stop the memory limit: got %v", got)
+			}
+		})
+	}
+}
+
+func TestResourcesSetLimitsReportsFailedClear(t *testing.T) {
+	for _, call := range []string{"config unset c1 limits.cpu", "config device unset c1 root size"} {
+		runner := &resourcesFakeRunner{responses: map[string]resourcesFakeResponse{
+			call: {out: "Error: permission denied", err: errors.New("exit status 1")},
+		}}
+		err := resources.NewManager(runner).SetLimits(context.Background(), "c1", "", "", "")
+		if err == nil || !strings.Contains(err.Error(), "permission denied") {
+			t.Fatalf("%s: SetLimits = %v, want the LXD error", call, err)
+		}
+	}
+}
+
 func TestResourcesEnsureRestoresPortIsolation(t *testing.T) {
 	responses := map[string]resourcesFakeResponse{
 		"profile show " + resources.ProfileName: {out: "name: " + resources.ProfileName},

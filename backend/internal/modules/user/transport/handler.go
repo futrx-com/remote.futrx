@@ -11,7 +11,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/user/service"
 )
 
-// Handler exposes admin-only CRUD for the users directory. Every route asks
+// Handler exposes admin-only CRUD for the users directory, and the display
+// names every signed-in user may read and set for themselves. Every admin route asks
 // the service whether the caller is an administrator before it reads the
 // request, so a registered non-admin who fishes for the URL hits a clean 403
 // (the broader API gate only checks that the caller is registered).
@@ -30,6 +31,11 @@ type roleRequest struct {
 	Role string `json:"role"`
 }
 
+// nameRequest is the PUT /api/me/name request body, and its answer.
+type nameRequest struct {
+	Name string `json:"name"`
+}
+
 // New returns a Handler for svc.
 func New(svc *service.Service) *Handler {
 	return &Handler{service: svc}
@@ -39,6 +45,8 @@ func New(svc *service.Service) *Handler {
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc(user.UsersRoute, h.handleCollection)
 	mux.HandleFunc(user.UserRoute, h.handleResource)
+	mux.HandleFunc(user.NamesRoute, h.handleNames)
+	mux.HandleFunc(user.OwnNameRoute, h.handleOwnName)
 }
 
 // handleCollection answers GET with every user and POST by inviting one.
@@ -153,14 +161,56 @@ func (h *Handler) handleResource(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// handleNames answers GET with the display names of the addresses in the
+// query, as an object keyed by email.
+func (h *Handler) handleNames(w http.ResponseWriter, r *http.Request) {
+	if _, ok := coretransport.RequireCaller(w, r); !ok {
+		return
+	}
+	if r.Method != http.MethodGet {
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	names, err := h.service.Names(r.Context(), r.URL.Query()[user.EmailParam])
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	coretransport.SendJSON(w, http.StatusOK, names)
+}
+
+// handleOwnName answers PUT by changing the caller's display name.
+func (h *Handler) handleOwnName(w http.ResponseWriter, r *http.Request) {
+	caller, ok := coretransport.RequireCaller(w, r)
+	if !ok {
+		return
+	}
+	if r.Method != http.MethodPut {
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body nameRequest
+	if err := coretransport.DecodeJSON(r, user.MaxRequestBytes, &body); err != nil {
+		coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	name, err := h.service.SetOwnName(r.Context(), caller, body.Name)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	coretransport.SendJSON(w, http.StatusOK, nameRequest{Name: name})
+}
+
 // sendError answers a failed service call: 403 for a caller who is not an
-// administrator, 400 for an invalid email or role, 404 for an unknown user,
+// administrator, 400 for an invalid email, role or name, 404 for an unknown user,
 // 409 when the change is refused, and 500 for anything else.
 func sendError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, user.ErrAdminRequired):
 		coretransport.SendErr(w, http.StatusForbidden, err.Error())
-	case errors.Is(err, user.ErrInvalidEmail), errors.Is(err, user.ErrInvalidRole):
+	case errors.Is(err, user.ErrInvalidEmail), errors.Is(err, user.ErrInvalidRole),
+		errors.Is(err, user.ErrInvalidName), errors.Is(err, user.ErrTooManyNames):
 		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, user.ErrNotFound):
 		coretransport.SendErr(w, http.StatusNotFound, err.Error())

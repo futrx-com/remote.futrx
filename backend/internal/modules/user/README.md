@@ -9,6 +9,9 @@ role.
   administrator added them. The base role is `admin` or empty; a user with the
   empty role gets their access from custom permission roles. The legacy
   `member` value is read and accepted as the empty role.
+- A user may choose a display name, which chats show instead of their email. Only
+  they can change it, and an empty name shows the email again. Any signed-in
+  user may look up the names of addresses they already know.
 - Emails are compared case-insensitively and stored lower-cased and trimmed.
 - The first administrator is the one added earliest; of administrators added
   at the same moment, the first by email.
@@ -25,7 +28,7 @@ role.
 - Removing a user first revokes the resources keyed by their identity
   through the `RemovalCleanup` the wiring passes in, and keeps the user when
   that fails, so a removal can be retried.
-- Invitations, role changes, and removals that reach the directory are
+- Invitations, role changes, name changes, and removals that reach the directory are
   audited, whether or not they succeed. Refusals of the caller, of an
   invitation without Google sign-in, and of the local administrator are not.
 
@@ -48,6 +51,8 @@ directory. A file that cannot be parsed is reported, never overwritten.
 | `POST` | `/api/admin/users` | Invite `{email, role}` |
 | `PUT` | `/api/admin/users/{email}/role` | Change the user's role to `{role}` |
 | `DELETE` | `/api/admin/users/{email}` | Remove the user; anything after the email is ignored |
+| `GET` | `/api/user-names?email=…` | The display names of up to 100 addresses, by email; addresses without one are left out |
+| `PUT` | `/api/me/name` | Change the caller's display name to `{name}` |
 
 Status codes: 401 without a session, 403 "admin only" for non-administrators
 (checked before anything else), 400 for invalid JSON, an invalid role or

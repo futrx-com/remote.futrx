@@ -72,6 +72,7 @@ func (h *Handler) callerKey(r *http.Request) (usersettings.Key, error) {
 func (h *Handler) sendError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, usersettings.ErrInvalidTheme),
+		errors.Is(err, usersettings.ErrInvalidProject),
 		errors.Is(err, usersettings.ErrInvalidChatProvider),
 		errors.Is(err, usersettings.ErrInvalidChatMode),
 		errors.Is(err, usersettings.ErrInvalidReasoningEffort),

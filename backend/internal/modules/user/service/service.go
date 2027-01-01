@@ -40,6 +40,7 @@ type Repository interface {
 	Add(ctx context.Context, u user.User) error
 	Remove(ctx context.Context, email string) error
 	SetRole(ctx context.Context, email string, role user.Role) error
+	SetName(ctx context.Context, email, name string) error
 	Count(ctx context.Context) (int, error)
 }
 
@@ -262,6 +263,52 @@ func (s *Service) SetRole(ctx context.Context, caller coreaccess.Caller, email s
 	updated, err := s.setRole(ctx, email, role)
 	s.record(ctx, coreaudit.ActionUserRoleChange, email, coreaudit.Meta{"role": string(role)}, err)
 	return updated, err
+}
+
+// SetOwnName changes what caller is shown as. An empty name shows them by
+// email again. It returns the name as stored.
+func (s *Service) SetOwnName(ctx context.Context, caller coreaccess.Caller, name string) (string, error) {
+	if s == nil || s.repo == nil {
+		return "", user.ErrNotFound
+	}
+	name, err := user.NormalizeName(name)
+	if err != nil {
+		return "", err
+	}
+	err = s.repo.SetName(ctx, caller.Email, name)
+	s.record(ctx, coreaudit.ActionUserNameChange, caller.Email, coreaudit.Meta{"name": name}, err)
+	if err != nil {
+		return "", err
+	}
+	return name, nil
+}
+
+// Names returns the display names of the users registered under emails, by
+// normalized email. Addresses without a name are left out, so any signed-in
+// user may ask: it only names people whose address they already know.
+func (s *Service) Names(ctx context.Context, emails []string) (map[string]string, error) {
+	if len(emails) > user.MaxNamesPerRequest {
+		return nil, user.ErrTooManyNames
+	}
+	names := make(map[string]string, len(emails))
+	if len(emails) == 0 {
+		return names, nil
+	}
+	users, err := s.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	stored := make(map[string]string, len(users))
+	for _, u := range users {
+		stored[u.Email] = u.Name
+	}
+	for _, email := range emails {
+		email = user.NormalizeEmail(email)
+		if name := stored[email]; name != "" {
+			names[email] = name
+		}
+	}
+	return names, nil
 }
 
 // Count returns the total number of registered users.

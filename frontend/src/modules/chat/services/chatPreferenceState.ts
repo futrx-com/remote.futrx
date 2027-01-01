@@ -4,7 +4,10 @@ import type {
   ResolvedChatMeta,
   SelectedSkill,
 } from "@/modules/chat/models/chat.ts";
-import type { ChatSettings } from "@/modules/settings/models/settings.ts";
+import type {
+  ChatSettings,
+  UserSettings,
+} from "@/modules/settings/models/settings.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 
 interface AgentSelection {
@@ -13,7 +16,22 @@ interface AgentSelection {
   model: string;
 }
 
+/** The saved preferences new chats start from. */
+export type SavedChatPreferences = Pick<
+  UserSettings,
+  "chat" | "projectChat" | "projectChats"
+>;
+
 class ChatPreferenceState {
+  /** What a chat starts with in this project, or on the host without one. */
+  defaultsFor(
+    settings: SavedChatPreferences,
+    projectId?: string,
+  ): ChatSettings {
+    if (!projectId) return settings.chat;
+    return settings.projectChats[projectId] ?? settings.projectChat;
+  }
+
   resolveMeta(
     chat: ChatMeta,
     loadedMeta: ChatMeta | null,

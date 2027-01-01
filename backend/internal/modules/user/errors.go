@@ -7,6 +7,10 @@ var (
 	ErrInvalidEmail = errors.New("invalid email")
 	// ErrInvalidRole means a role is neither admin nor empty.
 	ErrInvalidRole = errors.New("invalid role (must be admin or member)")
+	// ErrInvalidName means a display name is too long or does not print.
+	ErrInvalidName = errors.New("invalid name (use at most 80 printable characters)")
+	// ErrTooManyNames means one request asked for too many display names.
+	ErrTooManyNames = errors.New("too many emails in one request")
 	// ErrAlreadyExists means the address is already in the directory.
 	ErrAlreadyExists = errors.New("user already exists")
 	// ErrNotFound means the address is not in the directory.

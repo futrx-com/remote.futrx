@@ -13,6 +13,7 @@ const (
 	ActionUserInvite     = "user.invite"
 	ActionUserRemove     = "user.remove"
 	ActionUserRoleChange = "user.role-change"
+	ActionUserNameChange = "user.name-change"
 
 	ActionProjectCreate       = "project.create"
 	ActionProjectRename       = "project.rename"

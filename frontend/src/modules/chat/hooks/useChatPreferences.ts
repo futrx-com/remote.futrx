@@ -23,9 +23,7 @@ export function useChatPreferences({
   refreshMeta: () => Promise<void>;
 }) {
   const { settings, setChatSettings } = useUserSettingsContext();
-  const preferenceScope = chat.projectId ? "project" : "host";
-  const defaults =
-    preferenceScope === "project" ? settings.projectChat : settings.chat;
+  const defaults = chatPreferenceState.defaultsFor(settings, chat.projectId);
   const displayMeta = chatPreferenceState.resolveMeta(
     chat,
     loadedMeta,
@@ -56,7 +54,7 @@ export function useChatPreferences({
     );
     if (!change) return;
     metaActions.applyMeta(change.chat);
-    void setChatSettings(preferenceScope, change.settings);
+    void setChatSettings(chat.projectId, change.settings);
   }
 
   function selectSkill(skill: RegisteredSkill) {
@@ -94,27 +92,27 @@ export function useChatPreferences({
       ...(reasoningPreset ? { reasoningEffort: reasoningPreset } : {}),
     };
     metaActions.applyMeta(patch);
-    void setChatSettings(preferenceScope, patch);
+    void setChatSettings(chat.projectId, patch);
   }
 
   function changeReasoningEffort(reasoningEffort: ReasoningEffort) {
     metaActions.applyMeta({ reasoningEffort });
-    void setChatSettings(preferenceScope, { reasoningEffort });
+    void setChatSettings(chat.projectId, { reasoningEffort });
   }
 
   function changeServiceTier(serviceTier: ServiceTier) {
     metaActions.applyMeta({ serviceTier });
-    void setChatSettings(preferenceScope, { serviceTier });
+    void setChatSettings(chat.projectId, { serviceTier });
   }
 
   function changeApprovalPolicy(approvalPolicy: ApprovalPolicy) {
     metaActions.applyMeta({ approvalPolicy });
-    void setChatSettings(preferenceScope, { approvalPolicy });
+    void setChatSettings(chat.projectId, { approvalPolicy });
   }
 
   function changeSandboxPolicy(sandboxPolicy: SandboxPolicy) {
     metaActions.applyMeta({ sandboxPolicy });
-    void setChatSettings(preferenceScope, { sandboxPolicy });
+    void setChatSettings(chat.projectId, { sandboxPolicy });
   }
 
   return {

@@ -98,14 +98,14 @@ func (m *Manager) SetLimits(ctx context.Context, containerName, cpu, memory, dis
 			args = []string{"config", "unset", containerName, limit.key}
 		}
 		out, err := corelxd.RunWithTimeout(ctx, m.runner, queryTimeout, args...)
-		if err != nil {
+		if err != nil && (limit.value != "" || !noOverrideOutput(out+" "+err.Error())) {
 			return fmt.Errorf("%s: %w; output: %s", strings.Join(args, " "), err, out)
 		}
 	}
 
 	if disk == "" {
 		out, err := corelxd.RunWithTimeout(ctx, m.runner, queryTimeout, "config", "device", "unset", containerName, "root", "size")
-		if err != nil && !missingDeviceOutput(out+" "+err.Error()) {
+		if err != nil && !noOverrideOutput(out+" "+err.Error()) {
 			return fmt.Errorf("config device unset %s root size: %w; output: %s", containerName, err, out)
 		}
 		return nil
@@ -123,6 +123,16 @@ func (m *Manager) SetLimits(ctx context.Context, containerName, cpu, memory, dis
 		return fmt.Errorf("config device set %s root size: %w; output: %s", containerName, err, out)
 	}
 	return nil
+}
+
+// noOverrideOutput reports whether LXD refused to unset a limit because the
+// container has no override of its own: the key was never set, or the root disk
+// still comes from a profile. The limit is then already the inherited one.
+func noOverrideOutput(output string) bool {
+	lower := strings.ToLower(output)
+	return strings.Contains(lower, "not currently set") ||
+		strings.Contains(lower, "cannot be modified for individual instance") ||
+		missingDeviceOutput(output)
 }
 
 // missingDeviceOutput reports whether LXD output says a device or device key
