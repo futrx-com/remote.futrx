@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
@@ -18,6 +19,7 @@ type lifecycle struct {
 	backends  *backendRunner
 	events    *lifecycleEvents
 	agent     *agentRuntime
+	futrxApps *futrxApps
 }
 
 // setPort changes the external host port of an instance.
@@ -77,6 +79,12 @@ func (l *lifecycle) uninstallLocked(ctx context.Context, id string) (application
 	if err != nil {
 		return applications.Instance{}, err
 	}
+	if inst.FutrxAppBuild() != "" && inst.Status == applications.StatusRunning {
+		// Withdraw the address first. A failed removal leaves the copy stopped.
+		if err := l.inventory.saveStatus(ctx, &inst, applications.StatusStopped, ""); err != nil {
+			return applications.Instance{}, err
+		}
+	}
 	return inst, l.removeInstalled(ctx, application, inst)
 }
 
@@ -107,7 +115,7 @@ func (l *lifecycle) removeInstalled(ctx context.Context, application Application
 func (l *lifecycle) teardown(ctx context.Context, spec InstallSpec) error {
 	application, inst := spec.Application, spec.Instance
 	hasTarget := inst.ContainerName != "" && (inst.Scope == applications.ScopeGlobal || len(application.Skills) != 0)
-	if application.NeedsContainer() || inst.ContainerBuildVersion != "" || inst.ManagedSkills || hasTarget {
+	if application.NeedsContainer() || inst.ContainerBuildVersion != "" || inst.FutrxAppBuild() != "" || inst.ManagedSkills || inst.ServiceName != "" || hasTarget {
 		if l.installer == nil {
 			return applications.ErrUnavailable
 		}
@@ -124,6 +132,10 @@ func (l *lifecycle) transition(ctx context.Context, id string, target applicatio
 	defer unlock()
 	view, inst, previousStatus, err := l.transitionLocked(ctx, id, target)
 	if err != nil {
+		// A FutrX app is recorded as stopped before its server is.
+		if inst.ID != "" {
+			l.events.transition(ctx, inst, previousStatus, target)
+		}
 		return View{}, err
 	}
 	l.events.transition(ctx, inst, previousStatus, target)
@@ -167,6 +179,10 @@ func (l *lifecycle) transitionLocked(
 	if l.installer == nil {
 		return View{}, applications.Instance{}, "", applications.ErrUnavailable
 	}
+	if target == applications.StatusStopped && inst.FutrxAppBuild() != "" {
+		err := l.stopFutrxApp(ctx, application, &inst)
+		return l.inventory.view(inst), inst, previousStatus, err
+	}
 	if target == applications.StatusRunning {
 		if err := prepareUpgradeTarget(ctx, &inst, l.projects); err != nil {
 			return View{}, applications.Instance{}, "", err
@@ -178,13 +194,25 @@ func (l *lifecycle) transitionLocked(
 		}
 	}
 	upgrading := target == applications.StatusRunning && needsUpgrade(inst, application)
+	installed := inst.FutrxApp
 	if upgrading {
+		if err := l.futrxApps.assign(ctx, &inst, application); err != nil {
+			return View{}, applications.Instance{}, "", err
+		}
 		if err := reconcileInstanceEnv(application, &inst); err != nil {
 			_ = l.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
 			return View{}, applications.Instance{}, "", err
 		}
 	}
-	if err := l.moveContainer(ctx, InstallSpec{Application: application, Instance: inst}, target); err != nil {
+	message := ""
+	err = l.moveContainer(ctx, InstallSpec{Application: application, Instance: inst}, target)
+	if errors.Is(err, applications.ErrFutrxAppRestored) {
+		// The previous version runs, so the copy has started and still asks
+		// for the upgrade.
+		inst.FutrxApp, upgrading, message, err = installed, false, err.Error(), nil
+	}
+	if err != nil {
+		inst.FutrxApp = installed
 		_ = l.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
 		return View{}, applications.Instance{}, "", err
 	}
@@ -198,10 +226,30 @@ func (l *lifecycle) transitionLocked(
 		_ = l.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
 		return View{}, applications.Instance{}, "", err
 	}
-	if err := l.inventory.saveStatus(ctx, &inst, target, ""); err != nil {
+	if err := l.inventory.saveStatus(ctx, &inst, target, message); err != nil {
 		return View{}, applications.Instance{}, "", err
 	}
 	return l.inventory.view(inst), inst, previousStatus, nil
+}
+
+// stopFutrxApp records the stop before anything else, which closes the app's
+// address and keeps it closed across restarts. Only then does it stop the
+// backend and the server. A failure leaves the copy stopped with the reason,
+// and stopping it again retries.
+func (l *lifecycle) stopFutrxApp(ctx context.Context, application Application, inst *applications.Instance) error {
+	if err := l.inventory.saveStatus(ctx, inst, applications.StatusStopped, ""); err != nil {
+		return err
+	}
+	// The caller leaving must not interrupt a stop that is already recorded.
+	ctx = context.WithoutCancel(ctx)
+	err := errors.Join(
+		l.backends.move(ctx, application, *inst, applications.StatusStopped),
+		l.installer.Stop(ctx, InstallSpec{Application: application, Instance: *inst}),
+	)
+	if err != nil {
+		return errors.Join(err, l.inventory.saveStatus(ctx, inst, applications.StatusStopped, err.Error()))
+	}
+	return nil
 }
 
 // moveContainer applies the container transition before changing the backend

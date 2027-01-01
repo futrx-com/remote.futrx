@@ -78,6 +78,9 @@ func validateApplication(application Application) error {
 			return fmt.Errorf("web.port requires a project-scoped service and a non-privileged port")
 		}
 	}
+	if err := validateFutrxApp(application); err != nil {
+		return err
+	}
 	if application.Socket != nil {
 		if application.Socket.Port < 1024 || application.Socket.Port > 65535 ||
 			!webScopesReachProjects(application) || application.Service == nil {
@@ -99,6 +102,34 @@ func validateApplication(application Application) error {
 	}
 	if application.UI == nil && application.Backend == nil && !application.NeedsContainer() && len(application.Skills) == 0 {
 		return fmt.Errorf("application has no infra, backend, ui, or skills")
+	}
+	return nil
+}
+
+// validateFutrxApp checks the address and the capabilities a FutrX app can be
+// combined with.
+func validateFutrxApp(application Application) error {
+	app := application.FutrxApp
+	if app == nil {
+		return nil
+	}
+	if application.Web != nil {
+		return fmt.Errorf("use web or futrxApp, not both")
+	}
+	if !webScopesReachProjects(application) {
+		return fmt.Errorf("futrxApp requires the project scope")
+	}
+	if app.Subdomain != "" && !ValidWebSubdomain(app.Subdomain) {
+		return fmt.Errorf("futrxApp.subdomain must be a lowercase DNS label of at most 63 characters without consecutive hyphens (--)")
+	}
+	if app.Port != 0 && (app.Port < 1024 || app.Port > 65535) {
+		return fmt.Errorf("futrxApp.port must be a non-privileged port")
+	}
+	if app.Port != 0 && (app.Port == application.Port.Internal || (application.Socket != nil && app.Port == application.Socket.Port)) {
+		return fmt.Errorf("futrxApp.port %d is also used by the application's service", app.Port)
+	}
+	if strings.HasPrefix(application.ServiceName(), applications.FutrxAppServicePrefix) {
+		return fmt.Errorf("service.name cannot start with %q", applications.FutrxAppServicePrefix)
 	}
 	return nil
 }

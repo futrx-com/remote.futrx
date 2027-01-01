@@ -19,6 +19,12 @@ var (
 	// ErrInstallInProgress means an observed install of the same application
 	// in the same scope is still running.
 	ErrInstallInProgress = errors.New("applications: an installation is already running")
+	// ErrFutrxAppAddress means a FutrX app's subdomain or port is taken in
+	// the project.
+	ErrFutrxAppAddress = errors.New("applications: FutrX app address unavailable")
+	// ErrFutrxAppRestored means a new FutrX app version failed its checks and
+	// the previous one is running again.
+	ErrFutrxAppRestored = errors.New("applications: the new version did not start, so the previous one is running again")
 )
 
 // Package store errors.

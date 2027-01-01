@@ -77,11 +77,50 @@ export function hasAssignedConnection(
   );
 }
 
+// Whether this copy's installed version has a FutrX app, and so a log.
+export function hasFutrxApp(instance: AppInstance): boolean {
+  return !!instance.futrxApp?.build;
+}
+
+/**
+ * What a recorded problem means for a copy that is not a failed attempt. A
+ * FutrX app keeps running its previous version after a failed update, and is
+ * closed before its server is asked to stop.
+ */
+export function instanceProblem(
+  instance: AppInstance,
+): { message: string; retryStop: boolean } | null {
+  if (!instance.error) return null;
+  if (instance.status === "error")
+    return {
+      message:
+        "This attempt failed. Retry the installation or uninstall the failed attempt.",
+      retryStop: false,
+    };
+  if (!hasFutrxApp(instance)) return null;
+  return instance.status === "stopped"
+    ? {
+        message:
+          "The app is closed, but Remote could not confirm that it stopped running.",
+        retryStop: true,
+      }
+    : {
+        message:
+          "The last update did not start, so the previous version is still running.",
+        retryStop: false,
+      };
+}
+
 // The line shown in place of the port row for an application that has no port.
 export function instanceSummary(
   application: AppApplication | undefined,
   running: boolean,
 ): string {
+  if (application?.futrxApp) {
+    return running
+      ? "Runs in the project container. Open app opens it in a new tab."
+      : "Not running. Start it to open it again.";
+  }
   if (
     application &&
     hasContainer(application) &&
@@ -157,7 +196,11 @@ export function uninstallConsequence(
     : managed
       ? ""
       : " Installed packages and data stay in the project container.";
-  return `“${instance.name}” will be uninstalled from the project container.${managed}${cleanup}${port}`;
+  const saved =
+    hasFutrxApp(instance) && !application?.uninstall
+      ? " What you saved in the app stays in the project workspace."
+      : "";
+  return `“${instance.name}” will be uninstalled from the project container.${managed}${cleanup}${saved}${port}`;
 }
 
 /**

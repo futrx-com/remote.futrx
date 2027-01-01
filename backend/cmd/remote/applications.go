@@ -2,7 +2,9 @@ package main
 
 import (
 	"net/http"
+	"net/url"
 
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/backendhost"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications/integration/marketplace"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
@@ -20,6 +22,26 @@ func newApplicationRoutes(deps httpDependencies, identify func(http.Handler) htt
 		web.Identify = identify
 	}
 	return applicationstransport.New(deps.Services.Applications).WithWeb(web)
+}
+
+// applicationLaunchURL names application origins the way the web gateway
+// serves them, under the host and scheme of baseURL.
+func applicationLaunchURL(baseURL string) applicationsservice.LaunchURL {
+	base, err := url.Parse(baseURL)
+	return func(projectSlug, subdomain string) string {
+		if err != nil {
+			return ""
+		}
+		host := coretransport.ApplicationHost(projectSlug, subdomain, base.Hostname())
+		if host == "" {
+			return ""
+		}
+		scheme := "https"
+		if base.Scheme == "http" {
+			scheme = "http"
+		}
+		return scheme + "://" + host + "/"
+	}
 }
 
 // newAgentApplicationRoutes returns the routes agents call applications

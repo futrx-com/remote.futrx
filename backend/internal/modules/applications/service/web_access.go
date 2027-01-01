@@ -41,20 +41,9 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 	if !ok {
 		return applications.ErrNotFound
 	}
-	builtin := instance.ApplicationID == "code-server" || instance.ApplicationID == "terminal" || instance.ApplicationID == "file-manager"
-	var declared Application
-	gated := false
-	if !builtin {
-		// An installation whose application the catalog cannot name may be one
-		// whose permissions were just removed; admitting it would fail open.
-		if s.registry == nil {
-			return applications.ErrNotFound
-		}
-		application, found := s.registry.Get(instance.ApplicationID)
-		if !found {
-			return applications.ErrNotFound
-		}
-		declared, gated = application, s.permissions.gates(application, instance)
+	builtin, gated, declared, err := s.classify(instance)
+	if err != nil {
+		return err
 	}
 	if s.audit != nil && (builtin || gated) {
 		event := coreaudit.ActionWorkspaceApplicationOpen
@@ -76,6 +65,39 @@ func (s *webAccess) require(ctx context.Context, instanceID string) (resultErr e
 			s.audit.Record(ctx, entry)
 		}()
 	}
+	return s.decide(ctx, instance, declared, gated)
+}
+
+// check is require for an installation already at hand, without recording an
+// attempt to open it. It decides which ones a caller is offered.
+func (s *webAccess) check(ctx context.Context, instance applications.Instance) error {
+	_, gated, declared, err := s.classify(instance)
+	if err != nil {
+		return err
+	}
+	return s.decide(ctx, instance, declared, gated)
+}
+
+// classify tells which rule guards an installation: a workspace permission for
+// the builtin tools, or the permissions its application declares.
+func (s *webAccess) classify(instance applications.Instance) (builtin, gated bool, declared Application, err error) {
+	if instance.ApplicationID == "code-server" || instance.ApplicationID == "terminal" || instance.ApplicationID == "file-manager" {
+		return true, false, Application{}, nil
+	}
+	// An installation whose application the catalog cannot name may be one
+	// whose permissions were just removed; admitting it would fail open.
+	if s.registry == nil {
+		return false, false, Application{}, applications.ErrNotFound
+	}
+	application, found := s.registry.Get(instance.ApplicationID)
+	if !found {
+		return false, false, Application{}, applications.ErrNotFound
+	}
+	return false, s.permissions.gates(application, instance), application, nil
+}
+
+// decide applies the rule classify found.
+func (s *webAccess) decide(ctx context.Context, instance applications.Instance, declared Application, gated bool) error {
 	switch instance.ApplicationID {
 	case "code-server":
 		if instance.Scope != applications.ScopeProject {

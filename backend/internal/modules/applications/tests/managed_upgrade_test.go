@@ -55,7 +55,9 @@ func (r *managedRunner) RunStdin(ctx context.Context, input io.Reader, args ...s
 	if i < 0 || len(args) < i+3 || args[i+1] != "bash" {
 		return "", fmt.Errorf("unexpected command %v", args)
 	}
-	paths := strings.NewReplacer("/usr/local/lib/remote", r.root+"/receipts", "/usr/local/bin", r.root+"/bin", "/workspace/.agents", r.root+"/.agents")
+	paths := strings.NewReplacer("/usr/local/lib/remote", r.root+"/receipts", "/usr/local/bin", r.root+"/bin", "/workspace/.agents", r.root+"/.agents",
+		applications.FutrxAppReleaseRoot, r.root+"/releases", applications.FutrxAppDataRoot, r.root+"/data", applications.FutrxAppSecretsFile, r.root+"/workspace/.env",
+		applications.ServiceUnitRoot, r.root+"/units", applications.WorkspaceIdleRoot, r.root+"/idle")
 	argv := slices.Clone(args[i+2:])
 	for j, arg := range argv {
 		argv[j] = paths.Replace(arg)

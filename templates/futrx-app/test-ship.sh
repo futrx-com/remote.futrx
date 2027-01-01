@@ -52,4 +52,16 @@ cp "$work/app.json" app.json
 ./app ship
 test "$(readlink bin/live)" != "$original"
 curl -fsS "$url/build.txt" | cmp - frontend/dist/build.txt
-echo "Deployment and recovery passed."
+
+# A packaged app is checked and built here, and run by Remote.
+node "$work/kit/new-app.mjs" "Packed" --package --folder "$work/remote-app/futrx-app"
+cd "$work/remote-app/futrx-app"
+test ! -e .git
+./app ship
+test -x bin/app
+test -s frontend/dist/build.txt
+if ./app install > "$work/log" 2>&1; then
+  echo "A packaged app must not install itself." >&2
+  exit 1
+fi
+echo "Deployment, recovery and packaging passed."

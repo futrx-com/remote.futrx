@@ -11,6 +11,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/git"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/gotool"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/host"
+	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/installation"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/release"
 	"github.com/futrx-com/remote.futrx.com/cmd/infra/internal/updatestatus"
 )
@@ -42,6 +43,9 @@ type workspaceUpgrade struct {
 	progressFile string
 	// selectedRef is the ref the update selected, if any.
 	selectedRef string
+	// unitPaths are the backend's unit files, canonical first, read for the
+	// public address installed FutrX apps are served under.
+	unitPaths []string
 	// dryRun shows the plan without changing anything.
 	dryRun bool
 	// rebake rebuilds the base image first.
@@ -125,6 +129,10 @@ func newWorkspaceUpgrade(r host.Runner, console host.Console, checkout, dataDir 
 		maintenance:  updatestatus.Maintenance{Path: envOr(filepath.Join(dataDir, "self-update", "maintenance.json"), "FUTRX_MAINTENANCE_FILE")},
 		progressFile: os.Getenv(updatestatus.ProgressPathVariable),
 		rebake:       true,
+		unitPaths: []string{
+			filepath.Join(systemdUnitDir, defaultServiceName),
+			filepath.Join(systemdUnitDir, legacyServiceName),
+		},
 	}
 }
 
@@ -232,7 +240,11 @@ func (u workspaceUpgrade) replaceContainers(ctx context.Context) error {
 		}
 		args = append(args, "--", migrate, "--target-version="+u.targetVersion)
 	}
-	if err := u.module().Run(ctx, "./cmd/upgrade-workspaces", args, "DATA_DIR="+u.dataDir); err != nil {
+	env := []string{"DATA_DIR=" + u.dataDir}
+	if hostname, ok := installation.HostnameFromUnits(u.unitPaths...); ok {
+		env = append(env, "BASE_URL=https://"+hostname)
+	}
+	if err := u.module().Run(ctx, "./cmd/upgrade-workspaces", args, env...); err != nil {
 		return err
 	}
 	u.console.OK("workspace lifecycle convergence complete")

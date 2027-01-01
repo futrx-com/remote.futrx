@@ -19,6 +19,10 @@ func cloneApplication(application Application) Application {
 		web := *application.Web
 		cloned.Web = &web
 	}
+	if application.FutrxApp != nil {
+		futrxApp := *application.FutrxApp
+		cloned.FutrxApp = &futrxApp
+	}
 	if application.Socket != nil {
 		socket := *application.Socket
 		cloned.Socket = &socket

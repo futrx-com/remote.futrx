@@ -41,6 +41,8 @@ type Application struct {
 	// the target container.
 	Service *ApplicationService `json:"service,omitempty"`
 	Web     *ApplicationWeb     `json:"web,omitempty"`
+	// FutrxApp opts into a FutrX app that Remote packages, runs and opens.
+	FutrxApp *ApplicationFutrxApp `json:"futrxApp,omitempty"`
 	// Socket declares the service port Remote relays browser WebSockets to.
 	Socket *ApplicationSocket `json:"socket,omitempty"`
 	// Preinstall runs before managed container commands and custom
@@ -218,6 +220,16 @@ type ApplicationWeb struct {
 	Subdomain string `json:"subdomain,omitempty"`
 }
 
+// ApplicationFutrxApp opts a project application into a FutrX app. Remote runs
+// one server per installed copy and gives it its own address. Empty values let
+// Remote choose, and every copy then keeps the address it was given.
+type ApplicationFutrxApp struct {
+	Subdomain string `json:"subdomain,omitempty"`
+	Port      int    `json:"port,omitempty"`
+	// Build identifies the packaged files. A manifest cannot set it.
+	Build string `json:"build,omitempty"`
+}
+
 // ApplicationSource identifies the catalog layer that supplied the entry. The
 // manifest cannot set it.
 type ApplicationSource string
@@ -256,9 +268,9 @@ type ApplicationBackend struct {
 type BackendAccess string
 
 // NeedsContainer reports whether this application has a declarative service,
-// custom infrastructure, or a managed container program to provision.
+// custom infrastructure, a managed container program or a FutrX app to provision.
 func (application Application) NeedsContainer() bool {
-	return application.Install != "" || application.Container != nil || application.Service != nil
+	return application.Install != "" || application.Container != nil || application.Service != nil || application.FutrxApp != nil
 }
 
 // ServiceName returns the declared systemd unit name, or empty when the
@@ -280,6 +292,14 @@ func (application Application) containerBuildVersion() string {
 	return application.Container.BuildVersion
 }
 
+// futrxAppBuild returns the packaged FutrX app build, or empty without one.
+func (application Application) futrxAppBuild() string {
+	if application.FutrxApp == nil {
+		return ""
+	}
+	return application.FutrxApp.Build
+}
+
 // NeedsPort reports whether this application exposes its provisioned component.
 func (application Application) NeedsPort() bool {
 	return application.NeedsContainer() && application.Port.Internal > 0
@@ -289,6 +309,13 @@ func (application Application) NeedsPort() bool {
 // clients do not have to duplicate the inference rules.
 func (application Application) MarshalJSON() ([]byte, error) {
 	type wire Application // sheds this method, so encoding does not recurse
+	// Older clients know only web applications.
+	if application.FutrxApp != nil {
+		application.Web = &ApplicationWeb{Port: application.FutrxApp.Port, Subdomain: application.FutrxApp.Subdomain}
+		if application.Web.Subdomain == "" {
+			application.Web.Subdomain = futrxAppLabel(application.ID, applications.MaxWebLabelBytes)
+		}
+	}
 	return json.Marshal(struct {
 		wire
 		NeedsContainer bool `json:"needsContainer"`

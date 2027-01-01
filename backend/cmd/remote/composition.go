@@ -474,7 +474,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 					return true
 				}
 			}
-			return false
+			return applicationsService != nil && applicationsService.UsesFutrxAppPort(ctx, port)
 		}),
 	)
 	if err != nil {
@@ -501,6 +501,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			applicationsservice.WithAudit(auditLog),
 			applicationsservice.WithPermissionRegistry(deps.ApplicationPermissions),
 			applicationsservice.WithAuthorizer(permissionService),
+			applicationsservice.WithLaunchURL(applicationLaunchURL(deps.AuthBaseURL)),
 			applicationsMarketplace(),
 		}
 		if authService != nil {

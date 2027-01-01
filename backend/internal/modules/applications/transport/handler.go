@@ -436,6 +436,17 @@ func (h *Handler) instanceAction(w http.ResponseWriter, r *http.Request, id, act
 			return
 		}
 		coretransport.SendJSON(w, http.StatusOK, creds)
+	case "logs":
+		if r.Method != http.MethodGet {
+			coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		logs, err := h.service.FutrxAppLogs(r.Context(), id)
+		if err != nil {
+			sendAppError(w, err)
+			return
+		}
+		coretransport.SendJSON(w, http.StatusOK, map[string]string{"logs": logs})
 	case "start":
 		h.lifecycle(w, r, func() (service.View, error) { return h.service.Start(r.Context(), id) })
 	case "stop":
@@ -560,6 +571,7 @@ func sendAppError(w http.ResponseWriter, err error) {
 		coretransport.SendErr(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, applications.ErrAlreadyInstalled),
 		errors.Is(err, applications.ErrInstallInProgress),
+		errors.Is(err, applications.ErrFutrxAppAddress),
 		errors.Is(err, applications.ErrInvalidState),
 		errors.Is(err, applications.ErrNotRunning),
 		errors.Is(err, applications.ErrPackageInUse),

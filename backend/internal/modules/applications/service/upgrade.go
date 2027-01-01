@@ -19,6 +19,7 @@ type upgrader struct {
 	installer Installer
 	projects  ProjectContainers
 	backends  *backendRunner
+	futrxApps *futrxApps
 }
 
 // An instance records the manifest version and, for managed container
@@ -102,7 +103,7 @@ func (u *upgrader) instance(
 		outcome.Error = err.Error()
 		// A canceled upgrade retains its previous version for the next pass.
 		if ctx.Err() == nil {
-			_ = u.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
+			_ = u.inventory.saveStatus(ctx, &inst, statusAfterFailure(err), err.Error())
 		}
 	}
 	return outcome, true
@@ -123,13 +124,13 @@ func (u *upgrader) ready(ctx context.Context, inst applications.Instance) (bool,
 // Include previous installations that still have managed files to retire.
 func needsUpgrade(inst applications.Instance, application Application) bool {
 	return needsProvisioning(inst, application) && (inst.ApplicationVersion != application.Version ||
-		inst.ContainerBuildVersion != application.containerBuildVersion())
+		inst.ContainerBuildVersion != application.containerBuildVersion() || inst.FutrxAppBuild() != application.futrxAppBuild())
 }
 
-// needsProvisioning includes releases that drop their final command or
-// project skill. Those instances still need a last cleanup pass.
+// needsProvisioning includes releases that drop their service, final command
+// or project skill. Those instances still need a last cleanup pass.
 func needsProvisioning(inst applications.Instance, app Application) bool {
-	return app.NeedsContainer() || inst.ContainerBuildVersion != "" ||
+	return app.NeedsContainer() || inst.ContainerBuildVersion != "" || inst.FutrxAppBuild() != "" || inst.ServiceName != "" ||
 		(inst.Scope == applications.ScopeProject && (len(app.Skills) != 0 || inst.ManagedSkills))
 }
 
@@ -139,7 +140,25 @@ func recordProvisioning(inst *applications.Instance, app Application) {
 	inst.RecoveryPending = false
 	inst.ApplicationVersion = app.Version
 	inst.ContainerBuildVersion = app.containerBuildVersion()
+	inst.ServiceName = app.ServiceName()
 	inst.ManagedSkills = inst.Scope == applications.ScopeProject && len(app.Skills) != 0
+	if inst.FutrxApp != nil || app.FutrxApp != nil {
+		var installed applications.FutrxAppInstance
+		if inst.FutrxApp != nil {
+			installed = *inst.FutrxApp
+		}
+		installed.Build = app.futrxAppBuild()
+		inst.FutrxApp = &installed
+	}
+}
+
+// statusAfterFailure keeps a copy running when its update failed but the
+// previous version was put back.
+func statusAfterFailure(err error) applications.InstanceStatus {
+	if errors.Is(err, applications.ErrFutrxAppRestored) {
+		return applications.StatusRunning
+	}
+	return applications.StatusError
 }
 
 // prepareUpgradeTarget resolves the target when a formerly host-only
@@ -190,7 +209,13 @@ func (u *upgrader) reinstall(ctx context.Context, application Application, inst 
 	if err := u.backends.stop(ctx, application, *inst); err != nil {
 		return err
 	}
+	installed := inst.FutrxApp
+	if err := u.futrxApps.assign(ctx, inst, application); err != nil {
+		return err
+	}
 	if err := u.installer.Install(ctx, InstallSpec{Application: application, Instance: *inst}); err != nil {
+		// The previous release, when it still runs, runs at its own address.
+		inst.FutrxApp = installed
 		return err
 	}
 	recordProvisioning(inst, application)

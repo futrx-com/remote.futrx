@@ -154,9 +154,32 @@ Declare `"uninstall": "infra/uninstall.sh"` explicitly. Review requires one when
 
 When Remote replaces a project's container (for example, on a workspace upgrade), it reinstalls every running copy. Stopped copies stay stopped. Only the project workspace survives, so keep durable data there or in `DataDir`.
 
+## FutrX apps
+
+A FutrX app is a complete web app with a Go server, Preact screens and SQLite. People can install it on their phone or desktop. Add `"futrxApp": {}` to `application.json` and run `tools/dev check`. The first run creates a starter in `futrx-app/`. Later runs keep your files. Read its `AGENTS.md` before you edit it.
+
+It can be your whole app or work beside a host backend. Each has its own job:
+
+| | FutrX app | Host backend |
+| --- | --- | --- |
+| Runs | In the project container | On the Remote server |
+| Serves | Its own address | Panels, events and agent tools in Remote |
+| Keeps data in | `/workspace/.futrx-apps/<app-id>` | `DataDir` |
+
+- **Address.** Remote picks the subdomain and an internal port. They stay the same across updates, stops and container replacements. In Go, read the address from `app.json`, which Remote fills in.
+- **Access.** Remote checks sign-in and project access on every request. Don't add your own sign-in.
+- **Start and stop.** systemd restarts a crashed or hanging server. **Stop** closes the address, then stops the server. It stays stopped after a restart or update until someone selects **Start**.
+- **Updates.** Remote opens a new version only after it answers `/healthz` and `/build.txt`. If it doesn't, the previous version runs again. Database migrations aren't undone, so keep them compatible with the previous version.
+- **Logs.** Open **App log** under **Applications → Installed** in the project's settings.
+- **Uninstall.** Removes the server, its address and its files. The data folder stays in the project. Say so in your README.
+
+Don't use `./app ship` or `./app install` here. Those are for FutrX apps made without the SDK.
+
+If your app had a `service` and a `web` block before, replace `web` with `futrxApp` and keep its `subdomain` and `port`. Remove the `service` if the new server replaces it, and Remote stops and deletes the old one during the update. If you keep the service, move it to another port or a Unix socket.
+
 ## Web routes
 
-An app installed in a project can serve its own web UI. Declare a service that listens on `0.0.0.0`, and a `web` block:
+For a new web app, use a [FutrX app](#futrx-apps). Use a web route for a server you run yourself. Declare a service that listens on `0.0.0.0`, and a `web` block:
 
 ```json
 "web": { "port": 8400, "subdomain": "editor" }

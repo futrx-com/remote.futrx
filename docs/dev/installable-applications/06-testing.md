@@ -85,6 +85,8 @@ go test .
 | `port and healthcheck require a container capability` | A port or healthcheck without a service, command or install script | Add one, or remove the port |
 | `backend: … go.mod is not supported` | Module files in `backend/` | Delete `go.mod`, `go.sum` and `go.work`. Remote generates the module |
 | `backend: … contains no package main source` | No `package main` in the `backend/` root | Put `main.go` at `backend/main.go` |
+| `read futrx-app/app.json: … file does not exist` | `futrxApp` is set but the source is missing | Run `tools/dev check` to create the starter |
+| `applications: the new version did not start` | The FutrX app didn't answer with the new build | Open **App log**, fix the cause and update again |
 | Install fails and the row shows script output | `install.sh` exited non-zero | Fix the script and select **Retry**, which also proves it is idempotent |
 | `backend x reports contract version N, this server speaks M` | Built against another SDK version | Update the pinned SDK and rebuild |
 | `backend did not request application runtime events` (or `agent runtime`) | Publishers or agent turns with `rpc.Serve` | Use `rpc.ServeWithRuntime` |

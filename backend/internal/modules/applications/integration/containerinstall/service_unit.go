@@ -75,16 +75,59 @@ func (u serviceUnits) start(ctx context.Context, spec service.InstallSpec) error
 	if name == "" {
 		return nil
 	}
-	out, err := u.cli.exec(ctx, spec.Instance.ContainerName, nil, applications.ContainerControlTimeout, "systemctl", "start", name)
+	command := []string{"systemctl", "start", name}
+	if spec.Application.FutrxApp != nil {
+		// Stopping disabled it, so that it stays stopped after a restart.
+		command = []string{"systemctl", "enable", "--now", name}
+	}
+	out, err := u.cli.exec(ctx, spec.Instance.ContainerName, nil, applications.ContainerControlTimeout, command...)
 	if err != nil {
 		return fmt.Errorf("start %s in %s: %w; output: %s", name, spec.Instance.ContainerName, err, tail(out))
 	}
 	return nil
 }
 
+// disable stops the service that accompanies a FutrX app and keeps it from
+// starting with the container. Nothing runs in a container that is not running.
+func (u serviceUnits) disable(ctx context.Context, spec service.InstallSpec) error {
+	return u.disableUnit(ctx, spec.Instance.ContainerName, spec.Application.ServiceName())
+}
+
+// retire stops and removes the service an earlier version installed when the
+// current one has none or another. It may hold a port the new version needs.
+func (u serviceUnits) retire(ctx context.Context, spec service.InstallSpec) error {
+	name := spec.Instance.ServiceName
+	if name == "" || name == spec.Application.ServiceName() {
+		return nil
+	}
+	state, err := u.cli.state(ctx, spec.Instance.ContainerName)
+	if err != nil || state != "running" {
+		return err
+	}
+	if err := u.disableUnit(ctx, spec.Instance.ContainerName, name); err != nil {
+		return err
+	}
+	return u.removeFiles(ctx, spec.Instance.ContainerName, name)
+}
+
+// disableUnit stops a unit that Remote wrote and keeps it from starting again.
+func (u serviceUnits) disableUnit(ctx context.Context, container, name string) error {
+	if name == "" {
+		return nil
+	}
+	if state, err := u.cli.state(ctx, container); err != nil || state != "running" {
+		return err
+	}
+	out, err := u.cli.exec(ctx, container, nil, applications.ContainerControlTimeout,
+		"sh", "-ec", `if [ -e "$1" ]; then systemctl disable --now "$2"; fi`, "disable-service", serviceUnitPath(name), name)
+	if err != nil {
+		return fmt.Errorf("stop %s in %s: %w; output: %s", name, container, err, tail(out))
+	}
+	return nil
+}
+
 // removeFiles deletes only files managed by the unit publisher.
-func (u serviceUnits) removeFiles(ctx context.Context, spec service.InstallSpec) error {
-	name := spec.Application.ServiceName()
+func (u serviceUnits) removeFiles(ctx context.Context, container, name string) error {
 	if name == "" {
 		return nil
 	}
@@ -94,7 +137,7 @@ func (u serviceUnits) removeFiles(ctx context.Context, spec service.InstallSpec)
 		{"sh", "-ec", `if [ -d "$1" ]; then rmdir --ignore-fail-on-non-empty -- "$1"; fi`, "remove-service-dir", dir},
 		{"systemctl", "daemon-reload"},
 	} {
-		if _, err := u.cli.exec(ctx, spec.Instance.ContainerName, nil, applications.ContainerControlTimeout, cmd...); err != nil {
+		if _, err := u.cli.exec(ctx, container, nil, applications.ContainerControlTimeout, cmd...); err != nil {
 			return fmt.Errorf("remove service %s: %w", name, err)
 		}
 	}
