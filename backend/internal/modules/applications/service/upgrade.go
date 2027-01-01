@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -85,24 +86,16 @@ func (u *upgrader) instance(
 		From:       inst.ApplicationVersion,
 		To:         application.Version,
 	}
-	// Package updates never start projects. ProjectReady reconciles a deferred
-	// copy on the next successful start, using its previous status and version.
-	if inst.Scope == applications.ScopeProject && u.projects != nil {
-		ready, checkErr := u.projects.ReadyForUpgrade(ctx, inst.ProjectID)
-		if errors.Is(checkErr, project.ErrSetupFailed) {
-			name := inst.ContainerName
-			if name == "" {
-				name = inst.ProjectID
-			}
-			outcome.Error = fmt.Sprintf("Update pending for project %s. Fix /workspace/setup.sh and start the project to finish the update.", name)
-			return outcome, true
-		}
-		if checkErr == nil && !ready {
-			return UpgradeOutcome{}, false
-		}
-		err = checkErr
+	// ProjectReady handles deferred copies after startup or setup repair.
+	ready, err := u.ready(ctx, inst)
+	if errors.Is(err, project.ErrSetupFailed) {
+		outcome.Error = fmt.Sprintf("Update pending for project %s until /workspace/setup.sh succeeds.", cmp.Or(inst.ContainerName, inst.ProjectID))
+		return outcome, true
 	}
 	if err == nil {
+		if !ready {
+			return UpgradeOutcome{}, false
+		}
 		err = u.reinstall(ctx, application, &inst)
 	}
 	if err != nil {
@@ -113,6 +106,14 @@ func (u *upgrader) instance(
 		}
 	}
 	return outcome, true
+}
+
+// ready checks project readiness for upgrades and Marketplace retries.
+func (u *upgrader) ready(ctx context.Context, inst applications.Instance) (bool, error) {
+	if projects, ok := u.projects.(RunningProjects); ok && inst.Scope == applications.ScopeProject {
+		return projects.Running(ctx, inst.ProjectID)
+	}
+	return true, nil
 }
 
 // needsUpgrade reports whether an instance's container side was provisioned by
@@ -217,13 +218,8 @@ func (u *upgrader) outdated(ctx context.Context, globalsOnly bool) []UpgradeOutc
 		if snapshot.Status == applications.StatusStopped {
 			continue
 		}
-		if snapshot.Scope == applications.ScopeProject {
-			if running == nil {
-				continue
-			}
-			if up, err := running.Running(ctx, snapshot.ProjectID); err != nil || !up {
-				continue
-			}
+		if snapshot.Scope == applications.ScopeProject && running == nil {
+			continue
 		}
 		if outcome, upgraded := u.instance(ctx, snapshot.ApplicationID, snapshot.ID); upgraded {
 			logUpgrade(outcome)

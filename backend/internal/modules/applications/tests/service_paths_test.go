@@ -326,7 +326,7 @@ func TestUpgradeFailuresAreReported(t *testing.T) {
 		{"new required input", svcContainerApplication(func(a *service.Application) { a.Env = []service.EnvVar{{Key: "TOKEN", Required: true}} }),
 			&svcFailingInstaller{}, nil, nil, applications.ScopeGlobal},
 		{"project readiness check fails", svcContainerApplication(nil), &svcFailingInstaller{},
-			&svcRunningProjects{readyErr: map[string]error{"p1": svcPathsErr}, up: map[string]bool{"p1": true}}, nil, applications.ScopeProject},
+			&svcRunningProjects{runningErr: map[string]error{"p1": svcPathsErr}}, nil, applications.ScopeProject},
 		{"backend does not stop", svcContainerApplication(func(a *service.Application) { a.Backend = &service.ApplicationBackend{} }),
 			&svcFailingInstaller{}, nil, &svcRecordingHost{stopErr: svcPathsErr}, applications.ScopeGlobal},
 		{"install fails", svcContainerApplication(nil), &svcFailingInstaller{installErr: svcPathsErr}, nil, nil, applications.ScopeGlobal},

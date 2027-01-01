@@ -422,24 +422,15 @@ func (p *svcStaticProjects) ListProjectIDs(context.Context) ([]string, error) {
 	return p.projectIDs, p.listErr
 }
 
-func (p *svcStaticProjects) ReadyForUpgrade(context.Context, string) (bool, error) {
-	return true, nil
-}
-
 // svcRunningProjects reports which project containers are up.
 type svcRunningProjects struct {
 	svcStaticProjects
 	up         map[string]bool
-	runningErr error
-	readyErr   map[string]error
+	runningErr map[string]error
 }
 
 func (p *svcRunningProjects) Running(_ context.Context, projectID string) (bool, error) {
-	return p.up[projectID], p.runningErr
-}
-
-func (p *svcRunningProjects) ReadyForUpgrade(_ context.Context, projectID string) (bool, error) {
-	return p.up[projectID], p.readyErr[projectID]
+	return p.up[projectID], p.runningErr[projectID]
 }
 
 // svcRecordingHost stands in for the process supervisor. Most tests here are

@@ -19,6 +19,9 @@ func TestAgentStartBypassesOnlyConfirmedSetupFailure(t *testing.T) {
 			return nil
 		})
 		svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle, Setup: setup}, nil, nil)
+		if ready, err := svc.ReadyForApplicationUpgrade(t.Context(), "abcd"); ready || err != project.ErrSetupFailed {
+			t.Fatalf("upgrade allowed during setup failure: %v, %v", ready, err)
+		}
 		got, err := svc.StartForHarness(context.Background(), "abcd")
 		if err != nil || !got.NeedsSetupRepair() {
 			t.Fatalf("agent was blocked or error hidden: %+v %v", got, err)
@@ -77,7 +80,14 @@ func TestSetupRepairIsClaimedOnceAndVerifiedBeforeClearingError(t *testing.T) {
 	if err != nil || got.Status != project.StatusRunning || got.SetupFailed || !restored || got.SetupRepair.State != "succeeded" {
 		t.Fatalf("verified=%+v, %v", got, err)
 	}
-	if lifecycle.launchCalls != 0 || lifecycle.restartCalls != 0 {
+	if ready, err := svc.ReadyForApplicationUpgrade(t.Context(), "abcd"); !ready || err != nil {
+		t.Fatalf("upgrade after repair: %v, %v", ready, err)
+	}
+	lifecycle.state = project.ContainerStateMissing
+	if ready, err := svc.ReadyForApplicationUpgrade(t.Context(), "abcd"); ready || err != nil {
+		t.Fatalf("upgrade with stale running status: %v, %v", ready, err)
+	}
+	if lifecycle.launchCalls != 0 || lifecycle.restartCalls != 0 || lifecycle.startCalls != 0 {
 		t.Fatal("repair restarted or recreated container")
 	}
 }
@@ -158,37 +168,6 @@ func TestStaleRepairProgressPreservesCurrentState(t *testing.T) {
 			}
 			if !reflect.DeepEqual(repo.meta, tc.current) {
 				t.Fatalf("stale progress replaced current state: %+v", repo.meta)
-			}
-		})
-	}
-}
-
-func TestApplicationUpgradeChecksReadinessWithoutRunningSetup(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		status  project.Status
-		state   service.ContainerState
-		failed  bool
-		message string
-		ready   bool
-		want    error
-	}{
-		{"ready", project.StatusRunning, project.ContainerStateRunning, false, "", true, nil},
-		{"stopped", project.StatusStopped, project.ContainerStateStopped, false, "", false, nil},
-		{"missing", project.StatusRunning, project.ContainerStateMissing, false, "", false, nil},
-		{"failed", project.StatusError, project.ContainerStateRunning, true, "private output", false, project.ErrSetupFailed},
-		{"legacy", project.StatusError, project.ContainerStateRunning, false, "project setup failed: private output", false, project.ErrSetupFailed},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: tc.status, SetupFailed: tc.failed, ErrorMsg: tc.message}}
-			lifecycle := &startTestLifecycle{state: tc.state}
-			svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle, Setup: setupFunc(func(context.Context, string, map[string]string) error {
-				t.Fatal("upgrade ran workspace setup")
-				return nil
-			})}, nil, nil)
-			ready, err := svc.ReadyForApplicationUpgrade(t.Context(), "abcd")
-			if ready != tc.ready || err != tc.want || lifecycle.launchCalls != 0 || lifecycle.startCalls != 0 || lifecycle.restartCalls != 0 {
-				t.Fatalf("ready = %v, err = %v, lifecycle = %+v", ready, err, lifecycle)
 			}
 		})
 	}

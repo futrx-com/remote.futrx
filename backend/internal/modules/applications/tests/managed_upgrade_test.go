@@ -31,11 +31,6 @@ func (missingProjectContainers) EnsureRunning(context.Context, string) error {
 	return project.ErrNotFound
 }
 
-// ReadyForUpgrade reports the missing project.
-func (missingProjectContainers) ReadyForUpgrade(context.Context, string) (bool, error) {
-	return false, project.ErrNotFound
-}
-
 // ListProjectIDs returns no projects after deletion.
 func (missingProjectContainers) ListProjectIDs(context.Context) ([]string, error) {
 	return nil, nil

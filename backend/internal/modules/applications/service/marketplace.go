@@ -84,15 +84,10 @@ func (m *marketplace) listings(ctx context.Context) ([]MarketplaceListing, error
 			}
 			row.Installed = true
 			if local.Version == row.Version && needsMarketplaceRetry(instance, local) {
-				// Deferred copies catch up on project start. Offer a retry only
-				// when there is a copy the administrator can update now.
-				if running, ok := m.upgrades.projects.(RunningProjects); ok && instance.Scope == applications.ScopeProject {
-					if up, err := running.Running(ctx, instance.ProjectID); err == nil && !up {
-						continue
-					}
+				if ready, _ := m.upgrades.ready(ctx, instance); ready {
+					row.Update = true
+					break
 				}
-				row.Update = true
-				break
 			}
 		}
 		list = append(list, row)
