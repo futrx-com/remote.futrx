@@ -29,6 +29,8 @@ type Service struct {
 	projects  Projects
 	workspace *workspaceaccessservice.Service
 	shares    Shares
+	// applications is nil without installed applications.
+	applications Applications
 }
 
 // Sessions is what the check needs from sign-in: the platform's base URL, the
@@ -60,6 +62,13 @@ type Shares interface {
 	Allows(ctx context.Context, slug string, port int, id projectshare.ID) bool
 }
 
+// Applications checks the caller carried by ctx against the installed
+// applications that answer on port in a project. A refusal is a
+// previewaccess.ErrApplicationDenied.
+type Applications interface {
+	AuthorizePort(ctx context.Context, projectID string, port int) error
+}
+
 // Option configures an optional collaborator.
 type Option func(*Service)
 
@@ -84,6 +93,12 @@ func WithWorkspaceAccess(workspace *workspaceaccessservice.Service) Option {
 // Without it preview hosts need a session.
 func WithShares(shares Shares) Option {
 	return func(s *Service) { s.shares = shares }
+}
+
+// WithApplications applies the permissions of an installed application to the
+// preview address of its port. Without it project membership is enough.
+func WithApplications(applications Applications) Option {
+	return func(s *Service) { s.applications = applications }
 }
 
 // BaseURL returns the platform's base URL.
@@ -157,13 +172,35 @@ func (s *Service) AllowsSharePass(ctx context.Context, cookieValue, slug string,
 
 // AuthorizeSession checks the session in sessionCookie for slug's port, or
 // for the main application when slug is empty. A workspace tool port also
-// needs the tool's permission; a refusal by that policy is marked with
+// needs the tool's permission, and the port of an installed application what
+// that application requires. A refusal by the workspace policy is marked with
 // previewaccess.ErrWorkspaceDenied.
 func (s *Service) AuthorizeSession(ctx context.Context, sessionCookie, slug string, port int) error {
 	if capability := capabilityFor(port); capability != "" {
 		return classifyAccessError(s.verifyWorkspace(ctx, sessionCookie, slug, capability))
 	}
-	return classifyAccessError(s.verify(ctx, sessionCookie, slug))
+	if err := s.verify(ctx, sessionCookie, slug); err != nil {
+		return classifyAccessError(err)
+	}
+	if slug == "" || s.projects == nil || s.applications == nil {
+		return nil
+	}
+	return s.verifyApplication(ctx, sessionCookie, slug, port)
+}
+
+// verifyApplication applies what the application on port requires to a caller
+// that verify admitted to the project.
+func (s *Service) verifyApplication(ctx context.Context, sessionCookie, slug string, port int) error {
+	session, err := s.sessions.CurrentSession(ctx, sessionCookie)
+	if err != nil || session == nil {
+		return previewaccess.ErrAuthenticationRequired
+	}
+	project, err := s.projects.GetBySlug(ctx, slug)
+	if err != nil {
+		return previewaccess.ErrProjectNotFound
+	}
+	ctx = coreaccess.ContextWithActor(ctx, coreaccess.UserActor(session.Email))
+	return s.applications.AuthorizePort(ctx, string(project.ID), port)
 }
 
 // verify requires a valid session in sessionCookie. For a projectSlug the

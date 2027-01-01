@@ -1,3 +1,4 @@
+import type { LimitResetGuide } from "@/core/models/auth.ts";
 import type { QuotaWindowKind } from "@/modules/usage/models/agentQuota.ts";
 
 export type QuotaTone = "ok" | "warn" | "spent" | "unknown";
@@ -43,9 +44,12 @@ export interface PlanQuotaAccount {
   windows: PlanQuotaWindow[];
 }
 
-/** One provider and those of its accounts that have reported a window. */
+/** One provider and those of its accounts that have reported a window, or whose
+ *  limit resets can be seen here or at the provider. */
 export interface PlanQuotaProvider {
   provider: string;
   label: string;
   accounts: PlanQuotaAccount[];
+  /** What the provider says about its limit resets. */
+  limitResetGuide?: LimitResetGuide;
 }

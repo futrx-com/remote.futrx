@@ -1,11 +1,13 @@
 # Sets up Go. Read by ./app. All apps in /workspace share one copy, which survives when the container is replaced.
+# On a computer without that folder, the copy is in the home folder.
 GO_VERSION=1.27.5
 # Checksums from go.dev/dl.
 case "$(uname -m)" in
   aarch64 | arm64) GO_ARCH=arm64 GO_CHECKSUM=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb ;;
   *) GO_ARCH=amd64 GO_CHECKSUM=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 ;;
 esac
-TOOLS="${FUTRX_TOOLS:-/workspace/.tools}"
+if [ -w /workspace ]; then TOOLS=/workspace/.tools; else TOOLS="$HOME/.cache/futrx-tools"; fi
+TOOLS="${FUTRX_TOOLS:-$TOOLS}"
 GO_HOME="$TOOLS/go-$GO_VERSION"
 
 if [ ! -x "$GO_HOME/bin/go" ]; then

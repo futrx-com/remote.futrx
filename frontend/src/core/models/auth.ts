@@ -52,6 +52,14 @@ export interface AgentPairing {
   vendor: string;
 }
 
+/** What to know about the usage-limit resets a provider gives its plans. It has
+ *  a link when they are used at the provider instead of in Remote. */
+export interface LimitResetGuide {
+  note: string;
+  url?: string;
+  label?: string;
+}
+
 /** The paired harnesses of one CLI family, in catalog order. */
 export interface PairedHarnessFamily {
   family: string;
@@ -65,6 +73,7 @@ export interface AgentAuthProvider {
   default?: boolean;
   executionScopes: Array<"host" | "project">;
   pairing?: AgentPairing;
+  limitResetGuide?: LimitResetGuide;
   authentication: {
     mode: AgentAuthMode;
     instructions?: string;

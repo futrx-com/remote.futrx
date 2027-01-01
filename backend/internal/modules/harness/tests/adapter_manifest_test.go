@@ -133,8 +133,18 @@ func TestAdapterManifestValidateReportsEveryProblem(t *testing.T) {
 		edit func(*adapter.Manifest)
 		want string
 	}{
-		"bad id":             {func(m *adapter.Manifest) { m.ID = "Acme CLI" }, `ID "Acme CLI"`},
-		"no label":           {func(m *adapter.Manifest) { m.Label = " " }, "Label is required"},
+		"bad id":   {func(m *adapter.Manifest) { m.ID = "Acme CLI" }, `ID "Acme CLI"`},
+		"no label": {func(m *adapter.Manifest) { m.Label = " " }, "Label is required"},
+		"reset guide without a note": {func(m *adapter.Manifest) {
+			m.LimitResetGuide = &adapter.LimitResetGuide{URL: "https://acme.example/usage", Label: "Check"}
+		}, "LimitResetGuide needs a Note"},
+		"reset guide without a link": {func(m *adapter.Manifest) {
+			m.LimitResetGuide = &adapter.LimitResetGuide{Note: "Used elsewhere."}
+		}, "LimitResetGuide.URL"},
+		"reset guide with a link for resets used here": {func(m *adapter.Manifest) {
+			m.Features.Platform.Quota, m.Features.Platform.LimitResets = true, true
+			m.LimitResetGuide = &adapter.LimitResetGuide{Note: "Used here.", URL: "https://acme.example/usage", Label: "Check"}
+		}, "LimitResetGuide has a link"},
 		"no scope":           {func(m *adapter.Manifest) { m.Scopes = nil }, "at least one scope"},
 		"unknown scope":      {func(m *adapter.Manifest) { m.Scopes = []adapter.Scope{"cloud"} }, `unknown scope "cloud"`},
 		"binary path":        {func(m *adapter.Manifest) { m.Install.Binary = "/usr/bin/acme" }, "plain command name"},

@@ -145,6 +145,13 @@ const (
 	genericFailureMessage   = "Claude returned an error"
 )
 
+// Where a Claude plan's limit resets are used.
+const (
+	limitResetNote  = "Use limit resets on claude.ai, signed in with this account."
+	limitResetURL   = "https://claude.ai/settings/usage"
+	limitResetLabel = "Check for resets"
+)
+
 // claudeAIAuthMethod is how `claude auth status` names a subscription login.
 const claudeAIAuthMethod = "claude.ai"
 

@@ -54,7 +54,7 @@ export function useMobileChatAgent({
     if (message) onError(Error(message));
   }, [registry.error, error]);
 
-  const defaults = projectId ? settings.projectChat : settings.chat;
+  const defaults = chatPreferenceState.defaultsFor(settings, projectId);
   const draft = createChatInput(settings, projectId, auth.providers);
   const current = chat
     ? chatPreferenceState.resolveMeta(chat, loadedMeta, defaults)
@@ -123,7 +123,7 @@ export function useMobileChatAgent({
     if (change)
       await Promise.all([
         chat ? patchChat(change.chat, chat.id) : undefined,
-        setChatSettings(projectId ? "project" : "host", change.settings),
+        setChatSettings(projectId, change.settings),
       ]);
     return true;
   }
@@ -140,7 +140,7 @@ export function useMobileChatAgent({
   async function changeExecution(patch: ExecutionPatch) {
     await Promise.all([
       chat ? patchChat(patch, chat.id) : undefined,
-      setChatSettings(projectId ? "project" : "host", patch),
+      setChatSettings(projectId, patch),
     ]);
   }
   function setting<T extends string>(

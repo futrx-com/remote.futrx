@@ -410,7 +410,8 @@ func glmChina() Vendor {
 			FastModel: "glm-5.3-flash",
 			Env:       []string{"API_TIMEOUT_MS=3000000", "CLAUDE_CODE_AUTO_COMPACT_WINDOW=512000"},
 		},
-		Responses: &Responses{BaseURL: "https://open.bigmodel.cn/api/v1"},
+		Responses:       &Responses{BaseURL: "https://open.bigmodel.cn/api/v1"},
+		LimitResetGuide: glmResetCards(glmChinaResetCardsURL),
 	}
 }
 

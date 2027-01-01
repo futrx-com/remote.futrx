@@ -63,15 +63,11 @@ export function InteractionCard({
             questions={resolvedQuestions}
             answers={part.answers}
             note={
-              part.status === "answered"
-                ? undefined
-                : `Request ${humanStatus(part.status)}.`
+              part.status === "answered" ? undefined : outcomeNote(part.status)
             }
           />
         ) : part.status !== "pending" ? (
-          <p className="text-[12px] text-ink-300">
-            Request {humanStatus(part.status)}.
-          </p>
+          <p className="text-[12px] text-ink-300">{outcomeNote(part.status)}</p>
         ) : part.interactionKind === "user_input" ? (
           <UserInputInteractionForm
             input={part.input}
@@ -112,6 +108,8 @@ export function InteractionCard({
   );
 }
 
-function humanStatus(status: string): string {
-  return status.replaceAll("_", " ");
+function outcomeNote(status: string): string {
+  if (status === "unanswered")
+    return "The agent stopped before this was answered. Send a message to continue.";
+  return `Request ${status.replaceAll("_", " ")}.`;
 }

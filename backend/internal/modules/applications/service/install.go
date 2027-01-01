@@ -23,6 +23,7 @@ type provisioner struct {
 	backends  *backendRunner
 	lifecycle *lifecycle
 	events    *lifecycleEvents
+	futrxApps *futrxApps
 	// slots serializes installs of one application in one scope.
 	slots instanceLockSet
 }
@@ -156,6 +157,10 @@ func (p *provisioner) instance(ctx context.Context, req InstallRequest, applicat
 				return View{}, err
 			}
 		}
+	}
+
+	if err := p.futrxApps.assign(ctx, &inst, application); err != nil {
+		return View{}, err
 	}
 
 	// Persist as "installing" first so a crash mid-install is recoverable.

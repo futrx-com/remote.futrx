@@ -88,6 +88,9 @@ export function AppearanceSettings({
           {error}
         </Span>
       )}
+      <Span className="px-4 pb-4 text-[12.5px] leading-snug text-ink-300">
+        Text size follows your phone’s own text size setting.
+      </Span>
     </Div>
   );
 }

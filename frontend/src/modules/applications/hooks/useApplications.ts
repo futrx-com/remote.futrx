@@ -58,6 +58,8 @@ export interface ApplicationsController {
   setPort: (appId: string, port: number) => Promise<void>;
   uninstall: (appId: string) => Promise<void>;
   credentials: (appId: string) => Promise<AppCredentials>;
+  /** The newest log lines of an installed FutrX app. */
+  logs: (appId: string) => Promise<string>;
 }
 
 // backend bindings differ only by scope; the UI logic below is shared.
@@ -70,6 +72,8 @@ interface Bindings {
   setPort: (appId: string, port: number) => Promise<AppInstance>;
   uninstall: (appId: string) => Promise<unknown>;
   credentials: (appId: string) => Promise<AppCredentials>;
+  /** Only project copies have a FutrX app. */
+  logs?: (appId: string) => Promise<{ logs: string }>;
 }
 
 /**
@@ -289,10 +293,17 @@ function useApplicationsCore({
   const stop = useCallback(
     async (appId: string) => {
       if (!bindings) return;
-      upsert(await bindings.stop(appId));
-      notifySettled();
+      try {
+        upsert(await bindings.stop(appId));
+      } catch (error) {
+        // A FutrX app is closed even when its server could not be stopped.
+        await reload();
+        throw error;
+      } finally {
+        notifySettled();
+      }
     },
-    [bindings, upsert, notifySettled],
+    [bindings, upsert, notifySettled, reload],
   );
 
   const setPort = useCallback(
@@ -306,11 +317,18 @@ function useApplicationsCore({
   const uninstall = useCallback(
     async (appId: string) => {
       if (!bindings) return;
-      await bindings.uninstall(appId);
-      setInstances((current) => current.filter((x) => x.id !== appId));
-      notifySettled();
+      try {
+        await bindings.uninstall(appId);
+        setInstances((current) => current.filter((x) => x.id !== appId));
+      } catch (error) {
+        // A FutrX app is closed even when it could not be removed.
+        await reload();
+        throw error;
+      } finally {
+        notifySettled();
+      }
     },
-    [bindings, notifySettled],
+    [bindings, notifySettled, reload],
   );
 
   const credentials = useCallback(
@@ -318,6 +336,14 @@ function useApplicationsCore({
       if (!bindings)
         return Promise.reject(new Error("applications unavailable"));
       return bindings.credentials(appId);
+    },
+    [bindings],
+  );
+
+  const logs = useCallback(
+    async (appId: string) => {
+      if (!bindings?.logs) throw new Error("This application has no log.");
+      return (await bindings.logs(appId)).logs;
     },
     [bindings],
   );
@@ -354,6 +380,7 @@ function useApplicationsCore({
     setPort,
     uninstall,
     credentials,
+    logs,
   };
 }
 
@@ -432,6 +459,8 @@ export function useProjectApplications({
               projectApplicationsService.uninstallApplication(id, appId),
             credentials: (appId) =>
               projectApplicationsService.applicationCredentials(id, appId),
+            logs: (appId) =>
+              projectApplicationsService.applicationLogs(id, appId),
           }
         : null,
     [id],

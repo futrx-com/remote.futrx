@@ -39,6 +39,13 @@ type QuotaWindow = harness.QuotaWindow
 // module root because storage writes it.
 type Quota = harness.Quota
 
+// PlanLimits is one login's answer about its plan: the windows in effect, and
+// the resets saved up on it, nil when the CLI does not report them.
+type PlanLimits struct {
+	Windows []Quota
+	Resets  *LimitResets
+}
+
 // PlanUsageReader is an optional provider capability: asking the vendor for
 // every account's plan limits on demand, the way the CLI's own usage screen
 // does, instead of waiting for a run to mention them.
@@ -54,5 +61,6 @@ type PlanUsageReader interface {
 type AccountPlanUsage struct {
 	AccountID string
 	Windows   []Quota
+	Resets    *LimitResets
 	Err       error
 }

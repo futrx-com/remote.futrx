@@ -179,7 +179,7 @@ func TestValidateRejectsBadApplications(t *testing.T) {
 				Environment: []service.ServiceEnvironment{{Key: "TOKEN_B64", FromEnv: "TOKEN", Encoding: "base64"}},
 			}
 		}, "references undeclared env"},
-		{"no capabilities", func(i *service.Application) { i.Install = ""; i.Port = service.Port{} }, "application has no infra, backend, ui, or skills"},
+		{"no capabilities", func(i *service.Application) { i.Install = ""; i.Port = service.Port{} }, "application has no infra, backend, futrxApp, ui, or skills"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			application := base()

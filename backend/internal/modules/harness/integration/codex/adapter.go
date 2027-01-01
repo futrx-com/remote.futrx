@@ -19,8 +19,8 @@ import (
 // Adapter is Codex's RemoteHarnessAdapter, which runs turns through
 // `codex app-server`; its ContextExporter for handoffs; its Preparer,
 // which refuses a login that is an API key; its QuotaReader for plan
-// limits; its CredentialChecker for the
-// sign-in status; its AccountKeeper for saved accounts; and its
+// limits; its LimitResetter for the resets saved up on a plan; its
+// CredentialChecker for the sign-in status; its AccountKeeper for saved accounts; and its
 // HistoryImporter.
 type Adapter struct{}
 
@@ -31,6 +31,7 @@ var (
 	_ adapter.ContextExporter      = Adapter{}
 	_ adapter.Preparer             = Adapter{}
 	_ adapter.QuotaReader          = Adapter{}
+	_ adapter.LimitResetter        = Adapter{}
 	_ adapter.CredentialChecker    = Adapter{}
 	_ adapter.AccountKeeper        = Adapter{}
 	_ adapter.HistoryImporter      = Adapter{}
@@ -99,11 +100,26 @@ func (Adapter) Prepare(ctx context.Context, run adapter.Run, login adapter.Login
 
 // ReadQuota asks the app server for the login's plan limits, as Codex's
 // /status does; no turn is started, so a read spends none of the plan.
-func (Adapter) ReadQuota(ctx context.Context, login adapter.Login) ([]service.Quota, error) {
+func (a Adapter) ReadQuota(ctx context.Context, login adapter.Login) ([]service.Quota, error) {
+	limits, err := a.ReadPlanLimits(ctx, login)
+	return limits.Windows, err
+}
+
+// ReadPlanLimits asks the app server for the login's plan limits and the
+// resets saved up on the plan.
+func (Adapter) ReadPlanLimits(ctx context.Context, login adapter.Login) (service.PlanLimits, error) {
 	if login.Machine == nil {
-		return nil, ErrNoMachine
+		return service.PlanLimits{}, ErrNoMachine
 	}
-	return readQuota(ctx, login.Machine)
+	return readPlanLimits(ctx, login.Machine)
+}
+
+// UseLimitReset asks the app server to use one of the plan's resets.
+func (Adapter) UseLimitReset(ctx context.Context, login adapter.Login, request service.LimitResetRequest) (service.LimitResetOutcome, error) {
+	if login.Machine == nil {
+		return "", ErrNoMachine
+	}
+	return useLimitReset(ctx, login.Machine, request)
 }
 
 // CheckLogin reports whether the login's auth.json is a usable ChatGPT

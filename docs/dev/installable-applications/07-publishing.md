@@ -75,7 +75,7 @@ Keep existing permission and event names compatible across updates.
 
 ## Package reference
 
-- Each archive includes `application.json` and at least one static Linux executable in `bin/host` or `bin/container/`. It can include UI files, scripts and skills. Keep backend source out of the ZIP.
+- Each archive includes `application.json` and at least one static Linux executable: `bin/host`, `bin/futrx-app` or a command in `bin/container/`. It can include UI files, scripts and skills. A FutrX app adds `futrx-app/app.json` and `futrx-app/frontend/dist/`. Keep source, dependencies and `.data` out of the ZIP.
 - Remote verifies the signed catalog and archive hashes for Marketplace packages. It checks IDs, versions, architecture and file paths. A rejected package leaves the previous version intact.
 - Limits are 64 MiB compressed, 192 MiB unpacked and 8,192 files. Use regular files without symlinks.
 - Admins can read or change Developer Mode with `GET` or `PUT /api/applications/developer` and upload a ZIP with `POST /api/applications/developer/upload` as `application/zip`.

@@ -29,8 +29,10 @@ func (r *directoryTestRepo) Get(_ context.Context, email string) (*user.User, er
 	return &u, nil
 }
 
-func (r *directoryTestRepo) Add(context.Context, user.User) error { return nil }
-func (r *directoryTestRepo) Remove(context.Context, string) error { return nil }
+func (r *directoryTestRepo) Add(context.Context, user.User) error          { return nil }
+func (r *directoryTestRepo) Remove(context.Context, string) error          { return nil }
+func (r *directoryTestRepo) SetName(context.Context, string, string) error { return nil }
+
 func (r *directoryTestRepo) SetRole(context.Context, string, user.Role) error {
 	return nil
 }

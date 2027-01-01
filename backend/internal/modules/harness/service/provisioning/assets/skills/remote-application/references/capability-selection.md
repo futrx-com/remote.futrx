@@ -30,6 +30,7 @@ backend/
   container/
     cmd/<command>/main.go
     internal/<domain>/
+futrx-app/
 infra/
 ui/
 skills/<name>/SKILL.md
@@ -37,8 +38,8 @@ tests/
 docs/
 ```
 
-- Choose supported scopes and at least one real executable. Use a host for protected server work and a container command for operations inside the target container. A UI, installer, service or project skill can accompany the executable. Check each declared field against code and an observable result.
-- Authors submit source. The build compiles host and container programs separately for the target Linux architecture. Verified releases supply `bin/host` and/or `bin/container/<command>`. Remote caches the host executable and installs commands under `/usr/local/bin`. Never compile on the customer's server, commit binary outputs or mix source and executables in a release.
+- Choose supported scopes and at least one real executable. Use a host for protected server work, a container command for operations inside the target container and a FutrX app for a web app with its own address. A UI, installer, service or project skill can accompany the executable. Check each declared field against code and an observable result.
+- Authors submit source. The build compiles host and container programs separately for the target Linux architecture. Verified releases supply `bin/host`, `bin/futrx-app` and/or `bin/container/<command>`. Remote caches the host executable and installs commands under `/usr/local/bin`. Never compile on the customer's server, commit binary outputs or mix source and executables in a release.
 - Skills, UI assets and provisioning files remain readable package files. Use `skills/<name>/SKILL.md` only for an app-specific project workflow. Check which runtime files the pinned tools ship. Do not rely on source, tests or unpublished side files being available at runtime.
 
 ## Match the feature to its owner
@@ -49,8 +50,20 @@ docs/
 | Supervised container process | Manifest `service`, a real listener via `port.internal` when needed, and a matching `healthcheck`. Let Remote manage systemd and proxying. |
 | Custom provisioning | `infra/install.sh` plus tracked cleanup. Map real credentials through declared `env[]` and `connection` only when applicable. |
 | Protected host operation | `backend/main.go` and an internal domain. Use checksum-pinned `hostTools[]` for required host downloads. |
-| Workspace action, view or file opener | A public extension slot or opener in `ui/`. Use the project web route contract for separately served web content. |
+| Web app people open, install on a device or use full screen | `"futrxApp": {}` and the source in `futrx-app/`. See [FutrX apps](#futrx-apps). |
+| Workspace action, view or file opener | A public extension slot or opener in `ui/`. Use `web` only for a server the FutrX app template can't replace. |
 | Lifecycle notification or integration | Typed `publishers[]` or `subscriptions[]` with handlers. Remote already emits its own lifecycle events. |
+
+## FutrX apps
+
+Check that the pinned Core supports `futrxApp` before you use it.
+
+- Add `"futrxApp": {}` to a project app and run `tools/dev check`. It creates the starter in `futrx-app/` once and never overwrites it. Read `futrx-app/AGENTS.md` and its guides before editing. Skip the separate futrx-app skill, `./app ship`, `./app install` and ports.
+- Set `subdomain` or `port` only to keep an address people already use.
+- Keep the app's own work and data in `futrx-app/`. Add a host backend only for panels, events, agent tools or protected server work.
+- Data is in `/workspace/.futrx-apps/<app-id>` and stays after an uninstall. A failed update runs the previous version again without undoing migrations, so keep migrations compatible.
+- When replacing a `service` and `web` block, retire the old systemd unit in `infra/preinstall.sh` so the port is free.
+- Test on a disposable server: open, crash, stop, start, update, rollback and uninstall.
 
 ## Go and access control
 

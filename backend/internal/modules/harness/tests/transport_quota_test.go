@@ -19,11 +19,27 @@ type transportQuota struct {
 	accounts  []quota.AccountView
 	refreshes int
 	views     int
+
+	resets  []quota.AccountResets
+	used    []string
+	outcome service.LimitResetOutcome
+	useErr  error
 }
 
 // Refresh counts the call.
 func (s *transportQuota) Refresh(context.Context) {
 	s.refreshes++
+}
+
+// Resets returns the resets.
+func (s *transportQuota) Resets() []quota.AccountResets {
+	return s.resets
+}
+
+// UseReset keeps the request and answers with the outcome the test set.
+func (s *transportQuota) UseReset(_ context.Context, provider service.ProviderID, accountID string, request service.LimitResetRequest) (service.LimitResetOutcome, error) {
+	s.used = append(s.used, string(provider)+"/"+accountID+"/"+request.ResetID+"/"+request.AttemptID)
+	return s.outcome, s.useErr
 }
 
 // View returns the readings.

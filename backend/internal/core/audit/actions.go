@@ -13,6 +13,7 @@ const (
 	ActionUserInvite     = "user.invite"
 	ActionUserRemove     = "user.remove"
 	ActionUserRoleChange = "user.role-change"
+	ActionUserNameChange = "user.name-change"
 
 	ActionProjectCreate       = "project.create"
 	ActionProjectRename       = "project.rename"
@@ -52,6 +53,7 @@ const (
 	ActionSettingsGoogleOAuth     = "settings.google-oauth.configure"
 	ActionSettingsAgentConnect    = "settings.agent.connect"
 	ActionSettingsAgentDisconnect = "settings.agent.disconnect"
+	ActionSettingsAgentLimitReset = "settings.agent.limit-reset"
 
 	ActionSelfUpdateTrigger = "self-update.trigger"
 

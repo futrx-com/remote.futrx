@@ -19,6 +19,7 @@ import (
 // programs contains only verified executables for the current host.
 type programs struct {
 	host     []byte
+	futrxApp []byte
 	commands map[string][]byte
 }
 
@@ -31,7 +32,7 @@ func loadPrograms(catalog fs.FS, root string, required bool) (programs, error) {
 			return programs{}, fmt.Errorf("missing verified binary release, run the offline host migration")
 		}
 		// Earlier source packages could carry unrelated files under bin/.
-		for _, dir := range []string{"bin/host", "bin/container"} {
+		for _, dir := range []string{"bin/host", "bin/container", applications.FutrxAppBinary} {
 			if _, err := fs.Stat(catalog, path.Join(root, dir)); !errors.Is(err, fs.ErrNotExist) {
 				return programs{}, fmt.Errorf("%s requires a verified binary release", dir)
 			}
@@ -55,6 +56,9 @@ func loadPrograms(catalog fs.FS, root string, required bool) (programs, error) {
 	expected := map[string]bool{}
 	if r.Host {
 		expected["bin/host"] = true
+	}
+	if r.FutrxApp {
+		expected[applications.FutrxAppBinary] = true
 	}
 	for _, cmd := range r.Commands {
 		if !applications.ValidApplicationID(cmd) || expected["bin/container/"+cmd] {
@@ -97,9 +101,12 @@ func loadPrograms(catalog fs.FS, root string, required bool) (programs, error) {
 			return fmt.Errorf("%s: %w", file, err)
 		}
 		delete(expected, file)
-		if file == "bin/host" {
+		switch file {
+		case "bin/host":
 			result.host = content
-		} else {
+		case applications.FutrxAppBinary:
+			result.futrxApp = content
+		default:
 			result.commands[path.Base(file)] = content
 		}
 		return nil

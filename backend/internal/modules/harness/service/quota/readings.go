@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 )
@@ -105,7 +106,7 @@ func (r *accountReadings) replace(
 		return
 	}
 	delete(r.errors, key)
-	reading := AccountQuota{Provider: key.provider, AccountID: key.account}
+	reading := AccountQuota{Provider: key.provider, AccountID: key.account, Resets: usage.Resets.Clone()}
 	for _, window := range usage.Windows {
 		switch window.Window {
 		case service.QuotaWindowSession:
@@ -114,7 +115,7 @@ func (r *accountReadings) replace(
 			reading.Weekly = window.Clone()
 		}
 	}
-	if reading.Session == nil && reading.Weekly == nil {
+	if reading.Session == nil && reading.Weekly == nil && reading.Resets == nil {
 		delete(r.values, key)
 	} else {
 		r.values[key] = reading
@@ -136,13 +137,19 @@ func (r *accountReadings) saveLocked(ctx context.Context) {
 
 // view returns a copy of every account that has a reading or a failed live
 // read, each with its last read error, sorted by provider and then account.
+// It leaves out the resets, which only administrators see (resets).
 func (r *accountReadings) view() []AccountView {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
 	out := make([]AccountView, 0, len(r.values)+len(r.errors))
 	for key, reading := range r.values {
-		out = append(out, AccountView{AccountQuota: reading.Clone(), Error: r.errors[key]})
+		if reading.Session == nil && reading.Weekly == nil && r.errors[key] == "" {
+			continue
+		}
+		reading = reading.Clone()
+		reading.Resets = nil
+		out = append(out, AccountView{AccountQuota: reading, Error: r.errors[key]})
 	}
 	for key, message := range r.errors {
 		if _, ok := r.values[key]; !ok {
@@ -153,6 +160,21 @@ func (r *accountReadings) view() []AccountView {
 		}
 	}
 	sortAccountViews(out)
+	return out
+}
+
+// resets returns the resets of every account whose last reading mentions
+// them, without those expired by now, sorted by provider and then account.
+func (r *accountReadings) resets(now time.Time) []AccountResets {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	out := []AccountResets{}
+	for _, reading := range r.snapshotLocked() {
+		if resets := reading.Resets.Unexpired(now.Unix()); resets != nil {
+			out = append(out, AccountResets{Provider: reading.Provider, AccountID: reading.AccountID, LimitResets: *resets})
+		}
+	}
 	return out
 }
 

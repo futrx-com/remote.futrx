@@ -82,13 +82,28 @@ export function useUserSettings(gateOpen: boolean): UserSettingsContextValue {
   );
 
   const setChatSettings = useCallback(
-    async (scope: "host" | "project", chat: Partial<ChatSettings>) => {
+    async (projectId: string | undefined, chat: Partial<ChatSettings>) => {
       const previous = settings;
-      const key = scope === "project" ? "projectChat" : "chat";
-      setSettings({ ...settings, [key]: { ...settings[key], ...chat } });
+      if (projectId) {
+        const next = {
+          ...(settings.projectChats[projectId] ?? settings.projectChat),
+          ...chat,
+        };
+        setSettings({
+          ...settings,
+          projectChat: next,
+          projectChats: { ...settings.projectChats, [projectId]: next },
+        });
+      } else {
+        setSettings({ ...settings, chat: { ...settings.chat, ...chat } });
+      }
       setSaving(true);
       try {
-        setSettings(await settingsService.update({ [key]: chat }));
+        setSettings(
+          await settingsService.update(
+            projectId ? { projectChats: { [projectId]: chat } } : { chat },
+          ),
+        );
         setError(null);
       } catch (e) {
         setSettings(previous);

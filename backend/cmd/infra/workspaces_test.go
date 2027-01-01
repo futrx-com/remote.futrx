@@ -73,6 +73,10 @@ func TestWorkspaceUpgradeUsesTheSelectedRelease(t *testing.T) {
 	u := f.upgrade()
 	u.selectedRef = "0.21.0"
 	u.outdatedOnly = true
+	u.unitPaths = []string{filepath.Join(t.TempDir(), "remote.service")}
+	if err := os.WriteFile(u.unitPaths[0], []byte("[Service]\nEnvironment=BASE_URL=https://remote.test\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := u.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -92,6 +96,10 @@ func TestWorkspaceUpgradeUsesTheSelectedRelease(t *testing.T) {
 	cmd := f.runner.Commands()[indexOf(f.runner.Calls(), "go run ./cmd/upgrade-workspaces")]
 	if cmd.Dir != filepath.Join(f.checkout, "backend") || !contains(cmd.Env, "DATA_DIR="+filepath.Join(f.checkout, "data")) {
 		t.Fatalf("upgrade ran in %q with %v", cmd.Dir, cmd.Env)
+	}
+	// Installed FutrX apps are restored under the server's own address.
+	if !contains(cmd.Env, "BASE_URL=https://remote.test") {
+		t.Fatalf("upgrade does not know the public address: %v", cmd.Env)
 	}
 }
 

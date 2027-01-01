@@ -1,6 +1,8 @@
 {
   "applications": {
-    "AppIcon": { "imports": ["Controls"] },
+    "AppIcon": {
+      "imports": ["Controls"]
+    },
     "ApplicationCatalog": {
       "imports": [
         "ApplicationPermissions",
@@ -9,7 +11,9 @@
       ]
     },
     "ApplicationInstallRunCard": {},
-    "ApplicationPackages": { "imports": ["IconButton"] },
+    "ApplicationPackages": {
+      "imports": ["IconButton"]
+    },
     "ApplicationPermissions": {},
     "ApplicationsSection": {
       "imports": [
@@ -25,7 +29,9 @@
         "DeveloperMode"
       ]
     },
-    "DeveloperMode": { "platforms": ["web"] },
+    "DeveloperMode": {
+      "platforms": ["web"]
+    },
     "ExtensionSlot": {},
     "InstalledApplications": {
       "imports": ["ExtensionSlot", "AppIcon", "IconButton"]
@@ -34,7 +40,10 @@
       "imports": ["Section", "MarketplaceApplications"]
     },
     "MarketplaceApplications": {},
-    "ProjectTools": { "platforms": ["mobile"], "imports": ["Controls"] }
+    "ProjectTools": {
+      "platforms": ["mobile"],
+      "imports": ["Controls"]
+    }
   },
   "audit": {
     "AuditLogSettings": {}
@@ -55,7 +64,9 @@
     },
     "security/SessionHistoryList": {},
     "security/TwoFactorDisableForm": {},
-    "security/TwoFactorEnrollForm": { "imports": ["QrCode"] },
+    "security/TwoFactorEnrollForm": {
+      "imports": ["QrCode"]
+    },
     "security/TwoFactorRecoveryCodes": {},
     "security/TwoFactorRegenerateForm": {},
     "security/TwoFactorSettings": {
@@ -140,7 +151,9 @@
     },
     "extensions/ExtensionDrawerResizeHandle": {},
     "files/MediaPreview": {},
-    "files/MediaViewerOverlay": { "imports": ["ZoomViewport", "SafeArea"] },
+    "files/MediaViewerOverlay": {
+      "imports": ["ZoomViewport", "SafeArea"]
+    },
     "files/ZoomViewport": {},
     "find/ChatFindBar": {
       "imports": ["ChatFindResults"]
@@ -178,7 +191,9 @@
     "interactions/UserInputInteractionForm": {
       "imports": ["InteractionControls"]
     },
-    "markdown/DataTable": { "imports": ["SafeArea", "CopyButton"] },
+    "markdown/DataTable": {
+      "imports": ["SafeArea", "CopyButton"]
+    },
     "markdown/Markdown": {
       "imports": [
         "CopyButton",
@@ -192,7 +207,9 @@
       "imports": ["SafeArea", "ZoomViewport", "CopyButton"]
     },
     "markdown/highlight": {},
-    "markdown/inlineParser": { "imports": ["MediaPreview"] },
+    "markdown/inlineParser": {
+      "imports": ["MediaPreview"]
+    },
     "messages/AssistantMessage": {
       "imports": ["AssistantPartList", "CopyButton", "FileChanges", "RunCard"]
     },
@@ -205,9 +222,15 @@
         "CollaborationCard"
       ]
     },
-    "messages/AttachmentPreviews": { "imports": ["MediaPreview"] },
-    "messages/BlockStreamingText": { "imports": ["Markdown"] },
-    "messages/CollaborationCard": { "imports": ["Markdown", "CodeBlock"] },
+    "messages/AttachmentPreviews": {
+      "imports": ["MediaPreview"]
+    },
+    "messages/BlockStreamingText": {
+      "imports": ["Markdown"]
+    },
+    "messages/CollaborationCard": {
+      "imports": ["Markdown", "CodeBlock"]
+    },
     "messages/CopyButton": {},
     "messages/ErrorMessage": {},
     "messages/FileChanges": {},
@@ -215,8 +238,12 @@
     "messages/MessageBlock": {
       "imports": ["AssistantMessage", "ErrorMessage", "UserMessage"]
     },
-    "messages/MessageList": { "imports": ["MessageBlock", "TurnActivity"] },
-    "messages/MessageSkeleton": { "imports": ["Skeleton"] },
+    "messages/MessageList": {
+      "imports": ["MessageBlock", "TurnActivity"]
+    },
+    "messages/MessageSkeleton": {
+      "imports": ["Skeleton"]
+    },
     "messages/RunCard": {},
     "messages/StarterPrompts": {},
     "messages/StreamingText": {
@@ -224,9 +251,15 @@
     },
     "messages/ThinkingBlock": {},
     "messages/ThreadEmptyState": {},
-    "messages/TokenStreamingText": { "imports": ["Markdown"] },
-    "messages/TurnActivity": { "imports": ["RunCard"] },
-    "messages/UserMessage": { "imports": ["AttachmentPreviews", "CopyButton"] },
+    "messages/TokenStreamingText": {
+      "imports": ["Markdown"]
+    },
+    "messages/TurnActivity": {
+      "imports": ["RunCard"]
+    },
+    "messages/UserMessage": {
+      "imports": ["AttachmentPreviews", "CopyButton"]
+    },
     "surfaces/SurfaceLauncher": {},
     "tool-calls/CodeBlock": {},
     "tool-calls/ToolCall": {
@@ -256,19 +289,35 @@
     "tool-calls/ask-user-question/QuestionOption": {},
     "tool-calls/ask-user-question/QuestionPager": {},
     "tool-calls/ask-user-question/QuestionProgress": {},
-    "tool-calls/renderers/BashCall": { "imports": ["CodeBlock", "ToolShell"] },
-    "tool-calls/renderers/EditCall": { "imports": ["ToolShell"] },
+    "tool-calls/renderers/BashCall": {
+      "imports": ["CodeBlock", "ToolShell"]
+    },
+    "tool-calls/renderers/EditCall": {
+      "imports": ["ToolShell"]
+    },
     "tool-calls/renderers/GenericCall": {
       "imports": ["CodeBlock", "ToolShell"]
     },
-    "tool-calls/renderers/PatchCall": { "imports": ["CodeBlock", "ToolShell"] },
-    "tool-calls/renderers/ReadCall": { "imports": ["CodeBlock", "ToolShell"] },
+    "tool-calls/renderers/PatchCall": {
+      "imports": ["CodeBlock", "ToolShell"]
+    },
+    "tool-calls/renderers/ReadCall": {
+      "imports": ["CodeBlock", "ToolShell"]
+    },
     "tool-calls/renderers/SearchCall": {
       "imports": ["CodeBlock", "ToolShell"]
     },
-    "tool-calls/renderers/WriteCall": { "imports": ["CodeBlock", "ToolShell"] },
-    "FindResults": { "platforms": ["mobile"], "imports": ["MessageHitRow"] },
-    "RunMotion": { "platforms": ["mobile"], "imports": ["Controls"] },
+    "tool-calls/renderers/WriteCall": {
+      "imports": ["CodeBlock", "ToolShell"]
+    },
+    "FindResults": {
+      "platforms": ["mobile"],
+      "imports": ["MessageHitRow"]
+    },
+    "RunMotion": {
+      "platforms": ["mobile"],
+      "imports": ["Controls"]
+    },
     "Transcript": {
       "platforms": ["mobile"],
       "imports": [
@@ -292,11 +341,15 @@
         "SMTPTestPanel"
       ]
     },
-    "SMTPConnectionFields": { "imports": ["Select"] },
+    "SMTPConnectionFields": {
+      "imports": ["Select"]
+    },
     "SMTPTestPanel": {}
   },
   "harnesses": {
-    "AddPairedProviderModal": { "imports": ["Modal", "ProviderIcon"] },
+    "AddPairedProviderModal": {
+      "imports": ["Modal", "ProviderIcon"]
+    },
     "HarnessRunSettings": {
       "imports": ["ProviderIcon"]
     },
@@ -314,8 +367,12 @@
     "NotificationSettings": {}
   },
   "permissions": {
-    "AddAssignmentForm": { "imports": ["Select", "PermissionFormFields"] },
-    "AddBindingForm": { "imports": ["Select", "PermissionFormFields"] },
+    "AddAssignmentForm": {
+      "imports": ["Select", "PermissionFormFields"]
+    },
+    "AddBindingForm": {
+      "imports": ["Select", "PermissionFormFields"]
+    },
     "AssignmentsList": {
       "imports": [
         "AddAssignmentForm",
@@ -339,8 +396,12 @@
     "DefinitionsList": {
       "imports": ["PermissionsPrimitives", "Section", "EmptyState"]
     },
-    "DeleteRoleModal": { "imports": ["Modal"] },
-    "PermissionFormFields": { "imports": ["Select"] },
+    "DeleteRoleModal": {
+      "imports": ["Modal"]
+    },
+    "PermissionFormFields": {
+      "imports": ["Select"]
+    },
     "PermissionsPrimitives": {},
     "PermissionsSettings": {
       "imports": [
@@ -371,12 +432,16 @@
     }
   },
   "projects": {
-    "DeleteProjectModal": { "imports": ["Modal"] },
+    "DeleteProjectModal": {
+      "imports": ["Modal"]
+    },
     "ProjectSettingsPanels": {
       "imports": ["ProjectInfoSection", "ProjectUsageLine"]
     },
     "ProjectStatusDot": {},
-    "project-containers/ProjectActions": { "imports": ["DeleteProjectModal"] },
+    "project-containers/ProjectActions": {
+      "imports": ["DeleteProjectModal"]
+    },
     "project-containers/ProjectContainerPrimitives": {},
     "project-containers/ProjectInfoSection": {
       "imports": ["ProjectContainerPrimitives", "Field", "Section"]
@@ -412,15 +477,21 @@
     }
   },
   "server": {
-    "ServerInfoSettings": { "imports": ["Field", "Section", "EmptyState"] },
+    "ServerInfoSettings": {
+      "imports": ["Field", "Section", "EmptyState"]
+    },
     "UpdateRunCard": {},
-    "UpdatesSettings": { "imports": ["UpdateRunCard", "ReleaseNotes"] }
+    "UpdatesSettings": {
+      "imports": ["UpdateRunCard", "ReleaseNotes"]
+    }
   },
   "settings": {
     "AppearanceSettings": {}
   },
   "usage": {
-    "PlanQuotaSection": {},
+    "AccountLimitResets": {},
+    "LimitResetNotice": {},
+    "PlanQuotaSection": { "imports": ["AccountLimitResets"] },
     "UsageBarChart": {},
     "UsageSettings": {
       "imports": ["PlanQuotaSection", "UsageBarChart", "UsageTables"]
@@ -428,23 +499,36 @@
     "UsageTables": {}
   },
   "users": {
-    "RoleSelect": { "imports": ["Select"] },
+    "RoleSelect": {
+      "imports": ["Select"]
+    },
     "AccountSelection": {},
     "UsersPanel": {
       "imports": ["RoleSelect", "RemoveButton", "AccountSelection"]
-    }
+    },
+    "DisplayNameSettings": {}
   },
   "workspace": {
-    "ChatRow": { "imports": ["ChatStatusIndicators", "RowMenu"] },
+    "ChatRow": {
+      "imports": ["ChatStatusIndicators", "RowMenu"]
+    },
     "ChatStatusIndicators": {},
     "layout/NoChatSelected": {},
-    "sidebar/AccountMenu": { "imports": ["RowMenu"] },
-    "sidebar/RecentChats": { "imports": ["ChatRow"] },
-    "sidebar/SidebarSkeleton": { "imports": ["Skeleton"] },
+    "sidebar/AccountMenu": {
+      "imports": ["RowMenu"]
+    },
+    "sidebar/RecentChats": {
+      "imports": ["ChatRow"]
+    },
+    "sidebar/SidebarSkeleton": {
+      "imports": ["Skeleton"]
+    },
     "sidebar/UpdateNotice": {},
     "sidebar/WorkspaceNavigationRail": {},
     "search/ActiveFilterChips": {},
-    "search/DateRangeControl": { "imports": ["FilterSection"] },
+    "search/DateRangeControl": {
+      "imports": ["FilterSection"]
+    },
     "search/FilterPanel": {
       "imports": [
         "DateRangeControl",
@@ -454,12 +538,16 @@
       ]
     },
     "search/FilterSection": {},
-    "search/MultiSelectList": { "imports": ["FilterSection"] },
+    "search/MultiSelectList": {
+      "imports": ["FilterSection"]
+    },
     "search/SearchResultRow": {
       "imports": ["ChatStatusIndicators", "HighlightedText"]
     },
     "sidebar/SidebarEmptyState": {},
-    "sidebar/SidebarMessageResults": { "imports": ["MessageHitRow"] },
+    "sidebar/SidebarMessageResults": {
+      "imports": ["MessageHitRow"]
+    },
     "sidebar/SidebarSearchResults": {
       "imports": [
         "SearchResultRow",

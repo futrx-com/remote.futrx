@@ -8,6 +8,7 @@
         "RecentChats",
         "SearchBar",
         "VariableReviewNotice",
+        "LimitResetNotice",
         "SidebarEmptyState",
         "SidebarSearchResults",
         "SidebarSkeleton",

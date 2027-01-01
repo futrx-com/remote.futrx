@@ -42,6 +42,7 @@ and a folder, and a key form other than one secret field
 | `Preparer` | Work is needed before launch, such as resolving the model with the run's key | Returns the run `Launch` receives, and extra assets |
 | `ContextExporter` | `Handoff.NativeCompaction` is set (required) | Reading or compacting the CLI's own session for a handoff: the native items, and the compaction's usage and plan-limit readings, which the platform records like a run's. With `Handoff.ProbeIncoming`, it also compacts incoming history on an isolated receiver session and names that session, which a later run restores (`RestoreCompactedSession`) |
 | `QuotaReader` | `Platform.Quota` is set (required) | One login's plan limits; the platform picks which logins and when |
+| `LimitResetter` | `Platform.LimitResets` is set (required) | One login's plan limits with the usage-limit resets saved up on the plan, read in place of `QuotaReader`, and using one reset when an administrator asks |
 | `FailureReader` | The CLI may keep why a run failed only in its own files | After a failed run, reading the reason through the `Machine` the run ran on; a non-nil error replaces `ClassifyFailure`'s |
 | `LoginPlanReader` | A pasted-code sign-in can ask for a plan | Read the numbered options after the code so the user can choose a plan before the CLI exits |
 | `CredentialChecker` | A file-based login needs more than "the files exist" | Sign-in status, the end of a login, and before and after copying a login into a container |
@@ -92,6 +93,7 @@ A `Login` names the sign-in a call is for: its sign-in `Method`, `AccountID`,
 | `Compaction` | When the chat's context is compacted for this harness: the CLI's message limit, what it lets Remote set about its own compaction, and the rules, see below |
 | `PersistentState` | Folders that survive container replacement. Every project container mounts every harness's folders, and a new one stops a running container once to attach it; harnesses of one family share a folder by declaring it alike, so it is mounted once |
 | `Pairing` | Set on a harness that runs another harness's CLI against a third-party vendor's models, such as Claude Code with MiniMax's: the CLI's family (`withclaude`, `withcodex`), its label, and the vendor. It signs in with a key first; clients group paired harnesses by family in settings and list each in chats only once it has a saved key |
+| `LimitResetGuide` | Set when the vendor gives plans usage-limit resets users decide when to use. A note, shown before Remote uses one when `Platform.LimitResets` is set; otherwise shown under each account with a link to where the vendor lets users use theirs |
 
 `Input`, `Skills`, `MCP`, and `Extensions` describe what the CLI supports,
 never the items themselves. Which skills and MCP servers a run gets is

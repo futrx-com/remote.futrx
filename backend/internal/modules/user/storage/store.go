@@ -137,6 +137,28 @@ func (s *Store) SetRole(_ context.Context, email string, role user.Role) error {
 	return s.saveLocked(m)
 }
 
+// SetName changes the display name of the user stored under email, or returns
+// ErrNotFound.
+func (s *Store) SetName(_ context.Context, email, name string) error {
+	em := user.NormalizeEmail(email)
+	if em == "" {
+		return user.ErrInvalidEmail
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, err := s.loadLocked()
+	if err != nil {
+		return err
+	}
+	u, ok := m[em]
+	if !ok {
+		return user.ErrNotFound
+	}
+	u.Name = name
+	m[em] = u
+	return s.saveLocked(m)
+}
+
 // Count returns how many users are stored.
 func (s *Store) Count(_ context.Context) (int, error) {
 	s.mu.Lock()

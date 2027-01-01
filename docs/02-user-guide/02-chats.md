@@ -30,7 +30,7 @@ The button at the bottom left of the message box shows the current agent and mod
 
 Star a model to keep it under **Favorites**. Select **Refresh** if a model is missing. Locked agents aren't set up for you yet. See [Agents and accounts](03-agents-and-accounts.md).
 
-You can switch agent, account or model between prompts, and the new agent gets the conversation so far. New chats start with the agent and model you used last.
+You can switch agent, account or model between prompts, and the new agent gets the conversation so far. New chats start with the agent and model you last chose in that project. A project where you have not chosen yet starts with your latest choice anywhere.
 
 ## Set run options
 

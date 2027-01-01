@@ -130,23 +130,62 @@ func fillWindows(models *modelListResponse, details modelListResponse) {
 	}
 }
 
-// readQuota asks the app server on machine for its login's rate limits.
-func readQuota(ctx context.Context, machine adapter.Machine) ([]service.Quota, error) {
+// readPlanLimits asks the app server on machine for its login's rate limits
+// and saved-up resets. The first answer only counts the resets; the server
+// looks their details up separately, so they are asked for only when there
+// are any, and the count stands when they cannot be read.
+func readPlanLimits(ctx context.Context, machine adapter.Machine) (service.PlanLimits, error) {
+	detailed := false
 	exchange := NewExchange(Call{
 		Method: "account/rateLimits/read", Params: map[string]bool{"excludeResetCreditDetails": true},
+		Next: func(result json.RawMessage) any {
+			if resets := limitResets(result); detailed || resets == nil || resets.Available == 0 {
+				return nil
+			}
+			detailed = true
+			return map[string]bool{"excludeResetCreditDetails": false}
+		},
+		FirstPageEnough: true,
 	})
 	converseErr := machine.Converse(ctx, exchange, AppServerArgs(nil, service.RunRequest{})...)
 	results, err := exchange.Results("account/rateLimits/read")
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil, fmt.Errorf("Codex usage read timed out: %w", ctx.Err())
+			return service.PlanLimits{}, fmt.Errorf("Codex usage read timed out: %w", ctx.Err())
 		}
 		if errors.Is(err, ErrExchangeUnanswered) {
-			return nil, errors.Join(errors.New("Codex app-server closed before reporting usage"), converseErr)
+			return service.PlanLimits{}, errors.Join(errors.New("Codex app-server closed before reporting usage"), converseErr)
 		}
-		return nil, errors.Join(fmt.Errorf("Codex could not report usage: %w", err), converseErr)
+		return service.PlanLimits{}, errors.Join(fmt.Errorf("Codex could not report usage: %w", err), converseErr)
 	}
-	return RateLimitQuotas(results[0], time.Now().UnixMilli()), nil
+	latest := results[len(results)-1]
+	return service.PlanLimits{Windows: RateLimitQuotas(latest, time.Now().UnixMilli()), Resets: limitResets(latest)}, nil
+}
+
+// useLimitReset asks the app server on machine to use one reset of its
+// login's plan. The attempt ID is the server's idempotency key.
+func useLimitReset(ctx context.Context, machine adapter.Machine, request service.LimitResetRequest) (service.LimitResetOutcome, error) {
+	params := map[string]string{"idempotencyKey": request.AttemptID}
+	if request.ResetID != "" {
+		params["creditId"] = request.ResetID
+	}
+	exchange := NewExchange(Call{Method: "account/rateLimitResetCredit/consume", Params: params})
+	converseErr := machine.Converse(ctx, exchange, AppServerArgs(nil, service.RunRequest{})...)
+	results, err := exchange.Results("account/rateLimitResetCredit/consume")
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", fmt.Errorf("Codex did not confirm the reset in time: %w", ctx.Err())
+		}
+		return "", errors.Join(fmt.Errorf("Codex could not use the reset: %w", err), converseErr)
+	}
+	var answer appServerResetOutcome
+	if err := json.Unmarshal(results[0], &answer); err != nil {
+		return "", fmt.Errorf("decode the Codex limit reset: %w", err)
+	}
+	if !answer.Outcome.Valid() {
+		return "", fmt.Errorf("%w: %q", ErrUnknownResetOutcome, answer.Outcome)
+	}
+	return answer.Outcome, nil
 }
 
 // describeAccount checks that the login in machine's home is a ChatGPT

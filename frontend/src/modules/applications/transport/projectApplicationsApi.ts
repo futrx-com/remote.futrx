@@ -55,4 +55,10 @@ export const projectApplicationsApi = {
       "GET",
       API_ROUTES.projects.applicationAction(id, appId, "credentials"),
     ),
+
+  applicationLogs: (id: string, appId: string) =>
+    requestJson<{ logs: string }>(
+      "GET",
+      API_ROUTES.projects.applicationAction(id, appId, "logs"),
+    ),
 };

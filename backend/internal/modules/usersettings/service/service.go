@@ -9,11 +9,14 @@ package service
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/usersettings/storage"
 )
@@ -24,6 +27,7 @@ import (
 type Service struct {
 	repo      Repository
 	providers ProviderCatalog
+	projects  ProjectDirectory
 }
 
 // Repository stores each user's settings. storage.Store implements it.
@@ -40,22 +44,42 @@ type ProviderCatalog interface {
 	DefaultProvider(scope harnessmodule.ExecutionScope) harnessservice.ProviderID
 }
 
+// ProjectDirectory lists every project that exists, whether or not the caller
+// may see it: losing access to a project for a while must not lose the choice
+// made there. The project service implements it.
+type ProjectDirectory interface {
+	List(ctx context.Context) ([]project.Meta, error)
+}
+
+// Option configures an optional collaborator of the service.
+type Option func(*Service)
+
 var _ Repository = (*storage.Store)(nil)
 
 // Open returns a Service over the settings files in dataDir that checks chat
 // providers against providers. The wiring calls it; tests use New.
-func Open(dataDir string, providers ProviderCatalog) (*Service, error) {
+func Open(dataDir string, providers ProviderCatalog, options ...Option) (*Service, error) {
 	store, err := storage.New(dataDir)
 	if err != nil {
 		return nil, err
 	}
-	return New(store, providers), nil
+	return New(store, providers, options...), nil
 }
 
 // New returns a Service that keeps settings in repo and checks chat providers
 // against providers.
-func New(repo Repository, providers ProviderCatalog) *Service {
-	return &Service{repo: repo, providers: providers}
+func New(repo Repository, providers ProviderCatalog, options ...Option) *Service {
+	service := &Service{repo: repo, providers: providers}
+	for _, option := range options {
+		option(service)
+	}
+	return service
+}
+
+// WithProjects lets the service forget the choices of deleted projects.
+// Without it they are kept.
+func WithProjects(projects ProjectDirectory) Option {
+	return func(s *Service) { s.projects = projects }
 }
 
 // Get returns the user's settings. Settings never saved come back as the
@@ -87,6 +111,10 @@ func (s *Service) Update(ctx context.Context, key usersettings.Key, input Update
 		return usersettings.Settings{}, err
 	}
 
+	if len(input.ProjectChats) > 0 {
+		settings.ProjectChats = s.withoutDeletedProjects(ctx, settings.ProjectChats)
+	}
+
 	settings.UpdatedAt = time.Now().UnixMilli()
 	return s.repo.Save(ctx, key, settings)
 }
@@ -107,7 +135,33 @@ func (s *Service) repair(settings usersettings.Settings) usersettings.Settings {
 	settings.Appearance = settings.Appearance.Repaired(defaults.Appearance)
 	settings.Chat = s.repairChat(settings.Chat, defaults.Chat, harnessmodule.ScopeHost)
 	settings.ProjectChat = s.repairChat(settings.ProjectChat, defaults.ProjectChat, harnessmodule.ScopeProject)
+	if len(settings.ProjectChats) > 0 {
+		chats := make(map[project.ID]usersettings.Chat, len(settings.ProjectChats))
+		for id, chat := range settings.ProjectChats {
+			chats[id] = s.repairChat(chat, settings.ProjectChat, harnessmodule.ScopeProject)
+		}
+		settings.ProjectChats = chats
+	}
 	return settings
+}
+
+// withoutDeletedProjects returns chats without those of projects that no
+// longer exist. It keeps them all when the projects cannot be listed.
+func (s *Service) withoutDeletedProjects(ctx context.Context, chats map[project.ID]usersettings.Chat) map[project.ID]usersettings.Chat {
+	if s.projects == nil {
+		return chats
+	}
+	existing, err := s.projects.List(ctx)
+	if err != nil {
+		return chats
+	}
+	kept := make(map[project.ID]usersettings.Chat, len(chats))
+	for _, meta := range existing {
+		if chat, ok := chats[meta.ID]; ok {
+			kept[meta.ID] = chat
+		}
+	}
+	return kept
 }
 
 // repairChat is Chat.repaired plus the provider: one that is no longer
@@ -140,6 +194,37 @@ func (s *Service) apply(settings usersettings.Settings, input UpdateInput) (user
 			return usersettings.Settings{}, err
 		}
 	}
+	return s.applyProjectChats(settings, input.ProjectChats)
+}
+
+// applyProjectChats returns settings with the chats of the projects in updates
+// changed. A project without its own starts from ProjectChat, which becomes
+// the result, so that the next new project starts with the latest choice.
+func (s *Service) applyProjectChats(settings usersettings.Settings, updates map[project.ID]usersettings.ChatUpdate) (usersettings.Settings, error) {
+	if len(updates) == 0 {
+		return settings, nil
+	}
+	chats := maps.Clone(settings.ProjectChats)
+	if chats == nil {
+		chats = make(map[project.ID]usersettings.Chat, len(updates))
+	}
+	fallback := settings.ProjectChat
+	for _, id := range slices.Sorted(maps.Keys(updates)) {
+		if !project.ValidID(id) {
+			return usersettings.Settings{}, usersettings.ErrInvalidProject
+		}
+		chat, ok := chats[id]
+		if !ok {
+			chat = fallback
+		}
+		chat, err := s.applyChat(chat, updates[id], harnessmodule.ScopeProject)
+		if err != nil {
+			return usersettings.Settings{}, err
+		}
+		chats[id] = chat
+		settings.ProjectChat = chat
+	}
+	settings.ProjectChats = chats
 	return settings, nil
 }
 

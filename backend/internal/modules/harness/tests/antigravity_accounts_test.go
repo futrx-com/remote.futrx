@@ -199,6 +199,9 @@ fi
 			if _, err := binding.StartAccountLogin(ctx, "work", ""); err != nil {
 				t.Fatal(err)
 			}
+			if runtime.AccessReady() {
+				t.Fatal("starting an Antigravity login completed onboarding before sign-in")
+			}
 			if mode == "choose" {
 				antigravityChoosePlan(t, ctx, binding)
 			} else if err := binding.SubmitCode(ctx, mode); err != nil {
@@ -210,6 +213,9 @@ fi
 			}
 			if !binding.Snapshot().Authenticated {
 				t.Fatal("empty session marker rejected by host sign-in check")
+			}
+			if !runtime.AccessReady() {
+				t.Fatal("a saved Antigravity login alone should complete onboarding")
 			}
 			// A new project has no credentials until its first run. Discovery
 			// must recognize the host login even though the marker is empty.

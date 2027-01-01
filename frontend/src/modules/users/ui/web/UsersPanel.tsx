@@ -1,3 +1,4 @@
+import { useDisplayName } from "@/modules/users/hooks/useDisplayName.ts";
 import type { SyntheticEvent } from "react";
 import { useHarnessAssignments } from "@/modules/users/hooks/useHarnessAssignments.ts";
 import { AccountSelection } from "@/modules/users/ui/web/AccountSelection.tsx";
@@ -297,6 +298,7 @@ function UserRow({
     }
   };
 
+  const displayName = useDisplayName(user.email);
   const isMember = appliesMemberRole(user, boundRoles, customRoles);
 
   const changeRole = (next: RoleChoice) => {
@@ -322,7 +324,15 @@ function UserRow({
   return (
     <div className="rounded-md border border-line bg-tint px-3 py-2 space-y-1">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-[12.5px] text-ink-50 truncate" title={user.email}>
+        {displayName && (
+          <span className="text-[12.5px] font-medium text-ink-50 truncate">
+            {displayName}
+          </span>
+        )}
+        <span
+          className={`text-[12.5px] truncate ${displayName ? "text-ink-300" : "text-ink-50"}`}
+          title={user.email}
+        >
           {user.email}
         </span>
         {user.role === "admin" && (

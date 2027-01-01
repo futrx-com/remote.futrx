@@ -1,4 +1,5 @@
 import { useChatAttachment } from "@/modules/chat/hooks/useChatAttachment.ts";
+import { useDisplayName } from "@/modules/users/hooks/useDisplayName.ts";
 import { useBidi } from "@/modules/chat/hooks/useBidi.ts";
 import { useMemo } from "react";
 import { Code, RotateCcw } from "@/core/ui/mobile/icons.tsx";
@@ -53,6 +54,7 @@ export function UserMessage({
   onRewind?: (t: number, text: string) => void;
 }) {
   const theme = useTheme();
+  const displayName = useDisplayName(userEmail);
   const { chatAttachmentService } = useChatAttachment();
   const { getTextDirection, getTextAlignClass } = useBidi();
 
@@ -87,7 +89,7 @@ export function UserMessage({
             for; touch screens, with no hover, always show them. */}
         <Div className="flex max-w-full items-center gap-1">
           <Span className="min-w-0 pr-1 text-xs text-ink-400">
-            {userEmail || "Unknown user"}
+            {displayName || userEmail || "Unknown user"}
           </Span>
           {displayText && (
             <CopyButton text={() => displayText} label="Copy message" />

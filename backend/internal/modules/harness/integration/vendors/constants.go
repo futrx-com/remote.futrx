@@ -25,6 +25,13 @@ const (
 	maxTokenPlanBytes   = 1 << 20
 )
 
+// ZCode's pages on using a GLM Coding Plan's reset cards, in English and in
+// Chinese.
+const (
+	glmResetCardsURL      = "https://zcode.z.ai/en/docs/usage-stats"
+	glmChinaResetCardsURL = "https://zcode.z.ai/cn/docs/usage-stats"
+)
+
 // A model list is read in pages of modelListPageSize models, at most
 // maxModelListPages of them, each reply up to maxModelListBytes, and keeps
 // the newest releasesPerFamily versions of each model family: the newest

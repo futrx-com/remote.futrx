@@ -25,7 +25,8 @@ type Containers struct {
 // New builds the installer over runner, reading scripts
 // and skills from catalog, with the host tools an application declares
 // installed beneath dataDir rather than into the host's own package set, and
-// the host port allocator.
+// the host port allocator. Callers that run FutrX apps also name the
+// public host with the installer's WithPublicHost.
 func New(runner containerinstall.Runner, catalog *applicationsservice.Catalog, dataDir string) Containers {
 	hostTools := hosttools.New(dataDir, hosttools.NewDownloader(http.DefaultClient, applications.HostToolDownloadIdleTimeout))
 	return Containers{

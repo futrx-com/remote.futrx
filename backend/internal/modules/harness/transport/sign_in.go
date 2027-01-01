@@ -30,13 +30,14 @@ type signInCatalogResponse struct {
 // signInProviderResponse is one harness in the sign-in catalog: how it signs
 // in and the caller's view of its state.
 type signInProviderResponse struct {
-	Provider        string                  `json:"provider"`
-	Label           string                  `json:"label"`
-	Default         bool                    `json:"default,omitempty"`
-	ExecutionScopes []module.ExecutionScope `json:"executionScopes"`
-	Authentication  signInPolicyResponse    `json:"authentication"`
-	Pairing         *signInPairingResponse  `json:"pairing,omitempty"`
-	Status          auth.Snapshot           `json:"status"`
+	Provider        string                   `json:"provider"`
+	Label           string                   `json:"label"`
+	Default         bool                     `json:"default,omitempty"`
+	ExecutionScopes []module.ExecutionScope  `json:"executionScopes"`
+	Authentication  signInPolicyResponse     `json:"authentication"`
+	Pairing         *signInPairingResponse   `json:"pairing,omitempty"`
+	LimitResetGuide *limitResetGuideResponse `json:"limitResetGuide,omitempty"`
+	Status          auth.Snapshot            `json:"status"`
 }
 
 // signInPairingResponse names the CLI family and the model vendor of a
@@ -46,6 +47,14 @@ type signInPairingResponse struct {
 	Family      string `json:"family"`
 	FamilyLabel string `json:"familyLabel"`
 	Vendor      string `json:"vendor"`
+}
+
+// limitResetGuideResponse is what users should know about the usage-limit
+// resets on a provider's plan, and where to use them when Remote cannot.
+type limitResetGuideResponse struct {
+	Note  string `json:"note"`
+	URL   string `json:"url,omitempty"`
+	Label string `json:"label,omitempty"`
 }
 
 // signInPolicyResponse is how a harness signs in, and whether its login
@@ -171,9 +180,14 @@ func (s *signInRoutes) handleCatalog(w http.ResponseWriter, r *http.Request) {
 				Family: descriptor.Pairing.Family, FamilyLabel: descriptor.Pairing.FamilyLabel, Vendor: descriptor.Pairing.Vendor,
 			}
 		}
+		var resetGuide *limitResetGuideResponse
+		if guide := descriptor.LimitResetGuide; guide != nil {
+			resetGuide = &limitResetGuideResponse{Note: guide.Note, URL: guide.URL, Label: guide.Label}
+		}
 		providers = append(providers, signInProviderResponse{
 			Provider:        string(descriptor.ID),
 			Pairing:         pairing,
+			LimitResetGuide: resetGuide,
 			Label:           descriptor.Label,
 			Default:         descriptor.Default,
 			ExecutionScopes: append([]module.ExecutionScope(nil), descriptor.ExecutionScopes...),

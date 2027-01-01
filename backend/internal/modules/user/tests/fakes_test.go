@@ -98,6 +98,20 @@ func (r *memoryRepository) SetRole(_ context.Context, email string, role user.Ro
 	return nil
 }
 
+// SetName changes the display name of the user stored under email.
+func (r *memoryRepository) SetName(_ context.Context, email, name string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	email = user.NormalizeEmail(email)
+	u, ok := r.users[email]
+	if !ok {
+		return user.ErrNotFound
+	}
+	u.Name = name
+	r.users[email] = u
+	return nil
+}
+
 // Count returns how many users are stored.
 func (r *memoryRepository) Count(context.Context) (int, error) {
 	r.mu.Lock()
@@ -158,6 +172,9 @@ func (r failingRepository) Remove(context.Context, string) error { return r.err 
 
 // SetRole fails.
 func (r failingRepository) SetRole(context.Context, string, user.Role) error { return r.err }
+
+// SetName fails.
+func (r failingRepository) SetName(context.Context, string, string) error { return r.err }
 
 // Count fails.
 func (r failingRepository) Count(context.Context) (int, error) { return 0, r.err }

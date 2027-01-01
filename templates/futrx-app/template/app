@@ -12,6 +12,8 @@ fi
 read_json() { node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))['$1']" "$CONFIG"; }
 SLUG="$(read_json slug)"
 PORT="$(read_json port)"
+# Remote runs a packaged app. Here it is only checked, tested and built.
+PACKAGED="$(read_json package)"
 UNIT="${SLUG%-app}-app-$PORT"
 UNIT_FILE="/etc/systemd/system/$UNIT.service"
 
@@ -258,8 +260,7 @@ address() { say "Running at https://$(hostname -s)--$PORT.dev.$(read_json host)"
 ship() { # The way to finish every change.
   check
   tests
-  stage
-  deploy
+  if [ "$PACKAGED" = true ]; then build; else stage; deploy; fi
 }
 
 new_module() {
@@ -298,6 +299,13 @@ Now and then
   ./app uninstall         stop running it. Keeps all data
 HELP
 }
+
+if [ "$PACKAGED" = true ]; then
+  case "${1:-help}" in
+    install|uninstall|restart|status|logs|jobs|backup|restore)
+      fail "Remote runs this app as part of a Remote application. Use its page in Project settings, Applications." ;;
+  esac
+fi
 
 # Only one command at a time may switch or retire a release.
 case "${1:-help}" in

@@ -33,7 +33,8 @@ class TurnPresentationService {
   }
 
   mustStayVisible(part: AssistantMessagePart): boolean {
-    if (part.kind === "interaction") return part.status === "pending";
+    if (part.kind === "interaction")
+      return part.status === "pending" || part.status === "unanswered";
     if (part.kind === "turn-status") return true;
     // The question card owns its own answered state, and an unanswered one is
     // the only way forward for the conversation.

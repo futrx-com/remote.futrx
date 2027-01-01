@@ -112,7 +112,7 @@ func (h *Handler) verifySession(w http.ResponseWriter, r *http.Request, slug str
 	case errors.Is(err, previewaccess.ErrProjectNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, previewaccess.ErrWorkspaceDenied), errors.Is(err, previewaccess.ErrProjectAccessDenied),
-		errors.Is(err, previewaccess.ErrAccountNotAuthorized):
+		errors.Is(err, previewaccess.ErrApplicationDenied), errors.Is(err, previewaccess.ErrAccountNotAuthorized):
 		http.Error(w, err.Error(), http.StatusForbidden)
 	default:
 		http.Error(w, err.Error(), http.StatusInternalServerError)
