@@ -140,16 +140,6 @@ func (a *auditLog) Record(ctx context.Context, entry coreaudit.Entry) {
 	a.entries = append(a.entries, entry)
 }
 
-func (a *auditLog) count(action string) int {
-	total := 0
-	for _, entry := range a.entries {
-		if entry.Action == action {
-			total++
-		}
-	}
-	return total
-}
-
 // site records the request it gets and answers with answer.
 type site struct {
 	requests []service.UpstreamRequest

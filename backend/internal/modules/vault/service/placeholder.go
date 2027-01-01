@@ -95,20 +95,6 @@ func (u *usedSecrets) refusal() error {
 	return u.refused
 }
 
-// with returns key, followed by the other secrets the request uses.
-func (u *usedSecrets) with(key string) []string {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	keys := []string{key}
-	for _, used := range u.keys {
-		if used != key {
-			keys = append(keys, used)
-		}
-	}
-	slices.Sort(keys[1:])
-	return keys
-}
-
 // escaped returns the substitution for a text where escape writes the values.
 func (s substitution) escaped(escape func(string) string) substitution {
 	s.escape = escape

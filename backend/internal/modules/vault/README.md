@@ -215,7 +215,7 @@ or values.
 </details>
 
 <details>
-<summary>HTTP routes and audit limits</summary>
+<summary>HTTP routes, audit log and request limits</summary>
 
 | Route                                                  | Purpose                                                 |
 | ------------------------------------------------------ | ------------------------------------------------------- |
@@ -225,17 +225,12 @@ or values.
 | `/vault-gateway/{token}/{name}/...`                    | Forward a request from the container, without a session |
 
 [Project routes](transport/handler.go) require `projects.secrets.manage` and
-never return secret values. Remote audits every settings change.
+never return secret values. The vault records only saves
+(`project.secret.protected.set`) and deletions (`project.secret.protected.delete`)
+in the audit log. Listing secrets and sending requests through the gateway
+leave no audit entries, including when the gateway refuses a request.
 
-| Gateway event  | Per project in 24 hours       |
-| -------------- | ----------------------------- |
-| Read           | Log the first of each secret  |
-| Possible write | Log each, allow up to 100,000 |
-| Refusal        | Log up to 1,000               |
-
-These entries name the project, every secret used and the request, but no user.
-The gateway can't tell which process in the container sent a request.
-
+Each project can make up to 100,000 requests that may change data in 24 hours.
 Only `GET` and `HEAD` without a method override such as `_method` count as reads.
 See [limits](constants.go) and [counters](service/calls.go).
 

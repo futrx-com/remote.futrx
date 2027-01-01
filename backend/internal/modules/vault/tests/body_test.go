@@ -16,7 +16,6 @@ import (
 	"testing/iotest"
 	"time"
 
-	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
 )
@@ -246,10 +245,6 @@ func testBodiesOver(t *testing.T, protocol string) {
 	}
 	if response.StatusCode != http.StatusBadRequest || !strings.Contains(answer, "first 256 KB") {
 		t.Errorf("after a large file: the agent got %d %.200s", response.StatusCode, answer)
-	}
-	// The site got a part of it, so it counts as a use.
-	if last := s.audit.entries[len(s.audit.entries)-1]; last.Action != coreaudit.ActionProjectProtectedSecretUse || last.OK {
-		t.Errorf("recorded %+v", last)
 	}
 }
 

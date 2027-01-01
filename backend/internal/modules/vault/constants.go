@@ -15,8 +15,7 @@ const (
 
 	// RequestTTL ends a request that never ends by itself.
 	RequestTTL = 4 * time.Hour
-	// CounterWindow is how long a project's counters run before they start
-	// over.
+	// CounterWindow is how long a project's change limit applies.
 	CounterWindow = 24 * time.Hour
 	// ContainerAddressTTL is how long a container's network addresses are
 	// trusted, and ContainerAddressRetry how soon they may be asked for again
@@ -43,12 +42,7 @@ const (
 	MinBase64Searched = 3
 	// MaxKeyLength is the longest key a project secret may have too.
 	MaxKeyLength = 128
-	// MaxRefusalsPerDay bounds the audit entries for a project's refused
-	// requests, so an agent that keeps asking cannot fill the disk. A refused
-	// request changed nothing.
-	MaxRefusalsPerDay = 1000
 	// MaxChangesPerDay bounds a project's requests that may change something.
-	// Every one of them is recorded.
 	MaxChangesPerDay = 100_000
 	// MaxPerProject bounds the protected secrets of one project.
 	MaxPerProject = 100

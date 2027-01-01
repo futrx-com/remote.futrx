@@ -93,7 +93,7 @@ func onlyReads(method, rawQuery string) bool {
 
 // refusedHeader reports whether an agent's header stays behind: what describes
 // its connection to Remote, what could change the method or path that Remote
-// checked and records, and what asks for an answer that cannot be searched for
+// checked, and what asks for an answer that cannot be searched for
 // the value, compressed or cut in pieces. Some servers take an underscore in
 // a name for a dash, so this does too.
 func refusedHeader(name string) bool {

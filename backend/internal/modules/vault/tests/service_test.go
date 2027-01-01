@@ -189,9 +189,6 @@ func TestRequestsThatCouldLeaveTheSiteOrShowTheValueAreRefused(t *testing.T) {
 	if len(f.site.requests) != 0 {
 		t.Fatalf("the site got %d requests", len(f.site.requests))
 	}
-	if refused := f.audit.count(coreaudit.ActionProjectProtectedSecretRefuse); refused != 8 {
-		t.Fatalf("recorded %d refusals, want 8", refused)
-	}
 }
 
 // What the agent writes around the placeholder must not make a parent folder
@@ -313,36 +310,28 @@ func TestRequestsInProgressEndWithTheirSecret(t *testing.T) {
 	}
 }
 
-// An agent must neither fill the log with refusals nor use them up to hide
-// what it changes afterwards.
-func TestOneProjectCanNeitherFillNorBlindTheAuditLog(t *testing.T) {
+func TestDailyChangeLimit(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
 	token := f.token(t)
-	for i := range vault.MaxRefusalsPerDay + 50 {
-		key := "API_TOKEN"
-		if i%2 == 0 {
-			key = "UNKNOWN"
-		}
-		_, _ = f.send(token, key, "TRACE", "/refused")
+	// Some sites treat a method override in the query as a write.
+	response, err := f.send(token, "API_TOKEN", "GET", "/posts/1", func(r *service.Request) { r.RawQuery = "_method=DELETE" })
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := f.audit.count(coreaudit.ActionProjectProtectedSecretRefuse); got != vault.MaxRefusalsPerDay {
-		t.Fatalf("recorded %d refusals, want %d", got, vault.MaxRefusalsPerDay)
-	}
-	f.audit.entries = nil
-	for range vault.MaxChangesPerDay {
-		if _, err := f.send(token, "API_TOKEN", "DELETE", "/servers/1"); err != nil {
+	response.Body.Close()
+	for range vault.MaxChangesPerDay - 1 {
+		response, err := f.send(token, "API_TOKEN", "DELETE", "/servers/1")
+		if err != nil {
 			t.Fatal(err)
 		}
+		response.Body.Close()
+		f.site.requests = f.site.requests[:0]
 	}
-	if got := f.audit.count(coreaudit.ActionProjectProtectedSecretUse); got != vault.MaxChangesPerDay {
-		t.Fatalf("recorded %d changes, want %d", got, vault.MaxChangesPerDay)
-	}
-	sent := len(f.site.requests)
-	_, err := f.send(token, "API_TOKEN", "DELETE", "/servers/1")
+	_, err = f.send(token, "API_TOKEN", "DELETE", "/servers/1")
 	wantError(t, "a change too many", err, vault.ErrTooManyChanges)
-	if len(f.site.requests) != sent {
-		t.Fatal("an unrecorded change reached the site")
+	if len(f.site.requests) != 0 {
+		t.Fatal("a change above the limit reached the site")
 	}
 	if _, err := f.send(token, "API_TOKEN", "GET", "/servers"); err != nil {
 		t.Fatalf("reading after that: %v", err)
@@ -353,31 +342,16 @@ func TestOneProjectCanNeitherFillNorBlindTheAuditLog(t *testing.T) {
 	}
 }
 
-// Some frameworks take the method from the query, so this may be a change.
-func TestAHiddenChangeIsRecordedEachTime(t *testing.T) {
-	f := newFixture(t)
-	f.save(t, "API_TOKEN", newSecret())
-	token := f.token(t)
-	for range 3 {
-		if _, err := f.send(token, "API_TOKEN", "GET", "/posts/1", func(r *service.Request) { r.RawQuery = "_method=DELETE" }); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if got := f.audit.count(coreaudit.ActionProjectProtectedSecretUse); got != 3 {
-		t.Fatalf("recorded %d, want 3", got)
-	}
-}
-
-func TestAChangeWithoutAnAnswerIsRecorded(t *testing.T) {
+func TestAnUpstreamFailureLeavesNoAuditEntry(t *testing.T) {
 	f := newFixture(t)
 	f.save(t, "API_TOKEN", newSecret())
 	f.site.answer = func(service.UpstreamRequest) (service.Response, error) {
 		return service.Response{}, errors.New("reset")
 	}
-	token := f.token(t)
-	_, _ = f.send(token, "API_TOKEN", "POST", "/orders")
-	if got := f.audit.count(coreaudit.ActionProjectProtectedSecretUse); got != 1 {
-		t.Fatalf("recorded %d, want the attempt", got)
+	_, err := f.send(f.token(t), "API_TOKEN", "POST", "/orders")
+	wantError(t, "upstream failure", err, vault.ErrUpstream)
+	if len(f.audit.entries) != 1 {
+		t.Fatal("expected only the save to be recorded")
 	}
 }
 
@@ -490,44 +464,36 @@ func TestManagingNeedsPermission(t *testing.T) {
 	wantError(t, "delete", f.Delete(ctx, projectID, "API_TOKEN"), coreaccess.ErrDenied)
 }
 
-func TestTheAuditLogTellsWhatHappenedWithoutTheValue(t *testing.T) {
+func TestOnlySavingAndDeletingSecretsAreAudited(t *testing.T) {
 	f := newFixture(t)
+	ctx := context.Background()
+	saved := f.save(t, "API_TOKEN", newSecret())
 	f.save(t, "API_TOKEN", newSecret())
-	token := f.token(t)
-	for range 3 {
-		if _, err := f.send(token, "API_TOKEN", "GET", "/list"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for range 2 {
-		if _, err := f.send(token, "API_TOKEN", "POST", "/create"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if sets, uses := f.audit.count(coreaudit.ActionProjectProtectedSecretSet), f.audit.count(coreaudit.ActionProjectProtectedSecretUse); sets != 1 || uses != 3 {
-		t.Fatalf("recorded %d changes and %d uses, want 1 and 3", sets, uses)
-	}
-	last := f.audit.entries[len(f.audit.entries)-1]
-	if last.Target.Type != coreaudit.TargetSecret || last.Target.ID != "API_TOKEN" || last.Target.Name != "API_TOKEN · POST /create" {
-		t.Fatalf("target = %+v", last.Target)
-	}
-	if last.ProjectID != string(projectID) || last.Meta["path"] != "/create" || last.Meta["status"] != 200 {
-		t.Fatalf("entry = %+v", last)
-	}
-}
-
-func TestTheAuditLogKeepsThePlaceholder(t *testing.T) {
-	f := newFixture(t)
-	f.save(t, "API_TOKEN", newSecret())
-	token := f.token(t)
-	if _, err := f.send(token, "API_TOKEN", "POST", "/bot"+placeholder+"/send", func(r *service.Request) {
-		r.RawQuery = placeholder + "=1&key=" + placeholder
-	}); err != nil {
+	if _, err := f.List(ctx, projectID); err != nil {
 		t.Fatal(err)
 	}
-	entry := fmt.Sprintf("%+v", f.audit.entries[len(f.audit.entries)-1])
-	if !strings.Contains(entry, "/bot"+placeholder+"/send") || strings.Contains(entry, "s3cr3t") {
-		t.Fatalf("entry = %s", entry)
+	if err := f.Delete(ctx, projectID, "API_TOKEN"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		coreaudit.ActionProjectProtectedSecretSet,
+		coreaudit.ActionProjectProtectedSecretSet,
+		coreaudit.ActionProjectProtectedSecretDelete,
+	}
+	if len(f.audit.entries) != len(want) {
+		t.Fatalf("recorded %d entries, want %d", len(f.audit.entries), len(want))
+	}
+	for i, entry := range f.audit.entries {
+		if entry.Action != want[i] || !entry.OK || entry.ProjectID != string(projectID) ||
+			entry.Target.Type != coreaudit.TargetSecret || entry.Target.ID != "API_TOKEN" || entry.Meta["key"] != "API_TOKEN" {
+			t.Fatalf("incorrect audit entry for %s", want[i])
+		}
+		if entry.Action == coreaudit.ActionProjectProtectedSecretSet && entry.Meta["site"] != saved.BaseURL {
+			t.Fatal("save entry missing the site")
+		}
+		if strings.Contains(fmt.Sprint(entry), secret) {
+			t.Fatal("audit log contains the secret value")
+		}
 	}
 }
 

@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
@@ -164,32 +163,6 @@ func TestManyRequestsLookUpTheContainerOnce(t *testing.T) {
 	f.now = f.now.Add(vault.ContainerAddressTTL)
 	if _, err := f.send(token, "TOKEN", "GET", "/servers"); !errors.Is(err, vault.ErrInvalidAddress) {
 		t.Fatalf("from the old address = %v", err)
-	}
-}
-
-func TestReadsAreRecordedDailyAndNameNoUser(t *testing.T) {
-	f := newFixture(t)
-	f.save(t, "TOKEN", newSecret())
-	token := f.token(t)
-	read := func() {
-		for range 3 {
-			if _, err := f.send(token, "TOKEN", "GET", "/servers"); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	read()
-	if got := f.audit.count(coreaudit.ActionProjectProtectedSecretUse); got != 1 {
-		t.Fatalf("%d reads recorded on the first day", got)
-	}
-	entry := f.audit.entries[len(f.audit.entries)-1]
-	if !entry.Actor.Empty() || entry.ProjectID != string(projectID) {
-		t.Fatalf("entry = %+v", entry)
-	}
-	f.now = f.now.Add(vault.CounterWindow + time.Minute)
-	read()
-	if got := f.audit.count(coreaudit.ActionProjectProtectedSecretUse); got != 2 {
-		t.Fatalf("%d reads recorded after the second day", got)
 	}
 }
 

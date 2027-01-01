@@ -426,50 +426,13 @@ func (s *Service) Forward(ctx context.Context, token, key string, request Reques
 		keep()
 		s.calls.end(call)
 	}
-	response, err := s.forwardFor(ctx, call, request)
+	response, err := s.send(ctx, call, request)
 	if err != nil {
 		end()
 		return Response{}, err
 	}
 	response.Body = &callBody{ReadCloser: response.Body, end: end}
 	return response, nil
-}
-
-// forwardFor checks where a call comes from, sends it and audits it.
-func (s *Service) forwardFor(ctx context.Context, call *call, request Request) (Response, error) {
-	ctx = coreaudit.WithProject(coreaudit.WithCaller(ctx, coreaudit.Caller{IP: request.ClientIP}), string(call.projectID))
-	if err := s.checkContainer(ctx, call.projectID, request.ClientIP); err != nil {
-		return Response{}, err
-	}
-	if call.key == "" {
-		return Response{}, vault.ErrNotFound
-	}
-	response, err := s.send(ctx, call, request)
-	refused := err != nil && !call.sent
-	keys := call.used.with(call.key)
-	// Record reads once per secret per day to keep repeated requests from
-	// filling the log. Record every possible change, even without a response.
-	record, action := true, coreaudit.ActionProjectProtectedSecretUse
-	switch {
-	case refused:
-		record, action = s.calls.countRefusal(call.projectID), coreaudit.ActionProjectProtectedSecretRefuse
-	case request.reads():
-		record = err == nil && s.calls.firstRead(call.projectID, keys)
-	}
-	if record {
-		meta := coreaudit.Meta{"key": call.key, "method": request.Method, "path": request.Path}
-		if len(keys) > 1 {
-			meta["others"] = strings.Join(keys[1:], ", ")
-		}
-		if names := parameterNames(request.RawQuery); names != "" {
-			meta["parameters"] = names
-		}
-		if err == nil {
-			meta["status"] = response.Status
-		}
-		s.record(ctx, action, call.projectID, meta, err)
-	}
-	return response, err
 }
 
 // save checks input and stores it, after calling before with what it changes.
@@ -522,8 +485,14 @@ func (s *Service) save(
 	})
 }
 
-// send adds the values to request and sends it to the site.
+// send checks the caller, adds the values and sends the request to the site.
 func (s *Service) send(ctx context.Context, call *call, request Request) (Response, error) {
+	if err := s.checkContainer(ctx, call.projectID, request.ClientIP); err != nil {
+		return Response{}, err
+	}
+	if call.key == "" {
+		return Response{}, vault.ErrNotFound
+	}
 	secrets, fill, err := reveal(ctx, s.repo, call, request.Path)
 	if err != nil {
 		return Response{}, err
@@ -550,7 +519,6 @@ func (s *Service) send(ctx context.Context, call *call, request Request) (Respon
 	if errors.Is(err, vault.ErrBlockedAddress) {
 		return Response{}, vault.ErrBlockedAddress
 	}
-	call.sent = true
 	if errors.Is(err, vault.ErrLatePlaceholder) {
 		return Response{}, vault.ErrLatePlaceholder
 	}
@@ -661,31 +629,11 @@ func (s *Service) record(ctx context.Context, action string, id vault.ProjectID,
 		Action: action, ProjectID: string(id), Meta: meta, OK: err == nil,
 		Target: coreaudit.Target{Type: coreaudit.TargetSecret},
 	}
-	// The log page shows the target, so it names the secret and the request.
 	entry.Target.ID, _ = meta["key"].(string)
-	if method, ok := meta["method"].(string); ok {
-		names := entry.Target.ID
-		if others, ok := meta["others"].(string); ok {
-			names += ", " + others
-		}
-		entry.Target.Name = fmt.Sprintf("%s · %s %v", names, method, meta["path"])
-	}
 	if err != nil {
 		entry.Error = err.Error()
 	}
 	s.deps.Audit.Record(ctx, entry)
-}
-
-// parameterNames lists the names in a query, for the audit log. Values may be
-// private, but a name can change what a request does.
-func parameterNames(rawQuery string) string {
-	var names []string
-	for _, pair := range strings.Split(rawQuery, "&") {
-		if name, _, _ := strings.Cut(pair, "="); name != "" {
-			names = append(names, name)
-		}
-	}
-	return strings.Join(names, ", ")
 }
 
 // fromThisServer reports whether a request came from a container or the

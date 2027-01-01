@@ -26,8 +26,6 @@ const (
 
 	ActionProjectProtectedSecretSet    = "project.secret.protected.set"
 	ActionProjectProtectedSecretDelete = "project.secret.protected.delete"
-	ActionProjectProtectedSecretUse    = "project.secret.protected.use"
-	ActionProjectProtectedSecretRefuse = "project.secret.protected.refuse"
 
 	ActionProjectContainerStart   = "project.container.start"
 	ActionProjectContainerStop    = "project.container.stop"

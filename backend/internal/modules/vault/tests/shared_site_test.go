@@ -14,7 +14,6 @@ import (
 	"testing"
 	"testing/iotest"
 
-	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
 )
@@ -148,8 +147,8 @@ func TestAPlaceholderForAnotherSiteIsRefused(t *testing.T) {
 			if err != nil && (!strings.Contains(err.Error(), tc.site+";") || !strings.Contains(err.Error(), "$"+tc.other+"_URL") || strings.Contains(err.Error(), "-value") || strings.Contains(err.Error(), "unencrypted-site")) {
 				t.Errorf("the agent is told %q", err)
 			}
-			if len(f.site.requests) != 0 || f.audit.count(coreaudit.ActionProjectProtectedSecretRefuse) != 1 {
-				t.Errorf("%s: the site got %d requests, %d refusals recorded", name, len(f.site.requests), f.audit.count(coreaudit.ActionProjectProtectedSecretRefuse))
+			if len(f.site.requests) != 0 {
+				t.Errorf("%s: the site got %d requests", name, len(f.site.requests))
 			}
 		}
 	}
@@ -176,9 +175,6 @@ func TestALatePlaceholderForAnotherSiteEndsTheRequest(t *testing.T) {
 		}
 		_, err := f.send(token, "SHOP_EMAIL", "POST", "/upload", withBody("text/plain", strings.NewReader(placed), length))
 		wantError(t, name, err, vault.ErrOtherSite)
-		if uses := f.audit.count(coreaudit.ActionProjectProtectedSecretUse); uses != 1 {
-			t.Errorf("%s: %d uses recorded, though the site got a part", name, uses)
-		}
 	}
 }
 
@@ -229,21 +225,24 @@ func TestAnAnswerIsWithoutEverySecretOfItsHost(t *testing.T) {
 	}
 }
 
-func TestTheAuditLogNamesEverySecretOfARequest(t *testing.T) {
+func TestGatewayRequestsLeaveNoAuditEntries(t *testing.T) {
 	f, token := newShop(t)
-	withPassword := func(r *service.Request) { r.Header.Set("X-Password", passwordPlaceholder) }
-	uses := func() int { return f.audit.count(coreaudit.ActionProjectProtectedSecretUse) }
-	for i, step := range []struct {
-		change func(*service.Request)
-		uses   int
-	}{{func(*service.Request) {}, 1}, {withPassword, 2}, {withPassword, 2}, {func(*service.Request) {}, 2}} {
-		if _, err := f.send(token, "SHOP_EMAIL", "GET", "/me", step.change); err != nil || uses() != step.uses {
-			t.Fatalf("read %d: %v, %d uses recorded, want %d", i, err, uses(), step.uses)
+	before := len(f.audit.entries)
+	for _, method := range []string{"GET", "POST"} {
+		response, err := f.send(token, "SHOP_EMAIL", method, "/me", func(r *service.Request) {
+			r.Header.Set("X-Password", passwordPlaceholder)
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
+		response.Body.Close()
 	}
-	last := f.audit.entries[len(f.audit.entries)-1]
-	if last.Target.ID != "SHOP_EMAIL" || last.Target.Name != "SHOP_EMAIL, SHOP_PASSWORD · GET /me" {
-		t.Fatalf("target = %+v", last.Target)
+	_, err := f.send(token, "SHOP_EMAIL", "POST", "/me", func(r *service.Request) {
+		r.Header.Set("X-Password", vault.PlaceholderPrefix+"ELSEWHERE_URL")
+	})
+	wantError(t, "wrong site", err, vault.ErrOtherSite)
+	if got := len(f.audit.entries) - before; got != 0 {
+		t.Fatalf("gateway recorded %d audit entries", got)
 	}
 }
 

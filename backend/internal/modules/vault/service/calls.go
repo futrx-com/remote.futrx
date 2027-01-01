@@ -28,16 +28,12 @@ type call struct {
 	cancel    context.CancelFunc
 	// used are the secrets whose placeholders the request has.
 	used usedSecrets
-	// sent means the site may have got the request.
-	sent bool
 }
 
-// day counts what a project did until its counters start over.
+// day counts requests that may change something in one project's 24-hour window.
 type day struct {
-	ends     time.Time
-	read     map[string]bool
-	refusals int
-	changes  int
+	ends    time.Time
+	changes int
 }
 
 // callBody ends its call when the answer has been read.
@@ -65,19 +61,6 @@ func (c *calls) end(ended *call) {
 	ended.cancel()
 }
 
-// firstRead reports whether the project had not read with one of keys today,
-// and remembers that it now has.
-func (c *calls) firstRead(id vault.ProjectID, keys []string) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	today, first := c.today(id), false
-	for _, key := range keys {
-		first = first || !today.read[key]
-		today.read[key] = true
-	}
-	return first
-}
-
 // countChange counts a request that may change something and reports whether
 // the project may make another one today.
 func (c *calls) countChange(id vault.ProjectID) bool {
@@ -88,18 +71,6 @@ func (c *calls) countChange(id vault.ProjectID) bool {
 		return false
 	}
 	today.changes++
-	return true
-}
-
-// countRefusal counts a refused request and reports whether to record it.
-func (c *calls) countRefusal(id vault.ProjectID) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	today := c.today(id)
-	if today.refusals >= vault.MaxRefusalsPerDay {
-		return false
-	}
-	today.refusals++
 	return true
 }
 
@@ -115,7 +86,7 @@ func (c *calls) interrupt(id vault.ProjectID, key string) {
 	}
 }
 
-// forget ends every request of a deleted project and drops its counters.
+// forget ends every request of a deleted project and drops its counter.
 func (c *calls) forget(id vault.ProjectID) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -127,11 +98,11 @@ func (c *calls) forget(id vault.ProjectID) {
 	delete(c.days, id)
 }
 
-// today returns the project's current counters, while the lock is held.
+// today returns the project's current counter, while the lock is held.
 func (c *calls) today(id vault.ProjectID) *day {
 	today := c.days[id]
 	if today == nil || !today.ends.After(c.now()) {
-		today = &day{ends: c.now().Add(vault.CounterWindow), read: map[string]bool{}}
+		today = &day{ends: c.now().Add(vault.CounterWindow)}
 		c.days[id] = today
 	}
 	return today
