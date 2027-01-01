@@ -2,9 +2,9 @@
 # Writes a placeholder Kimi Code login so a test installation can open its
 # workspace without a real agent account.
 #
-# Until an administrator saves a Claude, Codex or Kimi login, Remote shows
-# only "Connect an AI provider". Kimi is the one agent whose login Remote
-# checks offline: a file in the Kimi home's credentials folder holding a
+# Remote shows "Connect an AI provider" until an administrator connects
+# Claude, Codex, Kimi or Antigravity. Remote checks Kimi's login offline
+# using a file in the Kimi home's credentials folder holding a
 # token whose refresh token has not expired, and whose user_id claim names
 # the account (describeAccount and accountIdentity in
 # backend/internal/modules/harness/integration/kimi). The tour then saves it
