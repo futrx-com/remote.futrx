@@ -163,10 +163,21 @@ func TestMySQLAdapterAuthenticatesOverTLSAndRelaysCommands(t *testing.T) {
 			mysqlGreeting(t, server, true)
 			secure := tls.Server(server, config)
 			request := mysqlReceive(t, secure, 2)
-			expected := append([]byte("reader\x00\x20"), mysql.CalcCachingSha2Password([]byte("abcdefghijklmnopqrst"), []byte("local-test-password"))...)
-			expected = append(expected, "\x00reports\x00caching_sha2_password\x00"...)
-			if len(request) < 32 || !bytes.Equal(request[32:], expected) {
-				t.Fatal("unexpected MySQL login")
+			if len(request) < 32 || binary.LittleEndian.Uint32(request)&mysql.CLIENT_CONNECT_WITH_DB == 0 {
+				t.Fatal("expected a database in the MySQL handshake")
+			}
+			user, data, ok := bytes.Cut(request[32:], []byte{0})
+			if !ok || string(user) != dest.Username || len(data) == 0 || int(data[0]) >= len(data) {
+				t.Fatal("invalid MySQL login")
+			}
+			end := 1 + int(data[0])
+			auth := mysql.CalcCachingSha2Password([]byte("abcdefghijklmnopqrst"), []byte("local-test-password"))
+			if !bytes.Equal(data[1:end], auth) {
+				t.Fatal("unexpected MySQL auth response")
+			}
+			db, plugin, ok := bytes.Cut(data[end:], []byte{0})
+			if !ok || string(db) != dest.Database || string(plugin) != mysql.AUTH_CACHING_SHA2_PASSWORD+"\x00" {
+				t.Fatalf("unexpected MySQL database %q or plugin %q", db, plugin)
 			}
 			seq := byte(4)
 			switch path {
@@ -186,12 +197,12 @@ func TestMySQLAdapterAuthenticatesOverTLSAndRelaysCommands(t *testing.T) {
 				}
 				seq++
 			}
-			ok := []byte{0, 0, 0, 2, 0, 0, 0}
-			mysqlSend(t, secure, seq, ok)
+			okPacket := []byte{0, 0, 0, 2, 0, 0, 0}
+			mysqlSend(t, secure, seq, okPacket)
 			if !bytes.Equal(mysqlReceive(t, secure, 0), []byte{mysql.COM_PING}) {
 				t.Fatal("expected ping command")
 			}
-			mysqlSend(t, secure, 1, ok)
+			mysqlSend(t, secure, 1, okPacket)
 			if err := <-result; err != nil {
 				t.Fatal(err)
 			}

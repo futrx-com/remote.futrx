@@ -99,7 +99,8 @@ func loginMySQL(ctx context.Context, client, remote net.Conn, config *tls.Config
 	request = append(request, secret.Username...)
 	request = append(request, 0, byte(len(auth)))
 	request = append(request, auth...)
-	request = append(request, "\x00"+secret.Database+"\x00"+plugin+"\x00"...)
+	// The auth response is length-prefixed. The very next byte starts the database name.
+	request = append(request, secret.Database+"\x00"+plugin+"\x00"...)
 	if err := writeMySQL(conn, 2, request); err != nil {
 		return nil, err
 	}
