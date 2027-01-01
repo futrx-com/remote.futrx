@@ -7,7 +7,29 @@ Remote encrypts the key and keeps it on the host. The agent calls Remote's
 **gateway**, an HTTP proxy that adds the key on the way to the saved site
 and checks the reply for copies of the key.
 
-## How a request works
+## Protocols
+
+Existing records omit the protocol field and retain their original HTTP
+associated data. Non-web records bind the protocol, endpoint, username,
+database, host key, app ID, mailbox owner and a random revision to the
+encrypted value. The HTTP gateway excludes them even when a name or host
+matches. The destination cannot change without a new value.
+
+The [local bridge](../../../../frontend/public/agent-references/vault-bridge.cjs)
+upgrades HTTPS on the existing gateway route. The service validates the signed
+project URL and source container before the upgrade. The host terminates the
+client handshake, dials the pinned SSH host or verified TLS database and
+authenticates using the saved identity. The project gets no signing socket.
+Project deletion, rotation and the session deadline cancel the stream.
+
+Mail logins have no project variables. The [application callback](../../../../docs/dev/installable-applications/04-backends.md)
+uses the host request's project, owner and app. The service checks secret
+management permission, ownership and the revision on each use. SMTP submission
+and IMAP access use verified implicit TLS through the public-address dialer.
+The audit event `project.secret.protected.use` records the operation, project
+and endpoint without provider errors, message contents or credentials.
+
+## How a web request works
 
 When you [protect a key](../../../../docs/02-user-guide/01-projects.md#add-secrets)
 named `WEBHOOK_KEY`, Remote gives everything in the project's container two
@@ -241,7 +263,7 @@ or values.
 | `/vault-gateway/{token}/{name}/...`                    | Forward a request from the container, without a session |
 
 [Project routes](transport/handler.go) require `projects.secrets.manage` and
-never return secret values. The vault records only saves
+never return secret values. The HTTP gateway records only saves
 (`project.secret.protected.set`) and deletions (`project.secret.protected.delete`)
 in the audit log. Listing secrets and sending requests through the gateway
 leave no audit entries, including when the gateway refuses a request.

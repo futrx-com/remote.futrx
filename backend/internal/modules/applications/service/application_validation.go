@@ -90,6 +90,12 @@ func validateApplication(application Application) error {
 	if err := validateApplicationPermissions(application); err != nil {
 		return err
 	}
+	if backend := application.Backend; backend != nil && backend.Mail {
+		if backend.AgentTools || application.SupportsScope(applications.ScopeGlobal) ||
+			!declares(application, applications.ReservedActionProjectUse, applications.PermissionScopeProject) {
+			return fmt.Errorf("backend.mail requires a project-only application with project-use and without agent tools")
+		}
+	}
 	if !application.NeedsContainer() {
 		if application.Port.Internal != 0 || application.Port.DefaultExternal != 0 || application.Healthcheck.Command != "" {
 			return fmt.Errorf("port and healthcheck require a container capability")

@@ -23,6 +23,8 @@ type InitReply struct {
 
 type HandleArgs struct {
 	Request applications.Request
+	// MailBrokerID identifies the callback stream for this Handle call.
+	MailBrokerID uint32
 }
 
 type HandleReply struct {

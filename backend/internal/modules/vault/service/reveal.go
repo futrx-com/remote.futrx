@@ -26,11 +26,14 @@ func reveal(ctx context.Context, repo Repository, call *call, path string) ([]re
 		return nil, fill, err
 	}
 	called := slices.IndexFunc(listed, func(secret vault.Secret) bool { return secret.Key == call.key })
-	if called < 0 {
+	if called < 0 || listed[called].Protocol != "" {
 		return nil, fill, vault.ErrNotFound
 	}
 	read := []vault.Secret{listed[called]}
 	for _, secret := range listed {
+		if secret.Protocol != "" {
+			continue
+		}
 		fill.standIns[secret.AddressVariable] = standIn{key: secret.Key, refused: fmt.Errorf(
 			"%s: %w, %s; send the requests that need it to $%s", secret.Key, vault.ErrOtherSite, secret.BaseURL, secret.AddressVariable)}
 		if secret.Key != call.key && secret.SharesHost(listed[called]) {
@@ -49,6 +52,9 @@ func reveal(ctx context.Context, repo Repository, call *call, path string) ([]re
 		case err != nil:
 			fill.standIns[listed.AddressVariable] = standIn{key: listed.Key, refused: fmt.Errorf("%s: %w", listed.Key, err)}
 			continue
+		}
+		if secret.Protocol != "" {
+			return nil, fill, vault.ErrChanged
 		}
 		revealed = append(revealed, revealedSecret{secret, value})
 		// Whether it may go there depends on the site it was read with.

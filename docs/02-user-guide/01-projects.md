@@ -70,7 +70,46 @@ Agents get the value as an environment variable on their next run. Remote also w
 
 ## Add secrets
 
-Remote keeps the key on the server. Your agent gets a placeholder and a private URL for Remote's gateway. The gateway adds the key when it calls the site you choose.
+Choose **Add secret** and select the protocol. Remote keeps the credential
+on the server. Changing the destination requires entering the value again.
+
+| Protocol | What to enter | Who can use it |
+| --- | --- | --- |
+| HTTP / HTTPS (default) | Site and key | Project agents, terminals and services |
+| SSH / SFTP | Host, port, user, unencrypted private key and the verified OpenSSH public host key | Project agents, terminals and services |
+| PostgreSQL or MySQL | Public host, port, user, database and password | Project agents, terminals and services |
+| Email (SMTP + IMAP) | Public mail host, both TLS ports, email address, app ID and application password | The named app during your requests in this project |
+| SMTP or IMAP | Public host, TLS port, email address, app ID and application password | The named app for sending or reading respectively |
+
+### SSH and databases
+
+Get the SSH host key from the server administrator through a trusted channel.
+Remote checks it before using the private key. Choose a limited account. A
+privileged SSH login can grant full control of the remote server. Limit database
+permissions on the server too. The initial database does not restrict queries.
+
+Follow the [bridge instructions](../../frontend/public/agent-references/secrets.md#ssh-and-databases)
+in the project container. The bridge opens a loopback port there and uses the
+project's gateway URL. Standard SSH, SFTP, scp, Git, rsync and database clients
+can connect to that port using the saved username without a local password.
+Remote verifies the upstream database server with TLS. Port forwarding and
+private network destinations are unsupported. Changing or removing a secret
+ends active connections. The audit log records the project and destination.
+
+### Email
+
+Use an app you trust. It can read mail or submit messages according to the
+protocol and app permissions you choose. Your account must have permission to
+manage project secrets. Other members with that permission can see the saved
+settings and remove the secret. They cannot use your mailbox through the app.
+Email uses one host with implicit TLS on both ports, usually 993 and 465.
+Choose an app that supports this protocol and enter its exact ID. Removing
+an app leaves the login available to a future installation with the same ID.
+Delete the secret when disconnecting a mailbox.
+
+### HTTP and HTTPS
+
+For a web key your agent gets a placeholder and a private URL for Remote's gateway. The gateway adds the key when it calls the site you choose.
 
 **The agent can do anything the key allows.** For example, give it a read-only key to list servers without letting it delete them.
 
@@ -124,7 +163,7 @@ The Terminal app doesn't load your variables and secrets by itself. Run `set -a;
 
 - The site must be on the public internet.
 - A program that needs the real value itself, for example to sign something, can't use one. Give it a test value as a variable.
-- SSH keys, database logins, WebSockets and downloads in parts aren't supported.
+- The web gateway does not support WebSockets or partial downloads.
 - An agent doesn't see a secret that has the name of its own login, such as `ANTHROPIC_API_KEY` for Claude or `OPENAI_API_KEY` for Codex. Otherwise it would sign in with the placeholder instead of your account. Your services still see the secret. If the agent needs it too, for example to test your app, use another name, such as `MY_APP_ANTHROPIC_KEY`.
 
 ### Review existing variables

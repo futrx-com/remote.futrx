@@ -1,4 +1,6 @@
 import type { ReactNode, SyntheticEvent } from "react";
+import { Select } from "@/core/ui/web/Select.tsx";
+import { SECRET_PROTOCOLS } from "@/modules/projects/constants/secretProtocols.ts";
 import { useProtectedSecretForm } from "@/modules/projects/hooks/useProtectedSecretForm.ts";
 import type {
   ProtectedSecret,
@@ -45,53 +47,68 @@ export function ProtectedSecretForm({
           <input
             value={draft.key}
             onInput={(event) => change({ key: event.currentTarget.value })}
-            placeholder="API_KEY"
+            placeholder={draft.protocol === "http" ? "API_KEY" : "MY_ACCOUNT"}
             disabled={Boolean(existing)}
             autoComplete="off"
             spellCheck={false}
             className={`${INPUT} h-9`}
           />
         </Labelled>
-        <Labelled
-          label="Value"
-          hint={
-            existing && form.needsValue
-              ? "The site changed, so enter the value again."
-              : undefined
-          }
-        >
+        <div className="space-y-1">
+          <span className={LABEL}>Protocol</span>
+          <Select
+            ariaLabel="Protocol"
+            value={draft.protocol}
+            onChange={form.selectProtocol}
+            options={SECRET_PROTOCOLS}
+            disabled={form.submitting}
+          />
+        </div>
+        {form.fields.map(({ name, label, placeholder, hint, numeric }) => (
+          <Labelled key={name} label={label} hint={hint}>
+            <input
+              value={draft[name]}
+              onInput={(event) => change({ [name]: event.currentTarget.value })}
+              placeholder={placeholder}
+              inputMode={
+                numeric ? "numeric" : name === "baseUrl" ? "url" : "text"
+              }
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              className={`${INPUT} h-9`}
+            />
+          </Labelled>
+        ))}
+        <Labelled label={form.valueLabel} hint={form.valueHint}>
           <input
             type="password"
-            value={draft.value}
-            onInput={(event) => change({ value: event.currentTarget.value })}
+            key={draft.protocol}
+            value={
+              draft.protocol === "ssh" && draft.value ? "••••••••" : draft.value
+            }
+            onInput={(event) =>
+              change({
+                value:
+                  draft.protocol === "ssh" ? "" : event.currentTarget.value,
+              })
+            }
             onPaste={(event) => {
-              if (form.refusePaste(event.clipboardData.getData("text"))) {
+              const text = event.clipboardData.getData("text");
+              if (draft.protocol === "ssh") {
+                event.preventDefault();
+                form.pasteKey(text);
+              } else if (form.refusePaste(text)) {
                 event.preventDefault();
               }
             }}
-            placeholder={
-              form.needsValue
-                ? "Paste the key, token or password"
-                : "Leave empty to keep the current value"
-            }
+            placeholder={form.valuePlaceholder}
             autoComplete="new-password"
             className={`${INPUT} h-9`}
           />
         </Labelled>
       </div>
-      <Labelled label="Site" hint={form.siteHint}>
-        <input
-          value={draft.baseUrl}
-          onInput={(event) => change({ baseUrl: event.currentTarget.value })}
-          placeholder="api.example.com"
-          inputMode="url"
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          className={`${INPUT} h-9`}
-        />
-      </Labelled>
-
+      <p className="text-[12px] leading-relaxed text-ink-300">{form.warning}</p>
       {form.error && (
         <div role="alert" className="text-[11.5px] text-accent-red break-words">
           {form.error}

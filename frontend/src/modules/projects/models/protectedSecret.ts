@@ -1,16 +1,31 @@
+import type { SECRET_PROTOCOLS } from "@/modules/projects/constants/secretProtocols.ts";
+
+export type SecretProtocol = (typeof SECRET_PROTOCOLS)[number]["value"];
+
+/** Older HTTP secrets have just a base URL and no protocol. */
+interface SecretDestination {
+  protocol?: SecretProtocol;
+  baseUrl?: string;
+  host?: string;
+  port?: number;
+  username?: string;
+  database?: string;
+  hostKey?: string;
+  appId?: string;
+  smtpPort?: number;
+}
+
 /** A secret agents can use through Remote. The server never returns its value. */
-export interface ProtectedSecret {
+export interface ProtectedSecret extends SecretDestination {
   key: string;
-  baseUrl: string;
   /** Unix seconds. */
   updatedAt: number;
   updatedBy: string;
 }
 
 /** What saving sends. Without `value`, the server keeps the stored one. */
-export interface ProtectedSecretInput {
+export interface ProtectedSecretInput extends SecretDestination {
   value?: string;
-  baseUrl: string;
 }
 
 /** A project with existing variables its managers should review. */
@@ -36,5 +51,22 @@ export interface ProtectedSecretsRecord {
 export interface ProtectedSecretDraft {
   key: string;
   value: string;
+  protocol: SecretProtocol;
   baseUrl: string;
+  host: string;
+  port: string;
+  username: string;
+  database: string;
+  hostKey: string;
+  appId: string;
+  smtpPort: string;
+}
+
+/** Visible address and account fields shared by both forms. */
+export interface SecretDestinationField {
+  name: Exclude<keyof SecretDestination, "protocol">;
+  label: string;
+  placeholder?: string;
+  hint?: string;
+  numeric?: boolean;
 }

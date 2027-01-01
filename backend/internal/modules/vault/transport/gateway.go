@@ -50,6 +50,24 @@ func (g *Gateway) handle(w http.ResponseWriter, r *http.Request) {
 	if below {
 		path = "/" + path
 	}
+	if !below && r.Method == http.MethodGet && r.Header.Get("Upgrade") == "remote-vault" && r.ContentLength == 0 && r.Header.Get("Origin") == "" {
+		err := g.vault.Stream(r.Context(), token, key, clientIP(r), func() (net.Conn, error) {
+			conn, rw, err := http.NewResponseController(w).Hijack()
+			if err != nil {
+				return nil, err
+			}
+			_ = conn.SetDeadline(time.Time{})
+			_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: remote-vault\r\n\r\n")
+			if err := rw.Flush(); err != nil {
+				_ = conn.Close()
+			}
+			return conn, nil
+		})
+		if err != nil {
+			g.sendError(w, err)
+		}
+		return
+	}
 	response, err := g.vault.Forward(r.Context(), token, key, service.Request{
 		Method: r.Method, Path: path, RawQuery: r.URL.RawQuery, Header: textproto.MIMEHeader(r.Header),
 		Body: r.Body, ContentLength: r.ContentLength, ClientIP: clientIP(r),

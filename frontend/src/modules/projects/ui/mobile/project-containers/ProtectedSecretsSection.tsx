@@ -65,9 +65,8 @@ export function ProtectedSecretsSection({
         </Div>
       )}
       <Span className="text-[12.5px] leading-relaxed text-ink-300">
-        Agents, terminals and services in this project can use a secret without
-        seeing its value. Remote adds the value to their requests, only for the
-        site you enter. After saving, it is never shown again.
+        Remote uses each secret only for its saved destination. Once you save
+        the value, Remote never shows it again.
       </Span>
       {adding && (
         <ProtectedSecretForm
@@ -109,17 +108,13 @@ function SecretUsage() {
         How to use a secret
       </Span>
       <Span className={USAGE_TEXT}>
-        <Span className="text-[11.5px] text-ink-300">With an agent:</Span> ask
-        for what you need. The agent knows the name and site of each secret.
-        Never paste the key into the chat.
+        Ask your agent to use an HTTP, SSH or database secret by name. Keep the
+        value out of chat.
       </Span>
       <Span className={USAGE_TEXT}>
-        <Span className="text-[11.5px] text-ink-300">
-          In a script or service:
-        </Span>{" "}
-        send the request to the secret&apos;s address instead of the site. For a
-        secret named{" "}
-        <Span className="font-mono text-[11.5px] text-ink-400">API_KEY</Span>:
+        For a web request, use the gateway URL that Remote provides for the HTTP
+        secret. Here the secret is named{" "}
+        <Span className="font-mono text-[11.5px] text-ink-400">API_KEY</Span>.
       </Span>
       <View className="rounded border border-line bg-inset px-2.5 py-1.5">
         <Span className="font-mono text-[11.5px] text-ink-200">
@@ -127,9 +122,10 @@ function SecretUsage() {
         </Span>
       </View>
       <Span className={USAGE_TEXT}>
-        This works for websites and web APIs. SSH keys and database logins
-        can&apos;t be used this way. Chats outside a project run on the server
-        itself and can still reach stored values.
+        The example uses HTTP. For SSH and databases, use the project address
+        Remote supplies. Mail secrets work only through the specified app. Chats
+        outside a project run on the server itself and can still reach stored
+        values.
       </Span>
     </View>
   );
@@ -147,6 +143,7 @@ function ProtectedSecretRow({
   onDelete: (key: string) => Promise<void>;
 }) {
   const { formatUnixDateTime } = useTimeFormat();
+  const { secretDestination } = useProjectSettingsPresentation();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -195,7 +192,7 @@ function ProtectedSecretRow({
       </View>
       <Div className="flex-row items-center gap-2">
         <Span className="min-w-0 flex-1 font-mono text-[12.5px] text-ink-100">
-          {secret.baseUrl}
+          {secretDestination(secret)}
         </Span>
         <Button
           onClick={() => {

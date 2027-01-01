@@ -1,0 +1,121 @@
+package tests
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"net"
+	"net/http/httptest"
+	"net/textproto"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/emersion/go-imap/v2"
+	"github.com/emersion/go-imap/v2/imapserver"
+	"github.com/emersion/go-imap/v2/imapserver/imapmemserver"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/integration/mail"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
+)
+
+type mailLiteral struct{ *bytes.Reader }
+
+func (l mailLiteral) Size() int64 { return l.Reader.Size() }
+
+func TestMailUsesTLSAndBindsTheEnvelope(t *testing.T) {
+	cert := httptest.NewTLSServer(nil)
+	defer cert.Close()
+	roots := x509.NewCertPool()
+	roots.AddCert(cert.Certificate())
+	login := vault.Secret{Protocol: "email", Host: "example.com", Port: 993, SMTPPort: 465, Username: "reader@example.com"}
+	user := imapmemserver.NewUser(login.Username, secret)
+	for _, folder := range []string{"INBOX", "Sent"} {
+		if err := user.Create(folder, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw := []byte("From: reader@example.com\r\nTo: team@example.com\r\nMessage-ID: <test@example.com>\r\nSubject: release\r\n\r\nreview\r\n")
+	if _, err := user.Append("INBOX", mailLiteral{bytes.NewReader(raw)}, &imap.AppendOptions{Time: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	mem := imapmemserver.New()
+	mem.AddUser(user)
+	srv := imapserver.New(&imapserver.Options{NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
+		return mem.NewSession(), nil, nil
+	}})
+	listener, err := tls.Listen("tcp", "127.0.0.1:0", cert.TLS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go srv.Serve(listener)
+	defer srv.Close()
+	submissions := make(chan string, 1)
+	client := mail.Client{Roots: roots, DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		switch addr {
+		case "example.com:993":
+			return new(net.Dialer).DialContext(ctx, network, listener.Addr().String())
+		case "example.com:465":
+			a, b := net.Pipe()
+			go acceptSubmission(t, tls.Server(b, cert.TLS), submissions)
+			return a, nil
+		}
+		return nil, vault.ErrInvalidAddress
+	}}
+	list := api.MailRequest{Action: "list", Query: "release"}
+	got, err := client.Do(t.Context(), login, secret, list)
+	if err != nil || len(got.Messages) != 1 {
+		t.Fatalf("inbox: %v", err)
+	}
+	row := got.Messages[0]
+	read := api.MailRequest{Action: "thread", Folder: row.Folder, UID: row.UID, Validity: row.Validity}
+	if got, err = client.Do(t.Context(), login, secret, read); err != nil || len(got.Messages) != 1 || !bytes.Equal(got.Messages[0].Raw, raw) {
+		t.Fatalf("thread: %v", err)
+	}
+	read.Validity++
+	_, err = client.Do(t.Context(), login, secret, read)
+	wantError(t, "changed mailbox", err, api.ErrMailUnavailable)
+	send := api.MailRequest{Action: "send", Recipients: []string{"team@example.com"}, Raw: raw}
+	result, err := client.Do(t.Context(), login, secret, send)
+	if err != nil || !result.Saved {
+		t.Fatalf("submission: %v", err)
+	}
+	if body := <-submissions; strings.Contains(body, secret) || !strings.Contains(body, "review") {
+		t.Fatal("unexpected message")
+	}
+	list.Sent = true
+	if got, err = client.Do(t.Context(), login, secret, list); err != nil || len(got.Messages) != 1 {
+		t.Fatal("sent copy")
+	}
+	send.Raw = bytes.Replace(raw, []byte("reader@"), []byte("other@"), 1)
+	_, err = client.Do(t.Context(), login, secret, send)
+	wantError(t, "forged From", err, api.ErrMailUnavailable)
+	client.Roots = x509.NewCertPool()
+	_, err = client.Do(t.Context(), login, secret, list)
+	wantError(t, "untrusted certificate", err, api.ErrMailUnavailable)
+}
+
+func acceptSubmission(t *testing.T, conn net.Conn, out chan<- string) {
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
+	reader := textproto.NewReader(bufio.NewReader(conn))
+	fmt.Fprint(conn, "220 ready\r\n")
+	for _, step := range [][2]string{{"EHLO ", "250-mail\r\n250 AUTH PLAIN"}, {"AUTH PLAIN ", "235 ok"}, {"MAIL FROM:<reader@example.com>", "250 ok"}, {"RCPT TO:<team@example.com>", "250 ok"}, {"DATA", "354 go"}} {
+		line, err := reader.ReadLine()
+		if err != nil || !strings.HasPrefix(line, step[0]) {
+			t.Error("wrong SMTP command")
+			return
+		}
+		fmt.Fprint(conn, step[1]+"\r\n")
+	}
+	msg, err := reader.ReadDotBytes()
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	out <- string(msg)
+	fmt.Fprint(conn, "250 accepted\r\n")
+}

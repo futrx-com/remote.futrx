@@ -62,6 +62,11 @@ the end-to-end design is in the
   Backends that ask for it are kept running in the background
   (`StartBackground`), and subscribed events are routed to running backends
   through a bounded queue.
+- [Protected mail](../../../../docs/dev/installable-applications/04-backends.md#protected-mail)
+  uses a separate RPC callback for each interactive request to an opted-in
+  project backend. The backend runner binds the actor and installation and
+  restricts sends to POST with the app's `send` grant. The vault checks the
+  account, revision and project permissions before contacting the provider.
 - Agent turns and tools: a backend may start and read agent turns
   (`AgentTurnsForInstance`) in a private database scoped to its installation
   and owner. A regular chat ID seeds settings only. The app supplies its own
@@ -172,6 +177,7 @@ longer registered.
   `core/transport`.
 - The workspace access module, which decides who may open the IDE, the
   terminal, and the file manager.
+- The vault service through `ApplicationMail`, wired by `WithApplicationMail`.
 - The run module, whose prompts run application agent turns and which asks
   this module for application tools and the Browser viewer.
 - The chat, project, and auth services, through the interfaces

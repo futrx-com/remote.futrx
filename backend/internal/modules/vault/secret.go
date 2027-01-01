@@ -10,7 +10,16 @@ import (
 // Secret is a protected secret without its value. It is what the page shows
 // and what the store keeps beside the encrypted value.
 type Secret struct {
-	Key string `json:"key"`
+	Protocol string `json:"protocol,omitempty"`
+	Host     string `json:"host,omitempty"`
+	Port     int    `json:"port,omitempty"`
+	Username string `json:"username,omitempty"`
+	Database string `json:"database,omitempty"`
+	HostKey  string `json:"hostKey,omitempty"`
+	AppID    string `json:"appId,omitempty"`
+	SMTPPort int    `json:"smtpPort,omitempty"`
+	Revision string `json:"revision,omitempty"`
+	Key      string `json:"key"`
 	// BaseURL is the site, such as https://api.example.com/v1. Agents may make
 	// every request below it, and gateway paths are relative to it. With
 	// http:// the value travels unencrypted.
@@ -27,17 +36,35 @@ type ProjectID = project.ID
 // SameDestination reports whether both secrets send their value to the same
 // site. A stored value may only be kept when they do: otherwise whoever edits
 // a secret could redirect it to a site of their own.
-func (s Secret) SameDestination(other Secret) bool { return s.BaseURL == other.BaseURL }
+func (s Secret) SameDestination(other Secret) bool {
+	return s.Protocol == other.Protocol && s.BaseURL == other.BaseURL && s.Host == other.Host &&
+		s.Port == other.Port && s.Username == other.Username && s.Database == other.Database &&
+		s.HostKey == other.HostKey && s.AppID == other.AppID && s.SMTPPort == other.SMTPPort &&
+		(!s.Mail() || s.UpdatedBy == other.UpdatedBy)
+}
+
+// Mail reports whether only an authorized app can use this login.
+func (s Secret) Mail() bool {
+	return s.Protocol == "email" || s.Protocol == "smtp" || s.Protocol == "imap"
+}
+
+// Stream identifies protocols served through the project-only stream endpoint.
+func (s Secret) Stream() bool {
+	return s.Protocol == "ssh" || s.Protocol == "mysql" || s.Protocol == "postgresql"
+}
 
 // Covers reports whether a request to address, without its query, may carry
 // the value: it goes to the site or below it.
 func (s Secret) Covers(address string) bool {
-	return address == s.BaseURL || strings.HasPrefix(address, s.BaseURL+"/")
+	return s.Protocol == "" && (address == s.BaseURL || strings.HasPrefix(address, s.BaseURL+"/"))
 }
 
 // SharesHost reports whether both sites are on one host. What one of them was
 // sent may then come back from the other.
 func (s Secret) SharesHost(other Secret) bool {
+	if s.Protocol != "" || other.Protocol != "" {
+		return false
+	}
 	own, err := url.Parse(s.BaseURL)
 	if err != nil {
 		return false

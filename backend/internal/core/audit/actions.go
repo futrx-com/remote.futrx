@@ -25,6 +25,7 @@ const (
 	ActionProjectSecretSet    = "project.secret.set"
 	ActionProjectSecretDelete = "project.secret.delete"
 
+	ActionProjectProtectedSecretUse    = "project.secret.protected.use"
 	ActionProjectProtectedSecretSet    = "project.secret.protected.set"
 	ActionProjectProtectedSecretDelete = "project.secret.protected.delete"
 

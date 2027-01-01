@@ -6,7 +6,7 @@ Check names only with `[[ -v API_KEY ]]` or list them with `compgen -e`. Never i
 - **Variable** — let the tool read it from the environment.
 - **Secret** — you can use it but not read it. Go through Remote's gateway as shown below.
 
-## Use a secret
+## Use a web secret
 
 Your instructions end with a list of the project's secrets. Each line has the site the user saved the secret for and the variable with its gateway address:
 
@@ -37,12 +37,41 @@ Don't only say that a key is missing. Tell the user exactly what to enter in **P
 - **Value** — link to key creation and specify the minimum permissions.
 - **Site** — give the API base URL including any fixed path, e.g. `api.hetzner.cloud/v1`.
 
-For SSH, database logins or local signing, request a test credential as a variable.
+## SSH and databases
+
+Choose SSH / SFTP, PostgreSQL or MySQL in Add secret. Ask for the host, user,
+port and database name if needed. The user enters the password or private
+key and verified OpenSSH host public key directly in Secrets. Use a limited
+account. Anyone in this container can use its full permissions.
+
+The login has only a URL variable. Run the bridge in this container using
+the variable name, without a dollar sign. Download it from the Remote host
+that serves this guide. Keep the bridge running while using the client.
+
+```sh
+curl -fsS "https://$host/agent-references/vault-bridge.cjs" -o vault-bridge.cjs
+node vault-bridge.cjs DEPLOY_URL 10022
+```
+
+From another terminal, use `ssh -p 10022 deploy@127.0.0.1` or
+`scp -P 10022 file deploy@127.0.0.1:dir/`. The bridge presents its own
+SSH host identity. Remote checks the upstream host key before login.
+
+For PostgreSQL start a bridge with `node vault-bridge.cjs REPORTS_URL 15432`
+and use `psql -h 127.0.0.1 -p 15432 -U reader reports`.
+For MySQL use `node vault-bridge.cjs ORDERS_URL 13306` and
+`mysql -h 127.0.0.1 -P 13306 -u reader orders`. Substitute the saved user
+and database. No client password is needed. The local port speaks the
+native protocol on loopback. The bridge connects over HTTPS and Remote
+verifies the database server over TLS.
+
+Mail credentials are available only to the named app for their owner.
+They have no environment variables.
 
 ## Setup and services
 
 Key changes take effect on the next agent run. A subshell won't refresh them.
 
-`setup.sh`, terminals and services can use every secret with the same two environment variables. The gateway URL works only inside this project's container.
+`setup.sh`, terminals and services can use web secrets with the same two environment variables. The gateway URL works only inside this project's container.
 
 In a service, load `/workspace/.env` (`EnvironmentFile=/workspace/.env` for systemd). Restart it after key changes.

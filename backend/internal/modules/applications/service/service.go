@@ -219,6 +219,7 @@ type Option func(*settings)
 type settings struct {
 	lookups            projectLookups
 	backendHost        BackendHost
+	mail               ApplicationMail
 	packageCatalog     PackageCatalog
 	marketplace        Marketplace
 	publisher          ApplicationLifecyclePublisher
@@ -235,6 +236,11 @@ type settings struct {
 	projectDirectory   ProjectDirectory
 	permissions        ApplicationPermissionRegistry
 	authorizer         Authorizer
+}
+
+// WithApplicationMail connects opted-in project backends to the mail broker.
+func WithApplicationMail(mail ApplicationMail) Option {
+	return func(s *settings) { s.mail = mail }
 }
 
 // WithBackendHost enables applications that ship a host backend. Without it,
@@ -413,7 +419,7 @@ func New(
 	events := &lifecycleEvents{publisher: config.publisher}
 	gate := newPermissionGate(config.authorizer)
 	gate.now = config.clock
-	backends := &backendRunner{lookups: config.lookups, host: config.backendHost, inventory: inv, permissions: gate, audit: config.audit}
+	backends := &backendRunner{lookups: config.lookups, host: config.backendHost, mail: config.mail, inventory: inv, permissions: gate, audit: config.audit}
 	var runtime *agentRuntime
 	if config.agentDependencies != nil {
 		runtime = newAgentRuntime(config.agentContext, *config.agentDependencies, inv)

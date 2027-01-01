@@ -32,6 +32,7 @@ import (
 const hostTestBackendSource = `package main
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -58,6 +59,15 @@ func (b *backend) Init(instance applications.Instance) error {
 
 func (b *backend) Handle(request applications.Request) (applications.Response, error) {
 	switch request.Path {
+	case "mail":
+		if request.Mail() == nil {
+			return applications.Text(http.StatusForbidden, "missing"), nil
+		}
+		result, err := request.Mail().Do(context.Background(), applications.MailRequest{Action: "accounts"})
+		if err != nil {
+			return applications.Text(http.StatusBadGateway, err.Error()), nil
+		}
+		return applications.Text(http.StatusOK, result.Accounts[0].ID), nil
 	case "pid":
 		return applications.JSON(http.StatusOK, map[string]any{
 			"pid":      os.Getpid(),
@@ -307,6 +317,33 @@ func hostCall(t *testing.T, host *backendhost.Host, instance api.Instance, reque
 		t.Fatalf("call %q: %v", request.Path, err)
 	}
 	return response
+}
+
+func TestHostMailCallbackIsScopedToOneCall(t *testing.T) {
+	host, _ := hostNewHost(t, hostCatalogOf(map[string]fs.FS{"inbox": hostSourceFS(hostTestBackendSource)}), backendhost.Options{})
+	instance := hostInstance("inbox", "inbox-1")
+	request := api.Request{Path: "mail", Method: "POST"}
+	call := func(id string) api.MailFunc {
+		return func(_ context.Context, in api.MailRequest) (api.MailResult, error) {
+			if in.Action != "accounts" || id == "" {
+				return api.MailResult{}, errors.New("private provider details")
+			}
+			return api.MailResult{Accounts: []api.MailAccount{{ID: id}}}, nil
+		}
+	}
+	for _, id := range []string{"a", "b"} {
+		response := hostCall(t, host, instance, request.WithMail(call(id)))
+		if response.Status != 200 || string(response.Body) != id {
+			t.Fatalf("mail response = %d %q", response.Status, response.Body)
+		}
+	}
+	if response := hostCall(t, host, instance, request); response.Status != 403 {
+		t.Fatal("a later call inherited mail access")
+	}
+	response := hostCall(t, host, instance, request.WithMail(call("")))
+	if response.Status != 502 || string(response.Body) != api.ErrMailUnavailable.Error() {
+		t.Fatalf("provider error was not sanitized: %d %q", response.Status, response.Body)
+	}
 }
 
 func hostPID(t *testing.T, response api.Response) int {

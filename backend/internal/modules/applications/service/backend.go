@@ -11,6 +11,12 @@ import (
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
+// ApplicationMail executes operations on accounts the caller saved for this
+// application. The vault checks ownership and project access on each call.
+type ApplicationMail interface {
+	ApplicationMail(ctx context.Context, projectID, appID, owner string, in api.MailRequest) (api.MailResult, error)
+}
+
 // backendRunner decides when an instance's Go backend runs and who may call
 // it; the BackendHost it holds owns the processes. Without a host every
 // backend call reports the module unavailable and lifecycle work skips the
@@ -18,6 +24,7 @@ import (
 type backendRunner struct {
 	lookups   projectLookups
 	host      BackendHost
+	mail      ApplicationMail
 	inventory *inventory
 	// permissions enforces the project-use and platform-use actions an
 	// application declares and computes the actions stamped on the caller.
@@ -90,6 +97,18 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 	ctx, cancel := backendDeadline(ctx, application)
 	defer cancel()
 
+	request = request.WithMail(nil)
+	if application.Mail {
+		actor, ok := coreaccess.ActorFromContext(ctx)
+		if !ok || actor.IsSystem() || actor.Email != coreaccess.NormalizeEmail(caller.Email) ||
+			r.mail == nil || request.Agent != nil || application.AgentTools ||
+			instance.Scope != string(applications.ScopeProject) || instance.ProjectID == "" ||
+			!caller.Can(applications.ReservedActionProjectUse) {
+			return api.Response{}, applications.ErrBackendAccess
+		}
+		canSend := request.Method == "POST" && caller.Can("send")
+		request = request.WithMail(r.mailFor(ctx, instance, actor.Email, canSend))
+	}
 	request.Project = nil
 	if application.ProjectDirectory {
 		request.Project, err = r.lookups.resolve(ctx, instance, request)
@@ -105,6 +124,34 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 		response.Status = 200
 	}
 	return response, nil
+}
+
+// mailFor binds identity and permissions to the server's request. The
+// application may shorten its deadline but cannot prolong or reuse the grant.
+func (r *backendRunner) mailFor(ctx context.Context, instance api.Instance, owner string, canSend bool) api.Mail {
+	return api.MailFunc(func(call context.Context, in api.MailRequest) (api.MailResult, error) {
+		switch in.Action {
+		case "accounts", "list", "thread":
+		case "send":
+			if !canSend {
+				return api.MailResult{}, api.ErrMailUnavailable
+			}
+		default:
+			return api.MailResult{}, api.ErrMailUnavailable
+		}
+		if ctx.Err() != nil || call.Err() != nil {
+			return api.MailResult{}, api.ErrMailUnavailable
+		}
+		bounded, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop := context.AfterFunc(call, cancel)
+		defer stop()
+		result, err := r.mail.ApplicationMail(bounded, instance.ProjectID, instance.ApplicationID, owner, in)
+		if err != nil {
+			return api.MailResult{}, api.ErrMailUnavailable
+		}
+		return result, nil
+	})
 }
 
 // instance resolves an instance to a runnable backend, enforcing every

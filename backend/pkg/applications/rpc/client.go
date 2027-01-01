@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"context"
 	"fmt"
 	"net/rpc"
 
@@ -44,8 +45,19 @@ func (c *Client) Init(instance applications.Instance) error {
 }
 
 func (c *Client) Handle(request applications.Request) (applications.Response, error) {
+	args := HandleArgs{Request: request}
+	if mail := request.Mail(); mail != nil {
+		broker, ok := c.broker.(streamBroker)
+		if !ok {
+			return applications.Response{}, applications.ErrMailUnavailable
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		args.MailBrokerID = broker.NextId()
+		go serveMail(ctx, broker, args.MailBrokerID, mail)
+	}
 	var reply HandleReply
-	if err := c.client.Call("Plugin.Handle", HandleArgs{Request: request}, &reply); err != nil {
+	if err := c.client.Call("Plugin.Handle", args, &reply); err != nil {
 		return applications.Response{}, fmt.Errorf("handle: %w", err)
 	}
 	if reply.Error != "" {

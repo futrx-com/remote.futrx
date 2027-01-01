@@ -3,10 +3,12 @@ package service
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log"
 	"maps"
+	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/storage"
+	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 // Service keeps protected secrets and makes the requests that use them, so
@@ -41,6 +44,8 @@ type Dependencies struct {
 	Authorizer Authorizer
 	// Upstream sends the requests to the sites.
 	Upstream Upstream
+	Streams  StreamProvider
+	Mail     MailProvider
 	// BaseURL is this server's public address, where agents reach the
 	// gateway.
 	BaseURL string
@@ -104,6 +109,16 @@ type Identities interface {
 // Authorizer checks a permission of the actor on the context.
 type Authorizer interface {
 	Require(ctx context.Context, check coreaccess.Check) error
+}
+
+// StreamProvider terminates SSH or database authentication on the host.
+type StreamProvider interface {
+	Serve(context.Context, net.Conn, vault.Secret, string) error
+}
+
+// MailProvider performs bounded mailbox operations against one saved login.
+type MailProvider interface {
+	Do(context.Context, vault.Secret, string, api.MailRequest) (api.MailResult, error)
 }
 
 // Upstream sends one request to a site, without following redirects. It must
@@ -178,10 +193,10 @@ func (s *Service) Save(ctx context.Context, id vault.ProjectID, key string, inpu
 	saved, err := s.save(ctx, id, key, input, by, func(current map[string]vault.Secret) {
 		update = s.announce(id, current)
 	})
-	s.finish(ctx, update)
 	if err == nil {
 		s.calls.interrupt(id, key)
 	}
+	s.finish(ctx, update)
 	s.record(ctx, coreaudit.ActionProjectProtectedSecretSet, id, coreaudit.Meta{"key": key, "site": saved.BaseURL}, err)
 	return saved, err
 }
@@ -195,8 +210,8 @@ func (s *Service) Delete(ctx context.Context, id vault.ProjectID, key string) er
 	err := s.repo.Delete(ctx, id, key, func(current map[string]vault.Secret) {
 		update = s.announce(id, current)
 	})
-	s.finish(ctx, update)
 	s.calls.interrupt(id, key)
+	s.finish(ctx, update)
 	s.record(ctx, coreaudit.ActionProjectProtectedSecretDelete, id, coreaudit.Meta{"key": key}, err)
 	return err
 }
@@ -255,20 +270,35 @@ func (s *Service) Guide(ctx context.Context, id vault.ProjectID) (string, error)
 	if err != nil || len(secrets) == 0 {
 		return "", err
 	}
-	var sites []string
+	var sites, logins []string
 	names, addresses := map[string][]string{}, map[string]string{}
 	for _, secret := range secrets {
+		if secret.Mail() {
+			continue
+		}
+		if secret.Stream() {
+			destination := secret.Host
+			if secret.Database != "" {
+				destination += "/" + secret.Database
+			}
+			logins = append(logins, fmt.Sprintf("\n- %s login for %s as %s via $%s. See the Secrets guide for the local bridge.", secret.Protocol, destination, secret.Username, secret.AddressVariable))
+			continue
+		}
 		if names[secret.BaseURL] == nil {
 			sites = append(sites, secret.BaseURL)
 			addresses[secret.BaseURL] = secret.AddressVariable
 		}
 		names[secret.BaseURL] = append(names[secret.BaseURL], "`$"+secret.Key+"`")
 	}
+	if len(sites)+len(logins) == 0 {
+		return "", nil
+	}
 	var guide strings.Builder
 	guide.WriteString("Secrets of this project:\n")
 	for _, site := range sites {
 		fmt.Fprintf(&guide, "\n- %s for `%s`: send requests to `$%s`", strings.Join(names[site], ", "), site, addresses[site])
 	}
+	guide.WriteString(strings.Join(logins, ""))
 	return guide.String(), nil
 }
 
@@ -465,6 +495,9 @@ func (s *Service) save(
 		}
 	}
 	next.UpdatedAt, next.UpdatedBy = s.now().Unix(), by
+	if next.Mail() && by == "" {
+		return vault.Secret{}, vault.ErrAccess
+	}
 	return s.repo.Update(ctx, id, func(current map[string]vault.Secret) (vault.Secret, string, error) {
 		stored, exists := current[key]
 		if !exists && len(current) >= vault.MaxPerProject {
@@ -472,6 +505,12 @@ func (s *Service) save(
 		}
 		if input.Value == "" && (!exists || !stored.SameDestination(next)) {
 			return vault.Secret{}, "", vault.ErrValueRequired
+		}
+		if next.Protocol != "" {
+			next.Revision = stored.Revision
+			if input.Value != "" {
+				next.Revision = rand.Text()
+			}
 		}
 		if exists && stored.SameDestination(next) {
 			// What already uses the secret keeps finding its address.
@@ -539,7 +578,12 @@ func (s *Service) send(ctx context.Context, call *call, request Request) (Respon
 func (s *Service) variables(secrets []vault.Secret, token string) map[string]string {
 	variables := make(map[string]string, 2*len(secrets))
 	for _, secret := range secrets {
-		variables[secret.Key] = secret.Placeholder()
+		if secret.Mail() {
+			continue
+		}
+		if !secret.Stream() {
+			variables[secret.Key] = secret.Placeholder()
+		}
 		variables[secret.AddressVariable] = s.address(token, secret.Key)
 	}
 	return variables
@@ -645,4 +689,106 @@ func fromThisServer(clientIP string) bool {
 	}
 	ip = ip.Unmap()
 	return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()
+}
+
+// Stream authorizes a project connection before upgrading HTTP. A change to
+// this login cancels the session, including while it connects upstream.
+func (s *Service) Stream(ctx context.Context, token, key, ip string, upgrade func() (net.Conn, error)) error {
+	if s.deps.Streams == nil || !fromThisServer(ip) {
+		return vault.ErrInvalidAddress
+	}
+	id, err := s.signer.project(token)
+	if err != nil {
+		return err
+	}
+	if err = s.checkContainer(ctx, id, ip); err != nil {
+		return err
+	}
+	ctx, call := s.calls.begin(ctx, token, id, key)
+	defer s.calls.end(call)
+	login, value, err := s.repo.Reveal(ctx, id, key)
+	if err != nil {
+		return err
+	}
+	if !login.Stream() {
+		return vault.ErrMethod
+	}
+	if !s.calls.countChange(id) {
+		return vault.ErrTooManyChanges
+	}
+	client, err := upgrade()
+	if err != nil {
+		return vault.ErrInvalidRequest
+	}
+	defer client.Close()
+	stop := context.AfterFunc(ctx, func() { client.Close() })
+	defer stop()
+	err = s.deps.Streams.Serve(ctx, client, login, value)
+	s.auditUse(ctx, id, login, "connect", err)
+	// HTTP has switched protocols. Never write an HTTP error to this stream.
+	return nil
+}
+
+// ApplicationMail is called only by the host with its authenticated application,
+// project and actor. The application cannot supply a destination or credentials.
+func (s *Service) ApplicationMail(ctx context.Context, projectID, appID, owner string, in api.MailRequest) (api.MailResult, error) {
+	id := project.ID(projectID)
+	var result api.MailResult
+	if owner == "" || appID == "" || s.deps.Mail == nil || s.authorize(ctx, id) != nil {
+		return result, api.ErrMailUnavailable
+	}
+	allowed := func(secret vault.Secret) bool {
+		return secret.Mail() && secret.AppID == appID && secret.UpdatedBy == owner
+	}
+	if in.Action == "accounts" {
+		list, err := s.repo.List(ctx, id)
+		if err != nil {
+			return result, api.ErrMailUnavailable
+		}
+		for _, login := range list {
+			if allowed(login) {
+				result.Accounts = append(result.Accounts, api.MailAccount{ID: login.Key, Address: login.Username, Protocol: login.Protocol, Revision: login.Revision})
+			}
+		}
+		return result, nil
+	}
+	ctx, call := s.calls.begin(ctx, "", id, in.Account)
+	defer s.calls.end(call)
+	login, value, err := s.repo.Reveal(ctx, id, in.Account)
+	if err != nil || !allowed(login) || in.Revision == "" || login.Revision != in.Revision {
+		return result, api.ErrMailUnavailable
+	}
+	switch in.Action {
+	case "list", "thread":
+		if login.Protocol == "smtp" {
+			return result, api.ErrMailUnavailable
+		}
+	case "send":
+		if login.Protocol == "imap" || !s.calls.countChange(id) {
+			return result, api.ErrMailUnavailable
+		}
+	default:
+		return result, api.ErrMailUnavailable
+	}
+	result, err = s.deps.Mail.Do(ctx, login, value, in)
+	s.auditUse(ctx, id, login, in.Action, err)
+	if err != nil {
+		return api.MailResult{}, api.ErrMailUnavailable
+	}
+	return result, nil
+}
+
+// auditUse keeps only destination metadata and a generic outcome. Provider
+// errors may include credentials, message contents or queries.
+func (s *Service) auditUse(ctx context.Context, id project.ID, login vault.Secret, action string, err error) {
+	if err != nil {
+		err = vault.ErrUpstream
+	}
+	port := login.Port
+	if action == "send" && login.Protocol == "email" {
+		port = login.SMTPPort
+	}
+	s.record(ctx, coreaudit.ActionProjectProtectedSecretUse, id, coreaudit.Meta{
+		"key": login.Key, "site": fmt.Sprintf("%s:%d", login.Host, port), "protocol": login.Protocol, "operation": action,
+	}, err)
 }

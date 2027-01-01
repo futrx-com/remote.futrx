@@ -87,6 +87,42 @@ You can combine the member and chat queries. Remote selects the project from the
 
 **Validate the returned values on every write.** The client controls both the request body and query and can omit either. Reject a link if `req.Project == nil`, if the submitted ID is empty, or if no returned chat has that exact ID. Check assignments against the returned member list in the same way. An omitted query or disabled capability leaves `req.Project` nil. Lookups return no transcripts, agent sessions or account credentials.
 
+### Protected mail
+
+Set `backend.mail` to `true`, use only the `project` scope and declare a
+`project-use` [permission](05-agents-and-events.md#permissions). Leave
+`backend.agentTools` disabled. In **Project settings → Secrets → Add secret**,
+the user selects Email, IMAP or SMTP and enters your app ID.
+
+During `Handle`, call [`req.Mail()`](../../../backend/pkg/applications/mail.go)
+to ask Remote to operate on those accounts. The host checks
+`projects.secrets.manage` and uses only logins saved by that caller for this app
+in this project. The server handles login and keeps the password. The callback
+expires when the request ends. Check for a nil callback on older hosts.
+
+```go
+mailbox := req.Mail()
+if mailbox == nil {
+    return applications.Text(403, "Mail unavailable"), nil
+}
+ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+defer cancel()
+result, err := mailbox.Do(ctx, applications.MailRequest{Action: "accounts"})
+```
+
+| Action | Request | Result |
+| --- | --- | --- |
+| `accounts` | No other fields | `Accounts` lists ID, address, protocol and revision. |
+| `list` | Set `Account` and `Revision` from the account. Optionally set `Sent` or `Query`. | `Messages` contains IMAP previews. |
+| `thread` | Include the account and revision plus the selected message's `Folder`, `UID` and `Validity`. | `Messages` contains the conversation. Treat all message bytes as untrusted input. |
+| `send` | Include the reviewed account and revision, envelope `Recipients` and the complete message in `Raw`. | Success means SMTP accepted the message. `Saved` reports whether Remote saved an IMAP copy. |
+
+Sending requires a POST request and a granted project action named `send`.
+Have the user review the sender, recipients and exact message before sending.
+Keep the reviewed bytes and revision bound to that user. A changed login
+requires a new review. A timeout can leave delivery uncertain, so avoid
+automatic retries.
+
 ### Lifecycle and failures
 
 - Stop and uninstall end the process. A new release replaces it on the next call or event.
