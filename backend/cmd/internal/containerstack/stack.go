@@ -45,6 +45,7 @@ type Stack struct {
 	CLI           *containercli.Provisioner
 	Listeners     *lxdlisteners.Scanner
 	Network       *lxdnetwork.Repairer
+	Probe         *lxdnetwork.Probe
 	Workspace     *lxdworkspace.Provisioner
 	RuntimeAssets *lxdruntimeassets.Adapter
 	Images        *containerimage.Builder
@@ -68,6 +69,7 @@ func (s Stack) ProjectDependencies() projectservice.ContainerDependencies {
 		Environment: s.Environment,
 		Inspector:   s.Inspection,
 		Network:     s.Network,
+		Probe:       s.Probe,
 		Listeners:   s.Listeners,
 		Setup:       s.UserSetup,
 	}
@@ -143,6 +145,7 @@ func New(
 		CLI:           cli,
 		Listeners:     listeners,
 		Network:       network,
+		Probe:         lxdnetwork.NewProbe(runner),
 		Workspace:     workspace,
 		RuntimeAssets: runtimeAssets,
 		Images:        images,

@@ -48,8 +48,8 @@ export const PROJECT_SETTINGS_TABS: Array<{
     id: "secrets",
     label: "Secrets",
     description:
-      "Configure environment secrets passed to agents in this project.",
-    features: ["Project secrets", "Environment variables", "API keys"],
+      "Store keys and passwords for agents in this project to read or use.",
+    features: ["Variables", "Secrets", "Environment variables", "API keys"],
     Icon: Key,
   },
   {

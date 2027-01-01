@@ -27,6 +27,9 @@ type Project struct {
 type ProjectSecret struct {
 	Key   string
 	Value string
+	// Protected means that Value is only a placeholder, or an address to use
+	// it at. A CLI that signs in with this variable must not find it.
+	Protected bool
 }
 
 // ProjectResolver is the complete project surface available to shared harness

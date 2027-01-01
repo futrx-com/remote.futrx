@@ -25,6 +25,7 @@ flowchart LR
 | [`user`](../../backend/internal/modules/user/) | Registered users and their base role |
 | [`usersettings`](../../backend/internal/modules/usersettings/) | Each user's theme and default chat settings |
 | [`project`](../../backend/internal/modules/project/) | Projects: metadata, members, secrets, and lifecycle |
+| [`vault`](../../backend/internal/modules/vault/) | Project secrets, and the gateway agents use them through |
 | [`container`](../../backend/internal/modules/container/) | Project containers, the base image, and the agent CLIs inside them |
 | [`workspacefiles`](../../backend/internal/modules/workspacefiles/) | Reading and uploading files in a chat's workspace |
 | [`workspaceaccess`](../../backend/internal/modules/workspaceaccess/) | Who may use the terminal, files, Git, and browser tools |

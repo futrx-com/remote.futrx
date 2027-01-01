@@ -45,6 +45,25 @@ type builtFrom struct {
 	access     AccessRepository
 }
 
+// ProtectedSecrets are the project's secrets that agents can use but not
+// read. The vault service keeps them.
+type ProtectedSecrets interface {
+	// Protects reports whether the project's protected secrets use the
+	// variable key.
+	Protects(ctx context.Context, id project.ID, key string) (bool, error)
+	// Environment returns the variables that let everything in the project's
+	// container use the protected secrets. No value is in them.
+	Environment(ctx context.Context, id project.ID) (map[string]string, error)
+	// Guide tells agents which site each protected secret is for. It is empty
+	// without any.
+	Guide(ctx context.Context, id project.ID) (string, error)
+	// Postpone has RefreshEnvironment called later for a project whose
+	// container is without its current variables.
+	Postpone(id project.ID)
+	// DeleteProject removes the protected secrets of a deleted project.
+	DeleteProject(ctx context.Context, id project.ID) error
+}
+
 // StoreWrapper decorates the project metadata repository, for example to
 // publish every change. WithStoreWrapper applies it.
 type StoreWrapper func(Repository) Repository
@@ -98,10 +117,11 @@ func New(
 		containerRuntime: containerRuntime{
 			lifecycleCtx:       context.Background(),
 			repo:               repo,
-			secrets:            newSecretStore(secrets, containers.Environment),
+			secrets:            newSecretStore(secrets, containers),
 			containerLifecycle: containers.Lifecycle,
 			containerInspector: containers.Inspector,
 			containerNetwork:   containers.Network,
+			containerProbe:     containers.Probe,
 			containerListeners: containers.Listeners,
 			containerSetup:     containers.Setup,
 		},
@@ -125,6 +145,12 @@ func New(
 // configured with options in place of s's own.
 func (s *Service) With(options ...Option) *Service {
 	return New(s.built.repo, s.built.containers, s.built.secrets, s.built.access, options...)
+}
+
+// SetProtectedSecrets connects the vault service, which is built after this
+// one because it asks it about projects and members.
+func (s *Service) SetProtectedSecrets(protected ProtectedSecrets) {
+	s.secrets.protected = protected
 }
 
 // StartForHarness waits for a project-owned start. Canceling the run releases
@@ -222,6 +248,72 @@ func (s *Service) listSecrets(ctx context.Context, id project.ID) ([]project.Sec
 		return nil, err
 	}
 	return s.secrets.list(ctx, id)
+}
+
+// ProtectedEnvironment returns the variables of the project's protected
+// secrets for an agent run. The run goes on without them when the vault cannot
+// be read.
+func (s *Service) ProtectedEnvironment(ctx context.Context, id project.ID) map[string]string {
+	return s.secrets.protectedEnvironment(ctx, id)
+}
+
+// SecretGuide tells the project's agents which site each protected secret is
+// for. The run goes on without it when the vault cannot be read.
+func (s *Service) SecretGuide(ctx context.Context, id project.ID) string {
+	return s.secrets.guide(ctx, id)
+}
+
+// HasSecret reports whether the project has an environment variable named
+// key. It reveals no value, so it is not audited as a secret read.
+func (s *Service) HasSecret(ctx context.Context, id project.ID, key string) (bool, error) {
+	secrets, err := s.listSecrets(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	for _, secret := range secrets {
+		if secret.Key == key {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// RefreshEnvironment rewrites the project's .env file and gives its container
+// the current variables of plain and protected secrets, without the stale
+// ones. The vault service calls it after a change.
+func (s *Service) RefreshEnvironment(ctx context.Context, id project.ID, stale []string) error {
+	m, err := s.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	return s.secrets.refresh(ctx, m, stale)
+}
+
+// HasVariablesBefore reports whether any variable predates a Unix timestamp.
+// The caller checks project access. Neither names nor values leave this service.
+func (s *Service) HasVariablesBefore(ctx context.Context, id project.ID, before int64) (bool, error) {
+	variables, err := s.listSecrets(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	for _, variable := range variables {
+		if variable.UpdatedAt < before {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// ContainerAddresses returns the network addresses of the project's container.
+func (s *Service) ContainerAddresses(ctx context.Context, id project.ID) ([]string, error) {
+	m, err := s.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if s.containerProbe == nil || m.ContainerName == "" {
+		return nil, nil
+	}
+	return s.containerProbe.Addresses(ctx, m.ContainerName)
 }
 
 // SetSecret authorizes and audits a project environment variable update.
@@ -373,7 +465,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, callerEmail string
 		// Push any pre-existing project secrets into the freshly launched
 		// container's env. Empty on first create; matters on recreate
 		// (delete + relaunch with secrets already stored).
-		if syncErr := s.secrets.syncContainer(ctx, m.ID, m.ContainerName); syncErr != nil {
+		if syncErr := s.secrets.fill(ctx, m); syncErr != nil {
 			log.Printf("projects: sync env to %s after launch: %v", m.ContainerName, syncErr)
 		}
 		if err := s.ensureUserSetup(ctx, m); err != nil {
@@ -505,6 +597,11 @@ func (s *Service) delete(ctx context.Context, id project.ID) (project.Meta, erro
 	}
 	if err := s.secrets.deleteAll(ctx, id); err != nil {
 		log.Printf("projects: delete secrets %s: %v", id, err)
+	}
+	if s.secrets.protected != nil {
+		if err := s.secrets.protected.DeleteProject(ctx, id); err != nil {
+			log.Printf("projects: delete protected secrets %s: %v", id, err)
+		}
 	}
 	if err := s.access.deleteAll(ctx, id); err != nil {
 		log.Printf("projects: delete access %s: %v", id, err)

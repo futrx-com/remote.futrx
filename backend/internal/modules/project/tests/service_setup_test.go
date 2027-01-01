@@ -23,6 +23,10 @@ type setupSecrets struct {
 	err    error
 }
 
+func (setupSecrets) LockChanges(context.Context, project.ID) (func(), error) {
+	return func() {}, nil
+}
+
 func (s setupSecrets) List(context.Context, project.ID) ([]project.Secret, error) {
 	return s.values, s.err
 }

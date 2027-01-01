@@ -8,6 +8,7 @@ package audit
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"time"
 )
@@ -62,6 +63,23 @@ type Nop struct{}
 // Empty reports whether no principal could be resolved.
 func (a Actor) Empty() bool {
 	return a.Email == "" && a.Sub == ""
+}
+
+// bounded returns the meta with every long text cut to maxMetaLength, leaving
+// the caller's map as it is.
+func (m Meta) bounded() Meta {
+	bounded, copied := m, false
+	for key, value := range m {
+		text, ok := value.(string)
+		if !ok || len(text) <= maxMetaLength {
+			continue
+		}
+		if !copied {
+			bounded, copied = maps.Clone(m), true
+		}
+		bounded[key] = truncate(text, maxMetaLength)
+	}
+	return bounded
 }
 
 // Record discards the entry.

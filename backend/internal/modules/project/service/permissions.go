@@ -32,7 +32,7 @@ type projectAuthorizer func(ctx context.Context, id project.ID) error
 func PermissionDefinitions() []coreaccess.Definition {
 	return []coreaccess.Definition{
 		{Key: project.PermissionControlsManage, Description: "Rename and upgrade a project. Deleting it and changing resource limits stay administrator-only.", Scopes: []coreaccess.ScopeKind{coreaccess.ScopeProject}, Baseline: coreaccess.BaselineProjectMember, Delegable: true},
-		{Key: project.PermissionSecretsManage, Description: "Read and change project secrets.", Scopes: []coreaccess.ScopeKind{coreaccess.ScopeProject}, Baseline: coreaccess.BaselineProjectMember, Delegable: true},
+		{Key: project.PermissionSecretsManage, Description: "Manage project variables and secrets.", Scopes: []coreaccess.ScopeKind{coreaccess.ScopeProject}, Baseline: coreaccess.BaselineProjectMember, Delegable: true},
 		{Key: project.PermissionCreate, Description: "Create a project.", Scopes: []coreaccess.ScopeKind{coreaccess.ScopePlatform}, Baseline: coreaccess.BaselineAuthenticated, Delegable: true},
 		{
 			Key:         project.PermissionLifecycleManage,

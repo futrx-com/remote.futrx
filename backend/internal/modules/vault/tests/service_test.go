@@ -1,0 +1,595 @@
+package tests
+
+import (
+	"cmp"
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/vault"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
+)
+
+func TestTheContainerGetsPlaceholdersAndTheSiteGetsTheValue(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	variables, token := f.variables(t), f.token(t)
+
+	if variables["API_TOKEN"] != "protected-by-remote-send-requests-to-API_TOKEN_URL" ||
+		variables["API_TOKEN_URL"] != "https://remote.test/vault-gateway/"+token+"/API_TOKEN" || len(variables) != 2 {
+		t.Fatalf("variables = %v", variables)
+	}
+	response, err := f.send(token, "API_TOKEN", "GET", "/servers/a%20b", func(r *service.Request) {
+		r.RawQuery = "page=2&sort=a+b"
+		r.Header.Set("Authorization", "Bearer "+variables["API_TOKEN"])
+	})
+	if err != nil || read(t, response) != "ok" {
+		t.Fatalf("response = %+v, %v", response, err)
+	}
+	sent := f.site.last(t)
+	if sent.URL.String() != "https://api.example.com/v1/servers/a%20b?page=2&sort=a+b" || sent.Header.Get("Authorization") != "Bearer "+secret {
+		t.Fatalf("site got %s %v", sent.URL, sent.Header)
+	}
+}
+
+// Nobody has to say how the site expects the secret: the agent's tool puts the
+// placeholder there.
+func TestTheValueGoesWhereTheToolPutThePlaceholder(t *testing.T) {
+	encoded := func(pair string) string { return "Basic " + base64.StdEncoding.EncodeToString([]byte(pair)) }
+	const escaped = "s3cr3t%2Fvalue%2Bwith%3Dsigns"
+	for _, tc := range []struct {
+		name, method, site, path, query string
+		header, want                    map[string]string
+		wantPath, wantQuery             string
+	}{
+		{name: "nowhere", want: map[string]string{"Authorization": "Bearer " + secret}},
+		{name: "bearer", header: map[string]string{"Authorization": "Bearer " + placeholder}, want: map[string]string{"Authorization": "Bearer " + secret}},
+		{name: "another scheme", header: map[string]string{"Authorization": "DeepL-Auth-Key " + placeholder}, want: map[string]string{"Authorization": "DeepL-Auth-Key " + secret}},
+		{name: "named token", header: map[string]string{"Authorization": `Token token="` + placeholder + `"`}, want: map[string]string{"Authorization": `Token token="` + secret + `"`}},
+		{name: "no scheme", header: map[string]string{"Authorization": placeholder}, want: map[string]string{"Authorization": secret}},
+		{name: "password", header: map[string]string{"Authorization": encoded("me:" + placeholder)}, want: map[string]string{"Authorization": encoded("me:" + secret)}},
+		{name: "username", header: map[string]string{"Authorization": encoded(placeholder + ":")}, want: map[string]string{"Authorization": encoded(secret + ":")}},
+		{name: "already encoded", header: map[string]string{"Authorization": "Basic " + placeholder}, want: map[string]string{"Authorization": "Basic " + secret}},
+		{name: "header", header: map[string]string{"X-Api-Key": placeholder}, want: map[string]string{"X-Api-Key": secret, "Authorization": ""}},
+		{name: "company header", header: map[string]string{"X-Shopify-Access-Token": placeholder}, want: map[string]string{"X-Shopify-Access-Token": secret, "Authorization": ""}},
+		{name: "header with underscores", header: map[string]string{"X-CMC_PRO_API_KEY": placeholder}, want: map[string]string{"X-CMC_PRO_API_KEY": secret, "Authorization": ""}},
+		{name: "beside another token", header: map[string]string{"Authorization": "Bearer " + placeholder, "X-Csrf-Token": "Fetch"}, want: map[string]string{"Authorization": "Bearer " + secret, "X-Csrf-Token": "Fetch"}},
+		{name: "Supabase", site: "https://abc.supabase.co", header: map[string]string{"Apikey": placeholder, "Authorization": "Bearer " + placeholder}, want: map[string]string{"Apikey": secret, "Authorization": "Bearer " + secret}},
+		{name: "parameter", query: "q=a%20b&api_key=" + placeholder, want: map[string]string{"Authorization": ""}, wantQuery: "q=a%20b&api_key=" + escaped},
+		{name: "Trello", query: "key=app&token=" + placeholder, want: map[string]string{"Authorization": ""}, wantQuery: "key=app&token=" + escaped},
+		{name: "its own login", header: map[string]string{"Authorization": "Bearer upload-token"}, want: map[string]string{"Authorization": "Bearer upload-token"}},
+		{name: "its own parameter", query: "api_key=mine", want: map[string]string{"Authorization": ""}, wantQuery: "api_key=mine"},
+		{name: "another secret", header: map[string]string{"Authorization": "Bearer " + placeholder + "2"}, want: map[string]string{"Authorization": "Bearer " + placeholder + "2"}},
+		{name: "Steam", query: "key=" + placeholder + "&appid=440", want: map[string]string{"Authorization": ""}, wantQuery: "key=" + escaped + "&appid=440"},
+		{name: "a user at Supabase", site: "https://abc.supabase.co", header: map[string]string{"Apikey": placeholder, "Authorization": "Bearer user"}, want: map[string]string{"Apikey": secret, "Authorization": "Bearer user"}},
+		{name: "only a user at Supabase", site: "https://abc.supabase.co", header: map[string]string{"Authorization": "Bearer user"}, want: map[string]string{"Authorization": "Bearer user"}},
+		{name: "Telegram", path: "/bot" + placeholder + "/getMe", want: map[string]string{"Authorization": ""}, wantPath: "/bots3cr3t%2Fvalue+with=signs/getMe"},
+		{name: "any header", header: map[string]string{"X-Amz-Meta-Note": "a " + placeholder + "."}, want: map[string]string{"X-Amz-Meta-Note": "a " + secret + ".", "Authorization": ""}},
+		{name: "any header with an underscore", header: map[string]string{"Api_key": placeholder}, want: map[string]string{"Api_key": secret, "Authorization": ""}},
+		{name: "cookie", header: map[string]string{"Cookie": "a=1; session=" + placeholder}, want: map[string]string{"Cookie": "a=1; session=" + secret, "Authorization": ""}},
+		{name: "any parameter", query: "q=" + placeholder + "&page=2", want: map[string]string{"Authorization": ""}, wantQuery: "q=" + escaped + "&page=2"},
+		{name: "parameter of a write", method: "POST", query: "key=" + placeholder, want: map[string]string{"Authorization": ""}, wantQuery: "key=" + escaped},
+		{name: "several places", query: "token=" + placeholder, header: map[string]string{"Authorization": "Bearer " + placeholder, "X-Note": placeholder + " " + placeholder},
+			want: map[string]string{"Authorization": "Bearer " + secret, "X-Note": secret + " " + secret}, wantQuery: "token=" + escaped},
+		{name: "beside its own login", query: "api_key=mine", header: map[string]string{"X-Second-Key": placeholder}, want: map[string]string{"X-Second-Key": secret, "Authorization": ""}, wantQuery: "api_key=mine"},
+		{name: "part of a login", header: map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("a-"+placeholder))}, want: map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("a-"+secret))}},
+		{name: "site with a path", site: "https://example.com/api/v4", want: map[string]string{"Authorization": "Bearer " + secret}, wantPath: "/api/v4/x"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.save(t, "API_TOKEN", secretFor(cmp.Or(tc.site, "https://api.example.com")))
+			token := f.token(t)
+			if _, err := f.send(token, "API_TOKEN", cmp.Or(tc.method, "GET"), cmp.Or(tc.path, "/x"), func(r *service.Request) {
+				r.RawQuery = tc.query
+				for name, value := range tc.header {
+					r.Header.Set(name, value)
+				}
+			}); err != nil {
+				t.Fatal(err)
+			}
+			sent := f.site.last(t)
+			for name, want := range tc.want {
+				if got := sent.Header.Get(name); got != want {
+					t.Errorf("%s = %q, want %q", name, got, want)
+				}
+			}
+			if sent.URL.RawQuery != tc.wantQuery {
+				t.Errorf("query = %q, want %q", sent.URL.RawQuery, tc.wantQuery)
+			}
+			if want := cmp.Or(tc.wantPath, tc.path, "/x"); sent.URL.EscapedPath() != want {
+				t.Errorf("path = %q, want %q", sent.URL.EscapedPath(), want)
+			}
+		})
+	}
+}
+
+// A header that stays behind would take the placeholder with it, and the site
+// would only say that the login is missing.
+func TestThePlaceholderIsRefusedInAHeaderThatStaysBehind(t *testing.T) {
+	for _, header := range []map[string]string{
+		{"Referer": "https://example.com/?key=" + placeholder},
+		{"Proxy-Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("me:"+placeholder))},
+		{"X-Forwarded-User": placeholder},
+		{"X_http_token": placeholder},
+		{"Connection": "X-Login", "X-Login": placeholder},
+	} {
+		f := newFixture(t)
+		f.save(t, "API_TOKEN", newSecret())
+		token := f.token(t)
+		_, err := f.send(token, "API_TOKEN", "GET", "/x", func(r *service.Request) {
+			for name, value := range header {
+				r.Header.Set(name, value)
+			}
+		})
+		wantError(t, fmt.Sprint(header), err, vault.ErrPlacement)
+		if len(f.site.requests) != 0 {
+			t.Fatalf("the site got %v", f.site.last(t))
+		}
+	}
+}
+
+// Sites such as Cloudflare Pages answer with a short-lived token for the
+// uploads that follow. That token must arrive, and the value must not.
+func TestARequestWithItsOwnLoginKeepsIt(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	token := f.token(t)
+	if _, err := f.send(token, "API_TOKEN", "POST", "/upload", func(r *service.Request) {
+		r.Header.Set("Authorization", "Bearer upload-token")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.site.last(t).Header["Authorization"]; len(got) != 1 || got[0] != "Bearer upload-token" {
+		t.Fatalf("Authorization = %v", got)
+	}
+}
+
+// The key's own permissions are the limit, not Remote.
+func TestEveryRequestAtTheSiteIsAllowed(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	token := f.token(t)
+	for _, method := range []string{"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE", "PROPFIND"} {
+		if _, err := f.send(token, "API_TOKEN", method, "/servers/1"); err != nil {
+			t.Errorf("%s = %v", method, err)
+		} else if sent := f.site.last(t); sent.Method != method || sent.URL.String() != "https://api.example.com/v1/servers/1" {
+			t.Errorf("%s: the site got %s %s", method, sent.Method, sent.URL)
+		}
+	}
+}
+
+func TestRequestsThatCouldLeaveTheSiteOrShowTheValueAreRefused(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	token := f.token(t)
+	for _, tc := range []struct {
+		method, path string
+		want         error
+	}{
+		{"GET", "/servers/%2e%2e/%2e%2e/keys", vault.ErrInvalidRequest},
+		{"GET", ".evil.example/servers", vault.ErrInvalidRequest},
+		{"GET", "@evil.example/x", vault.ErrInvalidRequest},
+		{"GET", ":443@evil.example", vault.ErrInvalidRequest},
+		{"TRACE", "/servers", vault.ErrMethod},
+		{"CONNECT", "/servers", vault.ErrMethod},
+		{"get", "/servers", vault.ErrMethod},
+	} {
+		_, err := f.send(token, "API_TOKEN", tc.method, tc.path)
+		wantError(t, tc.method+" "+tc.path, err, tc.want)
+	}
+	_, err := f.send(token, "API_TOKEN", "GET", "/servers", func(r *service.Request) { r.Header.Set("Upgrade", "websocket") })
+	wantError(t, "upgrade", err, vault.ErrMethod)
+	if len(f.site.requests) != 0 {
+		t.Fatalf("the site got %d requests", len(f.site.requests))
+	}
+}
+
+// What the agent writes around the placeholder must not make a parent folder
+// with the value either.
+func TestAValueInThePathStaysBelowTheSite(t *testing.T) {
+	for value, path := range map[string]string{"./0123456789abcdef": "/." + placeholder, "..": "/" + placeholder + "/keys", ".": "/." + placeholder} {
+		f := newFixture(t)
+		input := newSecret()
+		input.Value = value
+		f.save(t, "API_TOKEN", input)
+		_, err := f.send(f.token(t), "API_TOKEN", "GET", path)
+		wantError(t, value, err, vault.ErrInvalidRequest)
+		if len(f.site.requests) != 0 {
+			t.Fatalf("the site got %s", f.site.last(t).URL)
+		}
+	}
+}
+
+// Sites decide how long their keys are.
+func TestAValueMayHaveAnyLength(t *testing.T) {
+	for _, value := range []string{"7", "ab", "xyz", "1234", "hunter2", "Winter2026!", base64.StdEncoding.EncodeToString(randomBytes(30_000))} {
+		f := newFixture(t)
+		input := newSecret()
+		input.Value = value
+		f.save(t, "API_TOKEN", input)
+		f.site.answer = func(r service.UpstreamRequest) (service.Response, error) {
+			return respond(200, "["+r.Header.Get("X-Key")+"]", "X-Echo", r.Header.Get("X-Key")), nil
+		}
+		response, err := f.send(f.token(t), "API_TOKEN", "GET", "/", func(r *service.Request) { r.Header.Set("X-Key", placeholder) })
+		if err != nil {
+			t.Fatalf("%.12s: %v", value, err)
+		}
+		if got := f.site.last(t).Header.Get("X-Key"); got != value {
+			t.Errorf("%.12s: the site got %.60q", value, got)
+		}
+		if got := read(t, response); got != "["+placeholder+"]" || response.Header.Get("X-Echo") != placeholder {
+			t.Errorf("%.12s: the answer is %.90q, its header %.90q", value, got, response.Header.Get("X-Echo"))
+		}
+	}
+}
+
+func TestAgentHeadersThatCouldChangeTheRequestAreDropped(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	token := f.token(t)
+	if _, err := f.send(token, "API_TOKEN", "GET", "/", func(r *service.Request) {
+		for name, value := range map[string]string{
+			"Connection": "Authorization, X-Custom", "X-Custom": "1", "Accept-Encoding": "br",
+			"X-Http-Method-Override": "DELETE", "X-Forwarded-Host": "evil", "Sec-Ch-Ua": "x", "Accept": "text/plain",
+			"Range": "bytes=0-9", "If-Range": "x", "X-Original-Url": "/admin", "X-Rewrite-Url": "/admin", "X_http_method_override": "DELETE",
+		} {
+			r.Header.Set(name, value)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	header := f.site.last(t).Header
+	if header.Get("Accept") != "text/plain" || header.Get("Authorization") != "Bearer "+secret || len(header) != 2 {
+		t.Fatalf("site got headers %v", header)
+	}
+}
+
+func TestAnUnknownAddressOrPlaceIsRefused(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	token := f.token(t)
+	_, err := f.send(token, "OTHER", "GET", "/")
+	wantError(t, "unknown key", err, vault.ErrNotFound)
+	_, err = f.send("wrong", "API_TOKEN", "GET", "/")
+	wantError(t, "unknown address", err, vault.ErrInvalidAddress)
+	for _, ip := range []string{"203.0.113.9", "2001:db8::1", "", "unknown"} {
+		_, err = f.send(token, "API_TOKEN", "GET", "/", from(ip))
+		wantError(t, "from "+ip, err, vault.ErrInvalidAddress)
+	}
+	if len(f.site.requests) != 0 {
+		t.Fatalf("the site got %d requests", len(f.site.requests))
+	}
+	if err := f.Delete(context.Background(), projectID, "API_TOKEN"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.send(token, "API_TOKEN", "GET", "/")
+	wantError(t, "deleted secret", err, vault.ErrNotFound)
+}
+
+// A request that is still open when the secret it uses ends must end too.
+// Otherwise an agent keeps a connection with the login for later.
+func TestRequestsInProgressEndWithTheirSecret(t *testing.T) {
+	ctx := context.Background()
+	for name, tc := range map[string]struct {
+		stop func(f *fixture)
+		ends bool
+	}{
+		"secret deleted": {func(f *fixture) { _ = f.Delete(ctx, projectID, "API_TOKEN") }, true},
+		"secret changed": {func(f *fixture) {
+			_, _ = f.Save(ctx, projectID, "API_TOKEN", newSecret(), member)
+		}, true},
+		"project deleted":      {func(f *fixture) { _ = f.DeleteProject(ctx, projectID) }, true},
+		"other secret deleted": {func(f *fixture) { _ = f.Delete(ctx, projectID, "OTHER") }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.save(t, "API_TOKEN", newSecret())
+			f.save(t, "OTHER", newSecret())
+			token := f.token(t)
+			var request context.Context
+			f.site.started = func(ctx context.Context) { request = ctx }
+			response, err := f.send(token, "API_TOKEN", "POST", "/stream")
+			if err != nil || request.Err() != nil {
+				t.Fatalf("before: %v, %v", err, request.Err())
+			}
+			tc.stop(f)
+			if ended := request.Err() != nil; ended != tc.ends {
+				t.Fatalf("ended = %v, want %v", ended, tc.ends)
+			}
+			if err := response.Body.Close(); err != nil || request.Err() == nil {
+				t.Fatalf("after closing: %v, %v", err, request.Err())
+			}
+		})
+	}
+}
+
+func TestDailyChangeLimit(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	token := f.token(t)
+	// Some sites treat a method override in the query as a write.
+	response, err := f.send(token, "API_TOKEN", "GET", "/posts/1", func(r *service.Request) { r.RawQuery = "_method=DELETE" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	for range vault.MaxChangesPerDay - 1 {
+		response, err := f.send(token, "API_TOKEN", "DELETE", "/servers/1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		f.site.requests = f.site.requests[:0]
+	}
+	_, err = f.send(token, "API_TOKEN", "DELETE", "/servers/1")
+	wantError(t, "a change too many", err, vault.ErrTooManyChanges)
+	if len(f.site.requests) != 0 {
+		t.Fatal("a change above the limit reached the site")
+	}
+	if _, err := f.send(token, "API_TOKEN", "GET", "/servers"); err != nil {
+		t.Fatalf("reading after that: %v", err)
+	}
+	f.now = f.now.Add(vault.CounterWindow)
+	if _, err := f.send(token, "API_TOKEN", "DELETE", "/servers/1"); err != nil {
+		t.Fatalf("the next day: %v", err)
+	}
+}
+
+func TestAnUpstreamFailureLeavesNoAuditEntry(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	f.site.answer = func(service.UpstreamRequest) (service.Response, error) {
+		return service.Response{}, errors.New("reset")
+	}
+	_, err := f.send(f.token(t), "API_TOKEN", "POST", "/orders")
+	wantError(t, "upstream failure", err, vault.ErrUpstream)
+	if len(f.audit.entries) != 1 {
+		t.Fatal("expected only the save to be recorded")
+	}
+}
+
+func TestAGetWithABodyIsRefused(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	token := f.token(t)
+	for _, length := range []int64{5, -1} {
+		_, err := f.send(token, "API_TOKEN", "GET", "/", func(r *service.Request) { r.ContentLength = length })
+		wantError(t, "GET with a body", err, vault.ErrInvalidRequest)
+	}
+}
+
+func TestTheValueMustBeEnteredAgainToSendItElsewhere(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	f.save(t, "API_TOKEN", newSecret())
+
+	keep := newSecret()
+	keep.Value = ""
+	keep.BaseURL = "HTTPS://API.example.com:443/v1/"
+	if saved := f.save(t, "API_TOKEN", keep); saved.BaseURL != "https://api.example.com/v1" {
+		t.Fatalf("saved = %+v", saved)
+	}
+	token := f.token(t)
+	if _, err := f.send(token, "API_TOKEN", "POST", "/servers"); err != nil || f.site.last(t).Header.Get("Authorization") != "Bearer "+secret {
+		t.Fatalf("kept value was not used: %v", err)
+	}
+
+	for name, change := range map[string]func(*service.Input){
+		"site":    func(in *service.Input) { in.BaseURL = "https://evil.example/v1" },
+		"http":    func(in *service.Input) { in.BaseURL = "http://api.example.com/v1" },
+		"path":    func(in *service.Input) { in.BaseURL = "https://api.example.com/v2" },
+		"newname": func(in *service.Input) {},
+	} {
+		input := keep
+		change(&input)
+		key := "API_TOKEN"
+		if name == "newname" {
+			key = "NEW_TOKEN"
+		}
+		_, err := f.Save(ctx, projectID, key, input, member)
+		wantError(t, name, err, vault.ErrValueRequired)
+	}
+}
+
+func TestASiteHasOneSpelling(t *testing.T) {
+	f := newFixture(t)
+	for typed, want := range map[string]string{
+		"HTTP://API.example.com:80/v1/": "http://api.example.com/v1",
+		"http://api.example.com:443":    "http://api.example.com:443",
+		"https://api.example.com:80":    "https://api.example.com:80",
+		"http://192.0.2.7:8080":         "http://192.0.2.7:8080",
+	} {
+		if saved := f.save(t, "API_TOKEN", secretFor(typed)); saved.BaseURL != want {
+			t.Errorf("%s was saved as %s, want %s", typed, saved.BaseURL, want)
+		}
+	}
+}
+
+func TestInvalidInputIsRefused(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "TAKEN", newSecret())
+	f.save(t, "NEW_URL", newSecret())
+	f.directory.plain["PLAIN"], f.directory.plain["SOME_URL"] = true, true
+	for name, tc := range map[string]struct {
+		key    string
+		change func(*service.Input)
+		want   error
+	}{
+		"key":              {"1BAD", nil, vault.ErrInvalidKey},
+		"reserved key":     {"PATH", nil, vault.ErrReservedKey},
+		"plain secret":     {"PLAIN", nil, vault.ErrPlainSecret},
+		"plain variable":   {"SOME", nil, vault.ErrVariableTaken},
+		"remote variable":  {"REMOTE", nil, vault.ErrReservedKey},
+		"taken variable":   {"NEW", nil, vault.ErrVariableTaken},
+		"long key":         {strings.Repeat("K", 125), nil, vault.ErrInvalidKey},
+		"variable as key":  {"TAKEN_URL", nil, vault.ErrVariableTaken},
+		"ssh":              {"KEY", func(in *service.Input) { in.BaseURL = "ssh://api.example.com" }, vault.ErrInvalidSite},
+		"no scheme":        {"KEY", func(in *service.Input) { in.BaseURL = "api.example.com" }, vault.ErrInvalidSite},
+		"login in site":    {"KEY", func(in *service.Input) { in.BaseURL = "https://a:b@api.example.com" }, vault.ErrInvalidSite},
+		"query in site":    {"KEY", func(in *service.Input) { in.BaseURL = "https://api.example.com/?a" }, vault.ErrInvalidSite},
+		"parent in site":   {"KEY", func(in *service.Input) { in.BaseURL = "https://api.example.com/a/../b" }, vault.ErrInvalidSite},
+		"no host":          {"KEY", func(in *service.Input) { in.BaseURL = "https:///x" }, vault.ErrInvalidSite},
+		"spaces around it": {"KEY", func(in *service.Input) { in.Value = " value" }, vault.ErrInvalidValue},
+		"non-ASCII value":  {"KEY", func(in *service.Input) { in.Value = "pässwörd-pässwörd" }, vault.ErrInvalidValue},
+		"multi-line value": {"KEY", func(in *service.Input) { in.Value = "first line\nsecond line" }, vault.ErrInvalidValue},
+	} {
+		input := newSecret()
+		if tc.change != nil {
+			tc.change(&input)
+		}
+		_, err := f.Save(context.Background(), projectID, tc.key, input, member)
+		wantError(t, name, err, tc.want)
+		if err != nil && strings.Contains(err.Error(), secret) {
+			t.Errorf("%s: the error contains the value", name)
+		}
+	}
+}
+
+func TestManagingNeedsPermission(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	f.permissions.denied = true
+	ctx := context.Background()
+	_, err := f.List(ctx, projectID)
+	wantError(t, "list", err, coreaccess.ErrDenied)
+	_, err = f.Save(ctx, projectID, "API_TOKEN", newSecret(), member)
+	wantError(t, "save", err, coreaccess.ErrDenied)
+	wantError(t, "delete", f.Delete(ctx, projectID, "API_TOKEN"), coreaccess.ErrDenied)
+}
+
+func TestOnlySavingAndDeletingSecretsAreAudited(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	saved := f.save(t, "API_TOKEN", newSecret())
+	f.save(t, "API_TOKEN", newSecret())
+	if _, err := f.List(ctx, projectID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Delete(ctx, projectID, "API_TOKEN"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		coreaudit.ActionProjectProtectedSecretSet,
+		coreaudit.ActionProjectProtectedSecretSet,
+		coreaudit.ActionProjectProtectedSecretDelete,
+	}
+	if len(f.audit.entries) != len(want) {
+		t.Fatalf("recorded %d entries, want %d", len(f.audit.entries), len(want))
+	}
+	for i, entry := range f.audit.entries {
+		if entry.Action != want[i] || !entry.OK || entry.ProjectID != string(projectID) ||
+			entry.Target.Type != coreaudit.TargetSecret || entry.Target.ID != "API_TOKEN" || entry.Meta["key"] != "API_TOKEN" {
+			t.Fatalf("incorrect audit entry for %s", want[i])
+		}
+		if entry.Action == coreaudit.ActionProjectProtectedSecretSet && entry.Meta["site"] != saved.BaseURL {
+			t.Fatal("save entry missing the site")
+		}
+		if strings.Contains(fmt.Sprint(entry), secret) {
+			t.Fatal("audit log contains the secret value")
+		}
+	}
+}
+
+func TestValuesAreEncryptedAndBoundToTheirDestination(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	path := filepath.Join(f.dataDir, "vault", string(projectID)+".json")
+	stored, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, form := range []string{secret, base64.StdEncoding.EncodeToString([]byte(secret))} {
+		if strings.Contains(string(stored), form) {
+			t.Fatal("the file contains the value")
+		}
+	}
+	for _, private := range []string{path, f.keyPath} {
+		if info, err := os.Stat(private); err != nil || info.Mode().Perm() != 0o600 {
+			t.Fatalf("%s: %v %v", private, info.Mode(), err)
+		}
+	}
+
+	token := f.token(t)
+	send := func(vaultService *service.Service) error {
+		f.Service = vaultService
+		_, err := f.send(token, "API_TOKEN", "GET", "/")
+		return err
+	}
+	if err := send(f.open(t)); err != nil {
+		t.Fatalf("after a restart: %v", err)
+	}
+	// Someone who can edit the file, but not read the key, cannot redirect it.
+	if err := os.WriteFile(path, []byte(strings.Replace(string(stored), "api.example.com", "evil.example", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wantError(t, "redirected record", send(f.open(t)), vault.ErrUnreadable)
+	if err := os.WriteFile(path, stored, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(f.keyPath); err != nil {
+		t.Fatal(err)
+	}
+	wantError(t, "lost key", send(f.open(t)), vault.ErrUnreadable)
+	if err := os.WriteFile(f.keyPath, []byte("damaged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := send(f.open(t)); err == nil || errors.Is(err, vault.ErrUnreadable) {
+		t.Fatalf("damaged key = %v", err)
+	}
+}
+
+func TestDeletingAProjectRemovesItsSecrets(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "API_TOKEN", newSecret())
+	ctx := context.Background()
+	if protected, err := f.Protects(ctx, projectID, "API_TOKEN"); !protected || err != nil {
+		t.Fatalf("Protects = %v, %v", protected, err)
+	}
+	if err := f.DeleteProject(ctx, projectID); err != nil {
+		t.Fatal(err)
+	}
+	if protected, _ := f.Protects(ctx, projectID, "API_TOKEN"); protected {
+		t.Fatal("the secret survived its project")
+	}
+	if _, err := os.Stat(filepath.Join(f.dataDir, "vault", string(projectID)+".json")); !os.IsNotExist(err) {
+		t.Fatalf("file: %v", err)
+	}
+	if err := f.DeleteProject(ctx, projectID); err != nil {
+		t.Fatalf("deleting again: %v", err)
+	}
+}
+
+// Nobody has to name the variable: a tool that reads its address from one of
+// its own finds it there.
+func TestTheAddressVariableFitsTheSite(t *testing.T) {
+	const hetzner = "https://api.hetzner.cloud/v1"
+	f := newFixture(t)
+	f.directory.plain["CLOUDFLARE_API_BASE_URL"] = true
+	for _, tc := range []struct{ key, site, want string }{
+		{"API_TOKEN", "https://api.example.com", "API_TOKEN_URL"},
+		{"HCLOUD_TOKEN", hetzner, "HCLOUD_ENDPOINT"},
+		{"SECOND_TOKEN", hetzner, "SECOND_TOKEN_URL"},
+		{"CLOUDFLARE_API_TOKEN", "https://api.cloudflare.com/client/v4", "CLOUDFLARE_API_TOKEN_URL"},
+	} {
+		if got := f.save(t, tc.key, secretFor(tc.site)).AddressVariable; got != tc.want {
+			t.Errorf("%s has its address in %s, want %s", tc.key, got, tc.want)
+		}
+	}
+	// What uses the second one keeps finding it, although the name is free now.
+	if err := f.Delete(context.Background(), projectID, "HCLOUD_TOKEN"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.save(t, "SECOND_TOKEN", secretFor(hetzner)).AddressVariable; got != "SECOND_TOKEN_URL" {
+		t.Errorf("after an edit its address is in %s", got)
+	}
+	if got := f.save(t, "API_TOKEN", secretFor(hetzner)).AddressVariable; got != "HCLOUD_ENDPOINT" {
+		t.Errorf("at another site its address is in %s", got)
+	}
+}

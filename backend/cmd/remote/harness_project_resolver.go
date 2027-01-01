@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
@@ -30,7 +32,8 @@ func (r harnessProjectResolver) Start(ctx context.Context, id harnessservice.Pro
 }
 
 // ListSecrets returns the project's environment variables, which a harness
-// run injects into the container.
+// run injects into the container. Those of its protected secrets come last, so
+// that they win over a plain one of the same name.
 func (r harnessProjectResolver) ListSecrets(ctx context.Context, id harnessservice.ProjectID) ([]harnessservice.ProjectSecret, error) {
 	// Execution already has access to the injected container environment. The
 	// UI secrets capability controls inspection/editing, not runtime injection.
@@ -38,12 +41,13 @@ func (r harnessProjectResolver) ListSecrets(ctx context.Context, id harnessservi
 	if err != nil {
 		return nil, err
 	}
-	if secrets == nil {
-		return nil, nil
+	var out []harnessservice.ProjectSecret
+	for _, secret := range secrets {
+		out = append(out, harnessservice.ProjectSecret{Key: secret.Key, Value: secret.Value})
 	}
-	out := make([]harnessservice.ProjectSecret, len(secrets))
-	for index, secret := range secrets {
-		out[index] = harnessservice.ProjectSecret{Key: secret.Key, Value: secret.Value}
+	protected := r.projects.ProtectedEnvironment(ctx, project.ID(id))
+	for _, name := range slices.Sorted(maps.Keys(protected)) {
+		out = append(out, harnessservice.ProjectSecret{Key: name, Value: protected[name], Protected: true})
 	}
 	return out, nil
 }

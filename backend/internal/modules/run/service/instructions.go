@@ -11,11 +11,12 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
-// instructions are the rules every project run is given: the platform's,
-// and the project's own from its workspace's AGENTS.md.
+// instructions are the rules every project run is given: the platform's, with
+// the project's secrets, and the project's own from its workspace's AGENTS.md.
 type instructions struct {
 	platform      string
 	readWorkspace func(string) (string, error)
+	secretGuide   func(context.Context, project.ID) string
 }
 
 // forProject returns the rules for a run in the project. Without projects
@@ -31,6 +32,11 @@ func (i instructions) forProject(ctx context.Context, projects ProjectResolver, 
 	}
 	if rules.Platform != "" && project.ValidSlug(meta.Slug) {
 		rules.Platform += "\nProject slug: " + meta.Slug
+	}
+	if rules.Platform != "" && i.secretGuide != nil {
+		if guide := i.secretGuide(ctx, id); guide != "" {
+			rules.Platform += "\n\n" + guide
+		}
 	}
 	rules.Workspace, err = i.readWorkspace(meta.Cwd)
 	if err != nil {

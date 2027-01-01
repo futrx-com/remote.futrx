@@ -26,13 +26,13 @@ If a project has a problem, a short message such as **Project setup failed** app
 
 Point at the project in the sidebar and select the gear icon.
 
-| Tab | What you can do |
-| --- | --- |
-| **Info** | See the container's state, resources, network and agent versions. Select **Repair network** if the project has no internet. |
-| **Settings** | Rename, start, stop, restart or delete the project. |
-| **Secrets** | Store API keys and other values for agents. |
-| **Applications** | Install apps in this project. See [Use apps](../01-overview/03-using-apps.md). |
-| **Sharing** | Choose who can use the project and create [public preview links](04-previews.md#share-a-preview-publicly). |
+| Tab              | What you can do                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Info**         | See the container's state, resources, network and agent versions. Select **Repair network** if the project has no internet. |
+| **Settings**     | Rename, start, stop, restart or delete the project.                                                                         |
+| **Secrets**      | Store API keys and other values for agents.                                                                                 |
+| **Applications** | Install apps in this project. See [Use apps](../01-overview/03-using-apps.md).                                              |
+| **Sharing**      | Choose who can use the project and create [public preview links](04-previews.md#share-a-preview-publicly).                  |
 
 ## Start, stop or restart a project
 
@@ -55,15 +55,90 @@ Only admins can delete a project. This can't be undone.
 
 Remote removes the container, the project's files, its settings and its chats.
 
-## Add secrets
+The **Secrets** tab has two kinds of values:
 
-Secrets are environment variables, such as API keys, for the agents in a project.
+- **Variables** can be read by agents. Use them for settings, such as `LOG_LEVEL`.
+- **Secrets** are protected from agents, which can use them but not read them. Use them for API keys and tokens.
+
+## Add variables
 
 1. Open the **Secrets** tab.
-2. Enter a name, such as `STRIPE_API_KEY`, and its value.
+2. Under **Variables**, enter a name, such as `LOG_LEVEL`, and its value.
 3. Select **Add**.
 
-Agents get the value on their next run. Remote also writes secrets to `/workspace/.env`. Every member and agent in the project can read them. To change one, select **edit** next to it.
+Agents get the value as an environment variable on their next run. Remote also writes variables to `/workspace/.env`. Every member and agent in the project can read them. To change one, select **edit** next to it.
+
+## Add secrets
+
+Remote keeps the key on the server. Your agent gets a placeholder and a private URL for Remote's gateway. The gateway adds the key when it calls the site you choose.
+
+**The agent can do anything the key allows.** For example, give it a read-only key to list servers without letting it delete them.
+
+1. Have the site generate a new key. Choose the fewest permissions you need.
+2. Open the **Secrets** tab and select **Add secret**.
+3. Use the name your tool expects, such as `HCLOUD_TOKEN`. Paste the key into **Value**.
+4. In **Site**, enter the API address, including any fixed path, such as `api.hetzner.cloud/v1`. Your agent can tell you the name and site. Remote uses `https://` unless you type `http://`, which sends the key unencrypted. Use it only if the site has no `https://`.
+5. Select **Save**.
+
+Agents, terminals and services in the project can use the key at any time until you delete it. An agent that is already working gets it on its next run. Remote won't display the saved value again. To change the site, enter the key again.
+
+### How the agent uses the key
+
+At the start of each run, Remote tells the agent the name and site of every secret in the project. So you can ask for what you need, such as "log in to the shop API", without giving the URL again.
+
+When the agent runs `hcloud server list`, `hcloud` reads the placeholder from `HCLOUD_TOKEN` and the gateway URL from `HCLOUD_ENDPOINT`.
+
+```mermaid
+sequenceDiagram
+    accTitle: Listing servers with a protected Hetzner key
+    accDescr: The tool sends a placeholder to Remote. Remote calls Hetzner with the real key and checks the reply before returning the server list.
+    participant T as hcloud
+    participant G as Remote gateway
+    participant S as Hetzner API
+    T->>G: List servers<br/>with placeholder
+    G->>S: List servers<br/>with real key
+    S-->>G: Server list
+    Note over G: Check reply<br/>for the key
+    G-->>T: Server list
+```
+
+The gateway replaces any copies of the key it recognizes in the response headers and body. With a very short key, such as `1234`, it also replaces other text that happens to be the same. The site still receives the real key and can store or share it. [Choose a site you trust](../03-self-hosting/04-security.md#what-remote-doesnt-protect).
+
+The gateway puts the key wherever the agent's tool put the placeholder: in the address, a header or the body. One request can use several secrets if they have the same site, such as an email and a password. If a request has the placeholder of a secret for another site, Remote refuses it and tells the agent why.
+
+Logins that use a session cookie work too. The agent gets the cookie, like any token that a login returns. Deleting the secret doesn't end that session, so sign out at the site as well.
+
+Be careful with content that others can read. In an issue or an uploaded file, for example, the placeholder becomes the real key too.
+
+### Use it in setup.sh, terminals and services
+
+Everything in the project can use a secret: agents, `setup.sh`, terminals, services and agents started through the [CLI API](../dev/agents/cli-api.md). Remote writes the placeholder and the gateway URL to `/workspace/.env`. The URL works only inside this project's container.
+
+In your own scripts, use the gateway URL, for example `curl "$API_KEY_URL/servers"`. A direct request to the site bypasses the gateway, so it gets no key from Remote. `hcloud` and `wrangler` pick up the gateway URL automatically.
+
+Remote rewrites `/workspace/.env` whenever you add, change or delete a variable or secret. Lines you added to that file yourself are lost.
+
+The Terminal app doesn't load your variables and secrets by itself. Run `set -a; source /workspace/.env; set +a` in it first. Do that again, and restart your services, after you add or change one.
+
+### What doesn't work
+
+- The site must be on the public internet.
+- A program that needs the real value itself, for example to sign something, can't use one. Give it a test value as a variable.
+- SSH keys, database logins, WebSockets and downloads in parts aren't supported.
+- An agent doesn't see a secret that has the name of its own login, such as `ANTHROPIC_API_KEY` for Claude or `OPENAI_API_KEY` for Codex. Otherwise it would sign in with the placeholder instead of your account. Your services still see the secret. If the agent needs it too, for example to test your app, use another name, such as `MY_APP_ANTHROPIC_KEY`.
+
+### Review existing variables
+
+Upgrading leaves existing variables readable by agents. The **Review your variables** notice links to projects where you can manage secrets and where older variables remain. **Dismiss** hides the notice for your account across devices.
+
+Leave ordinary settings under **Variables**. For each API credential you want to protect, follow these steps.
+
+1. Create a fresh key at the site. Agents may already have seen the old one.
+2. Open the project from the notice and [add the new key under **Secrets**](#add-secrets). Use a different name so you can test it while the old variable still works.
+3. Update your scripts to use the new name and the gateway URL. Restart affected services and verify that they work.
+4. Remove the old variable and revoke the old key at the site.
+
+If your tool requires the original name, have the replacement key ready before deleting the variable. Add the secret with that name, test it, then revoke the old key.
 
 ## Share a project
 

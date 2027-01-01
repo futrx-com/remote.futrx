@@ -10,7 +10,7 @@ import (
 
 func TestLoadServerDefaults(t *testing.T) {
 	for _, key := range []string{"HOST", "PORT", "DATA_DIR", "INSTALL_DIR", "BASE_URL", "AGENT_CAPABILITY_TIMEOUT",
-		"SETUP_TOKEN_TTL", "AUDIT_RETENTION_MONTHS", "FUTRX_LAUNCH_TIMEOUT"} {
+		"SETUP_TOKEN_TTL", "AUDIT_RETENTION_MONTHS", "FUTRX_LAUNCH_TIMEOUT", "VAULT_KEY_FILE"} {
 		t.Setenv(key, "")
 	}
 	want := config.Server{
@@ -18,6 +18,7 @@ func TestLoadServerDefaults(t *testing.T) {
 		Port:                   "7682",
 		DataDir:                "/opt/remote.futrx/data",
 		InstallDir:             "/opt/remote.futrx",
+		VaultKeyFile:           "/etc/remote.futrx/vault.key",
 		AgentCapabilityTimeout: 30 * time.Second,
 		SetupTokenTTL:          30 * time.Minute,
 		AuditRetentionMonths:   audit.DefaultRetentionMonths,
