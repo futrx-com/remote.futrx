@@ -19,7 +19,7 @@ An agent is the AI coding tool that does the work in a chat, such as Claude Code
 | DeepSeek Harness | DeepSeek API key | Projects only |
 | Claude Code or Codex with other models | That provider's API key | Projects only |
 
-To finish first-time setup, connect Claude, Codex or Kimi.
+To finish first-time setup, connect Claude, Codex, Kimi or Antigravity.
 
 ## How accounts work
 

@@ -325,7 +325,8 @@ for cadence and counting limitations.
    this is the login you'll use to manage the server. Only someone who can
    read that link on the server (not just visit the page) can do this, so a
    stranger who finds the URL cannot claim the server before you do.
-3. Open **Settings → Harnesses** and connect Codex, Claude Code, or Kimi.
+3. On **Connect an AI provider**, sign in with Codex, Claude Code, Kimi, or
+   Antigravity. In **Settings → Users**, assign the saved account to yourself.
    Remote supplies saved logins when you run a chat. Fresh project terminals
    do not automatically inherit these logins. Chats using the same Claude,
    Codex, or Kimi subscription account take turns so the CLI can renew its

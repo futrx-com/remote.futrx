@@ -8,7 +8,7 @@ This page takes you from an empty server to your first agent chat.
 - Ports 80 and 443 open, including in your cloud provider's firewall.
 - SSH login with a key. The installer turns off SSH password login, so check that your key works first.
 - A hostname for Remote, such as `remote.example.com`.
-- An account for Claude Code, Codex or Kimi.
+- An account for Claude Code, Codex, Kimi or Antigravity.
 
 ## 1. Point DNS at the server
 
@@ -40,7 +40,9 @@ Keep the link private. Whoever uses it first becomes the admin.
 
 ## 4. Connect an agent
 
-After you sign in, Remote shows **Connect an AI provider**. Pick Claude Code, Codex or Kimi and follow its sign-in steps.
+On **Connect an AI provider**, pick Claude Code, Codex, Kimi or Antigravity and select **Add account**. For Antigravity, sign in with Google, paste the authorization code into Remote and choose a plan if prompted.
+
+Once the workspace opens, go to **Settings → Users** and assign the saved account to yourself under **Harness accounts**.
 
 You can connect more agents and accounts later in **Settings → Harnesses**. See [Agents and accounts](../02-user-guide/03-agents-and-accounts.md).
 

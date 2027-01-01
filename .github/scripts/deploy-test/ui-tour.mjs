@@ -113,6 +113,7 @@ async function run() {
   //    placeholder Kimi login counts as signed in; saving it as an account
   //    opens the workspace, as saving a real login would.
   await expectText(setup, "Connect an AI provider");
+  await expectText(setup, "Antigravity authentication");
   await capture(
     setup,
     "desktop",
