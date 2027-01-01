@@ -17,6 +17,7 @@ func TestProvisioningInstructionsTemplateUsesInstalledHostname(t *testing.T) {
 	for _, want := range []string{
 		"https://remote.example.com",
 		"https://remote.example.com/agent-references/futrx-apps.md",
+		"https://remote.example.com/agent-references/secrets.md",
 	} {
 		if !strings.Contains(content, want) {
 			t.Fatalf("rendered instructions do not contain %q", want)

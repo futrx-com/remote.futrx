@@ -1,6 +1,7 @@
 import { requestJson } from "@/core/transport/http/apiRequest";
 import { projectAccessApi } from "@/modules/projects/transport/projectAccessApi.ts";
 import { projectContainerApi } from "@/modules/projects/transport/projectContainerApi.ts";
+import { projectProtectedSecretsApi } from "@/modules/projects/transport/projectProtectedSecretsApi.ts";
 import { projectSecretsApi } from "@/modules/projects/transport/projectSecretsApi.ts";
 import { projectSharesApi } from "@/modules/projects/transport/projectSharesApi.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
@@ -20,6 +21,7 @@ export const projectApi = {
     requestJson<{ ok: boolean }>("DELETE", API_ROUTES.projects.item(id)),
   ...projectContainerApi,
   ...projectSecretsApi,
+  ...projectProtectedSecretsApi,
   ...projectSharesApi,
   ...projectAccessApi,
 };

@@ -31,6 +31,7 @@ import (
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/modules/usage/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/modules/user/service"
 	usersettingsservice "github.com/futrx-com/remote.futrx.com/internal/modules/usersettings/service"
+	vaultservice "github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/modules/workspaceaccess/service"
 	workspacefilesservice "github.com/futrx-com/remote.futrx.com/internal/modules/workspacefiles/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/modules/workspacehub/service"
@@ -98,9 +99,11 @@ type serviceDependencies struct {
 	// maintenance window gates new prompts and setup repairs. Server info
 	// reports DataDir and WorkspaceRoot. The other modules that keep files
 	// open their stores under DataDir too.
-	CurrentVersion  string
-	InstallDir      string
-	DataDir         string
+	CurrentVersion string
+	InstallDir     string
+	DataDir        string
+	// VaultKeyFile holds the key protected secrets are encrypted with.
+	VaultKeyFile    string
 	WorkspaceRoot   string
 	UpdateLifecycle serverservice.UpdateLifecyclePublisher
 	// Home is the server user's home folder, where the agent CLIs keep their
@@ -167,6 +170,8 @@ type serverServices struct {
 	HarnessQuota *harnessquota.Service
 	Audit        *coreaudit.Service
 	Server       *serverservice.Service
+	// Vault keeps the secrets agents can use but not read.
+	Vault *vaultservice.Service
 	// WorkspaceAccess guards the workspace tools and the IDE for transport
 	// entry points: file routes, uploads, and preview ports.
 	WorkspaceAccess *workspaceaccessservice.Service
@@ -363,6 +368,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		runservice.WithAudit(auditLog),
 		runservice.WithHarnessPolicy(harnessRuntime),
 		runservice.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
+		runservice.WithSecretGuide(projectService.SecretGuide),
 		runservice.WithHomeDir(deps.Home),
 	}
 	if runtime, ok := deps.Chats.(chatservice.ConversationRuntime); ok {
@@ -410,6 +416,11 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		harnessRuntime,
 		promptOptions...,
 	)
+	vaultService, err := newVault(deps, projectService, permissionService, auditLog)
+	if err != nil {
+		return serverServices{}, err
+	}
+	projectService.SetProtectedSecrets(vaultService)
 	// The private channels share the engine, account checks and project
 	// admission. Only the public store has a notifying repository or a
 	// workspace subscriber. Use the channel's own store for native sessions.
@@ -432,6 +443,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			runservice.WithHarnessPolicy(harnessRuntime), runservice.WithCLICatalog(harnessCapabilities, accountAccess),
 			runservice.WithAccountAccess(accountAccess), runservice.WithQuotaRecorder(harnessQuotaService),
 			runservice.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
+			runservice.WithSecretGuide(projectService.SecretGuide),
 			runservice.WithHomeDir(deps.Home), runservice.WithCompaction(compaction),
 			runservice.WithAudit(telemetry), runservice.WithUsageRecorder(telemetry))
 		return runservice.NewPrivateChats(service, engine), engine, nil
@@ -558,6 +570,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		HarnessQuota:        harnessQuotaService,
 		Audit:               auditLog,
 		Server:              serverService,
+		Vault:               vaultService,
 		WorkspaceAccess:     workspaceAccess,
 	}, nil
 }

@@ -1073,10 +1073,11 @@ func (p *provider) containerPrefix(home string, isolated bool) []string {
 	if p.manifest.Home.EnvVar != "" && (isolated || len(p.manifest.Home.Beside) == 0) {
 		prefix = append(prefix, p.manifest.Home.EnvVar+"="+home)
 	}
-	// Stripped variables are not set here, not even empty: a container
-	// command gets only the variables Remote passes, and the project's
+	// Stripped variables are not set here, not even empty. The project's
 	// secrets and runtime values with those names are already left out
-	// (reservedVariables). An empty value is not an unset one: Claude Code
+	// (reservedVariables), and a placeholder the container has under such a
+	// name is removed for the command (harnessruntime.BuildContainerCommand).
+	// An empty value is not an unset one: Claude Code
 	// with an empty CLAUDE_SECURESTORAGE_CONFIG_DIR cannot read its login and
 	// fails with "OAuth session expired and could not be refreshed".
 	return append(prefix, p.method.Credentials.Env...)

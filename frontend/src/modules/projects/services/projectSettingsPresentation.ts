@@ -3,12 +3,22 @@ import type {
   AccessRecord,
   SecretsRecord,
 } from "@/modules/projects/models/project.ts";
+import type { ProtectedSecretsRecord } from "@/modules/projects/models/protectedSecret.ts";
 
 function secretsDescription(record: SecretsRecord): string {
-  if (record.loading && !record.data) return "Loading project secrets…";
-  if (record.error) return "Project secrets could not be loaded.";
+  if (record.loading && !record.data) return "Loading variables…";
+  if (record.error) return "Variables could not be loaded.";
   const count = record.data?.length ?? 0;
-  return `${count} configured ${textFormatService.plural(count, "secret")}`;
+  return `Agents can read these · ${count} ${textFormatService.plural(count, "variable")}`;
+}
+
+function protectedSecretsDescription(record: ProtectedSecretsRecord): string {
+  if (record.data) {
+    const count = record.data.length;
+    return `Protected from agents · ${count} ${textFormatService.plural(count, "secret")}`;
+  }
+  if (record.error) return "Secrets could not be loaded.";
+  return "Loading secrets…";
 }
 
 function accessDescription(record: AccessRecord): string {
@@ -20,5 +30,6 @@ function accessDescription(record: AccessRecord): string {
 
 export const projectSettingsPresentation = {
   secretsDescription,
+  protectedSecretsDescription,
   accessDescription,
 };

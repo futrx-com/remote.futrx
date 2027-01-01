@@ -398,7 +398,18 @@
     "project-containers/ProjectSharingSection": {
       "imports": ["ProjectContainerPrimitives", "RemoveButton", "EmptyState"]
     },
-    "project-containers/ProjectUsageLine": {}
+    "project-containers/ProjectUsageLine": {},
+    "VariableReviewNotice": {},
+    "project-containers/ProtectedSecretForm": {},
+    "project-containers/ProtectedSecretsSection": {
+      "imports": [
+        "ProjectContainerPrimitives",
+        "ProjectSettingsPanels",
+        "ProtectedSecretForm",
+        "RemoveButton",
+        "EmptyState"
+      ]
+    }
   },
   "server": {
     "ServerInfoSettings": { "imports": ["Field", "Section", "EmptyState"] },

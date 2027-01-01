@@ -1,6 +1,7 @@
 import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import { useProjectContainerFormat } from "@/modules/projects/hooks/useProjectContainerFormat.ts";
 import { useState } from "react";
+import { View } from "react-native";
 import type { ProjectSecret } from "@/modules/projects/models/project.ts";
 import type { SecretsRecord } from "@/modules/projects/models/project.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
@@ -56,10 +57,11 @@ export function ProjectSecretsSection({
         onDelete={onDelete}
       />
       <Span className="text-[11.5px] leading-relaxed text-ink-400">
-        Secrets are passed to the selected agent CLI as{" "}
-        <Span className="font-mono">--env KEY=VALUE</Span> on every prompt run.
-        They never land in the container's filesystem and are not synced back
-        from it.
+        Every agent and member of this project can read these. Agents get them
+        as environment variables, and Remote also writes them to{" "}
+        <Span className="font-mono text-[11.5px]">/workspace/.env</Span>. Edits
+        to that file are not saved here. For an API key or token, add a secret
+        instead.
       </Span>
     </>
   );
@@ -117,7 +119,7 @@ function SecretEditor({
         <Input
           value={draft.value}
           onChangeText={(value) => onDraftChange({ value })}
-          placeholder="value (multi-line OK — paste PEM keys, JSON, etc.)"
+          placeholder="value (can have several lines, such as JSON)"
           multiline
           spellCheck={false}
           autoCapitalize="none"
@@ -153,8 +155,8 @@ function SecretsList({
   onSave: (key: string, value: string) => Promise<void>;
   onDelete: (key: string) => Promise<void>;
 }) {
-  if (loading) return <Loading text="Loading secrets…" />;
-  if (list.length === 0) return <EmptyState text="No secrets yet." compact />;
+  if (loading) return <Loading text="Loading variables…" />;
+  if (list.length === 0) return <EmptyState text="No variables yet." compact />;
   return (
     <Div className="gap-2">
       {list.map((secret) => (
@@ -203,10 +205,10 @@ function SecretRow({
 
   const remove = async () => {
     const confirmed = await confirm({
-      title: "Delete secret",
+      title: "Delete variable",
       description: "This action cannot be undone.",
       message: `${secret.key} will be removed from this project's environment.`,
-      confirmLabel: "Delete secret",
+      confirmLabel: "Delete variable",
     });
     if (!confirmed) return;
     setBusy(true);
@@ -221,14 +223,15 @@ function SecretRow({
 
   return (
     <Div className="gap-1 rounded-md border border-line bg-tint px-3 py-2">
-      <Div className="min-w-0 flex-row items-center gap-2">
+      {/* A View, because a Div joins the texts inside it into one line. */}
+      <View className="min-w-0 flex-row items-center gap-2">
         <Span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-ink-50">
           {secret.key}
         </Span>
         <Span className="text-[11px] text-ink-400">
           updated {formatUnixDateTime(secret.updatedAt)}
         </Span>
-      </Div>
+      </View>
       {editing ? (
         <Div className="items-start gap-2">
           <Input

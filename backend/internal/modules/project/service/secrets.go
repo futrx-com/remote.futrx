@@ -10,6 +10,10 @@ import (
 // must persist atomically; concurrent callers from different goroutines are
 // serialized.
 type SecretsRepository interface {
+	// LockChanges keeps every other holder, also in another process of the
+	// server, from changing the project's variables until the returned
+	// function is called.
+	LockChanges(ctx context.Context, projectID project.ID) (func(), error)
 	WriteWorkspaceEnv(cwd string, secrets []project.Secret) error
 	List(ctx context.Context, projectID project.ID) ([]project.Secret, error)
 	Set(ctx context.Context, projectID project.ID, key, value string) (project.Secret, error)

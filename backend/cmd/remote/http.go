@@ -63,6 +63,7 @@ func newHTTPHandler(deps httpDependencies) (http.Handler, error) {
 	agentApplicationsHandler := newAgentApplicationRoutes(deps)
 	shareHandler := newShareRoutes(deps)
 	usageHandler := newUsageRoutes(deps)
+	vaultHandler, vaultGateway := newVaultRoutes(deps)
 	harnessHandler, harnessSocket := newHarnessRoutes(deps, agentAuthBindings, auditLog)
 
 	// The launch route and application origins are served before the auth
@@ -75,7 +76,7 @@ func newHTTPHandler(deps httpDependencies) (http.Handler, error) {
 
 	handler := newRouter(routes{
 		Chats:             chatHandler,
-		Projects:          newProjectRoutes(deps, applicationsHandler, usageHandler, shareHandler),
+		Projects:          newProjectRoutes(deps, applicationsHandler, usageHandler, shareHandler, vaultHandler),
 		Applications:      applicationsHandler,
 		Users:             newUserRoutes(deps),
 		Harness:           harnessHandler,
@@ -85,6 +86,8 @@ func newHTTPHandler(deps httpDependencies) (http.Handler, error) {
 		EmailSettings:     newEmailRoutes(deps),
 		Server:            newServerRoutes(deps),
 		AgentApplications: agentApplicationsHandler,
+		Vault:             vaultHandler,
+		VaultGateway:      vaultGateway,
 		Permissions:       accesshandler.New(deps.Services.Permissions),
 		Usage:             usageHandler,
 		WorkspaceFiles:    workspaceFiles,

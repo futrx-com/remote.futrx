@@ -18,6 +18,9 @@ const (
 	defaultQueryLimit = 50
 	maxQueryLimit     = 500
 	maxErrorLength    = 512
+	// maxMetaLength bounds each text in an entry's Meta and Target. A line longer than the
+	// store reads back would make the whole month unreadable.
+	maxMetaLength = 1024
 )
 
 // ErrStoreUnavailable is returned by the read API when the service was built
@@ -159,6 +162,9 @@ func (s *Service) Record(ctx context.Context, entry Entry) {
 	}
 	entry.Actor.Email = NormalizeActorEmail(entry.Actor.Email)
 	entry.Error = truncate(entry.Error, maxErrorLength)
+	entry.Meta = entry.Meta.bounded()
+	entry.Target.ID = truncate(entry.Target.ID, maxMetaLength)
+	entry.Target.Name = truncate(entry.Target.Name, maxMetaLength)
 	if err := s.store.Append(entry); err != nil {
 		log.Printf("audit: drop %s entry: %v", entry.Action, err)
 	}

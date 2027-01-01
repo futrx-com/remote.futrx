@@ -214,6 +214,7 @@ func main() {
 		CurrentVersion:         buildVersion,
 		InstallDir:             cfg.InstallDir,
 		DataDir:                cfg.DataDir,
+		VaultKeyFile:           cfg.VaultKeyFile,
 		WorkspaceRoot:          project.WorkspaceRoot,
 		UpdateLifecycle:        updateLifecycle,
 		Home:                   host.Home,
@@ -289,6 +290,8 @@ func main() {
 			log.Printf("http shutdown: %v", err)
 		}
 	}()
+
+	go serviceSet.Vault.Start(ctx)
 
 	log.Printf("remote.futrx listening on %s", address)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

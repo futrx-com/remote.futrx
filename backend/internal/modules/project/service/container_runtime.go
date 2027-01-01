@@ -20,6 +20,7 @@ type containerRuntime struct {
 	containerLifecycle ContainerLifecycle
 	containerInspector ContainerInspector
 	containerNetwork   ContainerNetwork
+	containerProbe     ContainerProbe
 	containerListeners ContainerListeners
 	containerSetup     ContainerSetup
 	// runState serializes container run-state transitions per project so a
@@ -209,9 +210,9 @@ func (s *containerRuntime) VerifySetup(ctx context.Context, id project.ID) (proj
 	if !ok {
 		return project.Meta{}, errors.New("setup verification unavailable")
 	}
-	environment, err := s.setupEnvironment(ctx, id)
+	environment, err := s.secrets.setupEnvironment(ctx, id)
 	if err != nil {
-		return project.Meta{}, err
+		return project.Meta{}, fmt.Errorf("load project setup environment: %w", err)
 	}
 	if err := verifier.Verify(ctx, m.ContainerName, environment); err != nil {
 		if ctx.Err() != nil {
@@ -331,7 +332,7 @@ func (s *containerRuntime) startLocked(ctx context.Context, id project.ID) (proj
 			return meta, converged, startErr
 		}
 		if state == project.ContainerStateMissing {
-			if syncErr := s.secrets.syncContainer(ctx, id, m.ContainerName); syncErr != nil {
+			if syncErr := s.secrets.fill(ctx, m); syncErr != nil {
 				log.Printf("projects: sync env to %s after ensure: %v", m.ContainerName, syncErr)
 			}
 		}
@@ -396,7 +397,7 @@ func (s *containerRuntime) upgrade(ctx context.Context, id project.ID, includeBu
 	if err := s.containerLifecycle.Ensure(ctx, m); err != nil {
 		return s.setStartError(ctx, id, err)
 	}
-	if syncErr := s.secrets.syncContainer(ctx, id, m.ContainerName); syncErr != nil {
+	if syncErr := s.secrets.fill(ctx, m); syncErr != nil {
 		log.Printf("projects: sync env to %s after upgrade: %v", m.ContainerName, syncErr)
 	}
 	if err := s.ensureUserSetup(ctx, m); err != nil {
@@ -410,24 +411,11 @@ func (s *containerRuntime) ensureUserSetup(ctx context.Context, m project.Meta) 
 	if s.containerSetup == nil {
 		return nil
 	}
-	environment, err := s.setupEnvironment(ctx, m.ID)
+	environment, err := s.secrets.setupEnvironment(ctx, m.ID)
 	if err != nil {
-		return err
+		return fmt.Errorf("load project setup environment: %w", err)
 	}
 	return s.containerSetup.Ensure(ctx, m.ContainerName, environment)
-}
-
-// setupEnvironment collects the project's secrets for the setup process.
-func (s *containerRuntime) setupEnvironment(ctx context.Context, id project.ID) (map[string]string, error) {
-	secrets, err := s.secrets.list(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("load project setup environment: %w", err)
-	}
-	environment := make(map[string]string, len(secrets))
-	for _, secret := range secrets {
-		environment[secret.Key] = secret.Value
-	}
-	return environment, nil
 }
 
 // setStartError keeps the persisted project status useful for the UI while

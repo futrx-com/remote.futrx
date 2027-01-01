@@ -25,6 +25,7 @@
       "imports": [
         "EmptyState",
         "ProjectSecretsSection",
+        "ProtectedSecretsSection",
         "ProjectSettingsPanels"
       ]
     },

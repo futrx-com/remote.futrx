@@ -439,6 +439,41 @@ func TestClaudeBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing
 	}
 }
 
+// The variables of protected secrets reach the agent like plain ones. They
+// must not replace what the CLI signs in with, or what Remote issues to the
+// run, and the container's own environment has them too.
+func TestClaudeSignsInWithItsAccountDespiteAProtectedKey(t *testing.T) {
+	lxcArgs := claudeInstallFakeLXC(t)
+	project := service.Project{ID: "abcd", ContainerName: "vault-project", Status: service.ProjectStatusRunning}
+	provider := claudeNewTestProvider(
+		claudeFakeClaudeProjects{project: project, secrets: []service.ProjectSecret{
+			{Key: "PLAIN", Value: "readable"},
+			{Key: "ANTHROPIC_API_KEY", Value: "placeholder", Protected: true},
+			{Key: "ANTHROPIC_API_KEY_URL", Value: "https://remote.test/gateway", Protected: true},
+			{Key: "REMOTE_APPLICATION_GRANT", Value: "mine", Protected: true},
+		}},
+		claudeContainerDependencies(),
+	)
+	if err := provider.Run(context.Background(), service.RunRequest{
+		ProjectID: string(project.ID), RuntimeEnv: map[string]string{"REMOTE_APPLICATION_GRANT": "issued"},
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	args := lxcArgs()
+	for _, want := range []string{"PLAIN=readable", "ANTHROPIC_API_KEY_URL=https://remote.test/gateway", "REMOTE_APPLICATION_GRANT=issued"} {
+		claudeRequireClaudeArgPair(t, args, "--env", want)
+	}
+	for _, refused := range []string{"ANTHROPIC_API_KEY=placeholder", "REMOTE_APPLICATION_GRANT=mine"} {
+		if slices.Contains(args, refused) {
+			t.Errorf("a protected secret set %s", refused)
+		}
+	}
+	separator := slices.Index(args, "--")
+	if want := []string{"env", "-u", "ANTHROPIC_API_KEY"}; separator < 0 || !slices.Equal(args[separator+1:separator+4], want) {
+		t.Errorf("the CLI runs with the container's placeholder: %q", args)
+	}
+}
+
 func TestClaudeBuildCmdRejectsPartialContainerDependencies(t *testing.T) {
 	lxcArgs := claudeInstallFakeLXC(t)
 	project := service.Project{

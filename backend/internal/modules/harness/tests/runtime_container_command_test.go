@@ -44,3 +44,36 @@ func TestRuntimeBuildContainerCommandPreservesEnvironmentOrderAndPrecedence(t *t
 		t.Fatalf("container command\n got: %#v\nwant: %#v", command.Args, want)
 	}
 }
+
+// The container has the placeholders of protected secrets in its environment.
+// One the CLI would sign in with is removed, but not what the command sets.
+func TestRuntimeBuildContainerCommandRemovesOnlyPlaceholdersItDoesNotReplace(t *testing.T) {
+	command := harnessruntime.BuildContainerCommand(context.Background(), harnessruntime.ContainerCommandSpec{
+		ContainerName:     "project-container",
+		PrefixEnvironment: []string{"PROVIDER_HOME=/root/.provider"},
+		Secrets: []service.ProjectSecret{
+			{Key: "PROVIDER_HOME", Value: "placeholder", Protected: true},
+			{Key: "PROVIDER_TOKEN", Value: "placeholder", Protected: true},
+			{Key: "PROVIDER_KEY", Value: "placeholder", Protected: true},
+			{Key: "PROVIDER_SECRET", Value: "placeholder", Protected: true},
+			{Key: "PLAIN_LOGIN", Value: "readable"},
+			{Key: "OTHER", Value: "placeholder", Protected: true},
+		},
+		ExcludedSecrets:    []string{"PROVIDER_HOME", "PROVIDER_TOKEN", "PROVIDER_KEY", "PROVIDER_SECRET", "PLAIN_LOGIN"},
+		SuffixEnvironment:  []string{"PROVIDER_TOKEN=issued"},
+		RuntimeEnvironment: map[string]string{"PROVIDER_KEY": "issued"},
+		Binary:             "provider-cli",
+		Arguments:          []string{"run"},
+	})
+	want := []string{
+		"lxc", "exec", "--cwd", "/workspace",
+		"--env", "PROVIDER_HOME=/root/.provider",
+		"--env", "OTHER=placeholder",
+		"--env", "PROVIDER_TOKEN=issued",
+		"--env", "PROVIDER_KEY=issued",
+		"project-container", "--", "env", "-u", "PROVIDER_SECRET", "provider-cli", "run",
+	}
+	if !slices.Equal(command.Args, want) {
+		t.Fatalf("container command\n got: %#v\nwant: %#v", command.Args, want)
+	}
+}

@@ -16,11 +16,14 @@ export function ProjectSettingsPanel({
   title,
   description,
   Icon,
+  actions,
   children,
 }: {
   title: string;
   description: string;
   Icon: ComponentType<{ className?: string }>;
+  /** Buttons on the title's row. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -35,6 +38,7 @@ export function ProjectSettingsPanel({
             {description}
           </div>
         </div>
+        {actions}
       </header>
       <div className="p-3 space-y-3">{children}</div>
     </section>
