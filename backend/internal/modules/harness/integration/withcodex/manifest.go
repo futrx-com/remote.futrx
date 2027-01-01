@@ -65,6 +65,7 @@ func manifest(vendor vendor) adapter.Manifest {
 			HostDirectory: stateHostDirectory,
 			ContainerPath: containerUserHome + "/" + stateDir,
 		}},
-		Pairing: &adapter.Pairing{Family: family, FamilyLabel: familyLabel, Vendor: vendor.Label},
+		Pairing:         &adapter.Pairing{Family: family, FamilyLabel: familyLabel, Vendor: vendor.Label},
+		LimitResetGuide: vendor.LimitResetGuide,
 	}
 }

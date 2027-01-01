@@ -71,6 +71,20 @@ You can run Claude Code or Codex with models from about 20 other providers, such
 
 These entries work in project chats only, and the provider bills your key. To remove a provider and all its keys, select the remove button on its card. Chats that used it keep their history.
 
+## Use a limit reset
+
+OpenAI sometimes gives ChatGPT plans *limit resets*, which refill your Codex usage limits before their usual reset time. When an account gets a new one, admins see **Limit resets available** in the sidebar. Select **Dismiss** to hide it until another reset arrives.
+
+1. Open **Settings → Usage** and find the Codex account under **Plan limits**. It shows how many resets it has and when the first one expires.
+2. Select **Use reset**, then confirm. Remote uses the reset that expires first. You can't get a used reset back.
+
+OpenAI normally accepts a reset only when a limit is below 80% remaining. Otherwise the reset stays on your account. Using one can also [change when your limits next refresh](https://help.openai.com/en/articles/20001498-how-banked-codex-resets-work). If a chat is using the account, wait for it to finish and try again.
+
+Remote can use Codex resets only. Other plans have resets that you use with the provider, and Remote can't tell you when you get one. Their accounts are also under **Plan limits**:
+
+- **Claude:** select **Check for resets** on the account. It opens [Claude's usage settings](https://claude.ai/settings/usage), where you sign in with that account. The refilled limits also apply in Remote.
+- **GLM Coding Plan:** use [reset cards in the ZCode app](https://zcode.z.ai/en/docs/usage-stats). You only get them when you sign in to ZCode with your plan's account.
+
 ## Manage saved accounts
 
 Each agent card lists its saved accounts.

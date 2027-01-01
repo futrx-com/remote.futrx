@@ -79,7 +79,8 @@ func TestClaudeProfilePreservesClaudeProvisioningPolicy(t *testing.T) {
 
 // Claude's descriptor is the one it always had: host and project runs, the
 // managed code sign-in, onboarding, resume and fork, slash-command skills,
-// application tools, and block streaming.
+// application tools, and block streaming. It also links to where a Claude
+// plan's limit resets are used.
 func TestClaudeDescriptorKeepsItsPolicy(t *testing.T) {
 	factory, err := claude.NewFactory(service.HostEnvironment{Home: "/root"})
 	if err != nil {
@@ -98,6 +99,11 @@ func TestClaudeDescriptorKeepsItsPolicy(t *testing.T) {
 			Skills:           module.SkillsSlashCommand,
 			ApplicationTools: true, AppOverrides: true, CustomTools: true,
 			StreamingPresentation: module.StreamingBlocks,
+		},
+		LimitResetGuide: &module.LimitResetGuide{
+			Note:  "Use limit resets on claude.ai, signed in with this account.",
+			URL:   "https://claude.ai/settings/usage",
+			Label: "Check for resets",
 		},
 	}
 	if got := factory.Descriptor(); !reflect.DeepEqual(got, want) {

@@ -14,6 +14,7 @@ import { SidebarEmptyState } from "@/modules/workspace/ui/mobile/sidebar/Sidebar
 import { SidebarSkeleton } from "@/modules/workspace/ui/mobile/sidebar/SidebarSkeleton";
 import { WorkspaceNavigationRail } from "@/modules/workspace/ui/mobile/sidebar/WorkspaceNavigationRail";
 import { VariableReviewNotice } from "@/modules/projects/ui/mobile/VariableReviewNotice";
+import { LimitResetNotice } from "@/modules/usage/ui/mobile/LimitResetNotice";
 import { UpdateNotice } from "@/modules/workspace/ui/mobile/sidebar/UpdateNotice";
 import { SidebarSearchResults } from "@/modules/workspace/ui/mobile/sidebar/SidebarSearchResults";
 import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch";
@@ -212,6 +213,7 @@ export function Sidebar({
             if (!desktop) close();
           }}
         />
+        <LimitResetNotice onOpen={() => panel("usage")} />
         {sidebar.dismissedNotices.core !== s.update && (
           <UpdateNotice
             coreTag={s.update || null}

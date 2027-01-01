@@ -3,9 +3,11 @@ import { Div, Span } from "@/core/ui/mobile/Dom";
 import { Ico } from "@/core/ui/mobile/Ico";
 import type {
   PlanQuotaAccount,
+  PlanQuotaProvider,
   PlanQuotaWindow,
   QuotaTone,
 } from "@/modules/usage/models/planQuota.ts";
+import { AccountLimitResets } from "@/modules/usage/ui/mobile/AccountLimitResets.tsx";
 import { usePlanQuota } from "@/modules/usage/hooks/usePlanQuota.ts";
 
 const PLAN_QUOTA_TONE_TEXT_CLASSES: Record<QuotaTone, string> = {
@@ -51,7 +53,7 @@ export function PlanQuotaSection() {
               <AccountPlan
                 key={`${provider.provider}:${account.id}`}
                 account={account}
-                providerLabel={provider.label}
+                provider={provider}
               />
             )),
           )}
@@ -63,15 +65,15 @@ export function PlanQuotaSection() {
 
 function AccountPlan({
   account,
-  providerLabel,
+  provider,
 }: {
   account: PlanQuotaAccount;
-  providerLabel: string;
+  provider: PlanQuotaProvider;
 }) {
   return (
     <Div className="min-w-0 rounded-lg border border-line bg-surface p-4">
       <Span className="mb-2 text-sm font-semibold text-ink-50">
-        {providerLabel}
+        {provider.label}
       </Span>
       {!!account.label && (
         <Div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -96,6 +98,16 @@ function AccountPlan({
       {account.windows.map((window) => (
         <WindowRow key={window.kind} window={window} />
       ))}
+      <AccountLimitResets
+        provider={provider.provider}
+        accountId={account.id}
+        name={
+          account.id
+            ? `${provider.label} · ${account.label}`
+            : `the current ${provider.label} login`
+        }
+        guide={provider.limitResetGuide}
+      />
     </Div>
   );
 }

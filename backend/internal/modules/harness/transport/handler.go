@@ -30,6 +30,7 @@ type Handler struct {
 	signIn       *signInRoutes
 	capabilities *capabilityRoutes
 	quota        *quotaRoutes
+	resets       *limitResetRoutes
 	skills       *skillRoutes
 	accounts     *accountTargetRoutes
 }
@@ -63,11 +64,14 @@ type Capabilities interface {
 	List(context.Context, capability.ListQuery) ([]service.Capabilities, error)
 }
 
-// Quota reports each provider account's plan windows, asking the providers
-// again when its last answer is out of date; quota.Service is one.
+// Quota reports each provider account's plan windows and limit resets, asking
+// the providers again when its last answer is out of date, and uses a reset;
+// quota.Service is one.
 type Quota interface {
 	Refresh(ctx context.Context)
 	View() []quota.AccountView
+	Resets() []quota.AccountResets
+	UseReset(ctx context.Context, provider service.ProviderID, accountID string, request service.LimitResetRequest) (service.LimitResetOutcome, error)
 }
 
 // Config says how the server authenticates.
@@ -89,6 +93,7 @@ func New(services Services, config Config) *Handler {
 		signIn:       newSignInRoutes(services.Bindings, services.Modules, services.AccountAccess, config),
 		capabilities: &capabilityRoutes{catalog: services.Capabilities, config: config},
 		quota:        &quotaRoutes{quota: services.Quota, accountAccess: services.AccountAccess, config: config},
+		resets:       &limitResetRoutes{quota: services.Quota, config: config},
 		skills:       &skillRoutes{skills: services.Skills, config: config},
 		accounts:     &accountTargetRoutes{accounts: services.AccountAccess},
 	}
@@ -99,6 +104,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	h.signIn.registerRoutes(mux)
 	h.capabilities.registerRoutes(mux)
 	h.quota.registerRoutes(mux)
+	h.resets.registerRoutes(mux)
 	h.skills.registerRoutes(mux)
 	h.accounts.registerRoutes(mux)
 	mux.HandleFunc("/api/harness-options/{provider}", h.options.handleOptions)

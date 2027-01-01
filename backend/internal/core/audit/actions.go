@@ -53,6 +53,7 @@ const (
 	ActionSettingsGoogleOAuth     = "settings.google-oauth.configure"
 	ActionSettingsAgentConnect    = "settings.agent.connect"
 	ActionSettingsAgentDisconnect = "settings.agent.disconnect"
+	ActionSettingsAgentLimitReset = "settings.agent.limit-reset"
 
 	ActionSelfUpdateTrigger = "self-update.trigger"
 

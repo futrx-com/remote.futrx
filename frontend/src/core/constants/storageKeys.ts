@@ -15,6 +15,7 @@ export const STORAGE_KEYS = {
   dismissedCoreUpdate: "remote.futrx.dismissedCoreUpdate",
   dismissedAppUpdates: "remote.futrx.dismissedAppUpdates",
   dismissedUpdateNotice: "remote.futrx.dismissedUpdateNotice",
+  dismissedLimitResets: "remote.futrx.dismissedLimitResets",
   collapsedProjects: "remote.futrx.collapsedProjects.v2",
   workspaceBoot: "remote.futrx.workspaceBoot",
   pushOptIn: "remote.futrx.pushOptIn",

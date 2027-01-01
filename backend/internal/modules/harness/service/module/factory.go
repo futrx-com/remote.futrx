@@ -76,6 +76,15 @@ type Pairing struct {
 	Vendor      string
 }
 
+// LimitResetGuide is what users should know about the usage-limit resets on
+// their plan, and the labelled HTTPS page where they use them when Remote
+// cannot.
+type LimitResetGuide struct {
+	Note  string
+	URL   string
+	Label string
+}
+
 // Descriptor is the stable, provider-neutral declaration consumed by runtime
 // policy and presentation. Installation and filesystem policy is deliberately
 // kept in the factory's separate provisioning profile.
@@ -95,6 +104,8 @@ type Descriptor struct {
 	// Pairing is set for a module that runs one harness's CLI against a
 	// third-party vendor's models.
 	Pairing *Pairing
+	// LimitResetGuide is set when the vendor gives plans usage-limit resets.
+	LimitResetGuide *LimitResetGuide
 }
 
 // GlobalOptions reads the current non-secret values for one harness at
@@ -557,6 +568,10 @@ func cloneDescriptor(descriptor Descriptor) Descriptor {
 	if descriptor.Pairing != nil {
 		pairing := *descriptor.Pairing
 		descriptor.Pairing = &pairing
+	}
+	if descriptor.LimitResetGuide != nil {
+		guide := *descriptor.LimitResetGuide
+		descriptor.LimitResetGuide = &guide
 	}
 	return descriptor
 }

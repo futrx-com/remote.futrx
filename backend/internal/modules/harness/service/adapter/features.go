@@ -71,6 +71,9 @@ type PlatformFeatures struct {
 	Streaming StreamingStyle
 	// Quota reads plan limits on demand; the adapter implements QuotaReader.
 	Quota bool
+	// LimitResets lists and uses the usage-limit resets saved up on a plan;
+	// the adapter implements LimitResetter. It needs Quota.
+	LimitResets bool
 }
 
 // StreamingStyle names how a reply is revealed while it streams, such as
@@ -89,6 +92,9 @@ func (f Features) problems() []string {
 	}
 	if f.Handoff.ProbeIncoming && !f.Handoff.NativeCompaction {
 		problems = append(problems, "Handoff.ProbeIncoming needs Handoff.NativeCompaction")
+	}
+	if f.Platform.LimitResets && !f.Platform.Quota {
+		problems = append(problems, "Platform.LimitResets needs Platform.Quota")
 	}
 	if !f.Platform.Streaming.valid() {
 		problems = append(problems, fmt.Sprintf("unknown Platform.Streaming %q", f.Platform.Streaming))

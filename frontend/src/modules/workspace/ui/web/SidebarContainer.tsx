@@ -143,6 +143,7 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
       onOpenProjectContainers={workspace.showProjectSettings}
       appUpdates={appUpdates}
       updateTag={updateTag}
+      onOpenUsage={() => workspace.showSettings("usage")}
       onOpenUpdates={() => workspace.showSettings("updates")}
       accountItems={accountItems}
     />

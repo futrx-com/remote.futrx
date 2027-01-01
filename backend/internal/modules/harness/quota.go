@@ -11,6 +11,9 @@ type AccountQuota struct {
 	// as empty" are different states and only one of them should render.
 	Session *Quota `json:"session,omitempty"`
 	Weekly  *Quota `json:"weekly,omitempty"`
+	// Resets is the usage-limit resets saved up on the plan, or nil when the
+	// provider did not say.
+	Resets *LimitResets `json:"resets,omitempty"`
 }
 
 // QuotaWindow names a rolling allowance. The two CLIs use different vocabulary
@@ -36,11 +39,11 @@ type Quota struct {
 	MeasuredAt int64 `json:"measuredAt"`
 }
 
-// Clone returns a copy of q whose Session and Weekly windows share no memory
-// with q.
+// Clone returns a copy of q whose windows and resets share no memory with q.
 func (q AccountQuota) Clone() AccountQuota {
 	q.Session = q.Session.Clone()
 	q.Weekly = q.Weekly.Clone()
+	q.Resets = q.Resets.Clone()
 	return q
 }
 

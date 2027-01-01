@@ -384,6 +384,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	if err != nil {
 		return serverServices{}, fmt.Errorf("init agent quota: %w", err)
 	}
+	harnessQuotaService.WithAudit(auditLog)
 	promptOptions = append(promptOptions, runservice.WithQuotaRecorder(harnessQuotaService))
 	promptOptions = append(promptOptions, runservice.WithAccountAccess(accountAccess))
 	harnessCapabilities := harnesscapability.New(

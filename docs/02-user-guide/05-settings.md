@@ -39,7 +39,7 @@ Connect agents and save accounts. See [Agents and accounts](03-agents-and-accoun
 
 ### Usage
 
-See how many tokens and runs your server used. Choose a **Period** and **Group by** **Project**, **User**, **Provider** or **Model**. **Plan limits** shows how much of each connected subscription is left. If the numbers look wrong, select **Rebuild usage ledger** to recount them from chat history.
+See how many tokens and runs your server used. Choose a **Period** and **Group by** **Project**, **User**, **Provider** or **Model**. **Plan limits** shows how much of each connected subscription is left. You can also [use a limit reset](03-agents-and-accounts.md#use-a-limit-reset) there. If the numbers look wrong, select **Rebuild usage ledger** to recount them from chat history.
 
 Each project's **Info** tab also shows its usage this month.
 

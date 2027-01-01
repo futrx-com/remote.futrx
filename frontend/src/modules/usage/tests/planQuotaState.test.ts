@@ -436,3 +436,45 @@ test("providers follow the catalog order and uncataloged ones follow by id", () 
     ["Codex", "Claude", "Another Cli", "Future Cli"],
   );
 });
+
+test("an account without a reading is listed when its resets can be used", () => {
+  const codex = authProvider("codex", "Codex", [
+    { id: "work", label: "Work", active: true },
+    { id: "spare", label: "Spare", active: false },
+    { id: "silent", label: "Silent", active: false },
+  ]);
+  const resets = [
+    { provider: "codex", accountId: "work", available: 1 },
+    { provider: "codex", accountId: "spare", available: 0 },
+    { provider: "codex", accountId: "removed", available: 3 },
+    { provider: "codex", available: 2 },
+  ];
+  const work = reading({ provider: "codex", accountId: "work" });
+  const [listed] = projectPlanQuota([work], [codex], CLOCK, resets);
+  assert.deepEqual(
+    listed.accounts.map(({ id, windows }) => [id, windows.length]),
+    [
+      ["work", 1],
+      ["spare", 0],
+    ],
+  );
+  assert.deepEqual(projectPlanQuota([], [codex], CLOCK), []);
+});
+
+test("accounts are listed for the provider's own reset page, not for a note", () => {
+  const key = { id: "key", label: "Key", active: true };
+  const glm = authProvider("glm", "GLM", [key]);
+  const ids = (provider: AgentAuthProvider) =>
+    projectPlanQuota([], [provider], CLOCK).flatMap(({ accounts }) =>
+      accounts.map(({ id }) => id),
+    );
+  const note = "Used elsewhere.";
+  assert.deepEqual(ids({ ...glm, limitResetGuide: { note } }), []);
+  const limitResetGuide = { note, url: "https://vendor.example", label: "Go" };
+  assert.deepEqual(ids({ ...glm, limitResetGuide }), ["key"]);
+  // Without saved accounts the card is the current login's, if there is one.
+  const host = { ...authProvider("claude", "Claude"), limitResetGuide };
+  assert.deepEqual(ids(host), [""]);
+  const signedOut = { ...host.status, authenticated: false };
+  assert.deepEqual(ids({ ...host, status: signedOut }), []);
+});

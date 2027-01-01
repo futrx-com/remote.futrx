@@ -27,6 +27,9 @@ import (
 // default compaction rules.
 //
 // Not claimed, and why:
+//   - Limit resets: Anthropic offers them on claude.ai and in its apps, not
+//     in Claude Code, so LimitResetGuide links there
+//     (https://support.claude.com/en/articles/17007452-what-is-a-limit-reset).
 //   - Steering: print mode takes one prompt. Interactions support the
 //     app-owned SDK MCP channel for replacement tools.
 //   - Native history import and probing incoming history: handoffs into
@@ -69,6 +72,7 @@ func manifest() adapter.Manifest {
 			},
 			SavedAccounts: true,
 		}}},
+		LimitResetGuide: &adapter.LimitResetGuide{Note: limitResetNote, URL: limitResetURL, Label: limitResetLabel},
 		Home: adapter.Home{
 			ProjectScoped: true,
 			Dir:           homeDir,
