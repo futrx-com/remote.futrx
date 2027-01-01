@@ -774,7 +774,7 @@ func (s *Service) ApplicationMail(ctx context.Context, projectID, appID string, 
 		if login.Protocol == "smtp" || !allowed("organize") || !s.calls.countChange(id) {
 			return result, api.ErrMailUnavailable
 		}
-	case "list", "thread":
+	case "list", "thread", "message":
 		if login.Protocol == "smtp" {
 			return result, api.ErrMailUnavailable
 		}

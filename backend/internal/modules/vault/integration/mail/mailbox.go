@@ -244,3 +244,88 @@ func (m *mailbox) thread(in api.MailRequest) ([]api.MailMessage, error) {
 	slices.SortStableFunc(rows, func(a, b api.MailMessage) int { return a.Date.Compare(b.Date) })
 	return rows, nil
 }
+
+// message fetches a single UID without searching the user's other folders.
+// Resolve every requested part against this message's current BODYSTRUCTURE.
+func (m *mailbox) message(in api.MailRequest) ([]api.MailMessage, error) {
+	if in.UID == 0 || in.Validity == 0 || in.Folder == "" || in.Folder != "INBOX" && in.Folder != m.sent || len(in.Section) > 24 {
+		return nil, api.ErrMailUnavailable
+	}
+	info, err := m.Select(in.Folder, &imap.SelectOptions{ReadOnly: true}).Wait()
+	if err != nil || info.UIDValidity != in.Validity {
+		return nil, api.ErrMailUnavailable
+	}
+	set := imap.UIDSetNum(imap.UID(in.UID))
+	header := &imap.FetchItemBodySection{Peek: true, Specifier: imap.PartSpecifierHeader,
+		HeaderFields: []string{"From", "To", "Subject", "Reply-To", "Message-ID", "References", "In-Reply-To"},
+		Partial:      &imap.SectionPartial{Size: 64 << 10}}
+	meta, err := m.Fetch(set, &imap.FetchOptions{UID: true, Flags: true, InternalDate: true, BodyStructure: &imap.FetchItemBodyStructure{Extended: true}, BodySection: []*imap.FetchItemBodySection{header}}).Collect()
+	if err != nil || len(meta) != 1 || !set.Contains(meta[0].UID) || meta[0].BodyStructure == nil {
+		return nil, api.ErrMailUnavailable
+	}
+	row := meta[0]
+	msg := api.MailMessage{Folder: in.Folder, UID: in.UID, Validity: in.Validity, Date: row.InternalDate, Unread: !slices.Contains(row.Flags, imap.FlagSeen), Raw: row.FindBodySection(header)}
+	if len(msg.Raw) > 64<<10 {
+		return nil, api.ErrMailUnavailable
+	}
+	sections, indices := messageSections(&msg, row.BodyStructure, in.Section)
+	if len(in.Section) > 0 && len(sections) != 1 {
+		return nil, api.ErrMailUnavailable
+	}
+	if len(sections) == 0 {
+		return []api.MailMessage{msg}, nil
+	}
+	bodies, err := m.Fetch(set, &imap.FetchOptions{UID: true, BodySection: sections}).Collect()
+	if err != nil || len(bodies) != 1 || !set.Contains(bodies[0].UID) {
+		return nil, api.ErrMailUnavailable
+	}
+	for i, section := range sections {
+		part := &msg.Parts[indices[i]]
+		part.Data = bodies[0].FindBodySection(section)
+		part.Truncated = uint32(len(part.Data)) < part.Size
+		if int64(len(part.Data)) > section.Partial.Size || len(in.Section) > 0 && part.Truncated {
+			return nil, api.ErrMailUnavailable
+		}
+	}
+	return []api.MailMessage{msg}, nil
+}
+
+// messageSections indexes MIME leaves and chooses at most one alternative of
+// each text format. Attachments stay on the server until requested by section.
+func messageSections(msg *api.MailMessage, tree imap.BodyStructure, requested []int) ([]*imap.FetchItemBodySection, []int) {
+	var sections []*imap.FetchItemBodySection
+	var indices []int
+	seen := map[string]bool{}
+	tree.Walk(func(path []int, structure imap.BodyStructure) bool {
+		if len(path) > 24 || len(msg.Parts) >= 128 {
+			msg.Truncated = true
+			return false
+		}
+		leaf, ok := structure.(*imap.BodyStructureSinglePart)
+		if !ok {
+			return true
+		}
+		if len(requested) > 0 && !slices.Equal(path, requested) {
+			return true
+		}
+		kind := leaf.MediaType()
+		disp := leaf.Disposition()
+		file := disp != nil && strings.EqualFold(disp.Value, "attachment") || leaf.Filename() != ""
+		part := api.MailPart{Section: slices.Clone(path), MediaType: kind, Encoding: leaf.Encoding, Charset: leaf.Params["charset"], Filename: leaf.Filename(), ContentID: leaf.ID, Size: leaf.Size, Attachment: file}
+		msg.Parts = append(msg.Parts, part)
+		limit := int64(512 << 10)
+		if len(requested) > 0 {
+			limit = 12 << 20
+			if int64(part.Size) > limit {
+				return false
+			}
+		} else if file || kind != "text/plain" && kind != "text/html" || seen[kind] {
+			return true
+		}
+		seen[kind] = true
+		indices = append(indices, len(msg.Parts)-1)
+		sections = append(sections, &imap.FetchItemBodySection{Part: part.Section, Peek: true, Partial: &imap.SectionPartial{Size: limit}})
+		return true
+	})
+	return sections, indices
+}

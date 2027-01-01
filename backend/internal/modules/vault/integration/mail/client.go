@@ -51,11 +51,12 @@ func (c *Client) Do(ctx context.Context, s vault.Secret, value string, in api.Ma
 		if s.Protocol == "email" {
 			// A failed copy is not a failed send. Do not retry SMTP.
 			_ = c.session(ctx, s, value, func(box *mailbox) error {
+				box.discoverFolders()
 				result.Saved = box.appendSent(in.Raw)
 				return nil
 			})
 		}
-	case "list", "thread", "archive", "trash":
+	case "list", "thread", "message", "archive", "trash":
 		if s.Protocol != "email" && s.Protocol != "imap" || len(in.Query) > 500 || strings.ContainsAny(in.Query, "\r\n\x00") {
 			return result, api.ErrMailUnavailable
 		}
@@ -63,10 +64,20 @@ func (c *Client) Do(ctx context.Context, s vault.Secret, value string, in api.Ma
 			var err error
 			switch in.Action {
 			case "archive", "trash":
+				box.discoverFolders()
 				return box.move(in)
+			case "message":
+				if in.Folder != "INBOX" {
+					box.discoverFolders()
+				}
+				result.Messages, err = box.message(in)
 			case "thread":
+				box.discoverFolders()
 				result.Messages, err = box.thread(in)
 			case "list":
+				if in.Sent || in.Query != "" {
+					box.discoverFolders()
+				}
 				result.Messages, err = box.list(in)
 			}
 			return err
@@ -170,6 +181,5 @@ func (c *Client) session(ctx context.Context, s vault.Secret, value string, run 
 		return err
 	}
 	box := mailbox{Client: client}
-	box.discoverFolders()
 	return run(&box)
 }

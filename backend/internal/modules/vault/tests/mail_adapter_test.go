@@ -75,6 +75,11 @@ func TestMailUsesTLSAndBindsTheEnvelope(t *testing.T) {
 	if got, err = client.Do(t.Context(), login, secret, read); err != nil || len(got.Messages) != 1 || !bytes.Equal(got.Messages[0].Raw, raw) {
 		t.Fatalf("thread: %v", err)
 	}
+	single := read
+	single.Action = "message"
+	if got, err = client.Do(t.Context(), login, secret, single); err != nil || len(got.Messages) != 1 || len(got.Messages[0].Parts) != 1 || !bytes.Contains(got.Messages[0].Parts[0].Data, []byte("review")) {
+		t.Fatalf("single message %v, %#v", err, got.Messages)
+	}
 	read.Validity++
 	_, err = client.Do(t.Context(), login, secret, read)
 	wantError(t, "changed mailbox", err, api.ErrMailUnavailable)
@@ -117,6 +122,41 @@ func TestMailUsesTLSAndBindsTheEnvelope(t *testing.T) {
 			t.Fatalf("expected one message in %s", folder)
 		}
 	}
+	// A single-message read returns text and the MIME index, even when
+	// attachments would exceed the conversation preview budget.
+	mixed := "From: reader@example.com\r\nSubject: parts\r\nContent-Type: multipart/mixed; boundary=X\r\n\r\n" +
+		"--X\r\nContent-Type: multipart/alternative; boundary=Y\r\n\r\n" +
+		"--Y\r\nContent-Type: text/plain\r\n\r\nhello\r\n--Y\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<b>hello</b>\r\n--Y--\r\n" +
+		"--X\r\nContent-Type: image/png\r\nContent-ID: <cid@example.com>\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: inline; filename=demo.png\r\n\r\n" + strings.Repeat("ABCD", 80000) + "\r\n--X--\r\n"
+	if _, err := user.Append("INBOX", mailLiteral{bytes.NewReader([]byte(mixed))}, &imap.AppendOptions{Time: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = client.Do(t.Context(), login, secret, list)
+	if err != nil || len(got.Messages) != 1 {
+		t.Fatal("missing multipart email")
+	}
+	single.UID = got.Messages[0].UID
+	single.Validity = got.Messages[0].Validity
+	got, err = client.Do(t.Context(), login, secret, single)
+	if err != nil || len(got.Messages) != 1 {
+		t.Fatalf("multipart: %v", err)
+	}
+	parts := got.Messages[0].Parts
+	if len(parts) != 3 || !bytes.Contains(parts[1].Data, []byte("<b>hello</b>")) || parts[1].MediaType != "text/html" || parts[2].Filename != "demo.png" || parts[2].ContentID != "<cid@example.com>" || len(parts[2].Data) > 0 || !got.Messages[0].Unread {
+		t.Fatal("invalid MIME index or eager attachment download")
+	}
+	single.Section = parts[2].Section
+	got, err = client.Do(t.Context(), login, secret, single)
+	if err != nil || len(got.Messages) != 1 || len(got.Messages[0].Parts) != 1 || len(got.Messages[0].Parts[0].Data) < 320000 || !got.Messages[0].Unread {
+		t.Fatalf("file: %v", err)
+	}
+	single.Section = []int{9}
+	_, err = client.Do(t.Context(), login, secret, single)
+	wantError(t, "nonexistent MIME part", err, api.ErrMailUnavailable)
+	single.Section = parts[2].Section
+	single.Validity++
+	_, err = client.Do(t.Context(), login, secret, single)
+	wantError(t, "reused UID", err, api.ErrMailUnavailable)
 	send.Raw = bytes.Replace(raw, []byte("reader@"), []byte("other@"), 1)
 	_, err = client.Do(t.Context(), login, secret, send)
 	wantError(t, "forged From", err, api.ErrMailUnavailable)

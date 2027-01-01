@@ -134,6 +134,10 @@ func (r *backendRunner) mailFor(ctx context.Context, instance api.Instance, requ
 	return api.MailFunc(func(call context.Context, in api.MailRequest) (api.MailResult, error) {
 		switch in.Action {
 		case "accounts", "list", "thread":
+		case "message":
+			if !interactive {
+				return api.MailResult{}, api.ErrMailUnavailable
+			}
 		case "archive", "trash":
 			if !canMove || in.Action == "trash" && !interactive {
 				return api.MailResult{}, api.ErrMailUnavailable

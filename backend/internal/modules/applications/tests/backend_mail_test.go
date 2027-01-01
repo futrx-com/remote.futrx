@@ -62,7 +62,7 @@ type mailHost struct {
 func (h *mailHost) Call(_ context.Context, _ api.Instance, r api.Request) (api.Response, error) {
 	h.captured = r.Mail()
 	if h.captured != nil {
-		for _, action := range []string{"accounts", "list", "thread", "send", "archive", "trash", "unknown"} {
+		for _, action := range []string{"accounts", "list", "thread", "message", "send", "archive", "trash", "unknown"} {
 			_, _ = h.captured.Do(context.Background(), api.MailRequest{Action: action})
 		}
 	}
@@ -78,8 +78,8 @@ func TestBackendMailRequiresCurrentRequestAndPermissions(t *testing.T) {
 		want                string
 		denied              bool
 	}{
-		{"send", "POST", member, true, true, true, "accounts list thread send archive trash", false},
-		{"read only", "POST", member, true, true, false, "accounts list thread", false},
+		{"send", "POST", member, true, true, true, "accounts list thread message send archive trash", false},
+		{"read only", "POST", member, true, true, false, "accounts list thread message", false},
 		{"safe method", "GET", member, true, true, true, "accounts list thread", false},
 		{"no opt-in", "POST", member, false, true, true, "", false},
 		{"no use", "POST", member, true, false, true, "", true},

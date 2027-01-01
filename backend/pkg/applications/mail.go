@@ -43,7 +43,7 @@ type MailAccount struct {
 	Revision string
 }
 
-// MailRequest describes an accounts, list, thread, archive, trash or send operation.
+// MailRequest describes an accounts, list, message, thread, archive, trash or send operation.
 type MailRequest struct {
 	Action   string
 	Account  string
@@ -51,11 +51,14 @@ type MailRequest struct {
 	// List filters the mailbox by search text or selects the sent folder.
 	Query string
 	Sent  bool
-	// Thread, archive and trash identify an exact message using UIDVALIDITY.
+	// Message, thread, archive and trash identify an exact message using UIDVALIDITY.
 	// Moves accept only INBOX and use the provider’s existing destination.
 	Folder   string
 	UID      uint32
 	Validity uint32
+	// Section selects one MIME part for message. Leave it empty to read
+	// the headers, body text and attachment metadata.
+	Section []int
 	// Send supplies the SMTP envelope recipients and complete message.
 	Recipients []string
 	Raw        []byte
@@ -71,6 +74,19 @@ type MailMessage struct {
 	Unread    bool
 	Truncated bool
 	Raw       []byte
+	// For message, Raw contains headers and Parts describes the MIME tree.
+	Parts []MailPart
+}
+
+// MailPart identifies one MIME leaf. Data retains the transfer encoding.
+// Message reads include bounded body text. Request a Section to load a file.
+type MailPart struct {
+	Section                      []int
+	MediaType, Charset, Encoding string
+	Filename, ContentID          string
+	Size                         uint32
+	Attachment, Truncated        bool
+	Data                         []byte
 }
 
 // MailResult contains the accounts, fetched messages or send outcome.

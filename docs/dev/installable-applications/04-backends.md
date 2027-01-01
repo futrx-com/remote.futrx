@@ -115,9 +115,17 @@ result, err := mailbox.Do(ctx, applications.MailRequest{Action: "accounts"})
 | --- | --- | --- |
 | `accounts` | No other fields | `Accounts` lists ID, address, protocol and revision. |
 | `list` | Set `Account` and `Revision` from the account. Optionally set `Sent` or `Query`. | `Messages` contains IMAP previews. |
+| `message` | From an interactive POST, provide the account, revision and selected `Folder`, `UID` and `Validity`. | One message with selected headers and a MIME index. Set `Section` to fetch a single part on demand. |
 | `thread` | Include the account and revision plus the selected message's `Folder`, `UID` and `Validity`. | `Messages` contains the conversation. Treat all message bytes as untrusted input. |
 | `archive`, `trash` | Include the same fields as `thread` for one Inbox message. | A native IMAP MOVE to the existing Archive or Trash folder. The call fails if the folder or MOVE support is missing. |
 | `send` | Include the reviewed account and revision, envelope `Recipients` and the complete message in `Raw`. | Success means SMTP accepted the message. `Saved` reports whether Remote saved an IMAP copy. |
+
+For a viewer, `message` avoids a conversation search. Read `Parts` for the
+first plain text and HTML alternatives (up to 512 KiB each) and metadata for
+up to 128 MIME leaves. Each part retains its transfer encoding. Request one
+part with its exact `Section` to load up to 12 MiB encoded. IMAP reads use
+PEEK and read-only selection. Treat markup, filenames and media types as
+untrusted and keep any external image requests under the user's control.
 
 Apps can enable `backend.agentTools` for project chat commands. Remote binds
 the tool call to the current user, project and installation. Treat mail as
