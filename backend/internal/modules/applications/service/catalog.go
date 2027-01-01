@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"path/filepath"
 	"sync"
 
@@ -313,4 +314,26 @@ func (c *Catalog) LegacySources() []string {
 		}
 	}
 	return ids
+}
+
+// FutrxAppFiles returns the release files of an application's FutrX app, with
+// its server named "app". They are read again on demand, so they are compared
+// with the build that was admitted.
+func (c *Catalog) FutrxAppFiles(id string) (map[string][]byte, error) {
+	application, source, ok := c.source(id)
+	if !ok || source == nil || application.FutrxApp == nil {
+		return nil, applications.ErrUnknownApplication
+	}
+	root := path.Join(applications.CatalogDir, id)
+	files, err := futrxAppFiles(source, root, true)
+	if err != nil {
+		return nil, err
+	}
+	if files["app"], err = fs.ReadFile(source, path.Join(root, applications.FutrxAppBinary)); err != nil {
+		return nil, err
+	}
+	if futrxAppDigest(files) != application.FutrxApp.Build {
+		return nil, fmt.Errorf("the FutrX app files of %s changed after they were verified", id)
+	}
+	return files, nil
 }

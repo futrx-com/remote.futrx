@@ -50,7 +50,9 @@ An app that runs inside projects is then installed in every existing project. Pr
 
 Open a chat in the project. Apps with a panel add an icon to the chat header. Select the icon to open the panel beside the chat. To see every panel, select **Open a surface**.
 
-Apps without a panel add a skill for your agent or run in the background.
+Some apps have their own page. In the project's settings, open **Applications → Installed** and select **Open app**. The app opens in a new tab, and you can add it to your home screen from there. A stopped app has no **Open app** button.
+
+Apps without a panel or page add a skill for your agent or run in the background.
 
 ## Update an app
 

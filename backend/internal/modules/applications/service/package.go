@@ -113,6 +113,7 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 	if upload.Archive == nil {
 		return PackageView{}, fmt.Errorf("%w: the archive is empty", applications.ErrPackageInvalid)
 	}
+	installed := p.inventory.unrecordedServices(ctx)
 	stored, err := p.catalog.AddPackage(upload)
 	// A failure during reload can leave a changed catalog. Sync permissions
 	// even when AddPackage returns an error.
@@ -136,6 +137,7 @@ func (p *packageManager) store(ctx context.Context, upload applications.PackageU
 	} else {
 		p.events.added(ctx, stored.ID)
 	}
+	p.inventory.recordServices(ctx, stored.ID, installed[stored.ID])
 	pkg := PackageView{Package: stored.Package}
 	// Re-provision the container side of every instance the new version made
 	// stale. A replacement already invalidated all of its backend processes, so

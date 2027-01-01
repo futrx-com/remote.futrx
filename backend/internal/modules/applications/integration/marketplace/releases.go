@@ -13,6 +13,7 @@ import (
 type binaryApp struct {
 	ID, Version, Name, Description string
 	Host                           bool
+	FutrxApp                       bool
 	Commands                       []string
 	Predecessors                   []string
 }
@@ -51,7 +52,7 @@ func selectBinaries(apps []binaryApp, archives []binaryArchive, target string) (
 			if t == target {
 				release := service.MarketplaceRelease{
 					Version: app.Version, SHA256: a.SHA256,
-					Binary: &applications.BinaryRelease{Target: t, Size: a.Size, Host: app.Host, Commands: app.Commands},
+					Binary: &applications.BinaryRelease{Target: t, Size: a.Size, Host: app.Host, FutrxApp: app.FutrxApp, Commands: app.Commands},
 				}
 				entries[app.ID] = service.MarketplaceEntry{Name: app.ID, Versions: []service.MarketplaceRelease{release}}
 			}

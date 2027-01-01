@@ -5,6 +5,7 @@
 package transport
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -271,7 +272,7 @@ func (h *Handler) handleMarketplace(w http.ResponseWriter, r *http.Request, rest
 		if !ok {
 			return
 		}
-		result, err := h.service.ApplyMarketplace(r.Context(), caller, parts[1], parts[2])
+		result, err := h.service.ApplyMarketplace(finishing(r), caller, parts[1], parts[2])
 		if err != nil {
 			sendAppError(w, err)
 			return
@@ -417,7 +418,7 @@ func (h *Handler) instanceAction(w http.ResponseWriter, r *http.Request, id, act
 			}
 			coretransport.SendJSON(w, http.StatusOK, view)
 		case http.MethodDelete:
-			if err := h.service.Uninstall(r.Context(), id); err != nil {
+			if err := h.service.Uninstall(finishing(r), id); err != nil {
 				sendAppError(w, err)
 				return
 			}
@@ -436,8 +437,19 @@ func (h *Handler) instanceAction(w http.ResponseWriter, r *http.Request, id, act
 			return
 		}
 		coretransport.SendJSON(w, http.StatusOK, creds)
+	case "logs":
+		if r.Method != http.MethodGet {
+			coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		logs, err := h.service.FutrxAppLogs(r.Context(), id)
+		if err != nil {
+			sendAppError(w, err)
+			return
+		}
+		coretransport.SendJSON(w, http.StatusOK, map[string]string{"logs": logs})
 	case "start":
-		h.lifecycle(w, r, func() (service.View, error) { return h.service.Start(r.Context(), id) })
+		h.lifecycle(w, r, func() (service.View, error) { return h.service.Start(finishing(r), id) })
 	case "stop":
 		h.lifecycle(w, r, func() (service.View, error) { return h.service.Stop(r.Context(), id) })
 	case "port":
@@ -560,6 +572,7 @@ func sendAppError(w http.ResponseWriter, err error) {
 		coretransport.SendErr(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, applications.ErrAlreadyInstalled),
 		errors.Is(err, applications.ErrInstallInProgress),
+		errors.Is(err, applications.ErrFutrxAppAddress),
 		errors.Is(err, applications.ErrInvalidState),
 		errors.Is(err, applications.ErrNotRunning),
 		errors.Is(err, applications.ErrPackageInUse),
@@ -610,7 +623,7 @@ func (h *Handler) handleDeveloper(w http.ResponseWriter, r *http.Request, rest s
 			return
 		}
 		body := http.MaxBytesReader(w, r.Body, applications.MaxBinaryArchiveBytes+1)
-		pkg, err := h.service.UploadPrivate(r.Context(), caller, body, r.ContentLength)
+		pkg, err := h.service.UploadPrivate(finishing(r), caller, body, r.ContentLength)
 		if err != nil {
 			sendAppError(w, err)
 			return
@@ -638,4 +651,10 @@ func (h *Handler) handleDeveloper(w http.ResponseWriter, r *http.Request, rest s
 		return
 	}
 	coretransport.SendJSON(w, http.StatusOK, status)
+}
+
+// finishing is the request's context for work that must not stop halfway when
+// the caller leaves: a replaced container would keep parts of two versions.
+func finishing(r *http.Request) context.Context {
+	return context.WithoutCancel(r.Context())
 }

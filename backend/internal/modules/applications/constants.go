@@ -317,6 +317,46 @@ const (
 	InternalPortPlaceholder = "{{internalPort}}"
 )
 
+// Packaged FutrX apps: where a package holds one and how Remote runs it in the
+// project container.
+const (
+	// FutrxAppDir holds app.json and the built screens in a package, and the
+	// editable source in an author tree.
+	FutrxAppDir = "futrx-app"
+	// FutrxAppBinary is the packaged server.
+	FutrxAppBinary = "bin/futrx-app"
+	// FutrxAppConfigFile is the app's own settings file.
+	FutrxAppConfigFile = "app.json"
+	// FutrxAppDistDir holds the built screens, relative to FutrxAppDir.
+	FutrxAppDistDir = "frontend/dist"
+	// MaxFutrxAppConfigBytes bounds app.json.
+	MaxFutrxAppConfigBytes = 64 << 10
+	// FutrxAppServicePrefix starts the systemd unit name of every packaged
+	// FutrX app. The application ID follows.
+	FutrxAppServicePrefix = "futrx-app-"
+	// FutrxAppReleaseRoot holds the installed releases. It does not survive
+	// container replacement, after which the release is installed again.
+	FutrxAppReleaseRoot = "/opt/remote/futrx-apps"
+	// FutrxAppDataRoot holds what the apps save. It survives container
+	// replacement and uninstalling.
+	FutrxAppDataRoot = "/workspace/.futrx-apps"
+	// FutrxAppSecretsFile holds the project secrets an app can name.
+	FutrxAppSecretsFile = "/workspace/.env"
+	// FutrxAppFirstPort and FutrxAppLastPort bound automatic ports.
+	FutrxAppFirstPort = 18100
+	FutrxAppLastPort  = 19099
+	// FutrxAppDeployTimeout covers a failed start and restoring the previous
+	// release, each bounded by the unit's own start timeout.
+	FutrxAppDeployTimeout = 5 * time.Minute
+	// FutrxAppRestoredExit is the exit status of a deployment that failed and
+	// restored the previous release.
+	FutrxAppRestoredExit = 75
+	// MaxWebLabelBytes bounds <subdomain>--<project> in one DNS label.
+	MaxWebLabelBytes = 63
+	// FutrxAppLogLines bounds the journal lines shown in Remote.
+	FutrxAppLogLines = 200
+)
+
 // HostPortScanRange bounds how far past the preferred port the host port
 // allocator probes before giving up.
 const HostPortScanRange = 512

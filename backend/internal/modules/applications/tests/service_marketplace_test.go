@@ -172,8 +172,14 @@ func TestSvcApplyMarketplaceUpdatesAnOlderRelease(t *testing.T) {
 
 	// A retry must leave both deferred copies intact until the project recovers.
 	retry, err := svcApply(t, s, "db", "2.0.0")
-	if err != nil || len(retry.Upgraded) != 1 || len(store.puts) != 2 || len(catalog.uploads) != 1 {
-		t.Fatalf("retry = %+v, writes = %+v, error = %v", retry, store.puts, err)
+	if err != nil || len(retry.Upgraded) != 1 || len(catalog.uploads) != 1 {
+		t.Fatalf("retry = %+v, error = %v", retry, err)
+	}
+	for _, id := range []string{"idle", "broken"} {
+		inst, _, err := store.Get(t.Context(), id)
+		if err != nil || inst.ApplicationVersion != "1.0.0" || inst.Status != applications.StatusRunning || inst.Error != "" {
+			t.Fatalf("deferred copy %s = %+v, %v", id, inst, err)
+		}
 	}
 	if msg := retry.Upgraded[0].Error; !strings.Contains(msg, "project-broken") || strings.Contains(msg, "private output") {
 		t.Fatalf("setup message = %q", msg)

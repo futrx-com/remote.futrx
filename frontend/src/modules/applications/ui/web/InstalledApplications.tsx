@@ -10,7 +10,16 @@ import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts"
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { ExtensionSlot } from "@/modules/applications/ui/web/ExtensionSlot.tsx";
-import { Check, Eye, Play, Square, Trash, X } from "@/core/ui/web/icons.tsx";
+import {
+  Check,
+  ExternalLink,
+  Eye,
+  FileText,
+  Play,
+  Square,
+  Trash,
+  X,
+} from "@/core/ui/web/icons.tsx";
 import { AppIcon } from "@/modules/applications/ui/web/AppIcon.tsx";
 
 import { IconButton } from "@/core/ui/web/IconButton.tsx";
@@ -28,6 +37,8 @@ export function InstalledRow({
   const {
     hasPortBinding,
     hasAssignedConnection,
+    hasFutrxApp,
+    instanceProblem,
     instanceLifecycleAction,
     pendingUpgradeVersion,
     uninstallConsequence,
@@ -69,6 +80,8 @@ export function InstalledRow({
   const connectionAssigned = hasAssignedConnection(instance, application);
   const lifecycleAction = instanceLifecycleAction(instance.status);
   const pendingUpgrade = pendingUpgradeVersion(instance, application);
+  const problem = instanceProblem(instance);
+  const stop = () => void run(() => controller.stop(instance.id));
 
   const remove = async () => {
     // The dialog owns the request: a failure is shown inside it so the user can
@@ -114,6 +127,17 @@ export function InstalledRow({
           </span>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-1">
+          {instance.launchUrl && (
+            <a
+              href={instance.launchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-accent-blue/40 text-[12px] font-medium text-accent-blue hover:bg-accent-blue/10"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Open app
+            </a>
+          )}
           <ExtensionSlot
             name={EXTENSION_SLOTS.applicationCardActions}
             scope={controller.scope}
@@ -124,7 +148,7 @@ export function InstalledRow({
             <IconButton
               label="Stop"
               title="Stop"
-              onClick={() => void run(() => controller.stop(instance.id))}
+              onClick={stop}
               disabled={busy}
             >
               <Square className="w-3.5 h-3.5" />
@@ -225,8 +249,17 @@ export function InstalledRow({
         <ConnectionDetails instance={instance} controller={controller} />
       )}
 
-      {instance.error && instance.status === "error" && (
-        <InstanceError message={instance.error} />
+      {hasFutrxApp(instance) && (
+        <AppLog instance={instance} controller={controller} />
+      )}
+
+      {instance.error && problem && (
+        <InstanceError
+          summary={problem.message}
+          message={instance.error}
+          onRetryStop={problem.retryStop ? stop : undefined}
+          busy={busy}
+        />
       )}
       {err && (
         <div className="text-[11.5px] text-accent-red break-words">{err}</div>
@@ -235,16 +268,33 @@ export function InstalledRow({
   );
 }
 
-function InstanceError({ message }: { message: string }) {
+function InstanceError({
+  summary,
+  message,
+  onRetryStop,
+  busy,
+}: {
+  summary: string;
+  message: string;
+  onRetryStop?: () => void;
+  busy: boolean;
+}) {
   return (
     <div
       role="alert"
       className="rounded-md border border-accent-red/25 bg-accent-red/[0.06] px-2.5 py-2 text-[11.5px] text-accent-red"
     >
-      <div>
-        This attempt failed. Retry the installation or uninstall the failed
-        attempt.
-      </div>
+      <div>{summary}</div>
+      {onRetryStop && (
+        <button
+          type="button"
+          onClick={onRetryStop}
+          disabled={busy}
+          className="mt-1.5 h-7 px-2.5 rounded-md border border-accent-red/40 text-[12px] font-medium hover:bg-accent-red/10 disabled:opacity-50"
+        >
+          {busy ? "Stopping…" : "Retry stop"}
+        </button>
+      )}
       <details className="mt-1.5">
         <summary className="w-fit cursor-pointer select-none text-ink-300 hover:text-ink-100">
           Technical details
@@ -253,6 +303,53 @@ function InstanceError({ message }: { message: string }) {
           {message}
         </pre>
       </details>
+    </div>
+  );
+}
+
+// AppLog shows the newest log lines of a FutrX app's server on demand.
+function AppLog({
+  instance,
+  controller,
+}: {
+  instance: AppInstance;
+  controller: ApplicationsController;
+}) {
+  const [logs, setLogs] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    setErr(null);
+    try {
+      setLogs(await controller.logs(instance.id));
+    } catch (error) {
+      setErr((error as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <button
+        type="button"
+        onClick={() => (logs === null ? void load() : setLogs(null))}
+        disabled={loading}
+        className="text-[11.5px] text-ink-300 hover:text-accent-blue inline-flex items-center gap-1"
+      >
+        <FileText className="w-3.5 h-3.5" />
+        {loading ? "Loading log…" : logs === null ? "App log" : "Hide app log"}
+      </button>
+      {err && (
+        <div className="text-[11.5px] text-accent-red break-words">{err}</div>
+      )}
+      {logs !== null && (
+        <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md border border-line bg-inset p-2.5 font-mono text-[11px] text-ink-200">
+          {logs.trim() || "The log is empty."}
+        </pre>
+      )}
     </div>
   );
 }

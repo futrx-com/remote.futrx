@@ -19,7 +19,7 @@ and build inputs out of Core, public issues and the distribution repository.
 ## Build and test
 
 1. Read `AGENTS.md`, `CONTRIBUTING.md` and `.development/README.md`. Check `.development/sdk-version` and `.development/core.sha`. Follow [Architecture and capabilities](references/capability-selection.md) and the guardrails shipped with the app. For version-specific APIs, check the [Core docs](https://github.com/futrx-com/remote.futrx/tree/main/docs/dev/installable-applications) at the pinned revision.
-2. Start a feature branch from the latest `main` or resume the developer's branch. Work under `applications/<first character>/<id>/`. Keep the ID stable. Implement a working Go host backend or container command. Never add a placeholder to pass a check.
+2. Start a feature branch from the latest `main` or resume the developer's branch. Work under `applications/<first character>/<id>/`. Keep the ID stable. Implement a working Go host backend, container command or [FutrX app](references/capability-selection.md#futrx-apps). Never add a placeholder to pass a check.
 3. Put tests under the package's `tests/`. Cover errors, permissions and cleanup. Document install, verification, upgrades, removal, retained data and licensing in the package README.
 4. Run the following from the app repository root in an isolated Linux environment without credentials or customer data. Review changes before executing code.
 

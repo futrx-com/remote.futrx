@@ -44,7 +44,13 @@ func main() {
 		log.Fatalf("configure agent modules: %v", err)
 	}
 	containerStack := containerstack.New(lxcClient, harnessModules.Profiles(), containerstack.Options{LaunchTimeout: cfg.ContainerLaunchTimeout})
-	services, err := openWorkspaceServices(cfg.DataDir, project.WorkspaceRoot, lxcClient, containerStack.ProjectDependencies())
+	publicHost, err := coreconfig.PublicHostname(cfg.BaseURL)
+	if err != nil {
+		// Only FutrX apps need it. Each of them reports the failure, and the
+		// server restores them when it starts.
+		log.Printf("FutrX apps are restored by the server: %v", err)
+	}
+	services, err := openWorkspaceServices(cfg.DataDir, project.WorkspaceRoot, publicHost, lxcClient, containerStack.ProjectDependencies())
 	if err != nil {
 		log.Fatalf("init services: %v", err)
 	}

@@ -3,6 +3,7 @@ package storage
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -23,6 +24,8 @@ func privateLayout(dir string, size int64) (applications.BinaryRelease, error) {
 		switch entry.Name() {
 		case "host":
 			r.Host = true
+		case path.Base(applications.FutrxAppBinary):
+			r.FutrxApp = true
 		case "container":
 			commands, err := os.ReadDir(filepath.Join(dir, "bin", "container"))
 			if err != nil {

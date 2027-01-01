@@ -27,9 +27,11 @@ type Package struct {
 // BinaryRelease describes the executables in one architecture-specific archive.
 // Private uploads derive this layout locally.
 type BinaryRelease struct {
-	Target   string
-	Size     int64
-	Host     bool
+	Target string
+	Size   int64
+	Host   bool
+	// FutrxApp reports the packaged FutrX app server at bin/futrx-app.
+	FutrxApp bool `json:",omitempty"`
 	Commands []string
 }
 

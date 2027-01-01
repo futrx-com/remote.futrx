@@ -73,6 +73,20 @@ the end-to-end design is in the
   declares `socket` accepts relayed WebSockets. `RequireWebAccess` keeps the
   workspace applications (`code-server`, `terminal`, `file-manager`) behind
   the workspace access permissions and audits every decision on them.
+- FutrX apps: a project application that declares `futrxApp` ships a whole
+  web app, a Go server with its screens. Each copy gets a subdomain and a port
+  once and keeps them while it is installed, also while it is stopped or while
+  a version without the app is installed. The `Installer` runs the server as
+  one systemd unit, `futrx-app-<application-id>`, from releases under
+  `/opt/remote/futrx-apps/<application-id>`, and routes to a release only after
+  it answers with the expected build. A failed update restores the previous
+  release. Data lives in `/workspace/.futrx-apps/<application-id>` and stays
+  after an uninstall. `Stop` saves the stopped state and closes the address
+  before it stops the unit, so a failure leaves the app closed with an error.
+  `/workspace/setup.sh` plays no part.
+- Each copy records the systemd unit it installed. When an update drops or
+  renames `service`, the `Installer` retires the old unit before the new one
+  starts, so it can't keep the port.
 - Who may do what: managing global copies, packages, and the marketplace is
   for administrators (`AuthorizeAdmin`); project routes are for project
   members, which the project handler checks before delegating; the catalog,
@@ -123,6 +137,7 @@ kept in memory.
 | `GET` | `/api/applications/ui` | The extensions the caller should load |
 | `GET`, `DELETE` | `/api/applications/<instance>` | A global copy, or uninstall it (admin) |
 | `GET` | `/api/applications/<instance>/credentials` | Its connection details (admin) |
+| `GET` | `/api/applications/<instance>/logs` | The newest log lines of its FutrX app (admin) |
 | `POST` | `/api/applications/<instance>/start`, `/stop` | Start or stop it (admin) |
 | `PUT` | `/api/applications/<instance>/port` | Change its host port (admin) |
 | any | `/api/applications/<instance>/backend[/<path>]` | Describe (`GET` bare) or call its backend |

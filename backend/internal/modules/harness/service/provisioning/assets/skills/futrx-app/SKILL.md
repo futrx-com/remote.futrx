@@ -5,6 +5,8 @@ description: Create a whole app (PWA) that the user will install and keep using 
 
 # FutrX app
 
+If `app.json` has `"package": true`, the app is part of a Remote Marketplace or private app. Use the remote-application skill for building and releasing it, and this page only for step 3.
+
 To extend an app made with this skill, open its folder (it has `app.json` and `guardrails/`) and start at step 3.
 
 ## 1. Decide

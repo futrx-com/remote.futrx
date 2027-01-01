@@ -128,6 +128,9 @@ func loadApplicationManifest(catalog fs.FS, id string, policy manifestPolicy) (A
 	}
 	application.Install = infrastructure.installPath
 	application.Container = infrastructure.container
+	if err := loadFutrxApp(catalog, root, application.FutrxApp, programs); err != nil {
+		return Application{}, nil, fmt.Errorf("futrxApp: %w", err)
+	}
 	if err := validateApplication(application); err != nil {
 		return Application{}, nil, err
 	}

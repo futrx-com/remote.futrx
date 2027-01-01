@@ -19,6 +19,7 @@ type upgrader struct {
 	installer Installer
 	projects  ProjectContainers
 	backends  *backendRunner
+	futrxApps *futrxApps
 }
 
 // An instance records the manifest version and, for managed container
@@ -55,6 +56,7 @@ func (u *upgrader) instance(
 ) (UpgradeOutcome, bool) {
 	unlock := u.inventory.locks.lock(instanceID)
 	defer unlock()
+	defer u.futrxApps.release(instanceID)
 
 	if ctx.Err() != nil {
 		return UpgradeOutcome{}, false
@@ -102,7 +104,7 @@ func (u *upgrader) instance(
 		outcome.Error = err.Error()
 		// A canceled upgrade retains its previous version for the next pass.
 		if ctx.Err() == nil {
-			_ = u.inventory.saveStatus(ctx, &inst, applications.StatusError, err.Error())
+			_ = u.inventory.saveStatus(ctx, &inst, statusAfterFailure(err), err.Error())
 		}
 	}
 	return outcome, true
@@ -123,13 +125,13 @@ func (u *upgrader) ready(ctx context.Context, inst applications.Instance) (bool,
 // Include previous installations that still have managed files to retire.
 func needsUpgrade(inst applications.Instance, application Application) bool {
 	return needsProvisioning(inst, application) && (inst.ApplicationVersion != application.Version ||
-		inst.ContainerBuildVersion != application.containerBuildVersion())
+		inst.ContainerBuildVersion != application.containerBuildVersion() || inst.FutrxAppBuild() != application.futrxAppBuild())
 }
 
-// needsProvisioning includes releases that drop their final command or
-// project skill. Those instances still need a last cleanup pass.
+// needsProvisioning includes releases that drop their service, final command
+// or project skill. Those instances still need a last cleanup pass.
 func needsProvisioning(inst applications.Instance, app Application) bool {
-	return app.NeedsContainer() || inst.ContainerBuildVersion != "" ||
+	return app.NeedsContainer() || inst.ContainerBuildVersion != "" || inst.FutrxAppBuild() != "" || inst.ServiceName != "" ||
 		(inst.Scope == applications.ScopeProject && (len(app.Skills) != 0 || inst.ManagedSkills))
 }
 
@@ -139,7 +141,25 @@ func recordProvisioning(inst *applications.Instance, app Application) {
 	inst.RecoveryPending = false
 	inst.ApplicationVersion = app.Version
 	inst.ContainerBuildVersion = app.containerBuildVersion()
+	inst.ServiceName = app.ServiceName()
 	inst.ManagedSkills = inst.Scope == applications.ScopeProject && len(app.Skills) != 0
+	if inst.FutrxApp != nil || app.FutrxApp != nil {
+		var installed applications.FutrxAppInstance
+		if inst.FutrxApp != nil {
+			installed = *inst.FutrxApp
+		}
+		installed.Build = app.futrxAppBuild()
+		inst.FutrxApp = &installed
+	}
+}
+
+// statusAfterFailure keeps a copy running when its update failed but the
+// previous version was put back.
+func statusAfterFailure(err error) applications.InstanceStatus {
+	if errors.Is(err, applications.ErrFutrxAppRestored) {
+		return applications.StatusRunning
+	}
+	return applications.StatusError
 }
 
 // prepareUpgradeTarget resolves the target when a formerly host-only
@@ -174,11 +194,22 @@ func resolveProjectTarget(ctx context.Context, inst *applications.Instance, proj
 // reinstall re-runs an instance's install script against the current application and
 // records the version it now holds. It reuses the instance's existing
 // container, port and resolved env, so an upgrade changes the software without
-// changing where the app lives or what clients already connect to.
+// changing where the app lives or what clients already connect to. After a
+// failure the previous version of a FutrX app keeps running.
 func (u *upgrader) reinstall(ctx context.Context, application Application, inst *applications.Instance) error {
 	if u.installer == nil {
 		return applications.ErrUnavailable
 	}
+	before := *inst
+	if err := u.provision(ctx, application, inst); err != nil {
+		return u.futrxApps.keepPrevious(ctx, application, inst, before, err)
+	}
+	recordProvisioning(inst, application)
+	return u.inventory.saveStatus(ctx, inst, applications.StatusRunning, "")
+}
+
+// provision replaces the software of inst with that of application.
+func (u *upgrader) provision(ctx context.Context, application Application, inst *applications.Instance) error {
 	if err := reconcileInstanceEnv(application, inst); err != nil {
 		return err
 	}
@@ -190,11 +221,10 @@ func (u *upgrader) reinstall(ctx context.Context, application Application, inst 
 	if err := u.backends.stop(ctx, application, *inst); err != nil {
 		return err
 	}
-	if err := u.installer.Install(ctx, InstallSpec{Application: application, Instance: *inst}); err != nil {
+	if err := u.futrxApps.assign(ctx, inst, application); err != nil {
 		return err
 	}
-	recordProvisioning(inst, application)
-	return u.inventory.saveStatus(ctx, inst, applications.StatusRunning, "")
+	return u.installer.Install(ctx, InstallSpec{Application: application, Instance: *inst})
 }
 
 // outdated reinstalls running copies whose container side is older than

@@ -8,6 +8,8 @@ type View struct {
 	applications.Instance
 	// EnvPublic contains only non-secret env values, keyed by var name.
 	EnvPublic map[string]string `json:"envPublic,omitempty"`
+	// LaunchURL is the final address of a running FutrX app the caller may open.
+	LaunchURL string `json:"launchUrl,omitempty"`
 }
 
 // UpgradeOutcome is what happened to one instance when its application's version

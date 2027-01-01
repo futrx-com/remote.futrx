@@ -18,7 +18,7 @@ type workspaceServices struct {
 // Workspace recycling runs while the backend owns conversation storage. Open
 // only the project and application files required to rebuild its containers.
 func openWorkspaceServices(
-	dataDir, workspaceRoot string,
+	dataDir, workspaceRoot, publicHost string,
 	lxcClient *corelxd.Client,
 	containers projectservice.ContainerDependencies,
 ) (workspaceServices, error) {
@@ -40,6 +40,7 @@ func openWorkspaceServices(
 		return workspaceServices{}, err
 	}
 	installation := applicationstack.New(lxcClient, catalog, dataDir)
+	installation.Installer.WithPublicHost(publicHost)
 	applications, err := applicationsservice.Open(dataDir, catalog, installation.Installer, nil, installation.Ports)
 	if err != nil {
 		return workspaceServices{}, err
