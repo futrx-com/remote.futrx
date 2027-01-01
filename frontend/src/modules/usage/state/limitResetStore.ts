@@ -1,7 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { STORAGE_KEYS } from "@/core/constants/storageKeys.ts";
 import { browserStorageService } from "@/core/state/persistent/browserStorageService";
-import { LIMIT_RESET_CHECK_INTERVAL_MS } from "@/modules/usage/constants/limitResets.ts";
 import type { LimitResetState } from "@/modules/usage/models/limitResets.ts";
 import { limitResetService } from "@/modules/usage/services/limitResetService.ts";
 
@@ -12,32 +11,27 @@ export const limitResetStore = createStore<LimitResetState>()((set, get) => {
 
   return {
     accounts: [],
-    checkedAt: 0,
+    lastCheck: { current: null },
     dismissed: readDismissed(),
     attempts: 0,
-    load: async ({ fresh = false } = {}) => {
-      const { checkedAt } = get();
-      if (!fresh && Date.now() - checkedAt < LIMIT_RESET_CHECK_INTERVAL_MS)
-        return;
+    load: async () => {
       const request = ++latest;
-      set({ checkedAt: Date.now() });
+      get().lastCheck.current = Date.now();
       try {
-        const { accounts } = await limitResetService.list(fresh);
+        const { accounts } = await limitResetService.list();
         if (request === latest) set({ accounts });
       } catch {
-        // Keep the last answer, and ask again at the next look.
-        if (request === latest) set({ checkedAt: 0 });
+        // Keep the last answer until the next check.
       }
     },
     use: async (reset) => {
       const request = ++latest;
       try {
         const { outcome, accounts } = await limitResetService.use(reset);
-        if (request === latest) set({ accounts, checkedAt: Date.now() });
+        if (request === latest) set({ accounts });
         return outcome;
       } catch (error) {
         // It may have gone through. The server read the plan again.
-        set({ checkedAt: 0 });
         void get().load();
         throw error;
       } finally {

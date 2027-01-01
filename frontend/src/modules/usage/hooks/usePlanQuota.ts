@@ -37,7 +37,7 @@ export function usePlanQuota(): PlanQuotaState {
   );
 
   useEffect(() => {
-    if (auth.isAdmin) void load({ fresh: true });
+    if (auth.isAdmin) void load();
   }, [auth.isAdmin, load]);
 
   return {

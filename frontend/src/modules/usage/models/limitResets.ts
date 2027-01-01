@@ -56,12 +56,12 @@ export interface LimitResetNotice {
 export interface LimitResetState {
   accounts: AccountLimitResets[];
   /** When the resets were last asked for, in Unix milliseconds. */
-  checkedAt: number;
+  lastCheck: { current: number | null };
   dismissed: string[];
   /** Goes up after each attempt to use a reset, which may have changed the
    *  plan's limits. */
   attempts: number;
-  load: (options?: { fresh?: boolean }) => Promise<void>;
+  load: () => Promise<void>;
   use: (request: UseLimitResetRequest) => Promise<LimitResetOutcome>;
   dismiss: (keys: string[]) => void;
 }

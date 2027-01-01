@@ -7,13 +7,8 @@ import type {
 } from "@/modules/usage/models/limitResets.ts";
 
 export const limitResetsApi = {
-  /** Lists the resets. `fresh` asks the providers again when their last answer
-   *  is over a minute old, instead of an hour. */
-  list: (fresh: boolean) =>
-    requestJson<LimitResetsResponse>(
-      "GET",
-      API_ROUTES.agentLimitResets + (fresh ? "?fresh=true" : ""),
-    ),
+  list: () =>
+    requestJson<LimitResetsResponse>("GET", API_ROUTES.agentLimitResets),
   use: (request: UseLimitResetRequest) =>
     requestJson<UseLimitResetResponse>(
       "POST",

@@ -12,10 +12,11 @@ import (
 // in-flight refresh between callers. Account snapshot ownership remains in
 // accountReadings.
 type planUsageRefresher struct {
-	readings    *accountReadings
-	readers     []service.PlanUsageReader
-	readTimeout time.Duration
-	now         func() time.Time
+	readings        *accountReadings
+	readers         []service.PlanUsageReader
+	refreshInterval time.Duration
+	readTimeout     time.Duration
+	now             func() time.Time
 
 	mu          sync.Mutex
 	refreshedAt time.Time
@@ -25,33 +26,36 @@ type planUsageRefresher struct {
 }
 
 // newPlanUsageRefresher returns a refresher that files the readers' answers
-// into readings, bounds each read by readTimeout, and uses now as its clock.
+// into readings, treats an answer as fresh for refreshInterval, bounds each
+// read by readTimeout, and uses now as its clock.
 func newPlanUsageRefresher(
 	readings *accountReadings,
 	readers []service.PlanUsageReader,
+	refreshInterval time.Duration,
 	readTimeout time.Duration,
 	now func() time.Time,
 ) *planUsageRefresher {
 	return &planUsageRefresher{
-		readings:    readings,
-		readers:     readers,
-		readTimeout: readTimeout,
-		now:         now,
+		readings:        readings,
+		readers:         readers,
+		refreshInterval: refreshInterval,
+		readTimeout:     readTimeout,
+		now:             now,
 	}
 }
 
 // refresh starts a read of every reader unless one is already running or the
-// last one finished less than maxAge ago, then blocks until the running
+// last one finished within the refresh interval, then blocks until the running
 // read finishes or ctx ends. The read continues in the background after ctx
 // ends. With no readers, or a fresh answer, it returns at once.
-func (r *planUsageRefresher) refresh(ctx context.Context, maxAge time.Duration) {
+func (r *planUsageRefresher) refresh(ctx context.Context) {
 	if len(r.readers) == 0 {
 		return
 	}
 	r.mu.Lock()
 	done := r.refreshing
 	if done == nil {
-		if !r.refreshedAt.IsZero() && r.now().Sub(r.refreshedAt) < maxAge {
+		if !r.refreshedAt.IsZero() && r.now().Sub(r.refreshedAt) < r.refreshInterval {
 			r.mu.Unlock()
 			return
 		}

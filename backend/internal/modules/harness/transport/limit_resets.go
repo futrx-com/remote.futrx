@@ -47,8 +47,7 @@ func (l *limitResetRoutes) registerRoutes(mux *http.ServeMux) {
 }
 
 // handle answers GET with the resets and POST by using one, both for
-// administrators only. A GET accepts an answer up to an hour old, which suits
-// the sidebar's background check; ?fresh=true asks for a current one.
+// administrators only.
 func (l *limitResetRoutes) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodGet && r.Method != http.MethodPost {
@@ -66,11 +65,7 @@ func (l *limitResetRoutes) handle(w http.ResponseWriter, r *http.Request) {
 		l.use(w, r)
 		return
 	}
-	if r.URL.Query().Get("fresh") == "true" {
-		l.quota.Refresh(r.Context())
-	} else {
-		l.quota.RefreshResets(r.Context())
-	}
+	l.quota.Refresh(r.Context())
 	coretransport.SendJSON(w, http.StatusOK, limitResetsResponse{Accounts: l.quota.Resets()})
 }
 

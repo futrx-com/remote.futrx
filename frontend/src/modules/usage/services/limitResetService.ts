@@ -10,8 +10,8 @@ import type {
 
 /** How limit resets are listed, described and used. */
 class LimitResetService {
-  list(fresh: boolean) {
-    return limitResetsApi.list(fresh);
+  list() {
+    return limitResetsApi.list();
   }
 
   use(request: UseLimitResetRequest) {

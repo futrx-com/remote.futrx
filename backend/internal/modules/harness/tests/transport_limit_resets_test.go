@@ -32,14 +32,13 @@ func TestTransportLimitResets(t *testing.T) {
 		status    int
 		want      string
 		used      []string
-		refreshes [2]int // Refresh, RefreshResets
+		refreshes int
 	}{
 		{name: "nobody signed in", method: http.MethodGet, path: path, status: 401, want: `{"error":"authentication required"}`},
 		{name: "member reads", method: http.MethodGet, path: path, caller: member, status: 403, want: `{"error":"admin only"}`},
 		{name: "member uses", method: http.MethodPost, path: path, body: use, caller: member, status: 403, want: `{"error":"admin only"}`},
 		{name: "wrong method", method: http.MethodDelete, path: path, caller: admin, status: 405, want: `{"error":"method not allowed"}`},
-		{name: "background check", method: http.MethodGet, path: path, caller: admin, status: 200, want: `{` + listed, refreshes: [2]int{0, 1}},
-		{name: "settings", method: http.MethodGet, path: path + "?fresh=true", caller: admin, status: 200, want: `{` + listed, refreshes: [2]int{1, 0}},
+		{name: "administrator reads", method: http.MethodGet, path: path, caller: admin, status: 200, want: `{` + listed, refreshes: 1},
 		{name: "use", method: http.MethodPost, path: path, body: use, caller: admin, status: 200, want: `{"outcome":"reset",` + listed, used: []string{"codex/work/credit-1/attempt-1"}},
 		{name: "no attempt", method: http.MethodPost, path: path, body: `{"provider":"codex"}`, caller: admin, status: 400, want: `{"error":"provider and attemptId are required"}`},
 		{name: "busy", method: http.MethodPost, path: path, body: use, caller: admin, useErr: service.ErrLimitResetBusy, status: 409, want: `{"error":"this account is in use; try again when its chats finish"}`, used: []string{"codex/work/credit-1/attempt-1"}},
@@ -63,8 +62,8 @@ func TestTransportLimitResets(t *testing.T) {
 			if response.Code != test.status || response.Body.String() != test.want+"\n" {
 				t.Fatalf("response = %d %s; want %d %s", response.Code, response.Body, test.status, test.want)
 			}
-			if !reflect.DeepEqual(fake.used, test.used) || [2]int{fake.refreshes, fake.resetRefreshes} != test.refreshes {
-				t.Fatalf("used = %v, refreshes = %d and %d", fake.used, fake.refreshes, fake.resetRefreshes)
+			if !reflect.DeepEqual(fake.used, test.used) || fake.refreshes != test.refreshes {
+				t.Fatalf("used = %v, refreshes = %d", fake.used, fake.refreshes)
 			}
 		})
 	}

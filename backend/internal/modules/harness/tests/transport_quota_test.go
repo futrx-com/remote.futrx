@@ -20,21 +20,15 @@ type transportQuota struct {
 	refreshes int
 	views     int
 
-	resets         []quota.AccountResets
-	resetRefreshes int
-	used           []string
-	outcome        service.LimitResetOutcome
-	useErr         error
+	resets  []quota.AccountResets
+	used    []string
+	outcome service.LimitResetOutcome
+	useErr  error
 }
 
 // Refresh counts the call.
 func (s *transportQuota) Refresh(context.Context) {
 	s.refreshes++
-}
-
-// RefreshResets counts the call.
-func (s *transportQuota) RefreshResets(context.Context) {
-	s.resetRefreshes++
 }
 
 // Resets returns the resets.

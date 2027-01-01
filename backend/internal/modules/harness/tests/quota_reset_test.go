@@ -46,7 +46,7 @@ func TestQuotaResetsAreKeptAndDropOnceExpired(t *testing.T) {
 		service.AccountPlanUsage{AccountID: "silent", Windows: []service.Quota{quotaUsedWindow(service.QuotaWindowWeekly, 1)}},
 	)
 	svc := quota.NewWithClock(context.Background(), store, clock, codex)
-	svc.RefreshResets(context.Background())
+	svc.Refresh(context.Background())
 
 	// A run's window keeps the resets, and the plan-limits view hides them.
 	svc.Record(context.Background(), service.ProviderCodex, "work", quotaUsedWindow(service.QuotaWindowWeekly, 95))
@@ -65,28 +65,6 @@ func TestQuotaResetsAreKeptAndDropOnceExpired(t *testing.T) {
 	// They survive a restart.
 	if got := quota.NewWithClock(context.Background(), store, clock).Resets(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("resets after a restart = %+v; want %+v", got, want)
-	}
-}
-
-func TestQuotaRefreshResetsAcceptsAnOlderAnswer(t *testing.T) {
-	now := time.Unix(1_000, 0)
-	codex := &quotaFakeReader{provider: service.ProviderCodex}
-	svc := quota.NewWithClock(context.Background(), nil, func() time.Time { return now }, codex)
-	for _, step := range []struct {
-		wait    time.Duration
-		refresh func(context.Context)
-		reads   int32
-	}{
-		{0, svc.RefreshResets, 1},
-		{quota.ResetCheckInterval - time.Second, svc.RefreshResets, 1},
-		{0, svc.Refresh, 2},
-		{quota.ResetCheckInterval, svc.RefreshResets, 3},
-	} {
-		now = now.Add(step.wait)
-		step.refresh(context.Background())
-		if got := codex.reads.Load(); got != step.reads {
-			t.Fatalf("reads = %d; want %d", got, step.reads)
-		}
 	}
 }
 

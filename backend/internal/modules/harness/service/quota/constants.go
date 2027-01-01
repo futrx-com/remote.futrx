@@ -11,10 +11,6 @@ const (
 	// asking every provider account again. It is exported so tests can step
 	// a NewWithClock clock across it.
 	RefreshInterval = time.Minute
-	// ResetCheckInterval is how old an answer the background check for new
-	// limit resets accepts. Resets arrive days apart, and every read starts
-	// the providers' CLIs.
-	ResetCheckInterval = time.Hour
 	// readTimeout bounds one read of every provider account.
 	readTimeout = 30 * time.Second
 )

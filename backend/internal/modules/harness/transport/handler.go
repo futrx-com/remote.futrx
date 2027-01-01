@@ -70,7 +70,6 @@ type Capabilities interface {
 type Quota interface {
 	Refresh(ctx context.Context)
 	View() []quota.AccountView
-	RefreshResets(ctx context.Context)
 	Resets() []quota.AccountResets
 	UseReset(ctx context.Context, provider service.ProviderID, accountID string, request service.LimitResetRequest) (service.LimitResetOutcome, error)
 }

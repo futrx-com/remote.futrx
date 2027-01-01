@@ -33,38 +33,22 @@ const listed = (available: number) => () =>
 const available = () =>
   limitResetStore.getState().accounts.map((account) => account.available);
 
-beforeEach(() => limitResetStore.setState({ accounts: [], checkedAt: 0 }));
+beforeEach(() => limitResetStore.setState({ accounts: [] }));
 
-test("views share one check until it is an hour old or settings ask", async () => {
-  const requests = serve(listed(2), listed(3), listed(4));
-  const { load } = limitResetStore.getState();
-  await Promise.all([load(), load()]);
-  await load();
-  assert.deepEqual(available(), [2]);
-  await load({ fresh: true });
-  assert.deepEqual(available(), [3]);
-  limitResetStore.setState({ checkedAt: Date.now() - 60 * 60 * 1000 });
-  await load();
-  assert.deepEqual(available(), [4]);
-  assert.deepEqual(requests, [
-    "GET /api/agent-limit-resets",
-    "GET /api/agent-limit-resets?fresh=true",
-    "GET /api/agent-limit-resets",
-  ]);
-});
-
-test("a failed check keeps the last answer and is tried again", async () => {
-  serve(
+test("a failed check keeps the last answer", async () => {
+  const requests = serve(
     listed(2),
     () => Response.json({ error: "unavailable" }, { status: 503 }),
     listed(1),
   );
-  const { load } = limitResetStore.getState();
+  const { load, lastCheck } = limitResetStore.getState();
   await load();
-  await load({ fresh: true });
+  assert.ok(lastCheck.current);
+  await load();
   assert.deepEqual(available(), [2]);
   await load();
   assert.deepEqual(available(), [1]);
+  assert.equal(requests[0], "GET /api/agent-limit-resets");
 });
 
 test("using a reset files what is left", async () => {

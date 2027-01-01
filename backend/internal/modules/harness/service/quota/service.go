@@ -76,6 +76,7 @@ func NewWithClock(ctx context.Context, store Repository, now func() time.Time, r
 		refresher: newPlanUsageRefresher(
 			readings,
 			readers,
+			RefreshInterval,
 			readTimeout,
 			now,
 		),
@@ -111,16 +112,7 @@ func (s *Service) Refresh(ctx context.Context) {
 	if s == nil {
 		return
 	}
-	s.refresher.refresh(ctx, RefreshInterval)
-}
-
-// RefreshResets is Refresh for the background check for new limit resets,
-// which accepts an answer up to ResetCheckInterval old.
-func (s *Service) RefreshResets(ctx context.Context) {
-	if s == nil {
-		return
-	}
-	s.refresher.refresh(ctx, ResetCheckInterval)
+	s.refresher.refresh(ctx)
 }
 
 // Resets lists the unexpired limit resets of every account whose provider

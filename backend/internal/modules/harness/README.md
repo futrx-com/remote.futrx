@@ -111,7 +111,7 @@ Served by `transport/`, which `cmd/remote/harness.go` builds:
 | `POST`, `DELETE` | `/api/<provider>/login/*`, `/api/<provider>/accounts/*` | One provider's logins, API keys, and saved accounts, for administrators |
 | `GET` | `/api/agent-capabilities` | The capability catalogs |
 | `GET` | `/api/agent-quota` | The quota readings the caller may see |
-| `GET`, `POST` | `/api/agent-limit-resets` | Lists the limit resets saved up on each account's plan, or uses one, for administrators. A `GET` accepts an answer up to an hour old unless `?fresh=true`. A `POST` takes `provider`, `accountId`, `resetId` and an `attemptId` that a retry repeats |
+| `GET`, `POST` | `/api/agent-limit-resets` | Lists the limit resets saved up on each account's plan, or uses one, for administrators. A `POST` takes `provider`, `accountId`, `resetId` and an `attemptId` that a retry repeats |
 | `GET` | `/api/skills` | The skills a chat can select |
 | `GET` | `/api/admin/permissions/accounts` | The provider accounts a permission can be assigned on |
 | WebSocket | `/ws/<provider>/auth-status`, `/ws/agent-auth/<provider>` | Live sign-in state |
