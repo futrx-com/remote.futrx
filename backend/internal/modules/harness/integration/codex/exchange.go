@@ -31,6 +31,9 @@ type Call struct {
 	// Next, when set, returns the params of the request for the page after
 	// result, or nil when result was the last page.
 	Next func(result json.RawMessage) any
+	// FirstPageEnough keeps the pages already answered when a later one
+	// fails or never comes, instead of failing the call.
+	FirstPageEnough bool
 }
 
 var _ adapter.Protocol = (*Exchange)(nil)
@@ -46,11 +49,15 @@ func NewExchange(calls ...Call) *Exchange {
 
 // Results returns the answers to the call of method, a page each, or the
 // error the server answered it with, or ErrExchangeUnanswered when the
-// server ended without answering it.
+// server ended without answering it. A call whose FirstPageEnough returns
+// the pages it has once the first is answered.
 func (e *Exchange) Results(method string) ([]json.RawMessage, error) {
 	for index, call := range e.calls {
 		if call.Method != method {
 			continue
+		}
+		if call.FirstPageEnough && len(e.pages[index]) > 0 {
+			return e.pages[index], nil
 		}
 		if e.failures[index] != nil {
 			return nil, e.failures[index]

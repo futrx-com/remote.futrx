@@ -489,7 +489,9 @@
     "AppearanceSettings": {}
   },
   "usage": {
-    "PlanQuotaSection": {},
+    "AccountLimitResets": {},
+    "LimitResetNotice": {},
+    "PlanQuotaSection": { "imports": ["AccountLimitResets"] },
     "UsageBarChart": {},
     "UsageSettings": {
       "imports": ["PlanQuotaSection", "UsageBarChart", "UsageTables"]

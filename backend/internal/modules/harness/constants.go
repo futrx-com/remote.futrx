@@ -33,6 +33,10 @@ const AccountsFileVersion = 1
 // plan-limit reading of each provider account (mode 0600).
 const QuotaFile = "agent-quota.json"
 
+// LimitResetAttemptIDLimit is the longest attempt ID, in bytes, a request to
+// use a limit reset may carry.
+const LimitResetAttemptIDLimit = 128
+
 // How long each kind of capability catalog is kept before it is read again,
 // and the limits on reaching a provider's CLI outside a run.
 const (

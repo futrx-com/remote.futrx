@@ -13,6 +13,7 @@ import { SidebarEmptyState } from "@/modules/workspace/ui/web/sidebar/SidebarEmp
 import { SidebarSkeleton } from "@/modules/workspace/ui/web/sidebar/SidebarSkeleton.tsx";
 import { SearchBar } from "@/core/layouts/workspace/SearchBar.web.tsx";
 import { VariableReviewNotice } from "@/modules/projects/ui/web/VariableReviewNotice.tsx";
+import { LimitResetNotice } from "@/modules/usage/ui/web/LimitResetNotice.tsx";
 import { UpdateNotice } from "@/modules/workspace/ui/web/sidebar/UpdateNotice.tsx";
 import { AccountMenu } from "@/modules/workspace/ui/web/sidebar/AccountMenu.tsx";
 import type { RowMenuItem } from "@/modules/workspace/ui/web/RowMenu.tsx";
@@ -63,6 +64,7 @@ export function Sidebar({
   onOpenProjectContainers,
   updateTag,
   appUpdates,
+  onOpenUsage,
   onOpenUpdates,
   accountItems,
   onNewChat,
@@ -98,6 +100,7 @@ export function Sidebar({
   ) => void;
   updateTag: string | null;
   appUpdates?: number;
+  onOpenUsage: () => void;
   onOpenUpdates: () => void;
   accountItems: RowMenuItem[];
   /** Starts a chat in whichever project the user is working in. */
@@ -142,6 +145,7 @@ export function Sidebar({
                   compact
                   onOpen={(id) => onOpenProjectContainers(id, "secrets")}
                 />
+                <LimitResetNotice compact onOpen={onOpenUsage} />
                 <UpdateNotice
                   coreTag={updateTag}
                   appCount={appUpdates}
@@ -348,6 +352,7 @@ export function Sidebar({
               email={account.email}
               onOpen={(id) => onOpenProjectContainers(id, "secrets")}
             />
+            <LimitResetNotice onOpen={onOpenUsage} />
             <UpdateNotice
               coreTag={updateTag}
               appCount={appUpdates}

@@ -62,14 +62,32 @@ while IFS= read -r line; do
           "$email" "${FAKE_CODEX_PLAN:-plus}"
       fi ;;
     *'"method":"account/rateLimits/read"'*)
-      case "$line" in *'"excludeResetCreditDetails":true'*) ;; *) exit 3 ;; esac
+      case "$account:$line" in
+        *'"excludeResetCreditDetails":true'*) ;;
+        acct-saver:*)
+          if [ -n "$FAKE_CODEX_RESET_DETAILS_ERROR" ]; then
+            printf '%s\n' '{"id":3,"error":{"code":-32000,"message":"details are unavailable"}}'
+            continue
+          fi
+          printf '%s\n' '{"id":3,"result":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":100,"windowDurationMins":10080}},"rateLimitResetCredits":{"availableCount":2,"credits":[{"id":"credit-1","resetType":"codexRateLimits","status":"available","grantedAt":1,"title":"Referral reset","description":null,"expiresAt":4000000000},{"id":"credit-2","resetType":"codexRateLimits","status":"available","grantedAt":2,"expiresAt":null},{"id":"credit-3","resetType":"codexRateLimits","status":"redeeming","grantedAt":3}]}}}'
+          continue ;;
+        *) exit 3 ;;
+      esac
       case "$account" in
         acct-personal)
           printf '%s' '{"auth_mode":"chatgpt","tokens":{"account_id":"acct-personal","access_token":"refreshed"}}' > "$auth"
           printf '%s\n' '{"id":2,"result":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":45,"windowDurationMins":300,"resetsAt":1790000000},"secondary":{"usedPercent":8,"windowDurationMins":10080,"resetsAt":1790500000}},"rateLimitsByLimitId":{"codex":{"limitId":"codex","primary":{"usedPercent":45,"windowDurationMins":300,"resetsAt":1790000000},"secondary":{"usedPercent":8,"windowDurationMins":10080,"resetsAt":1790500000}},"codex_other":{"limitId":"codex_other","primary":{"usedPercent":99,"windowDurationMins":300}}}}}' ;;
+        acct-saver) printf '%s\n' '{"id":2,"result":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":100,"windowDurationMins":10080}},"rateLimitResetCredits":{"availableCount":2,"credits":null}}}' ;;
         acct-work) printf '%s\n' '{"id":2,"error":{"code":-32000,"message":"usage is unavailable for this workspace"}}' ;;
         acct-host) printf '%s\n' '{"id":2,"result":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":10,"windowDurationMins":10080}}}}' ;;
       esac ;;
+    *'"method":"account/rateLimitResetCredit/consume"'*)
+      while [ -n "$FAKE_CODEX_RESET_RELEASE" ] && [ ! -e "$FAKE_CODEX_RESET_RELEASE" ]; do sleep 0.02; done
+      if [ -n "$FAKE_CODEX_RESET_ERROR" ]; then
+        printf '{"id":2,"error":{"code":-32000,"message":"%s"}}\n' "$FAKE_CODEX_RESET_ERROR"
+      else
+        printf '{"id":2,"result":{"outcome":"%s"}}\n' "${FAKE_CODEX_RESET_OUTCOME:-reset}"
+      fi ;;
     *'"method":"thread/start"'*|*'"method":"thread/resume"'*|*'"method":"thread/fork"'*)
       printf '%s\n' '{"id":2,"result":{"thread":{"id":"thread-1"},"model":"gpt-test"}}' ;;
     *'"method":"turn/start"'*)
@@ -108,6 +126,8 @@ func codexInstallFakeCodex(t *testing.T, login string) {
 		"FAKE_CODEX_VALIDATED", "FAKE_CODEX_VALIDATE_ERROR", "FAKE_CODEX_REFRESH", "FAKE_CODEX_EMAIL",
 		"FAKE_CODEX_PLAN", "FAKE_CODEX_REQUESTS", "FAKE_CODEX_ARGS_RECORD", "FAKE_CODEX_ENV_RECORD",
 		"FAKE_CODEX_TURN_STARTED", "FAKE_CODEX_TURN_RELEASE",
+		"FAKE_CODEX_RESET_DETAILS_ERROR", "FAKE_CODEX_RESET_ERROR", "FAKE_CODEX_RESET_OUTCOME",
+		"FAKE_CODEX_RESET_RELEASE",
 	} {
 		t.Setenv(name, "")
 	}

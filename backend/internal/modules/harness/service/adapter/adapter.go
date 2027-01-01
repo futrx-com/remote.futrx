@@ -78,6 +78,16 @@ type QuotaReader interface {
 	ReadQuota(ctx context.Context, login Login) ([]service.Quota, error)
 }
 
+// LimitResetter is implemented by an adapter whose manifest sets
+// Platform.LimitResets. ReadPlanLimits reads what ReadQuota does and the
+// usage-limit resets saved up on the plan; the platform calls it in place of
+// ReadQuota. UseLimitReset uses one reset, which cannot be undone, and
+// returns the vendor's answer.
+type LimitResetter interface {
+	ReadPlanLimits(ctx context.Context, login Login) (service.PlanLimits, error)
+	UseLimitReset(ctx context.Context, login Login, request service.LimitResetRequest) (service.LimitResetOutcome, error)
+}
+
 // FailureReader is implemented by an adapter whose CLI may keep why a run
 // failed only in its own files, not in its output. After a failed run, the
 // platform calls ReadFailure with the failure and the run's login, whose
@@ -257,6 +267,7 @@ func Validate(a RemoteHarnessAdapter) error {
 		return err
 	}
 	_, quota := a.(QuotaReader)
+	_, resets := a.(LimitResetter)
 	_, exporter := a.(ContextExporter)
 	_, keys := a.(KeyValidator)
 	_, checker := a.(CredentialChecker)
@@ -266,6 +277,7 @@ func Validate(a RemoteHarnessAdapter) error {
 	return errors.Join(
 		require("imported logins", manifest.Auth.has(AuthImported), "ImportedLogin", imported),
 		agree("Platform.Quota", manifest.Features.Platform.Quota, "QuotaReader", quota),
+		agree("Platform.LimitResets", manifest.Features.Platform.LimitResets, "LimitResetter", resets),
 		agree("Extensions.Kinds", len(manifest.Extensions.Kinds) > 0, "ExtensionManager", extensions),
 		agree("Handoff.NativeCompaction", manifest.Features.Handoff.NativeCompaction, "ContextExporter", exporter),
 		agree("an api-key sign-in method", manifest.Auth.has(AuthAPIKey), "KeyValidator", keys),

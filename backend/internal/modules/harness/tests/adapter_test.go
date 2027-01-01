@@ -719,6 +719,16 @@ func TestAdapterValidateChecksFeaturesAgainstInterfaces(t *testing.T) {
 			m.Features.Platform.Quota = true
 			return m
 		}()}}, nil},
+		"resets without resetter": {adapterQuotaAdapter{adapterBareAdapter{func() adapter.Manifest {
+			m := noExport
+			m.Features.Platform.Quota, m.Features.Platform.LimitResets = true, true
+			return m
+		}()}}, adapter.ErrFeatureMismatch},
+		"resets without quota": {adapterBareAdapter{func() adapter.Manifest {
+			m := noExport
+			m.Features.Platform.LimitResets = true
+			return m
+		}()}, adapter.ErrInvalidManifest},
 		"extensions without manager": {adapterBareAdapter{withPlugins}, adapter.ErrFeatureMismatch},
 		"manager without extensions": {adapterExtensionAdapter{adapterBareAdapter{noExport}}, adapter.ErrFeatureMismatch},
 		"manager with extensions":    {adapterExtensionAdapter{adapterBareAdapter{withPlugins}}, nil},

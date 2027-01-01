@@ -10,6 +10,7 @@ import (
 	"context"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
 )
 
 // Vendor is one model vendor and what Remote knows about it.
@@ -40,6 +41,9 @@ type Vendor struct {
 	// Quota reads the plan limits of a key, or is nil when Remote reads
 	// none for the vendor.
 	Quota func(ctx context.Context, key string) ([]service.Quota, error)
+	// LimitResetGuide says where users use the limit resets the vendor gives
+	// its plans, or is nil when it gives none.
+	LimitResetGuide *adapter.LimitResetGuide
 }
 
 // Anthropic is a vendor's Anthropic-compatible endpoint: its base URL, the

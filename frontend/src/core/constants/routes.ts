@@ -158,6 +158,7 @@ export const API_ROUTES = {
   },
   settings: "/api/me/settings",
   agentQuota: "/api/agent-quota",
+  agentLimitResets: "/api/agent-limit-resets",
   security: {
     summary: "/api/me/security",
     password: "/api/me/security/password",

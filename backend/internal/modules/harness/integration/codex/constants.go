@@ -39,6 +39,10 @@ const (
 // modelListPageSize is how many models one model/list page asks for.
 const modelListPageSize = 100
 
+// limitResetNote is when OpenAI accepts a reset and what else one changes
+// (https://help.openai.com/en/articles/20001498-how-banked-codex-resets-work).
+const limitResetNote = "OpenAI normally accepts a reset only when a limit is below 80% remaining. Using one can change the date your limits next refresh."
+
 const (
 	appServerInitializeRequestID appServerRequestID = iota + 1
 	appServerThreadRequestID

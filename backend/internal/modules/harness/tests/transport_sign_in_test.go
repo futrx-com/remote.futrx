@@ -63,7 +63,8 @@ type transportCatalog struct {
 				CredentialLabel string `json:"credentialLabel"`
 			} `json:"apiKey"`
 		} `json:"authentication"`
-		Status auth.Snapshot `json:"status"`
+		LimitResetGuide *struct{ Note, URL, Label string } `json:"limitResetGuide"`
+		Status          auth.Snapshot                      `json:"status"`
 	} `json:"providers"`
 }
 
@@ -79,6 +80,7 @@ func TestTransportSignInCatalogPublishesOrderedFactoryMetadata(t *testing.T) {
 			ExecutionScopes: []module.ExecutionScope{module.ScopeHost, module.ScopeProject},
 			Auth:            module.AuthManagedDevice, AuthInstructions: "Complete device login.",
 			SatisfiesAccessGate: true,
+			LimitResetGuide:     &module.LimitResetGuide{Note: "Used elsewhere.", URL: "https://vendor.example/usage", Label: "Check"},
 		},
 		{
 			ID: service.ProviderID("minimax"), Label: "MiniMax",
@@ -109,7 +111,13 @@ func TestTransportSignInCatalogPublishesOrderedFactoryMetadata(t *testing.T) {
 		!codex.Authentication.SatisfiesAccessGate || codex.Status.Authenticated {
 		t.Fatalf("codex = %#v", codex)
 	}
+	if guide := codex.LimitResetGuide; guide == nil || guide.Note != "Used elsewhere." || guide.URL != "https://vendor.example/usage" || guide.Label != "Check" {
+		t.Fatalf("limit reset guide = %+v", guide)
+	}
 	miniMax := response.Providers[2]
+	if miniMax.LimitResetGuide != nil {
+		t.Fatalf("minimax has a limit reset guide: %+v", miniMax.LimitResetGuide)
+	}
 	if miniMax.Authentication.Mode != module.AuthManagedAPIKey ||
 		miniMax.Authentication.APIKey == nil ||
 		miniMax.Authentication.APIKey.CreateURL != "https://platform.minimax.io/subscribe/token-plan" ||

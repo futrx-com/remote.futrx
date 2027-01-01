@@ -56,6 +56,9 @@ type Manifest struct {
 	// Pairing is set when the harness runs another harness's CLI against a
 	// third-party vendor's models, such as Claude Code with MiniMax's.
 	Pairing *Pairing
+	// LimitResetGuide is set when the vendor gives plans usage-limit resets
+	// that users decide when to use.
+	LimitResetGuide *LimitResetGuide
 }
 
 // Pairing names the CLI family and the model vendor of a harness that runs
@@ -202,6 +205,7 @@ func (m Manifest) Validate() error {
 	problems = append(problems, m.Options.problems(string(m.ID), m.platformEnvironment())...)
 	problems = append(problems, m.Compaction.problems()...)
 	problems = append(problems, m.Pairing.problems(m.Auth)...)
+	problems = append(problems, m.LimitResetGuide.problems(m.Features)...)
 	for _, directory := range m.PersistentState {
 		if err := directory.Validate(); err != nil {
 			problems = append(problems, fmt.Sprintf("persistent state: %v", err))

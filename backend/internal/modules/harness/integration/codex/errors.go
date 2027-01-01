@@ -19,6 +19,10 @@ var ErrNotASubscription = errors.New("saved Codex account is not a ChatGPT subsc
 // a ChatGPT account.
 var ErrNoChatGPTAccount = errors.New("Codex did not recognize a ChatGPT account")
 
+// ErrUnknownResetOutcome means the app server answered a limit reset with an
+// outcome Remote does not know.
+var ErrUnknownResetOutcome = errors.New("Codex answered the limit reset in a way Remote does not know")
+
 // ErrExchangeUnanswered means the app server ended an Exchange without
 // answering one of its calls.
 var ErrExchangeUnanswered = errors.New("Codex app-server closed before answering")

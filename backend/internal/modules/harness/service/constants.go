@@ -118,6 +118,19 @@ const (
 // exchange within the aggregate plan-usage read.
 const PlanUsageAccountReadTimeout = 15 * time.Second
 
+// LimitResetTimeout bounds asking a provider to use one usage-limit reset.
+const LimitResetTimeout = 30 * time.Second
+
+// What a provider answers when asked to use a usage-limit reset
+// (LimitResetOutcome): the limits were reset, this same attempt had already
+// reset them, no window is used enough to reset, or no reset is left.
+const (
+	LimitResetUsed        = "reset"
+	LimitResetAlreadyUsed = "alreadyRedeemed"
+	LimitResetNotNeeded   = "nothingToReset"
+	LimitResetNoneLeft    = "noCredit"
+)
+
 // Where a skill comes from (Skill.Source): the server's user folders, the
 // project, or Remote itself.
 const (

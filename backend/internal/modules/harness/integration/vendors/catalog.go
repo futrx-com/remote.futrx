@@ -1,5 +1,7 @@
 package vendors
 
+import "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
+
 // Catalog returns every vendor Remote knows, in the order clients list
 // them. Each one's endpoints, models, and settings follow its own guides to
 // using Claude Code and Codex. A Responses endpoint is listed only where
@@ -68,7 +70,19 @@ func glm() Vendor {
 			FastModel: "glm-5.3-flash",
 			Env:       []string{"API_TIMEOUT_MS=3000000"},
 		},
-		Responses: &Responses{BaseURL: "https://api.z.ai/api/v1"},
+		Responses:       &Responses{BaseURL: "https://api.z.ai/api/v1"},
+		LimitResetGuide: glmResetCards(glmResetCardsURL),
+	}
+}
+
+// glmResetCards points to ZCode, the only place a GLM Coding Plan's reset
+// cards can be used. A key cannot list them, and a login that is only a key
+// gets none.
+func glmResetCards(url string) *adapter.LimitResetGuide {
+	return &adapter.LimitResetGuide{
+		Note:  "Use GLM Coding Plan reset cards in the ZCode app.",
+		URL:   url,
+		Label: "How to use one",
 	}
 }
 

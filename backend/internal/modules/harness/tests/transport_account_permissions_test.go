@@ -36,7 +36,11 @@ func (transportAccountSource) AccountsSnapshot() auth.AccountsSnapshot {
 }
 
 // transportAccountQuota reads both accounts' plans.
-type transportAccountQuota struct{ provider service.ProviderID }
+type transportAccountQuota struct {
+	// Quota is nil: these tests use no limit resets.
+	transport.Quota
+	provider service.ProviderID
+}
 
 // Refresh does nothing.
 func (transportAccountQuota) Refresh(context.Context) {}

@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"time"
 
+	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/storage"
 )
@@ -44,6 +45,7 @@ var _ Repository = (*storage.QuotaStore)(nil)
 type Service struct {
 	readings  *accountReadings
 	refresher *planUsageRefresher
+	audit     coreaudit.Recorder
 }
 
 // Open loads the readings saved in dataDir and returns a Service that keeps
@@ -70,14 +72,21 @@ func NewWithClock(ctx context.Context, store Repository, now func() time.Time, r
 	readings := newAccountReadings(ctx, store)
 	return &Service{
 		readings: readings,
+		audit:    coreaudit.Nop{},
 		refresher: newPlanUsageRefresher(
 			readings,
 			readers,
-			RefreshInterval,
 			readTimeout,
 			now,
 		),
 	}
+}
+
+// WithAudit records every limit reset someone uses in recorder's audit log,
+// and returns s. Call it before serving requests.
+func (s *Service) WithAudit(recorder coreaudit.Recorder) *Service {
+	s.audit = recorder
+	return s
 }
 
 // Record files one reading against the provider account that reported it. An
@@ -102,7 +111,61 @@ func (s *Service) Refresh(ctx context.Context) {
 	if s == nil {
 		return
 	}
-	s.refresher.refresh(ctx)
+	s.refresher.refresh(ctx, RefreshInterval)
+}
+
+// RefreshResets is Refresh for the background check for new limit resets,
+// which accepts an answer up to ResetCheckInterval old.
+func (s *Service) RefreshResets(ctx context.Context) {
+	if s == nil {
+		return
+	}
+	s.refresher.refresh(ctx, ResetCheckInterval)
+}
+
+// Resets lists the unexpired limit resets of every account whose provider
+// reports them, by provider and then account. An account with none left is
+// listed with zero available.
+func (s *Service) Resets() []AccountResets {
+	if s == nil {
+		return []AccountResets{}
+	}
+	return s.readings.resets(s.refresher.now())
+}
+
+// UseReset uses one limit reset of the provider account, an empty accountID
+// being the host login, and files the plan the provider then reports. Once
+// the provider is asked, the attempt finishes even if ctx ends, since a reset
+// cannot be taken back. The caller checks that the user may manage accounts.
+func (s *Service) UseReset(
+	ctx context.Context,
+	provider service.ProviderID,
+	accountID string,
+	request service.LimitResetRequest,
+) (service.LimitResetOutcome, error) {
+	if s == nil {
+		return "", service.ErrLimitResetsUnsupported
+	}
+	resetter := s.refresher.resetter(provider)
+	if resetter == nil {
+		return "", service.ErrLimitResetsUnsupported
+	}
+	var result service.LimitResetResult
+	var err error
+	waitErr := s.refresher.exclusive(ctx, func() {
+		ctx := context.WithoutCancel(ctx)
+		result, err = resetter.UseLimitReset(ctx, accountID, request)
+		if result.Usage != nil {
+			s.readings.replace(ctx, provider, *result.Usage)
+		}
+		target := coreaudit.Target{Type: coreaudit.TargetAgent, ID: string(provider), Name: string(provider)}
+		s.audit.Record(ctx, coreaudit.Result(coreaudit.ActionSettingsAgentLimitReset, target,
+			coreaudit.Meta{"accountId": accountID, "outcome": string(result.Outcome)}, err))
+	})
+	if waitErr != nil {
+		return "", waitErr
+	}
+	return result.Outcome, err
 }
 
 // View lists every account with a reading or a failed read, by provider and

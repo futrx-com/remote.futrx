@@ -151,6 +151,9 @@ func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 	if pairing := manifest.Pairing; pairing != nil {
 		descriptor.Pairing = &module.Pairing{Family: pairing.Family, FamilyLabel: pairing.FamilyLabel, Vendor: pairing.Vendor}
 	}
+	if guide := manifest.LimitResetGuide; guide != nil {
+		descriptor.LimitResetGuide = &module.LimitResetGuide{Note: guide.Note, URL: guide.URL, Label: guide.Label}
+	}
 	for _, scope := range manifest.Scopes {
 		if scope == adapter.ScopeHost {
 			descriptor.ExecutionScopes = append(descriptor.ExecutionScopes, module.ScopeHost)
