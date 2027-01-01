@@ -33,7 +33,7 @@ func TestMailUsesTLSAndBindsTheEnvelope(t *testing.T) {
 	roots.AddCert(cert.Certificate())
 	login := vault.Secret{Protocol: "email", Host: "example.com", Port: 993, SMTPPort: 465, Username: "reader@example.com"}
 	user := imapmemserver.NewUser(login.Username, secret)
-	for _, folder := range []string{"INBOX", "Sent"} {
+	for _, folder := range []string{"INBOX", "Sent", "Archive", "Trash"} {
 		if err := user.Create(folder, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -44,7 +44,7 @@ func TestMailUsesTLSAndBindsTheEnvelope(t *testing.T) {
 	}
 	mem := imapmemserver.New()
 	mem.AddUser(user)
-	srv := imapserver.New(&imapserver.Options{NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
+	srv := imapserver.New(&imapserver.Options{Caps: imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapMove: {}}, NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
 		return mem.NewSession(), nil, nil
 	}})
 	listener, err := tls.Listen("tcp", "127.0.0.1:0", cert.TLS)
@@ -89,6 +89,33 @@ func TestMailUsesTLSAndBindsTheEnvelope(t *testing.T) {
 	list.Sent = true
 	if got, err = client.Do(t.Context(), login, secret, list); err != nil || len(got.Messages) != 1 {
 		t.Fatal("sent copy")
+	}
+	for _, folder := range []string{"Archive", "Trash"} {
+		action := strings.ToLower(folder)
+		list.Sent, list.Query = false, ""
+		if action == "trash" {
+			if _, err := user.Append("INBOX", mailLiteral{bytes.NewReader(raw)}, &imap.AppendOptions{Time: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		inbox, err := client.Do(t.Context(), login, secret, list)
+		if err != nil || len(inbox.Messages) != 1 {
+			t.Fatalf("before %s: %v", action, err)
+		}
+		target := inbox.Messages[0]
+		move := api.MailRequest{Action: action, Folder: "INBOX", UID: target.UID, Validity: target.Validity + 1}
+		_, err = client.Do(t.Context(), login, secret, move)
+		wantError(t, "obsolete UID validity", err, api.ErrMailUnavailable)
+		move.Validity = target.Validity
+		if _, err = client.Do(t.Context(), login, secret, move); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		_, err = client.Do(t.Context(), login, secret, move)
+		wantError(t, "missing message", err, api.ErrMailUnavailable)
+		status, err := user.Status(folder, &imap.StatusOptions{NumMessages: true})
+		if err != nil || status.NumMessages == nil || *status.NumMessages != 1 {
+			t.Fatalf("expected one message in %s", folder)
+		}
 	}
 	send.Raw = bytes.Replace(raw, []byte("reader@"), []byte("other@"), 1)
 	_, err = client.Do(t.Context(), login, secret, send)

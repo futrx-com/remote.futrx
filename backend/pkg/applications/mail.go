@@ -43,7 +43,7 @@ type MailAccount struct {
 	Revision string
 }
 
-// MailRequest describes an accounts, list, thread or send operation.
+// MailRequest describes an accounts, list, thread, archive, trash or send operation.
 type MailRequest struct {
 	Action   string
 	Account  string
@@ -51,7 +51,8 @@ type MailRequest struct {
 	// List filters the mailbox by search text or selects the sent folder.
 	Query string
 	Sent  bool
-	// Thread addresses a message in an IMAP mailbox using its UIDVALIDITY.
+	// Thread, archive and trash identify an exact message using UIDVALIDITY.
+	// Moves accept only INBOX and use the provider’s existing destination.
 	Folder   string
 	UID      uint32
 	Validity uint32

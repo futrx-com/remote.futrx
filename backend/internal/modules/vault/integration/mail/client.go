@@ -55,15 +55,18 @@ func (c *Client) Do(ctx context.Context, s vault.Secret, value string, in api.Ma
 				return nil
 			})
 		}
-	case "list", "thread":
+	case "list", "thread", "archive", "trash":
 		if s.Protocol != "email" && s.Protocol != "imap" || len(in.Query) > 500 || strings.ContainsAny(in.Query, "\r\n\x00") {
 			return result, api.ErrMailUnavailable
 		}
 		err := c.session(ctx, s, value, func(box *mailbox) error {
 			var err error
-			if in.Action == "thread" {
+			switch in.Action {
+			case "archive", "trash":
+				return box.move(in)
+			case "thread":
 				result.Messages, err = box.thread(in)
-			} else {
+			case "list":
 				result.Messages, err = box.list(in)
 			}
 			return err
@@ -167,6 +170,6 @@ func (c *Client) session(ctx context.Context, s vault.Secret, value string, run 
 		return err
 	}
 	box := mailbox{Client: client}
-	box.sent = box.sentName()
+	box.discoverFolders()
 	return run(&box)
 }

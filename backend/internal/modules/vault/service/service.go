@@ -770,6 +770,10 @@ func (s *Service) ApplicationMail(ctx context.Context, projectID, appID string, 
 		return result, api.ErrMailUnavailable
 	}
 	switch in.Action {
+	case "archive", "trash":
+		if login.Protocol == "smtp" || !allowed("organize") || !s.calls.countChange(id) {
+			return result, api.ErrMailUnavailable
+		}
 	case "list", "thread":
 		if login.Protocol == "smtp" {
 			return result, api.ErrMailUnavailable

@@ -63,9 +63,11 @@ the end-to-end design is in the
   (`StartBackground`), and subscribed events are routed to running backends
   through a bounded queue.
 - [Protected mail](../../../../docs/dev/installable-applications/04-backends.md#protected-mail)
-  uses a separate RPC callback for each interactive request to an opted-in
+  uses a separate RPC callback for each request to an opted-in
   project backend. The backend runner binds the actor and installation and
-  restricts sends to POST with the app's `send` grant. The vault checks the
+  limits chat tools to reading and authorized archiving. Moves require POST
+  with `organize`. Trash and send require an interactive request. Sending
+  requires POST with the app's `send` grant. The vault checks the
   project account, revision and caller’s app permissions before contacting
   the provider. Multiple apps can use the same project login.
 - Agent turns and tools: a backend may start and read agent turns

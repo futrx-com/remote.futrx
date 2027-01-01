@@ -101,13 +101,12 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 	if application.Mail {
 		actor, ok := coreaccess.ActorFromContext(ctx)
 		if !ok || actor.IsSystem() || actor.Email != coreaccess.NormalizeEmail(caller.Email) ||
-			r.mail == nil || request.Agent != nil || application.AgentTools ||
+			r.mail == nil || request.Agent != nil && (!application.AgentTools || request.Agent.Background) ||
 			instance.Scope != string(applications.ScopeProject) || instance.ProjectID == "" ||
 			!caller.Can(applications.ReservedActionProjectUse) {
 			return api.Response{}, applications.ErrBackendAccess
 		}
-		canSend := request.Method == "POST" && caller.Can("send")
-		request = request.WithMail(r.mailFor(ctx, instance, canSend))
+		request = request.WithMail(r.mailFor(ctx, instance, request))
 	}
 	request.Project = nil
 	if application.ProjectDirectory {
@@ -128,10 +127,17 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 
 // mailFor binds identity and permissions to the server's request. The
 // application may shorten its deadline but cannot prolong or reuse the grant.
-func (r *backendRunner) mailFor(ctx context.Context, instance api.Instance, canSend bool) api.Mail {
+func (r *backendRunner) mailFor(ctx context.Context, instance api.Instance, request api.Request) api.Mail {
+	interactive := request.Agent == nil && request.Method == "POST"
+	canSend := interactive && request.Caller.Can("send")
+	canMove := request.Method == "POST" && request.Caller.Can("organize")
 	return api.MailFunc(func(call context.Context, in api.MailRequest) (api.MailResult, error) {
 		switch in.Action {
 		case "accounts", "list", "thread":
+		case "archive", "trash":
+			if !canMove || in.Action == "trash" && !interactive {
+				return api.MailResult{}, api.ErrMailUnavailable
+			}
 		case "send":
 			if !canSend {
 				return api.MailResult{}, api.ErrMailUnavailable

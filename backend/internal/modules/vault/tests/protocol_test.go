@@ -41,7 +41,7 @@ func (p protocolProvider) Serve(ctx context.Context, conn net.Conn, s vault.Secr
 }
 
 func (p protocolProvider) Do(_ context.Context, s vault.Secret, value string, in api.MailRequest) (api.MailResult, error) {
-	if value != secret || s.Username != "user@example.com" || in.Action != "list" {
+	if value != secret || s.Username != "user@example.com" || in.Action != "list" && in.Action != "archive" && in.Action != "trash" {
 		return api.MailResult{}, errors.New(secret)
 	}
 	return api.MailResult{Messages: []api.MailMessage{{UID: 1}}}, nil
@@ -139,6 +139,17 @@ func TestMailIsSharedByAuthorizedProjectApps(t *testing.T) {
 	wantError(t, "cross-project read", err, api.ErrMailUnavailable)
 	run := func(req api.MailRequest) (api.MailResult, error) {
 		return f.ApplicationMail(ctx, string(projectID), "inbox", req)
+	}
+	for _, action := range []string{"archive", "trash"} {
+		request.Action = action
+		permission := coreaccess.Check{Permission: "app.inbox.organize", Scope: scope}
+		f.permissions.appGrants[permission] = true
+		if _, err := run(request); err != nil {
+			t.Fatal(err)
+		}
+		delete(f.permissions.appGrants, permission)
+		_, err = run(request)
+		wantError(t, "revoked organize", err, api.ErrMailUnavailable)
 	}
 	request.Action = "send"
 	before := len(f.audit.entries)

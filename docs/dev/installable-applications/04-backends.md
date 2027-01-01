@@ -90,8 +90,7 @@ You can combine the member and chat queries. Remote selects the project from the
 ### Protected mail
 
 Set `backend.mail` to `true`, use only the `project` scope and declare a
-`project-use` [permission](05-agents-and-events.md#permissions). Leave
-`backend.agentTools` disabled. In **Project settings → Secrets → Add secret**,
+`project-use` [permission](05-agents-and-events.md#permissions). In **Project settings → Secrets → Add secret**,
 a secret manager saves an Email, IMAP or SMTP login once for the project.
 
 During `Handle`, call [`req.Mail()`](../../../backend/pkg/applications/mail.go)
@@ -117,7 +116,16 @@ result, err := mailbox.Do(ctx, applications.MailRequest{Action: "accounts"})
 | `accounts` | No other fields | `Accounts` lists ID, address, protocol and revision. |
 | `list` | Set `Account` and `Revision` from the account. Optionally set `Sent` or `Query`. | `Messages` contains IMAP previews. |
 | `thread` | Include the account and revision plus the selected message's `Folder`, `UID` and `Validity`. | `Messages` contains the conversation. Treat all message bytes as untrusted input. |
+| `archive`, `trash` | Include the same fields as `thread` for one Inbox message. | A native IMAP MOVE to the existing Archive or Trash folder. The call fails if the folder or MOVE support is missing. |
 | `send` | Include the reviewed account and revision, envelope `Recipients` and the complete message in `Raw`. | Success means SMTP accepted the message. `Saved` reports whether Remote saved an IMAP copy. |
+
+Apps can enable `backend.agentTools` for project chat commands. Remote binds
+the tool call to the current user, project and installation. Treat mail as
+untrusted data and keep human approval routes separate. Background turns
+cannot use mail. Chat tools may read and request `archive`. Both moves require
+POST and the app’s `organize` permission. Only an interactive request may
+submit mail or move it to Trash. Require user approval for each such action
+and bind approval to the exact message and account revision.
 
 Sending requires a POST request and a granted project action named `send`.
 Have the user review the sender, recipients and exact message before sending.

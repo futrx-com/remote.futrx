@@ -88,7 +88,7 @@ A published app needs a program: a host backend or a container command.
 - `agentTurns`: let the backend start and read agent turns.
 - `agentTools`: let agents call the backend.
 - `projectDirectory`: opt into [project chat and member lookups](04-backends.md#project-chat-and-member-lookups) on individual backend calls.
-- Set `mail` to `true` for [protected mail operations](04-backends.md#protected-mail) during a signed-in user's request. This requires project scope, the `project-use` action and disabled agent tools.
+- Set `mail` to `true` for [protected mail operations](04-backends.md#protected-mail) during a signed-in user's request. This requires project scope and the `project-use` action. Agent tools can read mail and archive with permission. Only interactive requests may send or move a message to Trash.
 
 Boolean options default to `false`. See [Backends](04-backends.md).
 

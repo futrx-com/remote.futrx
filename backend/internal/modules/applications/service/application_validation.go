@@ -91,9 +91,9 @@ func validateApplication(application Application) error {
 		return err
 	}
 	if backend := application.Backend; backend != nil && backend.Mail {
-		if backend.AgentTools || application.SupportsScope(applications.ScopeGlobal) ||
+		if application.SupportsScope(applications.ScopeGlobal) ||
 			!declares(application, applications.ReservedActionProjectUse, applications.PermissionScopeProject) {
-			return fmt.Errorf("backend.mail requires a project-only application with project-use and without agent tools")
+			return fmt.Errorf("backend.mail requires a project-only application with project-use")
 		}
 	}
 	if !application.NeedsContainer() {

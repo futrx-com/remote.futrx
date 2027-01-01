@@ -25,7 +25,8 @@ Project deletion, rotation and the session deadline cancel the stream.
 Mail logins have no project variables. The [application callback](../../../../docs/dev/installable-applications/04-backends.md)
 uses the installation’s project and application ID. The service checks the
 actor’s app permissions on each call and checks the account revision on each
-mail operation. Project secret management is separate from using the app. SMTP submission
+mail operation. Inbox moves require the app’s `organize` grant and native IMAP
+MOVE to a known Archive or Trash folder. Project secret management is separate from using the app. SMTP submission
 and IMAP access use verified implicit TLS through the public-address dialer.
 The audit event `project.secret.protected.use` records the operation, project,
 calling app for mail and endpoint without provider errors, message contents or credentials.

@@ -13,29 +13,79 @@ import (
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
-// mailbox confines operations to Inbox and the provider's Sent folder.
+// mailbox limits reads to Inbox and Sent, and moves to known destinations.
 type mailbox struct {
 	*imapclient.Client
-	sent string
+	sent, archive, trash string
 }
 
-// sentName prefers the special-use attribute over common folder names.
-func (m *mailbox) sentName() string {
+// discoverFolders prefers provider special-use attributes to existing folders
+// with common names. The caller cannot supply a destination.
+func (m *mailbox) discoverFolders() {
 	boxes, err := m.List("", "*", nil).Collect()
 	if err != nil {
-		return ""
+		return
 	}
-	var fallback string
+	var sent, archive, trash string
 	for _, box := range boxes {
-		if slices.Contains(box.Attrs, imap.MailboxAttrSent) {
-			return box.Mailbox
+		if slices.Contains(box.Attrs, imap.MailboxAttrNoSelect) || strings.EqualFold(box.Mailbox, "INBOX") {
+			continue
 		}
-		switch strings.ToLower(box.Mailbox) {
-		case "sent", "sent items", "sent messages", "inbox.sent", "inbox/sent":
-			fallback = box.Mailbox
+		switch {
+		case slices.Contains(box.Attrs, imap.MailboxAttrSent):
+			m.sent = box.Mailbox
+		case slices.Contains(box.Attrs, imap.MailboxAttrArchive):
+			m.archive = box.Mailbox
+		case slices.Contains(box.Attrs, imap.MailboxAttrTrash):
+			m.trash = box.Mailbox
+		default:
+			switch strings.ToLower(box.Mailbox) {
+			case "sent", "sent items", "sent messages", "inbox.sent", "inbox/sent":
+				sent = box.Mailbox
+			case "archive", "inbox.archive", "inbox/archive":
+				archive = box.Mailbox
+			case "trash", "deleted items", "inbox.trash", "inbox/trash":
+				trash = box.Mailbox
+			}
 		}
 	}
-	return fallback
+	if m.sent == "" {
+		m.sent = sent
+	}
+	if m.archive == "" {
+		m.archive = archive
+	}
+	if m.trash == "" {
+		m.trash = trash
+	}
+}
+
+// move acts on a single existing UID. Require native MOVE so the client
+// never emulates it with COPY, flag changes and a mailbox-wide EXPUNGE.
+func (m *mailbox) move(in api.MailRequest) error {
+	dest := m.archive
+	if in.Action == "trash" {
+		dest = m.trash
+	}
+	if in.UID == 0 || in.Validity == 0 || in.Folder != "INBOX" || dest == "" || !m.Caps().Has(imap.CapMove) {
+		return api.ErrMailUnavailable
+	}
+	info, err := m.Select("INBOX", nil).Wait()
+	if err != nil || info.UIDValidity != in.Validity {
+		return api.ErrMailUnavailable
+	}
+	uid := imap.UID(in.UID)
+	set := imap.UIDSetNum(uid)
+	found, err := m.UIDSearch(&imap.SearchCriteria{UID: []imap.UIDSet{set}, NotFlag: []imap.Flag{imap.FlagDeleted}}, nil).Wait()
+	if err != nil {
+		return api.ErrMailUnavailable
+	}
+	matches, ok := found.All.(imap.UIDSet)
+	if !ok || !slices.Equal(matches, set) {
+		return api.ErrMailUnavailable
+	}
+	_, err = m.Move(set, dest).Wait()
+	return err
 }
 
 // appendSent stores a read copy after successful submission.
