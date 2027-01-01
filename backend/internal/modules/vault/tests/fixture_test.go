@@ -21,10 +21,11 @@ import (
 )
 
 const (
-	projectID = vault.ProjectID("aaaaaaaaaaa1")
-	member    = "member@example.com"
-	secret    = "s3cr3t/value+with=signs"
-	container = "10.10.0.7"
+	otherProject = vault.ProjectID("aaaaaaaaaaa2")
+	projectID    = vault.ProjectID("aaaaaaaaaaa1")
+	member       = "member@example.com"
+	secret       = "s3cr3t/value+with=signs"
+	container    = "10.10.0.7"
 )
 
 // directory is the project and user directory the vault asks.
@@ -33,33 +34,19 @@ type directory struct {
 	plain                       map[string]bool
 	deleted                     map[project.ID]bool
 
-	// projects, readable and setup are what the one-time move finds.
-	projects []project.Meta
-	readable map[project.ID]map[string]string
-	setup    string
+	projects      []project.Meta
+	variableTimes map[project.ID]int64
 	// addresses are those of the project's container.
-	addresses []string
-	lookups   int
-	// probed are the addresses a container was asked to request. arrive makes
-	// the request, as the container's network does.
-	probed   []string
-	arrive   func(url string)
-	probeErr error
-	// refreshed are the stale names of each refresh, by project, and replaced
-	// the secrets whose readable copies were removed.
+	addresses   []string
+	lookups     int
 	refreshed   []string
-	replaced    []string
 	refreshErrs map[project.ID]error
-	replaceErrs map[project.ID]error
-	lockErrs    map[project.ID]error
 	// stop keeps a refresh from happening, as when the server stops before it.
 	stop bool
 	// duringRefresh is what happens while a refresh is under way.
 	duringRefresh func()
 	// environment is what the project service asks for on a refresh.
 	environment func(context.Context, project.ID) (map[string]string, error)
-	// beforeMove is what happens right before a project's secrets are locked.
-	beforeMove func()
 }
 
 func (d *directory) Get(_ context.Context, id project.ID) (project.Meta, error) {
@@ -75,8 +62,14 @@ func (d *directory) Get(_ context.Context, id project.ID) (project.Meta, error) 
 	return meta, nil
 }
 
-func (d *directory) HasAccess(_ context.Context, id project.ID, email string) (bool, error) {
-	return id == projectID && d.members[email], nil
+func (d *directory) ListVisible(_ context.Context, email string, admin bool) ([]project.Meta, error) {
+	if admin {
+		return d.projects, nil
+	}
+	if d.members[email] {
+		return d.projects[:1], nil
+	}
+	return nil, nil
 }
 
 func (d *directory) HasSecret(_ context.Context, _ project.ID, key string) (bool, error) {
@@ -109,45 +102,9 @@ func (d *directory) ContainerAddresses(context.Context, project.ID) ([]string, e
 
 func (d *directory) List(context.Context) ([]project.Meta, error) { return d.projects, nil }
 
-func (d *directory) ReadableSecrets(_ context.Context, id project.ID) ([]project.Secret, error) {
-	var secrets []project.Secret
-	for key, value := range d.readable[id] {
-		secrets = append(secrets, project.Secret{Key: key, Value: value})
-	}
-	return secrets, nil
-}
-
-func (d *directory) MoveSecrets(ctx context.Context, id project.ID, protect func([]project.Secret) ([]string, error)) error {
-	if d.beforeMove != nil {
-		d.beforeMove()
-	}
-	if err := d.lockErrs[id]; err != nil {
-		return err
-	}
-	if _, err := d.Get(ctx, id); err != nil {
-		return err
-	}
-	readable, _ := d.ReadableSecrets(ctx, id)
-	keys, err := protect(readable)
-	if err == nil && len(keys) > 0 {
-		err = d.replaceErrs[id]
-	}
-	if err != nil {
-		return err
-	}
-	for _, key := range keys {
-		delete(d.readable[id], key)
-	}
-	d.replaced = append(d.replaced, keys...)
-	return nil
-}
-
-func (d *directory) RequestFromContainer(_ context.Context, _ project.ID, url string) error {
-	d.probed = append(d.probed, url)
-	if d.arrive != nil {
-		d.arrive(url)
-	}
-	return d.probeErr
+func (d *directory) HasVariablesBefore(_ context.Context, id project.ID, before int64) (bool, error) {
+	at, ok := d.variableTimes[id]
+	return ok && at < before, nil
 }
 
 func (d *directory) IsRegistered(_ context.Context, email string) (bool, error) {
@@ -237,9 +194,7 @@ type fixture struct {
 	now         time.Time
 	dataDir     string
 	keyPath     string
-	// setupErr is why the setup script cannot be read.
-	setupErr error
-	baseURL  string
+	baseURL     string
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -248,26 +203,18 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{
 		directory: &directory{
 			members: map[string]bool{member: true}, admins: map[string]bool{"admin@example.com": true},
-			registered: map[string]bool{member: true, "admin@example.com": true, "outsider@example.com": true},
-			plain:      map[string]bool{},
-			addresses:  []string{container, "fd42::7"},
-			projects:   []project.Meta{{ID: projectID, Status: project.StatusRunning, Cwd: "/projects/one"}},
-			readable:   map[project.ID]map[string]string{}, deleted: map[project.ID]bool{},
-			refreshErrs: map[project.ID]error{}, replaceErrs: map[project.ID]error{}, lockErrs: map[project.ID]error{},
+			registered:    map[string]bool{member: true, "admin@example.com": true, "outsider@example.com": true},
+			plain:         map[string]bool{},
+			addresses:     []string{container, "fd42::7"},
+			projects:      []project.Meta{{ID: projectID, Name: "Project 1", Status: project.StatusRunning, Cwd: "/projects/one"}},
+			variableTimes: map[project.ID]int64{}, deleted: map[project.ID]bool{},
+			refreshErrs: map[project.ID]error{},
 		},
 		baseURL: "https://remote.test/", permissions: &permissions{}, audit: &auditLog{}, site: &site{},
 		now: time.Unix(1_800_000_000, 0), dataDir: filepath.Join(dir, "data"), keyPath: filepath.Join(dir, "etc", "vault.key"),
 	}
 	f.Service = f.open(t)
-	f.directory.arrive = func(url string) { f.arriveFrom(url, container) }
 	return f
-}
-
-// arriveFrom sends a container's request for url to the gateway from ip.
-func (f *fixture) arriveFrom(url, ip string) {
-	rest := strings.TrimPrefix(url, "https://remote.test"+vault.GatewayRoute)
-	token, key, _ := strings.Cut(rest, "/")
-	_, _ = f.send(token, key, "GET", "", from(ip))
 }
 
 // open returns a service over the fixture's files, as after a restart.
@@ -275,8 +222,7 @@ func (f *fixture) open(t *testing.T) *service.Service {
 	t.Helper()
 	opened, err := service.Open(f.dataDir, f.keyPath, service.Dependencies{
 		Projects: f.directory, Identities: f.directory, Authorizer: f.permissions, Upstream: f.site,
-		ReadSetup: func(string) (string, error) { return f.directory.setup, f.setupErr },
-		BaseURL:   f.baseURL, Audit: f.audit, Now: func() time.Time { return f.now },
+		BaseURL: f.baseURL, Audit: f.audit, Now: func() time.Time { return f.now },
 	})
 	if err != nil {
 		t.Fatal(err)

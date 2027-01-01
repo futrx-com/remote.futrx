@@ -6,9 +6,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
-// State is what the module remembers about itself: where its gateway is, which
-// containers still have to hear of a change, and how far the one-time move of
-// the secrets agents could read has come. It holds names, never values.
+// State records gateway settings, pending container updates and notice dismissals.
 type State struct {
 	// Server is what the addresses in the containers were made with.
 	Server Server `json:"server"`
@@ -16,15 +14,11 @@ type State struct {
 	// updated.
 	Refresh map[project.ID]Refresh `json:"refresh,omitempty"`
 
-	// Planned is set once, when the secrets to move were picked. A secret
-	// somebody later adds for agents to read stays where it was put.
-	Planned bool `json:"planned"`
-	// Pending lists the picked secrets, by project, until they are moved.
-	Pending map[project.ID][]string `json:"pending,omitempty"`
-	// Replace lists the moved secrets, by project, until each gets a new value.
-	Replace map[project.ID][]string `json:"replace,omitempty"`
-	// DismissedBy lists the users who closed the notice about them.
-	DismissedBy []string `json:"dismissedBy,omitempty"`
+	// VariablesBefore is the first vault startup, in Unix seconds. Only
+	// variables last set before then belong in the review notice.
+	VariablesBefore int64 `json:"variablesBefore,omitempty"`
+	// DismissedBy lists the users who closed the notice.
+	DismissedBy []string `json:"reviewDismissedBy,omitempty"`
 }
 
 // Refresh is what is left to do for one project's variables.
@@ -46,11 +40,10 @@ type Server struct {
 	KeyID string `json:"keyId,omitempty"`
 }
 
-// ReplaceNotice tells a user which secrets of one project to replace.
-type ReplaceNotice struct {
+// ReviewProject links to a project's settings without listing its variables.
+type ReviewProject struct {
 	ProjectID project.ID `json:"projectId"`
 	Name      string     `json:"name"`
-	Keys      []string   `json:"keys"`
 }
 
 // SetServer records where the gateway is now and reports whether addresses
@@ -84,33 +77,9 @@ func (s *State) Refreshed(id project.ID, seen Refresh) {
 	}
 }
 
-// Moved records that keys of a project were moved with the value they had.
-// Whoever closed the notice before has not seen these, so it opens again.
-func (s *State) Moved(id project.ID, keys []string) {
-	if slices.ContainsFunc(keys, func(key string) bool { return !slices.Contains(s.Replace[id], key) }) {
-		s.DismissedBy = nil
-	}
-	if s.Replace == nil {
-		s.Replace = map[project.ID][]string{}
-	}
-	s.Replace[id] = union(s.Replace[id], keys)
-}
-
-// Replaced records that key of a project no longer has the value agents saw.
-func (s *State) Replaced(id project.ID, key string) {
-	left := slices.DeleteFunc(slices.Clone(s.Replace[id]), func(moved string) bool { return moved == key })
-	if len(left) == 0 {
-		delete(s.Replace, id)
-		return
-	}
-	s.Replace[id] = left
-}
-
 // Forget removes everything about a deleted project.
 func (s *State) Forget(id project.ID) {
 	delete(s.Refresh, id)
-	delete(s.Pending, id)
-	delete(s.Replace, id)
 }
 
 // union returns the names in either list once, in order.

@@ -28,7 +28,6 @@ type Service struct {
 	calls      *calls
 	signer     signer
 	containers *containers
-	mover      *mover
 	server     vault.Server
 	now        func() time.Time
 }
@@ -45,10 +44,7 @@ type Dependencies struct {
 	// BaseURL is this server's public address, where agents reach the
 	// gateway.
 	BaseURL string
-	// ReadSetup returns the setup script in a project's workspace folder, or
-	// nothing when there is none. Nil means no project has one.
-	ReadSetup func(folder string) (string, error)
-	Audit     coreaudit.Recorder
+	Audit   coreaudit.Recorder
 	// Now is the clock; nil means the wall clock.
 	Now func() time.Time
 }
@@ -72,9 +68,8 @@ type Repository interface {
 	Delete(ctx context.Context, id vault.ProjectID, key string, before func(current map[string]vault.Secret)) error
 	DeleteAll(ctx context.Context, id vault.ProjectID) error
 	// Sign returns a signature of text that only this server can make. It is
-	// vault.ErrUnreadable when there is no encryption key, unless create
-	// makes one.
-	Sign(text string, create bool) (string, error)
+	// vault.ErrUnreadable when there is no encryption key.
+	Sign(text string) (string, error)
 }
 
 // StateRepository keeps what the service remembers about itself.
@@ -86,7 +81,7 @@ type StateRepository interface {
 // Projects is what the service asks the project service.
 type Projects interface {
 	Get(ctx context.Context, id project.ID) (project.Meta, error)
-	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
+	ListVisible(ctx context.Context, email string, admin bool) ([]project.Meta, error)
 	// HasSecret reports whether the project has a plain secret named key,
 	// which its agents can read.
 	HasSecret(ctx context.Context, id project.ID, key string) (bool, error)
@@ -96,18 +91,8 @@ type Projects interface {
 	// ContainerAddresses returns the network addresses of the project's
 	// container.
 	ContainerAddresses(ctx context.Context, id project.ID) ([]string, error)
-
-	// The rest is for the one-time move of the secrets agents can read.
-
 	List(ctx context.Context) ([]project.Meta, error)
-	ReadableSecrets(ctx context.Context, id project.ID) ([]project.Secret, error)
-	// MoveSecrets passes the project's plain secrets to protect and replaces
-	// every readable copy of the keys it returns by their placeholders. No
-	// secret of the project changes meanwhile.
-	MoveSecrets(ctx context.Context, id project.ID, protect func(readable []project.Secret) ([]string, error)) error
-	// RequestFromContainer has the project's running container send a request
-	// to url.
-	RequestFromContainer(ctx context.Context, id project.ID, url string) error
+	HasVariablesBefore(ctx context.Context, id project.ID, before int64) (bool, error)
 }
 
 // Identities says whether a user may still use the server.
@@ -166,18 +151,11 @@ func New(repo Repository, state StateRepository, server vault.Server, deps Depen
 	if deps.Now == nil {
 		deps.Now = time.Now
 	}
-	if deps.ReadSetup == nil {
-		deps.ReadSetup = func(string) (string, error) { return "", nil }
-	}
 	s := &Service{
 		repo: repo, state: state, deps: deps, now: deps.Now, server: server,
 		calls:      &calls{now: deps.Now, active: map[*call]struct{}{}, days: map[vault.ProjectID]*day{}},
 		signer:     signer{sign: repo.Sign},
-		containers: &containers{lookup: deps.Projects.ContainerAddresses, now: deps.Now, known: map[vault.ProjectID]*containerAddresses{}, reached: map[vault.ProjectID]bool{}},
-	}
-	s.mover = &mover{
-		repo: s.repo, state: s.state, projects: deps.Projects, readSetup: deps.ReadSetup,
-		signer: s.signer, containers: s.containers, address: s.address, record: s.record, now: s.now,
+		containers: &containers{lookup: deps.Projects.ContainerAddresses, now: deps.Now, known: map[vault.ProjectID]*containerAddresses{}},
 	}
 	return s
 }
@@ -203,9 +181,6 @@ func (s *Service) Save(ctx context.Context, id vault.ProjectID, key string, inpu
 	s.finish(ctx, update)
 	if err == nil {
 		s.calls.interrupt(id, key)
-		if input.Value != "" {
-			s.replaced(id, key)
-		}
 	}
 	s.record(ctx, coreaudit.ActionProjectProtectedSecretSet, id, coreaudit.Meta{"key": key, "site": saved.BaseURL}, err)
 	return saved, err
@@ -222,9 +197,6 @@ func (s *Service) Delete(ctx context.Context, id vault.ProjectID, key string) er
 	})
 	s.finish(ctx, update)
 	s.calls.interrupt(id, key)
-	if err == nil {
-		s.replaced(id, key)
-	}
 	s.record(ctx, coreaudit.ActionProjectProtectedSecretDelete, id, coreaudit.Meta{"key": key}, err)
 	return err
 }
@@ -305,42 +277,56 @@ func (s *Service) Postpone(id vault.ProjectID) {
 	s.postpone(id, nil)
 }
 
-// Notice returns the moved secrets email should replace: those of the
-// projects whose secrets they manage. Dismiss hides it from them for good.
-func (s *Service) Notice(ctx context.Context, email string) ([]vault.ReplaceNotice, error) {
-	notices := []vault.ReplaceNotice{}
+// Notice lists projects with pre-vault variables the user can manage.
+// Only check for variables after verifying access to the project.
+func (s *Service) Notice(ctx context.Context, email string) ([]vault.ReviewProject, error) {
+	notices := []vault.ReviewProject{}
 	email = coreaccess.NormalizeEmail(email)
 	state, err := s.state.Load()
-	if err != nil || email == "" || slices.Contains(state.DismissedBy, email) {
+	if err != nil || email == "" || state.VariablesBefore == 0 || slices.Contains(state.DismissedBy, email) {
 		return notices, err
 	}
-	for id, keys := range state.Replace {
-		err := s.checkUser(ctx, id, email)
-		if err == nil {
-			err = s.authorize(ctx, id)
+	registered, err := s.deps.Identities.IsRegistered(ctx, email)
+	if err != nil || !registered {
+		return notices, err
+	}
+	admin, err := s.deps.Identities.IsAdmin(ctx, email)
+	if err != nil {
+		return nil, err
+	}
+	projects, err := s.deps.Projects.ListVisible(ctx, email, admin)
+	if err != nil {
+		return nil, err
+	}
+	for _, meta := range projects {
+		if time.UnixMilli(meta.CreatedAt).Unix() >= state.VariablesBefore {
+			continue
 		}
-		if errors.Is(err, vault.ErrAccess) || errors.Is(err, coreaccess.ErrDenied) {
+		err := s.authorize(ctx, meta.ID)
+		if errors.Is(err, coreaccess.ErrDenied) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		meta, err := s.deps.Projects.Get(ctx, id)
+		found, err := s.deps.Projects.HasVariablesBefore(ctx, meta.ID, state.VariablesBefore)
 		if errors.Is(err, project.ErrNotFound) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		notices = append(notices, vault.ReplaceNotice{ProjectID: id, Name: meta.Name, Keys: keys})
+		if found {
+			notices = append(notices, vault.ReviewProject{ProjectID: meta.ID, Name: meta.Name})
+		}
 	}
-	slices.SortFunc(notices, func(a, b vault.ReplaceNotice) int {
+	slices.SortFunc(notices, func(a, b vault.ReviewProject) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(string(a.ProjectID), string(b.ProjectID)))
 	})
 	return notices, nil
 }
 
-// Dismiss closes the notice about moved secrets for email.
+// Dismiss closes the variable review notice for this user.
 func (s *Service) Dismiss(email string) error {
 	email = coreaccess.NormalizeEmail(email)
 	if email == "" {
@@ -353,25 +339,18 @@ func (s *Service) Dismiss(email string) error {
 	})
 }
 
-// Start keeps the containers' variables up to date and moves the secrets
-// agents can read here, once per server. What cannot be done now is tried
-// again until ctx ends.
+// Start keeps the containers' variables up to date.
 func (s *Service) Start(ctx context.Context) {
-	update := func() {
+	ticker := time.NewTicker(vault.RetryInterval)
+	defer ticker.Stop()
+	for {
 		if err := s.UpdateContainers(ctx); err != nil {
 			log.Printf("vault: bring the variables of containers up to date: %v", err)
 		}
-	}
-	update()
-	for wait := vault.MoveDelay; ; wait = vault.RetryInterval {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(wait):
-		}
-		update()
-		if err := s.MoveReadable(ctx); err != nil {
-			log.Printf("vault: not every secret agents can read was moved yet: %v", err)
+		case <-ticker.C:
 		}
 	}
 }
@@ -382,7 +361,7 @@ func (s *Service) Start(ctx context.Context) {
 // reach.
 func (s *Service) UpdateContainers(ctx context.Context) error {
 	server := s.server
-	keyID, err := s.signer.keyID(false)
+	keyID, err := s.signer.keyID()
 	if err != nil && !errors.Is(err, vault.ErrUnreadable) {
 		return err
 	}
@@ -405,8 +384,13 @@ func (s *Service) UpdateContainers(ctx context.Context) error {
 			}
 		}
 	}
-	if state.Server != before {
-		if err := s.state.Update(func(state *vault.State) { state.SetServer(server) }); err != nil {
+	if state.Server != before || state.VariablesBefore == 0 {
+		if err := s.state.Update(func(state *vault.State) {
+			state.SetServer(server)
+			if state.VariablesBefore == 0 {
+				state.VariablesBefore = s.now().Unix()
+			}
+		}); err != nil {
 			return err
 		}
 	}
@@ -417,14 +401,6 @@ func (s *Service) UpdateContainers(ctx context.Context) error {
 		s.updateContainer(ctx, id)
 	}
 	return nil
-}
-
-// MoveReadable protects the project secrets that planMoves picks, with the
-// values they have now, and removes the copies agents could read. After it
-// succeeded once it does nothing. An error means that something is left to
-// move; what it left out still works as before.
-func (s *Service) MoveReadable(ctx context.Context) error {
-	return s.mover.run(ctx)
 }
 
 // Forward makes one request with a protected secret for the project that token
@@ -465,7 +441,6 @@ func (s *Service) forwardFor(ctx context.Context, call *call, request Request) (
 	if err := s.checkContainer(ctx, call.projectID, request.ClientIP); err != nil {
 		return Response{}, err
 	}
-	// Without a name this only shows that the way here works.
 	if call.key == "" {
 		return Response{}, vault.ErrNotFound
 	}
@@ -650,17 +625,6 @@ func (s *Service) postpone(id vault.ProjectID, stale []string) {
 	}
 }
 
-// replaced takes a secret off the notice about values agents could read.
-func (s *Service) replaced(id vault.ProjectID, key string) {
-	state, err := s.state.Load()
-	if err == nil && len(state.Replace[id]) > 0 {
-		err = s.state.Update(func(state *vault.State) { state.Replaced(id, key) })
-	}
-	if err != nil {
-		log.Printf("vault: update the notice about moved secrets: %v", err)
-	}
-}
-
 // address returns where the project with token sends the requests that use key.
 func (s *Service) address(token, key string) string {
 	return s.server.GatewayURL + token + "/" + key
@@ -680,26 +644,6 @@ func (s *Service) authorize(ctx context.Context, id vault.ProjectID) error {
 	})
 }
 
-// checkUser requires that the user is registered and belongs to the project,
-// or is an administrator.
-func (s *Service) checkUser(ctx context.Context, id vault.ProjectID, email string) error {
-	registered, err := s.deps.Identities.IsRegistered(ctx, email)
-	if err != nil {
-		return err
-	}
-	if !registered {
-		return vault.ErrAccess
-	}
-	if admin, err := s.deps.Identities.IsAdmin(ctx, email); err != nil || admin {
-		return err
-	}
-	member, err := s.deps.Projects.HasAccess(ctx, id, email)
-	if err == nil && !member {
-		return vault.ErrAccess
-	}
-	return err
-}
-
 // checkContainer requires that a request comes from the project's own
 // container. The gateway address stands in files there, so it must be of no
 // use to anyone who copies it.
@@ -707,9 +651,6 @@ func (s *Service) checkContainer(ctx context.Context, id vault.ProjectID, client
 	owns, err := s.containers.owns(ctx, id, clientIP)
 	if errors.Is(err, project.ErrNotFound) || err == nil && !owns {
 		return vault.ErrInvalidAddress
-	}
-	if err == nil {
-		s.containers.arrived(id)
 	}
 	return err
 }

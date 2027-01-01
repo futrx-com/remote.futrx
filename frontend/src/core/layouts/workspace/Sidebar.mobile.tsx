@@ -13,7 +13,7 @@ import { RecentChats } from "@/modules/workspace/ui/mobile/sidebar/RecentChats";
 import { SidebarEmptyState } from "@/modules/workspace/ui/mobile/sidebar/SidebarEmptyState";
 import { SidebarSkeleton } from "@/modules/workspace/ui/mobile/sidebar/SidebarSkeleton";
 import { WorkspaceNavigationRail } from "@/modules/workspace/ui/mobile/sidebar/WorkspaceNavigationRail";
-import { SecretsToReplaceNotice } from "@/modules/projects/ui/mobile/SecretsToReplaceNotice";
+import { VariableReviewNotice } from "@/modules/projects/ui/mobile/VariableReviewNotice";
 import { UpdateNotice } from "@/modules/workspace/ui/mobile/sidebar/UpdateNotice";
 import { SidebarSearchResults } from "@/modules/workspace/ui/mobile/sidebar/SidebarSearchResults";
 import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch";
@@ -205,8 +205,8 @@ export function Sidebar({
           )}
         </ScrollView>
 
-        <SecretsToReplaceNotice
-          signedIn={!!s.session?.authenticated}
+        <VariableReviewNotice
+          email={s.session?.authenticated ? email : ""}
           onOpen={(id) => {
             openProject(id, "secrets");
             if (!desktop) close();

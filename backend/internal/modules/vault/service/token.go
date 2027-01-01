@@ -13,13 +13,13 @@ import (
 // a restart, and another process of the server, such as the one that replaces
 // containers during an update, makes the same one.
 type signer struct {
-	sign func(text string, create bool) (string, error)
+	sign func(text string) (string, error)
 }
 
 // token returns the token of the project. It is vault.ErrUnreadable when
 // there is no encryption key.
 func (s signer) token(id vault.ProjectID) (string, error) {
-	signature, err := s.sign(tokenText(id), false)
+	signature, err := s.sign(tokenText(id))
 	if err != nil {
 		return "", err
 	}
@@ -35,7 +35,7 @@ func (s signer) project(token string) (vault.ProjectID, error) {
 	if !project.ValidID(id) || !strings.HasPrefix(token, tokenStart(id)) {
 		return "", vault.ErrInvalidAddress
 	}
-	expected, err := s.sign(tokenText(id), false)
+	expected, err := s.sign(tokenText(id))
 	if err != nil {
 		return "", err
 	}
@@ -46,9 +46,9 @@ func (s signer) project(token string) (vault.ProjectID, error) {
 }
 
 // keyID returns a name for the encryption key that does not reveal it, or
-// vault.ErrUnreadable when there is no key, unless create makes one.
-func (s signer) keyID(create bool) (string, error) {
-	return s.sign("name of the vault key", create)
+// vault.ErrUnreadable when there is no key.
+func (s signer) keyID() (string, error) {
+	return s.sign("name of the vault key")
 }
 
 // tokenStart is what stands before the signature in a project's token.

@@ -289,23 +289,19 @@ func (s *Service) RefreshEnvironment(ctx context.Context, id project.ID, stale [
 	return s.secrets.refresh(ctx, m, stale)
 }
 
-// MoveSecrets hands the project's plain secrets, with their values, to
-// protect, which stores some of them in the vault and returns their keys.
-// Their readable copies are then replaced by placeholders. No secret of the
-// project changes meanwhile. It is for the vault service, which moves them
-// once: it checks no permission.
-func (s *Service) MoveSecrets(ctx context.Context, id project.ID, protect func(readable []project.Secret) ([]string, error)) error {
-	m, err := s.Get(ctx, id)
+// HasVariablesBefore reports whether any variable predates a Unix timestamp.
+// The caller checks project access. Neither names nor values leave this service.
+func (s *Service) HasVariablesBefore(ctx context.Context, id project.ID, before int64) (bool, error) {
+	variables, err := s.listSecrets(ctx, id)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return s.secrets.move(ctx, m, protect)
-}
-
-// ReadableSecrets returns the project's plain secrets with their values. Like
-// MoveSecrets it is for the vault service and checks no permission.
-func (s *Service) ReadableSecrets(ctx context.Context, id project.ID) ([]project.Secret, error) {
-	return s.listSecrets(ctx, id)
+	for _, variable := range variables {
+		if variable.UpdatedAt < before {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // ContainerAddresses returns the network addresses of the project's container.
@@ -318,20 +314,6 @@ func (s *Service) ContainerAddresses(ctx context.Context, id project.ID) ([]stri
 		return nil, nil
 	}
 	return s.containerProbe.Addresses(ctx, m.ContainerName)
-}
-
-// RequestFromContainer has the project's running container send a GET to url.
-// What the container says about the answer is not to be trusted, so only a
-// failure to send is reported.
-func (s *Service) RequestFromContainer(ctx context.Context, id project.ID, url string) error {
-	m, err := s.Get(ctx, id)
-	if err != nil {
-		return err
-	}
-	if s.containerProbe == nil || m.ContainerName == "" {
-		return errors.New("container network probe unavailable")
-	}
-	return s.containerProbe.Request(ctx, m.ContainerName, url)
 }
 
 // SetSecret authorizes and audits a project environment variable update.

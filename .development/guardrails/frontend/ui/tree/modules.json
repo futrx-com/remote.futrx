@@ -399,7 +399,7 @@
       "imports": ["ProjectContainerPrimitives", "RemoveButton", "EmptyState"]
     },
     "project-containers/ProjectUsageLine": {},
-    "SecretsToReplaceNotice": {},
+    "VariableReviewNotice": {},
     "project-containers/ProtectedSecretForm": {},
     "project-containers/ProtectedSecretsSection": {
       "imports": [

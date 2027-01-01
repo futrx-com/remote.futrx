@@ -67,16 +67,16 @@ test("passes on the server's explanation when saving fails", async () => {
   ).rejects.toThrow("a secret has this name");
 });
 
-test("lists the secrets to replace and closes the notice about them", async () => {
-  const listed = [{ projectId: "p1", name: "Shop", keys: ["HCLOUD_TOKEN"] }];
+test("lists projects to review and dismisses the notice", async () => {
+  const listed = [{ projectId: "p1", name: "Shop" }];
   const sent = serve(() => Response.json({ projects: listed }));
   assert.deepEqual(
-    await projectProtectedSecretsApi.listSecretsToReplace(),
+    await projectProtectedSecretsApi.listVariableReviewProjects(),
     listed,
   );
-  await projectProtectedSecretsApi.dismissSecretsToReplace();
+  await projectProtectedSecretsApi.dismissVariableReview();
   assert.deepEqual(
     sent.map(({ method, url }) => `${method} ${url}`),
-    ["GET /api/vault/notice", "DELETE /api/vault/notice"],
+    ["GET /api/vault/variable-review", "DELETE /api/vault/variable-review"],
   );
 });

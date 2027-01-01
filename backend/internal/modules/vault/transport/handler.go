@@ -12,7 +12,7 @@ import (
 
 // Handler serves the management of a project's protected secrets, for which
 // the project router checks access to the project first, and the signed-in
-// user's notice about the secrets that were moved here.
+// user's variable review notice.
 type Handler struct {
 	vault *service.Service
 }
@@ -70,8 +70,7 @@ func (h *Handler) HandleProject(w http.ResponseWriter, r *http.Request, id vault
 	return nil
 }
 
-// serveNotice answers GET with the moved secrets the caller should replace, by
-// project, and DELETE by closing the notice for them.
+// serveNotice lists projects to review or dismisses the notice for the caller.
 func (h *Handler) serveNotice(w http.ResponseWriter, r *http.Request) {
 	caller, ok := coretransport.CallerFrom(r.Context())
 	if !ok || caller.Email == "" {
@@ -86,14 +85,14 @@ func (h *Handler) serveNotice(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		notices, err := h.vault.Notice(r.Context(), caller.Email)
 		if err != nil {
-			log.Printf("vault: read the notice about moved secrets: %v", err)
+			log.Printf("vault: read the variable review notice: %v", err)
 			coretransport.SendErr(w, http.StatusInternalServerError, "could not read the notice")
 			return
 		}
-		coretransport.SendJSON(w, http.StatusOK, map[string][]vault.ReplaceNotice{"projects": notices})
+		coretransport.SendJSON(w, http.StatusOK, map[string][]vault.ReviewProject{"projects": notices})
 	case http.MethodDelete:
 		if err := h.vault.Dismiss(caller.Email); err != nil {
-			log.Printf("vault: close the notice about moved secrets: %v", err)
+			log.Printf("vault: close the variable review notice: %v", err)
 			coretransport.SendErr(w, http.StatusInternalServerError, "could not close the notice")
 			return
 		}

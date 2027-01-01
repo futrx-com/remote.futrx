@@ -12,7 +12,7 @@ import { ProjectGroup } from "@/core/layouts/workspace/ProjectGroup.web.tsx";
 import { SidebarEmptyState } from "@/modules/workspace/ui/web/sidebar/SidebarEmptyState.tsx";
 import { SidebarSkeleton } from "@/modules/workspace/ui/web/sidebar/SidebarSkeleton.tsx";
 import { SearchBar } from "@/core/layouts/workspace/SearchBar.web.tsx";
-import { SecretsToReplaceNotice } from "@/modules/projects/ui/web/SecretsToReplaceNotice.tsx";
+import { VariableReviewNotice } from "@/modules/projects/ui/web/VariableReviewNotice.tsx";
 import { UpdateNotice } from "@/modules/workspace/ui/web/sidebar/UpdateNotice.tsx";
 import { AccountMenu } from "@/modules/workspace/ui/web/sidebar/AccountMenu.tsx";
 import type { RowMenuItem } from "@/modules/workspace/ui/web/RowMenu.tsx";
@@ -137,8 +137,8 @@ export function Sidebar({
           account={
             account?.authenticated && (
               <div className="flex flex-col items-center gap-1">
-                <SecretsToReplaceNotice
-                  signedIn
+                <VariableReviewNotice
+                  email={account.email}
                   compact
                   onOpen={(id) => onOpenProjectContainers(id, "secrets")}
                 />
@@ -344,8 +344,8 @@ export function Sidebar({
 
         {account?.authenticated && (
           <div className="sidebar-expanded">
-            <SecretsToReplaceNotice
-              signedIn
+            <VariableReviewNotice
+              email={account.email}
               onOpen={(id) => onOpenProjectContainers(id, "secrets")}
             />
             <UpdateNotice

@@ -74,10 +74,9 @@ func (s *sealer) cipher(create bool) (cipher.AEAD, error) {
 }
 
 // derive returns a secret that only this server can compute for label and that
-// stays the same as long as the key file does. With create it writes a new key
-// when the file does not exist.
-func (s *sealer) derive(label string, create bool) ([]byte, error) {
-	key, err := s.key(create)
+// stays the same as long as the key file does.
+func (s *sealer) derive(label string) ([]byte, error) {
+	key, err := s.key(false)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, vault.ErrUnreadable
 	}

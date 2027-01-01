@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
@@ -85,7 +86,7 @@ func TestVaultRoutesOnTheServer(t *testing.T) {
 	if answer.Code != http.StatusOK || answer.Body.String() != "https://api.example.com/me?a=1 Bearer "+variables["TOKEN"] {
 		t.Fatalf("gateway = %d %s", answer.Code, answer.Body)
 	}
-	// The notice about moved secrets belongs to a signed-in user.
+	// The variable review notice belongs to a signed-in user.
 	if notice := call(http.MethodGet, vault.NoticeRoute, ""); notice.Code != http.StatusUnauthorized {
 		t.Fatalf("notice without a user = %d %s", notice.Code, notice.Body)
 	}
@@ -173,5 +174,55 @@ func TestVaultRoutesWithoutAVault(t *testing.T) {
 		if response.Code != http.StatusServiceUnavailable {
 			t.Errorf("%s = %d, want 503", target, response.Code)
 		}
+	}
+}
+
+// A previously recognized credential must remain a variable after an upgrade,
+// a review of the notice, and dismissal. Use the real project and vault stores.
+func TestVaultReviewLeavesExistingVariablesAlone(t *testing.T) {
+	ctx := coreaccess.ContextWithSystemActor(context.Background())
+	dir := t.TempDir()
+	projects, err := projectservice.Open(dir, t.TempDir(), projectservice.ContainerDependencies{}, projectservice.WithAuthorizer(coreaccess.SystemOnlyAuthorizer{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const email = "owner@example.test"
+	meta, err := projects.Create(ctx, projectservice.CreateInput{Name: "Shop"}, email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(meta.Cwd, 0700); err != nil {
+		t.Fatal(err)
+	}
+	before, err := projects.SetSecret(ctx, meta.ID, "HCLOUD_TOKEN", strings.Repeat("x", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := filepath.Join(dir, "vault.key")
+	protected, err := vaultservice.Open(dir, key, vaultservice.Dependencies{
+		Projects: projects, Identities: vaultRouteUsers{}, Authorizer: vaultRouteUsers{}, BaseURL: "https://remote.test",
+		Now: func() time.Time { return time.Unix(before.UpdatedAt+1, 0) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	projects.SetProtectedSecrets(protected)
+	if err := protected.UpdateContainers(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := protected.Notice(ctx, email); err != nil || len(got) != 1 || got[0].ProjectID != meta.ID {
+		t.Fatalf("expected one project to review, got %d: %v", len(got), err)
+	}
+	if err := protected.Dismiss(email); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := projects.ListSecrets(ctx, meta.ID); err != nil || len(got) != 1 || got[0] != before {
+		t.Fatal("review changed the original variable")
+	}
+	if got, err := protected.List(ctx, meta.ID); err != nil || len(got) != 0 {
+		t.Fatal("review should leave the vault empty")
+	}
+	if _, err := os.Stat(key); !os.IsNotExist(err) {
+		t.Fatal("review should not create a vault key")
 	}
 }

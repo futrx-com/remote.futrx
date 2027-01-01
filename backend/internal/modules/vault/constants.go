@@ -6,14 +6,9 @@ const (
 	// GatewayRoute is where agents send the requests that use a protected
 	// secret: GatewayRoute + token + "/" + key + the path at the site.
 	GatewayRoute = "/vault-gateway/"
-	// NoticeRoute serves the signed-in user's one-time notice about the
-	// secrets that were moved here.
-	NoticeRoute = "/api/vault/notice"
-	// MoveDelay is how long the server runs before it moves the secrets agents
-	// can read here. A failed update has restored the previous version by then,
-	// which could not read them. RetryInterval is the time between later
-	// attempts, and between those to bring containers up to date.
-	MoveDelay     = 3 * time.Minute
+	// NoticeRoute serves the signed-in user's one-time variable review notice.
+	NoticeRoute = "/api/vault/variable-review"
+	// RetryInterval is the time between container refresh attempts.
 	RetryInterval = 15 * time.Minute
 	// RequestBodyLimit bounds the body that saves a protected secret.
 	RequestBodyLimit = 256 << 10
@@ -29,9 +24,6 @@ const (
 	ContainerAddressTTL   = 30 * time.Second
 	ContainerAddressRetry = 2 * time.Second
 
-	// MinMovedLength keeps a stand-in such as "changeme" where it is when the
-	// readable tokens move here. Real ones are longer.
-	MinMovedLength = 16
 	// MaxEscapeLength is the longest way to write one character that is still
 	// recognized in an answer: an HTML reference such as &#x00002F;.
 	MaxEscapeLength = 12

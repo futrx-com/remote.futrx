@@ -20,9 +20,8 @@ import (
 // reads a secret there finds its placeholder.
 //
 // Each project's changes happen one at a time, from reading the variables
-// until every copy has them. Otherwise a value that just moved to the vault
-// could be written back by whoever read it before, such as the process that
-// replaces containers during an update.
+// until every copy has them. This also serializes changes with the process
+// that replaces containers during an update.
 //
 // A nil SecretsRepository means secrets are unavailable; a nil
 // ContainerEnvironment skips container propagation; nil ProtectedSecrets add
@@ -154,41 +153,6 @@ func (s *secretStore) refresh(ctx context.Context, m project.Meta, stale []strin
 		return err
 	}
 	defer unlock()
-	return s.refreshLocked(ctx, m, stale)
-}
-
-// move hands the plain secrets to protect, which stores some of them in the
-// vault and returns their keys, and then removes every readable copy of
-// those. Their placeholders take the place of the values first, so an error
-// leaves nothing without a variable.
-func (s *secretStore) move(ctx context.Context, m project.Meta, protect func([]project.Secret) ([]string, error)) error {
-	unlock, err := s.lockChanges(ctx, m.ID)
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	readable, err := s.list(ctx, m.ID)
-	if err != nil {
-		return err
-	}
-	keys, err := protect(readable)
-	if err != nil || len(keys) == 0 {
-		return err
-	}
-	if err := s.refreshLocked(ctx, m, nil); err != nil {
-		s.postpone(m.ID)
-		return err
-	}
-	for _, key := range keys {
-		if err := s.repo.Delete(ctx, m.ID, key); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// refreshLocked is refresh while the project's lock is held.
-func (s *secretStore) refreshLocked(ctx context.Context, m project.Meta, stale []string) error {
 	environment, protectedErr, err := s.environment(ctx, m.ID)
 	if err == nil {
 		err = protectedErr

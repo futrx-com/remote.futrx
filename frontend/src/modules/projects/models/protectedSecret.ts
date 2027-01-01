@@ -13,19 +13,16 @@ export interface ProtectedSecretInput {
   baseUrl: string;
 }
 
-/** The secrets of one project to replace, because agents could read them. */
-export interface SecretsToReplace {
+/** A project with existing variables its managers should review. */
+export interface VariableReviewProject {
   projectId: string;
   name: string;
-  keys: string[];
 }
 
-/** The notice about them, shared by the sidebar and the secrets page. */
-export interface SecretsToReplaceState {
-  projects: SecretsToReplace[];
-  load: () => Promise<void>;
-  /** Asks again after a secret of this project changed, if it was listed. */
-  changed: (projectId: string) => Promise<void>;
+export interface VariableReviewState {
+  email: string;
+  projects: VariableReviewProject[];
+  load: (email: string) => Promise<void>;
   dismiss: () => Promise<void>;
 }
 

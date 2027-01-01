@@ -33,7 +33,7 @@ function backendSuffix(path: string): string {
 
 export const API_ROUTES = {
   authSession: "/auth/me",
-  secretsToReplace: "/api/vault/notice",
+  variableReview: "/api/vault/variable-review",
   googleOAuth: "/api/admin/auth/google",
   audit: {
     collection: (query: string) =>

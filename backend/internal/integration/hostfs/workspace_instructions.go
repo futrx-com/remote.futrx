@@ -5,19 +5,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
 )
 
-const (
-	workspaceInstructionsFile = "AGENTS.md"
-	workspaceSetupFile        = "setup.sh"
-	// workspaceSetupLimit is far above the size of any real setup script.
-	workspaceSetupLimit = 1 << 20
-)
+const workspaceInstructionsFile = "AGENTS.md"
 
 var errNotRegularFile = errors.New("not a regular file")
 
@@ -32,18 +26,6 @@ type secureWorkspace struct {
 
 // ReadWorkspaceInstructions reads the editable rules for one project turn.
 func ReadWorkspaceInstructions(path string) (string, error) {
-	return readWorkspaceFile(path, workspaceInstructionsFile, math.MaxInt64)
-}
-
-// ReadWorkspaceSetup reads a project's setup script. One of an unusual size is
-// an error, because an agent can make it as large as the disk.
-func ReadWorkspaceSetup(path string) (string, error) {
-	return readWorkspaceFile(path, workspaceSetupFile, workspaceSetupLimit)
-}
-
-// readWorkspaceFile reads name in the workspace at path, or nothing when it is
-// absent. A file larger than limit bytes is an error.
-func readWorkspaceFile(path, name string, limit int64) (string, error) {
 	if !filepath.IsAbs(path) {
 		return "", fmt.Errorf("invalid workspace root %q", path)
 	}
@@ -54,7 +36,7 @@ func readWorkspaceFile(path, name string, limit int64) (string, error) {
 	defer workspace.close()
 	// Resolve relative to the project root even if the user replaces the file
 	// with a symlink during the read.
-	file, _, err := workspace.openRegular(name)
+	file, _, err := workspace.openRegular(workspaceInstructionsFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
@@ -63,13 +45,10 @@ func readWorkspaceFile(path, name string, limit int64) (string, error) {
 	}
 	defer file.Close()
 	var contents strings.Builder
-	if _, err := io.CopyN(&contents, file, limit); err != nil {
-		if errors.Is(err, io.EOF) {
-			return contents.String(), nil
-		}
+	if _, err := io.Copy(&contents, file); err != nil {
 		return "", err
 	}
-	return "", fmt.Errorf("%s has %d bytes or more", name, limit)
+	return contents.String(), nil
 }
 
 func newSecureWorkspace(root string) (secureWorkspace, error) {

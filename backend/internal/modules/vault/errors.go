@@ -21,15 +21,8 @@ var (
 	// placeholder was on its way.
 	ErrChanged = errors.New("this secret has just changed; send the request again")
 
-	// ErrOtherKey means that values were encrypted with a key that is no
-	// longer in the key file.
-	ErrOtherKey = errors.New("the vault key was replaced; put the right one back, or enter the values stored under it again")
-
 	ErrInvalidAddress = errors.New("this address is not valid. It works only from the project's container on this server")
 	ErrAccess         = errors.New("this user has no access to the project")
-	// ErrUnreachable means the project's container could not reach the
-	// gateway, so nothing there may depend on it yet.
-	ErrUnreachable    = errors.New("the project's container does not reach this server's gateway")
 	ErrInvalidRequest = errors.New("invalid request: check the path and query, and send no body with GET")
 	// ErrPlacement means the placeholder is in a header that stays behind.
 	ErrPlacement = errors.New("the placeholder is in a header that is not passed on to the site, such as Referer or Proxy-Authorization; " +

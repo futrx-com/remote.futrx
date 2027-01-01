@@ -114,23 +114,23 @@ The encryption key lives separately at `/etc/remote.futrx/vault.key`.
 ```mermaid
 flowchart TD
     accTitle: Default vault files on the Remote host
-    accDescr: The data directory holds encrypted values and migration state. The encryption key lives separately under /etc.
+    accDescr: The data directory holds encrypted values and vault settings. The encryption key lives separately under /etc.
     Host["Remote host"] --> Vault["/opt/remote.futrx/data/vault/"]
     Host --> Key["/etc/remote.futrx/vault.key<br/>Encryption key"]
     Vault --> Project["PROJECT_ID.json<br/>Settings and encrypted values"]
-    Vault --> State["state.json<br/>Updates and migration"]
+    Vault --> State["state.json<br/>Updates and notice dismissals"]
 ```
 
 [Back up the key separately](../../../../docs/03-self-hosting/03-operations.md#back-up).
 Losing it makes the saved values unrecoverable. Anyone with root access to the
 host, including an agent in a chat outside a project, can read the key and data.
 
-## Moving existing tokens
+## Existing variables
 
-Remote automatically moves eligible Hetzner Cloud and Cloudflare tokens once.
-Existing tools keep working.
-[Replace moved tokens](../../../../docs/02-user-guide/01-projects.md#replace-moved-keys)
-because agents could have read them before the move.
+Upgrades leave every variable unchanged. The sidebar links managers to projects
+with variables last set before the first vault startup. Users can
+[protect credentials one at a time](../../../../docs/02-user-guide/01-projects.md#review-existing-variables)
+and dismiss the notice for their own account.
 
 ## Maintainer reference
 
@@ -200,24 +200,17 @@ a short one wherever the same text stands in a response.
 </details>
 
 <details>
-<summary>Storage and migration safeguards</summary>
+<summary>Storage and container updates</summary>
 
 [Storage](storage/store.go) uses `$DATA_DIR/vault/<projectID>.json`.
 [AES-256-GCM](storage/sealer.go) binds each value to its project, name and
 site. Remote generates a random 32-byte key on first use, saves it at
 `$VAULT_KEY_FILE` and reads it on each use.
-[State](state.go) tracks pending container changes, migration and replacement
-notices without storing secret values. Recording changes first lets Remote
-retry interrupted updates.
-
-1. [Service.Start](service/service.go) waits three minutes to allow rollback.
-   The [migration](service/mover.go) selects candidates once. It skips tokens
-   when `setup.sh` calls the site directly or the tool's URL variable is taken.
-2. Remote verifies that the key matches its records and decrypts existing
-   values. Each project waits until the gateway sees its own container connect.
-3. [MoveSecrets](../project/service/service.go) locks the project's secrets.
-   Remote saves and reads back each token and installs its placeholder before
-   removing the readable copy. It retries pending projects every 15 minutes.
+[State](state.go) records the first startup time and who dismissed the notice.
+It also records pending container updates so [Service.Start](service/service.go)
+can retry them after a restart and every 15 minutes. The notice lists only
+projects where the caller can manage secrets. It never includes variable names
+or values.
 
 </details>
 
@@ -228,7 +221,7 @@ retry interrupted updates.
 | ------------------------------------------------------ | ------------------------------------------------------- |
 | `GET /api/projects/{id}/vault`                         | List settings without values                            |
 | `PUT` or `DELETE` on `/api/projects/{id}/vault/{name}` | Save or remove a secret                                 |
-| `GET` or `DELETE` on `/api/vault/notice`               | Show or dismiss the signed-in user's replacement notice |
+| `GET` or `DELETE` on `/api/vault/variable-review`      | Show or dismiss the user's variable review notice       |
 | `/vault-gateway/{token}/{name}/...`                    | Forward a request from the container, without a session |
 
 [Project routes](transport/handler.go) require `projects.secrets.manage` and

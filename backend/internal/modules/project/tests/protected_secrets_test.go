@@ -113,11 +113,6 @@ func (p *probeAnswers) Addresses(_ context.Context, name string) ([]string, erro
 	return []string{"10.10.0.7"}, nil
 }
 
-func (p *probeAnswers) Request(_ context.Context, name, url string) error {
-	p.asked = append(p.asked, name+" "+url)
-	return nil
-}
-
 // protectedProject is a project with one plain secret, and TOKEN protected.
 func protectedProject(t *testing.T, state service.ContainerState) (*service.Service, *envCopies, *protectedNames) {
 	t.Helper()
@@ -137,55 +132,35 @@ func protectedProject(t *testing.T, state service.ContainerState) (*service.Serv
 	return svc, copies, protected
 }
 
-func TestReplacingAReadableSecretLeavesItsValueNowhere(t *testing.T) {
+func TestVariableReviewChecksTheAgeWithoutChangingVariables(t *testing.T) {
+	ctx := context.Background()
+	svc, copies, _ := protectedProject(t, project.ContainerStateRunning)
+	stored, err := svc.ListSecrets(ctx, "deadbeef")
+	if err != nil || len(stored) != 2 {
+		t.Fatalf("list variables: %v", err)
+	}
+	first := min(stored[0].UpdatedAt, stored[1].UpdatedAt)
+	for before, want := range map[int64]bool{first: false, first + 1: true} {
+		if got, err := svc.HasVariablesBefore(ctx, "deadbeef", before); err != nil || got != want {
+			t.Fatalf("found older variables = %v, %v", got, err)
+		}
+	}
+	after, err := svc.ListSecrets(ctx, "deadbeef")
+	if err != nil || !slices.Equal(stored, after) || copies.file["TOKEN"] != "a real value" || copies.container["TOKEN"] != "a real value" {
+		t.Fatal("review changed the stored variables or their copies")
+	}
+}
+
+func TestRefreshKeepsProtectedNamesWhenVariablesChange(t *testing.T) {
 	ctx := context.Background()
 	svc, copies, protected := protectedProject(t, project.ContainerStateRunning)
-	if copies.file["TOKEN"] != "a real value" || copies.container["TOKEN"] != "a real value" {
-		t.Fatal("the value was not readable to begin with")
-	}
-
-	protect := func(readable []project.Secret) ([]string, error) {
-		if len(readable) != 2 || readable[1].Key != "TOKEN" || readable[1].Value != "a real value" {
-			t.Errorf("offered %d secrets", len(readable))
-		}
-		return []string{"TOKEN"}, nil
-	}
-
-	// Until the placeholder is in the container, the stored value stays.
-	copies.err = errors.New("lxd did not answer")
-	if err := svc.MoveSecrets(ctx, "deadbeef", protect); !errors.Is(err, copies.err) {
-		t.Fatalf("MoveSecrets = %v", err)
-	}
-	copies.err = nil
-	protected.err = errors.New("disk error")
-	if err := svc.MoveSecrets(ctx, "deadbeef", protect); !errors.Is(err, protected.err) {
-		t.Fatalf("MoveSecrets with a damaged vault = %v", err)
-	}
-	protected.err = nil
-	// It is brought up to date later, even if nothing is left to move then.
-	if protected.postponed != 2 {
-		t.Fatalf("postponed %d times", protected.postponed)
-	}
-	refused := errors.New("not stored")
-	if err := svc.MoveSecrets(ctx, "deadbeef", func([]project.Secret) ([]string, error) { return []string{"TOKEN"}, refused }); !errors.Is(err, refused) {
-		t.Fatalf("MoveSecrets of a value that was not stored = %v", err)
-	}
-	if kept, err := svc.HasSecret(ctx, "deadbeef", "TOKEN"); err != nil || !kept {
-		t.Fatalf("the stored value is gone: %v", err)
-	}
-
-	if err := svc.MoveSecrets(ctx, "deadbeef", protect); err != nil {
+	if err := svc.RefreshEnvironment(ctx, "deadbeef", nil); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]string{"PLAIN": "readable", "TOKEN": "placeholder", "TOKEN_URL": "https://remote.test/x"}
 	if !maps.Equal(copies.file, want) || !maps.Equal(copies.container, want) {
 		t.Fatalf(".env = %v, container = %v", copies.file, copies.container)
 	}
-	secrets, err := svc.ReadableSecrets(ctx, "deadbeef")
-	if err != nil || len(secrets) != 1 || secrets[0].Key != "PLAIN" {
-		t.Fatalf("still stored: %v, %v", secrets, err)
-	}
-
 	// Changing a plain secret later keeps the protected ones in place.
 	if _, err := svc.SetSecret(ctx, "deadbeef", "OTHER", "readable too"); err != nil {
 		t.Fatal(err)
@@ -193,8 +168,7 @@ func TestReplacingAReadableSecretLeavesItsValueNowhere(t *testing.T) {
 	if copies.file["TOKEN"] != "placeholder" || copies.container["TOKEN"] != "placeholder" || copies.file["OTHER"] == "" {
 		t.Fatalf(".env after another change = %v", copies.file)
 	}
-	// Nor does deleting a plain one of the same name, as after a move that
-	// stopped halfway.
+	// Deleting a plain variable must preserve a placeholder of the same name.
 	if err := svc.DeleteSecret(ctx, "deadbeef", "TOKEN"); err != nil || copies.container["TOKEN"] != "placeholder" || copies.file["TOKEN"] != "placeholder" {
 		t.Fatalf("container after deleting the plain copy = %v, %v", copies.container, err)
 	}
@@ -230,16 +204,11 @@ func TestTheContainerProbeIsAskedAboutTheProjectsContainer(t *testing.T) {
 	if got, err := svc.ContainerAddresses(ctx, "deadbeef"); err != nil || !slices.Equal(got, []string{"10.10.0.7"}) {
 		t.Errorf("addresses = %v, %v", got, err)
 	}
-	if err := svc.RequestFromContainer(ctx, "deadbeef", "https://remote.test/"); err != nil {
-		t.Error(err)
-	}
 	without := service.New(&startTestRepository{meta: project.Meta{ID: "deadbeef", ContainerName: "project"}}, service.ContainerDependencies{}, nil, nil)
 	if got, err := without.ContainerAddresses(ctx, "deadbeef"); err != nil || len(got) != 0 {
 		t.Errorf("addresses without a probe = %v, %v", got, err)
 	}
-	if err := without.RequestFromContainer(ctx, "deadbeef", "https://remote.test/"); err == nil {
-		t.Error("a request without a probe succeeded")
-	}
+
 }
 
 func TestSetupCanUseProtectedSecrets(t *testing.T) {
@@ -259,51 +228,6 @@ func TestSetupCanUseProtectedSecrets(t *testing.T) {
 	}
 	if want := map[string]string{"PLAIN": "readable", "TOKEN": "placeholder", "TOKEN_URL": "https://remote.test/x"}; !maps.Equal(got, want) {
 		t.Fatalf("setup got %v", got)
-	}
-}
-
-func TestNothingChangesASecretWhileItMoves(t *testing.T) {
-	ctx := context.Background()
-	svc, copies, protected := protectedProject(t, project.ContainerStateRunning)
-	changed := make(chan error, 3)
-	err := svc.MoveSecrets(ctx, "deadbeef", func([]project.Secret) ([]string, error) {
-		go func() {
-			_, err := svc.SetSecret(ctx, "deadbeef", "TOKEN", "a newer value")
-			changed <- err
-		}()
-		go func() { changed <- svc.RefreshEnvironment(ctx, "deadbeef", nil) }()
-		go func() { _, err := svc.SetSecret(ctx, "deadbeef", "OTHER", "readable"); changed <- err }()
-		select {
-		case <-changed:
-			t.Error("a change did not wait for the move")
-		case <-time.After(50 * time.Millisecond):
-		}
-		// A caller who gives up stops waiting.
-		canceled, cancel := context.WithCancel(ctx)
-		cancel()
-		if err := svc.DeleteSecret(canceled, "deadbeef", "TOKEN"); !errors.Is(err, context.Canceled) {
-			t.Errorf("a canceled change = %v", err)
-		}
-		protected.mu.Lock()
-		defer protected.mu.Unlock()
-		protected.names["TOKEN"] = true
-		return []string{"TOKEN"}, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	refused := 0
-	for range 3 {
-		if err := <-changed; errors.Is(err, project.ErrSecretProtected) {
-			refused++
-		} else if err != nil {
-			t.Error(err)
-		}
-	}
-	// The one who was a moment late is told, instead of storing a value that
-	// agents can read again.
-	if refused != 1 || copies.container["TOKEN"] != "placeholder" || copies.file["TOKEN"] != "placeholder" || copies.container["OTHER"] != "readable" {
-		t.Fatalf("%d refused, container = %v, .env = %v", refused, copies.container, copies.file)
 	}
 }
 

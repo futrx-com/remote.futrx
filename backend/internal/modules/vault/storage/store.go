@@ -127,10 +127,9 @@ func (s *Store) DeleteAll(_ context.Context, id vault.ProjectID) error {
 
 // Sign returns a signature of text that only this server can make. It depends
 // on the encryption key alone, so it survives restarts and other processes on
-// the server make the same. With create a missing key file is written first;
-// without it that is vault.ErrUnreadable.
-func (s *Store) Sign(text string, create bool) (string, error) {
-	sum, err := s.sealer.derive(text, create)
+// the server make the same. A missing key returns vault.ErrUnreadable.
+func (s *Store) Sign(text string) (string, error) {
+	sum, err := s.sealer.derive(text)
 	if err != nil {
 		return "", err
 	}
@@ -188,7 +187,6 @@ func (s *Store) save(id vault.ProjectID, records map[string]record) error {
 	if err != nil {
 		return err
 	}
-	// A moved secret's readable copy is deleted next, so this one must stay.
 	return corestorage.SyncDir(s.root)
 }
 

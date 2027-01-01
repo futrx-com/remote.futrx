@@ -3,22 +3,22 @@ import { API_ROUTES } from "@/core/constants/routes.ts";
 import type {
   ProtectedSecret,
   ProtectedSecretInput,
-  SecretsToReplace,
+  VariableReviewProject,
 } from "@/modules/projects/models/protectedSecret.ts";
 
 export const projectProtectedSecretsApi = {
-  /** The secrets moved out of agents' sight that still have their old value. */
-  listSecretsToReplace: async (): Promise<SecretsToReplace[]> =>
+  /** Projects with variables set before the vault was available. */
+  listVariableReviewProjects: async (): Promise<VariableReviewProject[]> =>
     (
-      await requestJson<{ projects: SecretsToReplace[] | null }>(
+      await requestJson<{ projects: VariableReviewProject[] | null }>(
         "GET",
-        API_ROUTES.secretsToReplace,
+        API_ROUTES.variableReview,
       )
     ).projects ?? [],
 
   /** Closes the notice about them for the signed-in user, for good. */
-  dismissSecretsToReplace: () =>
-    requestJson<{ ok: boolean }>("DELETE", API_ROUTES.secretsToReplace),
+  dismissVariableReview: () =>
+    requestJson<{ ok: boolean }>("DELETE", API_ROUTES.variableReview),
 
   // Go sends an empty list as null.
   listProtectedSecrets: async (id: string): Promise<ProtectedSecret[]> =>

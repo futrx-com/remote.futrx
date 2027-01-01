@@ -124,18 +124,18 @@ The Terminal app doesn't load your variables and secrets by itself. Run `set -a;
 - A program that needs the real value itself, for example to sign something, can't use one. Give it a test value as a variable.
 - SSH keys, database logins, WebSockets and downloads in parts aren't supported.
 
-### Replace moved keys
+### Review existing variables
 
-An update moves the keys Remote knows how to protect from your variables to your secrets, once, a few minutes after it finishes: the Hetzner Cloud and Cloudflare API tokens. They keep their name and may do everything they could before. All other variables stay readable, because Remote doesn't know which site they are for. A Hetzner or Cloudflare token stays readable too if `setup.sh` calls that site directly, or if the project already sets the tool's address variable. If a project has two tokens for the same service, only the one its tool reads moves.
+Upgrading leaves existing variables readable by agents. The **Review your variables** notice links to projects where you can manage secrets and where older variables remain. **Dismiss** hides the notice for your account across devices.
 
-Agents could read the moved keys before, so replace them. The sidebar lists them under **Replace your keys**:
+Leave ordinary settings under **Variables**. For each API credential you want to protect, follow these steps.
 
-1. Create a new key at the site.
-2. Select the project in the notice, then **edit** next to the key.
-3. Enter the new value and select **Save**.
-4. Delete the old key at the site.
+1. Create a fresh key at the site. Agents may already have seen the old one.
+2. Open the project from the notice and [add the new key under **Secrets**](#add-secrets). Use a different name so you can test it while the old variable still works.
+3. Update your scripts to use the new name and the gateway URL. Restart affected services and verify that they work.
+4. Remove the old variable and revoke the old key at the site.
 
-A key leaves the notice when you save a new value. **Don't show again** closes the notice for you only.
+If your tool requires the original name, have the replacement key ready before deleting the variable. Add the secret with that name, test it, then revoke the old key.
 
 ## Share a project
 

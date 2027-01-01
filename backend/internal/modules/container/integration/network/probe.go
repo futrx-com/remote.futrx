@@ -8,7 +8,7 @@ import (
 	corelxd "github.com/futrx-com/remote.futrx.com/internal/core/lxd"
 )
 
-// Probe tells where a container is on the network and what it reaches.
+// Probe tells where a container is on the network.
 type Probe struct {
 	runner corelxd.Runner
 }
@@ -50,19 +50,4 @@ func (p *Probe) Addresses(ctx context.Context, containerName string) ([]string, 
 		}
 	}
 	return addresses, nil
-}
-
-// Request has the running container send a GET to url. The container's own
-// curl does it, so its output is ignored and never kept whole. An error does
-// not repeat url, which may be private.
-func (p *Probe) Request(ctx context.Context, containerName, url string) error {
-	if !p.runner.Available() {
-		return corelxd.ErrUnavailable
-	}
-	_, err := corelxd.RunWithTimeout(corelxd.WithCaptureLimit(ctx, requestOutputLimit), p.runner, requestTimeout,
-		"exec", containerName, "--", "curl", "--silent", "--output", "/dev/null", "--max-time", "10", url)
-	if err != nil {
-		return fmt.Errorf("send a request from %s: %w", containerName, err)
-	}
-	return nil
 }

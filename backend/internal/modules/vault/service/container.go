@@ -18,8 +18,6 @@ type containers struct {
 
 	mu    sync.Mutex
 	known map[vault.ProjectID]*containerAddresses
-	// reached holds the projects whose container's request has arrived here.
-	reached map[vault.ProjectID]bool
 }
 
 // containerAddresses are one container's network addresses. Its lock is held
@@ -65,24 +63,9 @@ func (c *containers) owns(ctx context.Context, id vault.ProjectID, clientIP stri
 	return slices.Contains(container.addresses, client), nil
 }
 
-// arrived records that a request came from the project's own container.
-func (c *containers) arrived(id vault.ProjectID) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.reached[id] = true
-}
-
-// hasArrived reports whether one ever did since the server started.
-func (c *containers) hasArrived(id vault.ProjectID) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.reached[id]
-}
-
 // forget drops what is known about a deleted project's container.
 func (c *containers) forget(id vault.ProjectID) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.known, id)
-	delete(c.reached, id)
 }

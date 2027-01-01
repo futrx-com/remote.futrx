@@ -3,7 +3,6 @@ package main
 import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/integration/upstream"
 	vaultservice "github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
@@ -19,7 +18,6 @@ func newVault(deps serviceDependencies, projects *projectservice.Service, permis
 		Authorizer: permissions,
 		Upstream:   upstream.New(),
 		BaseURL:    deps.AuthBaseURL,
-		ReadSetup:  hostfs.ReadWorkspaceSetup,
 		Audit:      audit,
 	})
 }
