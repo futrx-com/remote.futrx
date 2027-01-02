@@ -4,7 +4,7 @@
   },
   "chat": {
     "screen": {
-      "platforms": ["web"],
+      "platforms": ["web", "desktop"],
       "imports": ["ChatContainer", "ChatSkeleton", "NoChatSelected"]
     }
   },

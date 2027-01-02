@@ -69,7 +69,7 @@ flowchart TB
   pages --> moduleHooks["Module hooks<br/>read state, run operations"]
 ```
 
-- Give every top-level page area a folder under `src/screens/`, with a subdirectory under `ui/` for each supported platform. Name parent screens `screen.tsx`, as in `screens/chat/ui/web/screen.tsx`. Group settings routes under `screens/settings/ui/<platform>/`.
+- Give every top-level page area a folder under `src/screens/`, with a subdirectory under `ui/` for each platform implementation. The desktop workspace uses the web implementations. Name parent screens `screen.tsx`, as in `screens/chat/ui/web/screen.tsx`. Group settings routes under `screens/settings/ui/<platform>/`.
 - Keep pages focused on route parameters, layout, and choosing which module UI to render. Use module hooks to read state and invoke feature operations.
 - Add or update the route and its lazy import in `src/router.web.tsx` when you add or move a page. Keep feature UI and business logic in the owning module.
 - Web route entry points are `screen.tsx` files and files that export a component whose name ends in `Page`. Register them as lazy route components in the web router.
@@ -141,7 +141,7 @@ Shared core layers never import feature modules. A module uses another module th
 
 ## UI trees
 
-The ui tree is the design every platform builds its screens from. It is written by hand in [`ui/tree/`](ui/tree/), and every platform follows it. The desktop app shows the server's web UI, so it builds only the entries that name `desktop`. When the design changes, change the tree first, then make each platform match it.
+The UI tree is the design every platform builds its screens from. It is written by hand in [`ui/tree/`](ui/tree/), and every platform follows it. Desktop opens the web workspace after connecting, so the workspace screens and components list both `web` and `desktop`. When the design changes, change the tree first, then make each platform match it.
 
 ```sh
 npm run check:ui
@@ -167,15 +167,18 @@ The tree is three JSON files, laid out like `src/`:
 
 An entry's place in the tree names its file, without the platform folder or suffix and without `.tsx`, so one entry covers every platform. `screens.json › settings › audit` is `screens/settings/ui/<platform>/audit.tsx`, `modules.json › chat › composer/AttachButton` is `modules/chat/ui/<platform>/composer/AttachButton.tsx`, and `core.json › layouts › chat/ChatComposer` is `core/layouts/chat/ChatComposer.<platform>.tsx`.
 
-An entry has two optional fields:
+Both `platforms` and `imports` are optional.
 
+- `platforms` lists the supported platforms when only some use the entry. Write `["web", "desktop"]` for UI shared by the browser and the desktop workspace. Omit `platforms` when all three platforms use the entry. Write `["web"]` for browser-only UI outside the desktop app's import graph.
 - `imports` names the components the file imports, in any order. A component's name is the last part of its key, such as `AttachButton`, and is unique across `modules.json` and `core.json`.
-- `platforms` marks an entry that only some platforms have. An entry without it is shared, and web and mobile must both have it. Desktop has only the entries that list it.
 
 ```json
 {
-  "settings": {
-    "audit": { "imports": ["AuditLogSettings", "SettingsNotice"] }
+  "chat": {
+    "screen": {
+      "platforms": ["web", "desktop"],
+      "imports": ["ChatContainer", "ChatSkeleton", "NoChatSelected"]
+    }
   },
   "auth": {
     "Welcome": { "platforms": ["mobile"] }
@@ -187,13 +190,15 @@ List a component once, under the folder its file is in, even when several compon
 
 To add a screen or component, add its entry and name it in its parent's `imports`. The check then asks for its file on every platform it belongs on. To move or rename a file, move or rename its entry and update every `imports` that names it.
 
-The check first reads the tree and fails on an unknown field, a repeated component name, a name in `imports` that is not in the tree, or a component that nothing imports. Then, for each platform, it fails when:
+The check first reads the tree and fails on an unknown field, an invalid or redundant `platforms` list, a repeated component name, a name in `imports` that is not in the tree, or a component that nothing imports. Then, for each platform, it fails when:
 
 - a screen the platform should have has no file, or the platform has a screen file the tree does not give it;
 - a component reached from the platform's screens through `imports` has no file;
 - a file does not import exactly the components its entry lists for the platform;
 - the platform has a file for an entry that `platforms` gives only to other platforms;
 - a `.tsx` file is empty: it only imports or re-exports another file (`export { default } from "…"`) and renders nothing itself. Write the component out, or delete the file.
+
+For desktop, the checker follows imports from the Tauri connection flow and the web workspace. It flags entries missing their `desktop` label and entries that claim desktop support without a reachable file. A web file reached by the desktop workspace satisfies both platforms.
 
 It checks web, mobile and desktop. Add `-- --platform web` to check one platform. Run the check beside `npm run check:architecture` after editing any screen, UI component or the tree.
 

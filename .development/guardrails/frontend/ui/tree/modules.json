@@ -25,7 +25,7 @@
         "DeveloperMode"
       ]
     },
-    "DeveloperMode": { "platforms": ["web"] },
+    "DeveloperMode": { "platforms": ["web", "desktop"] },
     "ExtensionSlot": {},
     "InstalledApplications": {
       "imports": ["ExtensionSlot", "AppIcon", "IconButton"]

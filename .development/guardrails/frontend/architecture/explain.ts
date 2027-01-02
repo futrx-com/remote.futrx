@@ -252,7 +252,7 @@ const ENTRIES: Entry[] = [
       /^module layout: (\S+) belongs in src\/screens\/[^/]+\/ui\/(web|mobile)\/$/,
     section: "Entry points and pages",
     quote:
-      "Give every top-level page area a folder under `src/screens/`, with a subdirectory under `ui/` for each supported platform.",
+      "Give every top-level page area a folder under `src/screens/`, with a subdirectory under `ui/` for each platform implementation.",
     explain: ([, path]) => ({
       title: `Pages inside a module: \`${path}\``,
       why: "Route screens are grouped by feature under `src/screens/`.",

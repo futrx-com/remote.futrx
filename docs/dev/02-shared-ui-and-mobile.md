@@ -1,17 +1,15 @@
-# Shared UI across web and mobile
+# UI across web, desktop and mobile
 
 Read this before you change a screen or a UI component. It explains the goal the frontend is moving toward, how the checks enforce it, and where the work stands, so you can continue without asking.
 
 ## The goal
 
-Every screen and component should exist on every platform. The hand-written UI tree in [`.development/guardrails/frontend/ui/tree/`](../../.development/guardrails/frontend/ui/tree/) is the source of truth for this. An entry in the tree with no `platforms` field is shared, and the check requires a file for it on web and mobile. An entry carries `platforms` only when a platform really lacks the feature.
-
-When asked to make something "shared", remove its `platforms` field from the tree, then write the missing platform files until `npm run check:ui` passes. A screen or component that is only on some platforms needs a reason. Do not add a `platforms` field to avoid writing a file.
+Every screen and component should exist on every platform. The hand-written UI tree in [`.development/guardrails/frontend/ui/tree/`](../../.development/guardrails/frontend/ui/tree/) uses all three platforms by default. Omit `platforms` for entries shared by web, mobile and desktop. Use `["web", "desktop"]` for entries shared only by the browser and desktop workspace and `["web"]` for browser-only entries.
 
 ## The rules in practice
 
 - **The tree comes first.** Edit the tree only when the design changes. When the check fails and the design has not changed, fix the code. The full format is in [Frontend guardrails](../../.development/guardrails/frontend/README.md#ui-trees).
-- **"Shared" means every platform has the component, not one file.** UI files live in `ui/web/`, `ui/mobile/` and `ui/desktop/` folders, and a file may not just re-export another platform's file. Hooks, services, models and constants are the shared layer. Put logic there and keep each platform's UI thin.
+- **Keep UI with its implementation.** Desktop reuses `ui/web/` for the workspace and uses `ui/desktop/` for its native connection flow. Mobile implementations live in `ui/mobile/`. Put shared logic in hooks, services, models and constants.
 - **A file imports exactly the components its tree entry lists.** An extra component import fails the check, and so does a missing one. Mobile's `Dom.tsx`, `Ico.tsx` and `icons.tsx` do not count as components. `Controls.tsx` does count: import it only where the tree lists `Controls`. Elsewhere, import icons straight from `@/core/ui/mobile/icons` and the theme from `@/core/hooks/useMobileTheme.mobile`.
 - **UI reaches services and state through hooks.** If a mobile component needs a service function, wrap it in a hook, as [`useSkillCommands`](../../frontend/src/modules/chat/hooks/useSkillCommands.ts) does. `npm run check:architecture` rejects the direct import.
 
@@ -36,11 +34,12 @@ npm run check:ui
 npm run check:architecture
 npm run typecheck:mobile
 npm run typecheck:web
+npm run typecheck:desktop
 npm run lint
 npm test
 ```
 
-`check:ui` covers web, mobile and desktop. Desktop has only the entries that name it, because its app shows the web UI. See the [desktop app](03-desktop-app.md).
+`check:ui` covers web, mobile and desktop. Desktop coverage comes from both the app's connection flow and the workspace it opens. See the [desktop app](03-desktop-app.md).
 
 ## Seeing it in a browser
 
@@ -55,10 +54,10 @@ The preview is at `https://<slug>--8081.dev.<installation-host>/`, where `<slug>
 
 ## Where it stands
 
-Both platforms pass `npm run check:ui` with these entries in the tree:
+The UI tree covers these implementations.
 
-- **Shared:** every component in `modules.json` that used to be marked `["web"]`, which includes the whole chat composer, `AppUpdates`, `AccountSelection` and `HarnessRunSettings`. The mobile composer lives in `modules/chat/ui/mobile/composer/` and is assembled by `core/layouts/chat/ChatComposer.mobile.tsx`.
-- **Still platform-limited:** `ThreadHeader`, `WorkspaceActions` and `chat/screen` are `["web"]`; mobile gets its chat through `workspace/Workspace` instead. Mobile-only entries are `Controls`, `Workspace`, `AppDrawer`, `ProjectTools`, `Transcript`, `FindResults`, `RunMotion`, `Welcome`, the auth `screen`, and nothing in the workspace sidebar. The sidebar is shared: `ChatRow`, `RowMenu`, `ChatStatusIndicators`, `ProjectGroup`, `SearchBar`, `FilterPanel` (with its `FilterSection`, `MultiSelectList`, `DateRangeControl` and `ActiveFilterChips`), `SidebarSearchResults`, `SearchResultRow`, `SidebarMessageResults`, `SidebarEmptyState`, `SidebarSkeleton`, `RecentChats`, `AccountMenu` and `UpdateNotice`. `Sidebar` is shared too. Both platforms import the same components, including `WorkspaceNavigationRail`: web and desktop draw the collapsed icon column, and mobile's file renders nothing because a phone's sidebar is a drawer with no collapsed state (the same way mobile's `ExtensionSlot` renders nothing).
+- Web and desktop share `WorkspaceActions` and `chat/screen`. Mobile gets chat through `workspace/Workspace`. Mobile-only entries include `Controls`, `AppDrawer`, `ProjectTools`, `Transcript`, `FindResults`, `RunMotion`, `Welcome` and the auth `screen`.
+- All three platforms have the sidebar, `ThreadHeader`, the composer, `AppUpdates`, `AccountSelection` and `HarnessRunSettings`. The mobile composer lives in `modules/chat/ui/mobile/composer/` and is assembled by `core/layouts/chat/ChatComposer.mobile.tsx`. Web and desktop use `WorkspaceNavigationRail` for the collapsed icon column. Mobile opens the sidebar as a drawer.
 
 ## What is still platform-specific
 
