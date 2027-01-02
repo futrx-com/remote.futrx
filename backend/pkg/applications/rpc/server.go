@@ -48,7 +48,11 @@ func (s *server) Handle(args HandleArgs, reply *HandleReply) error {
 		}
 		client := rpc.NewClient(conn)
 		defer client.Close()
-		args.Request = args.Request.WithMail(&mailClient{client: client})
+		mail := &mailClient{client: client}
+		args.Request = args.Request.WithMail(mail)
+		if args.Secrets {
+			args.Request = args.Request.WithSecrets(&secretsClient{client: client, broker: s.broker, mail: mail})
+		}
 	}
 	response, err := recovered(func() (applications.Response, error) {
 		return s.impl.Handle(args.Request)

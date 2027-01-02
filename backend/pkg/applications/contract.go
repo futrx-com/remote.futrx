@@ -144,6 +144,7 @@ type Request struct {
 	Project *ProjectDirectory   `json:"project,omitempty"`
 	Agent   *AgentContext       `json:"agent,omitempty"`
 	mail    Mail
+	secrets Secrets
 }
 
 // Response is what the host turns back into an HTTP response. A zero Status is

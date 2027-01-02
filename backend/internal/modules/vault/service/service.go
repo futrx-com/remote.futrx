@@ -1,11 +1,13 @@
 package service
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"maps"
 	"net"
@@ -531,6 +533,12 @@ func (s *Service) send(ctx context.Context, call *call, request Request) (Respon
 	if err := s.checkContainer(ctx, call.projectID, request.ClientIP); err != nil {
 		return Response{}, err
 	}
+	return s.forwardHTTP(ctx, call, request)
+}
+
+// forwardHTTP authenticates and filters one request after the caller has been
+// verified through the project gateway or the installed application's grant.
+func (s *Service) forwardHTTP(ctx context.Context, call *call, request Request) (Response, error) {
 	if call.key == "" {
 		return Response{}, vault.ErrNotFound
 	}
@@ -569,7 +577,11 @@ func (s *Service) send(ctx context.Context, call *call, request Request) (Respon
 	if err != nil {
 		return Response{}, fmt.Errorf("%w: %s", vault.ErrUpstream, redactor.text(err.Error()))
 	}
-	answer, err := response.forAgent(redactor, secret.Secret, &requested, s.address(call.token, call.key))
+	address := ""
+	if call.token != "" {
+		address = s.address(call.token, call.key)
+	}
+	answer, err := response.forAgent(redactor, secret.Secret, &requested, address)
 	if err != nil {
 		_ = response.Body.Close()
 	}
@@ -706,6 +718,11 @@ func (s *Service) Stream(ctx context.Context, token, key, ip string, upgrade fun
 	if err = s.checkContainer(ctx, id, ip); err != nil {
 		return err
 	}
+	return s.stream(ctx, token, id, key, "", upgrade)
+}
+
+// stream uses the same protected handshake and revocation path for both entry points.
+func (s *Service) stream(ctx context.Context, token string, id project.ID, key, app string, upgrade func() (net.Conn, error)) error {
 	ctx, call := s.calls.begin(ctx, token, id, key)
 	defer s.calls.end(call)
 	login, value, err := s.repo.Reveal(ctx, id, key)
@@ -726,9 +743,92 @@ func (s *Service) Stream(ctx context.Context, token, key, ip string, upgrade fun
 	stop := context.AfterFunc(ctx, func() { client.Close() })
 	defer stop()
 	err = s.deps.Streams.Serve(ctx, client, login, value)
-	s.auditUse(ctx, id, login, "connect", "", err)
+	s.auditUse(ctx, id, login, "connect", app, err)
 	// HTTP has switched protocols. Never write an HTTP error to this stream.
 	return nil
+}
+
+// applicationAllowed rechecks the signed-in actor's grant on each operation.
+// Permission to use a project app is independent of permission to edit logins.
+func (s *Service) applicationAllowed(ctx context.Context, id project.ID, app, action string) bool {
+	actor, ok := coreaccess.ActorFromContext(ctx)
+	return ctx.Err() == nil && ok && !actor.IsSystem() && actor.Email != "" &&
+		project.ValidID(id) && app != "" && s.deps.Authorizer != nil &&
+		s.deps.Authorizer.Require(ctx, coreaccess.Check{
+			Permission: applicationsservice.PermissionKey(app, action),
+			Scope:      coreaccess.ProjectScope(string(id)),
+		}) == nil
+}
+
+// ApplicationList lists usable names without management data or gateway URLs.
+func (s *Service) ApplicationList(ctx context.Context, projectID, app string) ([]api.SecretInfo, error) {
+	id := project.ID(projectID)
+	if !s.applicationAllowed(ctx, id, app, applications.ReservedActionProjectUse) {
+		return nil, api.ErrSecretUnavailable
+	}
+	list, err := s.repo.List(ctx, id)
+	if err != nil {
+		return nil, api.ErrSecretUnavailable
+	}
+	out := make([]api.SecretInfo, 0, len(list))
+	for _, login := range list {
+		info := api.SecretInfo{Key: login.Key, Protocol: login.Protocol, Username: login.Username, Database: login.Database, Revision: login.Revision}
+		if login.Protocol == "" {
+			info.Protocol, info.Placeholder = "http", login.Placeholder()
+		}
+		out = append(out, info)
+	}
+	return out, nil
+}
+
+// ApplicationHTTP uses the same site, substitution and response filtering as
+// the container gateway. Never return provider errors or partial responses.
+func (s *Service) ApplicationHTTP(ctx context.Context, projectID, app string, in api.SecretHTTPRequest) (out api.SecretHTTPResponse, err error) {
+	id := project.ID(projectID)
+	if !s.applicationAllowed(ctx, id, app, applications.ReservedActionProjectUse) ||
+		s.deps.Upstream == nil || !vault.ValidVariable(in.Key) || in.Method == "" || len(in.Body) > vault.ApplicationBodyLimit {
+		return out, api.ErrSecretUnavailable
+	}
+	ctx, call := s.calls.begin(ctx, "", id, in.Key)
+	defer s.calls.end(call)
+	defer func() { s.auditUse(ctx, id, vault.Secret{Key: in.Key}, "request", app, err) }()
+	response, err := s.forwardHTTP(ctx, call, Request{
+		Method: in.Method, Path: in.Path, RawQuery: in.RawQuery, Header: in.Header,
+		Body: io.NopCloser(bytes.NewReader(in.Body)), ContentLength: int64(len(in.Body)),
+	})
+	if err != nil {
+		return out, api.ErrSecretUnavailable
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(response.Body, vault.ApplicationBodyLimit+1))
+	if err != nil || len(body) > vault.ApplicationBodyLimit || ctx.Err() != nil {
+		return out, api.ErrSecretUnavailable
+	}
+	return api.SecretHTTPResponse{Status: response.Status, Header: response.Header, Body: body}, nil
+}
+
+// ApplicationDial gives the app just the client end of the vault's local
+// protocol handshake. The saved login never crosses the connection.
+func (s *Service) ApplicationDial(ctx context.Context, projectID, app, key string) (net.Conn, error) {
+	id := project.ID(projectID)
+	if !s.applicationAllowed(ctx, id, app, applications.ReservedActionProjectUse) ||
+		s.deps.Streams == nil || !vault.ValidVariable(key) {
+		return nil, api.ErrSecretUnavailable
+	}
+	ready := make(chan net.Conn, 1)
+	go func() {
+		defer close(ready)
+		_ = s.stream(ctx, "", id, key, app, func() (net.Conn, error) {
+			client, server := net.Pipe()
+			ready <- client
+			return server, nil
+		})
+	}()
+	conn := <-ready
+	if conn == nil {
+		return nil, api.ErrSecretUnavailable
+	}
+	return conn, nil
 }
 
 // ApplicationMail is called only by the host with its authenticated application,
@@ -736,19 +836,8 @@ func (s *Service) Stream(ctx context.Context, token, key, ip string, upgrade fun
 func (s *Service) ApplicationMail(ctx context.Context, projectID, appID string, in api.MailRequest) (api.MailResult, error) {
 	id := project.ID(projectID)
 	var result api.MailResult
-	actor, ok := coreaccess.ActorFromContext(ctx)
-	if !ok || actor.IsSystem() || actor.Email == "" || !project.ValidID(id) || appID == "" || s.deps.Mail == nil || s.deps.Authorizer == nil {
-		return result, api.ErrMailUnavailable
-	}
-	// A member can use a project app without managing the project's secrets.
-	// Recheck its grants on each callback, including after a permission change.
-	allowed := func(action string) bool {
-		return s.deps.Authorizer.Require(ctx, coreaccess.Check{
-			Permission: applicationsservice.PermissionKey(appID, action),
-			Scope:      coreaccess.ProjectScope(projectID),
-		}) == nil
-	}
-	if !allowed(applications.ReservedActionProjectUse) || in.Action == "send" && !allowed("send") {
+	if s.deps.Mail == nil || !s.applicationAllowed(ctx, id, appID, applications.ReservedActionProjectUse) ||
+		in.Action == "send" && !s.applicationAllowed(ctx, id, appID, "send") {
 		return result, api.ErrMailUnavailable
 	}
 	if in.Action == "accounts" {
@@ -771,7 +860,7 @@ func (s *Service) ApplicationMail(ctx context.Context, projectID, appID string, 
 	}
 	switch in.Action {
 	case "archive", "trash":
-		if login.Protocol == "smtp" || !allowed("organize") || !s.calls.countChange(id) {
+		if login.Protocol == "smtp" || !s.applicationAllowed(ctx, id, appID, "organize") || !s.calls.countChange(id) {
 			return result, api.ErrMailUnavailable
 		}
 	case "list", "thread", "message":
@@ -803,8 +892,12 @@ func (s *Service) auditUse(ctx context.Context, id project.ID, login vault.Secre
 	if action == "send" && login.Protocol == "email" {
 		port = login.SMTPPort
 	}
+	site, protocol := fmt.Sprintf("%s:%d", login.Host, port), login.Protocol
+	if protocol == "" {
+		site, protocol = login.BaseURL, "http"
+	}
 	meta := coreaudit.Meta{
-		"key": login.Key, "site": fmt.Sprintf("%s:%d", login.Host, port), "protocol": login.Protocol, "operation": action,
+		"key": login.Key, "site": site, "protocol": protocol, "operation": action,
 	}
 	if appID != "" {
 		meta["appId"] = appID

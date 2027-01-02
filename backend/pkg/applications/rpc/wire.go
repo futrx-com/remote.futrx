@@ -25,6 +25,9 @@ type HandleArgs struct {
 	Request applications.Request
 	// MailBrokerID identifies the callback stream for this Handle call.
 	MailBrokerID uint32
+	// Secrets extends the same request-scoped channel for new SDKs. Old
+	// binaries continue to use only the Plugin.Do mail method.
+	Secrets bool
 }
 
 type HandleReply struct {

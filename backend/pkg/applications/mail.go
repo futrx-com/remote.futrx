@@ -30,7 +30,7 @@ func (r Request) Mail() Mail { return r.mail }
 // WithMail returns a copy with a request-scoped capability for the host
 // transport or a backend test. The capability is never serialized.
 func (r Request) WithMail(mail Mail) Request {
-	r.mail = mail
+	r.secrets, r.mail = nil, mail
 	return r
 }
 

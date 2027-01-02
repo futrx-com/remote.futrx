@@ -22,6 +22,12 @@ client handshake, dials the pinned SSH host or verified TLS database and
 authenticates using the saved identity. The project gets no signing socket.
 Project deletion, rotation and the session deadline cancel the stream.
 
+The [project secrets SDK](../../../../docs/dev/installable-applications/04-backends.md#project-secrets)
+binds to an authenticated project installation. Each call checks the app's
+`project-use` permission. HTTP requests share the gateway substitution and
+redaction code. Streams share the protocol handshake and cancellation on
+rotation. Only the container gateway accepts a signed gateway URL.
+
 Mail logins have no project variables. The [application callback](../../../../docs/dev/installable-applications/04-backends.md)
 uses the installation’s project and application ID. The service checks the
 actor’s app permissions on each call and checks the account revision on each

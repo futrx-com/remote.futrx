@@ -21,8 +21,8 @@ type mailServer struct {
 	mail applications.Mail
 }
 
-// serveMail closes the stream on return even if the child retained its end.
-func serveMail(ctx context.Context, broker streamBroker, id uint32, mail applications.Mail) {
+// serveSecrets closes the stream on return even if the child retained its end.
+func serveSecrets(ctx context.Context, broker streamBroker, id uint32, mail applications.Mail, secrets applications.Secrets) {
 	conn, err := broker.Accept(id)
 	if err != nil {
 		return
@@ -31,6 +31,11 @@ func serveMail(ctx context.Context, broker streamBroker, id uint32, mail applica
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
 	server := rpc.NewServer()
+	if secrets != nil {
+		if err := server.RegisterName("Secrets", &secretsServer{ctx: ctx, broker: broker, secrets: secrets}); err != nil {
+			return
+		}
+	}
 	if err := server.RegisterName("Plugin", &mailServer{ctx: ctx, mail: mail}); err == nil {
 		server.ServeConn(conn)
 	}

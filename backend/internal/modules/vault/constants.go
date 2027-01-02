@@ -10,6 +10,8 @@ const (
 	NoticeRoute = "/api/vault/variable-review"
 	// RetryInterval is the time between container refresh attempts.
 	RetryInterval = 15 * time.Minute
+	// ApplicationBodyLimit bounds each side of a buffered SDK HTTP exchange.
+	ApplicationBodyLimit = 8 << 20
 	// RequestBodyLimit bounds the body that saves a protected secret.
 	RequestBodyLimit = 256 << 10
 

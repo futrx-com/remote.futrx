@@ -137,6 +137,8 @@ const (
 	CollectionRoute = "/api/applications"
 	// ResourceRoute prefixes every other global route.
 	ResourceRoute = "/api/applications/"
+	// AppBackendRoute names the host backend at the packaged application's own origin.
+	AppBackendRoute = "/_remote/backend"
 	// LaunchRoute redirects to a project application's web origin.
 	LaunchRoute = "/apps/"
 	// AgentRoute is where agent tools call application backends.

@@ -54,7 +54,8 @@ func (c *Client) Handle(request applications.Request) (applications.Response, er
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		args.MailBrokerID = broker.NextId()
-		go serveMail(ctx, broker, args.MailBrokerID, mail)
+		args.Secrets = request.Secrets() != nil
+		go serveSecrets(ctx, broker, args.MailBrokerID, mail, request.Secrets())
 	}
 	var reply HandleReply
 	if err := c.client.Call("Plugin.Handle", args, &reply); err != nil {

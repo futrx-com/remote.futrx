@@ -33,6 +33,7 @@ const hostTestBackendSource = `package main
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -59,6 +60,23 @@ func (b *backend) Init(instance applications.Instance) error {
 
 func (b *backend) Handle(request applications.Request) (applications.Response, error) {
 	switch request.Path {
+	case "secrets":
+		ctx := context.Background()
+		vault := request.Secrets()
+		if vault == nil { return applications.Text(403, "no grant"), nil }
+		items, err := vault.List(ctx)
+		if err != nil || len(items) != 1 { return applications.Text(502, "list failed"), nil }
+		accounts, err := vault.Mail().Do(ctx, applications.MailRequest{Action: "accounts"})
+		if err != nil || len(accounts.Accounts) != 1 { return applications.Text(502, "mail failed"), nil }
+		site, err := vault.HTTP(ctx, applications.SecretHTTPRequest{Key:items[0].Key, Method:"GET"})
+		if err != nil { return applications.Text(502, err.Error()), nil }
+		conn, err := vault.Dial(ctx, "DATA")
+		if err != nil { return applications.Text(502, "dial failed"), nil }
+		defer conn.Close()
+		if _,err := io.WriteString(conn,"ping"); err != nil { return applications.Text(502, "write failed"), nil }
+		reply := make([]byte,4)
+		if _,err := io.ReadFull(conn,reply); err != nil { return applications.Text(502, "read failed"), nil }
+		return applications.Text(200, accounts.Accounts[0].ID+"/"+string(site.Body)+"/"+string(reply)), nil
 	case "mail":
 		if request.Mail() == nil {
 			return applications.Text(http.StatusForbidden, "missing"), nil

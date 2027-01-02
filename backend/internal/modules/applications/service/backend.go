@@ -25,6 +25,7 @@ type backendRunner struct {
 	lookups   projectLookups
 	host      BackendHost
 	mail      ApplicationMail
+	secrets   ApplicationSecrets
 	inventory *inventory
 	// permissions enforces the project-use and platform-use actions an
 	// application declares and computes the actions stamped on the caller.
@@ -98,7 +99,7 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 	defer cancel()
 
 	request = request.WithMail(nil)
-	if application.Mail {
+	if application.Mail || application.Secrets {
 		actor, ok := coreaccess.ActorFromContext(ctx)
 		if !ok || actor.IsSystem() || actor.Email != coreaccess.NormalizeEmail(caller.Email) ||
 			r.mail == nil || request.Agent != nil && (!application.AgentTools || request.Agent.Background) ||
@@ -106,7 +107,17 @@ func (r *backendRunner) call(ctx context.Context, id string, request api.Request
 			!caller.Can(applications.ReservedActionProjectUse) {
 			return api.Response{}, applications.ErrBackendAccess
 		}
-		request = request.WithMail(r.mailFor(ctx, instance, request))
+		mail := r.mailFor(ctx, instance, request)
+		request = request.WithMail(mail)
+		if application.Secrets && request.Agent == nil {
+			if r.secrets == nil {
+				return api.Response{}, applications.ErrBackendAccess
+			}
+			request = request.WithSecrets(&requestSecrets{
+				ctx: ctx, vault: r.secrets, project: instance.ProjectID, app: instance.ApplicationID,
+				post: request.Method == "POST", mail: mail,
+			})
+		}
 	}
 	request.Project = nil
 	if application.ProjectDirectory {

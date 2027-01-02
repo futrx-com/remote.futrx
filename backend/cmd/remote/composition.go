@@ -494,7 +494,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	if deps.AppRegistry != nil {
 		applicationOptions := []applicationsservice.Option{
 			applicationsservice.WithBackendHost(deps.AppBackends),
-			applicationsservice.WithApplicationMail(vaultService),
+			applicationsservice.WithApplicationSecrets(vaultService),
 			applicationsservice.WithInstallRuns(ctx),
 			applicationsservice.WithPackageCatalog(deps.AppPackages),
 			applicationsservice.WithLifecyclePublisher(deps.ApplicationLifecycle),

@@ -93,10 +93,14 @@ func validateApplication(application Application) error {
 	if err := validateApplicationPermissions(application); err != nil {
 		return err
 	}
-	if backend := application.Backend; backend != nil && backend.Mail {
+	if backend := application.Backend; backend != nil && (backend.Secrets || backend.Mail) {
 		if application.SupportsScope(applications.ScopeGlobal) ||
 			!declares(application, applications.ReservedActionProjectUse, applications.PermissionScopeProject) {
-			return fmt.Errorf("backend.mail requires a project-only application with project-use")
+			field := "backend.mail"
+			if backend.Secrets {
+				field = "backend.secrets"
+			}
+			return fmt.Errorf("%s requires a project-only application with project-use", field)
 		}
 	}
 	if !application.NeedsContainer() {

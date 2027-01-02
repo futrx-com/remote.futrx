@@ -19,6 +19,7 @@ type webTargets struct {
 // WebTarget contains only the routing identity of a running project web app.
 // Caller/project authorization belongs to the transport; secrets never leave here.
 type WebTarget struct {
+	Packaged   bool
 	Subdomain  string
 	InstanceID string
 	ProjectID  string
@@ -75,7 +76,7 @@ func (w *webTargets) of(instance applications.Instance) (WebTarget, bool) {
 	// The record says what is installed. The catalog may already hold a version
 	// that serves another address, or none.
 	if app := instance.FutrxApp; app != nil && app.Build != "" {
-		return WebTarget{Subdomain: app.Subdomain, InstanceID: instance.ID, ProjectID: instance.ProjectID, Port: app.Port}, true
+		return WebTarget{Packaged: true, Subdomain: app.Subdomain, InstanceID: instance.ID, ProjectID: instance.ProjectID, Port: app.Port}, true
 	}
 	if application.Web == nil {
 		return WebTarget{}, false

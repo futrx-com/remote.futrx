@@ -87,9 +87,53 @@ You can combine the member and chat queries. Remote selects the project from the
 
 **Validate the returned values on every write.** The client controls both the request body and query and can omit either. Reject a link if `req.Project == nil`, if the submitted ID is empty, or if no returned chat has that exact ID. Check assignments against the returned member list in the same way. An omitted query or disabled capability leaves `req.Project` nil. Lookups return no transcripts, agent sessions or account credentials.
 
+### Project secrets
+
+A Remote extension and a packaged FutrX app can share one `backend/main.go`.
+Set `"backend": {"secrets": true}` in `application.json`, use only the
+`project` scope and declare the `project-use` permission. A project member
+saves the login once in **Project settings → Secrets**. Other authorized
+apps can use that same login. Editing a login requires separate permission.
+
+Both screens call a route you implement. For example, an extension receives
+`remote` when activated. In a packaged FutrX app, import it from
+`#core/transport/request.ts` in a transport module. The call is identical.
+
+```ts
+const data = await remote.backend.call("reports/latest", { body: {} });
+```
+
+With multiple installations, pass the extension's current `instanceId`.
+On the FutrX origin, Core selects the running installation from the address
+and signed-in session. Its `/_remote/backend/` route uses the regular
+backend handler, including access checks. The browser never supplies the
+identity or a vault token. Use `remote.backend.fetch` for binary replies.
+The app's own `/api/` still goes to its container. Older packages can copy
+the current client from the template or fetch `/_remote/backend/reports/latest`
+on their own origin with the `X-Remote-Backend: 1` header.
+
+In the host's `Handle` method, `req.Secrets()` returns a capability for this
+request. Check for nil. Core binds the user, app and project, and the vault
+checks permission again for every operation. Use a fixed operation for each
+route. Never expose a general proxy, credentials or arbitrary SQL to a browser.
+
+| SDK method | Result |
+| --- | --- |
+| `List(ctx)` | Project keys, protocols and login metadata. HTTP entries include a placeholder. |
+| `HTTP(ctx, applications.SecretHTTPRequest{Key: "REPORTS", Method: "GET", Path: "/latest"})` | Filtered HTTP response from the saved site. Each body is limited to 8 MiB. Remote adds bearer authentication by default or replaces placeholders in the request. |
+| `Dial(ctx, "DATA")` | A request-scoped `net.Conn` for SSH (including SFTP), PostgreSQL or MySQL. Use the same client handshake as the [local bridge](../../../frontend/public/agent-references/vault-bridge.cjs) with the saved username and database. Close the connection before returning. |
+| `Mail().Do(ctx, applications.MailRequest{Action: "accounts"})` | Project mailboxes. The mail operations and grants below apply. |
+
+HTTP and Dial require an interactive POST to the app handler, even for an
+upstream GET. A handler timeout ends the session. A login change ends
+active operations using it. Agent turns retain only the mail operations
+described below. Existing environment placeholders and container gateway
+addresses continue to work. A standalone preview has no installed host.
+
 ### Protected mail
 
-Set `backend.mail` to `true`, use only the `project` scope and declare a
+For mailbox access alone, set `backend.mail` to `true`. This remains a
+narrower option for existing packages. Use only the `project` scope and declare a
 `project-use` [permission](05-agents-and-events.md#permissions). In **Project settings → Secrets → Add secret**,
 a secret manager saves an Email, IMAP or SMTP login once for the project.
 

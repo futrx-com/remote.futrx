@@ -47,10 +47,11 @@ type portBody struct {
 // New builds the handler. svc may be nil when the server has no container
 // runtime; routes then report the module unavailable.
 func New(svc *service.Service) *Handler {
-	web := &webGateway{service: svc}
+	backend := &backendProxy{service: svc}
+	web := &webGateway{service: svc, backend: backend}
 	return &Handler{
 		service: svc,
-		backend: &backendProxy{service: svc},
+		backend: backend,
 		ui:      &uiRoutes{service: svc},
 		socket:  &socketRelay{service: svc, web: web},
 		web:     web,
