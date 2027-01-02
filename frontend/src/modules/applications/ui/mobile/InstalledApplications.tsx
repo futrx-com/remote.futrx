@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ScrollView } from "react-native";
+import { Linking, ScrollView } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import type {
   AppApplication,
@@ -31,6 +31,8 @@ export function InstalledRow({
     hasContainer,
     hasPortBinding,
     hasAssignedConnection,
+    hasFutrxApp,
+    instanceProblem,
     instanceLifecycleAction,
     pendingUpgradeVersion,
     uninstallConsequence,
@@ -71,6 +73,9 @@ export function InstalledRow({
   const connectionAssigned = hasAssignedConnection(instance, application);
   const lifecycleAction = instanceLifecycleAction(instance.status);
   const pendingUpgrade = pendingUpgradeVersion(instance, application);
+  const problem = instanceProblem(instance);
+  const stop = () => void run(() => controller.stop(instance.id));
+  const { launchUrl } = instance;
 
   const remove = async () => {
     await confirm({
@@ -118,6 +123,20 @@ export function InstalledRow({
           </Span>
         )}
         <Div className="ml-auto flex flex-wrap items-center gap-1">
+          {!!launchUrl && (
+            <Button
+              onClick={() => void run(() => Linking.openURL(launchUrl))}
+              className="h-7 flex-row items-center gap-1.5 rounded-md border border-accent-blue/40 px-2.5"
+            >
+              <Ico
+                name="ExternalLink"
+                className="h-3.5 w-3.5 text-accent-blue"
+              />
+              <Span className="text-[12px] font-medium text-accent-blue">
+                Open app
+              </Span>
+            </Button>
+          )}
           <ExtensionSlot
             name={EXTENSION_SLOTS.applicationCardActions}
             scope={controller.scope}
@@ -128,7 +147,7 @@ export function InstalledRow({
             <IconButton
               label="Stop"
               title="Stop"
-              onClick={() => void run(() => controller.stop(instance.id))}
+              onClick={stop}
               disabled={busy}
             >
               <Ico name="Square" className="h-3.5 w-3.5" />
@@ -218,25 +237,52 @@ export function InstalledRow({
         <ConnectionDetails instance={instance} controller={controller} />
       )}
 
-      {!!instance.error && instance.status === "error" && (
-        <InstanceError message={instance.error} />
+      {hasFutrxApp(instance) && (
+        <AppLog instance={instance} controller={controller} />
+      )}
+
+      {!!instance.error && !!problem && (
+        <InstanceError
+          summary={problem.message}
+          message={instance.error}
+          onRetryStop={problem.retryStop ? stop : undefined}
+          busy={busy}
+        />
       )}
       {!!err && <Span className="text-[11.5px] text-accent-red">{err}</Span>}
     </Div>
   );
 }
 
-function InstanceError({ message }: { message: string }) {
+function InstanceError({
+  summary,
+  message,
+  onRetryStop,
+  busy,
+}: {
+  summary: string;
+  message: string;
+  onRetryStop?: () => void;
+  busy: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Div
       accessibilityRole="alert"
       className="rounded-md border border-accent-red/25 bg-accent-red/[0.06] px-2.5 py-2"
     >
-      <Span className="text-[11.5px] text-accent-red">
-        This attempt failed. Retry the installation or uninstall the failed
-        attempt.
-      </Span>
+      <Span className="text-[11.5px] text-accent-red">{summary}</Span>
+      {!!onRetryStop && (
+        <Button
+          onClick={onRetryStop}
+          disabled={busy}
+          className="mt-1.5 h-7 self-start rounded-md border border-accent-red/40 px-2.5"
+        >
+          <Span className="text-[12px] font-medium text-accent-red">
+            {busy ? "Stopping…" : "Retry stop"}
+          </Span>
+        </Button>
+      )}
       <Button
         onClick={() => setOpen((current) => !current)}
         accessibilityState={{ expanded: open }}
@@ -251,6 +297,61 @@ function InstanceError({ message }: { message: string }) {
         >
           <Span className="font-mono text-[11px] text-accent-red">
             {message}
+          </Span>
+        </ScrollView>
+      )}
+    </Div>
+  );
+}
+
+// AppLog shows the newest log lines of a FutrX app's server on demand.
+function AppLog({
+  instance,
+  controller,
+}: {
+  instance: AppInstance;
+  controller: ApplicationsController;
+}) {
+  const [logs, setLogs] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    setErr(null);
+    try {
+      setLogs(await controller.logs(instance.id));
+    } catch (error) {
+      setErr((error as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Div className="space-y-1.5">
+      <Button
+        onClick={() => (logs === null ? void load() : setLogs(null))}
+        disabled={loading}
+        className="inline-flex items-center gap-1 text-[11.5px] text-ink-300"
+      >
+        <Ico name="FileText" className="h-3.5 w-3.5" />
+        <Span>
+          {loading
+            ? "Loading log…"
+            : logs === null
+              ? "App log"
+              : "Hide app log"}
+        </Span>
+      </Button>
+      {!!err && <Span className="text-[11.5px] text-accent-red">{err}</Span>}
+      {logs !== null && (
+        <ScrollView
+          className="max-h-64 rounded-md border border-line bg-inset p-2.5"
+          nestedScrollEnabled
+        >
+          <Span className="font-mono text-[11px] text-ink-200">
+            {logs.trim() || "The log is empty."}
           </Span>
         </ScrollView>
       )}

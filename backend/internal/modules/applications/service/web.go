@@ -64,12 +64,20 @@ func (w *webTargets) instance(ctx context.Context, instanceID string) (WebTarget
 	return target, ok, nil
 }
 
-// of returns the web target of a running project installation whose
-// application declares a web service.
+// of returns the web target of a running project installation that has a
+// FutrX app or whose application declares a web service.
 func (w *webTargets) of(instance applications.Instance) (WebTarget, bool) {
 	application, ok := w.registry.Get(instance.ApplicationID)
-	if !ok || application.Web == nil || instance.Scope != applications.ScopeProject ||
+	if !ok || instance.Scope != applications.ScopeProject ||
 		instance.ProjectID == "" || instance.Status != applications.StatusRunning {
+		return WebTarget{}, false
+	}
+	// The record says what is installed. The catalog may already hold a version
+	// that serves another address, or none.
+	if app := instance.FutrxApp; app != nil && app.Build != "" {
+		return WebTarget{Subdomain: app.Subdomain, InstanceID: instance.ID, ProjectID: instance.ProjectID, Port: app.Port}, true
+	}
+	if application.Web == nil {
 		return WebTarget{}, false
 	}
 	return WebTarget{Subdomain: application.Web.Subdomain, InstanceID: instance.ID, ProjectID: instance.ProjectID, Port: application.Web.Port}, true

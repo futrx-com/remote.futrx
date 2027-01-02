@@ -59,7 +59,8 @@ A project app with a web service and a backend:
 | `port` | object | `internal` container port, `defaultExternal` host port, `protocol` (`tcp` or `udp`), `bindAddress` (default `127.0.0.1`). |
 | `healthcheck` | object | `command` that reports readiness. |
 | `connection` | object | Maps `env` keys to the connection details shown. |
-| `web` | object | [Web route](#web-routes) for the service. |
+| `futrxApp` | object | [Ships a web app](#futrx-apps) built from the FutrX app template. Use `{}`. |
+| `web` | object | [Web route](#web-routes) for a service you run yourself. |
 | `socket` | object | `port` that receives browser WebSockets through Remote. |
 | `ui` | object | Overrides `entry`, `styles` and `views`. Defaults: `scripts/main.js`, `style/*.css`, `views/*.html`. |
 | `backend` | object | [Backend options](#backend-options). |
@@ -76,9 +77,10 @@ Remote infers what an app does from its files:
 - `backend/container/`: installs its commands in the container's `/usr/local/bin`.
 - `infra/install.sh` or `service`: provisions the container.
 - `port.internal`: forwards a host port.
+- `futrx-app/` with `"futrxApp": {}`: runs a web app for each project copy.
 - `skills/<name>/SKILL.md`: publishes the skill to the project. The manifest doesn't list skills.
 
-A published app needs a program: a host backend or a container command.
+A published app needs a program: a host backend, a container command or a FutrX app.
 
 ## Backend options
 
@@ -118,6 +120,21 @@ Each `env` entry is a field in the install dialog. Install scripts and the host 
 
 Remote downloads the file for the host's architecture and checks its SHA-256. `compression` is empty, `gzip` or `bzip2`. `versionArgs` (default `["version"]`) checks that the tool runs.
 
+## FutrX apps
+
+```json
+"futrxApp": {}
+```
+
+Your app gets its own address and an **Open app** button. The source is in `futrx-app/`, and [Backends](04-backends.md#futrx-apps) explains how it runs. It needs `project` in `scopes` and can't be combined with `web`.
+
+Both fields are optional. Set them only to keep an address people already use.
+
+- `subdomain`: lowercase DNS label without `--`. Default: made from the app ID.
+- `port`: from 1024 to 65535. Default: a free port in each project.
+
+An install fails if another app in the project already uses the chosen subdomain or port. Remove `futrxApp` to turn the web app off in the next version. You can keep the source, and the data and address return if you add the field again.
+
 ## Web routes
 
 `web` serves a project copy's service at `https://<subdomain>--<project-slug>.<public-host>/`. It needs `project` in `scopes`, a `service` and a `port` from 1024 to 65535. `subdomain` is a lowercase DNS label without `--`. See [Backends](04-backends.md).
@@ -146,4 +163,4 @@ The reserved actions `project-use` and `platform-use` gate the whole installatio
 - `port`, `healthcheck`, `hostTools`, `preinstall` and `uninstall` need a container part. `healthcheck` needs `port.internal`.
 - `service.command` starts with an absolute path.
 - `backend`, `publishers` and `subscriptions` need `backend/main.go`. Publisher names can't start with `remote` or `applications`.
-- The root holds only the files `application.json` and `README.md` and the folders `backend/`, `infra/`, `ui/`, `skills/`, `tests/` and `docs/`.
+- The root holds only the files `application.json` and `README.md` and the folders `backend/`, `futrx-app/`, `infra/`, `ui/`, `skills/`, `tests/` and `docs/`.

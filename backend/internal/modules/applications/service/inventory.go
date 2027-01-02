@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/applications"
 )
@@ -172,4 +173,51 @@ func boundedInstanceError(message string) string {
 	omitted := len(runes) - prefixRunes - tailRunes
 	marker := []rune(fmt.Sprintf("\n… %d characters omitted …\n", omitted))
 	return string(runes[:prefixRunes]) + string(marker) + string(runes[len(runes)-tailRunes:])
+}
+
+// unrecordedServices names, by application and copy, the service of each copy
+// that was installed before copies recorded it. Only the manifest it was installed
+// from knows the name, so read it before a package replaces that manifest.
+func (v *inventory) unrecordedServices(ctx context.Context) map[string]map[string]string {
+	instances, err := v.store.ListAll(ctx)
+	if err != nil {
+		log.Printf("applications: list installed services: %v", err)
+		return nil
+	}
+	services := map[string]map[string]string{}
+	for _, inst := range instances {
+		if inst.ServiceName != "" {
+			continue
+		}
+		application, ok := v.registry.Get(inst.ApplicationID)
+		if ok && application.Version == inst.ApplicationVersion && application.ServiceName() != "" {
+			if services[application.ID] == nil {
+				services[application.ID] = map[string]string{}
+			}
+			services[application.ID][inst.ID] = application.ServiceName()
+		}
+	}
+	return services
+}
+
+// recordServices keeps those names for the copies of one application, so that
+// their next upgrade or removal can retire a service the new release dropped.
+func (v *inventory) recordServices(ctx context.Context, applicationID string, services map[string]string) {
+	for id, name := range services {
+		if err := v.recordService(ctx, applicationID, id, name); err != nil {
+			log.Printf("applications: record the service of %s: %v", id, err)
+		}
+	}
+}
+
+// recordService names the service of one copy that has none recorded yet.
+func (v *inventory) recordService(ctx context.Context, applicationID, id, name string) error {
+	unlock := v.locks.lock(id)
+	defer unlock()
+	inst, found, err := v.store.Get(ctx, id)
+	if err != nil || !found || inst.ApplicationID != applicationID || inst.ServiceName != "" {
+		return err
+	}
+	inst.ServiceName = name
+	return v.store.Put(ctx, inst)
 }

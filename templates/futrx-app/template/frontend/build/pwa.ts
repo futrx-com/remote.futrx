@@ -24,7 +24,8 @@ interface Brand {
   launch: { width: number; height: number; ratio: number }[];
 }
 
-const frontend = path.resolve(import.meta.dirname, "..");
+// The folder Vite builds. Everything is read from there, so Remote can also run this file from its own copy.
+let frontend = "";
 const json = async <T>(file: string): Promise<T> => JSON.parse(await readFile(path.join(frontend, file), "utf8"));
 
 function head(app: AppInfo, brand: Brand, appleIcon: string): HtmlTagDescriptor[] {
@@ -113,6 +114,7 @@ export function pwa(): Plugin {
     name: "pwa",
     apply: "build",
     configResolved(config) {
+      frontend = config.root;
       dist = path.resolve(config.root, config.build.outDir);
     },
     async transformIndexHtml(html) {
@@ -123,7 +125,7 @@ export function pwa(): Plugin {
     async closeBundle() {
       const [app, brand] = await Promise.all([json<AppInfo>("../app.json"), json<Brand>("brand.json")]);
       await writeFile(path.join(dist, "manifest.webmanifest"), JSON.stringify(await manifest(app, brand), null, 2));
-      const worker = await readFile(path.join(import.meta.dirname, "service-worker.js"), "utf8");
+      const worker = await readFile(path.join(frontend, "build", "service-worker.js"), "utf8");
       const page = await readFile(path.join(dist, "index.html"), "utf8");
       const files = await filesIn(dist);
       const small = files.filter((file) => /\.(css|html|js|json|svg|txt|webmanifest)$/.test(file));

@@ -81,7 +81,7 @@ func (c *Config) takeSecrets() {
 		}
 	}
 	for _, pair := range os.Environ() {
-		if name, _, _ := strings.Cut(pair, "="); len(c.Secrets) > 0 && !slices.Contains(kept, name) {
+		if name, _, _ := strings.Cut(pair, "="); !slices.Contains(kept, name) {
 			os.Unsetenv(name)
 		}
 	}

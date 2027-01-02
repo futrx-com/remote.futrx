@@ -11,7 +11,9 @@ import {
   hasAssignedConnection,
   hasContainer,
   hasPortBinding,
+  hasFutrxApp,
   instanceLifecycleAction,
+  instanceProblem,
   instanceSummary,
   packageCountLabel,
   packageScopes,
@@ -51,6 +53,31 @@ function instance(overrides: Partial<AppInstance> = {}): AppInstance {
 }
 
 describe("application presentation", () => {
+  it("explains a FutrX app's problem by what still works", () => {
+    const futrxApp = { port: 18100, subdomain: "x", build: "one" };
+    const at = (status: AppInstance["status"]) =>
+      instanceProblem(instance({ status, futrxApp, error: "details" }));
+    assert.match(at("running")?.message ?? "", /previous version is still/);
+    assert.match(at("stopped")?.message ?? "", /closed/);
+    assert.deepEqual(
+      [at("running"), at("stopped"), at("error")].map((p) => p?.retryStop),
+      [false, true, false],
+    );
+    assert.equal(instanceProblem(instance({ futrxApp })), null);
+    // Other applications show a recorded error only on a failed attempt.
+    assert.equal(instanceProblem(instance({ error: "details" })), null);
+  });
+
+  it("offers a log only while the installed version has a FutrX app", () => {
+    const address = { port: 18100, subdomain: "x" };
+    assert.equal(hasFutrxApp(instance()), false);
+    assert.equal(hasFutrxApp(instance({ futrxApp: address })), false);
+    assert.equal(
+      hasFutrxApp(instance({ futrxApp: { ...address, build: "one" } })),
+      true,
+    );
+  });
+
   it("treats a tool as living in a container but not binding a port", () => {
     // The two questions are different for exactly one kind, which is the whole
     // reason the second predicate exists.

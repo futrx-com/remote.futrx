@@ -176,6 +176,8 @@ export interface AppApplication {
   service?: AppApplicationService;
   /** Project HTTP service; /apps/<slug>/<application-id>/ launches its isolated app origin. */
   web?: { port: number; subdomain?: string };
+  /** Set when the application has a FutrX app, which Remote runs and opens. */
+  futrxApp?: { port?: number; subdomain?: string; build?: string };
   /** Optional script that removes application-owned packages and files on uninstall. */
   uninstall?: string;
   /** Set when the application ships a `ui/` extension. */
@@ -219,6 +221,10 @@ export interface AppInstance {
   applicationVersion?: string;
   containerBuildVersion?: string;
   managedSkills?: boolean;
+  /** The FutrX app's address. Without a build, this version has no FutrX app. */
+  futrxApp?: { port: number; subdomain: string; build?: string };
+  /** Final address of a running FutrX app this caller may open. */
+  launchUrl?: string;
   name: string;
   scope: AppScope;
   projectId?: string;

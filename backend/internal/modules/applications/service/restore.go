@@ -30,6 +30,7 @@ type restorer struct {
 	projects  ProjectContainers
 	backends  *backendRunner
 	events    *lifecycleEvents
+	futrxApps *futrxApps
 }
 
 // project reconciles eligible copies independently. Online callers report
@@ -44,6 +45,12 @@ func (r *restorer) project(ctx context.Context, projectID string, replaced bool)
 	for _, snapshot := range instances {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(append(failures, err)...)
+		}
+		if snapshot.Status == applications.StatusStopped && snapshot.FutrxAppBuild() != "" {
+			if err := r.keepStopped(ctx, snapshot.ID); err != nil {
+				failures = append(failures, fmt.Errorf("keep application %s stopped: %w", snapshot.ApplicationID, err))
+			}
+			continue
 		}
 		if snapshot.Status != applications.StatusRunning && snapshot.Status != applications.StatusError {
 			continue
@@ -63,6 +70,30 @@ func (r *restorer) project(ctx context.Context, projectID string, replaced bool)
 	return errors.Join(failures...)
 }
 
+// keepStopped finishes a stop that an earlier failure, or a container that was
+// not running, left incomplete.
+func (r *restorer) keepStopped(ctx context.Context, instanceID string) error {
+	unlock, acquired := r.inventory.locks.tryLock(instanceID)
+	if !acquired {
+		return nil
+	}
+	defer unlock()
+	inst, app, err := r.inventory.load(ctx, instanceID)
+	if err != nil || inst.Status != applications.StatusStopped || r.installer == nil {
+		return err
+	}
+	if err := r.installer.Stop(ctx, InstallSpec{Application: app, Instance: inst}); err != nil {
+		if ctx.Err() != nil {
+			return err
+		}
+		return errors.Join(err, r.inventory.saveStatus(ctx, &inst, applications.StatusStopped, err.Error()))
+	}
+	if inst.Error == "" {
+		return nil
+	}
+	return r.inventory.saveStatus(ctx, &inst, applications.StatusStopped, "")
+}
+
 // instance rechecks intent under the instance lock. A concurrent lifecycle
 // operation owns its copy and may itself be waiting for the project lock.
 func (r *restorer) instance(ctx context.Context, instanceID string, replaced bool) error {
@@ -71,6 +102,7 @@ func (r *restorer) instance(ctx context.Context, instanceID string, replaced boo
 		return nil
 	}
 	defer unlock()
+	defer r.futrxApps.release(instanceID)
 	inst, app, err := r.inventory.load(ctx, instanceID)
 	if err != nil {
 		return err
@@ -104,7 +136,8 @@ func (r *restorer) instance(ctx context.Context, instanceID string, replaced boo
 				return nil
 			}
 			if state.Healthy && !reinstall {
-				if previous == applications.StatusRunning {
+				// A message is left from an update that is no longer offered.
+				if previous == applications.StatusRunning && inst.Error == "" {
 					return nil
 				}
 				return r.recovered(ctx, &inst, app)
@@ -117,7 +150,18 @@ func (r *restorer) instance(ctx context.Context, instanceID string, replaced boo
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	before := inst
 	if err := r.repair(ctx, &inst, app, reinstall); err != nil {
+		if upgrade {
+			err = r.futrxApps.keepPrevious(ctx, app, &inst, before, err)
+		}
+		if errors.Is(err, applications.ErrFutrxAppRestored) {
+			if saveErr := r.inventory.saveStatus(ctx, &inst, applications.StatusRunning, err.Error()); saveErr != nil {
+				return errors.Join(err, saveErr)
+			}
+			r.events.transition(ctx, inst, previous, applications.StatusRunning)
+			return err
+		}
 		return r.failed(ctx, &inst, err)
 	}
 	return r.recovered(ctx, &inst, app)
@@ -153,6 +197,9 @@ func (r *restorer) repair(ctx context.Context, inst *applications.Instance, app 
 		return err
 	}
 	if err := r.backends.stop(ctx, app, *inst); err != nil {
+		return err
+	}
+	if err := r.futrxApps.assign(ctx, inst, app); err != nil {
 		return err
 	}
 	return r.installer.Install(ctx, InstallSpec{Application: app, Instance: *inst})

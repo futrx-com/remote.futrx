@@ -52,6 +52,7 @@ type Service struct {
 	webTargets   *webTargets
 	webAccess    *webAccess
 	visibility   *projectVisibility
+	futrxApps    *futrxApps
 }
 
 // Registry provides the validated catalog of installable applications.
@@ -236,6 +237,7 @@ type settings struct {
 	projectDirectory   ProjectDirectory
 	permissions        ApplicationPermissionRegistry
 	authorizer         Authorizer
+	launchURL          LaunchURL
 }
 
 // WithApplicationMail connects opted-in project backends to the mail broker.
@@ -371,6 +373,12 @@ func WithAuthorizer(authorizer Authorizer) Option {
 	return func(s *settings) { s.authorizer = authorizer }
 }
 
+// WithLaunchURL supplies the addresses of application origins. Without it no
+// installed FutrX app carries the address that opens it.
+func WithLaunchURL(launchURL LaunchURL) Option {
+	return func(s *settings) { s.launchURL = launchURL }
+}
+
 var (
 	_ Store               = (*storage.Store)(nil)
 	_ AgentTurnRepository = (*storage.TurnStore)(nil)
@@ -424,15 +432,21 @@ func New(
 	if config.agentDependencies != nil {
 		runtime = newAgentRuntime(config.agentContext, *config.agentDependencies, inv)
 	}
+	targets := &webTargets{registry: registry, store: store}
+	access := &webAccess{store: store, registry: registry, audit: config.audit, workspaceAccess: config.workspaceAccess, permissions: gate}
+	futrx := &futrxApps{
+		inventory: inv, installer: installer, projects: projects,
+		targets: targets, access: access, launchURL: config.launchURL,
+	}
 	lifecycle := &lifecycle{
 		inventory: inv, installer: installer, projects: projects,
-		backends: backends, events: events, agent: runtime,
+		backends: backends, events: events, agent: runtime, futrxApps: futrx,
 	}
 	installs := &provisioner{
 		inventory: inv, installer: installer, projects: projects, ports: ports,
-		backends: backends, lifecycle: lifecycle, events: events,
+		backends: backends, lifecycle: lifecycle, events: events, futrxApps: futrx,
 	}
-	upgrades := &upgrader{inventory: inv, installer: installer, projects: projects, backends: backends}
+	upgrades := &upgrader{inventory: inv, installer: installer, projects: projects, backends: backends, futrxApps: futrx}
 	packages := &packageManager{
 		catalog: config.packageCatalog, inventory: inv, backends: backends,
 		lifecycle: lifecycle, upgrades: upgrades, events: events,
@@ -448,15 +462,16 @@ func New(
 		recovery: &projectRecovery{
 			active:   make(map[string]*recoveryJob),
 			slots:    make(chan struct{}, 4),
-			restores: &restorer{inventory: inv, installer: installer, projects: projects, backends: backends, events: events},
+			restores: &restorer{inventory: inv, installer: installer, projects: projects, backends: backends, events: events, futrxApps: futrx},
 		},
 		packages:     packages,
 		marketplace:  &marketplace{client: config.marketplace, inventory: inv, packages: packages, upgrades: upgrades},
 		background:   &backgroundRestorer{inventory: inv, backends: backends},
 		agentRuntime: runtime,
 		agentTurns:   &agentTurns{inventory: inv, runtime: runtime},
-		webTargets:   &webTargets{registry: registry, store: store},
-		webAccess:    &webAccess{store: store, registry: registry, audit: config.audit, workspaceAccess: config.workspaceAccess, permissions: gate},
+		webTargets:   targets,
+		webAccess:    access,
+		futrxApps:    futrx,
 		visibility:   &projectVisibility{accounts: config.accounts, projects: config.projectDirectory},
 	}
 	if config.agentToolURL != nil {
@@ -484,7 +499,7 @@ func (s *Service) ListProject(ctx context.Context, projectID string) ([]View, er
 	if err != nil {
 		return nil, err
 	}
-	return s.inventory.views(insts), nil
+	return s.futrxApps.withLaunchURLs(ctx, s.inventory.views(insts)...), nil
 }
 
 // WebPort returns the declared HTTP port only for a running project install.
@@ -499,7 +514,7 @@ func (s *Service) Get(ctx context.Context, id string) (View, bool, error) {
 	if err != nil || !ok {
 		return View{}, ok, err
 	}
-	return s.inventory.view(inst), true, nil
+	return s.futrxApps.withLaunchURLs(ctx, s.inventory.view(inst))[0], true, nil
 }
 
 // Credentials returns full connection details for an instance, including secret
@@ -523,7 +538,8 @@ func (s *Service) AuthorizeAdmin(caller coreaccess.Caller) error {
 // Install validates the request, provisions the app in a container, and
 // persists the resulting instance.
 func (s *Service) Install(ctx context.Context, req InstallRequest) (View, error) {
-	return s.installs.install(ctx, req)
+	view, err := s.installs.install(ctx, req)
+	return s.futrxApps.withLaunchURLs(ctx, view)[0], err
 }
 
 // StartInstall validates the request and installs in the background,
@@ -540,7 +556,27 @@ func (s *Service) Installations(ctx context.Context, scope applications.Scope, p
 
 // Start starts a stopped instance.
 func (s *Service) Start(ctx context.Context, id string) (View, error) {
-	return s.lifecycle.transition(ctx, id, applications.StatusRunning)
+	view, err := s.lifecycle.transition(ctx, id, applications.StatusRunning)
+	return s.futrxApps.withLaunchURLs(ctx, view)[0], err
+}
+
+// FutrxAppLogs returns the newest journal lines of an instance's FutrX app.
+// The caller carried by ctx must be allowed to open the app.
+func (s *Service) FutrxAppLogs(ctx context.Context, id string) (string, error) {
+	return s.futrxApps.logs(ctx, id)
+}
+
+// UsesFutrxAppPort reports whether an installed FutrX app holds port, so it is
+// never opened to people outside the project.
+func (s *Service) UsesFutrxAppPort(ctx context.Context, port int) bool {
+	return s.futrxApps.usesPort(ctx, port)
+}
+
+// AuthorizePort checks the caller carried by ctx against the applications that
+// answer on port in a project, so a preview address is no way around the
+// permissions of an application. Refusals are marked as in AuthorizeWeb.
+func (s *Service) AuthorizePort(ctx context.Context, projectID string, port int) error {
+	return classifyAccessError(s.futrxApps.authorizePort(ctx, projectID, port))
 }
 
 // Stop stops a running instance and releases its host port.
@@ -550,7 +586,8 @@ func (s *Service) Stop(ctx context.Context, id string) (View, error) {
 
 // SetPort changes the external host port of an instance.
 func (s *Service) SetPort(ctx context.Context, id string, port int) (View, error) {
-	return s.lifecycle.setPort(ctx, id, port)
+	view, err := s.lifecycle.setPort(ctx, id, port)
+	return s.futrxApps.withLaunchURLs(ctx, view)[0], err
 }
 
 // Uninstall removes an instance and everything it left behind.

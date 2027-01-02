@@ -29,10 +29,11 @@ import (
 //   - Control over its own compaction: agy has no setting for it.
 func manifest() adapter.Manifest {
 	return adapter.Manifest{
-		ID:      service.ProviderAntigravity,
-		Label:   "Antigravity",
-		Scopes:  []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
-		Install: cliSpec(),
+		ID:                service.ProviderAntigravity,
+		Label:             "Antigravity",
+		Scopes:            []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
+		UnlocksOnboarding: true,
+		Install:           cliSpec(),
 		Features: adapter.Features{
 			Sessions: adapter.SessionFeatures{Resume: true},
 			Turns:    adapter.TurnFeatures{PlanMode: true},

@@ -31,7 +31,7 @@ func TestWorkspaceServicesWorkWhileBackendOwnsConversationStorage(t *testing.T) 
 		t.Fatal("fixture did not hold the backend's conversation lock")
 	}
 
-	services, err := openWorkspaceServices(root, t.TempDir(), nil, projectservice.ContainerDependencies{})
+	services, err := openWorkspaceServices(root, t.TempDir(), "remote.test", nil, projectservice.ContainerDependencies{})
 	if err != nil {
 		t.Fatalf("workspace maintenance conflicted with active backend: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestWorkspaceServicesWorkWhileBackendOwnsConversationStorage(t *testing.T) 
 
 func TestWorkspaceServicesDoNotCreateConversationStorage(t *testing.T) {
 	root := t.TempDir()
-	if _, err := openWorkspaceServices(root, t.TempDir(), nil, projectservice.ContainerDependencies{}); err != nil {
+	if _, err := openWorkspaceServices(root, t.TempDir(), "remote.test", nil, projectservice.ContainerDependencies{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{chat.DatabaseFile, ".conversations.lock", "transcript-index.sqlite", "chats"} {
@@ -102,7 +102,7 @@ func TestAReplacedContainerKeepsItsProtectedSecrets(t *testing.T) {
 	}
 
 	container, setup := containerVariables{}, map[string]string{}
-	services, err := openWorkspaceServices(root, workspaces, nil, projectservice.ContainerDependencies{
+	services, err := openWorkspaceServices(root, workspaces, "remote.test", nil, projectservice.ContainerDependencies{
 		Lifecycle:   &upgradeTestLifecycle{ensure: func(context.Context, project.Meta) error { return nil }},
 		Environment: container,
 		Setup: upgradeTestSetup(func(_ context.Context, _ string, environment map[string]string) error {

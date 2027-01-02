@@ -111,6 +111,7 @@ func main() {
 	// application that needs a host-side executable has it installed beneath
 	// the server's state directory, never into the host's own package set.
 	appContainers := applicationstack.New(lxcRunner, appRegistry, cfg.DataDir)
+	appContainers.Installer.WithPublicHost(publicHostname)
 
 	////////////////////////////////////////
 	// Persistence

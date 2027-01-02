@@ -474,7 +474,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 					return true
 				}
 			}
-			return false
+			return applicationsService != nil && applicationsService.UsesFutrxAppPort(ctx, port)
 		}),
 	)
 	if err != nil {
@@ -485,6 +485,9 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		previewOptions := []previewaccessservice.Option{previewaccessservice.WithWorkspaceAccess(workspaceAccess)}
 		if shareService != nil {
 			previewOptions = append(previewOptions, previewaccessservice.WithShares(shareService))
+		}
+		if deps.AppRegistry != nil {
+			previewOptions = append(previewOptions, previewaccessservice.WithApplications(previewApplications{&applicationsService}))
 		}
 		previewAccess = previewaccessservice.New(authService, projectService, previewOptions...)
 	}
@@ -502,6 +505,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 			applicationsservice.WithAudit(auditLog),
 			applicationsservice.WithPermissionRegistry(deps.ApplicationPermissions),
 			applicationsservice.WithAuthorizer(permissionService),
+			applicationsservice.WithLaunchURL(applicationLaunchURL(deps.AuthBaseURL)),
 			applicationsMarketplace(),
 		}
 		if authService != nil {

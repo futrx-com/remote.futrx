@@ -6,6 +6,7 @@ package containerinstall
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"path"
@@ -27,6 +28,7 @@ type Installer struct {
 	hostTools  HostTools
 	units      serviceUnits
 	managed    managedPublisher
+	futrxApps  futrxAppRunner
 	migrations []InstanceMigration
 }
 
@@ -47,6 +49,8 @@ type Catalog interface {
 	Script(id string) ([]byte, bool)
 	UninstallScript(id string) ([]byte, bool)
 	Skill(id, name string) ([]byte, bool)
+	// FutrxAppFiles returns the verified release files of a FutrX app.
+	FutrxAppFiles(id string) (map[string][]byte, error)
 }
 
 // HostTools installs the executables an application needs on the Remote host
@@ -70,7 +74,15 @@ func New(runner Runner, catalog Catalog, hostTools HostTools, migrations ...Inst
 		hostTools:  hostTools,
 		units:      serviceUnits{cli: cli, publisher: publisher},
 		managed:    managedPublisher{cli: cli, catalog: catalog},
+		futrxApps:  futrxAppRunner{cli: cli, catalog: catalog},
 	}
+}
+
+// WithPublicHost names the host FutrX apps are served under and returns the
+// Installer. Without it they cannot be installed.
+func (in *Installer) WithPublicHost(host string) *Installer {
+	in.futrxApps.publicHost = host
+	return in
 }
 
 // Install converges the application's container programs, optional custom
@@ -98,12 +110,28 @@ func (in *Installer) Install(ctx context.Context, spec service.InstallSpec) erro
 	if err := in.runInstallScript(ctx, spec); err != nil {
 		return err
 	}
+	if spec.Application.FutrxApp == nil {
+		// This version dropped the FutrX app. Retire it before the service,
+		// which may take over its port.
+		if err := in.futrxApps.remove(ctx, spec); err != nil {
+			return err
+		}
+	}
+	if err := in.futrxApps.hold(ctx, spec); err != nil {
+		return err
+	}
+	if err := in.units.retire(ctx, spec); err != nil {
+		return err
+	}
 	service.ReportInstallProgress(ctx, "service", "Configuring and starting the application service")
 	if err := in.units.install(ctx, spec); err != nil {
 		return err
 	}
 	service.ReportInstallProgress(ctx, "health", "Checking that the application is ready")
 	if err := in.awaitHealthy(ctx, spec); err != nil {
+		return err
+	}
+	if err := in.futrxApps.deploy(ctx, spec); err != nil {
 		return err
 	}
 	service.ReportInstallProgress(ctx, "skills", "Publishing application skills")
@@ -171,6 +199,9 @@ echo ready
 		}
 		state.Installed = true
 	}
+	if app.FutrxApp != nil {
+		return in.futrxApps.inspect(ctx, spec)
+	}
 	state.Healthy = true
 	return state, nil
 }
@@ -211,6 +242,12 @@ func (in *Installer) Start(ctx context.Context, spec service.InstallSpec) error 
 	if err := in.awaitHealthy(ctx, spec); err != nil {
 		return err
 	}
+	// A replaced container no longer holds the release.
+	if installed, err := in.futrxApps.start(ctx, spec); err != nil {
+		return err
+	} else if !installed {
+		return in.Install(ctx, spec)
+	}
 	return in.cli.ensureProxy(ctx, spec.Instance)
 }
 
@@ -226,6 +263,17 @@ func (in *Installer) Stop(ctx context.Context, spec service.InstallSpec) error {
 	if inst.Scope == applications.ScopeGlobal {
 		_, _ = in.cli.run(ctx, applications.ContainerControlTimeout, "stop", "--force", inst.ContainerName)
 		return nil
+	}
+	if inst.FutrxAppBuild() != "" {
+		// Keep the files of a service the pending update drops. The next
+		// attempt may have to bring it back. The service that update declares
+		// may belong to something else. If it was installed, the app's own
+		// stop knows it.
+		return errors.Join(in.futrxApps.stop(ctx, spec), in.units.disableUnit(ctx, inst.ContainerName, inst.ServiceName))
+	}
+	// A failed update can leave the service its new version dropped.
+	if err := in.units.retire(ctx, spec); err != nil {
+		return err
 	}
 	if svcName := spec.Application.ServiceName(); svcName != "" {
 		_, _ = in.cli.exec(ctx, inst.ContainerName, nil, applications.ContainerControlTimeout, "systemctl", "stop", svcName)
@@ -264,7 +312,11 @@ func (in *Installer) Uninstall(ctx context.Context, spec service.InstallSpec) er
 	}
 	script, cleanup := in.catalog.UninstallScript(spec.Application.ID)
 	name := spec.Application.ServiceName()
-	if inst.ContainerName == "" || (!cleanup && name == "" && spec.Application.Container == nil && len(spec.Application.Skills) == 0 && !inst.ManagedSkills && inst.ContainerBuildVersion == "") {
+	if inst.FutrxAppBuild() != "" {
+		// As in Stop, a pending update may declare a service of something else.
+		name = inst.ServiceName
+	}
+	if inst.ContainerName == "" || (!cleanup && name == "" && spec.Application.Container == nil && inst.FutrxAppBuild() == "" && inst.ServiceName == "" && len(spec.Application.Skills) == 0 && !inst.ManagedSkills && inst.ContainerBuildVersion == "") {
 		return nil
 	}
 	state, err := in.cli.state(ctx, inst.ContainerName)
@@ -289,6 +341,12 @@ func (in *Installer) Uninstall(ctx context.Context, spec service.InstallSpec) er
 			return err
 		}
 	}
+	if err := in.futrxApps.remove(ctx, spec); err != nil {
+		return err
+	}
+	if err := in.units.retire(ctx, spec); err != nil {
+		return err
+	}
 	if name != "" {
 		// A partial install may not have reached unit publication.
 		if _, err := in.cli.exec(ctx, inst.ContainerName, nil, applications.ContainerControlTimeout,
@@ -301,7 +359,7 @@ func (in *Installer) Uninstall(ctx context.Context, spec service.InstallSpec) er
 			return err
 		}
 	}
-	if err := in.units.removeFiles(ctx, spec); err != nil {
+	if err := in.units.removeFiles(ctx, spec.Instance.ContainerName, name); err != nil {
 		return err
 	}
 	if spec.RetryCleanup {
@@ -439,4 +497,35 @@ func scriptEnv(spec service.InstallSpec) map[string]string {
 	env["APP_SERVICE"] = spec.Application.ServiceName()
 	env["APP_INTERNAL_PORT"] = strconv.Itoa(spec.Instance.InternalPort)
 	return env
+}
+
+// FutrxAppPorts returns the ports in use in a container, including those of
+// standalone FutrX apps that are not running.
+func (in *Installer) FutrxAppPorts(ctx context.Context, container string) (map[int]bool, error) {
+	out, err := in.futrxApps.run(ctx, container, "ports", nil, "ports")
+	if err != nil {
+		return nil, fmt.Errorf("list ports in %s: %w; output: %s", container, err, tail(out))
+	}
+	used := map[int]bool{}
+	for _, field := range strings.Fields(out) {
+		if port, err := strconv.Atoi(field); err == nil {
+			used[port] = true
+		}
+	}
+	return used, nil
+}
+
+// RestoreFutrxApp brings back the version the instance records, with the
+// service that accompanies it, after a failed update to spec.Application.
+func (in *Installer) RestoreFutrxApp(ctx context.Context, spec service.InstallSpec) (bool, error) {
+	return in.futrxApps.restore(ctx, spec)
+}
+
+// FutrxAppLogs returns the newest journal lines of the app's server.
+func (in *Installer) FutrxAppLogs(ctx context.Context, spec service.InstallSpec) (string, error) {
+	out, err := in.futrxApps.run(ctx, spec.Instance.ContainerName, spec.Instance.ApplicationID, nil, "logs", strconv.Itoa(applications.FutrxAppLogLines))
+	if err != nil {
+		return "", fmt.Errorf("read the log of %s: %w; output: %s", spec.Instance.ApplicationID, err, tail(out))
+	}
+	return out, nil
 }

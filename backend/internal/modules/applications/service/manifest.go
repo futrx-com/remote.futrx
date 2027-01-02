@@ -34,6 +34,7 @@ type applicationManifestSchema struct {
 	Env           []EnvVar                   `json:"env,omitempty"`
 	Service       *ApplicationService        `json:"service,omitempty"`
 	Web           *ApplicationWeb            `json:"web,omitempty"`
+	FutrxApp      *futrxAppManifest          `json:"futrxApp,omitempty"`
 	Socket        *ApplicationSocket         `json:"socket,omitempty"`
 	Preinstall    string                     `json:"preinstall,omitempty"`
 	Install       string                     `json:"install"`
@@ -46,6 +47,12 @@ type applicationManifestSchema struct {
 	Publishers    []api.PublisherDeclaration `json:"publishers,omitempty"`
 	Subscriptions []api.Subscription         `json:"subscriptions,omitempty"`
 	Permissions   []ApplicationPermission    `json:"permissions,omitempty"`
+}
+
+// futrxAppManifest is the futrxApp field: an empty object, or a fixed address.
+type futrxAppManifest struct {
+	Subdomain string `json:"subdomain,omitempty"`
+	Port      int    `json:"port,omitempty"`
 }
 
 // legacyApplicationManifestSchema preserves the pre-events shape for
