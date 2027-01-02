@@ -1,3 +1,4 @@
+import { DesktopOnly, WebOnly } from "@/core/ui/web/PlatformBoundary";
 import { useDesktop } from "@/core/hooks/useDesktop.web.ts";
 import { useLocalAuthController } from "@/modules/auth/hooks/useLocalAuthController.web.ts";
 import type { LoginMode } from "@/modules/auth/models/auth.ts";
@@ -61,12 +62,16 @@ export function LoginScreen({
   const desktop = useDesktop();
   // Google and Apple refuse to sign in inside an app window, so the desktop
   // app sends them through the system browser.
-  const providers = desktop.isDesktop
-    ? (["google", "apple"] as const).filter((provider) =>
-        provider === "google" ? googleOAuthEnabled : appleOAuthEnabled,
-      )
-    : [];
+  const providers = (["google", "apple"] as const).filter((provider) =>
+    provider === "google" ? googleOAuthEnabled : appleOAuthEnabled,
+  );
 
+  const divider = localAdminConfigured && (
+    <div className="flex items-center gap-3 text-[11px] text-ink-400">
+      <span className="h-px flex-1 bg-tint-strong" /> invited users{" "}
+      <span className="h-px flex-1 bg-tint-strong" />
+    </div>
+  );
   if (challenge.pending) {
     return (
       <div className="app-shell overflow-y-auto grid place-items-center bg-app text-ink-100 p-5">
@@ -155,34 +160,34 @@ export function LoginScreen({
           </form>
         )}
 
-        {mode === "login" &&
-          (desktop.isDesktop ? providers.length > 0 : googleOAuthEnabled) && (
-            <>
-              {localAdminConfigured && (
-                <div className="flex items-center gap-3 text-[11px] text-ink-400">
-                  <span className="h-px flex-1 bg-tint-strong" /> invited users{" "}
-                  <span className="h-px flex-1 bg-tint-strong" />
-                </div>
+        {mode === "login" && (
+          <>
+            <DesktopOnly>
+              {providers.length > 0 && divider}
+              {providers.map((provider) => (
+                <button
+                  key={provider}
+                  type="button"
+                  onClick={() => void browserSignIn.start(provider)}
+                  className={providerButton}
+                >
+                  {provider === "google" && <GoogleG className="w-4 h-4" />}
+                  Sign in with {provider === "google" ? "Google" : "Apple"}
+                </button>
+              ))}
+            </DesktopOnly>
+            <WebOnly>
+              {googleOAuthEnabled && (
+                <>
+                  {divider}
+                  <a href={googleURL} className={providerButton}>
+                    <GoogleG className="w-4 h-4" /> Sign in with Google
+                  </a>
+                </>
               )}
-              {desktop.isDesktop ? (
-                providers.map((provider) => (
-                  <button
-                    key={provider}
-                    type="button"
-                    onClick={() => void browserSignIn.start(provider)}
-                    className={providerButton}
-                  >
-                    {provider === "google" && <GoogleG className="w-4 h-4" />}
-                    Sign in with {provider === "google" ? "Google" : "Apple"}
-                  </button>
-                ))
-              ) : (
-                <a href={googleURL} className={providerButton}>
-                  <GoogleG className="w-4 h-4" /> Sign in with Google
-                </a>
-              )}
-            </>
-          )}
+            </WebOnly>
+          </>
+        )}
 
         {browserSignIn.code && (
           <div
@@ -227,7 +232,7 @@ export function LoginScreen({
           </div>
         )}
 
-        {desktop.isDesktop && (
+        <DesktopOnly>
           <button
             type="button"
             onClick={desktop.changeServer}
@@ -235,7 +240,7 @@ export function LoginScreen({
           >
             Switch account
           </button>
-        )}
+        </DesktopOnly>
       </div>
     </div>
   );

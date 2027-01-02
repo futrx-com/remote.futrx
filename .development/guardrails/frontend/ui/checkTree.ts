@@ -31,6 +31,7 @@
 // component that uses them.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { boundaryPath, renderPlatforms } from "./renderPlatforms.ts";
 import ts from "../architecture/typescript.ts";
 import {
   PLATFORMS,
@@ -135,17 +136,21 @@ function importsValue(node: ts.Node): boolean {
   return bindings.elements.some((element) => !element.isTypeOnly);
 }
 
+const rendering = new Map<string, Map<string, Set<Platform>>>();
 /** Runtime imports resolved in the build that uses the file. */
 function importedFiles(
   file: Source,
   paths: Set<string>,
   platform: Platform,
+  runtime: Platform,
 ): string[] {
   const found = new Set<string>();
   for (const { specifier, node, inlineType } of allImports(file.module)) {
     if (inlineType || !importsValue(node)) continue;
     const target = resolveImport(paths, file.path, specifier, platform)?.target;
-    if (!target || target === file.path) continue;
+    if (!target || target === file.path || target === boundaryPath) continue;
+    const allowed = rendering.get(file.path)?.get(specifier);
+    if (allowed && !allowed.has(runtime)) continue;
     // Another platform's file. The architecture check reports it.
     const owner = platformOf(target);
     if (owner && owner !== platform) continue;
@@ -295,25 +300,51 @@ if (args.includes("--platform") && (chosen.length === 0 || unknown.length)) {
   const byPath = new Map(all.map((file) => [file.path, file]));
   const paths = new Set(byPath.keys());
   const desktopPaths = new Map<string, Platform>();
-  if (platforms.includes("desktop")) {
-    // Both builds can reach shared .ts files and resolve their imports differently.
-    for (const [root, build] of DESKTOP_ENTRY_POINTS) {
-      if (!byPath.has(root)) {
-        console.log(color.red(`src/${root}: desktop entry point is missing`));
-        failed = true;
+  const webPaths = new Set<string>();
+  if (platforms.some((platform) => platform !== "mobile")) {
+    for (const file of all) {
+      if (!file.path.endsWith(".tsx") || platformOf(file.path) !== "web")
         continue;
-      }
+      rendering.set(
+        file.path,
+        renderPlatforms(
+          file.module,
+          (specifier) =>
+            resolveImport(paths, file.path, specifier, "web")?.target,
+          (message) => {
+            console.error(`src/${file.path}: ${message}`);
+            failed = true;
+          },
+        ),
+      );
+    }
+    function trace(root: string, build: Platform, runtime: Platform) {
       const visited = new Set<string>();
-      const walk = (path: string): void => {
+      function walk(path: string) {
         if (visited.has(path)) return;
         visited.add(path);
-        if (!desktopPaths.has(path)) desktopPaths.set(path, build);
-        for (const child of importedFiles(byPath.get(path)!, paths, build))
+        if (runtime === "web") webPaths.add(path);
+        else if (!desktopPaths.has(path)) desktopPaths.set(path, build);
+        for (const child of importedFiles(
+          byPath.get(path)!,
+          paths,
+          build,
+          runtime,
+        ))
           walk(child);
-      };
-      walk(root);
+      }
+      if (byPath.has(root)) walk(root);
+      else {
+        console.error(`src/${root}: entry point is missing`);
+        failed = true;
+      }
     }
+    trace("main.web.tsx", "web", "web");
+    for (const [root, build] of DESKTOP_ENTRY_POINTS)
+      trace(root, build, "desktop");
   }
+  const desktopOnly = (path: string) =>
+    desktopPaths.has(path) && !webPaths.has(path);
   // Each id's file per platform; "shared" for a file with no platform.
   const filesOf = new Map<string, Map<Platform | "shared", string>>();
   for (const path of paths) {
@@ -332,15 +363,26 @@ if (args.includes("--platform") && (chosen.length === 0 || unknown.length)) {
         files?.get("shared"),
       ].find((path) => path && desktopPaths.has(path));
     }
-    return files?.get(platform) ?? files?.get("shared");
+    const file = files?.get(platform) ?? files?.get("shared");
+    if (platform === "web" && file && desktopOnly(file)) return undefined;
+    return file;
   };
 
   /** The component ids `path` imports on `platform`, in import order. */
-  const importsOf = (path: string, platform: Platform): string[] => {
+  const importsOf = (
+    path: string,
+    platform: Platform,
+    runtime: Platform,
+  ): string[] => {
     const found: string[] = [];
     const seen = new Set([path]);
     const walk = (from: string): void => {
-      for (const child of importedFiles(byPath.get(from)!, paths, platform)) {
+      for (const child of importedFiles(
+        byPath.get(from)!,
+        paths,
+        platform,
+        runtime,
+      )) {
         if (!child.endsWith(".tsx")) continue;
         const id = componentName(child);
         if (!SKIPPED.has(id)) {
@@ -377,10 +419,18 @@ if (args.includes("--platform") && (chosen.length === 0 || unknown.length)) {
       }
     }
 
+    if (platform === "web") {
+      for (const entry of entries.values()) {
+        const path = filesOf.get(entry.id)?.get("web");
+        if (path && desktopOnly(path) && belongs(entry, "web"))
+          at(path, `${entry.label} lists web but renders only on desktop`);
+      }
+    }
     // Screen files the tree does not give this platform.
     const listed = new Set(screens.map((entry) => entry.id));
     for (const path of [...paths].sort()) {
       if (!path.startsWith("screens/") || !path.endsWith(".tsx")) continue;
+      if (platform === "web" && desktopOnly(path)) continue;
       const usedByDesktop = platform === "desktop" && desktopPaths.has(path);
       if (
         (!usedByDesktop && platformOf(path) !== platform) ||
@@ -401,7 +451,8 @@ if (args.includes("--platform") && (chosen.length === 0 || unknown.length)) {
       const file =
         filesOf.get(entry.id)?.get(platform) ??
         (platform === "desktop" ? fileFor(entry.id, platform) : undefined);
-      if (file) at(file, `${entry.label} is ${only(entry)}`);
+      if (file && !(platform === "web" && desktopOnly(file)))
+        at(file, `${entry.label} is ${only(entry)}`);
     }
     // Files that render nothing of their own.
     for (const path of [...paths].sort()) {
@@ -421,11 +472,21 @@ if (args.includes("--platform") && (chosen.length === 0 || unknown.length)) {
       const file = fileFor(entry.id, platform);
       const build =
         (platform === "desktop" && file && desktopPaths.get(file)) || platform;
+      // Another caller may render this child on both platforms. Respect
+      // the boundary at this particular import when checking its parent.
+      const excluded = new Set<string>();
+      if (file && build === "web") {
+        for (const [specifier, allowed] of rendering.get(file) ?? []) {
+          const child = resolveImport(paths, file, specifier, build)?.target;
+          if (child && !allowed.has(platform))
+            excluded.add(componentName(child));
+        }
+      }
       const expected = entry.imports
         .map((name) => byName.get(name))
         .filter((target): target is Entry => !!target)
         .filter(
-          (target) => belongs(target, build) && belongs(target, platform),
+          (target) => belongs(target, platform) && !excluded.has(target.id),
         );
       if (!file && platform !== "desktop")
         at(
@@ -433,7 +494,7 @@ if (args.includes("--platform") && (chosen.length === 0 || unknown.length)) {
           `is missing; ${entry.label} needs it on ${platform}`,
         );
       else if (file) {
-        const actual = importsOf(file, build);
+        const actual = importsOf(file, build, platform);
         for (const target of expected)
           if (!actual.includes(target.id))
             at(

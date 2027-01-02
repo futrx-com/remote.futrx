@@ -99,6 +99,12 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
     badge,
     onSelect: go(() => workspace.showSettings(tab)),
   });
+  const switchAccount: RowMenuItem = {
+    label: "Switch account",
+    icon: <Server className="h-3.5 w-3.5" />,
+    separated: true,
+    onSelect: desktop.changeServer,
+  };
   const accountItems: RowMenuItem[] = [
     settingsItem("Settings", Settings),
     settingsItem("Appearance", Monitor, "appearance"),
@@ -106,16 +112,7 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
     ...(auth.isAdmin ? [settingsItem("Usage", Activity, "usage")] : []),
     settingsItem("Security", ShieldCheck, "security"),
     settingsItem("Updates", Download, "updates", updateTag ?? undefined),
-    ...(desktop.isDesktop
-      ? [
-          {
-            label: "Switch account",
-            icon: <Server className="h-3.5 w-3.5" />,
-            separated: true,
-            onSelect: desktop.changeServer,
-          },
-        ]
-      : []),
+    ...(desktop.isDesktop ? [switchAccount] : []),
     {
       label: "Log out",
       icon: <LogOut className="h-3.5 w-3.5" />,

@@ -198,6 +198,10 @@ The check first reads the tree and fails on an unknown field, an invalid or redu
 - the platform has a file for an entry that `platforms` gives only to other platforms;
 - a `.tsx` file is empty: it only imports or re-exports another file (`export { default } from "…"`) and renders nothing itself. Write the component out, or delete the file.
 
+For platform-specific JSX, import `WebOnly` and `DesktopOnly` from `@/core/ui/web/PlatformBoundary`. Wrap the component where it renders, for example `<WebOnly><BrowserSettings /></WebOnly>`. Keep the child in its parent's `imports` and leave the wrappers out. Both wrappers run in the web workspace, so even a desktop-only child here lives under `ui/web/`. Use `isDesktop` for behavior and data selection. The checker flags direct platform branches around JSX.
+
+The checker follows named, default and lazy bindings through these boundaries and combines callers. It treats unguarded uses as shared. Keep the boundary around the imported component itself so the checker can see it.
+
 For desktop, the checker follows imports from the Tauri connection flow and the web workspace. It flags entries missing their `desktop` label and entries that claim desktop support without a reachable file. A web file reached by the desktop workspace satisfies both platforms.
 
 It checks web, mobile and desktop. Add `-- --platform web` to check one platform. Run the check beside `npm run check:architecture` after editing any screen, UI component or the tree.
