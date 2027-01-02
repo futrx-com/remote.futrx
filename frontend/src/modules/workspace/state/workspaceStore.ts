@@ -1,4 +1,5 @@
 import { createStore } from "zustand/vanilla";
+import { showDesktopAlert } from "@/core/state/memory/desktopAlerts.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type {
@@ -96,6 +97,9 @@ export function createWorkspaceStore(subscribe: SubscribeToWorkspace) {
               workspaceDataProjector.removeProject(projects, message.id),
               loaded,
             );
+            break;
+          case "notification":
+            showDesktopAlert(message.notification);
             break;
         }
       }

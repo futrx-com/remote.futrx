@@ -1,6 +1,7 @@
 import type { TwoFactorService } from "@/modules/auth/models/twoFactor.ts";
 import {
   fetchAuthSession as transportFetchAuthSession,
+  browserSignInApi,
   googleOAuthApi,
   localAuthApi,
   twoFactorApi,
@@ -18,6 +19,11 @@ export const twoFactorService: TwoFactorService = {
   verify: async (code) => {
     await twoFactorApi.verify(code);
   },
+};
+
+export const browserSignInService = {
+  start: browserSignInApi.start.bind(browserSignInApi),
+  poll: browserSignInApi.poll.bind(browserSignInApi),
 };
 
 export const googleOAuthService = {

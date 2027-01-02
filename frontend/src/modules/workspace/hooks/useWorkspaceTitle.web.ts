@@ -3,8 +3,10 @@ import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { WorkspaceView } from "@/core/models/routes.ts";
 import {
   browserTitleForWorkspace,
+  unreadChatCount,
   BASE_TITLE,
 } from "@/modules/workspace/services/browserTitleService.ts";
+import { desktopService } from "@/core/services/desktopService.ts";
 import { appLifecycleService } from "@/core/state/memory/appLifecycle.web.ts";
 
 export function useWorkspaceTitle({
@@ -42,11 +44,15 @@ export function useWorkspaceTitle({
       view,
       focused,
     );
+    desktopService.setBadge(
+      unreadChatCount(chats, activeChatId, view, focused),
+    );
   }, [chats, activeChatId, view, focused, enabled, loaded]);
 
   useEffect(
     () => () => {
       document.title = BASE_TITLE;
+      desktopService.setBadge(0);
     },
     [],
   );

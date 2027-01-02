@@ -42,10 +42,11 @@ Platform views own their layout and interaction styles.
 
 From `frontend/`, run `npm ci` once for both targets.
 
-| Target | Development          | Build                  |
-| ------ | -------------------- | ---------------------- |
-| Web    | `npm run dev:web`    | `npm run build:web`    |
-| Expo   | `npm run dev:mobile` | `npm run build:mobile` |
+| Target | Development           | Build                   |
+| ------ | --------------------- | ----------------------- |
+| Web    | `npm run dev:web`     | `npm run build:web`     |
+| Expo   | `npm run dev:mobile`  | `npm run build:mobile`  |
+| Tauri  | `npm run dev:desktop` | `npm run build:desktop` |
 
 Expo starts at `src/App.mobile.tsx` and registers one app for iOS and Android.
 The Android and iOS exports go to `config/mobile/dist/`. To use a local native
@@ -59,3 +60,6 @@ export EXPO_PUBLIC_REMOTE_URL=https://remote.example.com
 npm run build:mobile -- --platform web
 npm run preview --workspace @remote.futrx/mobile
 ```
+
+The desktop app has its own [guide](../../docs/dev/03-desktop-app.md). Building
+it needs Rust and Tauri's system packages.

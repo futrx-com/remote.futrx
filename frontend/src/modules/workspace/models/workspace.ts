@@ -77,4 +77,6 @@ export type WorkspaceMessage =
   | { type: "chat.upsert"; chat: ChatMeta }
   | { type: "chat.delete"; id: string }
   | { type: "project.upsert"; project: ProjectMeta }
-  | { type: "project.delete"; id: string };
+  | { type: "project.delete"; id: string }
+  /** Sent only to the desktop app, which has no web push. */
+  | { type: "notification"; notification: { title: string; body?: string } };

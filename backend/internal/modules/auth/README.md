@@ -83,6 +83,8 @@ Served by the handlers in `transport/`:
 | `POST` | `/auth/local/login` | Password sign-in |
 | `GET` | `/auth/google/login` | Start Google sign-in |
 | `GET` | `/auth/google/callback` | Finish Google sign-in |
+| `POST` | `/auth/google/start`, `/auth/google/poll` | Sign an app in through another browser |
+| `POST` | `/auth/apple/start`, `/auth/apple/poll` | The same for Apple |
 | `POST` | `/auth/2fa/verify` | Answer the second-factor challenge |
 | `POST` | `/auth/2fa/cancel` | Abandon the second-factor challenge |
 | `POST` | `/auth/logout` | Sign out |

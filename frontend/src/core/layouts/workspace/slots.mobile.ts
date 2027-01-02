@@ -32,5 +32,12 @@ export interface WorkspaceSlots {
 /** What the mobile auth screen renders but may not import. */
 export interface AuthSlots {
   Welcome: ComponentType<{ onFinish: () => void }>;
+  Connect: ComponentType<{
+    address: string;
+    onChangeAddress: (address: string) => void;
+    onConnect: () => void;
+    connecting: boolean;
+    error: string;
+  }>;
   workspace: WorkspaceSlots;
 }

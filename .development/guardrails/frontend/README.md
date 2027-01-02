@@ -141,7 +141,7 @@ Shared core layers never import feature modules. A module uses another module th
 
 ## UI trees
 
-The ui tree is the design every platform builds its screens from. It is written by hand in [`ui/tree/`](ui/tree/), and web, mobile and desktop all follow it. When the design changes, change the tree first, then make each platform match it.
+The ui tree is the design every platform builds its screens from. It is written by hand in [`ui/tree/`](ui/tree/), and every platform follows it. The desktop app shows the server's web UI, so it builds only the entries that name `desktop`. When the design changes, change the tree first, then make each platform match it.
 
 ```sh
 npm run check:ui
@@ -170,7 +170,7 @@ An entry's place in the tree names its file, without the platform folder or suff
 An entry has two optional fields:
 
 - `imports` names the components the file imports, in any order. A component's name is the last part of its key, such as `AttachButton`, and is unique across `modules.json` and `core.json`.
-- `platforms` marks an entry that only some platforms have. An entry without it is shared, and every platform must have it.
+- `platforms` marks an entry that only some platforms have. An entry without it is shared, and web and mobile must both have it. Desktop has only the entries that list it.
 
 ```json
 {
@@ -195,6 +195,6 @@ The check first reads the tree and fails on an unknown field, a repeated compone
 - the platform has a file for an entry that `platforms` gives only to other platforms;
 - a `.tsx` file is empty: it only imports or re-exports another file (`export { default } from "…"`) and renders nothing itself. Write the component out, or delete the file.
 
-It checks web and mobile. Add `-- --platform web` to check one platform. Desktop is skipped until the desktop app starts; add `"desktop"` to `DEFAULT_PLATFORMS` in `ui/checkTree.ts` then. Run the check beside `npm run check:architecture` after editing any screen, UI component or the tree.
+It checks web, mobile and desktop. Add `-- --platform web` to check one platform. Run the check beside `npm run check:architecture` after editing any screen, UI component or the tree.
 
 See the [frontend source guide](../../../frontend/src/README.md) for local setup and links to feature documentation.

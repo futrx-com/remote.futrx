@@ -1,4 +1,8 @@
 {
   "files": [],
-  "references": [{ "path": "./config/web" }, { "path": "./config/mobile" }]
+  "references": [
+    { "path": "./config/desktop" },
+    { "path": "./config/web" },
+    { "path": "./config/mobile" }
+  ]
 }

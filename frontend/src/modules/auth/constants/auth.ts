@@ -5,6 +5,7 @@ export const UNAUTHENTICATED_SESSION: AuthSession = {
   claimed: false,
   localAdminConfigured: false,
   googleOAuthEnabled: false,
+  appleOAuthEnabled: false,
   googleClientId: "",
   adminEmail: "",
   email: "",

@@ -18,6 +18,9 @@ type notificationDispatcher struct {
 	repo   Repository
 	sender Sender
 	now    func() time.Time
+	// live hands a notification to the recipient's connected apps and reports
+	// whether one took it. It is nil when there are none to reach.
+	live func(email string, notification Notification) bool
 
 	// wg lets tests (and a future graceful shutdown) wait for in-flight
 	// deliveries that were started in the background.
@@ -44,6 +47,9 @@ func (d *notificationDispatcher) notify(
 	delivered := 0
 
 	for _, email := range dedupeEmails(recipients) {
+		if d.live != nil && d.live(email, notification) {
+			delivered++
+		}
 		subscriptions, err := d.repo.List(ctx, email)
 		if err != nil {
 			log.Printf("push: list subscriptions: %v", err)

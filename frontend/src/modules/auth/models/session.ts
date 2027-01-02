@@ -3,6 +3,7 @@ export interface AuthSession {
   claimed: boolean;
   localAdminConfigured: boolean;
   googleOAuthEnabled: boolean;
+  appleOAuthEnabled: boolean;
   googleClientId: string;
   adminEmail: string;
   email: string;

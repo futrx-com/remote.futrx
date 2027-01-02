@@ -1,0 +1,21 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "types": ["vite/client"],
+    "paths": { "@/*": ["../../src/*"] },
+    "moduleSuffixes": [".desktop", ""]
+  },
+  "include": [
+    "../../src/main.desktop.tsx",
+    "../../src/App.desktop.tsx",
+    "../../src/screens/*/ui/desktop",
+    "./vite.config.ts"
+  ]
+}

@@ -25,11 +25,17 @@ func New(svc *service.Service, provider *service.AppleAuthenticator) *Handler {
 	loginLimiter := newLocalLoginLimiter()
 	var apple *appleLoginHandler
 	if provider != nil {
-		apple = &appleLoginHandler{service: svc, provider: provider, confirmation: newAppleConfirmation()}
+		apple = &appleLoginHandler{
+			service: svc, provider: provider,
+			attempts: newBrowserSignIn(svc, "Apple", "/auth/apple/login"),
+		}
 	}
 	return &Handler{
-		appleLogin:   apple,
-		googleLogin:  &googleLoginHandler{service: svc},
+		appleLogin: apple,
+		googleLogin: &googleLoginHandler{
+			service:  svc,
+			attempts: newBrowserSignIn(svc, "Google", "/auth/google/login"),
+		},
 		local:        &localAuthHandler{service: svc, logins: loginLimiter},
 		twoFactor:    &authTwoFactorHandler{service: svc, limiter: loginLimiter},
 		session:      &authSessionHandler{service: svc, appleOAuthEnabled: apple != nil},

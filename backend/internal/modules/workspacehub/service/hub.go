@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"sync"
 
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
@@ -20,6 +21,15 @@ type Event struct {
 	Chat    *chat.Meta    `json:"chat,omitempty"`
 	Project *project.Meta `json:"project,omitempty"`
 	ID      string        `json:"id,omitempty"`
+
+	Notification *Notification `json:"notification,omitempty"`
+}
+
+// Notification is an alert to show the person it is addressed to.
+type Notification struct {
+	ChatID string `json:"chatId,omitempty"`
+	Title  string `json:"title"`
+	Body   string `json:"body,omitempty"`
 }
 
 // Subscription is one subscriber's buffered queue of events.
@@ -28,6 +38,9 @@ type Subscription struct {
 	events chan Event
 	mu     sync.Mutex
 	closed bool
+	// alertsFor is whose notifications this subscriber receives, or "" for
+	// none. It is guarded by the hub's mutex.
+	alertsFor string
 }
 
 // NewHub returns a Hub with no subscribers.
@@ -67,6 +80,27 @@ func (h *Hub) PublishProjectDelete(id project.ID) {
 	h.Publish(Event{Type: workspacehub.EventProjectDelete, ID: string(id)})
 }
 
+// PublishNotification queues the notification for the subscribers receiving
+// email's alerts, and reports whether there was one.
+func (h *Hub) PublishNotification(email string, notification Notification) bool {
+	ev := Event{Type: workspacehub.EventNotification, Notification: &notification}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delivered := false
+	for sub := range h.subs {
+		if sub.alertsFor == "" || !strings.EqualFold(sub.alertsFor, email) {
+			continue
+		}
+		if sub.trySend(ev) {
+			delivered = true
+			continue
+		}
+		delete(h.subs, sub)
+		sub.close()
+	}
+	return delivered
+}
+
 // Publish queues ev for every subscriber, dropping any whose buffer is full.
 func (h *Hub) Publish(ev Event) {
 	h.mu.Lock()
@@ -78,6 +112,13 @@ func (h *Hub) Publish(ev Event) {
 		delete(h.subs, sub)
 		sub.close()
 	}
+}
+
+// receiveAlerts also sends this subscriber email's notifications.
+func (s *Subscription) receiveAlerts(email string) {
+	s.hub.mu.Lock()
+	defer s.hub.mu.Unlock()
+	s.alertsFor = email
 }
 
 // Events returns the channel events arrive on, closed when the subscription ends.

@@ -1,0 +1,252 @@
+# Builds the desktop app's installers for every platform.
+#
+# - Pull requests that touch the app, and manual runs: unsigned test builds,
+#   kept as workflow artifacts.
+# - MAJOR.MINOR.PATCH tags: the same builds, signed when the signing secrets
+#   exist, then attached to the tag's GitHub release. With an update key, the
+#   release also gets latest.json, which installed apps update from.
+#
+# For in-app updates, make a key once with `npm run tauri -- signer generate`
+# (in frontend/config/desktop) and keep it for the life of the app:
+#   secrets    TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+#   variable   TAURI_UPDATER_PUBKEY
+#
+# Optional repository secrets:
+#   macOS    APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD,
+#            APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID
+#   Windows  WINDOWS_CERTIFICATE (base64 .pfx), WINDOWS_CERTIFICATE_PASSWORD
+name: Desktop app
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["[0-9]*"]
+  pull_request:
+    paths:
+      - .github/workflows/desktop-release.yml
+      - .github/scripts/desktop-update-manifest*.cjs
+      - frontend/config/desktop/**
+      - frontend/package.json
+      - frontend/package-lock.json
+      - frontend/src/*.desktop.tsx
+      - frontend/src/screens/connect/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Cross-built on Intel: GitHub's Apple Silicon runners often never
+          # pick the job up.
+          - name: macos-arm64
+            os: macos-15-intel
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+          - name: macos-x64
+            os: macos-15-intel
+            target: x86_64-apple-darwin
+            bundles: app,dmg
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+          - name: windows-arm64
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            bundles: nsis
+          # The oldest supported Ubuntu, so the builds run on newer ones too.
+          - name: linux-x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb,rpm
+          - name: linux-arm64
+            os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            bundles: appimage,deb,rpm
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: frontend
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
+            file rpm xdg-utils
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add ${{ matrix.target }}
+      - name: Install dependencies
+        run: npm ci
+
+      # An empty signing variable makes the build fail, so each one is set
+      # only when its secret exists. Pull requests never see them.
+      - name: Set up macOS signing
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ github.event_name != 'pull_request' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ github.event_name != 'pull_request' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ github.event_name != 'pull_request' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ github.event_name != 'pull_request' && secrets.APPLE_TEAM_ID || '' }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            # Ad-hoc signing: without any, Apple Silicon calls the app damaged.
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!name}" ]; then
+              printf '%s<<END_OF_VALUE\n%s\nEND_OF_VALUE\n' "$name" "${!name}" >> "$GITHUB_ENV"
+            fi
+          done
+      - name: Set up Windows signing
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (-not $env:WINDOWS_CERTIFICATE) { exit 0 }
+          $file = Join-Path $env:RUNNER_TEMP certificate.pfx
+          [IO.File]::WriteAllBytes($file, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+          $certificate = Import-PfxCertificate -FilePath $file -CertStoreLocation Cert:\CurrentUser\My -Password $password
+          Remove-Item $file
+          $config = @{ bundle = @{ windows = @{
+            certificateThumbprint = $certificate.Thumbprint
+            digestAlgorithm = "sha256"
+            timestampUrl = "http://timestamp.digicert.com"
+          } } } | ConvertTo-Json -Depth 4 -Compress
+          "SIGNING_CONFIG=$config" >> $env:GITHUB_ENV
+
+      # The app updates from the releases of the repository that built it.
+      - name: Set up in-app updates
+        if: github.ref_type == 'tag'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -z "$TAURI_UPDATER_PUBKEY" ]; then
+            echo "::warning::No update key: these installers will not update themselves."
+            exit 0
+          fi
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$TAURI_UPDATER_PUBKEY" ]; then
+            echo "::error::Set both TAURI_SIGNING_PRIVATE_KEY and TAURI_UPDATER_PUBKEY, or neither."
+            exit 1
+          fi
+          for name in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
+            printf '%s<<END_OF_VALUE\n%s\nEND_OF_VALUE\n' "$name" "${!name}" >> "$GITHUB_ENV"
+          done
+          endpoint="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
+          config="$(jq -cn --arg pubkey "$TAURI_UPDATER_PUBKEY" --arg endpoint "$endpoint" '{
+            bundle: { createUpdaterArtifacts: true },
+            plugins: { updater: {
+              pubkey: $pubkey,
+              endpoints: [$endpoint],
+              requireSignedVersion: true
+            } }
+          }')"
+          echo "UPDATER_CONFIG=$config" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          args=(--target "${{ matrix.target }}" --bundles "${{ matrix.bundles }}")
+          # A release carries the tag's version, a test build the latest one's.
+          version="$GITHUB_REF_NAME"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            version="$(git ls-remote --tags --refs origin | sed 's|.*refs/tags/||' |
+              { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1)"
+          fi
+          if [ -n "$version" ]; then
+            args+=(--config "{\"version\":\"$version\"}")
+          fi
+          if [ -n "${SIGNING_CONFIG:-}" ]; then
+            args+=(--config "$SIGNING_CONFIG")
+          fi
+          if [ -n "${UPDATER_CONFIG:-}" ]; then
+            args+=(--config "$UPDATER_CONFIG")
+          fi
+          # With CI set, the bundler skips laying out the .dmg window.
+          if [ "$RUNNER_OS" = macOS ]; then export CI=false; fi
+          npm run build:desktop -- "${args[@]}"
+      - name: Collect the installers
+        run: |
+          mkdir -p "$RUNNER_TEMP/installers"
+          find "config/desktop/target/${{ matrix.target }}/release/bundle" -type f \
+            \( -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' \
+            -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \
+            -o -name '*.app.tar.gz' -o -name '*.sig' \) \
+            -exec cp {} "$RUNNER_TEMP/installers/" \;
+          # Both macOS builds name their update Remote.app.tar.gz.
+          arch=x64
+          if [[ "${{ matrix.target }}" == aarch64-* ]]; then arch=aarch64; fi
+          for file in "$RUNNER_TEMP"/installers/*.app.tar.gz*; do
+            [ -e "$file" ] || continue
+            name="${file##*/}"
+            mv "$file" "${file%/*}/${name/.app/_${GITHUB_REF_NAME//\//-}_$arch.app}"
+          done
+          ls -l "$RUNNER_TEMP/installers"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remote-desktop-${{ matrix.name }}
+          path: ${{ runner.temp }}/installers/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: attach to the release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: remote-desktop-*
+          merge-multiple: true
+          path: installers
+      - name: Upload to the tag's release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # release-on-tag.yml writes the release and its notes.
+          for _ in $(seq 30); do
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            sleep 10
+          done
+          gh release upload "$TAG" installers/* --clobber
+          # Last, so that it never points at a file that is not there yet.
+          if compgen -G 'installers/*.sig' >/dev/null; then
+            node .github/scripts/desktop-update-manifest.cjs installers "$GH_REPO" "$TAG" > latest.json
+            gh release upload "$TAG" latest.json --clobber
+          fi

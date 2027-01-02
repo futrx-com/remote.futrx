@@ -1,0 +1,29 @@
+/* The web app's thin scrollbars, for every scrolling area of the macOS app.
+   This WebKit drops the custom ones below wherever the standard scrollbar
+   properties are set, and then draws the system's wide bar and track. */
+*:not(.no-scrollbar) {
+  scrollbar-width: auto !important;
+  scrollbar-color: auto !important;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb, rgb(127 127 127 / 0.35));
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover, rgb(127 127 127 / 0.55));
+  background-clip: padding-box;
+}

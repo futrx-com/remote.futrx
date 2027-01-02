@@ -3,6 +3,7 @@ import type {
   FileOpenResult,
 } from "@/core/models/workspaceFiles.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
+import { desktopService } from "@/core/services/desktopService.ts";
 import { fileService } from "@/core/services/fileService.ts";
 import { resolveFileOpener } from "@/core/services/resolveFileOpener.ts";
 import { fileOpenerStore } from "@/core/state/memory/fileOpenerStore.ts";
@@ -61,6 +62,12 @@ function claimedAsLink(url: string): boolean {
 // window.open with "noopener" always returns null, so cut the opener by hand
 // to still learn whether the browser blocked the tab.
 function openTab(url: string): boolean {
+  // The desktop app decides where a window goes from its first address, and
+  // reports nothing back about an empty one.
+  if (desktopService.isDesktop) {
+    window.open(url, "_blank", "noopener");
+    return true;
+  }
   const tab = window.open("", "_blank");
   if (!tab) return false;
   tab.opener = null;

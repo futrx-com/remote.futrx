@@ -22,6 +22,9 @@ them away from a user who is already looking. Its frontend pair is
   so the chat event path never waits on a push service. Urgent notifications
   (the agent waiting on an answer) go out at high urgency and expire after
   `UrgentDeliveryTTL`; the rest at normal urgency after `DeliveryTTL`.
+- Live delivery: the desktop app has no Web Push, so every notification is
+  also offered to the recipient's apps connected to the workspace socket
+  (`SetLiveDelivery`). One that takes it counts as a delivery.
 - Presence: which chat each user's clients have on screen, so chat alerts
   can skip a user who is already watching. Each client's reports are ordered
   by revision, so a delayed claim cannot undo a newer release. A claim lasts

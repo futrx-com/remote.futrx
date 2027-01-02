@@ -1,5 +1,10 @@
 {
-  "entry": ["src/main.web.tsx!", "public/sw.js!", "scripts/new-module.ts"],
+  "entry": [
+    "src/main.web.tsx!",
+    "src/main.desktop.tsx!",
+    "public/sw.js!",
+    "scripts/new-module.ts"
+  ],
   "ignoreExportsUsedInFile": true,
   "paths": {
     "@/core/transport/http/http": ["./src/core/transport/http/http.web.ts"],
@@ -31,7 +36,7 @@
     "!src/**/*.test.*",
     "!src/**/*.d.ts"
   ],
-  "ignoreWorkspaces": ["config/mobile"],
+  "ignoreWorkspaces": ["config/desktop", "config/mobile"],
   "vite": false,
   "vitest": false,
   "ignoreIssues": {
