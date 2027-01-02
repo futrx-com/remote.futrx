@@ -1,6 +1,6 @@
 # Install
 
-This page covers what you need, how to set up DNS, how to run the installer and how to get the one-time setup link.
+To use Remote on the same machine without a public IP address or domain, see [Run Remote locally](05-run-locally.md). This page covers installation on a public server.
 
 ## What you need
 

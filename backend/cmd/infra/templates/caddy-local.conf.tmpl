@@ -1,0 +1,7 @@
+# Remote binds to the LXD bridge. Retry if the bridge is still starting.
+[Unit]
+After=snap.lxd.daemon.service
+
+[Service]
+Restart=on-failure
+RestartSec=5s

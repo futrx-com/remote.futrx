@@ -16,6 +16,7 @@
 #
 # Usage (from a clone):
 #   sudo bash infra/install.sh <hostname> [flags]
+#   sudo bash infra/install.sh --local [flags]
 #
 # Usage (fresh box, curl|bash):
 #   curl -fsSL https://remote.futrx.com/get | sudo bash -s -- <hostname> [flags]
@@ -23,6 +24,8 @@
 #   URL, served by the marketing site's public/_redirects.)
 #
 # Flags:
+#   --local                          serve https://remote.localhost on this host
+#                                    and its LXD bridge, trusting a local CA.
 #   --skip-dns-check                 useful on cloud bootstrap where the public
 #                                    A record is set but propagation isn't done.
 #   --ref=<40-character commit SHA>  install an immutable candidate commit instead
@@ -88,6 +91,7 @@ remote_load_configuration() {
     REPOSITORY_URL="https://github.com/futrx-com/remote.futrx.git"
     MAIN_REFSPEC="+refs/heads/main:refs/remotes/origin/main"
     HOSTNAME=""
+    LOCAL_INSTALL=0
     SKIP_DNS_CHECK=0
     CANDIDATE_REF=""
     CHECKOUT_REF="${FUTRX_CHECKOUT_REF:-}"
@@ -116,6 +120,7 @@ remote_parse_install_arguments() {
     local a
     for a in "$@"; do
         case "$a" in
+            --local)                  LOCAL_INSTALL=1 ;;
             --skip-dns-check)         SKIP_DNS_CHECK=1 ;;
             --ref=*)                  CANDIDATE_REF="${a#*=}" ;;
             --google-client-id=*)     GOOGLE_CLIENT_ID="${a#*=}" ;;
@@ -132,6 +137,13 @@ remote_parse_install_arguments() {
             exit 1
         fi
         CHECKOUT_REF="$CANDIDATE_REF"
+    fi
+    if [ "$LOCAL_INSTALL" = 1 ]; then
+        if [ -n "$HOSTNAME" ]; then
+            echo "--local cannot be combined with a hostname" >&2
+            exit 1
+        fi
+        return 0
     fi
     if [ -z "$HOSTNAME" ] && [ -t 0 ]; then
         read -rp "Public hostname (must already point here in DNS): " HOSTNAME || true
@@ -272,9 +284,13 @@ remote_build_infra_tool() {
 # arguments; the Google client secret only in the environment; the GitHub
 # token is no longer needed and is dropped.
 remote_exec_infra_tool() {
+    local target="--hostname=$HOSTNAME"
+    if [ "$LOCAL_INSTALL" = 1 ]; then
+        target=--local
+    fi
     local -a args=(
         install
-        "--hostname=$HOSTNAME"
+        "$target"
         "--install-dir=$INSTALL_DIR"
         "--service-port=$SERVICE_PORT"
         "--os-id=$OS_ID"

@@ -20,6 +20,8 @@ import (
 type BridgeDNS struct {
 	// Runner runs lxc and dig.
 	Runner host.Runner
+	// Wildcard also resolves app and preview subdomains on a local install.
+	Wildcard bool
 	// Sleep waits between verification attempts.
 	Sleep func(time.Duration)
 	// Attempts bounds the verification queries.
@@ -63,7 +65,12 @@ func (b BridgeDNS) Ensure(ctx context.Context, bridge, hostname, address string)
 	if !ok {
 		return fmt.Errorf("Malformed Remote DNS block in %s raw.dnsmasq.", bridge)
 	}
-	merged := bridgeDNSBegin + "\nno-hosts\nhost-record=" + hostname + "," + address + "\n" + bridgeDNSEnd
+	merged := bridgeDNSBegin + "\nno-hosts\nhost-record=" + hostname + "," + address + "\n"
+	if b.Wildcard {
+		// Keep other record types (particularly AAAA) off upstream resolvers.
+		merged += "local=/" + hostname + "/\naddress=/" + hostname + "/" + address + "\n"
+	}
+	merged += bridgeDNSEnd
 	if unmanaged != "" {
 		merged = unmanaged + "\n" + merged
 	}
