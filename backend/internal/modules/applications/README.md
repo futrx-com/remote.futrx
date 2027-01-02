@@ -64,9 +64,10 @@ the end-to-end design is in the
   through a bounded queue.
 - Agent turns and tools: a backend may start and read agent turns
   (`AgentTurnsForInstance`) in a private database scoped to its installation
-  and owner. A regular chat ID seeds settings only. The app supplies its own
-  UI. A turn
-  may call opted-in backends with a capability (`IssueApplicationTools`,
+  and owner. A regular chat ID usually seeds settings for the app's own UI.
+  The Marketplace Scheduled Tasks app delivers background prompts and replies
+  to the project chat that created the schedule. A turn may call opted-in
+  backends with a capability (`IssueApplicationTools`,
   `CallAgentApplication`) that expires after four hours.
 - Web origins and sockets: a running project application that declares
   `web` is served on `<subdomain>--<project-slug>.<public-host>`, and one that

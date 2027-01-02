@@ -32,6 +32,9 @@ const (
 	SourceUploaded = "uploaded"
 )
 
+// ScheduledTasksID identifies the Marketplace app that delivers turns to its originating project chat.
+const ScheduledTasksID = "scheduled-tasks"
+
 // Lifecycle states of an installed copy. Their type is
 // service.InstanceStatus.
 const (

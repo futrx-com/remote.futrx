@@ -32,8 +32,7 @@ type AgentChats interface {
 	EventPage(context.Context, chat.ID, chat.EventPageQuery) (chat.EventPage, error)
 }
 
-// AgentConversations is bound to the installed-app database. Ordinary chats
-// can supply a settings template but never receive app messages.
+// AgentConversations is bound to the installed-app database.
 type AgentConversations interface {
 	AgentChats
 	Create(context.Context, runservice.Actor, string, chat.Meta, api.AgentSelection) (chat.Meta, error)
@@ -60,12 +59,13 @@ type AgentPrompts interface {
 // AgentDependencies are the services the agent runtime starts and reads
 // turns through.
 type AgentDependencies struct {
-	Chats      AgentChats
-	Private    AgentConversations
-	Projects   AgentProjects
-	Identities AgentIdentities
-	Prompts    AgentPrompts
-	Turns      AgentTurnRepository
+	Chats          AgentChats
+	Private        AgentConversations
+	Projects       AgentProjects
+	Identities     AgentIdentities
+	Prompts        AgentPrompts
+	ProjectPrompts AgentPrompts
+	Turns          AgentTurnRepository
 }
 
 // AgentTurnsFactory is implemented by the service and bound by the process host
@@ -119,13 +119,13 @@ func newAgentRuntime(ctx context.Context, deps AgentDependencies, inv *inventory
 	return &agentRuntime{AgentDependencies: deps, ctx: ctx, cancel: cancel, active: map[agentRequestKey]applications.AgentTurnRecord{}, inventory: inv}
 }
 
-// installation returns a running copy whose backend may start agent turns.
-func (t *agentTurns) installation(ctx context.Context, id string) (applications.Instance, error) {
+// installation returns a running copy and its catalog entry if the backend may start agent turns.
+func (t *agentTurns) installation(ctx context.Context, id string) (applications.Instance, Application, error) {
 	i, a, err := t.inventory.load(ctx, id)
 	if err != nil || i.Status != applications.StatusRunning || a.Backend == nil || !a.Backend.AgentTurns {
-		return applications.Instance{}, api.ErrAgentAccess
+		return applications.Instance{}, Application{}, api.ErrAgentAccess
 	}
-	return i, nil
+	return i, a, nil
 }
 
 // authorizedChat checks membership and the installation and owner of private
@@ -228,7 +228,7 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest, live *liveTurn) (
 	}
 	ctx, cancel := context.WithTimeout(r.ctx, 30*time.Second)
 	defer cancel()
-	i, err := t.installation(ctx, id)
+	i, app, err := t.installation(ctx, id)
 	if err != nil {
 		return api.AgentTurn{}, err
 	}
@@ -264,9 +264,8 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest, live *liveTurn) (
 	if !sameAgentRequest(record.Request, in) {
 		return api.AgentTurn{}, api.ErrAgentRequestChanged
 	}
-	// Restart recovery reuses the saved private ID, including for a request
-	// whose original input omitted chatId. Never attach a new turn to a
-	// legacy receipt's public chat.
+	// Restart recovery reuses a saved private conversation, including when
+	// the original request used a project chat as its template.
 	if record.Turn.ChatID != "" && record.Turn.ChatID != in.ChatID {
 		source, actor, err = r.authorizedChat(ctx, i, record.Turn.ChatID, in.OwnerEmail)
 		if err != nil || source.PrivateOwner == "" {
@@ -280,7 +279,17 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest, live *liveTurn) (
 		return api.AgentTurn{}, api.ErrAgentBusy
 	}
 	conversation := source
-	if source.PrivateOwner == "" {
+	prompts := r.Prompts
+	// Scheduled Tasks delivers its background turns to the chat that created
+	// the schedule. The catalog admits its Marketplace package under this ID.
+	scheduledChat := app.ID == applications.ScheduledTasksID && app.Source == applications.SourceUploaded && !app.Private &&
+		i.Scope == applications.ScopeProject && source.ID != "" && source.PrivateOwner == "" && live == nil && in.Overrides == nil
+	if scheduledChat {
+		prompts = r.ProjectPrompts
+		if prompts == nil {
+			return api.AgentTurn{}, api.ErrAgentUnavailable
+		}
+	} else if source.PrivateOwner == "" {
 		conversation, err = r.Private.Create(ctx, actor, id, source, in.AgentSelection)
 		if err != nil {
 			return api.AgentTurn{}, err
@@ -294,7 +303,7 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest, live *liveTurn) (
 	if live != nil {
 		parent = live.ctx
 	}
-	handle, err := r.Prompts.Start(runservice.StartInput{
+	handle, err := prompts.Start(runservice.StartInput{
 		Overrides: in.Overrides, Stream: live != nil,
 		Selection: in.AgentSelection,
 		ChatID:    conversation.ID, Prompt: in.Prompt, Actor: actor, ParentContext: parent,
@@ -392,7 +401,7 @@ func (t *agentTurns) read(id string, query api.AgentTurnQuery) (api.AgentTurn, e
 	}
 	ctx, cancel := context.WithTimeout(r.ctx, 30*time.Second)
 	defer cancel()
-	i, err := t.installation(ctx, id)
+	i, _, err := t.installation(ctx, id)
 	if err != nil {
 		return api.AgentTurn{}, err
 	}
@@ -420,8 +429,7 @@ func (t *agentTurns) read(id string, query api.AgentTurnQuery) (api.AgentTurn, e
 	if turn.TurnID == "" {
 		return turn, nil
 	}
-	// Only receipts from before the database split can read an original
-	// public turn, still restricted to its own recorded turn ID.
+	// A receipt can only read events from its own recorded turn ID.
 	reader := r.Chats
 	if meta.PrivateOwner != "" {
 		reader = r.Private
@@ -477,7 +485,7 @@ func (t *agentTurns) forget(id, requestID string) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, err := t.installation(r.ctx, id); err != nil {
+	if _, _, err := t.installation(r.ctx, id); err != nil {
 		return err
 	}
 	if _, active := r.active[agentRequestKey{id, requestID}]; active {
@@ -523,7 +531,7 @@ func (a *instanceAgentTurns) Catalog(id, email string) ([]api.AgentHarness, erro
 	defer unlock()
 	ctx, cancel := context.WithTimeout(r.ctx, 30*time.Second)
 	defer cancel()
-	i, err := t.installation(ctx, a.instanceID)
+	i, _, err := t.installation(ctx, a.instanceID)
 	if err != nil {
 		return nil, err
 	}
