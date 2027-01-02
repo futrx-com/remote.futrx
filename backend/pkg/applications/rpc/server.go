@@ -38,6 +38,22 @@ func (s *server) Init(args InitArgs, reply *InitReply) error {
 }
 
 func (s *server) Handle(args HandleArgs, reply *HandleReply) error {
+	if args.MailBrokerID != 0 {
+		if s.broker == nil {
+			return applications.ErrMailUnavailable
+		}
+		conn, err := s.broker.Dial(args.MailBrokerID)
+		if err != nil {
+			return applications.ErrMailUnavailable
+		}
+		client := rpc.NewClient(conn)
+		defer client.Close()
+		mail := &mailClient{client: client}
+		args.Request = args.Request.WithMail(mail)
+		if args.Secrets {
+			args.Request = args.Request.WithSecrets(&secretsClient{client: client, broker: s.broker, mail: mail})
+		}
+	}
 	response, err := recovered(func() (applications.Response, error) {
 		return s.impl.Handle(args.Request)
 	})

@@ -465,7 +465,7 @@
     },
     "project-containers/ProjectUsageLine": {},
     "VariableReviewNotice": {},
-    "project-containers/ProtectedSecretForm": {},
+    "project-containers/ProtectedSecretForm": { "imports": ["Select"] },
     "project-containers/ProtectedSecretsSection": {
       "imports": [
         "ProjectContainerPrimitives",

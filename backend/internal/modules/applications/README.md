@@ -62,6 +62,19 @@ the end-to-end design is in the
   Backends that ask for it are kept running in the background
   (`StartBackground`), and subscribed events are routed to running backends
   through a bounded queue.
+- [Project secrets](../../../../docs/dev/installable-applications/04-backends.md#project-secrets)
+  share one request-scoped SDK between Remote extensions and packaged
+  FutrX apps. The latter use their own origin's `/_remote/backend/` route.
+  The gateway resolves the signed-in user's running installation before
+  dispatch. Both paths use the same host process and vault checks.
+- [Protected mail](../../../../docs/dev/installable-applications/04-backends.md#protected-mail)
+  uses a separate RPC callback for each request to an opted-in
+  project backend. The backend runner binds the actor and installation and
+  limits chat tools to reading and authorized archiving. Moves require POST
+  with `organize`. Trash and send require an interactive request. Sending
+  requires POST with the app's `send` grant. The vault checks the
+  project account, revision and caller’s app permissions before contacting
+  the provider. Multiple apps can use the same project login.
 - Agent turns and tools: a backend may start and read agent turns
   (`AgentTurnsForInstance`) in a private database scoped to its installation
   and owner. A regular chat ID seeds settings only. The app supplies its own
@@ -187,6 +200,7 @@ longer registered.
   `core/transport`.
 - The workspace access module, which decides who may open the IDE, the
   terminal, and the file manager.
+- The vault service through `ApplicationMail`, wired by `WithApplicationMail`.
 - The run module, whose prompts run application agent turns and which asks
   this module for application tools and the Browser viewer.
 - The chat, project, and auth services, through the interfaces

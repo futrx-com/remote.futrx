@@ -33,6 +33,10 @@ Use `Screen` and the shared router. Put main screens in swipe order in `frontend
 
 Tabs stay mounted to preserve scroll and drafts. Read the screen’s own `path` and `params` and use `useActiveScreen()` for effects that should stop in the background. Mark custom drag controls with `data-no-swipe`. When changing navigation, run the [phone checks](guides/design.md#navigation-checks).
 
+## Project secrets in packaged apps
+
+If `app.json` has `package: true`, use [the same SDK as a Remote extension](https://github.com/futrx-com/remote.futrx/blob/qa/docs/dev/installable-applications/04-backends.md#project-secrets). A transport module imports `remote` from `#core/transport/request.ts` and uses `remote.backend.call("reports/latest", { body: {} })` or `remote.backend.fetch`. The installed app's host handler uses `req.Secrets()` for HTTP, SSH/SFTP, databases and mail. Keep credentials and login logic out of browser code. Use `backend.secrets` and `project-use` in the parent application manifest.
+
 ## Data
 
 What the user would miss if the phone were lost belongs on the server.

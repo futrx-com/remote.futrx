@@ -4,6 +4,7 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/integration/mail"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/vault/integration/upstream"
 	vaultservice "github.com/futrx-com/remote.futrx.com/internal/modules/vault/service"
 	vaulttransport "github.com/futrx-com/remote.futrx.com/internal/modules/vault/transport"
@@ -12,11 +13,14 @@ import (
 // newVault opens the protected secrets and connects them to the projects they
 // belong to and to the sites they are for.
 func newVault(deps serviceDependencies, projects *projectservice.Service, permissions *coreaccess.Service, audit coreaudit.Recorder) (*vaultservice.Service, error) {
+	client := upstream.New()
 	return vaultservice.Open(deps.DataDir, deps.VaultKeyFile, vaultservice.Dependencies{
 		Projects:   projects,
 		Identities: deps.Auth,
 		Authorizer: permissions,
-		Upstream:   upstream.New(),
+		Upstream:   client,
+		Streams:    client,
+		Mail:       &mail.Client{DialContext: client.DialContext},
 		BaseURL:    deps.AuthBaseURL,
 		Audit:      audit,
 	})

@@ -33,6 +33,7 @@ export function ProtectedSecretsSection({
   return (
     <ProjectSettingsPanel
       title="Secrets"
+      allowOverflow
       description={protectedSecretsDescription(record)}
       Icon={Lock}
       actions={
@@ -55,9 +56,8 @@ export function ProtectedSecretsSection({
         </div>
       )}
       <p className="text-[12.5px] text-ink-300 leading-relaxed">
-        Agents, terminals and services in this project can use a secret without
-        seeing its value. Remote adds the value to their requests, only for the
-        site you enter. After saving, it is never shown again.
+        Remote uses each secret only for its saved destination. Once you save
+        the value, Remote never shows it again.
       </p>
       {adding && (
         <ProtectedSecretForm
@@ -95,23 +95,23 @@ function SecretUsage() {
       <h3 className="font-medium text-ink-200">How to use a secret</h3>
       <ul className="list-disc space-y-1 pl-4">
         <li>
-          <span className="text-ink-300">With an agent:</span> ask for what you
-          need. The agent knows the name and site of each secret. Never paste
-          the key into the chat.
+          Ask your agent to use an HTTP, SSH or database secret by name. Keep
+          the value out of chat.
         </li>
         <li>
-          <span className="text-ink-300">In a script or service:</span> send the
-          request to the secret&apos;s address instead of the site. For a secret
-          named <code className="font-mono">API_KEY</code>:
+          For a web request, use the gateway URL that Remote provides for the
+          HTTP secret. Here the secret is named{" "}
+          <code className="font-mono">API_KEY</code>.
           <code className="mt-1 block overflow-x-auto whitespace-pre rounded border border-line bg-inset px-2.5 py-1.5 font-mono text-ink-200">
             {SECRET_USAGE_EXAMPLE}
           </code>
         </li>
       </ul>
       <p>
-        This works for websites and web APIs. SSH keys and database logins
-        can&apos;t be used this way. Chats outside a project run on the server
-        itself and can still reach stored values.
+        The example uses HTTP. For SSH and databases, use the project address
+        Remote supplies. Apps with mail access can use project mailboxes. Chats
+        outside a project run on the server itself and can still reach stored
+        values.
       </p>
     </div>
   );
@@ -129,6 +129,7 @@ function ProtectedSecretRow({
   onDelete: (key: string) => Promise<void>;
 }) {
   const { formatUnixDateTime } = useTimeFormat();
+  const { secretDestination } = useProjectSettingsPresentation();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -179,7 +180,7 @@ function ProtectedSecretRow({
       </div>
       <div className="flex items-center gap-2">
         <div className="flex-1 min-w-0 font-mono text-[12.5px] text-ink-100 break-all">
-          {secret.baseUrl}
+          {secretDestination(secret)}
         </div>
         <button
           type="button"

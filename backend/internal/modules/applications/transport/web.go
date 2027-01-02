@@ -20,6 +20,7 @@ import (
 // redirects, and the <subdomain>--<project-slug>.<public-host> origins, which
 // proxy to the application's service in the project container.
 type webGateway struct {
+	backend *backendProxy
 	service *service.Service
 	config  WebConfig
 }
@@ -150,12 +151,46 @@ func (g *webGateway) serveHost(w http.ResponseWriter, r *http.Request) {
 			sendAccessError(w, err)
 			return
 		}
+		// The host and the signed-in session select the installation. Never
+		// accept an instance, project or application id from the client.
+		if target.Packaged && appBackendPath(r.URL.Path) {
+			g.serveBackend(w, r, target.InstanceID)
+			return
+		}
 		upstream := &url.URL{Scheme: "http", Host: net.JoinHostPort(project.Slug+".lxd", fmt.Sprint(target.Port))}
 		g.proxy(upstream).ServeHTTP(w, r)
 		return
 	}
 
 	http.NotFound(w, r)
+}
+
+// appBackendPath reserves only the SDK namespace. In particular /api and
+// /auth on an app origin still go to the project's own server.
+func appBackendPath(path string) bool {
+	return path == applications.AppBackendRoute || strings.HasPrefix(path, applications.AppBackendRoute+"/")
+}
+
+// serveBackend reuses the extension handler. The explicit header excludes
+// navigations, iframes and form submits. The browser middleware also checks
+// Origin and Fetch Metadata before this gateway runs.
+func (g *webGateway) serveBackend(w http.ResponseWriter, r *http.Request, instance string) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	if r.Header.Get("X-Remote-Backend") != "1" || r.Header.Get("Upgrade") != "" {
+		http.Error(w, "application backend request required", http.StatusForbidden)
+		return
+	}
+	path := strings.TrimPrefix(r.URL.Path, applications.AppBackendRoute+"/")
+	if r.URL.Path == applications.AppBackendRoute {
+		path = ""
+	}
+	for _, segment := range strings.Split(path, "/") {
+		if segment == "." || segment == ".." || strings.ContainsAny(segment, "\\\x00") {
+			http.Error(w, "invalid backend path", http.StatusBadRequest)
+			return
+		}
+	}
+	g.backend.serve(w, r, instance, path)
 }
 
 // projects returns the projects whose applications the caller may open. An

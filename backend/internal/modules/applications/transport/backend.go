@@ -64,9 +64,13 @@ func (p *backendProxy) serve(w http.ResponseWriter, r *http.Request, id, path st
 		return
 	}
 
-	body, err := io.ReadAll(io.LimitReader(r.Body, applications.MaxBackendRequestBytes))
+	body, err := io.ReadAll(io.LimitReader(r.Body, applications.MaxBackendRequestBytes+1))
 	if err != nil {
 		coretransport.SendErr(w, http.StatusBadRequest, "unreadable request body")
+		return
+	}
+	if len(body) > applications.MaxBackendRequestBytes {
+		coretransport.SendErr(w, http.StatusRequestEntityTooLarge, "backend request too large")
 		return
 	}
 	response, err := p.service.CallBackend(r.Context(), id, api.Request{
@@ -106,6 +110,9 @@ func forwardableHeaders(header http.Header) map[string][]string {
 func writeBackendResponse(w http.ResponseWriter, response api.Response) {
 	for name, values := range response.Headers {
 		lower := strings.ToLower(name)
+		if lower == "clear-site-data" || lower == "cache-control" && w.Header().Get("Cache-Control") != "" {
+			continue
+		}
 		if isHopByHop(lower) || lower == "set-cookie" || lower == "content-length" {
 			continue
 		}

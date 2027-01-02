@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
+import * as Clipboard from "expo-clipboard";
+import { Select } from "@/core/ui/mobile/Select.tsx";
+import { SECRET_PROTOCOLS } from "@/modules/projects/constants/secretProtocols.ts";
 import { Button, Div, Input, Span } from "@/core/ui/mobile/Dom";
-import { BTN_GHOST, BTN_PRIMARY } from "@/core/ui/mobile/buttonClasses.ts";
+import {
+  BTN_GHOST,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+} from "@/core/ui/mobile/buttonClasses.ts";
 import { useProtectedSecretForm } from "@/modules/projects/hooks/useProtectedSecretForm.ts";
 import type {
   ProtectedSecret,
@@ -46,45 +53,67 @@ export function ProtectedSecretForm({
           {...EXACT}
           value={draft.key}
           onChangeText={(key) => change({ key })}
-          placeholder="API_KEY"
+          placeholder={draft.protocol === "http" ? "API_KEY" : "MY_ACCOUNT"}
           accessibilityLabel="Name"
           editable={!existing}
           className={`${INPUT} h-9 ${existing ? "opacity-60" : ""}`}
         />
       </Labelled>
-      <Labelled
-        label="Value"
-        hint={
-          existing && form.needsValue
-            ? "The site changed, so enter the value again."
-            : undefined
-        }
-      >
-        <Input
-          {...EXACT}
-          secureTextEntry
-          value={draft.value}
-          onChangeText={(value) => change({ value })}
-          placeholder={
-            form.needsValue
-              ? "Paste the key, token or password"
-              : "Leave empty to keep the current value"
-          }
-          accessibilityLabel="Value"
-          className={`${INPUT} h-9`}
+      <Labelled label="Protocol">
+        <Select
+          ariaLabel="Protocol"
+          value={draft.protocol}
+          onChange={form.selectProtocol}
+          options={SECRET_PROTOCOLS}
+          wrapperClass="h-9 w-full"
+          disabled={form.submitting}
         />
       </Labelled>
-      <Labelled label="Site" hint={form.siteHint}>
-        <Input
-          {...EXACT}
-          value={draft.baseUrl}
-          onChangeText={(baseUrl) => change({ baseUrl })}
-          placeholder="api.example.com"
-          accessibilityLabel="Site"
-          keyboardType="url"
-          className={`${INPUT} h-9`}
-        />
+      {form.fields.map(({ name, label, placeholder, hint, numeric }) => (
+        <Labelled key={name} label={label} hint={hint}>
+          <Input
+            {...EXACT}
+            value={draft[name]}
+            onChangeText={(text) => change({ [name]: text })}
+            placeholder={placeholder}
+            accessibilityLabel={label}
+            keyboardType={
+              numeric ? "number-pad" : name === "baseUrl" ? "url" : "default"
+            }
+            className={`${INPUT} h-9`}
+          />
+        </Labelled>
+      ))}
+      <Labelled label={form.valueLabel} hint={form.valueHint}>
+        {draft.protocol === "ssh" ? (
+          <Button
+            onClick={() => {
+              if (draft.value) change({ value: "" });
+              else
+                void Clipboard.getStringAsync().then(form.pasteKey, () =>
+                  form.pasteKey(""),
+                );
+            }}
+            disabled={form.submitting}
+            className={BTN_SECONDARY}
+          >
+            {draft.value ? "Clear pasted key" : "Paste private key"}
+          </Button>
+        ) : (
+          <Input
+            {...EXACT}
+            secureTextEntry
+            value={draft.value}
+            onChangeText={(value) => change({ value })}
+            placeholder={form.valuePlaceholder}
+            accessibilityLabel={form.valueLabel}
+            className={`${INPUT} h-9`}
+          />
+        )}
       </Labelled>
+      <Span className="text-[12px] leading-relaxed text-ink-300">
+        {form.warning}
+      </Span>
       {!!form.error && (
         <Div
           accessibilityRole="alert"

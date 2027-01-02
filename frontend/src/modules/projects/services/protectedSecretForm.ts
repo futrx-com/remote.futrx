@@ -1,7 +1,10 @@
+import { SECRET_PROTOCOLS } from "@/modules/projects/constants/secretProtocols.ts";
 import type {
   ProtectedSecret,
   ProtectedSecretDraft,
   ProtectedSecretInput,
+  SecretDestinationField,
+  SecretProtocol,
 } from "@/modules/projects/models/protectedSecret.ts";
 
 const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -17,16 +20,109 @@ class ProtectedSecretFormLogic {
     return {
       key: existing?.key ?? "",
       value: "",
+      protocol: existing?.protocol || "http",
       baseUrl: existing?.baseUrl ?? "",
+      host: existing?.host ?? "",
+      port: existing?.port ? String(existing.port) : "",
+      username: existing?.username ?? "",
+      database: existing?.database ?? "",
+      hostKey: existing?.hostKey ?? "",
+      smtpPort: existing?.smtpPort ? String(existing.smtpPort) : "",
     };
   }
 
-  /**
-   * A stored value is only kept for the same site, so that nobody can send it
-   * somewhere else by editing the secret.
-   */
+  /** Don't carry credentials or addresses across protocols. */
+  select(draft: ProtectedSecretDraft, value: string): ProtectedSecretDraft {
+    const option = SECRET_PROTOCOLS.find((item) => item.value === value);
+    if (!option || option.value === draft.protocol) return draft;
+    return {
+      ...this.draft(),
+      key: draft.key,
+      protocol: option.value,
+      port: option.port,
+      smtpPort: option.value === "email" ? "465" : "",
+    };
+  }
+
+  /** These are the only destination fields sent when saving. */
+  fields(draft: ProtectedSecretDraft): SecretDestinationField[] {
+    const { protocol } = draft;
+    if (protocol === "http") {
+      return [
+        {
+          name: "baseUrl",
+          label: "Site",
+          placeholder: "api.example.com",
+          hint: this.siteHint(draft),
+        },
+      ];
+    }
+    const mail =
+      protocol === "email" || protocol === "smtp" || protocol === "imap";
+    const user: SecretDestinationField = {
+      name: "username",
+      label: mail ? "Email address" : "Username",
+      placeholder: mail ? "you@example.com" : "user",
+    };
+    const fields: SecretDestinationField[] = [
+      {
+        name: "host",
+        label: "Host",
+        placeholder: mail ? "mail.example.com" : "server.example.com",
+      },
+      {
+        name: "port",
+        label: protocol === "email" ? "IMAP port" : "Port",
+        numeric: true,
+      },
+    ];
+    if (protocol === "email") {
+      fields.splice(1, 0, user);
+      fields.push({ name: "smtpPort", label: "SMTP port", numeric: true });
+    } else {
+      fields.push(user);
+    }
+    if (mail) return fields;
+    if (protocol === "ssh") {
+      fields.push({
+        name: "hostKey",
+        label: "Server public key",
+        placeholder: "ssh-ed25519 AAAA…",
+        hint: "Get the OpenSSH host key from the server administrator. Remote checks it at each login.",
+      });
+    } else {
+      fields.push({
+        name: "database",
+        label: "Database",
+        placeholder: "my_database",
+      });
+    }
+    return fields;
+  }
+
+  /** Changing the endpoint or login requires a fresh value. */
   needsValue(draft: ProtectedSecretDraft, existing?: ProtectedSecret): boolean {
-    return this.site(draft) !== existing?.baseUrl;
+    if (!existing || draft.protocol !== (existing.protocol || "http"))
+      return true;
+    const destination = this.destination(draft);
+    return this.fields(draft).some(
+      ({ name }) => destination[name] !== existing[name],
+    );
+  }
+
+  /** Explain the scope of access before credentials are saved. */
+  warning(protocol: SecretProtocol): string {
+    switch (protocol) {
+      case "http":
+        return "Project agents, terminals and services can use this secret for requests to the saved site.";
+      case "ssh":
+        return "Agents can do everything this user can do, including taking full control of the server if allowed. Use a limited SSH account.";
+      case "mysql":
+      case "postgresql":
+        return "Agents can run any query this user can run. Grant only the database permissions they need.";
+      default:
+        return "Project apps with mail access can use this account. Choose a mailbox you want to share with the project.";
+    }
   }
 
   /** What to know about the site, which depends on what is typed. */
@@ -64,11 +160,39 @@ class ProtectedSecretFormLogic {
     }
     if (!draft.value && this.needsValue(draft, existing)) {
       return existing
-        ? "Enter the value again, because the site changed."
+        ? "Enter the value again to save these changes."
         : "Enter the value.";
     }
-    if (!SITE.test(this.site(draft))) {
+    if (draft.protocol === "http" && !SITE.test(this.site(draft))) {
       return "Enter the site's web address, such as api.example.com.";
+    }
+    for (const { name, label, numeric } of this.fields(draft)) {
+      const field = draft[name].trim();
+      if (!field) return `Enter the ${label.toLowerCase()}.`;
+      if (
+        numeric &&
+        (!/^\d+$/.test(field) || Number(field) < 1 || Number(field) > 65535)
+      ) {
+        return `Enter a number from 1 to 65535 for the ${label.toLowerCase()}.`;
+      }
+      if (
+        name === "host" &&
+        !/^[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]$/i.test(field)
+      ) {
+        return "Enter the host without a scheme, port or path.";
+      }
+      if (
+        name === "username" &&
+        (draft.protocol === "email" ||
+          draft.protocol === "imap" ||
+          draft.protocol === "smtp") &&
+        !/^[^\s@]+@[^\s@]+$/.test(field)
+      ) {
+        return "Enter the full email address for your mailbox.";
+      }
+      if (name === "smtpPort" && Number(field) === Number(draft.port)) {
+        return "Use different ports for SMTP and IMAP.";
+      }
     }
     return null;
   }
@@ -77,8 +201,19 @@ class ProtectedSecretFormLogic {
   input(draft: ProtectedSecretDraft): ProtectedSecretInput {
     return {
       ...(draft.value ? { value: draft.value } : {}),
-      baseUrl: this.site(draft),
+      ...this.destination(draft),
     };
+  }
+
+  private destination(draft: ProtectedSecretDraft): ProtectedSecretInput {
+    const destination: ProtectedSecretInput = { protocol: draft.protocol };
+    for (const { name } of this.fields(draft)) {
+      if (name === "port" || name === "smtpPort")
+        destination[name] = Number(draft[name]);
+      else if (name === "baseUrl") destination[name] = this.site(draft);
+      else destination[name] = draft[name].trim();
+    }
+    return destination;
   }
 
   /** Nobody has to type https://. Another scheme stays: http:// or a refused one. */

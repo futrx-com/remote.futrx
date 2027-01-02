@@ -49,12 +49,20 @@ func (h *Handler) HandleProject(w http.ResponseWriter, r *http.Request, id vault
 	key := parts[0]
 	switch r.Method {
 	case http.MethodPut:
-		var input service.Input
-		if err := coretransport.DecodeJSON(r, vault.RequestBodyLimit, &input); err != nil {
+		// A stale form that promises app-only access must not create a shared mailbox.
+		var body struct {
+			service.Input
+			LegacyAppID string `json:"appId"`
+		}
+		if err := coretransport.DecodeJSON(r, vault.RequestBodyLimit, &body); err != nil {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return nil
 		}
-		saved, err := h.vault.Save(r.Context(), id, key, input, email)
+		if body.LegacyAppID != "" {
+			coretransport.SendErr(w, http.StatusBadRequest, "Mailboxes are now shared within the project. Refresh before saving.")
+			return nil
+		}
+		saved, err := h.vault.Save(r.Context(), id, key, body.Input, email)
 		if err != nil {
 			return h.sendError(w, err)
 		}
@@ -112,7 +120,8 @@ func (h *Handler) sendError(w http.ResponseWriter, err error) error {
 		status = http.StatusNotFound
 	case errors.Is(err, vault.ErrPlainSecret), errors.Is(err, vault.ErrVariableTaken), errors.Is(err, vault.ErrTooManySecrets):
 		status = http.StatusConflict
-	case errors.Is(err, vault.ErrInvalidKey), errors.Is(err, vault.ErrReservedKey), errors.Is(err, vault.ErrInvalidSite),
+	case errors.Is(err, vault.ErrInvalidLogin), errors.Is(err, vault.ErrHostKey), errors.Is(err, vault.ErrPrivateKey),
+		errors.Is(err, vault.ErrInvalidKey), errors.Is(err, vault.ErrReservedKey), errors.Is(err, vault.ErrInvalidSite),
 		errors.Is(err, vault.ErrInvalidValue), errors.Is(err, vault.ErrValueRequired):
 	default:
 		return err

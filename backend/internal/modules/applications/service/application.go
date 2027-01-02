@@ -250,6 +250,10 @@ type ApplicationBackend struct {
 	Background bool `json:"background,omitempty"`
 	// AgentTurns permits this backend to request and observe normal agent turns.
 	AgentTurns bool `json:"agentTurns,omitempty"`
+	// Secrets enables request-scoped vault operations for a project installation.
+	Secrets bool `json:"secrets,omitempty"`
+	// Mail is the original, mailbox-only capability. It never grants wider access.
+	Mail bool `json:"mail,omitempty"`
 	// ProjectDirectory opts into caller-scoped chat and member lookups.
 	ProjectDirectory bool `json:"projectDirectory,omitempty"`
 	// AgentTools exposes this backend to scoped project-agent calls.

@@ -38,6 +38,24 @@ export function useProtectedSecretForm({
     return problem !== null;
   };
 
+  const selectProtocol = (protocol: string) => {
+    setDraft((current) => protectedSecretForm.select(current, protocol));
+    setError(null);
+  };
+
+  // A single-line password input strips the line breaks of a private key.
+  // Keep the pasted block here, and display only a masked indicator.
+  const pasteKey = (text: string) => {
+    if (!text.trim()) {
+      setError("Copy the private key and paste it here.");
+      return;
+    }
+    setDraft((current) =>
+      current.protocol === "ssh" ? { ...current, value: text } : current,
+    );
+    setError(null);
+  };
+
   const submit = async () => {
     if (submitting) return;
     const problem = protectedSecretForm.validate(draft, takenKeys, existing);
@@ -53,12 +71,32 @@ export function useProtectedSecretForm({
     }
   };
 
+  const needsValue = protectedSecretForm.needsValue(draft, existing);
   return {
     draft,
     change,
     refusePaste,
-    needsValue: protectedSecretForm.needsValue(draft, existing),
-    siteHint: protectedSecretForm.siteHint(draft),
+    pasteKey,
+    selectProtocol,
+    fields: protectedSecretForm.fields(draft),
+    warning: protectedSecretForm.warning(draft.protocol),
+    valueLabel:
+      draft.protocol === "ssh"
+        ? "Private key"
+        : draft.protocol === "http"
+          ? "Value"
+          : "Password",
+    valueHint:
+      existing && needsValue
+        ? "Enter the value again to save these changes."
+        : undefined,
+    valuePlaceholder: !needsValue
+      ? "Leave empty to keep the current value"
+      : draft.protocol === "ssh"
+        ? "Paste the complete private key"
+        : draft.protocol === "http"
+          ? "Paste the key, token or password"
+          : "Enter the password",
     submitting,
     error,
     submit,

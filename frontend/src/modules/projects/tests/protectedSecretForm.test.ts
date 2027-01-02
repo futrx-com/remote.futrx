@@ -6,12 +6,12 @@ import type {
 } from "@/modules/projects/models/protectedSecret.ts";
 import { protectedSecretForm } from "@/modules/projects/services/protectedSecretForm.ts";
 
-const stored: ProtectedSecret = {
+const stored = {
   key: "HETZNER_TOKEN",
   baseUrl: "https://api.hetzner.cloud/v1",
   updatedAt: 1,
   updatedBy: "owner@example.com",
-};
+} satisfies ProtectedSecret;
 
 function newDraft(
   overrides: Partial<ProtectedSecretDraft> = {},
@@ -40,6 +40,7 @@ test("a name, a value and a site are enough", () => {
   };
   assert.equal(protectedSecretForm.validate(draft, []), null);
   assert.deepEqual(protectedSecretForm.input(draft), {
+    protocol: "http",
     value: "not-a-real-value",
     baseUrl: "https://api.example.com",
   });
@@ -80,6 +81,8 @@ test("a new secret starts with an empty value", () => {
 
 test("editing starts from the stored secret with an empty value", () => {
   assert.deepEqual(protectedSecretForm.draft(stored), {
+    ...protectedSecretForm.draft(),
+    protocol: "http",
     key: "HETZNER_TOKEN",
     value: "",
     baseUrl: "https://api.hetzner.cloud/v1",
@@ -92,6 +95,7 @@ test("saving an unchanged secret leaves the value out", () => {
   const input = protectedSecretForm.input(draft);
   assert.equal("value" in input, false);
   assert.deepEqual(input, {
+    protocol: "http",
     baseUrl: stored.baseUrl,
   });
 });
@@ -128,6 +132,7 @@ test("the request trims what was typed", () => {
       }),
     ),
     {
+      protocol: "http",
       value: "not-a-real-value",
       baseUrl: "https://api.example.com/v1",
     },
@@ -174,4 +179,144 @@ test("no problem text repeats the typed value", () => {
   );
   assert.ok(problem);
   assert.equal(problem.includes("abc-xyz"), false);
+});
+
+test("HTTP is the default and switching protocols clears the previous credentials", () => {
+  const draft = newDraft();
+  assert.equal(draft.protocol, "http");
+  for (const [protocol, port] of [
+    ["ssh", "22"],
+    ["mysql", "3306"],
+    ["postgresql", "5432"],
+    ["email", "993"],
+    ["imap", "993"],
+    ["smtp", "465"],
+  ]) {
+    const next = protectedSecretForm.select(draft, protocol);
+    assert.equal(next.key, draft.key);
+    assert.equal(next.value, "");
+    assert.equal(next.baseUrl, "");
+    assert.equal(next.port, port);
+    assert.equal(next.smtpPort, protocol === "email" ? "465" : "");
+    assert.equal(protectedSecretForm.select(next, protocol), next);
+  }
+});
+
+test("only fields for the selected protocol are sent", () => {
+  const host = "server.example.com";
+  const username = "user";
+  const value = "example-password";
+  const shared = { host, username, port: 4321, value };
+  const draft = newDraft({
+    host: ` ${host} `,
+    username: ` ${username} `,
+    value,
+    database: "db",
+    hostKey: "ssh-ed25519 example",
+    port: "4321",
+    smtpPort: "465",
+  });
+  assert.deepEqual(protectedSecretForm.input(draft), {
+    protocol: "http",
+    baseUrl: draft.baseUrl,
+    value,
+  });
+  for (const protocol of ["mysql", "postgresql"] as const) {
+    assert.deepEqual(protectedSecretForm.input({ ...draft, protocol }), {
+      protocol,
+      ...shared,
+      database: draft.database,
+    });
+  }
+  for (const protocol of ["smtp", "imap", "email"] as const) {
+    assert.deepEqual(protectedSecretForm.input({ ...draft, protocol }), {
+      protocol,
+      ...shared,
+      ...(protocol === "email" ? { smtpPort: 465 } : {}),
+    });
+  }
+  const key =
+    "-----BEGIN OPENSSH PRIVATE KEY-----\nexample\n-----END OPENSSH PRIVATE KEY-----\n";
+  assert.deepEqual(
+    protectedSecretForm.input({ ...draft, protocol: "ssh", value: key }),
+    {
+      protocol: "ssh",
+      ...shared,
+      hostKey: draft.hostKey,
+      value: key,
+    },
+  );
+});
+
+test("changing any part of a login requires a fresh value", () => {
+  for (const protocol of [
+    "mysql",
+    "postgresql",
+    "ssh",
+    "email",
+    "smtp",
+    "imap",
+  ] as const) {
+    const existing = {
+      ...stored,
+      protocol,
+      host: "server.example.com",
+      port: 1234,
+      database: "db",
+      username: "user@example.com",
+      smtpPort: 465,
+      hostKey: "ssh-ed25519 example",
+    };
+    const draft = protectedSecretForm.draft(existing);
+    assert.equal(protectedSecretForm.validate(draft, [], existing), null);
+    assert.equal("value" in protectedSecretForm.input(draft), false);
+    for (const { name } of protectedSecretForm.fields(draft)) {
+      const changed = { ...draft, [name]: draft[name] + "1" };
+      assert.equal(
+        protectedSecretForm.needsValue(changed, existing),
+        true,
+        `${protocol} ${name}`,
+      );
+    }
+    const switched = protectedSecretForm.select(draft, "http");
+    assert.equal(protectedSecretForm.needsValue(switched, existing), true);
+  }
+});
+
+test("requires correct account fields and valid ports", () => {
+  const draft = newDraft({
+    value: "sample-secret",
+    host: "mail.example.com",
+    port: "993",
+    smtpPort: "465",
+    protocol: "email",
+    username: "user@example.com",
+  });
+  const problem = (patch: Partial<ProtectedSecretDraft>) =>
+    protectedSecretForm.validate({ ...draft, ...patch }, []) ?? "";
+  assert.equal(problem({}), "");
+  assert.match(problem({ host: "https://mail.example.com" }), /host/);
+  assert.match(problem({ username: " " }), /email address/);
+  assert.match(problem({ username: "user" }), /email address/);
+  assert.match(problem({ smtpPort: "993" }), /different ports/);
+  assert.match(problem({ protocol: "ssh" }), /server public key/);
+  assert.match(problem({ protocol: "mysql" }), /database/);
+  for (const port of ["0", "65536", "4.5", "1e2", "-1"]) {
+    assert.match(problem({ port }), /65535/);
+    assert.match(problem({ smtpPort: port }), /65535/);
+  }
+});
+
+test("project mail secrets need only the mailbox and server settings", () => {
+  for (const protocol of ["email", "smtp", "imap"] as const) {
+    const draft = protectedSecretForm.select(newDraft({}), protocol);
+    const fields = protectedSecretForm.fields(draft).map(({ name }) => name);
+    assert.deepEqual(
+      fields,
+      protocol === "email"
+        ? ["host", "username", "port", "smtpPort"]
+        : ["host", "port", "username"],
+    );
+    assert.match(protectedSecretForm.warning(protocol), /Project apps/);
+  }
 });

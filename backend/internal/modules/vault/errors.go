@@ -3,6 +3,9 @@ package vault
 import "errors"
 
 var (
+	ErrInvalidLogin   = errors.New("check the protocol, host, port, username and login settings")
+	ErrHostKey        = errors.New("enter the server public key in OpenSSH format")
+	ErrPrivateKey     = errors.New("enter a valid SSH private key without a passphrase")
 	ErrUnavailable    = errors.New("secrets are not configured on this server")
 	ErrNotFound       = errors.New("secret not found")
 	ErrInvalidKey     = errors.New("invalid name (must match [A-Za-z_][A-Za-z0-9_]* and have at most 124 characters)")
@@ -11,7 +14,7 @@ var (
 	ErrInvalidSite    = errors.New("the site must be an https:// or http:// address without a username, query or fragment")
 	ErrTooManySecrets = errors.New("this project already has the maximum number of secrets")
 	ErrInvalidValue   = errors.New("the value can have only plain letters, digits and symbols, without line breaks or spaces around it")
-	ErrValueRequired  = errors.New("enter the value again: it is required for a new secret and whenever the site changes")
+	ErrValueRequired  = errors.New("enter the value again: it is required for a new secret and whenever the destination changes")
 	ErrPlainSecret    = errors.New("a variable with this name already exists and agents can read it. Delete it first, then save a newly created value here")
 	// ErrUnreadable means the stored value cannot be decrypted: the key file
 	// is gone or replaced, or the record was changed outside Remote.

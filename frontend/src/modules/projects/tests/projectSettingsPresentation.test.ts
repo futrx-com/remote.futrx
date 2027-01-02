@@ -31,3 +31,42 @@ test("says that secrets are protected from agents", () => {
     "Protected from agents · 0 secrets",
   );
 });
+
+test("lists the protocol and selected account without displaying public keys", () => {
+  const { secretDestination } = projectSettingsPresentation;
+  const legacy = {
+    key: "API_KEY",
+    baseUrl: "https://example.com",
+    updatedAt: 1,
+    updatedBy: "user",
+  };
+  const server = { ...legacy, host: "server.example.com", username: "admin" };
+  assert.equal(secretDestination(legacy), legacy.baseUrl);
+  assert.equal(
+    secretDestination({
+      ...server,
+      protocol: "ssh",
+      hostKey: "ssh-ed25519 example",
+      port: 22,
+    }),
+    "SSH / SFTP · server.example.com:22 · admin",
+  );
+  assert.equal(
+    secretDestination({
+      ...server,
+      protocol: "postgresql",
+      port: 5432,
+      database: "db",
+    }),
+    "PostgreSQL · server.example.com:5432 · db · admin",
+  );
+  assert.equal(
+    secretDestination({
+      ...server,
+      protocol: "email",
+      port: 993,
+      smtpPort: 465,
+    }),
+    "Email (SMTP + IMAP) · server.example.com (SMTP 465, IMAP 993) · admin",
+  );
+});
